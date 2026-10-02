@@ -17,9 +17,10 @@ For the full documentation map and source-of-truth rules, see
 
 ## Prerequisites
 
-- Rust toolchain (`cargo`, `rustc`)
+- Rust 1.88 or newer (`cargo`, `rustc`)
 - Linux: GTK4 development libraries + `--features gtk-backend`
 - Windows: `--features windows-backend`
+- macOS: Xcode Command Line Tools + `--features cocoa-backend`; Cocoa remains in development
 
 This tutorial uses desktop filesystem paths, native desktop controls, and standard desktop menu/event-loop semantics.
 
@@ -69,7 +70,8 @@ moving parts:
 
 - **`app::run`** selects the compile-time backend (Win32 with
   `--features windows-backend`, GTK4 with `--features gtk-backend`, Cocoa on
-  macOS, and the headless Mock backend when no backend feature is enabled),
+  macOS with `--features cocoa-backend`, and the headless Mock backend when
+  no matching native backend feature is enabled),
   shows the window returned by `build`, owns the event loop, and calls
   `finish` on the way out. Nothing in the app mentions a platform.
 - **`impl<B: Backend> App<B>`** keeps the app generic over the backend.
@@ -84,19 +86,20 @@ Run the checked-in copy of this listing (`examples/first_app.rs`, identical
 apart from a headless guard in `main`):
 
 ```bash
-cargo run --features windows-backend --example first_app
-cargo run --features gtk-backend --example first_app
+cargo run --features windows-backend --example first_app  # Windows
+cargo run --features gtk-backend --example first_app      # Linux
+cargo run --features cocoa-backend --example first_app    # macOS
 cargo run --example first_app   # Mock lane: builds the graph and exits
 ```
 
 ### Wire the same app into your own crate
 
-The template in [`starter-template/`](../../starter-template) is this app plus
-project scaffolding. Its manifest is the pattern to copy:
+For a new crate, use the current package name and expose backend features in
+your own manifest:
 
 ```toml
 [dependencies]
-nrg = { version = "0.1", default-features = false }
+nrg = { version = "1.0", default-features = false }
 
 [features]
 default = []
@@ -110,6 +113,13 @@ fallback, and one feature flag switches in the native window without touching
 the app code. Guard a headless run with `app::has_native_backend()` (or
 `app::backend_name()`) when you want a clear message instead of a loop that
 waits for a window that cannot appear — exactly what `first_app` does.
+
+The [`starter-template/`](../../starter-template) supplies the same app structure
+and scaffolding. Check its dependency name and imports before copying it: a
+template from before the `nrg` package rename may still use `native-gui-rs`.
+Within this checkout, `nrg = { path = "..", default-features = false }` replaces
+the versioned dependency when the new crate is a direct child of the repository.
+Use the appropriate relative path if you place it elsewhere.
 
 ## Keeping widgets in sync
 

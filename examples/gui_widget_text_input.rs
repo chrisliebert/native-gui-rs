@@ -94,6 +94,8 @@ fn status_line(text: &str) -> String {
 
 #[derive(Clone, Copy)]
 struct Ids {
+    #[allow(dead_code)]
+    intro: WidgetId,
     input: WidgetId,
     status: WidgetId,
     log: WidgetId,
@@ -150,16 +152,16 @@ impl<B: Backend> App<B> for CompletionDemo {
         let intro = ui.create(
             WidgetKind::Label,
             Some(
-                "Type a command prefix — the field suggests matching commands. Up/Down moves the highlight, Enter commits, Escape dismisses.",
+                "Type a command prefix — the field suggests matching commands. Up/Down selects, Enter commits, Escape dismisses.",
             ),
         )?;
         ui.attach(window, intro)?;
         ui.set_position(intro, 16, 12)?;
-        ui.set_size(intro, 728, 22)?;
+        ui.set_size(intro, 728, 44)?;
 
         let input = ui.create(WidgetKind::TextInput, Some(""))?;
         ui.attach(window, input)?;
-        ui.set_position(input, 16, 42)?;
+        ui.set_position(input, 16, 64)?;
         ui.set_size(input, 728, 28)?;
         let items: Vec<String> = COMMANDS
             .iter()
@@ -169,7 +171,7 @@ impl<B: Backend> App<B> for CompletionDemo {
 
         let status = ui.create(WidgetKind::Label, Some(&status_line("")))?;
         ui.attach(window, status)?;
-        ui.set_position(status, 16, 78)?;
+        ui.set_position(status, 16, 100)?;
         ui.set_size(status, 728, 22)?;
 
         let contract = ui.create(
@@ -179,18 +181,18 @@ impl<B: Backend> App<B> for CompletionDemo {
             ),
         )?;
         ui.attach(window, contract)?;
-        ui.set_position(contract, 16, 106)?;
+        ui.set_position(contract, 16, 128)?;
         ui.set_size(contract, 728, 22)?;
 
         let log_label = ui.create(WidgetKind::Label, Some("Event log:"))?;
         ui.attach(window, log_label)?;
-        ui.set_position(log_label, 16, 136)?;
+        ui.set_position(log_label, 16, 158)?;
         ui.set_size(log_label, 728, 22)?;
 
         let log = ui.create(WidgetKind::TextArea, Some(""))?;
         ui.attach(window, log)?;
-        ui.set_position(log, 16, 162)?;
-        ui.set_size(log, 728, 320)?;
+        ui.set_position(log, 16, 184)?;
+        ui.set_size(log, 728, 298)?;
 
         let reset = ui.create(WidgetKind::Button, Some("Reset field"))?;
         ui.attach(window, reset)?;
@@ -208,6 +210,7 @@ impl<B: Backend> App<B> for CompletionDemo {
         ui.set_size(guard, 728, 44)?;
 
         self.ids = Some(Ids {
+            intro,
             input,
             status,
             log,
@@ -281,8 +284,102 @@ impl<B: Backend> App<B> for CompletionDemo {
 
 fn main() -> GuiResult<()> {
     if !app::has_native_backend() {
-        eprintln!("Requires --features gtk-backend or windows-backend");
+        eprintln!("Requires --features gtk-backend, windows-backend, or cocoa-backend");
         return Ok(());
     }
     app::run("TextInput completion", CompletionDemo::new())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use native_gui_rs::backend::mock::MockBackend;
+
+    #[test]
+    fn test_completion_demo_layout_and_instruction_integrity() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let mut demo = CompletionDemo::new();
+        let window = demo.build(&mut ui).expect("build demo window");
+
+        let window_spec = ui.widget(window).expect("window spec");
+        assert_eq!(window_spec.size, Some((760, 600)));
+
+        let ids = demo.ids.expect("demo ids recorded");
+
+        // 1. Intro label has sufficient height (>= 40pt) and holds full navigation instructions.
+        let intro = ui.widget(ids.intro).expect("intro spec");
+        assert_eq!(intro.kind, WidgetKind::Label);
+        assert_eq!(intro.position, Some((16, 12)));
+        let (intro_w, intro_h) = intro.size.expect("intro size");
+        assert_eq!(intro_w, 728);
+        assert!(
+            intro_h >= 40,
+            "intro height must be at least 40pt to prevent instruction clipping, got {intro_h}"
+        );
+        let intro_text = intro.text.as_deref().unwrap_or_default();
+        assert!(
+            intro_text.contains("Up/Down selects, Enter commits, Escape dismisses"),
+            "intro text must include all keyboard navigation instructions"
+        );
+
+        // 2. Downstream controls maintain strictly non-overlapping vertical layout.
+        let input = ui.widget(ids.input).expect("input spec");
+        assert_eq!(input.kind, WidgetKind::TextInput);
+        let (input_x, input_y) = input.position.expect("input pos");
+        let (_, input_h) = input.size.expect("input size");
+        assert_eq!(input_x, 16);
+        assert!(
+            input_y >= 12 + intro_h,
+            "input y ({input_y}) must be below intro bottom ({})",
+            12 + intro_h
+        );
+
+        let status = ui.widget(ids.status).expect("status spec");
+        let (_, status_y) = status.position.expect("status pos");
+        let (_, status_h) = status.size.expect("status size");
+        assert!(
+            status_y >= input_y + input_h,
+            "status y ({status_y}) must be below input bottom ({})",
+            input_y + input_h
+        );
+
+        let log = ui.widget(ids.log).expect("log spec");
+        let (_, log_y) = log.position.expect("log pos");
+        let (_, log_h) = log.size.expect("log size");
+        assert!(
+            log_y >= status_y + status_h,
+            "log y ({log_y}) must be below status bottom ({})",
+            status_y + status_h
+        );
+
+        let reset = ui.widget(ids.reset).expect("reset spec");
+        let (_, reset_y) = reset.position.expect("reset pos");
+        let (_, reset_h) = reset.size.expect("reset size");
+        assert!(
+            reset_y >= log_y + log_h,
+            "reset button y ({reset_y}) must be below log bottom ({})",
+            log_y + log_h
+        );
+
+        let focus = ui.widget(ids.focus).expect("focus spec");
+        let (_, focus_y) = focus.position.expect("focus pos");
+        assert_eq!(reset_y, focus_y);
+
+        let guard = ui.widget(ids.guard).expect("guard spec");
+        let (_, guard_y) = guard.position.expect("guard pos");
+        let (_, guard_h) = guard.size.expect("guard size");
+        assert!(
+            guard_y >= reset_y + reset_h,
+            "guard y ({guard_y}) must be below buttons ({})",
+            reset_y + reset_h
+        );
+
+        let (_, window_h) = window_spec.size.expect("window size");
+        assert!(
+            guard_y + guard_h <= window_h,
+            "guard bottom ({}) must be within window height ({window_h})",
+            guard_y + guard_h
+        );
+    }
 }

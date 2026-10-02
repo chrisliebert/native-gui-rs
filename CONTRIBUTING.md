@@ -23,7 +23,7 @@ Leave a comment on the issue saying you'd like to work on it, and the maintainer
 ## Development workflow
 
 1. Open or reference an issue describing scope and expected behavior.
-2. If introducing a widget or cross-platform API, update docs/roadmaps/widget-expansion-roadmap.md first.
+2. If introducing a widget or cross-platform API, update the [widget expansion roadmap](docs/roadmaps/widget-expansion-roadmap.md) first.
 3. Implement behavior in at least Mock plus one native backend, then complete parity.
 4. Add or update examples under examples/.
 5. Add tests under tests/ and run cargo test.
@@ -34,7 +34,7 @@ Leave a comment on the issue saying you'd like to work on it, and the maintainer
 
 ## The widget model is closed — extend it on purpose
 
-`WidgetKind` (`src/widgets.rs`) is a deliberately closed enum — 30 variants today,
+`WidgetKind` (`src/widgets.rs`) is a deliberately closed enum — 31 variants today,
 listed in `ALL_KINDS` — and the Mock oracle is only sound because that set is finite
 and known (the book's Closed-World Soundness Theorem, Chapter 5). Adding or extending
 a widget does not break that assumption; bypassing the model does.
@@ -70,29 +70,44 @@ cross-compile checks you can run without a Mac.
 
 ## Local validation
 
-- Run all tests:
+Run commands from the repository root. Default features enable only Mock;
+passing these checks does not compile a native backend.
 
-  cargo nextest run --profile ci   # or: cargo test
+```bash
+cargo test
+cargo check --examples
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+```
 
-- Compile and lint everything:
+If installed, `cargo nextest run --profile ci` is an alternative test runner.
+For backend changes, add the matching feature to your checks and tests:
 
-  cargo check --examples
-  cargo fmt --all -- --check
-  cargo clippy --all-targets
+| Host | Feature | Native button smoke |
+|---|---|---|
+| Windows | `windows-backend` | `cargo run --features windows-backend --example gui_widget_button` |
+| Linux | `gtk-backend` | `cargo run --features gtk-backend --example gui_widget_button` |
+| macOS | `cocoa-backend` | `cargo run --features cocoa-backend --example gui_widget_button` |
 
-- Run native examples:
+Native examples open windows and need the host toolkit and display. On Linux,
+`bash scripts/run_widget_examples_headless.sh` supplies the Xvfb smoke lane.
+Serialize screenshot captures across all sessions sharing the display.
 
-  cargo run --features windows-backend --example gui_widget_button
-  cargo run --features gtk-backend --example gui_widget_button
-  bash scripts/run_widget_examples_headless.sh   # Linux, headless
+Validate documentation and repository hygiene without a Rust build:
 
-- Validate repository hygiene (fast, no Rust build needed):
+```bash
+python scripts/check_backlog.py
+python scripts/check_backlog_test.py
+python scripts/check_example_coverage.py
+python scripts/check_book.py
+python scripts/check_book.py --self-test
+python scripts/check_mojibake.py
+python scripts/check_claims.py
+```
 
-  python scripts/check_backlog.py            # backlog table: structure, ids, claims, references
-  python scripts/check_backlog_test.py       # checker self-tests
-  python scripts/check_example_coverage.py   # example twins and runner wiring
-  python scripts/check_book.py               # book structure, skeletons, links, outline
-  python scripts/check_book.py --self-test   # book checker fixtures
+Use your configured Python interpreter (`python3` on hosts without a `python`
+alias). For documentation-only changes, run the relevant checkers rather than
+unrelated native builds; validate any changed commands or examples separately.
 
 ## Code style
 

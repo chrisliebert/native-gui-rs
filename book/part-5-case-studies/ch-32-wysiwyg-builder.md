@@ -13,6 +13,7 @@ incremental adoption — appears in it at least once, solved and tested.
 - Commands: apply/invert, history caps, and gesture coalescing.
 - Interaction: a five-state machine with thresholds and snapping.
 - The shell: palette, canvas, inspector, preview — wired to one document.
+- Proportional shell layout: decoupled left-column math (`layout.rs`) and responsive reflow on `WindowResized` without container overlap.
 - The resilience layer: an autosave journal with crash recovery, and the dirty guard around destructive actions.
 - Coverage as a generated artifact, and the twin's scenarios.
 - The testing lesson this project learned here the hard way.
@@ -32,6 +33,7 @@ examples/common/wysiwyg_editor/
     json.rs         versioned .ngrs-design.json load/save with validation
     commands.rs     Command enum, apply/invert, history
     interaction.rs  the pointer/keyboard state machine
+    layout.rs       left-column proportional bounds & responsive reflow geometry
 examples/gui_wysiwyg_editor.rs     the native shell (palette, canvas, tree, inspector, preview)
 examples/mock_wysiwyg_editor.rs    the headless walkthrough (+ --coverage mode)
 ```
@@ -139,6 +141,138 @@ them by name; fixing them was part of the row).
   Discard / Later**; a journal written by a newer version is refused untouched; and
   New, Open, and Exit ask through a confirm dialog before discarding unsaved work.
 
+## Responsive reflow: the decoupled layout module
+
+Desktop visual designers demand flexible multi-pane environments. The builder's left pane stacks three distinct collection controls within a single column:
+1. **Palette** (`DataList`): The catalog of available widget kinds.
+2. **Widget Tree** (`DataList`): The hierarchical outline of the document's instantiated nodes.
+3. **Recent Designs** (`DataList`): Pointers to recent templates and design files.
+
+In early revisions of complex application shells, placing multiple collection controls into a single native container caused subtle, cross-platform visual collision bugs. Native container implementations on Win32, GTK4, and AppKit make different assumptions about parent scroll boundaries, child frame origins, and automatic layout passes. Statically hardcoding pixel heights or relying on loose vertical flow led to controls overlapping each other's headers, clipping bottom items, or failing to expand when the user maximized the window.
+
+To eliminate this fragility and keep platform work in the library rather than scattered across example event handlers, the project decoupled left-column geometry into a dedicated layout module (`examples/common/wysiwyg_editor/layout.rs`, B-660).
+
+### Proportional Bounds and Non-Overlapping Math
+
+Rather than assigning fixed pixel heights, `wysiwyg_editor::layout` defines fixed proportional ratios that divide the available vertical container height:
+
+```rust
+// From examples/common/wysiwyg_editor/layout.rs (B-660)
+pub const PALETTE_HEIGHT_RATIO: f32 = 0.45;
+pub const TREE_HEIGHT_RATIO: f32 = 0.35;
+pub const RECENTS_HEIGHT_RATIO: f32 = 0.20;
+
+pub const LEFT_COL_GAP: i32 = 6;
+```
+
+The `LeftColLayout` struct computes exact, non-overlapping bounds by reserving space for vertical gaps between panes and applying safe minimum height floors (`.max(60)` for the total available area, `.max(20)` for recents):
+
+```rust
+// From examples/common/wysiwyg_editor/layout.rs
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LeftColLayout {
+    pub palette_height: i32,
+    pub tree_height: i32,
+    pub recents_height: i32,
+    pub palette_y: i32,
+    pub tree_y: i32,
+    pub recents_y: i32,
+}
+
+impl LeftColLayout {
+    pub fn compute(left_height: i32) -> Self {
+        let total_gaps = 2 * LEFT_COL_GAP;
+        let available = (left_height - total_gaps).max(60);
+        let palette_h = ((available as f32) * PALETTE_HEIGHT_RATIO).round() as i32;
+        let tree_h = ((available as f32) * TREE_HEIGHT_RATIO).round() as i32;
+        let recents_h = (available - palette_h - tree_h).max(20);
+
+        let palette_y = 0;
+        let tree_y = palette_h + LEFT_COL_GAP;
+        let recents_y = tree_y + tree_h + LEFT_COL_GAP;
+
+        Self {
+            palette_height: palette_h,
+            tree_height: tree_h,
+            recents_height: recents_h,
+            palette_y,
+            tree_y,
+            recents_y,
+        }
+    }
+}
+```
+
+The companion helper `apply_left_col_layout` binds these mathematical bounds to the native `Ui` tree:
+
+```rust
+pub fn apply_left_col_layout<B: Backend>(
+    ui: &mut Ui<B>,
+    left_col: WidgetId,
+    palette: WidgetId,
+    tree_list: WidgetId,
+    recents_list: WidgetId,
+    left_width: i32,
+    left_height: i32,
+) -> GuiResult<LeftColLayout> {
+    let _ = ui.set_container_direction(left_col, ContainerDirection::Vertical);
+    let _ = ui.set_container_gap(left_col, LEFT_COL_GAP);
+
+    let layout = LeftColLayout::compute(left_height);
+
+    ui.set_size(palette, left_width, layout.palette_height)?;
+    ui.set_position(palette, 0, layout.palette_y)?;
+
+    ui.set_size(tree_list, left_width, layout.tree_height)?;
+    ui.set_position(tree_list, 0, layout.tree_y)?;
+
+    ui.set_size(recents_list, left_width, layout.recents_height)?;
+    ui.set_position(recents_list, 0, layout.recents_y)?;
+
+    Ok(layout)
+}
+```
+
+Because `palette_y`, `tree_y`, and `recents_y` are derived strictly from preceding heights plus `LEFT_COL_GAP`, child controls are guaranteed to never collide or paint across adjacent bounds on any platform backend.
+
+### Responsive Reflow on WindowResized
+
+When the application window is resized by the user, the native operating system emits a resize event. In `examples/gui_wysiwyg_editor.rs`, the native event loop intercepts `UiEvent::WindowResized`:
+
+```rust
+// In examples/gui_wysiwyg_editor.rs event pump
+UiEvent::WindowResized { widget_id, width, height } if widget_id == window => {
+    if width > 0 && height > 0 {
+        actions.push(Action::WindowResized { width, height });
+    }
+}
+```
+
+In the action dispatch loop, the shell invokes `compute_split_dimensions`, which subtracts the standard chrome heights (Toolbar 36 pt, Tabs 30 pt, Status bar 24 pt) and recalculates the split bounds:
+
+```rust
+Action::WindowResized { width, height } => {
+    editor_width = width;
+    editor_height = height;
+    let (left_w, _, _, split_h) =
+        wysiwyg_editor::layout::compute_split_dimensions(editor_width, editor_height);
+    let _ = wysiwyg_editor::layout::apply_left_col_layout(
+        &mut ui,
+        left_col,
+        palette,
+        tree_list,
+        recents_list,
+        left_w,
+        split_h,
+    );
+}
+```
+
+This decoupled reflow architecture yields three distinct engineering benefits:
+1. **Mathematical guarantee against container overlap:** Stacking geometry is derived from pure arithmetic with boundary clamping rather than heuristic layout passes.
+2. **Zero backend leaks in application code:** The shell interacts only with portable `Ui` methods (`set_size`, `set_position`, `set_container_gap`), completely insulating the visual designer from OS-level window messages (`WM_SIZE`, `GtkBox` allocations, or `NSView` autolayout constraints).
+3. **Headless regression verification:** Because `LeftColLayout::compute` and `compute_split_dimensions` are pure functions independent of native display servers, the layout can be exhaustively validated across varying resolutions in headless integration suites (`tests/dialog_layout_regression.rs`).
+
 ## Coverage as a generated artifact
 
 `docs/design/wysiwyg-coverage.md` is a **generated ledger**: per-`WidgetKind` ingestion
@@ -181,6 +315,7 @@ harder," it was converting the class into a convention.
   snap); canvas events drive it, the document's hit-test decides targets.
 - The shell wires palette/canvas/tree/inspector/preview to **one document through
   commands** — field editors never mutate state directly.
+- Proportional shell layout decouples left-column geometry (45% palette, 35% tree, 20% recents) into a pure module (`layout.rs`), guaranteeing zero container overlap across window resizes.
 - The resilience layer journals committed edits atomically and recovers them after
   a crash; destructive actions pass a dirty guard first.
 - The coverage ledger is generated and drift-tested; the example-target testing gap
@@ -202,9 +337,10 @@ harder," it was converting the class into a convention.
    saving and relaunch it: the recovery prompt offers the committed state back.
    Read `journal.rs` and explain why the at-rest flush — not the debounce — is what
    makes the zero-loss claim true.
+5. Run `cargo test --test dialog_layout_regression` to see how the proportional left-column layout math handles edge cases (such as constrained vertical heights) and prevents overlapping bounding boxes without requiring an active display server.
 
 *Sources:* `docs/design/wysiwyg-editor-design.md`, `docs/design/wysiwyg-coverage.md`,
-`examples/common/wysiwyg_editor/*`, `examples/gui_wysiwyg_editor.rs`,
-`examples/mock_wysiwyg_editor.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`).
+`examples/common/wysiwyg_editor/*` (including `layout.rs`), `examples/gui_wysiwyg_editor.rs`,
+`examples/mock_wysiwyg_editor.rs`, `tests/dialog_layout_regression.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`, `B-660`).
 
 **Next:** [Chapter 33 — Migrating from Webview Shells and Toolkits](ch-33-migrating-from-webviews.md) →
