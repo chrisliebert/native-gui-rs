@@ -225,17 +225,27 @@ window_info_for_pid() {
 wait_for_window() {
   local pid="$1" info=""
   local deadline=$((SECONDS + WINDOW_TIMEOUT))
-  while ((SECONDS < deadline)); do
+  # Phase 1: prefer CoreGraphics window discovery so captures get a true window ID (immune to overlapping windows)
+  while ((SECONDS < deadline - 2)); do
     if ! kill -0 "${pid}" >/dev/null 2>&1; then
       return 1
     fi
-    info="$(window_info_for_pid "${pid}")" || true
+    info="$(window_info_swift "${pid}")" || true
+    if [[ -z "${info}" ]]; then
+      info="$(window_info_jxa "${pid}")" || true
+    fi
     if [[ -n "${info}" ]]; then
-      printf '%s' "${info}"
+      printf 'cg %s' "${info}"
       return 0
     fi
     sleep 0.25
   done
+  # Phase 2: fallback to Accessibility bounds if CG window was not found
+  info="$(window_info_ax "${pid}")" || true
+  if [[ -n "${info}" ]]; then
+    printf '%s' "${info}"
+    return 0
+  fi
   return 1
 }
 
