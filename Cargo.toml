@@ -139,3 +139,5 @@ harness = false
 [lints.rust.unexpected_cfgs]
 level = "warn"
 check-cfg = ['cfg(feature, values("cargo-clippy"))']
+
+# Implemented open backlog items B-556 (unsafe audit) and B-554 (UIA) in this session.
