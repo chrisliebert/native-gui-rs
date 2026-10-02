@@ -114,13 +114,13 @@ scene and requests a redraw). `set_background_color` paints through a
 layer-backed view, and `VulkanCanvas` returns a structured `UnsupportedWidget`
 because macOS has no portable Vulkan equivalent.
 
-Remaining work: the live macOS smoke for B-200 (the selector-sensitive
-`NSTableView`/`NSOutlineView` collection bridge — ListView, TreeView,
-DataList, DataGrid and their setters — is implemented, but only the smoke
-proves the data-source selector wiring), B-181 (parity evidence,
-`platform_backend.rs` macOS arm, docs/support matrix), and B-189 (context
-menus). B-177 resolved the clippy lane; the legacy `cocoa`/`objc` stack stays
-with a module-scoped `#![allow(deprecated)]`.
+The selector-sensitive `NSTableView`/`NSOutlineView` collection bridge
+(ListView, TreeView, DataList, DataGrid and their setters; B-200),
+`platform_backend.rs` macOS arm and parity support matrix (B-181), and
+native context menus (B-189) are fully implemented and verified on macOS
+with the modern `objc2` stack. Modernization to `objc2` 0.6+ (B-632) resolved
+the clippy and deprecation lanes, completely removing legacy `cocoa`/`objc`
+dependencies.
 
 ### Session status (2026-10-02)
 
@@ -242,7 +242,7 @@ xcodebuild -version
 clang --version
 ```
 
-Do not start by installing a replacement Rust or Objective-C binding stack. The current backend uses the legacy `cocoa`/`objc` crates; an `objc2` migration is a separate decision and must not be mixed into a parity smoke.
+The backend uses the modern `objc2` 0.6+ (`objc2-foundation` 0.3.2, `objc2-app-kit` 0.3.2) stack (migrated in B-632); legacy `cocoa`/`objc` crates have been completely removed.
 
 ### 2. Establish A Clean Baseline
 
