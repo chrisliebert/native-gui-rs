@@ -2124,7 +2124,7 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
     let enabled: BOOL = if tool.enabled { YES } else { NO };
     let _: () = msg_send![item, setEnabled: enabled];
     // The delegate returns a +0 object; the toolbar retains what it keeps.
-    let _: () = msg_send![item, autorelease];
+    let _: id = msg_send![item, autorelease];
     item
 }
 
