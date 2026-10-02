@@ -2,7 +2,7 @@
   "servers": {
     "rustAnalyzer": {
       "type": "stdio",
-      "command": "rust-analyzer-mcp",
+      "command": "/Users/chris/.cargo/bin/rust-analyzer-mcp",
       "cwd": "${workspaceFolder}"
     },
     "nrg": {
