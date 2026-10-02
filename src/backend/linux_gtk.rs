@@ -1,1 +1,8918 @@
-[content omitted after successful execution: 59 characters]
+#![cfg(all(target_os = "linux", feature = "gtk-backend"))]
+
+use std::cell::Cell;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::collections::HashSet;
+use std::collections::VecDeque;
+use std::os::raw::{c_int, c_uint, c_ulong, c_void};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use gtk::glib::translate::ToGlibPtr;
+use gtk::prelude::*;
+use gtk4 as gtk;
+
+use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
+use crate::VulkanCanvasHandle;
+use crate::error::{GuiError, GuiResult};
+use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
+use crate::{
+    AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
+    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+};
+
+/// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
+/// probed on the wave host, `32767` rasterizes and `32768` reports
+/// `InvalidSize`.
+const CAIRO_MAX_RASTER_EDGE: u32 = 32767;
+
+/// Validates a canvas surface against the GTK lane's raster limits and
+/// returns the `(width, height, stride)` triple cairo needs (PERF-005b/B-540).
+///
+/// Two failure modes are mapped to a typed error *before* any draw callback
+/// touches cairo: cairo refuses image edges above [`CAIRO_MAX_RASTER_EDGE`],
+/// and the cairo-rs bindings panic on widths above `i32::MAX` and on buffers
+/// that cannot cover `stride * height`. A panic raised inside a GTK draw
+/// callback is not recoverable, so the entry points refuse instead.
+fn canvas_surface_raster_geometry(surface: &CanvasSurface) -> GuiResult<(i32, i32, i32)> {
+    let width = surface.width();
+    let height = surface.height();
+    if width == 0 || height == 0 || width > CAIRO_MAX_RASTER_EDGE || height > CAIRO_MAX_RASTER_EDGE
+    {
+        return Err(GuiError::Backend(format!(
+            "canvas surface {width}x{height} exceeds the GTK lane's {CAIRO_MAX_RASTER_EDGE}-px raster limit"
+        )));
+    }
+    // Bounded by the limit check above, so both conversions fit and the RGBA8
+    // stride stays inside `i32`.
+    Ok((width as i32, height as i32, width as i32 * 4))
+}
+
+/// Draws a `CanvasSurface` at the canvas origin (PA-101a), premultiplying
+/// into cairo's native-endian `ARgb32` layout.
+fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
+    let Ok((width, height, stride)) = canvas_surface_raster_geometry(surface) else {
+        // Un-rasterizable surfaces are refused at the entry points
+        // (`create_widget`/`set_canvas_surface`); a draw callback cannot
+        // report errors, so replay nothing.
+        return;
+    };
+    let mut data = vec![0u8; stride as usize * height as usize];
+    for (row, pixels) in surface
+        .pixels()
+        .chunks_exact(surface.width() as usize * 4)
+        .enumerate()
+    {
+        for (column, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
+            let alpha = f64::from(pixel[3]) / 255.0;
+            let offset = row * stride as usize + column * 4;
+            data[offset] = (f64::from(pixel[2]) * alpha) as u8;
+            data[offset + 1] = (f64::from(pixel[1]) * alpha) as u8;
+            data[offset + 2] = (f64::from(pixel[0]) * alpha) as u8;
+            data[offset + 3] = pixel[3];
+        }
+    }
+    if let Ok(image) = gtk::cairo::ImageSurface::create_for_data(
+        data,
+        gtk::cairo::Format::ARgb32,
+        width,
+        height,
+        stride,
+    ) {
+        let _ = ctx.set_source_surface(&image, 0.0, 0.0);
+        let _ = ctx.paint();
+    }
+}
+
+/// Parses an ISO `YYYY-MM-DD` date into its parts, mirroring the Win32
+/// backend's parser (`windows_win32.rs::parse_iso_date`) so both lanes
+/// accept the same input for `set_date_value` (B-351).
+fn parse_iso_date(iso_date: &str) -> Option<(i32, u32, u32)> {
+    let mut parts = iso_date.split('-');
+    let year = parts.next()?.trim().parse::<i32>().ok()?;
+    let month = parts.next()?.trim().parse::<u32>().ok()?;
+    let day = parts.next()?.trim().parse::<u32>().ok()?;
+    if parts.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    Some((year, month, day))
+}
+
+/// Formats a calendar's selected day as the shared ISO `YYYY-MM-DD` string.
+fn iso_date_from_calendar(calendar: &gtk::Calendar) -> String {
+    let date = calendar.date();
+    format!(
+        "{:04}-{:02}-{:02}",
+        date.year(),
+        date.month(),
+        date.day_of_month()
+    )
+}
+
+/// Maps a GDK monitor to the portable display metrics (CAP-005, B-383).
+///
+/// GDK exposes no persistent monitor id, so the ordinal (1-based) is used as
+/// the session identifier, and the monitor containing the desktop origin is
+/// the primary (X11's primary region starts at the origin). The gtk4-rs 0.11
+/// bindings do not expose `gdk_monitor_get_workarea`, so the work area is
+/// reported as the full geometry instead of inventing reserved space.
+fn display_info_for_monitor(monitor: &gtk::gdk::Monitor, index: usize) -> crate::DisplayInfo {
+    let geometry = monitor.geometry();
+    let bounds = crate::DisplayRect::new(
+        geometry.x(),
+        geometry.y(),
+        geometry.width(),
+        geometry.height(),
+    );
+    let name = monitor
+        .connector()
+        .filter(|connector| !connector.is_empty())
+        .or_else(|| monitor.model())
+        .map(|name| name.to_string())
+        .unwrap_or_else(|| format!("Monitor {}", index + 1));
+    crate::DisplayInfo::new(
+        (index + 1) as u32,
+        &name,
+        bounds,
+        bounds,
+        f64::from(monitor.scale_factor()),
+        bounds.contains(0, 0),
+    )
+}
+
+/// Metrics for the monitor a surface currently sits on, used by the DPI
+/// bridge to re-report a window's display after a monitor move (B-383).
+fn display_info_for_surface(surface: &gtk::gdk::Surface) -> Option<crate::DisplayInfo> {
+    use gtk::gio::prelude::ListModelExt;
+
+    let display = surface.display();
+    let monitor = display.monitor_at_surface(surface)?;
+    let monitors = display.monitors();
+    for index in 0..monitors.n_items() {
+        if let Some(candidate) = monitors
+            .item(index)
+            .and_then(|item| item.downcast::<gtk::gdk::Monitor>().ok())
+        {
+            if candidate == monitor {
+                return Some(display_info_for_monitor(&monitor, index as usize));
+            }
+        }
+    }
+    Some(display_info_for_monitor(&monitor, 0))
+}
+
+/// Installs the CAP-005 DPI bridge on a window's surface (B-383): GDK raises
+/// `notify::scale-factor` when the window moves to a monitor with a
+/// different scale, so the bridge re-reports the window's display as
+/// `UiEvent::DisplayChanged` (the Win32 `WM_DPICHANGED` analogue). The weak
+/// reference keeps the signal handler from forming an ownership cycle with
+/// the surface.
+fn install_display_bridge(events: &Rc<RefCell<VecDeque<UiEvent>>>, surface: &gtk::gdk::Surface) {
+    let weak_surface = surface.downgrade();
+    let events = Rc::clone(events);
+    surface.connect_scale_factor_notify(move |_| {
+        let Some(surface) = weak_surface.upgrade() else {
+            return;
+        };
+        if let Some(display) = display_info_for_surface(&surface) {
+            events
+                .borrow_mut()
+                .push_back(UiEvent::DisplayChanged { display });
+        }
+    });
+}
+
+/// Renders the canvas content through cairo using the shared scene model.
+/// The backend does not invent a white background or editor grid; it only
+/// paints the app-owned `CanvasSurface` and the stored `CanvasScene`.
+fn draw_canvas_content(
+    ctx: &gtk::cairo::Context,
+    scene: &Option<CanvasScene>,
+    surface: &Option<CanvasSurface>,
+) {
+    let channel = |value: u8| value as f64 / 255.0;
+
+    if let Some(surface) = surface {
+        draw_canvas_surface(ctx, surface);
+    }
+
+    let Some(scene) = scene else {
+        return;
+    };
+
+    for primitive in &scene.primitives {
+        match primitive {
+            CanvasPrimitive::Rect {
+                rect:
+                    CanvasRect {
+                        x,
+                        y,
+                        width,
+                        height,
+                    },
+                fill,
+                stroke,
+                stroke_width,
+            } => {
+                let (x, y, width, height) = (*x as f64, *y as f64, *width as f64, *height as f64);
+                if let Some(color) = fill {
+                    ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
+                    ctx.rectangle(x, y, width, height);
+                    let _ = ctx.fill();
+                }
+                if let Some(color) = stroke {
+                    ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
+                    ctx.set_line_width(*stroke_width as f64);
+                    ctx.rectangle(x, y, width, height);
+                    let _ = ctx.stroke();
+                }
+            }
+            CanvasPrimitive::Line {
+                from,
+                to,
+                color,
+                width,
+            } => {
+                ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
+                ctx.set_line_width(*width as f64);
+                ctx.move_to(from.0 as f64, from.1 as f64);
+                ctx.line_to(to.0 as f64, to.1 as f64);
+                let _ = ctx.stroke();
+            }
+            CanvasPrimitive::Text {
+                pos,
+                text,
+                color,
+                size,
+            } => {
+                ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
+                ctx.set_font_size(*size as f64);
+                ctx.move_to(pos.0 as f64, pos.1 as f64);
+                let _ = ctx.show_text(text);
+            }
+            CanvasPrimitive::Image { .. } => {
+                // Image primitives are rejected before `CanvasScene` is stored,
+                // so they cannot silently disappear when the backend paints.
+            }
+        }
+    }
+}
+
+fn gtk_orientation(direction: ContainerDirection) -> gtk::Orientation {
+    match direction {
+        ContainerDirection::Vertical => gtk::Orientation::Vertical,
+        ContainerDirection::Horizontal => gtk::Orientation::Horizontal,
+    }
+}
+
+/// B-546: maps the portable 0..=100 `split_ratio` percentage onto the pixel
+/// position `GtkPaned` expects for an allocated extent.
+fn split_position(ratio_percent: i32, extent: i32) -> i32 {
+    (i64::from(extent) * i64::from(ratio_percent) / 100) as i32
+}
+
+fn gtk_toolbar_orientation(orientation: ToolbarOrientation) -> gtk::Orientation {
+    match orientation {
+        ToolbarOrientation::Horizontal => gtk::Orientation::Horizontal,
+        ToolbarOrientation::Vertical => gtk::Orientation::Vertical,
+    }
+}
+
+/// Separators run across the toolbar, so they take the cross-axis
+/// orientation of the strip.
+fn gtk_toolbar_separator(orientation: ToolbarOrientation) -> gtk::Orientation {
+    match orientation {
+        ToolbarOrientation::Horizontal => gtk::Orientation::Vertical,
+        ToolbarOrientation::Vertical => gtk::Orientation::Horizontal,
+    }
+}
+
+/// Applies a user click through the shared toolbar rules and queues the
+/// resulting event(s). Radio exclusivity and the disabled/dropdown precedence
+/// come from `toolbar::click_tool`, so GTK matches Mock and Win32.
+fn emit_tool_click(
+    widget_id: WidgetId,
+    tool_id: ToolId,
+    items: &Rc<RefCell<Vec<ToolbarItem>>>,
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+) {
+    match toolbar::click_tool(&mut items.borrow_mut(), tool_id) {
+        Ok(toolbar::ToolInteraction::Activated(id)) => {
+            events.borrow_mut().push_back(UiEvent::ToolActivated {
+                widget_id,
+                tool_id: id,
+            });
+        }
+        Ok(toolbar::ToolInteraction::Dropdown(id)) => {
+            events.borrow_mut().push_back(UiEvent::ToolDropdown {
+                widget_id,
+                tool_id: id,
+            });
+        }
+        Ok(toolbar::ToolInteraction::Toggled(changes)) => {
+            for (id, checked) in changes {
+                events.borrow_mut().push_back(UiEvent::ToolToggled {
+                    widget_id,
+                    tool_id: id,
+                    checked,
+                });
+            }
+        }
+        Ok(toolbar::ToolInteraction::Ignored(_)) | Err(_) => {}
+    }
+}
+
+/// NPC-008b / B-391: pointer enter/leave over a tool queues `ToolHovered`
+/// (the tool id on enter, `None` on leave), matching the Win32 lane's
+/// `TBN_HOTITEMCHANGE` bridge.
+fn emit_tool_hover(
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    widget_id: WidgetId,
+    tool_id: Option<ToolId>,
+) {
+    events
+        .borrow_mut()
+        .push_back(UiEvent::ToolHovered { widget_id, tool_id });
+}
+
+/// NPC-008b / B-391: a right-click on a tool queues `ToolContext`; the
+/// application composes the menu — the same contract Win32's context bridge
+/// and Mock's injection follow.
+fn emit_tool_context(
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    widget_id: WidgetId,
+    tool_id: ToolId,
+) {
+    events
+        .borrow_mut()
+        .push_back(UiEvent::ToolContext { widget_id, tool_id });
+}
+
+fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
+    let mut properties = Vec::with_capacity(2);
+    if let Some(name) = spec.accessibility.name.as_deref() {
+        properties.push(gtk::accessible::Property::Label(name));
+    }
+    if let Some(description) = spec.accessibility.description.as_deref() {
+        properties.push(gtk::accessible::Property::Description(description));
+    }
+    if !properties.is_empty() {
+        widget.update_property(&properties);
+    }
+}
+
+fn parse_progress_fraction(spec: &WidgetSpec) -> f64 {
+    let Some(text) = &spec.text else {
+        return 0.0;
+    };
+
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return 0.0;
+    }
+
+    if let Some(percent) = trimmed.strip_suffix('%') {
+        if let Ok(value) = percent.trim().parse::<f64>() {
+            return (value / 100.0).clamp(0.0, 1.0);
+        }
+        return 0.0;
+    }
+
+    if let Ok(value) = trimmed.parse::<f64>() {
+        if value > 1.0 {
+            return (value / 100.0).clamp(0.0, 1.0);
+        }
+        return value.clamp(0.0, 1.0);
+    }
+
+    0.0
+}
+
+fn combo_box_options(spec: &WidgetSpec) -> Vec<String> {
+    if let Some(text) = &spec.text {
+        let items: Vec<String> = text
+            .split('|')
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(ToOwned::to_owned)
+            .collect();
+
+        if !items.is_empty() {
+            return items;
+        }
+    }
+
+    vec![
+        "Option 1".to_owned(),
+        "Option 2".to_owned(),
+        "Option 3".to_owned(),
+    ]
+}
+
+fn data_list_items(spec: &WidgetSpec) -> Vec<String> {
+    if !spec.data_list_items.is_empty() {
+        return spec.data_list_items.clone();
+    }
+
+    if let Some(text) = &spec.text {
+        let items: Vec<String> = text
+            .lines()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(ToOwned::to_owned)
+            .collect();
+        if !items.is_empty() {
+            return items;
+        }
+    }
+
+    Vec::new()
+}
+
+fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
+    if !spec.tree_items.is_empty() {
+        let mut rows = Vec::new();
+        for item in &spec.tree_items {
+            rows.extend(item.indented_rows());
+        }
+        return rows;
+    }
+
+    spec.text
+        .iter()
+        .flat_map(|text| text.lines().map(ToOwned::to_owned))
+        .collect()
+}
+
+/// WINWIDGET-012 (B-563): column bookkeeping for one `ListView`.
+///
+/// The lane composes columns inside the shipped `gtk::ListBox` row contract
+/// (one row per record, so selection/activation/drag indexes are data-row
+/// indexes), one `gtk::SizeGroup` per column so the header and every row's
+/// cell share the column's width.
+struct NativeListColumns {
+    columns: Vec<ColumnSpec>,
+    groups: Vec<gtk::SizeGroup>,
+}
+
+/// Attaches the row drop target a list row needs when the widget accepts
+/// drops: the hit-tested target index is the row's position in the list box.
+fn wire_row_drop_target(
+    content: &impl IsA<gtk::Widget>,
+    drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+) {
+    let Some((events, target_widget)) = drop else {
+        return;
+    };
+    let drop_events = Rc::clone(events);
+    let target_widget = *target_widget;
+    let drop_target = gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
+    drop_target.connect_drop(move |target, value, _x, _y| {
+        let Ok(text) = value.get::<String>() else {
+            return false;
+        };
+        let Some(source_indices) = deserialize_row_indices(&text) else {
+            return false;
+        };
+        let target_index = target
+            .widget()
+            .and_then(|content| content.parent())
+            .and_then(|parent| parent.downcast::<gtk::ListBoxRow>().ok())
+            .map(|row| row.index() as usize)
+            .unwrap_or(0);
+        drop_events.borrow_mut().push_back(UiEvent::Dropped {
+            widget_id: target_widget,
+            target_index,
+            source_indices,
+        });
+        true
+    });
+    content.add_controller(drop_target);
+}
+
+/// Builds one row's content: the shipped single label, or a columned
+/// horizontal cell box joining the column size groups (B-563).
+fn new_row_content(
+    cells: &[String],
+    columns: &[ColumnSpec],
+    groups: &[gtk::SizeGroup],
+    drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+) -> gtk::Widget {
+    if columns.is_empty() {
+        let label = gtk::Label::new(Some(cells.first().map(String::as_str).unwrap_or_default()));
+        label.set_xalign(0.0);
+        wire_row_drop_target(&label, drop);
+        return label.upcast();
+    }
+
+    let cell_box = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    for (index, column) in columns.iter().enumerate() {
+        let text = cells.get(index).map(String::as_str).unwrap_or_default();
+        let label = gtk::Label::new(Some(text));
+        label.set_xalign(0.0);
+        label.set_hexpand(true);
+        if let Some(width) = column.width {
+            label.set_width_request(width);
+        }
+        if let Some(group) = groups.get(index) {
+            group.add_widget(&label);
+        }
+        cell_box.append(&label);
+    }
+    wire_row_drop_target(&cell_box, drop);
+    cell_box.upcast()
+}
+
+/// The cell texts one row content currently renders (B-563): a single cell
+/// for the shipped label rows, one per label for columned cell boxes.
+fn row_content_cells(content: &gtk::Widget) -> Vec<String> {
+    if let Some(label) = content.downcast_ref::<gtk::Label>() {
+        return vec![label.text().to_string()];
+    }
+    if let Some(cell_box) = content.downcast_ref::<gtk::Box>() {
+        let mut cells = Vec::new();
+        let mut child = cell_box.first_child();
+        while let Some(candidate) = child {
+            if let Some(label) = candidate.downcast_ref::<gtk::Label>() {
+                cells.push(label.text().to_string());
+            }
+            child = candidate.next_sibling();
+        }
+        return cells;
+    }
+    Vec::new()
+}
+
+/// The cell texts every row of the list currently renders, in order.
+///
+/// Only `GtkListBoxRow` children count: GTK reparents a row's header widget
+/// into the list's child list, so headers must be skipped or they would
+/// look like an extra empty row (B-563).
+fn row_contents(list: &gtk::ListBox) -> Vec<Vec<String>> {
+    let mut rows = Vec::new();
+    let mut row = list.first_child();
+    while let Some(child) = row {
+        row = child.next_sibling();
+        let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() else {
+            continue;
+        };
+        let cells = list_row
+            .child()
+            .map(|content| row_content_cells(&content))
+            .unwrap_or_default();
+        rows.push(cells);
+    }
+    rows
+}
+
+/// Rewrites a row content's cells in place when the layout matches (B-563);
+/// returns `false` when the row has to be re-composed instead (a cell-count
+/// change, e.g. switching between the label and columned contracts).
+fn update_row_cells_in_place(content: &gtk::Widget, cells: &[String]) -> bool {
+    if let Some(label) = content.downcast_ref::<gtk::Label>() {
+        if let Some(text) = cells.first().filter(|_| cells.len() == 1) {
+            label.set_text(text);
+            return true;
+        }
+        return false;
+    }
+    if let Some(cell_box) = content.downcast_ref::<gtk::Box>() {
+        let mut labels = Vec::new();
+        let mut child = cell_box.first_child();
+        while let Some(candidate) = child {
+            if let Some(label) = candidate.downcast_ref::<gtk::Label>() {
+                labels.push(label.clone());
+            }
+            child = candidate.next_sibling();
+        }
+        if labels.len() != cells.len() {
+            return false;
+        }
+        for (label, cell) in labels.iter().zip(cells) {
+            label.set_text(cell);
+        }
+        return true;
+    }
+    false
+}
+
+/// Builds the column header strip: one label per column, joined to the same
+/// size groups as the cells so titles share the column widths (B-563).
+fn column_header_strip(columns: &[ColumnSpec], groups: &[gtk::SizeGroup]) -> gtk::Box {
+    let strip = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    strip.add_css_class("heading");
+    for (index, column) in columns.iter().enumerate() {
+        let label = gtk::Label::new(Some(&column.title));
+        label.set_xalign(0.0);
+        label.set_hexpand(true);
+        label.add_css_class("heading");
+        if let Some(width) = column.width {
+            label.set_width_request(width);
+        }
+        if let Some(group) = groups.get(index) {
+            group.add_widget(&label);
+        }
+        strip.append(&label);
+    }
+    strip
+}
+
+/// Installs the list's header function (B-563): GTK only displays row
+/// headers for a list box that has one, and it re-runs the function when
+/// rows move, so the strip stays on the first row. `update_list_headers`
+/// then re-establishes the authoritative state after every row write.
+fn install_list_header_func(
+    list: &gtk::ListBox,
+    columns: Vec<ColumnSpec>,
+    groups: Vec<gtk::SizeGroup>,
+) {
+    list.set_header_func(move |row, _before| {
+        if row.index() == 0 && !columns.is_empty() {
+            row.set_header(Some(&column_header_strip(&columns, &groups)));
+        } else {
+            row.set_header(None::<&gtk::Widget>);
+        }
+    });
+}
+
+/// Rebuilds the column header above the first row (B-563). Headers are
+/// managed explicitly after every row write so splicing rows cannot leave
+/// one behind on the wrong row.
+fn update_list_headers(list: &gtk::ListBox, columns: &[ColumnSpec], groups: &[gtk::SizeGroup]) {
+    let header = if columns.is_empty() {
+        None
+    } else {
+        Some(column_header_strip(columns, groups))
+    };
+
+    let mut row = list.first_child();
+    let mut index = 0usize;
+    while let Some(child) = row {
+        row = child.next_sibling();
+        let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() else {
+            continue;
+        };
+        if index == 0 {
+            list_row.set_header(header.as_ref());
+        } else if list_row.header().is_some() {
+            list_row.set_header(None::<&gtk::Widget>);
+        }
+        index += 1;
+    }
+}
+
+fn set_data_list_widget_items(
+    list: &gtk::ListBox,
+    items: &[String],
+    drop: Option<(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+) {
+    while let Some(child) = list.first_child() {
+        list.remove(&child);
+    }
+
+    for item in items {
+        let content = new_row_content(&[item.clone()], &[], &[], drop.as_ref());
+        list.append(&content);
+    }
+}
+
+/// Splices row cell vectors into the list's existing rows (DX-009/B-569,
+/// WINWIDGET-012/B-563).
+///
+/// Keyed applies route through the plain population setter, so the lane
+/// splices instead of rebuilding: the longest common prefix and suffix stay
+/// untouched, the changed middle is rewritten in place (one reused row
+/// widget per position - the `updated`/`moved` case; a cell-count change
+/// recomposes just that row), and only the surplus tail of that run is
+/// inserted or removed. Rebuilding would drop every row widget, and with
+/// them the native selection and the scroll metrics the anchor capability
+/// observes.
+fn splice_list_rows(
+    list: &gtk::ListBox,
+    previous: &[Vec<String>],
+    rows: &[Vec<String>],
+    columns: &[ColumnSpec],
+    groups: &[gtk::SizeGroup],
+    drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+) {
+    let prefix = previous
+        .iter()
+        .zip(rows.iter())
+        .take_while(|(old, new)| old == new)
+        .count();
+    let suffix = previous[prefix..]
+        .iter()
+        .rev()
+        .zip(rows[prefix..].iter().rev())
+        .take_while(|(old, new)| old == new)
+        .count();
+    let old_middle = previous.len() - prefix - suffix;
+    let new_middle = rows.len() - prefix - suffix;
+    let reused = old_middle.min(new_middle);
+
+    let mut row = list.row_at_index(prefix as i32);
+    for offset in 0..reused {
+        let Some(current) = row else { break };
+        if let Some(content) = current.child() {
+            if !update_row_cells_in_place(&content, &rows[prefix + offset]) {
+                let replacement = new_row_content(&rows[prefix + offset], columns, groups, drop);
+                current.set_child(Some(&replacement));
+            }
+        }
+        row = current
+            .next_sibling()
+            .and_then(|next| next.downcast::<gtk::ListBoxRow>().ok());
+    }
+
+    if new_middle > old_middle {
+        // Insert the run behind the rewritten rows, before the retained
+        // suffix.
+        let mut position = (prefix + reused) as i32;
+        for cells in &rows[prefix + reused..prefix + new_middle] {
+            list.insert(&new_row_content(cells, columns, groups, drop), position);
+            position += 1;
+        }
+    } else if old_middle > new_middle {
+        // Drop the surplus run from the old middle; each removal shifts the
+        // following rows down, so the same index serves every removal.
+        for _ in 0..(old_middle - new_middle) {
+            if let Some(surplus) = list.row_at_index((prefix + reused) as i32) {
+                list.remove(&surplus);
+            }
+        }
+    }
+}
+
+/// The nearest `GtkScrolledWindow` ancestor of `widget`, if any (B-569):
+/// the scroll state the DX-009 anchor capability observes and drives.
+fn scrolled_ancestor(widget: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
+    let mut current = widget.parent();
+    while let Some(parent) = current {
+        if let Some(scroller) = parent.downcast_ref::<gtk::ScrolledWindow>() {
+            return Some(scroller.clone());
+        }
+        current = parent.parent();
+    }
+    None
+}
+
+/// Maps a list's scrolled ancestor to the topmost visible row (B-569).
+///
+/// `compute_bounds` reports positions in rendered viewport space (the scroll
+/// translation is already applied), so the anchor is the first row whose
+/// bottom edge is still inside the viewport. `None` when the list has no
+/// scrolled ancestor to observe (the shared model then skips re-anchoring
+/// instead of guessing) or when it has no rows.
+fn list_visible_anchor(list: &gtk::ListBox) -> Option<usize> {
+    let scroller = scrolled_ancestor(list.upcast_ref())?;
+    // Half a pixel of slack so the row sitting exactly at the viewport edge
+    // - the row a re-anchor just scrolled to - counts as visible.
+    let slack = 0.5;
+    let mut row = list.first_child();
+    let mut index = 0usize;
+    while let Some(child) = row {
+        row = child.next_sibling();
+        if !child.is::<gtk::ListBoxRow>() {
+            // The list's child list also carries row headers (B-563); they
+            // are not rows and must not shift the anchor index.
+            continue;
+        }
+        let bottom = child
+            .compute_bounds(&scroller)
+            .map(|rect| f64::from(rect.y()) + f64::from(rect.height()));
+        if bottom.is_some_and(|bottom| bottom > slack) {
+            return Some(index);
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Scrolls a list's scrolled ancestor so `index` is its topmost visible row
+/// (B-569), clamped to the adjustment's legal range.
+///
+/// The scroll is deferred to the next idle so it measures row bounds after
+/// GTK has run the relayout a row write queued - a synchronous measure can
+/// read the previous (or pre-layout placeholder) allocation and land the
+/// viewport on the wrong row. The row's rendered position is converted to a
+/// target value by adding the current scroll offset.
+fn scroll_list_to_row(list: &gtk::ListBox, index: usize) {
+    let list = list.clone();
+    gtk::glib::idle_add_local_once(move || scroll_list_to_row_now(&list, index));
+}
+
+fn scroll_list_to_row_now(list: &gtk::ListBox, index: usize) {
+    let Some(scroller) = scrolled_ancestor(list.upcast_ref()) else {
+        return;
+    };
+    let Some(row) = list.row_at_index(index as i32) else {
+        return;
+    };
+    let Some(bounds) = row.compute_bounds(&scroller) else {
+        return;
+    };
+    let adjustment = scroller.vadjustment();
+    let max = (adjustment.upper() - adjustment.page_size()).max(adjustment.lower());
+    let target = adjustment.value() + f64::from(bounds.y());
+    adjustment.set_value(target.clamp(adjustment.lower(), max));
+}
+
+/// Row height of the grid's cairo layout; the anchor math divides by it
+/// (B-569).
+const DATA_GRID_ROW_HEIGHT: f64 = 24.0;
+
+/// Topmost visible grid row from the scrolled ancestor's position (B-569).
+///
+/// `compute_bounds` reports the grid's position in rendered viewport space,
+/// so the first visible row is the offset of the viewport top inside the
+/// grid divided by the row height.
+fn grid_visible_anchor(grid: &NativeDataGrid) -> Option<usize> {
+    let scroller = scrolled_ancestor(grid.area.upcast_ref())?;
+    let row_count = grid
+        .model
+        .borrow()
+        .as_ref()
+        .map(|model| model.row_count())
+        .unwrap_or(0);
+    if row_count == 0 {
+        return None;
+    }
+    let top = grid
+        .area
+        .compute_bounds(&scroller)
+        .map(|rect| f64::from(rect.y()))
+        .unwrap_or(0.0);
+    let offset = (-top).max(0.0);
+    Some(((offset / DATA_GRID_ROW_HEIGHT).floor() as usize).min(row_count - 1))
+}
+
+/// Scrolls a grid's scrolled ancestor so `index` is its topmost visible row
+/// (B-569), clamped to the adjustment's legal range; deferred to the next
+/// idle for the same post-relayout reason as the list scroll.
+fn scroll_grid_to_row(grid: &NativeDataGrid, index: usize) {
+    let area = grid.area.clone();
+    gtk::glib::idle_add_local_once(move || {
+        let Some(scroller) = scrolled_ancestor(area.upcast_ref()) else {
+            return;
+        };
+        let top = area
+            .compute_bounds(&scroller)
+            .map(|rect| f64::from(rect.y()))
+            .unwrap_or(0.0);
+        let adjustment = scroller.vadjustment();
+        let max = (adjustment.upper() - adjustment.page_size()).max(adjustment.lower());
+        // Rendered top converted back to the value space, then the row offset.
+        let target = adjustment.value() + top + index as f64 * DATA_GRID_ROW_HEIGHT;
+        adjustment.set_value(target.clamp(adjustment.lower(), max));
+    });
+}
+
+/// Wires a `GtkListBox`'s selection signals into the shared event queue.
+///
+/// B-545: GTK selects the first focusable row when the list gains keyboard
+/// focus, and `select_row` echoes programmatic changes; neither is a user
+/// choice, so only selection changes that a pointer or key press preceded
+/// are reported (matching the Mock/Win32 silent `set_selected_index`
+/// contract). Capture-phase controllers arm the gate before GTK's own
+/// handlers run, so click selection and arrow-key navigation keep
+/// reporting; the gate is consumed by the next selection and cleared when
+/// focus leaves the list. B-572: the multiple-selection signal consumes the
+/// same gate, so `set_selected_indices` (which selects through the native
+/// widget) no longer echoes `MultiSelectionChanged` while a user's
+/// multi-select still reports; the echo counter covers any notification a
+/// backend write raises synchronously.
+fn wire_list_box_selection(
+    list: &gtk::ListBox,
+    widget_id: WidgetId,
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    echo_suppression: &Rc<Cell<usize>>,
+) {
+    let user_choice = Rc::new(Cell::new(false));
+
+    let press_gate = Rc::clone(&user_choice);
+    let click = gtk::GestureClick::new();
+    click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    click.connect_pressed(move |_, _, _, _| press_gate.set(true));
+    list.add_controller(click);
+
+    let key_gate = Rc::clone(&user_choice);
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(move |_, _, _, _| {
+        key_gate.set(true);
+        gtk::glib::Propagation::Proceed
+    });
+    list.add_controller(keys);
+
+    let focus_gate = Rc::clone(&user_choice);
+    let focus = gtk::EventControllerFocus::new();
+    focus.connect_leave(move |_| focus_gate.set(false));
+    list.add_controller(focus);
+
+    let selection_events = Rc::clone(events);
+    let row_gate = Rc::clone(&user_choice);
+    list.connect_row_selected(move |_, row| {
+        if !row_gate.replace(false) {
+            return;
+        }
+        let selected = row
+            .as_ref()
+            .and_then(|value| value.child())
+            .and_then(|child| child.downcast::<gtk::Label>().ok())
+            .map(|label| label.text().to_string());
+        let index = row.as_ref().and_then(|value| {
+            let row_index = value.index();
+            (row_index >= 0).then_some(row_index as usize)
+        });
+        selection_events
+            .borrow_mut()
+            .push_back(UiEvent::SelectionChanged {
+                widget_id,
+                selected,
+                index,
+            });
+    });
+
+    let multi_events = Rc::clone(events);
+    let multi_gate = Rc::clone(&user_choice);
+    let multi_echo = Rc::clone(echo_suppression);
+    list.connect_selected_rows_changed(move |list| {
+        if list.selection_mode() != gtk::SelectionMode::Multiple {
+            return;
+        }
+        // B-572: a suppressed write (or a selection change no user
+        // interaction preceded) is not user intent and stays silent.
+        if multi_echo.get() > 0 || !multi_gate.replace(false) {
+            return;
+        }
+        let indices: Vec<usize> = list
+            .selected_rows()
+            .iter()
+            .map(|row| row.index() as usize)
+            .collect();
+        multi_events
+            .borrow_mut()
+            .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
+    });
+
+    let activated_events = Rc::clone(events);
+    list.connect_row_activated(move |_, row| {
+        let index = row.index();
+        activated_events.borrow_mut().push_back(UiEvent::Activated {
+            widget_id,
+            index: (index >= 0).then_some(index as usize),
+        });
+    });
+}
+
+fn serialize_row_indices(indices: &[usize]) -> String {
+    indices
+        .iter()
+        .map(|index| index.to_string())
+        .collect::<Vec<String>>()
+        .join(",")
+}
+
+fn deserialize_row_indices(text: &str) -> Option<Vec<usize>> {
+    text.split(',')
+        .filter(|part| !part.is_empty())
+        .map(str::parse::<usize>)
+        .collect::<Result<Vec<usize>, _>>()
+        .ok()
+}
+
+fn selected_indices_of(widget: Option<&gtk::Widget>) -> Vec<usize> {
+    widget
+        .and_then(|value| value.downcast_ref::<gtk::ListBox>())
+        .map(|list| {
+            list.selected_rows()
+                .iter()
+                .map(|row| row.index() as usize)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
+    let mut primary = false;
+    let mut shift = false;
+    let mut alt = false;
+    let mut key: Option<String> = None;
+
+    for token in shortcut
+        .split('+')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        match token.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" | "cmd" | "command" => primary = true,
+            "shift" => shift = true,
+            "alt" | "option" => alt = true,
+            other => {
+                let parsed = match other {
+                    "enter" | "return" => "Return".to_owned(),
+                    "esc" | "escape" => "Escape".to_owned(),
+                    "tab" => "Tab".to_owned(),
+                    "space" => "space".to_owned(),
+                    "del" | "delete" => "Delete".to_owned(),
+                    _ if other.len() == 1 => other.to_ascii_uppercase(),
+                    _ => {
+                        let upper = other.to_ascii_uppercase();
+                        let number = upper.strip_prefix('F')?;
+                        let value = number.parse::<u8>().ok()?;
+                        if (1..=24).contains(&value) {
+                            upper
+                        } else {
+                            return None;
+                        }
+                    }
+                };
+                key = Some(parsed);
+            }
+        }
+    }
+
+    let key = key?;
+    let mut accel = String::new();
+    if primary {
+        accel.push_str("<Primary>");
+    }
+    if shift {
+        accel.push_str("<Shift>");
+    }
+    if alt {
+        accel.push_str("<Alt>");
+    }
+    accel.push_str(&key);
+    Some(accel)
+}
+
+/// Whether a key stroke is claimed by a registered menu accelerator.
+///
+/// The CAP-002c precedence contract resolves accelerators before the widget
+/// sees the press: a claimed stroke reports `MenuItemSelected` and produces
+/// no `KeyDown`/`Char`. GTK resolves application accelerators late (in the
+/// window's shortcut pass, after the focused widget had the event), so the
+/// lane resolves the stroke against the registered accelerators itself -
+/// the same early resolution the Win32 class-proc bridge performs
+/// (`accelerator_consumed_char`), so both lanes report the same contract.
+fn stroke_claims_accelerator(
+    app: &gtk::Application,
+    key: gtk::gdk::Key,
+    state: gtk::gdk::ModifierType,
+) -> bool {
+    use gtk::gio::prelude::*;
+    use gtk::prelude::*;
+
+    let relevant = gtk::gdk::ModifierType::CONTROL_MASK
+        | gtk::gdk::ModifierType::SHIFT_MASK
+        | gtk::gdk::ModifierType::ALT_MASK
+        | gtk::gdk::ModifierType::SUPER_MASK;
+    for action_name in app.list_actions() {
+        let Some(action) = app.lookup_action(&action_name) else {
+            continue;
+        };
+        if !action.is_enabled() {
+            continue;
+        }
+        for accel in app.accels_for_action(&format!("app.{action_name}")) {
+            let Some((accel_key, accel_state)) = gtk::accelerator_parse(accel.as_str()) else {
+                continue;
+            };
+            if accel_key == key && (accel_state & relevant) == (state & relevant) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn gtk_alert_title(level: AlertLevel) -> &'static str {
+    match level {
+        AlertLevel::Info => "Information",
+        AlertLevel::Warning => "Warning",
+        AlertLevel::Error => "Error",
+    }
+}
+
+fn css_class_for_widget(widget_id: WidgetId) -> String {
+    format!("ngrs-bg-{}", widget_id.0)
+}
+
+fn apply_widget_background_color(
+    widget: &gtk::Widget,
+    widget_id: WidgetId,
+    color: Color,
+    css_providers: &mut Vec<gtk::CssProvider>,
+) -> GuiResult<()> {
+    let class = css_class_for_widget(widget_id);
+    let css = format!(
+        ".{class}, .{class} > * {{ background-color: rgb({r}, {g}, {b}); background-image: none; }}",
+        r = color.r,
+        g = color.g,
+        b = color.b,
+    );
+
+    let provider = gtk::CssProvider::new();
+    provider.load_from_data(&css);
+
+    let Some(display) = gtk::gdk::Display::default() else {
+        return Err(GuiError::Backend(
+            "No default GTK display available".to_owned(),
+        ));
+    };
+
+    gtk::style_context_add_provider_for_display(
+        &display,
+        &provider,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+
+    widget.add_css_class(&class);
+    css_providers.push(provider);
+    Ok(())
+}
+
+/// DX-006b: applies a container's uniform content inset as a per-widget CSS
+/// padding rule (GTK boxes have no padding property of their own).
+fn apply_widget_padding(
+    widget: &gtk::Widget,
+    widget_id: WidgetId,
+    padding: i32,
+    css_providers: &mut Vec<gtk::CssProvider>,
+) -> GuiResult<()> {
+    let class = format!("ngrs-pad-{}", widget_id.0);
+    let css = format!(".{class} {{ padding: {}px; }}", padding.max(0));
+
+    let provider = gtk::CssProvider::new();
+    provider.load_from_data(&css);
+
+    let Some(display) = gtk::gdk::Display::default() else {
+        return Err(GuiError::Backend(
+            "No default GTK display available".to_owned(),
+        ));
+    };
+
+    gtk::style_context_add_provider_for_display(
+        &display,
+        &provider,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+
+    widget.add_css_class(&class);
+    css_providers.push(provider);
+    Ok(())
+}
+
+/// Formats a shared-model color as a GTK CSS `rgb()` value.
+fn rgb(color: Color) -> String {
+    format!("rgb({}, {}, {})", color.r, color.g, color.b)
+}
+
+/// Resolves the GTK light/dark preference (CAP-004c): the explicit
+/// `gtk-application-prefer-dark-theme` flag wins, otherwise a `-dark` theme
+/// name counts as dark.
+fn theme_mode_from_settings(settings: &gtk::Settings) -> Option<ThemeMode> {
+    if settings.is_gtk_application_prefer_dark_theme() {
+        return Some(ThemeMode::Dark);
+    }
+    let name = settings.gtk_theme_name()?;
+    Some(if name.to_lowercase().contains("dark") {
+        ThemeMode::Dark
+    } else {
+        ThemeMode::Light
+    })
+}
+
+/// Resolves one icon name to a file-backed theme hit (CAP-004d / B-581).
+///
+/// GTK answers a missing name with an `image-missing` fallback paintable, so
+/// a hit is only accepted when the paintables name is the requested one and
+/// the theme backs it with a file.
+fn theme_icon_path(
+    theme: &gtk::IconTheme,
+    name: &str,
+    pixels: u32,
+) -> Option<std::path::PathBuf> {
+    use gtk::gio::prelude::FileExt;
+
+    let paintable = theme.lookup_icon(
+        name,
+        &[],
+        pixels as i32,
+        1,
+        gtk::TextDirection::None,
+        gtk::IconLookupFlags::empty(),
+    );
+    if paintable.icon_name().as_deref() == Some(std::path::Path::new("image-missing")) {
+        return None;
+    }
+    paintable.file().and_then(|file| file.path())
+}
+
+/// Converts a gdk-pixbuf into the shared straight-alpha RGBA contract,
+/// scaling to the requested edge while preserving the aspect ratio
+/// (CAP-004d).
+fn pixbuf_to_stock_raster(
+    pixbuf: &gtk::gdk_pixbuf::Pixbuf,
+    requested: u32,
+) -> GuiResult<(u32, u32, Vec<u8>)> {
+    let width = pixbuf.width().max(0) as u32;
+    let height = pixbuf.height().max(0) as u32;
+    if width == 0 || height == 0 {
+        return Err(GuiError::Backend("GTK icon has no pixels".to_owned()));
+    }
+    let row_stride = pixbuf.rowstride().max(0) as usize;
+    let channels = pixbuf.n_channels().max(0) as usize;
+    let has_alpha = pixbuf.has_alpha();
+    let bytes = pixbuf.read_pixel_bytes();
+    let data: &[u8] = bytes.as_ref();
+    if channels < 3 || data.len() < row_stride * height as usize {
+        return Err(GuiError::Backend(
+            "GTK icon pixel buffer is malformed".to_owned(),
+        ));
+    }
+
+    let mut rgba = vec![0u8; (width * height * 4) as usize];
+    for y in 0..height as usize {
+        for x in 0..width as usize {
+            let offset = y * row_stride + x * channels;
+            let (r, g, b, a) = if has_alpha {
+                (
+                    data[offset],
+                    data[offset + 1],
+                    data[offset + 2],
+                    data[offset + 3],
+                )
+            } else {
+                (data[offset], data[offset + 1], data[offset + 2], 255)
+            };
+            let target = (y * width as usize + x) * 4;
+            rgba[target] = r;
+            rgba[target + 1] = g;
+            rgba[target + 2] = b;
+            rgba[target + 3] = a;
+        }
+    }
+
+    crate::artprov::resample_rgba_centered(&rgba, width, height, requested)
+}
+
+/// Provider CSS for a resolved theme (CAP-004b): token colors, typography
+/// through `font-size`, and spacing through padding rules (plus utility
+/// classes for the remaining scale steps the built-in controls do not use).
+fn theme_css(theme: &Theme) -> String {
+    let colors = theme.colors;
+    let typography = theme.typography;
+    let spacing = theme.spacing;
+    format!(
+        concat!(
+            "window {{ background-color: {background}; color: {text}; font-size: {body}pt; padding: {xs}px; }}\n",
+            "entry, spinbutton, textview, listbox, treeview, columnview {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
+            "button {{ color: {text}; padding: {sm}px; }}\n",
+            "label {{ color: {text}; }}\n",
+            "separator {{ background-color: {border}; }}\n",
+            ".ngrs-title {{ font-size: {title}pt; }}\n",
+            ".ngrs-heading {{ font-size: {heading}pt; }}\n",
+            ".ngrs-muted {{ color: {muted}; }}\n",
+            ".ngrs-accent {{ color: {accent}; }}\n",
+            ".ngrs-warning {{ color: {warning}; }}\n",
+            ".ngrs-error {{ color: {error}; }}\n",
+            ".ngrs-pad-md {{ padding: {md}px; }}\n",
+            ".ngrs-pad-lg {{ padding: {lg}px; }}\n",
+            ".ngrs-pad-xl {{ padding: {xl}px; }}\n"
+        ),
+        background = rgb(colors.background),
+        surface = rgb(colors.surface),
+        text = rgb(colors.text),
+        muted = rgb(colors.text_muted),
+        accent = rgb(colors.accent),
+        border = rgb(colors.border),
+        warning = rgb(colors.warning),
+        error = rgb(colors.error),
+        body = typography.body_size,
+        title = typography.title_size,
+        heading = typography.heading_size,
+        xs = spacing.xs,
+        sm = spacing.sm,
+        md = spacing.md,
+        lg = spacing.lg,
+        xl = spacing.xl,
+    )
+}
+
+/// CSS class carrying one per-widget theme override.
+fn theme_override_class(widget_id: WidgetId, theme_override: ThemeOverride) -> String {
+    let role = match theme_override {
+        ThemeOverride::Background(_) => "bg",
+        ThemeOverride::Foreground(_) => "fg",
+        ThemeOverride::Padding(_) => "pad",
+        ThemeOverride::FontSize(_) => "font",
+    };
+    format!("ngrs-ov-{role}-{}", widget_id.0)
+}
+
+/// Provider CSS for one per-widget override; the child combinator recolors
+/// the label/entry subwidgets the way `apply_widget_background_color` does.
+fn theme_override_css(class: &str, theme_override: ThemeOverride) -> String {
+    match theme_override {
+        ThemeOverride::Background(color) => format!(
+            ".{class}, .{class} > * {{ background-color: {}; background-image: none; }}",
+            rgb(color)
+        ),
+        ThemeOverride::Foreground(color) => {
+            format!(".{class}, .{class} > * {{ color: {}; }}", rgb(color))
+        }
+        ThemeOverride::Padding(padding) => format!(".{class} {{ padding: {padding}px; }}"),
+        ThemeOverride::FontSize(size) => {
+            format!(".{class}, .{class} > * {{ font-size: {size}pt; }}")
+        }
+    }
+}
+
+fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
+    match widget {
+        NativeWidget::Window(_) => {}
+        _ => {
+            let native = widget.widget();
+            native.set_halign(gtk::Align::Start);
+            native.set_valign(gtk::Align::Start);
+            native.set_margin_start(x.max(0));
+            native.set_margin_top(y.max(0));
+        }
+    }
+}
+
+/// Widget kinds that fill their parent box's cross axis, mirroring the Win32
+/// `layout_plan` rule (`fills_cross_axis`): layout containers and the row
+/// widgets stretch across the box, every other kind keeps its natural cross
+/// size (GALLERY-005b/B-567 - a nested horizontal group's buttons were
+/// rendering as full-height ribbons because GTK's default is Fill).
+fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Container
+            | WidgetKind::GroupBox
+            | WidgetKind::SplitPane
+            | WidgetKind::ListView
+            | WidgetKind::DataList
+            | WidgetKind::DataGrid
+            | WidgetKind::TreeView
+    )
+}
+
+/// Applies the box cross-axis rule to one child (B-567, B-623): a non-filling child
+/// of a horizontal box is top-aligned at its natural height (`valign: Start`),
+/// and a non-filling child of a vertical box is start-aligned at its natural width
+/// (`halign: Start`), matching intrinsic Win32 sizing instead of stretching across
+/// the entire window or container width. Filling children stretch in both axes.
+fn apply_box_child_cross_alignment(content: &gtk::Box, child: &gtk::Widget, kind: WidgetKind) {
+    if box_child_fills_cross_axis(kind) {
+        child.set_halign(gtk::Align::Fill);
+        child.set_valign(gtk::Align::Fill);
+        return;
+    }
+    if content.orientation() == gtk::Orientation::Horizontal {
+        child.set_valign(gtk::Align::Start);
+        child.set_halign(gtk::Align::Fill);
+    } else {
+        child.set_halign(gtk::Align::Start);
+        child.set_valign(gtk::Align::Fill);
+    }
+}
+
+fn set_container_scroll_policy(container: &NativeContainer, vertical: bool, horizontal: bool) {
+    let v_policy = if vertical {
+        gtk::PolicyType::Automatic
+    } else {
+        gtk::PolicyType::Never
+    };
+    let h_policy = if horizontal {
+        gtk::PolicyType::Automatic
+    } else {
+        gtk::PolicyType::Never
+    };
+    container.scroller.set_policy(h_policy, v_policy);
+    // B-621 / B-579: Containers must propagate natural size by default to wrap
+    // their content in manual layouts. `set_size` disables this propagation
+    // and expansion when an explicit size is assigned, preserving B-579's rigid panes.
+    container.scroller.set_propagate_natural_width(true);
+    container.scroller.set_propagate_natural_height(true);
+    // B-579: Unconstrained containers expand by default so flexible panes absorb
+    // spare space in parent boxes, keeping explicitly sized panes (sidebars,
+    // inspector) rigid at their requested size.
+    container.scroller.set_hexpand(true);
+    container.scroller.set_vexpand(true);
+}
+
+struct NativeContainer {
+    scroller: gtk::ScrolledWindow,
+    content: gtk::Box,
+    /// GroupBox caption frame (`None` for plain containers); `set_text`
+    /// updates its label so the kind matches Win32/Cocoa parity (B-411).
+    label_frame: Option<gtk::Frame>,
+}
+
+/// GTK4 composition for `WidgetKind::Toolbar` (NPC-008b / B-435): a
+/// `gtk::Box` of native buttons (GTK4 has no `GtkToolbar`), driven by the
+/// shared toolbar model so click semantics cannot drift from Mock/Win32.
+struct NativeToolbar {
+    root: gtk::Box,
+    orientation: ToolbarOrientation,
+    /// Shared model rows; click handling mutates them through
+    /// `toolbar::click_tool`.
+    items: Rc<RefCell<Vec<ToolbarItem>>>,
+    /// Toggle buttons by tool id, re-synced after radio exclusivity.
+    toggles: Rc<RefCell<Vec<(ToolId, gtk::ToggleButton)>>>,
+    /// Guards programmatic `set_active` from re-entering the click handler.
+    syncing: Rc<Cell<bool>>,
+}
+
+#[derive(Clone, Copy)]
+struct X11ChildWindow {
+    display: usize,
+    window: u64,
+}
+
+struct NativeVulkanCanvas {
+    area: gtk::DrawingArea,
+    x11_child: Rc<RefCell<Option<X11ChildWindow>>>,
+    /// B-436: while set, the area's cairo draw func paints the built-in
+    /// fallback cube (the real Vulkan path uses the X11 child window).
+    demo_cube: Rc<Cell<bool>>,
+}
+
+/// B-436: cairo fallback cube for runs without a Vulkan renderer. Mirrors the
+/// Win32 GDI cube (`paint_colored_cube`): the same six painter-sorted faces
+/// around the canvas centre, so the lanes stay visually aligned.
+fn paint_demo_cube(cr: &gtk::cairo::Context, width: f64, height: f64) {
+    let width = width.max(1.0);
+    let height = height.max(1.0);
+
+    let vertices = [
+        [-1.0, -1.0, -1.0],
+        [1.0, -1.0, -1.0],
+        [1.0, 1.0, -1.0],
+        [-1.0, 1.0, -1.0],
+        [-1.0, -1.0, 1.0],
+        [1.0, -1.0, 1.0],
+        [1.0, 1.0, 1.0],
+        [-1.0, 1.0, 1.0],
+    ];
+
+    let yaw = 0.65_f64;
+    let pitch = -0.45_f64;
+    let (sy, cy) = yaw.sin_cos();
+    let (sx, cx) = pitch.sin_cos();
+
+    let transformed: Vec<[f64; 3]> = vertices
+        .iter()
+        .map(|v| {
+            let x1 = v[0] * cy + v[2] * sy;
+            let z1 = -v[0] * sy + v[2] * cy;
+            let y2 = v[1] * cx - z1 * sx;
+            let z2 = v[1] * sx + z1 * cx;
+            [x1, y2, z2]
+        })
+        .collect();
+
+    let projected: Vec<(f64, f64)> = transformed
+        .iter()
+        .map(|v| {
+            let depth = v[2] + 4.0;
+            let scale = (width.min(height) * 0.28) / depth;
+            (width * 0.5 + v[0] * scale, height * 0.52 - v[1] * scale)
+        })
+        .collect();
+
+    let mut faces = vec![
+        ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
+        ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
+        ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
+        ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
+        ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
+        ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
+    ];
+    faces.sort_by(|(a, _), (b, _)| {
+        let az = a.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
+        let bz = b.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
+        az.partial_cmp(&bz).unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    for (face, (r, g, b)) in faces {
+        cr.set_source_rgb(
+            f64::from(r) / 255.0,
+            f64::from(g) / 255.0,
+            f64::from(b) / 255.0,
+        );
+        let (x0, y0) = projected[face[0]];
+        cr.move_to(x0, y0);
+        for index in &face[1..] {
+            let (x, y) = projected[*index];
+            cr.line_to(x, y);
+        }
+        cr.close_path();
+        let _ = cr.fill();
+    }
+}
+
+#[link(name = "X11")]
+unsafe extern "C" {
+    fn XCreateSimpleWindow(
+        display: *mut c_void,
+        parent: c_ulong,
+        x: c_int,
+        y: c_int,
+        width: c_uint,
+        height: c_uint,
+        border_width: c_uint,
+        border: c_ulong,
+        background: c_ulong,
+    ) -> c_ulong;
+    fn XMapWindow(display: *mut c_void, window: c_ulong) -> c_int;
+    fn XUnmapWindow(display: *mut c_void, window: c_ulong) -> c_int;
+    fn XMoveResizeWindow(
+        display: *mut c_void,
+        window: c_ulong,
+        x: c_int,
+        y: c_int,
+        width: c_uint,
+        height: c_uint,
+    ) -> c_int;
+    fn XFlush(display: *mut c_void) -> c_int;
+}
+
+fn move_resize_x11_child_window(
+    area: &gtk::DrawingArea,
+    root_window: &gtk::Window,
+    x11_child: X11ChildWindow,
+) {
+    let allocation = area.allocation();
+    let width = allocation.width().max(1) as c_uint;
+    let height = allocation.height().max(1) as c_uint;
+    let (x, y) = area
+        .translate_coordinates(root_window, 0.0, 0.0)
+        .unwrap_or((0.0, 0.0));
+
+    unsafe {
+        XMoveResizeWindow(
+            x11_child.display as *mut c_void,
+            x11_child.window as c_ulong,
+            x.round() as c_int,
+            y.round() as c_int,
+            width,
+            height,
+        );
+        XFlush(x11_child.display as *mut c_void);
+    }
+}
+
+struct NativeDataGrid {
+    area: gtk::DrawingArea,
+    model: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>>,
+    frozen_rows: Rc<Cell<usize>>,
+    frozen_cols: Rc<Cell<usize>>,
+    selection: Rc<RefCell<std::collections::HashSet<(usize, usize)>>>,
+}
+
+enum NativeWidget {
+    Window(gtk::ApplicationWindow),
+    Container(NativeContainer),
+    GroupBox(NativeContainer),
+    SplitPane(gtk::Paned),
+    Label(gtk::Label),
+    Button(gtk::Button),
+    RadioButton(gtk::CheckButton),
+    Slider(gtk::Scale),
+    SpinBox(gtk::SpinButton),
+    Separator(gtk::Separator),
+    Tabs(gtk::Notebook),
+    Image(gtk::Picture),
+    DatePicker(NativeDatePicker),
+    LinkLabel(gtk::LinkButton),
+    ListView(gtk::ListBox),
+    TreeView(gtk::ListBox),
+    FileChooserDialog(gtk::Button),
+    AlertDialog(gtk::Button),
+    TextInput(gtk::Entry),
+    TextArea(gtk::TextView),
+    VulkanCanvas(NativeVulkanCanvas),
+    Checkbox(gtk::CheckButton),
+    ComboBox(gtk::DropDown),
+    ProgressBar(gtk::ProgressBar),
+    DataList(gtk::ListBox),
+    DataGrid(NativeDataGrid),
+    Canvas(gtk::DrawingArea),
+    Toolbar(NativeToolbar),
+    Calendar(gtk::Calendar),
+}
+
+/// One recorded entry in a menu's slot order (MENU-002b/B-542).
+///
+/// `gio::Menu` exposes no read-back of its entries, so the lane records what
+/// it appended; the slot index is the model position used by relabel,
+/// insert, and remove, and it survives those operations because every model
+/// mutation goes through the same record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NativeMenuSlot {
+    Item(MenuItemId),
+    Submenu(MenuId),
+}
+
+struct NativeMenu {
+    items: gtk::gio::Menu,
+    /// Slot order mirrors the model's item order (B-542).
+    slots: Vec<NativeMenuSlot>,
+}
+
+/// The `app.<name>` action name for one menu row (MENU-002b/B-542).
+fn menu_action_name(menu_id: MenuId, item_id: MenuItemId) -> String {
+    format!("menu_{}_{}", menu_id.0, item_id.0)
+}
+
+/// Parses an optional shared shortcut into a GTK accelerator string
+/// (MENU-002b/B-542); validation runs before any model mutation so a
+/// rejected shortcut cannot leave a dangling row.
+fn menu_accelerator(shortcut: Option<&str>) -> GuiResult<Option<String>> {
+    match shortcut {
+        None => Ok(None),
+        Some(value) => match to_gtk_accelerator(value) {
+            Some(accel) => Ok(Some(accel)),
+            None => Err(GuiError::Backend(format!(
+                "Invalid shortcut format: {value}"
+            ))),
+        },
+    }
+}
+
+/// Date-picker composition (B-351): a `GtkMenuButton` that shows the ISO
+/// date (with its dropdown arrow) and opens a popover `GtkCalendar`, the
+/// roadmap's "date chooser/calendar control" mapping - the Win32 lane's
+/// `SysDateTimePick32` counterpart.
+struct NativeDatePicker {
+    button: gtk::MenuButton,
+    calendar: gtk::Calendar,
+}
+
+impl NativeWidget {
+    fn kind(&self) -> WidgetKind {
+        match self {
+            NativeWidget::Window(_) => WidgetKind::Window,
+            NativeWidget::Container(_) => WidgetKind::Container,
+            NativeWidget::GroupBox(_) => WidgetKind::GroupBox,
+            NativeWidget::SplitPane(_) => WidgetKind::SplitPane,
+            NativeWidget::Label(_) => WidgetKind::Label,
+            NativeWidget::Button(_) => WidgetKind::Button,
+            NativeWidget::RadioButton(_) => WidgetKind::RadioButton,
+            NativeWidget::Slider(_) => WidgetKind::Slider,
+            NativeWidget::SpinBox(_) => WidgetKind::SpinBox,
+            NativeWidget::Separator(_) => WidgetKind::Separator,
+            NativeWidget::Tabs(_) => WidgetKind::Tabs,
+            NativeWidget::Image(_) => WidgetKind::Image,
+            NativeWidget::DatePicker(_) => WidgetKind::DatePicker,
+            NativeWidget::LinkLabel(_) => WidgetKind::LinkLabel,
+            NativeWidget::ListView(_) => WidgetKind::ListView,
+            NativeWidget::TreeView(_) => WidgetKind::TreeView,
+            NativeWidget::FileChooserDialog(_) => WidgetKind::FileChooserDialog,
+            NativeWidget::AlertDialog(_) => WidgetKind::AlertDialog,
+            NativeWidget::TextInput(_) => WidgetKind::TextInput,
+            NativeWidget::TextArea(_) => WidgetKind::TextArea,
+            NativeWidget::VulkanCanvas(_) => WidgetKind::VulkanCanvas,
+            NativeWidget::Checkbox(_) => WidgetKind::Checkbox,
+            NativeWidget::ComboBox(_) => WidgetKind::ComboBox,
+            NativeWidget::ProgressBar(_) => WidgetKind::ProgressBar,
+            NativeWidget::DataList(_) => WidgetKind::DataList,
+            NativeWidget::DataGrid(_) => WidgetKind::DataGrid,
+            NativeWidget::Canvas(_) => WidgetKind::Canvas,
+            NativeWidget::Toolbar(_) => WidgetKind::Toolbar,
+            NativeWidget::Calendar(_) => WidgetKind::Calendar,
+        }
+    }
+
+    fn ensure_property(&self, property: WidgetProperty) -> GuiResult<()> {
+        if property.supports(self.kind()) {
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget(property.operation()))
+        }
+    }
+
+    fn widget(&self) -> &gtk::Widget {
+        use gtk::prelude::*;
+        match self {
+            NativeWidget::Window(value) => value.upcast_ref(),
+            NativeWidget::Container(value) => value.scroller.upcast_ref(),
+            NativeWidget::GroupBox(value) => value.scroller.upcast_ref(),
+            NativeWidget::SplitPane(value) => value.upcast_ref(),
+            NativeWidget::Label(value) => value.upcast_ref(),
+            NativeWidget::Button(value) => value.upcast_ref(),
+            NativeWidget::RadioButton(value) => value.upcast_ref(),
+            NativeWidget::Slider(value) => value.upcast_ref(),
+            NativeWidget::SpinBox(value) => value.upcast_ref(),
+            NativeWidget::Separator(value) => value.upcast_ref(),
+            NativeWidget::Tabs(value) => value.upcast_ref(),
+            NativeWidget::Image(value) => value.upcast_ref(),
+            NativeWidget::DatePicker(value) => value.button.upcast_ref(),
+            NativeWidget::LinkLabel(value) => value.upcast_ref(),
+            NativeWidget::ListView(value) => value.upcast_ref(),
+            NativeWidget::TreeView(value) => value.upcast_ref(),
+            NativeWidget::FileChooserDialog(value) => value.upcast_ref(),
+            NativeWidget::AlertDialog(value) => value.upcast_ref(),
+            NativeWidget::TextInput(value) => value.upcast_ref(),
+            NativeWidget::TextArea(value) => value.upcast_ref(),
+            NativeWidget::VulkanCanvas(value) => value.area.upcast_ref(),
+            NativeWidget::Checkbox(value) => value.upcast_ref(),
+            NativeWidget::ComboBox(value) => value.upcast_ref(),
+            NativeWidget::ProgressBar(value) => value.upcast_ref(),
+            NativeWidget::DataList(value) => value.upcast_ref(),
+            NativeWidget::DataGrid(value) => value.area.upcast_ref(),
+            NativeWidget::Canvas(value) => value.upcast_ref(),
+            NativeWidget::Toolbar(value) => value.root.upcast_ref(),
+            NativeWidget::Calendar(value) => value.upcast_ref(),
+        }
+    }
+}
+
+pub struct GtkBackend {
+    app: gtk::Application,
+    /// Registration failure of the shared `GApplication` (PERF-005b/B-540):
+    /// `None` when the application reached the primary-instance state, which
+    /// window creation requires.
+    app_registration: Option<String>,
+    widgets: HashMap<WidgetId, NativeWidget>,
+    menus: HashMap<MenuId, NativeMenu>,
+    /// MENU-002b (B-542): owning menu per registered row.
+    menu_item_homes: HashMap<MenuItemId, MenuId>,
+    /// MENU-002b (B-542): parent link per submenu, so `remove_submenu` can
+    /// detach it from its parent's slot.
+    menu_parents: HashMap<MenuId, MenuId>,
+    context_menus: HashMap<WidgetId, MenuId>,
+    context_gestures: HashMap<WidgetId, gtk::GestureClick>,
+    row_drag_sources: HashMap<WidgetId, gtk::DragSource>,
+    row_drop_targets: HashSet<WidgetId>,
+    /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
+    /// and updated by `set_tab_items`; consumed when a page is attached.
+    tab_items: HashMap<WidgetId, Vec<String>>,
+    /// INPUT-001a (B-532): completion wiring per `TextInput`, replaced by
+    /// `set_text_completion_items` and dropped on `remove`.
+    completions: HashMap<WidgetId, text_completion::NativeCompletion>,
+    canvas_scenes: HashMap<WidgetId, Rc<RefCell<Option<CanvasScene>>>>,
+    canvas_surfaces: HashMap<WidgetId, Rc<RefCell<Option<CanvasSurface>>>>,
+    events: Rc<RefCell<VecDeque<UiEvent>>>,
+    alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
+    /// Picker mode per file chooser, read at dialog time (PG-103).
+    file_chooser_modes: Rc<RefCell<HashMap<WidgetId, FileChooserMode>>>,
+    css_providers: Vec<gtk::CssProvider>,
+    /// Resolved theme applied by `set_theme` (CAP-004b); its CSS is loaded
+    /// into a single display provider that is reloaded in place.
+    theme: Option<Theme>,
+    theme_provider: Option<gtk::CssProvider>,
+    /// Multi-child host per window (B-449): a `GtkWindow` has a single
+    /// `set_child` slot, so the first child attach installs this vertical
+    /// box and every later attach appends to it (the Windows lane stacks
+    /// window children the same way).
+    window_hosts: HashMap<WidgetId, gtk::Box>,
+    window_content_layers: HashMap<WidgetId, gtk::Fixed>,
+    /// Radio-group leader per parent (B-339): GTK draws the radio indicator
+    /// only for a `CheckButton` that belongs to a group, so every attached
+    /// `RadioButton` joins the (never parented) leader of its parent's
+    /// group - the parent's radios are then mutually exclusive like the
+    /// Win32 `BS_AUTORADIOBUTTON` default, and a lone radio still renders a
+    /// circle instead of the checkbox square.
+    radio_groups: HashMap<WidgetId, gtk::CheckButton>,
+    /// Surface each window's CAP-005 DPI bridge was installed on (B-383):
+    /// re-shown windows keep their bridge, and a re-created surface gets a
+    /// fresh one.
+    display_bridges: HashMap<WidgetId, gtk::gdk::Surface>,
+    /// WINWIDGET-012 (B-563): column model and per-column size groups for
+    /// columned `ListView` widgets.
+    list_columns: HashMap<WidgetId, NativeListColumns>,
+    /// ARTPROV-UI-005 (B-586): label text per icon-capable button, so
+    /// `set_text` can recompose the child without losing the icon half.
+    button_labels: HashMap<WidgetId, String>,
+    /// ARTPROV-UI-005 (B-586): stock-art role per icon-capable button.
+    button_icons: HashMap<WidgetId, IconRole>,
+    /// B-572: depth counter for the backend's own writes. While it is
+    /// non-zero, the selection/toggle bridges drop the notifications a
+    /// `set_*` call raises synchronously (the widget echoing the write
+    /// back), so programmatic setters match the silent Mock/Win32 recorders.
+    echo_suppression: Rc<Cell<usize>>,
+}
+
+impl GtkBackend {
+    pub fn new(app_id: &str) -> Self {
+        let app = gtk::Application::builder().application_id(app_id).build();
+        app.connect_activate(|_| {});
+        // PERF-005b/B-540: keep the registration result instead of dropping
+        // it. A `GApplication` that failed to register (a colliding id, a
+        // session-bus refusal) cannot host windows - GTK warns "New
+        // application windows must be added after the GApplication::startup
+        // signal has been emitted" and keeps the window outside the
+        // application's window list - so window creation reports a typed
+        // error instead of running the application unregistered.
+        let app_registration = app
+            .register(None::<&gtk::gio::Cancellable>)
+            .err()
+            .map(|error| error.to_string());
+        let events = Rc::new(RefCell::new(VecDeque::new()));
+        // Report system light/dark transitions through the event stream
+        // (CAP-004c): GTK's settings object owns the desktop preference.
+        if let Some(settings) = gtk::Settings::default() {
+            let theme_events = Rc::clone(&events);
+            // `connect_notify` requires a `Send + Sync` closure; the event queue
+            // is `Rc`-shared on the GTK main thread, so use the local variant.
+            settings.connect_notify_local(Some("gtk-theme-name"), move |settings, _| {
+                if let Some(mode) = theme_mode_from_settings(settings) {
+                    theme_events
+                        .borrow_mut()
+                        .push_back(UiEvent::ThemeChanged { mode });
+                }
+            });
+            let theme_events = Rc::clone(&events);
+            settings.connect_notify_local(
+                Some("gtk-application-prefer-dark-theme"),
+                move |settings, _| {
+                    if let Some(mode) = theme_mode_from_settings(settings) {
+                        theme_events
+                            .borrow_mut()
+                            .push_back(UiEvent::ThemeChanged { mode });
+                    }
+                },
+            );
+        }
+        Self {
+            app,
+            app_registration,
+            widgets: HashMap::new(),
+            menus: HashMap::new(),
+            menu_item_homes: HashMap::new(),
+            menu_parents: HashMap::new(),
+            context_menus: HashMap::new(),
+            context_gestures: HashMap::new(),
+            row_drag_sources: HashMap::new(),
+            row_drop_targets: HashSet::new(),
+            tab_items: HashMap::new(),
+            completions: HashMap::new(),
+            canvas_scenes: HashMap::new(),
+            canvas_surfaces: HashMap::new(),
+            events,
+            alert_levels: Rc::new(RefCell::new(HashMap::new())),
+            file_chooser_modes: Rc::new(RefCell::new(HashMap::new())),
+            css_providers: Vec::new(),
+            theme: None,
+            theme_provider: None,
+            window_hosts: HashMap::new(),
+            window_content_layers: HashMap::new(),
+            radio_groups: HashMap::new(),
+            display_bridges: HashMap::new(),
+            list_columns: HashMap::new(),
+            button_labels: HashMap::new(),
+            button_icons: HashMap::new(),
+            echo_suppression: Rc::new(Cell::new(0)),
+        }
+    }
+
+    /// Guards window creation against a failed `GApplication` registration
+    /// (PERF-005b/B-540): GTK only tracks windows for an application that
+    /// reached the primary-instance `startup` state, so the stored failure is
+    /// reported as a typed error instead of building a window the application
+    /// cannot own.
+    fn require_registered(&self) -> GuiResult<()> {
+        match &self.app_registration {
+            None => Ok(()),
+            Some(detail) => Err(GuiError::Backend(format!(
+                "GTK application registration failed ({detail}); the window cannot be created"
+            ))),
+        }
+    }
+
+    /// Recomposes an icon-capable button's child from its recorded halves
+    /// (ARTPROV-UI-005, B-586).
+    ///
+    /// A `GtkButton` has one child slot, so Win32's "attach an image beside
+    /// the text" is a child rebuild here: `set_icon`/`set_text` call this so
+    /// neither half can overwrite the other. The icon resolves through the
+    /// portable art provider for the theme active at set time, matching the
+    /// B-483 toolbar contract.
+    fn refresh_button_presentation(&self, widget_id: WidgetId) -> GuiResult<()> {
+        let button = match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Button(button) | NativeWidget::FileChooserDialog(button)) => button,
+            Some(_) => return Err(GuiError::UnsupportedWidget("set_icon")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        };
+        let label = self
+            .button_labels
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
+        match self.button_icons.get(&widget_id) {
+            Some(role) => {
+                let mode = self
+                    .theme
+                    .as_ref()
+                    .map(|theme| theme.mode)
+                    .unwrap_or(ThemeMode::Light);
+                let image = toolbar_icon_image(*role, mode)?;
+                let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+                row.append(&image);
+                row.append(&gtk::Label::new(Some(&label)));
+                button.set_child(Some(&row));
+            }
+            None => {
+                // Restore the plain label presentation the widget was
+                // created with (`set_label` rebuilds the default label child
+                // once the custom child is cleared).
+                button.set_child(gtk::Widget::NONE);
+                button.set_label(&label);
+            }
+        }
+        Ok(())
+    }
+
+    /// Runs `update` with the programmatic-echo suppression armed (B-572).
+    ///
+    /// The bridges are built to report native selection/toggle changes (the
+    /// user path). A `set_*` call also raises those same notifications - the
+    /// widget echoing the write back - which Mock/Win32 do not record as
+    /// events, so the backend's own writes run suppressed and any change
+    /// the user makes afterwards still reports.
+    fn without_echo(&self, update: impl FnOnce()) {
+        self.echo_suppression.set(self.echo_suppression.get() + 1);
+        update();
+        self.echo_suppression
+            .set(self.echo_suppression.get().saturating_sub(1));
+    }
+
+    /// The column model and per-column size groups of a columned list widget
+    /// (WINWIDGET-012/B-563); empty for lists on the shipped single-column
+    /// contract. Cloned, so the caller can compose rows while holding only
+    /// immutable backend state.
+    fn list_column_record(&self, widget_id: WidgetId) -> (Vec<ColumnSpec>, Vec<gtk::SizeGroup>) {
+        match self.list_columns.get(&widget_id) {
+            Some(record) => (record.columns.clone(), record.groups.clone()),
+            None => (Vec::new(), Vec::new()),
+        }
+    }
+
+    /// Registers the `SimpleAction` behind one menu row (MENU-002b/B-542):
+    /// activation reports the shared `MenuItemSelected`, and `accel` (an
+    /// already-validated GTK accelerator) becomes the row's shortcut.
+    fn register_menu_action(&mut self, menu_id: MenuId, item_id: MenuItemId, accel: Option<&str>) {
+        let action_name = menu_action_name(menu_id, item_id);
+        let action = gtk::gio::SimpleAction::new(&action_name, None);
+        let events = Rc::clone(&self.events);
+        action.connect_activate(move |_, _| {
+            events
+                .borrow_mut()
+                .push_back(UiEvent::MenuItemSelected { menu_id, item_id });
+        });
+        self.app.add_action(&action);
+        if let Some(accel) = accel {
+            self.app
+                .set_accels_for_action(&format!("app.{action_name}"), &[accel]);
+        }
+    }
+
+    /// Removes one row's action (and its accelerator) from the application
+    /// (MENU-002b/B-542).
+    fn drop_menu_item_action(&mut self, menu_id: MenuId, item_id: MenuItemId) {
+        let action_name = menu_action_name(menu_id, item_id);
+        self.app
+            .set_accels_for_action(&format!("app.{action_name}"), &[]);
+        self.app.remove_action(&action_name);
+    }
+
+    /// Drops one menu (and everything nested under it) from the bookkeeping
+    /// along with its rows' actions (MENU-002b/B-542).
+    fn drop_menu_subtree(&mut self, menu_id: MenuId) {
+        let Some(menu) = self.menus.remove(&menu_id) else {
+            return;
+        };
+        for slot in menu.slots {
+            match slot {
+                NativeMenuSlot::Item(item_id) => {
+                    self.menu_item_homes.remove(&item_id);
+                    self.drop_menu_item_action(menu_id, item_id);
+                }
+                NativeMenuSlot::Submenu(child_id) => {
+                    self.menu_parents.remove(&child_id);
+                    self.drop_menu_subtree(child_id);
+                }
+            }
+        }
+    }
+
+    /// Re-applies the box cross-axis rule to a container's direct children
+    /// (B-567, B-623): a direction flip changes which axis is the cross axis, so
+    /// every child that must keep its natural cross size is re-aligned.
+    fn reflow_box_children_cross_alignment(&self, content: &gtk::Box) {
+        for native in self.widgets.values() {
+            let child = native.widget();
+            if child.parent().as_ref() == Some(content.upcast_ref::<gtk::Widget>()) {
+                apply_box_child_cross_alignment(content, child, native.kind());
+            }
+        }
+    }
+
+    /// Returns the multi-child host for `window_id`, installing a vertical
+    /// box as the window's single child on first use (B-449).
+    fn ensure_window_host(
+        &mut self,
+        window_id: WidgetId,
+        window: &gtk::ApplicationWindow,
+    ) -> gtk::Box {
+        if let Some(host) = self.window_hosts.get(&window_id) {
+            return host.clone();
+        }
+        let host = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let fixed = gtk::Fixed::new();
+        // B-574, B-584: fixed content layer must expand to fill the window
+        // host so positioned children layout across the full window area
+        // without margin-stacking or allocation mismatches.
+        fixed.set_hexpand(true);
+        fixed.set_vexpand(true);
+        host.append(&fixed);
+        window.set_child(Some(&host));
+        self.window_hosts.insert(window_id, host.clone());
+        self.window_content_layers.insert(window_id, fixed);
+        host
+    }
+
+    /// Rebuilds a toolbar's native composition (NPC-008b / B-435). Shared by
+    /// `create_widget` (declarative rows) and `set_toolbar_items`.
+    fn apply_toolbar_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[ToolbarItem],
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        let toolbar = match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Toolbar(toolbar)) => toolbar,
+            Some(_) => return Err(GuiError::UnsupportedWidget("set_toolbar_items")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        };
+        let root = toolbar.root.clone();
+        let state = Rc::clone(&toolbar.items);
+        let toggles = Rc::clone(&toolbar.toggles);
+        let syncing = Rc::clone(&toolbar.syncing);
+        let events = Rc::clone(&self.events);
+        // B-483: tool icons resolve through the portable art provider for the
+        // active theme, so a tool strip matches `Ui::stock_icon` art.
+        let mode = self
+            .theme
+            .as_ref()
+            .map(|theme| theme.mode)
+            .unwrap_or(ThemeMode::Light);
+
+        *state.borrow_mut() = items.to_vec();
+        toggles.borrow_mut().clear();
+        syncing.set(true);
+        while let Some(child) = root.first_child() {
+            root.remove(&child);
+        }
+        root.set_spacing(4);
+        root.set_orientation(gtk_toolbar_orientation(orientation));
+
+        for item in items {
+            match item {
+                ToolbarItem::Separator => {
+                    root.append(&gtk::Separator::new(gtk_toolbar_separator(orientation)));
+                }
+                ToolbarItem::Tool(tool) => {
+                    let button = gtk::ToggleButton::new();
+                    button.set_child(Some(&toolbar_button_child(tool, mode)?));
+                    // An icon-only tool keeps its label as the tooltip source
+                    // (NPC-007 `ToolDisplay` contract).
+                    let tooltip = tool.tooltip.clone().or_else(|| {
+                        (tool.display == ToolDisplay::IconOnly).then(|| tool.label.clone())
+                    });
+                    if let Some(tooltip) = tooltip {
+                        button.set_tooltip_text(Some(&tooltip));
+                    }
+                    button.set_sensitive(tool.enabled);
+                    button.set_visible(tool.visible);
+                    button.set_active(tool.checked);
+                    button.update_property(&[gtk::accessible::Property::Label(&tool.label)]);
+                    let tool_id = tool.id;
+                    let checkable = tool.checkable;
+                    {
+                        let state = Rc::clone(&state);
+                        let toggles = Rc::clone(&toggles);
+                        let syncing = Rc::clone(&syncing);
+                        let events = Rc::clone(&events);
+                        let reset = button.clone();
+                        button.connect_clicked(move |_| {
+                            if syncing.get() {
+                                return;
+                            }
+                            emit_tool_click(widget_id, tool_id, &state, &events);
+                            if checkable {
+                                // Mirror the model back onto every toggle so
+                                // radio exclusivity un-checks the peers.
+                                syncing.set(true);
+                                let model = state.borrow();
+                                for (id, peer) in toggles.borrow().iter() {
+                                    if let Some(spec) = toolbar::find_tool(&model, *id) {
+                                        peer.set_active(spec.checked);
+                                    }
+                                }
+                                drop(model);
+                                syncing.set(false);
+                            } else {
+                                // Plain buttons must not stay depressed.
+                                reset.set_active(false);
+                            }
+                        });
+                    }
+                    // NPC-008b / B-391: hover and right-click travel the same
+                    // normalized path as clicks (Win32's hot-item and context
+                    // bridges), so applications never see lane-specific tool
+                    // input.
+                    {
+                        let enter_events = Rc::clone(&events);
+                        let leave_events = Rc::clone(&events);
+                        let motion = gtk::EventControllerMotion::new();
+                        motion.connect_enter(move |_, _, _| {
+                            emit_tool_hover(&enter_events, widget_id, Some(tool_id));
+                        });
+                        motion.connect_leave(move |_| {
+                            emit_tool_hover(&leave_events, widget_id, None);
+                        });
+                        button.add_controller(motion);
+                    }
+                    {
+                        let context_events = Rc::clone(&events);
+                        let context = gtk::GestureClick::new();
+                        context.set_button(3);
+                        context.connect_pressed(move |_, _, _, _| {
+                            emit_tool_context(&context_events, widget_id, tool_id);
+                        });
+                        button.add_controller(context);
+                    }
+                    if checkable {
+                        toggles.borrow_mut().push((tool.id, button.clone()));
+                    }
+                    root.append(&button);
+                }
+            }
+        }
+        syncing.set(false);
+        Ok(())
+    }
+
+    pub fn run(self) {
+        self.app.run();
+    }
+}
+
+/// Locates the input-method context a standard text control uses. `GtkEntry`
+/// keeps its text in an internal `GtkText` child and `GtkTextView` handles its
+/// own editing, but both create a `GtkIMMulticontext` and attach it to an
+/// internal `GtkEventControllerKey` that is registered with
+/// `gtk_widget_add_controller` (verified against the GTK 4.6/4.12/4.16
+/// sources), so the controller list exposes GTK's own context. The backend
+/// only observes that context instead of installing a second one, which would
+/// fight over the platform IME.
+fn find_text_control_im_context(widget: &gtk::Widget) -> Option<gtk::IMContext> {
+    // `gtk::prelude` re-exports the glib/gdk traits, but `ListModelExt`
+    // (for `n_items`/`item`) lives in the gio prelude.
+    use gtk::gio::prelude::ListModelExt;
+    use gtk::prelude::*;
+    let mut pending = vec![widget.clone()];
+    while let Some(current) = pending.pop() {
+        let controllers = current.observe_controllers();
+        for index in 0..controllers.n_items() {
+            let Some(object) = controllers.item(index) else {
+                continue;
+            };
+            let Ok(controller) = object.downcast::<gtk::EventControllerKey>() else {
+                continue;
+            };
+            if let Some(context) = controller.im_context() {
+                return Some(context);
+            }
+        }
+        let mut child = current.first_child();
+        while let Some(next) = child {
+            pending.push(next.clone());
+            child = next.next_sibling();
+        }
+    }
+    None
+}
+
+/// Reports committed text and the composition lifecycle from an IM context as
+/// the CAP-002c `Char`/`CompositionChanged` events (B-225, extended to the
+/// standard text controls in B-228). One `Char` is reported per commit;
+/// preedit updates are de-duplicated and the end of a composition reports
+/// `None` exactly once, matching the Win32 lane's contract.
+fn bridge_im_context_events(
+    im_context: &gtk::IMContext,
+    widget_id: WidgetId,
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+) {
+    use gtk::prelude::*;
+    let commit_events = Rc::clone(events);
+    im_context.connect_commit(move |_context, text| {
+        // Control characters are keys, not text (the documented contract);
+        // the Win32 lane filters them per code unit in `join_char_unit`.
+        let text: String = text.chars().filter(|ch| !ch.is_control()).collect();
+        if text.is_empty() {
+            return;
+        }
+        commit_events
+            .borrow_mut()
+            .push_back(UiEvent::Char { widget_id, text });
+    });
+    // Preedit changes are the composition lifecycle: report updates while
+    // composing and one `None` when the preedit clears.
+    let preedit_events = Rc::clone(events);
+    let preedit_state: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    im_context.connect_preedit_changed(move |context| {
+        let preedit = context.preedit_string().0.to_string();
+        let mut state = preedit_state.borrow_mut();
+        if preedit.is_empty() {
+            if state.take().is_some() {
+                preedit_events
+                    .borrow_mut()
+                    .push_back(UiEvent::CompositionChanged {
+                        widget_id,
+                        text: None,
+                    });
+            }
+        } else if state.as_deref() != Some(preedit.as_str()) {
+            *state = Some(preedit.clone());
+            preedit_events
+                .borrow_mut()
+                .push_back(UiEvent::CompositionChanged {
+                    widget_id,
+                    text: Some(preedit),
+                });
+        }
+    });
+}
+
+/// Reports the settled value of a text control as `UiEvent::TextChanged`
+/// (B-228). `GtkEntry::set_text` fires `changed` once for its internal delete
+/// step and once for the insert, while Win32's `WM_SETTEXT` and the Mock
+/// backend report the settled value once; emitting the transient intermediate
+/// state made the GTK lane inconsistent with every other lane, so per-iteration
+/// bursts coalesce into one event carrying the final text.
+fn bridge_text_changes(
+    widget_id: WidgetId,
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    pending: &Rc<RefCell<Option<String>>>,
+    text: String,
+) {
+    let first_change = pending.borrow().is_none();
+    *pending.borrow_mut() = Some(text);
+    if first_change {
+        let events = Rc::clone(events);
+        let pending = Rc::clone(pending);
+        gtk::glib::idle_add_local_once(move || {
+            if let Some(text) = pending.borrow_mut().take() {
+                events
+                    .borrow_mut()
+                    .push_back(UiEvent::TextChanged { widget_id, text });
+            }
+        });
+    }
+}
+
+/// INPUT-001a (B-532): the GTK `TextInput` completion mapping.
+///
+/// `GtkEntryCompletion` and its `GtkListStore` source are deprecated since
+/// GTK 4.10 — without a drop-in replacement (GTK points applications at
+/// custom popup implementations) — but they remain the supported entry
+/// completion control on every GTK 4 release, so the lane keeps the mapping
+/// the roadmap fixes (`docs/widget-expansion-roadmap.md`, "TextInput
+/// completion") and allows the deprecation here. The shared model stays
+/// untouched: this module only owns the native wiring.
+#[allow(deprecated)]
+mod text_completion {
+    use super::*;
+    use gtk::glib::SignalHandlerId;
+
+    /// The completion wiring installed on one `TextInput` (INPUT-001a/B-532).
+    ///
+    /// `session` tracks the shared popup-session contract: it turns on when
+    /// the stored list has a match for the current text (Escape, a focus
+    /// leave, or a match-less text change then reports
+    /// `UiEvent::SuggestionDismissed` exactly once, and a commit reports
+    /// `UiEvent::SuggestionSelected` instead). `composing` carries the B-225
+    /// IME guard: while a preedit is active the popup stays non-interactive
+    /// so Enter/Escape/navigation belong to the composition.
+    pub(super) struct NativeCompletion {
+        pub(super) completion: gtk::EntryCompletion,
+        changed_handler: SignalHandlerId,
+        escape: gtk::EventControllerKey,
+        focus: gtk::EventControllerFocus,
+    }
+
+    impl NativeCompletion {
+        /// Detaches the wiring from `entry` (list replacement or empty list).
+        pub(super) fn detach(self, entry: &gtk::Entry) {
+            entry.disconnect(self.changed_handler);
+            entry.remove_controller(&self.escape);
+            entry.remove_controller(&self.focus);
+            entry.set_completion(None::<&gtk::EntryCompletion>);
+        }
+    }
+
+    /// Whether a stored item matches the query: case-insensitive `starts_with`
+    /// on the trimmed text, the lane-owned filter the shared design fixes.
+    pub(super) fn completion_item_matches(item: &str, query: &str) -> bool {
+        let query = query.trim().to_lowercase();
+        !query.is_empty() && item.to_lowercase().starts_with(&query)
+    }
+
+    /// Applies the B-225 IME guard: while a preedit is active the popup is
+    /// switched off (`popup-completion` false), so no completion key handling
+    /// competes with the composition; it is restored when the preedit ends.
+    pub(super) fn apply_ime_guard(completion: &gtk::EntryCompletion, composing: bool) {
+        completion.set_popup_completion(!composing);
+    }
+
+    /// Builds the completion for `entry` over a one-column `GtkListStore`.
+    pub(super) fn build(
+        entry: &gtk::Entry,
+        widget_id: WidgetId,
+        items: &[String],
+        events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    ) -> NativeCompletion {
+        let store = gtk::ListStore::new(&[gtk::glib::Type::STRING]);
+        for item in items {
+            store.insert_with_values(None, &[(0, item)]);
+        }
+
+        let completion = gtk::EntryCompletion::new();
+        completion.set_model(Some(&store));
+        completion.set_text_column(0);
+        // The shared contract: inline ("ghost text") completion stays off,
+        // the popup is the only surface.
+        completion.set_inline_completion(false);
+        completion.set_popup_completion(true);
+
+        let session = Rc::new(Cell::new(false));
+        let composing = Rc::new(Cell::new(false));
+
+        // Lane-owned filter: the same predicate the session tracking uses, so
+        // a non-empty match set always shows a row and an empty one never does.
+        {
+            let store = store.clone();
+            completion.set_match_func(move |_completion, key, iter| {
+                let item: String = store.get(iter, 0);
+                completion_item_matches(&item, key)
+            });
+        }
+
+        // Commit bridge: a selection is a notification, not a model write
+        // (INPUT-001), so the default text replacement is suppressed
+        // (`Propagation::Stop`) and the application applies the accepted text
+        // through `Ui::set_text`.
+        {
+            let session = Rc::clone(&session);
+            let events = Rc::clone(events);
+            completion.connect_match_selected(move |_completion, model, iter| {
+                let text: String = model.get(iter, 0);
+                session.set(false);
+                events
+                    .borrow_mut()
+                    .push_back(UiEvent::SuggestionSelected { widget_id, text });
+                gtk::glib::Propagation::Stop
+            });
+        }
+
+        // Dismissal bridge: Escape, a focus leave, or a text change that
+        // empties the match set closes the session exactly once. A text
+        // change that still matches keeps it open (the popup stays up).
+        let changed_handler = {
+            let session = Rc::clone(&session);
+            let events = Rc::clone(events);
+            let items = items.to_vec();
+            entry.connect_changed(move |value| {
+                let text = value.text().to_string();
+                let matched = items
+                    .iter()
+                    .any(|item| completion_item_matches(item, &text));
+                if matched {
+                    session.set(true);
+                } else if session.replace(false) {
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::SuggestionDismissed { widget_id });
+                }
+            })
+        };
+        let escape = {
+            let session = Rc::clone(&session);
+            let events = Rc::clone(events);
+            let keys = gtk::EventControllerKey::new();
+            keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+            keys.connect_key_pressed(move |_controller, key, _keycode, _state| {
+                // Escape cancels the suggestion session; the entry still sees
+                // the stroke (Proceed) so its own cancel behaviour is intact.
+                if key == gtk::gdk::Key::Escape && session.replace(false) {
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::SuggestionDismissed { widget_id });
+                }
+                gtk::glib::Propagation::Proceed
+            });
+            entry.add_controller(keys.clone());
+            keys
+        };
+        let focus = {
+            let session = Rc::clone(&session);
+            let events = Rc::clone(events);
+            let focus = gtk::EventControllerFocus::new();
+            focus.connect_leave(move |_| {
+                // A click elsewhere (or any focus move) closes the popup
+                // without acceptance.
+                if session.replace(false) {
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::SuggestionDismissed { widget_id });
+                }
+            });
+            entry.add_controller(focus.clone());
+            focus
+        };
+
+        // B-225 guard: observe the entry's own IM context (the one the
+        // CAP-002c bridge already reports from) and keep the popup
+        // non-interactive while a preedit is active.
+        if let Some(im_context) = find_text_control_im_context(entry.upcast_ref()) {
+            let completion = completion.clone();
+            let composing = Rc::clone(&composing);
+            im_context.connect_preedit_changed(move |context| {
+                let active = !context.preedit_string().0.is_empty();
+                if composing.replace(active) != active {
+                    apply_ime_guard(&completion, active);
+                }
+            });
+        }
+
+        NativeCompletion {
+            completion,
+            changed_handler,
+            escape,
+            focus,
+        }
+    }
+}
+
+/// Applies a portable `ImageFit` to a GTK picture (PG-102).
+///
+/// `ContentFit` has no natural-size value, so `ImageFit::None` reports the
+/// typed capability error instead of approximating; the candidate mapping
+/// (`ContentFit::ScaleDown` plus `set_can_shrink(false)`) needs Linux-lane
+/// verification before it can be claimed.
+fn apply_image_fit(picture: &gtk::Picture, fit: ImageFit) -> GuiResult<()> {
+    let content_fit = match fit {
+        ImageFit::Contain => gtk::ContentFit::Contain,
+        ImageFit::Cover => gtk::ContentFit::Cover,
+        ImageFit::Fill => gtk::ContentFit::Fill,
+        ImageFit::None => return Err(GuiError::UnsupportedCapability("image_fit_none".to_owned())),
+    };
+    picture.set_content_fit(content_fit);
+    Ok(())
+}
+
+/// Loads a source image synchronously into a GTK picture (B-459).
+///
+/// `GtkPicture::set_filename` loads asynchronously, and the default
+/// `can-shrink` reports a zero minimum height - combined with the
+/// `GtkScrolledWindow` container (whose request is its child's *minimum*),
+/// the picture collapsed to 0x0 and every Linux image capture rendered
+/// blank. A synchronous `GdkTexture` load plus `set_can_shrink(false)` pins
+/// the natural size before the first allocation and surfaces unreadable
+/// files as a typed error instead of a silent empty widget.
+fn load_image_texture(picture: &gtk::Picture, source: &str) -> GuiResult<()> {
+    let texture = gtk::gdk::Texture::from_filename(source)
+        .map_err(|error| GuiError::Backend(format!("failed to load image {source}: {error}")))?;
+    picture.set_paintable(Some(&texture));
+    // B-547: an explicit app size request (`Ui::set_size`) must win over the
+    // natural-size pin - the request is the picture's floor instead, which
+    // keeps B-459's no-collapse guarantee (nonzero minimum) while letting a
+    // 160x120 request shrink a 320x240 thumbnail into the tile. Pictures
+    // without an explicit request keep the pinned natural size.
+    if picture.width_request() > 0 || picture.height_request() > 0 {
+        picture.set_can_shrink(true);
+    } else {
+        picture.set_can_shrink(false);
+    }
+    Ok(())
+}
+
+/// Builds a `GtkImage` for one toolbar tool icon from the portable art
+/// provider (B-483).
+///
+/// The raster is the 1x `IconSize::Small` variant (16 logical px) with the
+/// palette resolved for `mode`, so a tool strip follows the active theme the
+/// same way `Ui::stock_icon` does; GTK scales the texture for HiDPI displays.
+///
+/// PERF-005b/B-540: `Pixbuf::from_mut_slice` panics on zero dimensions or an
+/// undersized raster, so a malformed art-provider raster becomes a typed
+/// error instead.
+fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> {
+    let icon = crate::artprov::render_stock_icon(role, IconSize::Small, mode, 1);
+    let (width, height) = (icon.width as usize, icon.height as usize);
+    if width == 0 || height == 0 || icon.pixels.len() != width * height * 4 {
+        return Err(GuiError::Backend(format!(
+            "GTK toolbar icon raster is malformed ({}x{}, {} bytes)",
+            icon.width,
+            icon.height,
+            icon.pixels.len()
+        )));
+    }
+    let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_mut_slice(
+        icon.pixels,
+        gtk::gdk_pixbuf::Colorspace::Rgb,
+        true,
+        8,
+        icon.width as i32,
+        icon.height as i32,
+        (icon.width * 4) as i32,
+    );
+    Ok(gtk::Image::from_pixbuf(Some(&pixbuf)))
+}
+
+/// Composes the button child for one toolbar tool (B-483): the art-provider
+/// image, the label, or both, per `ToolDisplay`. A tool without an icon falls
+/// back to its label so `IconOnly` never renders an empty button.
+fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> GuiResult<gtk::Widget> {
+    let label = gtk::Label::new(Some(&tool.label));
+    let icon = tool
+        .icon
+        .filter(|_| tool.display != ToolDisplay::TextOnly)
+        .map(|role| toolbar_icon_image(role, mode))
+        .transpose()?;
+    Ok(match (icon, tool.display) {
+        (Some(image), ToolDisplay::IconOnly) => image.upcast(),
+        (Some(image), _) => {
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+            row.append(&image);
+            row.append(&label);
+            row.upcast()
+        }
+        (None, _) => label.upcast(),
+    })
+}
+
+impl crate::ui::TextMeasure for GtkBackend {
+    fn measure_text(
+        &self,
+        widget_id: crate::widgets::WidgetId,
+        known_dimensions: taffy::geometry::Size<Option<f32>>,
+        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
+    ) -> Option<taffy::geometry::Size<f32>> {
+        let _ = (widget_id, known_dimensions, available_space);
+        None
+    }
+}
+
+impl Backend for GtkBackend {
+    type NativeHandle = VulkanCanvasHandle;
+    fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
+        let events = Rc::clone(&self.events);
+        // B-572: the selection/toggle bridges share the backend's
+        // programmatic-echo counter, so every write path is covered.
+        let echo_suppression = Rc::clone(&self.echo_suppression);
+        let native = match spec.kind {
+            WidgetKind::Window => {
+                // PERF-005b/B-540: a window for an unregistered application
+                // is not tracked by GTK; report the registration failure as a
+                // typed error instead.
+                self.require_registered()?;
+                let win = gtk::ApplicationWindow::new(&self.app);
+                let (width, height) = spec.size.unwrap_or((640, 480));
+                win.set_default_size(width, height);
+                if let Some(title) = &spec.text {
+                    win.set_title(Some(title));
+                }
+                let widget_id = spec.id;
+                let close_events = Rc::clone(&events);
+                win.connect_close_request(move |_| {
+                    close_events
+                        .borrow_mut()
+                        .push_back(UiEvent::WindowClosed { widget_id });
+                    gtk::glib::Propagation::Proceed
+                });
+                let widget_id = spec.id;
+                let width_events = Rc::clone(&events);
+                win.connect_notify_local(Some("width"), move |value, _| {
+                    width_events.borrow_mut().push_back(UiEvent::WindowResized {
+                        widget_id,
+                        width: value.width(),
+                        height: value.height(),
+                    });
+                });
+                let widget_id = spec.id;
+                let height_events = Rc::clone(&events);
+                win.connect_notify_local(Some("height"), move |value, _| {
+                    height_events
+                        .borrow_mut()
+                        .push_back(UiEvent::WindowResized {
+                            widget_id,
+                            width: value.width(),
+                            height: value.height(),
+                        });
+                });
+                NativeWidget::Window(win)
+            }
+            WidgetKind::Container => {
+                let direction = spec
+                    .container_direction
+                    .unwrap_or(ContainerDirection::Vertical);
+                let content = gtk::Box::new(gtk_orientation(direction), 6);
+                let scroller = gtk::ScrolledWindow::new();
+                scroller.set_child(Some(&content));
+                let container = NativeContainer {
+                    scroller,
+                    content,
+                    label_frame: None,
+                };
+                set_container_scroll_policy(
+                    &container,
+                    spec.container_scroll_vertical,
+                    spec.container_scroll_horizontal,
+                );
+                // B-579: if creation spec has an explicit size, enforce rigidity
+                if let Some((width, height)) = spec.size {
+                    container.scroller.set_propagate_natural_width(false);
+                    container.scroller.set_propagate_natural_height(false);
+                    container.scroller.set_hexpand(false);
+                    container.scroller.set_vexpand(false);
+                    container.scroller.set_size_request(width, height);
+                }
+                NativeWidget::Container(container)
+            }
+            WidgetKind::GroupBox => {
+                let direction = spec
+                    .container_direction
+                    .unwrap_or(ContainerDirection::Vertical);
+                let content = gtk::Box::new(gtk_orientation(direction), 6);
+                let frame = gtk::Frame::new(spec.text.as_deref());
+                frame.set_child(Some(&content));
+                let scroller = gtk::ScrolledWindow::new();
+                scroller.set_child(Some(&frame));
+                let container = NativeContainer {
+                    scroller,
+                    content,
+                    label_frame: Some(frame),
+                };
+                set_container_scroll_policy(
+                    &container,
+                    spec.container_scroll_vertical,
+                    spec.container_scroll_horizontal,
+                );
+                // B-579: if creation spec has an explicit size, enforce rigidity
+                if let Some((width, height)) = spec.size {
+                    container.scroller.set_propagate_natural_width(false);
+                    container.scroller.set_propagate_natural_height(false);
+                    container.scroller.set_hexpand(false);
+                    container.scroller.set_vexpand(false);
+                    container.scroller.set_size_request(width, height);
+                }
+                NativeWidget::GroupBox(container)
+            }
+            WidgetKind::SplitPane => {
+                let direction = spec
+                    .container_direction
+                    .unwrap_or(ContainerDirection::Horizontal);
+                let paned = gtk::Paned::new(gtk_orientation(direction));
+                // `split_ratio` is the portable 0..=100 percentage
+                // (`WidgetSpec::split_ratio`), but `GtkPaned::position` is a
+                // pixel offset and the paned has no allocation at creation
+                // time. Applying the raw ratio as pixels opened the divider
+                // at 50 px and collapsed the first pane (B-546), so defer:
+                // the first frame the paned has a real extent, place the
+                // divider at that share of the allocation (GTK clamps the
+                // result to the children's minimum sizes). Afterwards the
+                // divider follows the user's drags.
+                let ratio = i32::from(spec.split_ratio.unwrap_or(50).min(100));
+                paned.add_tick_callback(move |paned, _clock| {
+                    let extent = match paned.orientation() {
+                        gtk::Orientation::Horizontal => paned.width(),
+                        _ => paned.height(),
+                    };
+                    if extent <= 0 {
+                        return gtk::glib::ControlFlow::Continue;
+                    }
+                    paned.set_position(split_position(ratio, extent));
+                    gtk::glib::ControlFlow::Break
+                });
+                NativeWidget::SplitPane(paned)
+            }
+            WidgetKind::Label => NativeWidget::Label(gtk::Label::new(spec.text.as_deref())),
+            WidgetKind::Button => {
+                let label = spec.text.clone().unwrap_or_else(|| "Button".to_owned());
+                let button = gtk::Button::with_label(&label);
+                let (width, height) = spec.size.unwrap_or((72, 48));
+                button.set_size_request(width, height);
+                // B-623: seed start alignment so buttons keep natural size
+                // instead of stretching to full window width.
+                button.set_halign(gtk::Align::Start);
+                button.set_valign(gtk::Align::Start);
+                // ARTPROV-UI-005: keep the label half so `set_icon`/
+                // `set_text` recompose the child from both halves.
+                self.button_labels.insert(spec.id, label);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                button.connect_clicked(move |_| {
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::Clicked { widget_id });
+                });
+                NativeWidget::Button(button)
+            }
+            WidgetKind::RadioButton => {
+                let label = spec.text.clone().unwrap_or_else(|| "Option".to_owned());
+                let radio = gtk::CheckButton::with_label(&label);
+                if let Some(checked) = spec.checked {
+                    radio.set_active(checked);
+                }
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                let suppressed = Rc::clone(&echo_suppression);
+                radio.connect_toggled(move |value| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
+                    events.borrow_mut().push_back(UiEvent::Toggled {
+                        widget_id,
+                        checked: value.is_active(),
+                    });
+                });
+                NativeWidget::RadioButton(radio)
+            }
+            WidgetKind::Slider => {
+                let (min, max) = spec.range.unwrap_or((0, 100));
+                let step = spec.step.unwrap_or(1).max(1);
+                let slider = gtk::Scale::with_range(
+                    gtk::Orientation::Horizontal,
+                    min as f64,
+                    max.max(min + 1) as f64,
+                    step as f64,
+                );
+                slider.set_value(spec.value.unwrap_or(min) as f64);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                slider.connect_value_changed(move |value| {
+                    events.borrow_mut().push_back(UiEvent::ValueChanged {
+                        widget_id,
+                        value: value.value().round() as i32,
+                    });
+                });
+                NativeWidget::Slider(slider)
+            }
+            WidgetKind::SpinBox => {
+                let (min, max) = spec.range.unwrap_or((0, 100));
+                let step = spec.step.unwrap_or(1).max(1);
+                let spin =
+                    gtk::SpinButton::with_range(min as f64, max.max(min + 1) as f64, step as f64);
+                spin.set_value(spec.value.unwrap_or(min) as f64);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                spin.connect_value_changed(move |value| {
+                    events.borrow_mut().push_back(UiEvent::ValueChanged {
+                        widget_id,
+                        value: value.value().round() as i32,
+                    });
+                });
+                NativeWidget::SpinBox(spin)
+            }
+            WidgetKind::Separator => {
+                NativeWidget::Separator(gtk::Separator::new(gtk::Orientation::Horizontal))
+            }
+            WidgetKind::Tabs => {
+                let notebook = gtk::Notebook::new();
+                if let Some(index) = spec.selected_index {
+                    notebook.set_current_page(Some(index as u32));
+                }
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                notebook.connect_switch_page(move |_, _, page_num| {
+                    events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected: Some(page_num.to_string()),
+                        index: Some(page_num as usize),
+                    });
+                });
+                NativeWidget::Tabs(notebook)
+            }
+            WidgetKind::Image => {
+                let picture = gtk::Picture::new();
+                if let Some(source) = &spec.image_source {
+                    // Best-effort at creation like `image_fit`: a missing
+                    // asset keeps the empty picture and `set_image_source`
+                    // reports the typed error when called explicitly.
+                    let _ = load_image_texture(&picture, source);
+                }
+
+                // Creation is best-effort like `image_source`: an unsupported
+                // mode is reported by `set_image_fit` rather than blocking
+                // widget creation.
+                let _ = apply_image_fit(&picture, spec.image_fit);
+
+                // PG-101: the first click reports `Clicked` on release; the
+                // second press of a double click reports `Activated`, so a
+                // grid observes selection before activation (the same split
+                // the row widgets use).
+                let widget_id = spec.id;
+                let click = gtk::GestureClick::new();
+                click.set_button(gtk::gdk::BUTTON_PRIMARY);
+                let press_events = Rc::clone(&events);
+                click.connect_pressed(move |_gesture, n_press, _x, _y| {
+                    if n_press == 2 {
+                        press_events.borrow_mut().push_back(UiEvent::Activated {
+                            widget_id,
+                            index: None,
+                        });
+                    }
+                });
+                let release_events = Rc::clone(&events);
+                click.connect_released(move |_gesture, n_press, _x, _y| {
+                    if n_press == 1 {
+                        release_events
+                            .borrow_mut()
+                            .push_back(UiEvent::Clicked { widget_id });
+                    }
+                });
+                picture.add_controller(click);
+
+                // Keyboard activation follows the CAP-002 opt-in: the image
+                // becomes focusable through `Ui::set_focusable`, and Enter or
+                // Space on the focused picture reports `Activated` like the
+                // other controls' native activation.
+                let keys = gtk::EventControllerKey::new();
+                let key_events = Rc::clone(&events);
+                keys.connect_key_pressed(move |controller, key, _keycode, _state| {
+                    let focused = controller.widget().map(|w| w.is_focus()).unwrap_or(false);
+                    if focused
+                        && matches!(
+                            key,
+                            gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter | gtk::gdk::Key::space
+                        )
+                    {
+                        key_events.borrow_mut().push_back(UiEvent::Activated {
+                            widget_id,
+                            index: None,
+                        });
+                    }
+                    gtk::glib::Propagation::Proceed
+                });
+                picture.add_controller(keys);
+
+                NativeWidget::Image(picture)
+            }
+            WidgetKind::DatePicker => {
+                let calendar = gtk::Calendar::new();
+                let popover = gtk::Popover::new();
+                popover.set_child(Some(&calendar));
+                let button = gtk::MenuButton::new();
+                button.set_popover(Some(&popover));
+                button.set_always_show_arrow(true);
+                // B-351: only a *calendar selection* reports `DateChanged`
+                // (the old entry emitted unvalidated partial text on every
+                // keystroke). Programmatic `select_day` calls re-enter the
+                // handler; a label that already matches means the change is
+                // a `set_date_value` sync and nothing is emitted.
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                let label_button = button.clone();
+                calendar.connect_day_selected(move |calendar| {
+                    let iso_date = iso_date_from_calendar(calendar);
+                    if label_button
+                        .label()
+                        .is_some_and(|label| label == iso_date.as_str())
+                    {
+                        return;
+                    }
+                    label_button.set_label(&iso_date);
+                    events.borrow_mut().push_back(UiEvent::DateChanged {
+                        widget_id,
+                        iso_date,
+                    });
+                });
+                if let Some(iso_date) = spec.date_value.as_deref() {
+                    if let Some(date) = parse_iso_date(iso_date).and_then(|(year, month, day)| {
+                        gtk::glib::DateTime::new(
+                            &gtk::glib::TimeZone::local(),
+                            year,
+                            month as i32,
+                            day as i32,
+                            0,
+                            0,
+                            0.0,
+                        )
+                        .ok()
+                    }) {
+                        button.set_label(iso_date);
+                        calendar.select_day(&date);
+                    }
+                }
+                NativeWidget::DatePicker(NativeDatePicker { button, calendar })
+            }
+            WidgetKind::LinkLabel => {
+                let label = spec.text.clone().unwrap_or_else(|| "Open link".to_owned());
+                let url = spec
+                    .link_url
+                    .clone()
+                    .unwrap_or_else(|| "https://example.com".to_owned());
+                let link = gtk::LinkButton::builder().uri(&url).label(&label).build();
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                link.connect_clicked(move |value| {
+                    events.borrow_mut().push_back(UiEvent::LinkActivated {
+                        widget_id,
+                        url: value.uri().to_string(),
+                    });
+                });
+                NativeWidget::LinkLabel(link)
+            }
+            WidgetKind::ListView => {
+                let list = gtk::ListBox::new();
+                list.set_selection_mode(gtk::SelectionMode::Single);
+                let widget_id = spec.id;
+                let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
+                if spec.list_columns.is_empty() {
+                    let items = data_list_items(spec);
+                    set_data_list_widget_items(&list, &items, drop_config);
+                } else {
+                    // Creation-time column model (WINWIDGET-012/B-563):
+                    // render the spec's rows under its columns directly.
+                    let groups: Vec<gtk::SizeGroup> = spec
+                        .list_columns
+                        .iter()
+                        .map(|_| gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal))
+                        .collect();
+                    let rows: Vec<Vec<String>> = if spec.list_rows.is_empty() {
+                        data_list_items(spec)
+                            .iter()
+                            .map(|text| vec![text.clone()])
+                            .collect()
+                    } else {
+                        spec.list_rows.clone()
+                    };
+                    splice_list_rows(
+                        &list,
+                        &[],
+                        &rows,
+                        &spec.list_columns,
+                        &groups,
+                        drop_config.as_ref(),
+                    );
+                    install_list_header_func(&list, spec.list_columns.clone(), groups.clone());
+                    update_list_headers(&list, &spec.list_columns, &groups);
+                    self.list_columns.insert(
+                        widget_id,
+                        NativeListColumns {
+                            columns: spec.list_columns.clone(),
+                            groups,
+                        },
+                    );
+                }
+                wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
+                NativeWidget::ListView(list)
+            }
+            WidgetKind::TreeView => {
+                let list = gtk::ListBox::new();
+                list.set_selection_mode(gtk::SelectionMode::Single);
+                let items = tree_rows(spec);
+                let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
+                set_data_list_widget_items(&list, &items, drop_config);
+                let widget_id = spec.id;
+                wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
+                NativeWidget::TreeView(list)
+            }
+            WidgetKind::FileChooserDialog => {
+                let label = spec
+                    .text
+                    .clone()
+                    .unwrap_or_else(|| "Choose File…".to_owned());
+                let button = gtk::Button::with_label(&label);
+                let (width, height) = spec.size.unwrap_or((180, 40));
+                button.set_size_request(width, height);
+                // ARTPROV-UI-005: keep the label half so `set_icon`/
+                // `set_text` recompose the child from both halves.
+                self.button_labels.insert(spec.id, label);
+
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                // The mode is read at click time so `Ui::set_file_chooser_mode`
+                // applies to the next invocation (PG-103).
+                let chooser_modes = Rc::clone(&self.file_chooser_modes);
+                chooser_modes
+                    .borrow_mut()
+                    .insert(spec.id, spec.file_chooser_mode);
+                button.connect_clicked(move |value| {
+                    let owner_window = value
+                        .root()
+                        .and_then(|root| root.downcast::<gtk::Window>().ok());
+                    let mode = chooser_modes
+                        .borrow()
+                        .get(&widget_id)
+                        .copied()
+                        .unwrap_or_default();
+
+                    // GTK 4.10 deprecates `FileChooserNative`; `FileDialog` is
+                    // the replacement (a fresh dialog per invocation is the
+                    // documented pattern). The reported `SelectionChanged`
+                    // contract is unchanged: `Some(path)` on accept, `None` on
+                    // cancel.
+                    let (title, accept) = match mode {
+                        FileChooserMode::OpenFile => ("Select File", "Open"),
+                        FileChooserMode::PickFolder => ("Select Folder", "Select Folder"),
+                    };
+                    let dialog = gtk::FileDialog::builder()
+                        .title(title)
+                        .modal(true)
+                        .accept_label(accept)
+                        .build();
+
+                    let response_events = Rc::clone(&events);
+                    let callback = move |result: Result<gtk::gio::File, gtk::glib::Error>| {
+                        let selected = result
+                            .ok()
+                            .and_then(|file| file.path())
+                            .map(|path| path.to_string_lossy().to_string());
+
+                        response_events
+                            .borrow_mut()
+                            .push_back(UiEvent::SelectionChanged {
+                                widget_id,
+                                selected,
+                                index: None,
+                            });
+                    };
+                    match mode {
+                        FileChooserMode::OpenFile => dialog.open(
+                            owner_window.as_ref(),
+                            None::<&gtk::gio::Cancellable>,
+                            callback,
+                        ),
+                        FileChooserMode::PickFolder => dialog.select_folder(
+                            owner_window.as_ref(),
+                            None::<&gtk::gio::Cancellable>,
+                            callback,
+                        ),
+                    }
+                });
+
+                let auto_open = std::env::var("NGRS_AUTO_OPEN_FILE_CHOOSER")
+                    .ok()
+                    .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+                    .unwrap_or(false);
+                if auto_open {
+                    let opened_once = Rc::new(RefCell::new(false));
+                    let opened_once_map = Rc::clone(&opened_once);
+                    button.connect_map(move |value| {
+                        if *opened_once_map.borrow() {
+                            return;
+                        }
+                        *opened_once_map.borrow_mut() = true;
+                        value.emit_clicked();
+                    });
+                }
+
+                NativeWidget::FileChooserDialog(button)
+            }
+            WidgetKind::AlertDialog => {
+                let label = spec.text.clone().unwrap_or_else(|| "Show Alert".to_owned());
+                let button = gtk::Button::with_label(&label);
+                let (width, height) = spec.size.unwrap_or((180, 40));
+                button.set_size_request(width, height);
+
+                let widget_id = spec.id;
+                let alert_levels = Rc::clone(&self.alert_levels);
+                button.connect_clicked(move |value| {
+                    let level = alert_levels
+                        .borrow()
+                        .get(&widget_id)
+                        .copied()
+                        .unwrap_or(AlertLevel::Info);
+
+                    let owner_window = value
+                        .root()
+                        .and_then(|root| root.downcast::<gtk::Window>().ok());
+
+                    let message = value
+                        .label()
+                        .map(|text| text.to_string())
+                        .filter(|text| !text.is_empty())
+                        .unwrap_or_else(|| "Alert".to_owned());
+
+                    // GTK 4.10 deprecates `MessageDialog`; `AlertDialog` is the
+                    // replacement. The severity title the old dialog carried in
+                    // its title bar becomes the modern dialog's heading (the
+                    // modern dialog has no message-type icon), and the message
+                    // becomes its body.
+                    let dialog = gtk::AlertDialog::builder()
+                        .modal(true)
+                        .message(gtk_alert_title(level))
+                        .detail(message)
+                        .build();
+                    dialog.set_buttons(&["OK"]);
+
+                    dialog.show(owner_window.as_ref());
+                });
+
+                NativeWidget::AlertDialog(button)
+            }
+            WidgetKind::TextInput => {
+                let entry = gtk::Entry::new();
+                if let Some(text) = &spec.text {
+                    entry.set_text(text);
+                }
+                let widget_id = spec.id;
+                let changed_events = Rc::clone(&events);
+                let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+                entry.connect_changed(move |value| {
+                    bridge_text_changes(
+                        widget_id,
+                        &changed_events,
+                        &pending_text,
+                        value.text().to_string(),
+                    );
+                });
+                let submitted_events = Rc::clone(&events);
+                entry.connect_activate(move |value| {
+                    submitted_events
+                        .borrow_mut()
+                        .push_back(UiEvent::TextSubmitted {
+                            widget_id,
+                            text: value.text().to_string(),
+                        });
+                });
+                NativeWidget::TextInput(entry)
+            }
+            WidgetKind::TextArea => {
+                let text_area = gtk::TextView::new();
+                text_area.set_wrap_mode(gtk::WrapMode::WordChar);
+                if let Some(text) = &spec.text {
+                    text_area.buffer().set_text(text);
+                }
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+                text_area.buffer().connect_changed(move |buffer| {
+                    let start = buffer.start_iter();
+                    let end = buffer.end_iter();
+                    let text = buffer.text(&start, &end, true).to_string();
+                    bridge_text_changes(widget_id, &events, &pending_text, text);
+                });
+                NativeWidget::TextArea(text_area)
+            }
+            WidgetKind::VulkanCanvas => {
+                let canvas = gtk::DrawingArea::new();
+                let (width, height) = spec.size.unwrap_or((640, 360));
+                canvas.set_size_request(width, height);
+                let demo_cube = Rc::new(Cell::new(false));
+                let draw_flag = Rc::clone(&demo_cube);
+                canvas.set_draw_func(move |_, cr, width, height| {
+                    if draw_flag.get() {
+                        paint_demo_cube(cr, f64::from(width), f64::from(height));
+                    }
+                });
+                let x11_child = Rc::new(RefCell::new(None));
+                let resize_child = Rc::clone(&x11_child);
+                canvas.connect_resize(move |area, _, _| {
+                    let Some(child_window) = *resize_child.borrow() else {
+                        return;
+                    };
+                    let Some(root) = area.root() else {
+                        return;
+                    };
+                    let Ok(root_window) = root.downcast::<gtk::Window>() else {
+                        return;
+                    };
+                    move_resize_x11_child_window(area, &root_window, child_window);
+                });
+
+                NativeWidget::VulkanCanvas(NativeVulkanCanvas {
+                    area: canvas,
+                    x11_child,
+                    demo_cube,
+                })
+            }
+            WidgetKind::Checkbox => {
+                let label = spec.text.clone().unwrap_or_else(|| "Checkbox".to_owned());
+                let check = gtk::CheckButton::with_label(&label);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                let suppressed = Rc::clone(&echo_suppression);
+                check.connect_toggled(move |value| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
+                    events.borrow_mut().push_back(UiEvent::Toggled {
+                        widget_id,
+                        checked: value.is_active(),
+                    });
+                });
+                NativeWidget::Checkbox(check)
+            }
+            WidgetKind::ComboBox => {
+                // GTK 4.10 deprecates `ComboBoxText`; `DropDown` backed by a
+                // `StringList` is the replacement and keeps the same
+                // select-one-of-N contract.
+                let items = combo_box_options(spec);
+                let item_refs: Vec<&str> = items.iter().map(String::as_str).collect();
+                let combo_box = gtk::DropDown::from_strings(&item_refs);
+                combo_box.set_selected(0);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                let suppressed = Rc::clone(&echo_suppression);
+                combo_box.connect_selected_notify(move |value| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
+                    let selected = value
+                        .selected_item()
+                        .and_then(|item| item.downcast::<gtk::StringObject>().ok())
+                        .map(|text| text.string().to_string());
+                    let index = value.selected();
+                    events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected,
+                        index: (index != gtk::INVALID_LIST_POSITION).then_some(index as usize),
+                    });
+                });
+                NativeWidget::ComboBox(combo_box)
+            }
+            WidgetKind::ProgressBar => {
+                let progress_bar = gtk::ProgressBar::new();
+                progress_bar.set_fraction(parse_progress_fraction(spec));
+                NativeWidget::ProgressBar(progress_bar)
+            }
+            WidgetKind::DataList => {
+                let list = gtk::ListBox::new();
+                list.set_selection_mode(gtk::SelectionMode::Single);
+                let items = data_list_items(spec);
+                let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
+                set_data_list_widget_items(&list, &items, drop_config);
+
+                let widget_id = spec.id;
+                wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
+
+                NativeWidget::DataList(list)
+            }
+            WidgetKind::DataGrid => {
+                let area = gtk::DrawingArea::new();
+                area.set_focusable(true);
+                let model_ref: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>> =
+                    Rc::new(RefCell::new(None));
+                let frozen_rows = Rc::new(Cell::new(0));
+                let frozen_cols = Rc::new(Cell::new(0));
+                let selection = Rc::new(RefCell::new(std::collections::HashSet::new()));
+
+                if !spec.data_grid_rows.is_empty() {
+                    let simple = crate::widgets::SimpleDataGridModel {
+                        rows: spec.data_grid_rows.clone(),
+                    };
+                    *model_ref.borrow_mut() = Some(Box::new(simple));
+                }
+
+                if let Some(model) = model_ref.borrow().as_ref() {
+                    let rows = model.row_count();
+                    let cols = model.col_count();
+                    area.set_content_width((cols * 120) as i32);
+                    area.set_content_height((rows * 24) as i32);
+                }
+
+                let draw_model = Rc::clone(&model_ref);
+                let draw_f_rows = Rc::clone(&frozen_rows);
+                let draw_f_cols = Rc::clone(&frozen_cols);
+                let draw_selection = Rc::clone(&selection);
+                area.set_draw_func(move |_area, ctx, _width, _height| {
+                    ctx.set_source_rgb(1.0, 1.0, 1.0);
+                    let _ = ctx.paint();
+                    let model_opt = draw_model.borrow();
+                    let sel = draw_selection.borrow();
+                    if let Some(model) = model_opt.as_ref() {
+                        let total_rows = model.row_count();
+                        let total_cols = model.col_count();
+                        let row_height = 24.0;
+                        let col_width = 120.0;
+                        let f_rows = draw_f_rows.get();
+                        let f_cols = draw_f_cols.get();
+
+                        let (clip_x1, clip_y1, clip_x2, clip_y2) = ctx.clip_extents().unwrap_or((
+                            0.0,
+                            0.0,
+                            total_cols as f64 * col_width,
+                            total_rows as f64 * row_height,
+                        ));
+
+                        let r_start = f_rows
+                            + ((clip_y1 / row_height).floor() as usize)
+                                .saturating_sub(f_rows)
+                                .min(total_rows);
+                        let r_end = ((clip_y2 / row_height).ceil() as usize).min(total_rows);
+                        let c_start = f_cols
+                            + ((clip_x1 / col_width).floor() as usize)
+                                .saturating_sub(f_cols)
+                                .min(total_cols);
+                        let c_end = ((clip_x2 / col_width).ceil() as usize).min(total_cols);
+
+                        ctx.set_font_size(14.0);
+
+                        let draw_cell =
+                            |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
+                                let y = if is_frozen_r {
+                                    (r as f64) * row_height + clip_y1
+                                } else {
+                                    (r as f64) * row_height
+                                };
+                                let x = if is_frozen_c {
+                                    (c as f64) * col_width + clip_x1
+                                } else {
+                                    (c as f64) * col_width
+                                };
+
+                                if !is_frozen_r
+                                    && y < clip_y1 + (f_rows as f64 * row_height)
+                                    && y >= (f_rows as f64 * row_height)
+                                {
+                                    return;
+                                }
+                                if !is_frozen_c
+                                    && x < clip_x1 + (f_cols as f64 * col_width)
+                                    && x >= (f_cols as f64 * col_width)
+                                {
+                                    return;
+                                }
+                                let text = model.value_at(r, c);
+                                let attr = model.get_attr(r, c).unwrap_or_default();
+                                let is_selected = sel.contains(&(r, c));
+
+                                if is_selected {
+                                    ctx.set_source_rgb(0.85, 0.92, 1.0); // Light blue
+                                    ctx.rectangle(x, y, col_width, row_height);
+                                    let _ = ctx.fill();
+                                } else if is_frozen_r || is_frozen_c {
+                                    ctx.set_source_rgb(0.93, 0.93, 0.93);
+                                    ctx.rectangle(x, y, col_width, row_height);
+                                    let _ = ctx.fill();
+                                } else if let Some(color) = &attr.bg_color {
+                                    ctx.set_source_rgb(
+                                        color.r as f64 / 255.0,
+                                        color.g as f64 / 255.0,
+                                        color.b as f64 / 255.0,
+                                    );
+                                    ctx.rectangle(x, y, col_width, row_height);
+                                    let _ = ctx.fill();
+                                }
+
+                                ctx.set_source_rgb(0.8, 0.8, 0.8);
+                                ctx.rectangle(x, y, col_width, row_height);
+                                let _ = ctx.stroke();
+
+                                if let Some(color) = &attr.text_color {
+                                    ctx.set_source_rgb(
+                                        color.r as f64 / 255.0,
+                                        color.g as f64 / 255.0,
+                                        color.b as f64 / 255.0,
+                                    );
+                                } else {
+                                    ctx.set_source_rgb(0.0, 0.0, 0.0);
+                                }
+
+                                let font_slant = if attr.font_italic {
+                                    gtk::cairo::FontSlant::Italic
+                                } else {
+                                    gtk::cairo::FontSlant::Normal
+                                };
+                                let font_weight = if attr.font_bold {
+                                    gtk::cairo::FontWeight::Bold
+                                } else {
+                                    gtk::cairo::FontWeight::Normal
+                                };
+                                ctx.select_font_face("Sans", font_slant, font_weight);
+
+                                if let Some(size) = attr.font_size {
+                                    ctx.set_font_size(size as f64);
+                                } else {
+                                    ctx.set_font_size(14.0);
+                                }
+
+                                let text_width =
+                                    ctx.text_extents(&text).map(|e| e.width()).unwrap_or(0.0);
+                                let text_x = match attr
+                                    .alignment
+                                    .unwrap_or(crate::widgets::TextAlignment::Left)
+                                {
+                                    crate::widgets::TextAlignment::Left => x + 4.0,
+                                    crate::widgets::TextAlignment::Center => {
+                                        x + (col_width - text_width) / 2.0
+                                    }
+                                    crate::widgets::TextAlignment::Right => {
+                                        x + col_width - text_width - 4.0
+                                    }
+                                };
+
+                                ctx.move_to(text_x, y + 18.0);
+                                let _ = ctx.show_text(&text);
+                            };
+
+                        for r in r_start..r_end {
+                            for c in c_start..c_end {
+                                draw_cell(r, c, false, false);
+                            }
+                        }
+                        for r in r_start..r_end {
+                            for c in 0..f_cols {
+                                if c < total_cols {
+                                    draw_cell(r, c, false, true);
+                                }
+                            }
+                        }
+                        for r in 0..f_rows {
+                            if r < total_rows {
+                                for c in c_start..c_end {
+                                    draw_cell(r, c, true, false);
+                                }
+                            }
+                        }
+                        for r in 0..f_rows {
+                            for c in 0..f_cols {
+                                if r < total_rows && c < total_cols {
+                                    draw_cell(r, c, true, true);
+                                }
+                            }
+                        }
+                    }
+                });
+
+                let widget_id = spec.id;
+                let selection_events = Rc::clone(&events);
+                let click_model = Rc::clone(&model_ref);
+                let click = gtk::GestureClick::new();
+                click.connect_released(move |_gesture, _n_press, x, y| {
+                    let r = (y / 24.0) as usize;
+                    let c = (x / 120.0) as usize;
+                    let model_opt = click_model.borrow();
+                    if let Some(model) = model_opt.as_ref() {
+                        if r < model.row_count() {
+                            let text = if model.col_count() > 0 {
+                                model.value_at(r, 0)
+                            } else {
+                                String::new()
+                            };
+                            selection_events
+                                .borrow_mut()
+                                .push_back(UiEvent::SelectionChanged {
+                                    widget_id,
+                                    selected: Some(text),
+                                    index: Some(r),
+                                });
+                            selection_events
+                                .borrow_mut()
+                                .push_back(UiEvent::GridCellClicked {
+                                    widget_id,
+                                    row: r,
+                                    col: c,
+                                });
+                        }
+                    }
+                });
+
+                let activated_events = Rc::clone(&events);
+                let double_click_model = Rc::clone(&model_ref);
+                click.connect_pressed(move |gesture, n_press, x, y| {
+                    if n_press != 2 {
+                        return;
+                    }
+                    let r = (y / 24.0) as usize;
+                    let c = (x / 120.0) as usize;
+
+                    let is_editable = {
+                        let model_opt = double_click_model.borrow();
+                        if let Some(model) = model_opt.as_ref() {
+                            if r < model.row_count() {
+                                if let Some(crate::widgets::GridCellEditor::Text) =
+                                    model.get_editor(r, c)
+                                {
+                                    true
+                                } else {
+                                    activated_events.borrow_mut().push_back(UiEvent::Activated {
+                                        widget_id,
+                                        index: Some(r),
+                                    });
+                                    false
+                                }
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        }
+                    };
+
+                    if is_editable {
+                        let popover = gtk::Popover::new();
+                        let entry = gtk::Entry::new();
+                        let text = double_click_model.borrow().as_ref().unwrap().value_at(r, c);
+                        entry.set_text(&text);
+                        popover.set_child(Some(&entry));
+                        popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(
+                            (c as i32) * 120,
+                            (r as i32) * 24,
+                            120,
+                            24,
+                        )));
+
+                        if let Some(area) = gesture.widget() {
+                            popover.set_parent(&area);
+                            let popover_clone = popover.clone();
+                            let model_ref_edit = Rc::clone(&double_click_model);
+                            let finish_events = Rc::clone(&activated_events);
+                            let area_clone = area.clone();
+
+                            entry.connect_activate(move |e| {
+                                let new_text = e.text().to_string();
+                                if let Some(model) = model_ref_edit.borrow_mut().as_mut() {
+                                    model.set_value_at(r, c, new_text.clone());
+                                }
+                                finish_events.borrow_mut().push_back(
+                                    UiEvent::GridCellEditingFinished {
+                                        widget_id,
+                                        row: r,
+                                        col: c,
+                                        new_value: new_text,
+                                    },
+                                );
+                                popover_clone.unparent();
+                                area_clone.queue_draw();
+                            });
+
+                            popover.popup();
+                        }
+                    }
+                });
+                area.add_controller(click);
+
+                NativeWidget::DataGrid(NativeDataGrid {
+                    area,
+                    model: model_ref,
+                    frozen_rows,
+                    frozen_cols,
+                    selection,
+                })
+            }
+            WidgetKind::Canvas => {
+                // PERF-005b/B-540: refuse a spec surface the lane cannot
+                // rasterize before any state is built (the shared model
+                // already validates the buffer length).
+                if let Some(surface) = &spec.canvas_surface {
+                    canvas_surface_raster_geometry(surface)?;
+                }
+                let area = gtk::DrawingArea::new();
+                area.set_content_width(320);
+                area.set_content_height(200);
+                area.set_focusable(true);
+                let scene_cell = Rc::new(RefCell::new(spec.canvas_scene.clone()));
+                let surface_cell = Rc::new(RefCell::new(spec.canvas_surface.clone()));
+                let draw_scene_cell = Rc::clone(&scene_cell);
+                let draw_surface_cell = Rc::clone(&surface_cell);
+                area.set_draw_func(move |_area, ctx, _width, _height| {
+                    draw_canvas_content(
+                        ctx,
+                        &draw_scene_cell.borrow(),
+                        &draw_surface_cell.borrow(),
+                    );
+                });
+                let widget_id = spec.id;
+                let pointer_events = Rc::clone(&events);
+                let pointer = gtk::GestureClick::new();
+                pointer.connect_pressed(move |gesture, _n_press, x, y| {
+                    gesture.widget().map(|widget| widget.grab_focus());
+                    pointer_events.borrow_mut().push_back(UiEvent::PointerDown {
+                        widget_id,
+                        x: x as f32,
+                        y: y as f32,
+                        button: gesture.current_button() as u8,
+                    });
+                });
+                let release_events = Rc::clone(&events);
+                pointer.connect_released(move |gesture, _n_press, x, y| {
+                    release_events.borrow_mut().push_back(UiEvent::PointerUp {
+                        widget_id,
+                        x: x as f32,
+                        y: y as f32,
+                        button: gesture.current_button() as u8,
+                    });
+                });
+                area.add_controller(pointer);
+
+                let motion_events = Rc::clone(&events);
+                let motion = gtk::EventControllerMotion::new();
+                motion.connect_motion(move |_controller, x, y| {
+                    motion_events.borrow_mut().push_back(UiEvent::PointerMove {
+                        widget_id,
+                        x: x as f32,
+                        y: y as f32,
+                    });
+                });
+                area.add_controller(motion);
+
+                self.canvas_scenes.insert(spec.id, scene_cell);
+                self.canvas_surfaces.insert(spec.id, surface_cell);
+                NativeWidget::Canvas(area)
+            }
+            WidgetKind::ColorDialog => {
+                // NPC-004 owns the `gtk::ColorDialog` mapping; this arm keeps
+                // the Linux build exhaustive while the lane refuses the kind
+                // with the same typed error the other backends report.
+                return Err(GuiError::UnsupportedWidget("color_dialog"));
+            }
+            WidgetKind::FontDialog => {
+                // NPC-006 owns the `gtk::FontDialog` mapping; refuse with the
+                // same typed error until it lands.
+                return Err(GuiError::UnsupportedWidget("font_dialog"));
+            }
+            WidgetKind::Toolbar => {
+                // GTK4 has no `GtkToolbar`; the lane composes a `gtk::Box` of
+                // native buttons driven by the shared model (NPC-008b/B-435),
+                // matching the Win32 mapping. Declarative rows are applied
+                // after registration.
+                let root = gtk::Box::new(gtk_toolbar_orientation(spec.toolbar_orientation), 4);
+                NativeWidget::Toolbar(NativeToolbar {
+                    root,
+                    orientation: spec.toolbar_orientation,
+                    items: Rc::new(RefCell::new(Vec::new())),
+                    toggles: Rc::new(RefCell::new(Vec::new())),
+                    syncing: Rc::new(Cell::new(false)),
+                })
+            }
+            WidgetKind::Calendar => {
+                let cal = gtk::Calendar::new();
+                let (width, height) = spec.size.unwrap_or((280, 200));
+                cal.set_size_request(width, height);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                cal.connect_day_selected(move |c| {
+                    let date = c.date();
+                    events.borrow_mut().push_back(UiEvent::CalendarDateSelected {
+                        widget_id,
+                        date: crate::widgets::CalendarDate::new(
+                            date.year(),
+                            date.month() as u32,
+                            date.day_of_month() as u32,
+                        ),
+                    });
+                });
+                NativeWidget::Calendar(cal)
+            }
+        };
+
+        if let Some(color) = spec.background_color {
+            apply_widget_background_color(
+                native.widget(),
+                spec.id,
+                color,
+                &mut self.css_providers,
+            )?;
+        }
+
+        if let Some((x, y)) = spec.position {
+            apply_widget_position(&native, x, y);
+        }
+
+        // Native focus transitions feed `UiEvent::FocusChanged` (B-224):
+        // `GtkEventControllerFocus` reports enter/leave whenever GTK moves
+        // focus, including `grab_focus` from `Backend::set_focus`. The same
+        // state guards the CAP-002c keyboard bridge below so key events
+        // bubbled from a focused child are not reported as the parent's
+        // input.
+        let has_focus = Rc::new(Cell::new(false));
+        {
+            use gtk::prelude::*;
+            let focus_events = Rc::clone(&events);
+            let widget_id = spec.id;
+            let entered = Rc::clone(&has_focus);
+            let focus = gtk::EventControllerFocus::new();
+            focus.connect_enter(move |_| {
+                entered.set(true);
+                focus_events.borrow_mut().push_back(UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true,
+                });
+            });
+            let leave_events = Rc::clone(&events);
+            let widget_id = spec.id;
+            let left = Rc::clone(&has_focus);
+            focus.connect_leave(move |_| {
+                left.set(false);
+                leave_events.borrow_mut().push_back(UiEvent::FocusChanged {
+                    widget_id,
+                    focused: false,
+                });
+            });
+            native.widget().add_controller(focus);
+        }
+
+        // CAP-002c keyboard bridge: focusable widgets report raw key
+        // transitions; a stroke claimed by a registered menu accelerator is
+        // left to GTK's accelerator pass (which reports `MenuItemSelected`),
+        // the same precedence the Win32 lane resolves explicitly. Committed
+        // text and the IME composition lifecycle are observed from an input
+        // context: the canvas owns a dedicated one, while standard text
+        // controls use GTK's own context (B-228), so direct typing and IME
+        // commits both report `Char` and `TextChanged` stays the value-level
+        // signal.
+        if crate::focus::is_focusable(spec) {
+            use gtk::prelude::*;
+            let keys = gtk::EventControllerKey::new();
+            // Report before the control's own handlers run (B-497): a text
+            // control's input context consumes the press while committing
+            // the text, so a bubble-phase controller would never see the
+            // `KeyDown` of a typed stroke (the Win32 lane reports at the
+            // subclass proc for the same reason).
+            keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+            if spec.kind == WidgetKind::Canvas {
+                let im_context = gtk::IMMulticontext::new();
+                im_context.set_client_widget(Some(native.widget()));
+                bridge_im_context_events(
+                    im_context.upcast_ref::<gtk::IMContext>(),
+                    spec.id,
+                    &events,
+                );
+                keys.set_im_context(Some(im_context.upcast_ref::<gtk::IMContext>()));
+            } else if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
+                if let Some(im_context) = find_text_control_im_context(native.widget()) {
+                    bridge_im_context_events(&im_context, spec.id, &events);
+                }
+            }
+            let key_events = Rc::clone(&events);
+            let has_focus_for_keys = Rc::clone(&has_focus);
+            let key_app = self.app.clone();
+            let widget_id = spec.id;
+            keys.connect_key_pressed(move |_controller, key, _keycode, state| {
+                if has_focus_for_keys.get() && !stroke_claims_accelerator(&key_app, key, state) {
+                    key_events.borrow_mut().push_back(UiEvent::KeyDown {
+                        widget_id,
+                        key: key.name().map(|name| name.to_string()).unwrap_or_default(),
+                        ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
+                        shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
+                        alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
+                    });
+                }
+                gtk::glib::Propagation::Proceed
+            });
+            let key_up_events = Rc::clone(&events);
+            let has_focus_for_releases = Rc::clone(&has_focus);
+            let widget_id = spec.id;
+            keys.connect_key_released(move |_controller, key, _keycode, state| {
+                if has_focus_for_releases.get() {
+                    key_up_events.borrow_mut().push_back(UiEvent::KeyUp {
+                        widget_id,
+                        key: key.name().map(|name| name.to_string()).unwrap_or_default(),
+                        ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
+                        shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
+                        alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
+                    });
+                }
+            });
+            native.widget().add_controller(keys);
+        }
+
+        apply_accessibility(native.widget(), spec);
+        self.widgets.insert(spec.id, native);
+        if spec.kind == WidgetKind::Toolbar {
+            // Compose the native buttons from the declarative rows (B-435).
+            self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
+        }
+        if let Some(role) = spec.icon {
+            if matches!(
+                spec.kind,
+                WidgetKind::Button | WidgetKind::FileChooserDialog
+            ) {
+                // ARTPROV-UI-005 (B-586): a declarative icon applies after
+                // registration like the other creation-time spec fields.
+                self.set_icon(spec.id, Some(role))?;
+            }
+        }
+        if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
+            // INPUT-001a (B-532): a declarative completion list applies after
+            // registration like the other creation-time spec fields.
+            let _ = self.set_text_completion_items(spec.id, &spec.completion_items);
+        }
+        if spec.kind == WidgetKind::Tabs {
+            // Labels supplied in the creation spec apply as pages attach;
+            // `set_tab_items` updates the same list (B-349).
+            self.tab_items.insert(spec.id, spec.tab_items.clone());
+        }
+        if spec.kind == WidgetKind::AlertDialog {
+            self.alert_levels
+                .borrow_mut()
+                .insert(spec.id, spec.alert_level.unwrap_or(AlertLevel::Info));
+        }
+        if matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+            // DX-006b: creation-time flow spacing/inset from the spec (the
+            // `Ui::create_with` path); live updates use the setters.
+            if let Some(gap) = spec.container_gap {
+                let _ = self.set_container_gap(spec.id, gap);
+            }
+            if let Some(padding) = spec.container_padding {
+                let _ = self.set_container_padding(spec.id, padding);
+            }
+        }
+        if spec.row_drop_target {
+            self.row_drop_targets.insert(spec.id);
+        }
+        if spec.row_drag_source {
+            let _ = self.set_row_drag(spec.id, true, false);
+        }
+        if spec.file_drop_target {
+            let _ = self.set_file_drop_target(spec.id, true);
+        }
+        Ok(())
+    }
+
+    fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        // B-504: the menu keeps its live `items` model only; the bar is
+        // built from it in `attach_menu_to_window`. A private empty model
+        // there left every attached GTK menu bar (paint, notepad, file
+        // manager, menu example) rendering no entries at all.
+        // B-542: `slots` records the model order for the dynamic operations.
+        let items = gtk::gio::Menu::new();
+        self.menus.insert(
+            menu_id,
+            NativeMenu {
+                items,
+                slots: Vec::new(),
+            },
+        );
+        Ok(())
+    }
+
+    fn add_submenu(
+        &mut self,
+        parent_id: MenuId,
+        submenu_id: MenuId,
+        _slot_id: MenuItemId,
+        text: &str,
+    ) -> GuiResult<()> {
+        let Some(parent) = self.menus.get_mut(&parent_id) else {
+            return Err(GuiError::Backend(format!(
+                "Parent menu not found: {}",
+                parent_id.0
+            )));
+        };
+        let items = gtk::gio::Menu::new();
+        // Shared labels mark access keys with `&`; GTK underlines the
+        // character after `_` (FS-312).
+        let label =
+            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+        parent.items.append_submenu(Some(&label), &items);
+        // B-542: the parent slot records where the submenu sits, so
+        // `remove_submenu` can detach it again.
+        parent.slots.push(NativeMenuSlot::Submenu(submenu_id));
+        self.menus.insert(
+            submenu_id,
+            NativeMenu {
+                items,
+                slots: Vec::new(),
+            },
+        );
+        self.menu_parents.insert(submenu_id, parent_id);
+        Ok(())
+    }
+
+    fn create_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        // Validate the shortcut before touching the model (MENU-002b/B-542):
+        // a rejected accelerator leaves no dangling row.
+        let accel = menu_accelerator(shortcut)?;
+        let Some(menu) = self.menus.get_mut(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
+        // Shared labels mark access keys with `&`; GTK underlines the
+        // character after `_` (FS-312).
+        let label =
+            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+        menu.items.append(Some(&label), Some(&detailed));
+        menu.slots.push(NativeMenuSlot::Item(item_id));
+
+        self.menu_item_homes.insert(item_id, menu_id);
+        self.register_menu_action(menu_id, item_id, accel.as_deref());
+        Ok(())
+    }
+
+    fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        let Some(menu_id) = self.menu_item_homes.get(&item_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let Some(menu) = self.menus.get(&menu_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let Some(position) = menu
+            .slots
+            .iter()
+            .position(|slot| *slot == NativeMenuSlot::Item(item_id))
+        else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        // A `gio::Menu` row is immutable once appended, so a relabel is a
+        // remove + insert at the same position; the action (and its
+        // accelerator) is untouched.
+        let label =
+            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+        let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
+        menu.items.remove(position as i32);
+        menu.items
+            .insert(position as i32, Some(&label), Some(&detailed));
+        Ok(())
+    }
+
+    fn insert_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        index: usize,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        // Validate before mutating (MENU-002b/B-542); an index past the end
+        // appends, matching the shared rule.
+        let accel = menu_accelerator(shortcut)?;
+        let Some(menu) = self.menus.get_mut(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        let position = index.min(menu.slots.len());
+        let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
+        let label =
+            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+        menu.items
+            .insert(position as i32, Some(&label), Some(&detailed));
+        menu.slots.insert(position, NativeMenuSlot::Item(item_id));
+
+        self.menu_item_homes.insert(item_id, menu_id);
+        self.register_menu_action(menu_id, item_id, accel.as_deref());
+        Ok(())
+    }
+
+    fn remove_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
+        let Some(menu_id) = self.menu_item_homes.remove(&item_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        if let Some(menu) = self.menus.get_mut(&menu_id) {
+            if let Some(position) = menu
+                .slots
+                .iter()
+                .position(|slot| *slot == NativeMenuSlot::Item(item_id))
+            {
+                menu.items.remove(position as i32);
+                menu.slots.remove(position);
+            }
+        }
+        self.drop_menu_item_action(menu_id, item_id);
+        Ok(())
+    }
+
+    fn remove_submenu(&mut self, submenu_id: MenuId) -> GuiResult<()> {
+        let Some(parent_id) = self.menu_parents.remove(&submenu_id) else {
+            return Err(GuiError::Backend(format!(
+                "Submenu not found: {}",
+                submenu_id.0
+            )));
+        };
+        if let Some(parent) = self.menus.get_mut(&parent_id) {
+            if let Some(position) = parent
+                .slots
+                .iter()
+                .position(|slot| *slot == NativeMenuSlot::Submenu(submenu_id))
+            {
+                parent.items.remove(position as i32);
+                parent.slots.remove(position);
+            }
+        }
+        // Detach the whole subtree: its rows, their actions, and any nested
+        // submenus leave with it (mirrors the shared `remove_submenu` rule).
+        self.drop_menu_subtree(submenu_id);
+        Ok(())
+    }
+
+    fn set_menu_item_enabled(&mut self, item_id: MenuItemId, enabled: bool) -> GuiResult<()> {
+        // GTK4 menus are action-based, so item sensitivity lives on the
+        // item's `SimpleAction` (named `menu_<menu>_<item>`); there is no
+        // widget flag to toggle (B-306; the row lookup is B-542's record).
+        let Some(menu_id) = self.menu_item_homes.get(&item_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let name = menu_action_name(menu_id, item_id);
+        if let Some(action) = self.app.lookup_action(&name) {
+            if let Ok(action) = action.downcast::<gtk::gio::SimpleAction>() {
+                action.set_enabled(enabled);
+                return Ok(());
+            }
+        }
+        Err(GuiError::Backend(format!(
+            "Menu item not found: {}",
+            item_id.0
+        )))
+    }
+
+    fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let Some(NativeWidget::Window(window)) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        let Some(menu) = self.menus.get(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        // The menu bar lives at the top of the window's multi-child host
+        // (B-449); prepending keeps the bar above every existing child and
+        // leaves the host as the window's single child.
+        //
+        // B-504: build the bar here from the menu's live `items` model, the
+        // one `add_submenu` and `create_menu_item` populate. Building it from
+        // a private empty model left every attached GTK menu bar blank; the
+        // shared model also keeps later changes (dynamic menu items) live.
+        let window = window.clone();
+        let menu_bar = gtk::PopoverMenuBar::from_model(Some(&menu.items));
+        let host = self.ensure_window_host(window_id, &window);
+        host.prepend(&menu_bar);
+        Ok(())
+    }
+
+    fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let Some(menu) = self.menus.get(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        // Reuse the same gio::Menu model the menu bar was built from; items
+        // already carry `app.<action>` entries, so selecting one emits the
+        // same `UiEvent::MenuItemSelected` as the menu bar.
+        let model = menu.items.clone();
+        let native = widget.widget().clone();
+        let native_ref = native.clone();
+
+        let gesture = gtk::GestureClick::new();
+        gesture.set_button(gtk::gdk::BUTTON_SECONDARY);
+        gesture.connect_pressed(move |_gesture, n_press, x, y| {
+            if n_press != 1 {
+                return;
+            }
+            let popover = gtk::PopoverMenu::from_model(Some(&model));
+            popover.set_parent(&native_ref);
+            popover.set_has_arrow(false);
+            popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+            popover.popup();
+        });
+        native.add_controller(gesture.clone());
+
+        self.context_menus.insert(widget_id, menu_id);
+        self.context_gestures.insert(widget_id, gesture);
+        Ok(())
+    }
+
+    fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
+        let parent = self.widgets.values().find_map(|widget| match widget {
+            NativeWidget::Window(window) => Some(window.clone()),
+            _ => None,
+        });
+
+        // GTK 4.10 deprecates `MessageDialog`; `AlertDialog::choose` is the
+        // replacement. Its buttons carry index response ids, so the Yes button
+        // (index 0) confirms and both No and a dismissed dialog do not.
+        let dialog = gtk::AlertDialog::builder()
+            .modal(true)
+            .message(title)
+            .detail(message)
+            .build();
+        dialog.set_buttons(&["Yes", "No"]);
+        dialog.set_default_button(0);
+        dialog.set_cancel_button(1);
+
+        let events = Rc::clone(&self.events);
+        dialog.choose(
+            parent.as_ref(),
+            None::<&gtk::gio::Cancellable>,
+            move |result| {
+                events.borrow_mut().push_back(UiEvent::DialogResponse {
+                    token,
+                    confirmed: matches!(result, Ok(0)),
+                });
+            },
+        );
+        Ok(())
+    }
+
+    fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        // ARTPROV-UI-005 (B-586): an icon-capable button owns a composed
+        // child, so the label update rebuilds the presentation from the
+        // recorded halves instead of replacing the icon child.
+        let icon_capable = matches!(
+            widget,
+            NativeWidget::Button(_) | NativeWidget::FileChooserDialog(_)
+        );
+        if icon_capable {
+            self.button_labels.insert(widget_id, text.to_owned());
+            return self.refresh_button_presentation(widget_id);
+        }
+
+        match widget {
+            NativeWidget::Window(value) => value.set_title(Some(text)),
+            NativeWidget::Label(value) => value.set_label(text),
+            NativeWidget::RadioButton(value) => value.set_label(Some(text)),
+            NativeWidget::DatePicker(value) => value.button.set_label(text),
+            NativeWidget::LinkLabel(value) => value.set_label(text),
+            NativeWidget::AlertDialog(value) => value.set_label(text),
+            NativeWidget::TextInput(value) => value.set_text(text),
+            NativeWidget::TextArea(value) => value.buffer().set_text(text),
+            NativeWidget::Checkbox(value) => value.set_label(Some(text)),
+            NativeWidget::GroupBox(value) => {
+                let Some(frame) = &value.label_frame else {
+                    return Err(GuiError::UnsupportedWidget("set_text"));
+                };
+                frame.set_label(Some(text));
+            }
+            // Icon-capable buttons returned above (ARTPROV-UI-005).
+            NativeWidget::Button(_) | NativeWidget::FileChooserDialog(_) => {
+                unreachable!("icon-capable buttons recompose above")
+            }
+            NativeWidget::ComboBox(_)
+            | NativeWidget::ProgressBar(_)
+            | NativeWidget::Container(_)
+            | NativeWidget::SplitPane(_)
+            | NativeWidget::Slider(_)
+            | NativeWidget::SpinBox(_)
+            | NativeWidget::Separator(_)
+            | NativeWidget::Tabs(_)
+            | NativeWidget::Image(_)
+            | NativeWidget::ListView(_)
+            | NativeWidget::TreeView(_)
+            | NativeWidget::VulkanCanvas(_)
+            | NativeWidget::DataList(_)
+            | NativeWidget::DataGrid(_)
+            | NativeWidget::Canvas(_)
+            | NativeWidget::Toolbar(_) => {
+                return Err(GuiError::UnsupportedWidget("set_text"));
+            }
+        }
+
+        Ok(())
+    }
+
+    fn set_text_selection(
+        &mut self,
+        widget_id: WidgetId,
+        start: usize,
+        end: usize,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        // GTK positions selections in characters, matching the shared
+        // contract, so the offsets apply directly (FS-312).
+        match widget {
+            NativeWidget::TextInput(value) => {
+                value.select_region(start as i32, end as i32);
+            }
+            NativeWidget::TextArea(value) => {
+                let buffer = value.buffer();
+                let start_iter = buffer.iter_at_offset(start as i32);
+                let end_iter = buffer.iter_at_offset(end as i32);
+                buffer.select_range(&start_iter, &end_iter);
+            }
+            _ => return Err(GuiError::UnsupportedWidget("set_text_selection")),
+        }
+
+        Ok(())
+    }
+
+    #[allow(deprecated)] // `GtkEntryCompletion` is deprecated since 4.10 (B-532 note above).
+    fn set_text_completion_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[String],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let NativeWidget::TextInput(entry) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_text_completion_items"));
+        };
+        let entry = entry.clone();
+
+        // Replace (or clear) the previous wiring first: the old `changed`,
+        // key, and focus handlers are disconnected so a re-set list cannot
+        // stack handlers and double-report events.
+        if let Some(previous) = self.completions.remove(&widget_id) {
+            previous.detach(&entry);
+        }
+        if items.is_empty() {
+            // An empty list means completion is off (shared contract).
+            return Ok(());
+        }
+
+        let native = text_completion::build(&entry, widget_id, items, &self.events);
+        entry.set_completion(Some(&native.completion));
+        self.completions.insert(widget_id, native);
+        Ok(())
+    }
+
+    fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget
+            .widget()
+            .update_property(&[gtk::accessible::Property::Label(name)]);
+        Ok(())
+    }
+
+    fn set_accessible_description(
+        &mut self,
+        widget_id: WidgetId,
+        description: &str,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget
+            .widget()
+            .update_property(&[gtk::accessible::Property::Description(description)]);
+        Ok(())
+    }
+
+    fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::Checked)?;
+
+        match widget {
+            NativeWidget::Checkbox(value) => {
+                // B-572: silent like Mock/Win32 - only user toggles report.
+                self.without_echo(|| value.set_active(checked));
+                Ok(())
+            }
+            NativeWidget::RadioButton(value) => {
+                // The suppressed window also covers the group sibling GTK
+                // deactivates as part of the same write.
+                self.without_echo(|| value.set_active(checked));
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_checked")),
+        }
+    }
+
+    fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::Value)?;
+
+        match widget {
+            NativeWidget::Slider(slider) => {
+                slider.set_value(value as f64);
+                Ok(())
+            }
+            NativeWidget::SpinBox(spin) => {
+                spin.set_value(value as f64);
+                Ok(())
+            }
+            NativeWidget::ProgressBar(progress) => {
+                progress.set_fraction((value as f64 / 100.0).clamp(0.0, 1.0));
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_value")),
+        }
+    }
+
+    fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::Range)?;
+
+        match widget {
+            NativeWidget::Slider(slider) => {
+                slider.set_range(min as f64, max as f64);
+                Ok(())
+            }
+            NativeWidget::SpinBox(spin) => {
+                spin.set_range(min as f64, max as f64);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_range")),
+        }
+    }
+
+    fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::Step)?;
+
+        match widget {
+            NativeWidget::Slider(slider) => {
+                slider.set_increments(step as f64, step as f64);
+                Ok(())
+            }
+            NativeWidget::SpinBox(spin) => {
+                spin.set_increments(step as f64, step as f64);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_step")),
+        }
+    }
+
+    fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::SelectedIndex)?;
+
+        match widget {
+            NativeWidget::Tabs(notebook) => {
+                notebook.set_current_page(Some(index as u32));
+                Ok(())
+            }
+            NativeWidget::ComboBox(combo_box) => {
+                // B-572: the drop-down bridge reports user picks; the
+                // backend's own write stays silent like Mock/Win32.
+                self.without_echo(|| combo_box.set_selected(index as u32));
+                Ok(())
+            }
+            NativeWidget::DataList(list)
+            | NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list) => {
+                if let Some(row) = list.row_at_index(index as i32) {
+                    list.select_row(Some(&row));
+                }
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_selected_index")),
+        }
+    }
+
+    fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::TabItems)?;
+
+        let Some(notebook) = (match widget {
+            NativeWidget::Tabs(notebook) => Some(notebook.clone()),
+            _ => None,
+        }) else {
+            return Err(GuiError::UnsupportedWidget("set_tab_items"));
+        };
+
+        self.tab_items.insert(widget_id, items.to_vec());
+        for index in 0..notebook.n_pages() {
+            if let Some(label) = items.get(index as usize) {
+                if let Some(page) = notebook.nth_page(Some(index)) {
+                    notebook.set_tab_label_text(&page, label);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::SelectedIndices)?;
+
+        match widget {
+            NativeWidget::DataList(list)
+            | NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list) => {
+                if !indices.is_empty() {
+                    list.set_selection_mode(gtk::SelectionMode::Multiple);
+                }
+                list.unselect_all();
+                for index in indices {
+                    if let Some(row) = list.row_at_index(*index as i32) {
+                        list.select_row(Some(&row));
+                    }
+                }
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_selected_indices")),
+        }
+    }
+
+    fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::RowDrag)?;
+
+        let Some(list) = (match widget {
+            NativeWidget::ListView(list)
+            | NativeWidget::DataList(list)
+            | NativeWidget::TreeView(list) => Some(list.clone()),
+            _ => None,
+        }) else {
+            return Err(GuiError::UnsupportedWidget("set_row_drag"));
+        };
+
+        if source {
+            let events = Rc::clone(&self.events);
+            let drag_source = gtk::DragSource::new();
+            drag_source.set_actions(gtk::gdk::DragAction::COPY | gtk::gdk::DragAction::MOVE);
+            drag_source.connect_prepare(move |source, _x, _y| {
+                let indices = selected_indices_of(source.widget().as_ref());
+                if indices.is_empty() {
+                    return None;
+                }
+                let text = serialize_row_indices(&indices);
+                Some(gtk::gdk::ContentProvider::for_value(
+                    &gtk::glib::Value::from(text),
+                ))
+            });
+            let begin_events = Rc::clone(&events);
+            drag_source.connect_drag_begin(move |source, _drag| {
+                let indices = selected_indices_of(source.widget().as_ref());
+                if !indices.is_empty() {
+                    begin_events
+                        .borrow_mut()
+                        .push_back(UiEvent::DragStarted { widget_id, indices });
+                }
+            });
+            list.add_controller(drag_source.clone());
+            self.row_drag_sources.insert(widget_id, drag_source);
+        } else {
+            self.row_drag_sources.remove(&widget_id);
+        }
+
+        if target {
+            self.row_drop_targets.insert(widget_id);
+        } else {
+            self.row_drop_targets.remove(&widget_id);
+        }
+        Ok(())
+    }
+
+    fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if enabled {
+            let events = Rc::clone(&self.events);
+            let drop_target =
+                gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
+            drop_target.connect_drop(move |_target, value, _x, _y| {
+                if let Ok(text) = value.get::<String>() {
+                    let paths: Vec<String> = text
+                        .lines()
+                        .map(|line| line.trim())
+                        .filter(|line| !line.is_empty())
+                        .map(|line| {
+                            if let Some(stripped) = line.strip_prefix("file://") {
+                                stripped.to_string()
+                            } else {
+                                line.to_string()
+                            }
+                        })
+                        .collect();
+                    if !paths.is_empty() {
+                        events
+                            .borrow_mut()
+                            .push_back(UiEvent::FilesDropped { widget_id, paths });
+                        return true;
+                    }
+                }
+                false
+            });
+            widget.widget().add_controller(drop_target);
+        }
+        Ok(())
+    }
+
+    fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::Window(value) = widget {
+            value.set_default_size(width, height);
+            return Ok(());
+        }
+
+        // B-621 / B-579: an explicitly sized container must not propagate its
+        // natural size, and must not expand, so fixed-size panes stay rigid
+        // instead of absorbing spare pixels. Manual containers default to true
+        // so they wrap their content and expand to absorb available layout space.
+        if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) = widget {
+            container.scroller.set_propagate_natural_width(false);
+            container.scroller.set_propagate_natural_height(false);
+            container.scroller.set_hexpand(false);
+            container.scroller.set_vexpand(false);
+        }
+
+        // B-547: on an image the explicit size is the floor; keep the picture
+        // shrinkable so a loaded texture's natural size cannot override the
+        // request (B-459's no-collapse protection is the request itself).
+        if let NativeWidget::Image(picture) = widget {
+            picture.set_can_shrink(true);
+        }
+        widget.widget().set_size_request(width, height);
+        Ok(())
+    }
+
+    fn set_toolbar_items(&mut self, widget_id: WidgetId, items: &[ToolbarItem]) -> GuiResult<()> {
+        let orientation = match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Toolbar(toolbar)) => toolbar.orientation,
+            Some(_) => return Err(GuiError::UnsupportedWidget("set_toolbar_items")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        };
+        self.apply_toolbar_items(widget_id, items, orientation)
+    }
+
+    fn set_toolbar_orientation(
+        &mut self,
+        widget_id: WidgetId,
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        if !matches!(self.widgets.get(&widget_id), Some(NativeWidget::Toolbar(_))) {
+            return Err(match self.widgets.get(&widget_id) {
+                None => GuiError::WidgetNotFound(widget_id.0),
+                Some(_) => GuiError::UnsupportedWidget("toolbar"),
+            });
+        }
+        let Some(NativeWidget::Toolbar(toolbar)) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::UnsupportedWidget("toolbar"));
+        };
+        // A GTK box restyles in place, so a vertical switch is a real
+        // capability on this lane (Win32 reports `toolbar_vertical` instead).
+        toolbar.orientation = orientation;
+        toolbar
+            .root
+            .set_orientation(gtk_toolbar_orientation(orientation));
+        let mut child = toolbar.root.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            if let Some(separator) = widget.downcast_ref::<gtk::Separator>() {
+                separator.set_orientation(gtk_toolbar_separator(orientation));
+            }
+        }
+        Ok(())
+    }
+
+    fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::DataListItems)?;
+
+        let drop_config = self
+            .row_drop_targets
+            .contains(&widget_id)
+            .then(|| (Rc::clone(&self.events), widget_id));
+
+        match widget {
+            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
+                // DX-009/B-569: splice against what the rows currently render
+                // (cell-wise, B-563) so a keyed apply reuses row widgets
+                // instead of rebuilding and keeps the native selection and
+                // the scroll metrics the anchor capability observes.
+                let (columns, groups) = self.list_column_record(widget_id);
+                let previous = row_contents(list);
+                let rows: Vec<Vec<String>> = items.iter().map(|text| vec![text.clone()]).collect();
+                splice_list_rows(list, &previous, &rows, &columns, &groups, drop_config.as_ref());
+                if !columns.is_empty() {
+                    update_list_headers(list, &columns, &groups);
+                }
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_data_list_items")),
+        }
+    }
+
+    fn set_list_columns(&mut self, widget_id: WidgetId, columns: &[ColumnSpec]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ListViewColumns)?;
+
+        let NativeWidget::ListView(list) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_list_columns"));
+        };
+        let list = list.clone();
+        let drop_config = self
+            .row_drop_targets
+            .contains(&widget_id)
+            .then(|| (Rc::clone(&self.events), widget_id));
+
+        if columns.is_empty() {
+            // Empty columns return the widget to the shipped single-column
+            // row contract.
+            self.list_columns.remove(&widget_id);
+        } else {
+            let groups = columns
+                .iter()
+                .map(|_| gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal))
+                .collect();
+            self.list_columns.insert(
+                widget_id,
+                NativeListColumns {
+                    columns: columns.to_vec(),
+                    groups,
+                },
+            );
+        }
+        let (column_model, groups) = self.list_column_record(widget_id);
+        install_list_header_func(&list, column_model.clone(), groups.clone());
+
+        // Re-compose every row under the new column layout, keeping the
+        // cell texts each row already renders.
+        let mut row = list.first_child();
+        while let Some(child) = row {
+            let next = child.next_sibling();
+            if let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() {
+                if let Some(content) = list_row.child() {
+                    let cells = row_content_cells(&content);
+                    let replacement =
+                        new_row_content(&cells, &column_model, &groups, drop_config.as_ref());
+                    list_row.set_child(Some(&replacement));
+                }
+            }
+            row = next;
+        }
+        update_list_headers(&list, &column_model, &groups);
+        Ok(())
+    }
+
+    fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ListViewRows)?;
+
+        let NativeWidget::ListView(list) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_list_rows"));
+        };
+        let drop_config = self
+            .row_drop_targets
+            .contains(&widget_id)
+            .then(|| (Rc::clone(&self.events), widget_id));
+        let (column_model, groups) = self.list_column_record(widget_id);
+
+        let previous = row_contents(list);
+        splice_list_rows(
+            list,
+            &previous,
+            rows,
+            &column_model,
+            &groups,
+            drop_config.as_ref(),
+        );
+        if !column_model.is_empty() {
+            update_list_headers(list, &column_model, &groups);
+        }
+        Ok(())
+    }
+
+    fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ClearSelection)?;
+
+        match widget {
+            NativeWidget::DataList(list)
+            | NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list) => {
+                list.unselect_all();
+                Ok(())
+            }
+            NativeWidget::DataGrid(grid) => {
+                grid.selection.borrow_mut().clear();
+                grid.area.queue_draw();
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("clear_selection")),
+        }
+    }
+
+    fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
+                Ok(list_visible_anchor(list))
+            }
+            NativeWidget::DataGrid(grid) => Ok(grid_visible_anchor(grid)),
+            _ => Ok(None),
+        }
+    }
+
+    fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
+                scroll_list_to_row(list, index);
+                Ok(())
+            }
+            NativeWidget::DataGrid(grid) => {
+                scroll_grid_to_row(grid, index);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
+        }
+    }
+
+    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::DataGridRows)?;
+
+        let NativeWidget::DataGrid(grid) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
+        };
+
+        // The grid renders from a `DataGridModel`; plain row vectors are
+        // adapted through the shared in-memory model.
+        let row_count = rows.len();
+        let col_count = rows.first().map(Vec::len).unwrap_or(0);
+        grid.area.set_content_width((col_count * 120) as i32);
+        grid.area.set_content_height((row_count * 24) as i32);
+        *grid.model.borrow_mut() = Some(Box::new(crate::widgets::SimpleDataGridModel {
+            rows: rows.to_vec(),
+        }));
+        grid.area.queue_draw();
+        Ok(())
+    }
+
+    fn set_data_grid_model(
+        &mut self,
+        widget_id: WidgetId,
+        model: Box<dyn crate::widgets::DataGridModel>,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::DataGridModel)?;
+
+        let NativeWidget::DataGrid(grid) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
+        };
+
+        let rows = model.row_count();
+        let cols = model.col_count();
+        grid.area.set_content_width((cols * 120) as i32);
+        grid.area.set_content_height((rows * 24) as i32);
+
+        *grid.model.borrow_mut() = Some(model);
+        grid.area.queue_draw();
+
+        Ok(())
+    }
+
+    fn set_data_grid_row_height(
+        &mut self,
+        widget_id: WidgetId,
+        _row: usize,
+        _height: i32,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        // GALLERY-012 / B-362: the GTK grid cannot apply per-cell metrics
+        // yet; refuse with a typed error instead of the former silent no-op
+        // (no example calls these setters on this lane).
+        Err(GuiError::UnsupportedCapability(
+            "data_grid_metrics".to_owned(),
+        ))
+    }
+
+    fn set_data_grid_col_width(
+        &mut self,
+        widget_id: WidgetId,
+        _col: usize,
+        _width: i32,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedCapability(
+            "data_grid_metrics".to_owned(),
+        ))
+    }
+
+    fn set_data_grid_frozen_panes(
+        &mut self,
+        widget_id: WidgetId,
+        rows: usize,
+        cols: usize,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::DataGridFrozenPanes)?;
+
+        let NativeWidget::DataGrid(grid) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"));
+        };
+
+        grid.frozen_rows.set(rows);
+        grid.frozen_cols.set(cols);
+        grid.area.queue_draw();
+
+        Ok(())
+    }
+
+    fn set_data_grid_selection(
+        &mut self,
+        widget_id: WidgetId,
+        selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::DataGridSelection)?;
+
+        let NativeWidget::DataGrid(grid) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
+        };
+
+        let mut set = std::collections::HashSet::new();
+        for &(r, c) in selection {
+            set.insert((r, c));
+        }
+        *grid.selection.borrow_mut() = set;
+        grid.area.queue_draw();
+
+        Ok(())
+    }
+
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[crate::TreeItem]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::TreeItems)?;
+
+        if let NativeWidget::TreeView(list) = widget {
+            let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
+            let drop_config = self
+                .row_drop_targets
+                .contains(&widget_id)
+                .then(|| (Rc::clone(&self.events), widget_id));
+            set_data_list_widget_items(list, &rows, drop_config);
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_tree_items"))
+    }
+
+    fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let child_native = widget.widget();
+        if let Some(parent) = child_native.parent() {
+            if let Ok(fixed) = parent.downcast::<gtk::Fixed>() {
+                fixed.move_(child_native, x as f64, y as f64);
+                return Ok(());
+            }
+        }
+
+        apply_widget_position(widget, x, y);
+        Ok(())
+    }
+
+    fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        apply_widget_background_color(widget.widget(), widget_id, color, &mut self.css_providers)
+    }
+
+    fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+        self.theme = Some(theme.clone());
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::Backend(
+                "No default GTK display available".to_owned(),
+            ));
+        };
+        let css = theme_css(theme);
+        // One provider for the whole theme: reloading it in place replaces
+        // the previous tokens instead of stacking providers per call.
+        match &self.theme_provider {
+            Some(provider) => provider.load_from_data(&css),
+            None => {
+                let provider = gtk::CssProvider::new();
+                provider.load_from_data(&css);
+                gtk::style_context_add_provider_for_display(
+                    &display,
+                    &provider,
+                    gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+                );
+                self.theme_provider = Some(provider);
+            }
+        }
+        Ok(())
+    }
+
+    fn set_theme_override(
+        &mut self,
+        widget_id: WidgetId,
+        theme_override: ThemeOverride,
+    ) -> GuiResult<()> {
+        if matches!(theme_override, ThemeOverride::Padding(_)) {
+            return Err(GuiError::UnsupportedCapability(
+                "theme override padding".to_owned(),
+            ));
+        }
+
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::Backend(
+                "No default GTK display available".to_owned(),
+            ));
+        };
+        let class = theme_override_class(widget_id, theme_override);
+        let provider = gtk::CssProvider::new();
+        provider.load_from_data(&theme_override_css(&class, theme_override));
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+        widget.widget().add_css_class(&class);
+        self.css_providers.push(provider);
+        Ok(())
+    }
+
+    fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        // Removing the classes neutralizes the providers pushed by
+        // `set_theme_override`; the providers themselves stay installed for
+        // the process lifetime like the background-color ones.
+        for role in ["bg", "fg", "pad", "font"] {
+            widget
+                .widget()
+                .remove_css_class(&format!("ngrs-ov-{role}-{}", widget_id.0));
+        }
+        Ok(())
+    }
+
+    fn theme_capabilities(&self) -> ThemeCapabilities {
+        ThemeCapabilities::all()
+    }
+
+    fn system_theme_mode(&self) -> Option<ThemeMode> {
+        theme_mode_from_settings(&gtk::Settings::default()?)
+    }
+
+    fn art_capabilities(&self) -> ArtCapabilities {
+        // The icon theme serves both requested sizes; its recoloring follows
+        // the GTK theme, not the application's `ThemeMode`.
+        ArtCapabilities::native(true, false)
+    }
+
+    fn display_capabilities(&self) -> crate::DisplayCapabilities {
+        crate::DisplayCapabilities::all()
+    }
+
+    fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
+        use gtk::gio::prelude::ListModelExt;
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        };
+        let monitors = display.monitors();
+        let mut displays: Vec<crate::DisplayInfo> = Vec::new();
+        for index in 0..monitors.n_items() {
+            let Some(monitor) = monitors
+                .item(index)
+                .and_then(|item| item.downcast::<gtk::gdk::Monitor>().ok())
+            else {
+                continue;
+            };
+            if monitor.is_valid() {
+                displays.push(display_info_for_monitor(&monitor, index as usize));
+            }
+        }
+        if displays.is_empty() {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        }
+        // GDK has no primary flag; when the layout does not place any monitor
+        // over the origin, the first enumerated monitor takes the role so a
+        // primary is always reported.
+        if !displays.iter().any(|display| display.primary) {
+            displays[0].primary = true;
+        }
+        // Deterministic order, mirroring Win32: primary first, then
+        // left-to-right, top-to-bottom.
+        displays.sort_by_key(|display| {
+            (
+                !display.primary,
+                display.bounds.x,
+                display.bounds.y,
+                display.id,
+            )
+        });
+        Ok(displays)
+    }
+
+    fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(crate::artprov::unsupported_native_icon(
+                role,
+                size,
+                "no default GTK display",
+            ));
+        };
+        let theme = gtk::IconTheme::for_display(&display);
+        // Modern themes (Adwaita 46 and later) ship several legacy role
+        // names only as `-symbolic` variants, so the exact name is tried
+        // first and the symbolic rendition second (B-581). Both load through
+        // gdk-pixbuf; the SVG loader rasterizes symbolic art at the
+        // requested edge.
+        let symbolic = format!("{}-symbolic", role.xdg_name());
+        let path = theme_icon_path(&theme, role.xdg_name(), size.pixels())
+            .or_else(|| theme_icon_path(&theme, &symbolic, size.pixels()));
+        let Some(path) = path else {
+            return Err(crate::artprov::unsupported_native_icon(
+                role,
+                size,
+                "icon theme has neither the role name nor its symbolic fallback",
+            ));
+        };
+        let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_file_at_size(
+            &path,
+            size.pixels() as i32,
+            size.pixels() as i32,
+        )
+        .map_err(|error| GuiError::Backend(format!("GTK icon load failed: {error}")))?;
+
+        let (width, height, pixels) = pixbuf_to_stock_raster(&pixbuf, size.pixels())?;
+        Ok(StockIcon {
+            role,
+            size,
+            mode: self
+                .theme
+                .as_ref()
+                .map(|theme| theme.mode)
+                .unwrap_or(ThemeMode::Light),
+            scale: 1,
+            source: IconSource::Native,
+            width,
+            height,
+            pixels,
+        })
+    }
+
+    fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::AlertLevel)?;
+
+        if !matches!(widget, NativeWidget::AlertDialog(_)) {
+            return Err(GuiError::UnsupportedWidget("set_alert_level"));
+        }
+
+        self.alert_levels.borrow_mut().insert(widget_id, level);
+        Ok(())
+    }
+
+    fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ImageSource)?;
+
+        if let NativeWidget::Image(image) = widget {
+            load_image_texture(image, source)?;
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_image_source"))
+    }
+
+    fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ImageFit)?;
+
+        if let NativeWidget::Image(image) = widget {
+            return apply_image_fit(image, fit);
+        }
+
+        Err(GuiError::UnsupportedWidget("set_image_fit"))
+    }
+
+    fn set_file_chooser_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: FileChooserMode,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::FileChooserMode)?;
+
+        if !matches!(widget, NativeWidget::FileChooserDialog(_)) {
+            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
+        }
+
+        self.file_chooser_modes.borrow_mut().insert(widget_id, mode);
+        Ok(())
+    }
+
+    fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
+        match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Button(_) | NativeWidget::FileChooserDialog(_)) => {}
+            Some(_) => return Err(GuiError::UnsupportedWidget("set_icon")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        }
+        match icon {
+            Some(role) => {
+                self.button_icons.insert(widget_id, role);
+            }
+            None => {
+                self.button_icons.remove(&widget_id);
+            }
+        }
+        self.refresh_button_presentation(widget_id)
+    }
+
+    fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::DateValue)?;
+
+        if let NativeWidget::DatePicker(picker) = widget {
+            // B-351: validate like the Win32 lane instead of writing raw
+            // text, then move the calendar; the label is set first so the
+            // `day-selected` handler treats the move as a programmatic sync
+            // and emits nothing.
+            let date = parse_iso_date(iso_date)
+                .and_then(|(year, month, day)| {
+                    gtk::glib::DateTime::new(
+                        &gtk::glib::TimeZone::local(),
+                        year,
+                        month as i32,
+                        day as i32,
+                        0,
+                        0,
+                        0.0,
+                    )
+                    .ok()
+                })
+                .ok_or_else(|| {
+                    GuiError::Backend(format!("invalid ISO date for set_date_value: {iso_date}"))
+                })?;
+            picker.button.set_label(iso_date);
+            picker.calendar.select_day(&date);
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_date_value"))
+    }
+
+    fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::LinkUrl)?;
+
+        if let NativeWidget::LinkLabel(link) = widget {
+            link.set_uri(url);
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_link_url"))
+    }
+
+    fn set_container_direction(
+        &mut self,
+        widget_id: WidgetId,
+        direction: ContainerDirection,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ContainerDirection)?;
+
+        match widget {
+            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
+                container
+                    .content
+                    .set_orientation(gtk_orientation(direction));
+                // B-567: a direction flip changes which axis is the cross
+                // axis, so the child alignment follows the new orientation.
+                let content = container.content.clone();
+                self.reflow_box_children_cross_alignment(&content);
+                Ok(())
+            }
+            NativeWidget::SplitPane(pane) => {
+                pane.set_orientation(gtk_orientation(direction));
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_container_direction")),
+        }
+    }
+
+    fn set_container_scroll(
+        &mut self,
+        widget_id: WidgetId,
+        vertical: bool,
+        horizontal: bool,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ContainerScroll)?;
+
+        match widget {
+            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
+                set_container_scroll_policy(container, vertical, horizontal);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_container_scroll")),
+        }
+    }
+
+    fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ContainerGap)?;
+
+        match widget {
+            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
+                // GTK boxes space their children with a single `spacing`
+                // value; the uniform gap maps onto it directly.
+                container.content.set_spacing(gap.max(0));
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_container_gap")),
+        }
+    }
+
+    fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
+        let target = {
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+
+            widget.ensure_property(WidgetProperty::ContainerPadding)?;
+
+            match widget {
+                NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
+                    container.content.clone()
+                }
+                _ => return Err(GuiError::UnsupportedWidget("set_container_padding")),
+            }
+        };
+
+        apply_widget_padding(
+            target.upcast_ref(),
+            widget_id,
+            padding.max(0),
+            &mut self.css_providers,
+        )
+    }
+
+    fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let NativeWidget::VulkanCanvas(canvas) = widget else {
+            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
+        };
+
+        // B-436: the fallback cube is painted by the area's cairo draw func,
+        // so every repaint replays it (parity with the Win32 GDI path) and
+        // examples without a Vulkan renderer keep running. If the example
+        // already fetched the Vulkan host handle, the mapped X11 child
+        // window would cover the drawing area, so hide it while the software
+        // fallback owns the canvas.
+        canvas.demo_cube.set(true);
+        if let Some(child) = *canvas.x11_child.borrow() {
+            unsafe {
+                XUnmapWindow(child.display as *mut c_void, child.window as c_ulong);
+                XFlush(child.display as *mut c_void);
+            }
+        }
+        canvas.area.queue_draw();
+        Ok(())
+    }
+
+    fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::VulkanCanvas(canvas) = widget {
+            let Some(root) = canvas.area.root() else {
+                return Err(GuiError::Backend(
+                    "VulkanCanvas root window is not available yet".to_owned(),
+                ));
+            };
+            let Ok(root_window) = root.downcast::<gtk::Window>() else {
+                return Err(GuiError::Backend(
+                    "VulkanCanvas root is not a GTK window".to_owned(),
+                ));
+            };
+            let Some(surface) = root_window.surface() else {
+                return Err(GuiError::Backend(
+                    "GTK surface is not available yet; call after showing window".to_owned(),
+                ));
+            };
+
+            if let Ok(wayland_surface) = surface.clone().downcast::<gdk4_wayland::WaylandSurface>()
+            {
+                let wayland_display = wayland_surface.display();
+                let Ok(wayland_display) =
+                    wayland_display.downcast::<gdk4_wayland::WaylandDisplay>()
+                else {
+                    return Err(GuiError::Backend(
+                        "Failed to access Wayland display".to_owned(),
+                    ));
+                };
+
+                let wl_surface = unsafe {
+                    gdk4_wayland::ffi::gdk_wayland_surface_get_wl_surface(
+                        wayland_surface.to_glib_none().0,
+                    )
+                };
+                let wl_display = unsafe {
+                    gdk4_wayland::ffi::gdk_wayland_display_get_wl_display(
+                        wayland_display.to_glib_none().0,
+                    )
+                };
+                if wl_surface.is_null() || wl_display.is_null() {
+                    return Err(GuiError::Backend(
+                        "Wayland native handles are not available yet".to_owned(),
+                    ));
+                }
+
+                return Ok(VulkanCanvasHandle::Wayland {
+                    surface: wl_surface as usize,
+                    display: wl_display as usize,
+                });
+            }
+
+            if let Ok(x11_surface) = surface.clone().downcast::<gdk4_x11::X11Surface>() {
+                let x11_display = x11_surface.display();
+                let Ok(x11_display) = x11_display.downcast::<gdk4_x11::X11Display>() else {
+                    return Err(GuiError::Backend("Failed to access X11 display".to_owned()));
+                };
+
+                let xdisplay = unsafe {
+                    gdk4_x11::ffi::gdk_x11_display_get_xdisplay(x11_display.to_glib_none().0)
+                };
+                if xdisplay.is_null() {
+                    return Err(GuiError::Backend(
+                        "X11 display pointer is not available yet".to_owned(),
+                    ));
+                }
+
+                if let Some(existing_child) = *canvas.x11_child.borrow() {
+                    // Re-show the host window in case the software fallback
+                    // cube (draw_demo_cube) hid it, then keep it aligned with
+                    // the canvas allocation.
+                    unsafe {
+                        XMapWindow(xdisplay as *mut c_void, existing_child.window as c_ulong);
+                        XFlush(xdisplay as *mut c_void);
+                    }
+                    move_resize_x11_child_window(&canvas.area, &root_window, existing_child);
+                    return Ok(VulkanCanvasHandle::X11 {
+                        window: existing_child.window,
+                        display: existing_child.display,
+                    });
+                }
+
+                let allocation = canvas.area.allocation();
+                let width = allocation.width().max(1) as c_uint;
+                let height = allocation.height().max(1) as c_uint;
+                let (x, y) = canvas
+                    .area
+                    .translate_coordinates(&root_window, 0.0, 0.0)
+                    .unwrap_or((0.0, 0.0));
+
+                let child_window = unsafe {
+                    XCreateSimpleWindow(
+                        xdisplay as *mut c_void,
+                        x11_surface.xid() as c_ulong,
+                        x.round() as c_int,
+                        y.round() as c_int,
+                        width,
+                        height,
+                        0,
+                        0,
+                        0,
+                    )
+                };
+
+                if child_window == 0 {
+                    return Err(GuiError::Backend(
+                        "Failed to create X11 child window for Vulkan canvas".to_owned(),
+                    ));
+                }
+
+                unsafe {
+                    XMapWindow(xdisplay as *mut c_void, child_window);
+                    XFlush(xdisplay as *mut c_void);
+                }
+
+                let child = X11ChildWindow {
+                    display: xdisplay as usize,
+                    window: child_window as u64,
+                };
+                *canvas.x11_child.borrow_mut() = Some(child);
+                move_resize_x11_child_window(&canvas.area, &root_window, child);
+
+                return Ok(VulkanCanvasHandle::X11 {
+                    window: child.window,
+                    display: child.display,
+                });
+            }
+
+            return Err(GuiError::Backend(
+                "Unsupported GTK display backend for VulkanCanvas handle extraction".to_owned(),
+            ));
+        }
+
+        Err(GuiError::UnsupportedWidget("get_vulkan_canvas_handle"))
+    }
+
+    fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let NativeWidget::Canvas(area) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
+        };
+        if scene
+            .primitives
+            .iter()
+            .any(|primitive| matches!(primitive, CanvasPrimitive::Image { .. }))
+        {
+            return Err(GuiError::UnsupportedWidget("canvas_image"));
+        }
+        if let Some(cell) = self.canvas_scenes.get(&widget_id) {
+            *cell.borrow_mut() = Some(scene.clone());
+            area.queue_draw();
+        }
+        Ok(())
+    }
+
+    fn set_canvas_surface(
+        &mut self,
+        widget_id: WidgetId,
+        surface: &CanvasSurface,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let NativeWidget::Canvas(area) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
+        };
+        // PERF-005b/B-540: refuse a surface the X11/cairo raster pipeline
+        // cannot take before touching backend state, so a refusal leaves the
+        // previously stored surface (if any) in place.
+        canvas_surface_raster_geometry(surface)?;
+        if let Some(cell) = self.canvas_surfaces.get(&widget_id) {
+            *cell.borrow_mut() = Some(surface.clone());
+            area.queue_draw();
+        }
+        Ok(())
+    }
+
+    fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
+        // gtk4 container APIs steal a widget's parent automatically, so
+        // reparenting is the same operation as attaching.
+        self.add_child(new_parent, widget_id)
+    }
+
+    fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
+        let Some(parent_widget) = self.widgets.get(&parent) else {
+            return Err(GuiError::WidgetNotFound(parent.0));
+        };
+        let Some(child_widget) = self.widgets.get(&child) else {
+            return Err(GuiError::WidgetNotFound(child.0));
+        };
+
+        // Clone the handles the branch needs so the `self.widgets` borrows
+        // end before the `window_hosts` mutation below (B-449).
+        enum Attach {
+            Window(gtk::ApplicationWindow),
+            Container(gtk::Box),
+            Tabs(gtk::Notebook),
+            Split(gtk::Paned),
+        }
+        let attach = match parent_widget {
+            NativeWidget::Window(window) => Attach::Window(window.clone()),
+            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
+                Attach::Container(container.content.clone())
+            }
+            NativeWidget::Tabs(notebook) => Attach::Tabs(notebook.clone()),
+            NativeWidget::SplitPane(paned) => Attach::Split(paned.clone()),
+            _ => {
+                return Err(GuiError::InvalidParentChild {
+                    parent: parent.0,
+                    child: child.0,
+                });
+            }
+        };
+        let child_native = child_widget.widget().clone();
+        let child_radio = match child_widget {
+            NativeWidget::RadioButton(radio) => Some(radio.clone()),
+            _ => None,
+        };
+
+        match attach {
+            Attach::Window(window) => {
+                // A `GtkWindow` has one `set_child` slot; attach through the
+                // per-window host box so every child survives (B-449).
+                let _host = self.ensure_window_host(parent, &window);
+                if let Some(fixed) = self.window_content_layers.get(&parent) {
+                    let x = child_native.margin_start();
+                    let y = child_native.margin_top();
+                    child_native.set_margin_start(0);
+                    child_native.set_margin_top(0);
+                    fixed.put(&child_native, x as f64, y as f64);
+                }
+            }
+            Attach::Container(content) => {
+                content.append(&child_native);
+                // GALLERY-005b (B-567): leaves stop filling the cross axis of
+                // a horizontal box, matching the Win32 layout plan.
+                apply_box_child_cross_alignment(&content, &child_native, child_widget.kind());
+            }
+            Attach::Tabs(notebook) => {
+                let position = notebook.n_pages() as usize;
+                let label = self
+                    .tab_items
+                    .get(&parent)
+                    .and_then(|items| items.get(position))
+                    .map(String::as_str)
+                    .unwrap_or("Tab");
+                let tab_label = gtk::Label::new(Some(label));
+                notebook.append_page(&child_native, Some(&tab_label));
+            }
+            Attach::Split(paned) => {
+                if paned.start_child().is_none() {
+                    paned.set_start_child(Some(&child_native));
+                } else {
+                    paned.set_end_child(Some(&child_native));
+                }
+            }
+        }
+
+        // B-339: join the child radio to its parent's group, so GTK renders
+        // the radio indicator and keeps the parent's radios mutually
+        // exclusive (the Win32 default). `set_group` restyles the leader's
+        // indicator too, which is why the leader exists even for one radio.
+        if let Some(radio) = child_radio {
+            let leader = self.radio_groups.entry(parent).or_default();
+            radio.set_group(Some(&*leader));
+        }
+        Ok(())
+    }
+
+    fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::Window(window) = widget {
+            let window = window.clone();
+            window.present();
+            // CAP-005/B-383: bridge the surface's scale-factor changes (GDK
+            // raises them when the window moves to another-DPI monitor) into
+            // `UiEvent::DisplayChanged`. Install once per surface: a re-shown
+            // window keeps its bridge, a re-created surface gets a fresh one.
+            if let Some(surface) = window.surface() {
+                if self.display_bridges.get(&widget_id) != Some(&surface) {
+                    install_display_bridge(&self.events, &surface);
+                    self.display_bridges.insert(widget_id, surface);
+                }
+            }
+            return Ok(());
+        }
+
+        widget.widget().set_visible(true);
+        Ok(())
+    }
+
+    fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.widget().set_visible(false);
+        Ok(())
+    }
+
+    fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let child = widget.widget().clone();
+        if let Some(parent) = child.parent() {
+            if let Some(parent_box) = parent.downcast_ref::<gtk::Box>() {
+                parent_box.remove(&child);
+            } else if let Some(parent_fixed) = parent.downcast_ref::<gtk::Fixed>() {
+                parent_fixed.remove(&child);
+            } else if let Some(window) = parent.downcast_ref::<gtk::Window>() {
+                window.set_child(gtk::Widget::NONE);
+            } else if let Some(notebook) = parent.downcast_ref::<gtk::Notebook>() {
+                if let Some(page) = notebook.page_num(&child) {
+                    notebook.remove_page(Some(page));
+                }
+            } else if let Some(paned) = parent.downcast_ref::<gtk::Paned>() {
+                if paned.start_child().as_ref() == Some(&child) {
+                    paned.set_start_child(gtk::Widget::NONE);
+                } else {
+                    paned.set_end_child(gtk::Widget::NONE);
+                }
+            }
+        }
+
+        self.widgets.remove(&widget_id);
+        self.window_hosts.remove(&widget_id);
+        self.window_content_layers.remove(&widget_id);
+        // INPUT-001a (B-532): the completion wiring goes with the widget.
+        self.completions.remove(&widget_id);
+        // WINWIDGET-012 (B-563): the column record goes with the widget.
+        self.list_columns.remove(&widget_id);
+        // ARTPROV-UI-005 (B-586): the button presentation record dies with
+        // the widget too.
+        self.button_labels.remove(&widget_id);
+        self.button_icons.remove(&widget_id);
+        Ok(())
+    }
+
+    fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.widget().set_sensitive(enabled);
+        Ok(())
+    }
+
+    fn set_focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        use gtk::prelude::*;
+        // GTK moves focus only to focusable widgets that are mapped; the
+        // resulting focus-in/out signals surface as `UiEvent::FocusChanged`
+        // through the `GtkEventControllerFocus` installed at creation.
+        let _ = widget.widget().grab_focus();
+        Ok(())
+    }
+
+    fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        use gtk::prelude::*;
+        widget.widget().set_can_focus(focusable);
+        Ok(())
+    }
+
+    fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::Button(button)
+            | NativeWidget::FileChooserDialog(button)
+            | NativeWidget::AlertDialog(button) => {
+                button.emit_clicked();
+                Ok(())
+            }
+            NativeWidget::LinkLabel(link) => {
+                link.emit_clicked();
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("activate")),
+        }
+    }
+
+    fn data_dir(&self) -> GuiResult<PathBuf> {
+        // XDG data home, e.g. ~/.local/share — per-user application data.
+        Ok(gtk::glib::user_data_dir())
+    }
+
+    fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
+        // Headless runs have no default display; the Ui-level mirror still
+        // carries the text so paste keeps working.
+        if let Some(display) = gtk::gdk::Display::default() {
+            display.clipboard().set_text(text);
+        }
+        Ok(())
+    }
+
+    fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Ok(None);
+        };
+        let clipboard = display.clipboard();
+        let result: Rc<RefCell<Option<Option<String>>>> = Rc::new(RefCell::new(None));
+        let slot = Rc::clone(&result);
+        clipboard.read_text_async(None::<&gtk::gio::Cancellable>, move |res| {
+            *slot.borrow_mut() = Some(match res {
+                Ok(Some(text)) => Some(text.to_string()),
+                Ok(None) | Err(_) => None,
+            });
+        });
+
+        // Drive the main context until the async read lands (bounded).
+        let context = gtk::glib::MainContext::default();
+        for _ in 0..1000 {
+            if result.borrow().is_some() {
+                return Ok(result.borrow_mut().take().flatten());
+            }
+            context.iteration(false);
+            if result.borrow().is_some() {
+                return Ok(result.borrow_mut().take().flatten());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        Ok(None)
+    }
+
+    fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.widget().set_tooltip_text(Some(text));
+        Ok(())
+    }
+
+    fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        let context = gtk::glib::MainContext::default();
+        // Poll the fds once before checking `pending()`: GDK's X source only
+        // becomes observable after a poll, so `pending()` alone would starve
+        // pointer/keyboard input in apps that drive their own poll loop
+        // (found via the B-303 canvas evidence lane).
+        context.iteration(false);
+        while context.pending() {
+            context.iteration(false);
+        }
+        Ok(self.events.borrow_mut().pop_front())
+    }
+
+    fn wait_event(&mut self) -> GuiResult<UiEvent> {
+        let context = gtk::glib::MainContext::default();
+        loop {
+            while context.pending() {
+                context.iteration(false);
+            }
+            if let Some(event) = self.events.borrow_mut().pop_front() {
+                return Ok(event);
+            }
+            // Block until the next GTK source is ready (no busy wait).
+            if !context.iteration(true) {
+                // No sources left (e.g. the last window is gone): don't spin.
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::toolbar::ToolSpec;
+    use crate::Backend;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static NEXT_APP_ID: AtomicUsize = AtomicUsize::new(1);
+
+    fn backend() -> GtkBackend {
+        gtk::init().expect("GTK test display must be available");
+        let id = NEXT_APP_ID.fetch_add(1, Ordering::Relaxed);
+        // The counter restarts in every process, so include the process id:
+        // parallel test processes (nextest) must never register the same
+        // `GApplication` id at the same time - the losing registration fails
+        // and creating an `ApplicationWindow` for it crashes inside GTK
+        // (B-471, reproduced under parallel load; serial runs exit before
+        // the next process starts and never collide).
+        GtkBackend::new(&format!(
+            "dev.nrg.tests.t{}.n{id}",
+            std::process::id()
+        ))
+    }
+
+    fn create(backend: &mut GtkBackend, id: u64, kind: WidgetKind, text: Option<&str>) -> WidgetId {
+        let mut spec = WidgetSpec::new(WidgetId(id), kind);
+        spec.text = text.map(str::to_owned);
+        backend.create_widget(&spec).unwrap();
+        spec.id
+    }
+
+    fn events(backend: &mut GtkBackend) -> Vec<UiEvent> {
+        let context = gtk::glib::MainContext::default();
+        while context.pending() {
+            context.iteration(false);
+        }
+        let mut result = Vec::new();
+        while let Some(event) = backend.poll_event().unwrap() {
+            result.push(event);
+        }
+        result
+    }
+
+    /// Pumps the main context until `condition` holds (or a deadline passes).
+    /// GTK settles asynchronously under Xvfb (`present()`, CSS reloads,
+    /// settings notify), so the smokes wait for state instead of racing it.
+    fn pump_until(
+        backend: &mut GtkBackend,
+        mut condition: impl FnMut(&GtkBackend) -> bool,
+    ) -> bool {
+        let context = gtk::glib::MainContext::default();
+        for _ in 0..400 {
+            while context.pending() {
+                context.iteration(false);
+            }
+            if condition(backend) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        false
+    }
+
+    fn is_focused(backend: &GtkBackend, id: WidgetId) -> bool {
+        backend
+            .widgets
+            .get(&id)
+            .map(|widget| widget.widget().is_focus())
+            .unwrap_or(false)
+    }
+
+    /// Drains events, pumping until at least one shows up (or a deadline
+    /// passes): some signals (the settings notify) arrive asynchronously.
+    fn pumped_events(backend: &mut GtkBackend) -> Vec<UiEvent> {
+        for _ in 0..200 {
+            let seen = events(backend);
+            if !seen.is_empty() {
+                return seen;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Vec::new()
+    }
+
+    #[test]
+    fn button_text_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 1, WidgetKind::Button, Some("Before"));
+        backend.set_text(id, "After").unwrap();
+        let NativeWidget::Button(button) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(button.label().as_deref(), Some("After"));
+    }
+
+    /// B-449 regression: attaching several widgets straight to a window must
+    /// keep every child. A bare `GtkWindow::set_child` replaced the previous
+    /// child, so only the last attached widget (often a status line) stayed
+    /// visible in the committed Linux captures.
+    #[test]
+    fn window_keeps_every_attached_child() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 40, WidgetKind::Window, Some("Multi"));
+        let first = create(&mut backend, 41, WidgetKind::Label, Some("First"));
+        let second = create(&mut backend, 42, WidgetKind::Label, Some("Second"));
+        let third = create(&mut backend, 43, WidgetKind::Button, Some("Third"));
+        backend.add_child(window, first).unwrap();
+        backend.add_child(window, second).unwrap();
+        backend.add_child(window, third).unwrap();
+
+        let NativeWidget::Window(native) = backend.widgets.get(&window).unwrap() else {
+            panic!()
+        };
+        let host = native
+            .child()
+            .and_then(|child| child.downcast::<gtk::Box>().ok())
+            .expect("the window hosts a multi-child box");
+        let mut hosted = Vec::new();
+        let mut child = host.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            hosted.push(widget);
+        }
+        assert_eq!(
+            hosted.len(),
+            3,
+            "every attached child stays inside the window host"
+        );
+        for widget in &hosted {
+            assert!(widget.parent().is_some(), "hosted children stay parented");
+        }
+        assert_eq!(
+            hosted[2]
+                .downcast_ref::<gtk::Button>()
+                .and_then(|b| b.label())
+                .as_deref(),
+            Some("Third"),
+            "children keep their attach order"
+        );
+    }
+
+    /// B-436 regression: the GTK fallback cube no longer refuses with a
+    /// Backend error - it flags the drawing area so the cairo draw func
+    /// paints it on every repaint.
+    #[test]
+    fn draw_demo_cube_flags_the_gtk_canvas() {
+        let mut backend = backend();
+        let canvas = create(&mut backend, 44, WidgetKind::VulkanCanvas, None);
+        backend
+            .draw_demo_cube(canvas)
+            .expect("the fallback cube draws");
+        let NativeWidget::VulkanCanvas(native) = backend.widgets.get(&canvas).unwrap() else {
+            panic!()
+        };
+        assert!(
+            native.demo_cube.get(),
+            "the draw func owns the fallback flag"
+        );
+
+        let label = create(&mut backend, 45, WidgetKind::Label, Some("L"));
+        assert!(matches!(
+            backend.draw_demo_cube(label),
+            Err(GuiError::UnsupportedWidget("draw_demo_cube"))
+        ));
+    }
+
+    /// B-468/B-224 GTK evidence: programmatic focus lands on the native
+    /// widget and is reported as `UiEvent::FocusChanged`, and moving focus to
+    /// a sibling reports the loss before the gain - mirroring the Win32
+    /// `focus_moves_between_standard_controls_and_reports_events` smoke.
+    #[test]
+    fn focus_moves_between_standard_controls_and_reports_events() {
+        let mut backend = backend();
+        let window = create(&mut backend, 46, WidgetKind::Window, Some("Focus"));
+        let first = create(&mut backend, 47, WidgetKind::Button, Some("First"));
+        let second = create(&mut backend, 48, WidgetKind::Button, Some("Second"));
+        backend.add_child(window, first).unwrap();
+        backend.add_child(window, second).unwrap();
+        backend.show(window).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| {
+                matches!(
+                    backend.widgets.get(&window),
+                    Some(NativeWidget::Window(window)) if window.is_mapped()
+                )
+            }),
+            "the window maps under Xvfb"
+        );
+
+        // Presenting may auto-focus a child (or none); park focus on the
+        // second button and drain so the transitions asserted below are real
+        // changes, not the initial focus settling.
+        backend.set_focus(second).expect("focus second");
+        assert!(
+            pump_until(&mut backend, |backend| is_focused(backend, second)),
+            "the second button takes GTK focus"
+        );
+        let _ = events(&mut backend);
+
+        backend.set_focus(first).expect("focus first");
+        assert!(
+            pump_until(&mut backend, |backend| is_focused(backend, first)),
+            "the first button owns GTK focus after set_focus"
+        );
+        let seen = events(&mut backend);
+        let gained_first = seen.iter().any(|event| {
+            matches!(
+                event,
+                UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true
+                } if *widget_id == first
+            )
+        });
+        assert!(gained_first, "focus-in must be reported: {seen:?}");
+
+        backend.set_focus(second).expect("focus second");
+        assert!(
+            pump_until(&mut backend, |backend| is_focused(backend, second)),
+            "the second button owns GTK focus again"
+        );
+        let seen = events(&mut backend);
+        let lost = seen.iter().position(|event| {
+            matches!(
+                event,
+                UiEvent::FocusChanged {
+                    widget_id,
+                    focused: false
+                } if *widget_id == first
+            )
+        });
+        let gained = seen.iter().position(|event| {
+            matches!(
+                event,
+                UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true
+                } if *widget_id == second
+            )
+        });
+        assert!(lost.is_some(), "focus loss must be reported: {seen:?}");
+        assert!(gained.is_some(), "focus gain must be reported: {seen:?}");
+        assert!(lost < gained, "loss precedes gain: {seen:?}");
+    }
+
+    /// B-470/B-231 GTK evidence: the lane reports the system light/dark
+    /// preference through `system_theme_mode`, advertises detection and
+    /// change events in `ThemeCapabilities`, and pushes
+    /// `UiEvent::ThemeChanged` when the GTK settings flip (the dark flag
+    /// wins over the theme name).
+    #[test]
+    fn system_theme_detection_reports_transitions() {
+        let mut backend = backend();
+        let capabilities = backend.theme_capabilities();
+        assert!(
+            capabilities.system_detection && capabilities.change_events,
+            "the GTK lane advertises detection and change events"
+        );
+
+        let settings = gtk::Settings::default().expect("GTK test display settings");
+        let original = settings.is_gtk_application_prefer_dark_theme();
+
+        settings.set_gtk_application_prefer_dark_theme(true);
+        assert_eq!(
+            backend.system_theme_mode(),
+            Some(ThemeMode::Dark),
+            "the explicit dark flag wins over the theme name"
+        );
+        let seen = pumped_events(&mut backend);
+        assert!(
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::ThemeChanged {
+                    mode: ThemeMode::Dark
+                }
+            )),
+            "the dark transition is reported: {seen:?}"
+        );
+
+        settings.set_gtk_application_prefer_dark_theme(false);
+        let seen = pumped_events(&mut backend);
+        if let Some(mode) = theme_mode_from_settings(&settings) {
+            assert!(
+                seen.iter()
+                    .any(|event| matches!(event, UiEvent::ThemeChanged { mode: m } if *m == mode)),
+                "the transition to {mode:?} is reported: {seen:?}"
+            );
+        }
+
+        // Restore the display-global setting for any other test in the process.
+        settings.set_gtk_application_prefer_dark_theme(original);
+        let _ = events(&mut backend);
+    }
+
+    /// B-471/B-230 GTK evidence: `set_theme` token colors, typography, and
+    /// spacing actually reach mapped native widgets through the display CSS
+    /// provider (reloaded in place), and per-widget overrides apply and
+    /// clear on top of the theme.
+    #[test]
+    fn theme_tokens_reach_native_widgets() {
+        fn resolved_rgb(backend: &GtkBackend, id: WidgetId) -> (u8, u8, u8) {
+            let rgba = backend
+                .widgets
+                .get(&id)
+                .map(|widget| widget.widget().color())
+                .expect("widget exists");
+            (
+                (rgba.red() * 255.0).round() as u8,
+                (rgba.green() * 255.0).round() as u8,
+                (rgba.blue() * 255.0).round() as u8,
+            )
+        }
+
+        fn natural_width(backend: &GtkBackend, id: WidgetId) -> i32 {
+            backend
+                .widgets
+                .get(&id)
+                .map(|widget| widget.widget().measure(gtk::Orientation::Horizontal, -1).1)
+                .expect("widget exists")
+        }
+
+        fn natural_height(backend: &GtkBackend, id: WidgetId) -> i32 {
+            backend
+                .widgets
+                .get(&id)
+                .map(|widget| widget.widget().measure(gtk::Orientation::Vertical, -1).1)
+                .expect("widget exists")
+        }
+
+        let mut backend = backend();
+        let window = create(&mut backend, 49, WidgetKind::Window, Some("Theme"));
+        let label = create(&mut backend, 50, WidgetKind::Label, Some("Measure me"));
+        let button = create(&mut backend, 51, WidgetKind::Button, Some("Pad me"));
+        backend.add_child(window, label).unwrap();
+        backend.add_child(window, button).unwrap();
+        backend.show(window).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| {
+                matches!(
+                    backend.widgets.get(&window),
+                    Some(NativeWidget::Window(value)) if value.is_mapped()
+                )
+            }),
+            "the window maps under Xvfb"
+        );
+
+        let mut theme = Theme::light();
+        theme.colors.text = Color::rgb(1, 2, 3);
+        theme.typography.body_size = 8.0;
+        theme.spacing.sm = 2;
+        backend.set_theme(&theme).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (1, 2, 3)),
+            "the text token reaches the label color"
+        );
+        let narrow = natural_width(&backend, label);
+        let short = natural_height(&backend, button);
+
+        let mut larger = theme.clone();
+        larger.colors.text = Color::rgb(250, 128, 77);
+        larger.typography.body_size = 24.0;
+        larger.spacing.sm = 20;
+        backend.set_theme(&larger).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (250, 128, 77)),
+            "reloading the provider replaces the previous tokens"
+        );
+        // CSS font metrics land on the next style pass, so wait for the
+        // measures to grow instead of reading them once right after the
+        // provider reload.
+        assert!(
+            pump_until(&mut backend, |backend| natural_width(backend, label)
+                > narrow),
+            "typography grows the measured label width: {narrow} -> {}",
+            natural_width(&backend, label)
+        );
+        assert!(
+            pump_until(&mut backend, |backend| natural_height(backend, button)
+                > short),
+            "spacing grows the measured button height: {short} -> {}",
+            natural_height(&backend, button)
+        );
+
+        // Per-widget overrides apply on top of the theme and clear back to it.
+        backend
+            .set_theme_override(label, ThemeOverride::Foreground(Color::rgb(9, 8, 7)))
+            .unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (9, 8, 7)),
+            "the foreground override wins over the theme token"
+        );
+        backend.clear_theme_overrides(label).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (250, 128, 77)),
+            "clearing the override restores the theme token"
+        );
+
+        backend
+            .set_theme_override(window, ThemeOverride::Background(Color::rgb(10, 11, 12)))
+            .unwrap();
+        assert!(
+            backend.widgets.get(&window).unwrap().widget().has_css_class(&format!("ngrs-ov-bg-{}", window.0)),
+            "the background override class is applied"
+        );
+
+        let label_width_before_font = natural_width(&backend, label);
+        backend
+            .set_theme_override(label, ThemeOverride::FontSize(48.0))
+            .unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| natural_width(backend, label)
+                > label_width_before_font),
+            "the font size override grows the label"
+        );
+
+        let err = backend.set_theme_override(button, ThemeOverride::Padding(12)).unwrap_err();
+        assert!(
+            matches!(err, GuiError::UnsupportedCapability(msg) if msg == "theme override padding"),
+            "Padding is refused"
+        );
+    }
+
+    /// B-459 regression: a sourced picture pins its natural size (minimum ==
+    /// natural), so the `gtk::ScrolledWindow` container - whose size request
+    /// is its child's *minimum* - cannot collapse the image to 0x0, the
+    /// failure that rendered the Linux image captures blank. Unreadable
+    /// sources surface as typed errors instead of an empty widget.
+    #[test]
+    fn image_source_pins_the_natural_size() {
+        let mut backend = backend();
+        let image = create(&mut backend, 60, WidgetKind::Image, None);
+        {
+            let NativeWidget::Image(picture) = backend.widgets.get(&image).unwrap() else {
+                panic!()
+            };
+            assert!(picture.can_shrink(), "an empty picture stays shrinkable");
+        }
+
+        let source = format!("{}/examples/assets/image.png", env!("CARGO_MANIFEST_DIR"));
+        backend.set_image_source(image, &source).unwrap();
+        {
+            let NativeWidget::Image(picture) = backend.widgets.get(&image).unwrap() else {
+                panic!()
+            };
+            assert!(
+                !picture.can_shrink(),
+                "a sourced picture pins its natural size"
+            );
+            let measure = picture.measure(gtk::Orientation::Vertical, 640);
+            assert!(
+                measure.0 > 0,
+                "a sourced picture has a nonzero minimum so the container cannot collapse it to 0x0"
+            );
+            assert!(
+                measure.1 >= measure.0,
+                "natural covers the minimum ({measure:?})"
+            );
+            assert!(measure.1 > 0, "the loaded asset sets a real size request");
+        }
+
+        let err = backend
+            .set_image_source(image, "/nonexistent/ngrs-missing.png")
+            .expect_err("unreadable sources report a typed error");
+        assert!(matches!(err, GuiError::Backend(_)), "got {err:?}");
+    }
+
+    /// B-547: an explicit `set_size` on an image must win over the texture's
+    /// natural size - the gallery requests 160x120 tiles for 320x240
+    /// thumbnails, and the natural-size pin (B-459) made every tile render at
+    /// natural size and overflow the grid. The test mirrors the gallery's
+    /// scrolled grid (a vertical container with horizontal scroll).
+    #[test]
+    fn image_explicit_size_beats_the_natural_size_pin() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 70, WidgetKind::Window, Some("Tiles"));
+        backend.set_size(window, 720, 320).unwrap();
+        let grid = create(&mut backend, 76, WidgetKind::Container, None);
+        backend
+            .set_container_direction(grid, ContainerDirection::Vertical)
+            .unwrap();
+        backend.set_container_scroll(grid, false, true).unwrap();
+        backend.add_child(window, grid).unwrap();
+        let row = create(&mut backend, 71, WidgetKind::Container, None);
+        backend
+            .set_container_direction(row, ContainerDirection::Horizontal)
+            .unwrap();
+        backend.add_child(grid, row).unwrap();
+        let mut tiles = Vec::new();
+        for index in 0..4 {
+            let tile = create(&mut backend, 72 + index, WidgetKind::Image, None);
+            backend.set_size(tile, 160, 120).unwrap();
+            backend.add_child(row, tile).unwrap();
+            tiles.push(tile);
+        }
+        let source = format!("{}/examples/assets/image.png", env!("CARGO_MANIFEST_DIR"));
+        for tile in &tiles {
+            backend.set_image_source(*tile, &source).unwrap();
+        }
+        backend.show(window).unwrap();
+
+        assert!(
+            pump_until(&mut backend, |backend| {
+                matches!(
+                    backend.widgets.get(&tiles[3]),
+                    Some(NativeWidget::Image(picture)) if picture.width() > 0
+                )
+            }),
+            "the tiles allocate under Xvfb"
+        );
+        for tile in &tiles {
+            let NativeWidget::Image(picture) = backend.widgets.get(tile).unwrap() else {
+                panic!()
+            };
+            assert!(
+                picture.can_shrink(),
+                "an explicit request keeps the picture shrinkable"
+            );
+            // The request is the floor: the 320x240 texture no longer pins
+            // the minimum, so containers may shrink the tile to fit.
+            assert_eq!(
+                picture.measure(gtk::Orientation::Horizontal, -1).0,
+                160,
+                "the horizontal minimum is the explicit request"
+            );
+            assert_eq!(
+                picture.measure(gtk::Orientation::Vertical, -1).0,
+                120,
+                "the vertical minimum is the explicit request"
+            );
+            // With the natural-size pin the tile kept the texture's 320x240
+            // allocation and the row overflowed the window; now it stays
+            // within its 4-column share of the 720 px window (the row
+            // distributes the spare pixels evenly, hence the small slack).
+            assert!(
+                picture.width() <= 182 && picture.height() <= 122,
+                "the tile fits its share of the row (got {}x{})",
+                picture.width(),
+                picture.height()
+            );
+        }
+    }
+
+    /// B-472/B-225 GTK evidence: a commit on a bridge-wired IM context
+    /// reports exactly one `UiEvent::Char` per commit, with control
+    /// characters filtered out (the documented CAP-002c contract).
+    #[test]
+    fn ime_commit_bridge_reports_char_events() {
+        use gtk::prelude::*;
+
+        // `backend()` runs `gtk::init`, which creating an IM context needs.
+        let _backend = backend();
+        let im_context = gtk::IMMulticontext::new();
+        let events = Rc::new(RefCell::new(VecDeque::new()));
+        bridge_im_context_events(
+            im_context.upcast_ref::<gtk::IMContext>(),
+            WidgetId(62),
+            &events,
+        );
+        im_context.emit_by_name::<()>("commit", &[&"日本語"]);
+        im_context.emit_by_name::<()>("commit", &[&"a\u{7}b"]);
+
+        let seen: Vec<(WidgetId, String)> = events
+            .borrow_mut()
+            .drain(..)
+            .filter_map(|event| match event {
+                UiEvent::Char { widget_id, text } => Some((widget_id, text)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            vec![
+                (WidgetId(62), "日本語".to_owned()),
+                (WidgetId(62), "ab".to_owned()),
+            ],
+            "one Char per commit, control characters filtered"
+        );
+    }
+
+    /// B-472/B-225 GTK evidence: the canvas installs its own bridged
+    /// `IMMulticontext` and standard text controls bridge GTK's context; in
+    /// both cases the context is discoverable through the widget's key
+    /// controller, and a commit on it reaches the backend event queue.
+    #[test]
+    fn canvas_and_text_input_bridge_discovered_im_contexts() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let canvas = create(&mut backend, 63, WidgetKind::Canvas, None);
+        let input = create(&mut backend, 64, WidgetKind::TextInput, None);
+
+        let canvas_context = backend
+            .widgets
+            .get(&canvas)
+            .and_then(|widget| find_text_control_im_context(widget.widget()))
+            .expect("the canvas exposes a bridged IM context");
+        canvas_context.emit_by_name::<()>("commit", &[&"canvas-commit"]);
+
+        let input_context = backend
+            .widgets
+            .get(&input)
+            .and_then(|widget| find_text_control_im_context(widget.widget()))
+            .expect("the text input exposes a bridged IM context");
+        input_context.emit_by_name::<()>("commit", &[&"input-commit"]);
+
+        let seen: Vec<(WidgetId, String)> = events(&mut backend)
+            .into_iter()
+            .filter_map(|event| match event {
+                UiEvent::Char { widget_id, text } => Some((widget_id, text)),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            seen.contains(&(canvas, "canvas-commit".to_owned())),
+            "the canvas commit reaches the queue: {seen:?}"
+        );
+        assert!(
+            seen.contains(&(input, "input-commit".to_owned())),
+            "the text-input commit reaches the queue: {seen:?}"
+        );
+    }
+
+    /// B-228 GTK evidence: standard text controls observe GTK's own IM
+    /// context, so an IME commit reports exactly one `Char` for the owning
+    /// widget (control characters filtered) with no duplicates and no
+    /// cross-talk between sibling controls, while `TextChanged` stays the
+    /// separate value-level signal for programmatic text.
+    #[test]
+    fn text_control_ime_commits_report_one_char_per_commit() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let input = create(&mut backend, 65, WidgetKind::TextInput, None);
+        let area = create(&mut backend, 66, WidgetKind::TextArea, None);
+
+        let input_context = backend
+            .widgets
+            .get(&input)
+            .and_then(|widget| find_text_control_im_context(widget.widget()))
+            .expect("the text input bridges GTK's IM context");
+        let area_context = backend
+            .widgets
+            .get(&area)
+            .and_then(|widget| find_text_control_im_context(widget.widget()))
+            .expect("the text area bridges GTK's IM context");
+
+        input_context.emit_by_name::<()>("commit", &[&"日本語"]);
+        input_context.emit_by_name::<()>("commit", &[&"x\u{8}y"]);
+        area_context.emit_by_name::<()>("commit", &[&"area-commit"]);
+
+        let chars: Vec<(WidgetId, String)> = events(&mut backend)
+            .into_iter()
+            .filter_map(|event| match event {
+                UiEvent::Char { widget_id, text } => Some((widget_id, text)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            chars,
+            vec![
+                (input, "日本語".to_owned()),
+                (input, "xy".to_owned()),
+                (area, "area-commit".to_owned()),
+            ],
+            "one Char per commit, control characters filtered, no cross-talk"
+        );
+
+        backend.set_text(input, "typed").unwrap();
+        let after = events(&mut backend);
+        let text_changes: Vec<(WidgetId, String)> = after
+            .iter()
+            .filter_map(|event| match event {
+                UiEvent::TextChanged { widget_id, text } => Some((*widget_id, text.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            text_changes,
+            vec![(input, "typed".to_owned())],
+            "setting the text reports TextChanged once (the value signal); saw {after:?}"
+        );
+        assert!(
+            !after
+                .iter()
+                .any(|event| matches!(event, UiEvent::Char { .. })),
+            "programmatic text does not fabricate commits"
+        );
+    }
+
+    /// INPUT-001a (B-532): the GTK completion mapping - a one-column store
+    /// behind `GtkEntryCompletion` (inline completion off), the lane filter
+    /// (case-insensitive prefix on the trimmed query), the commit bridge
+    /// (`match-selected` reports `SuggestionSelected` and suppresses GTK's
+    /// own text replacement), the dismissal bridge (Escape and an emptied
+    /// match set report exactly one `SuggestionDismissed` per session), and
+    /// the B-225 IME popup guard.
+    #[test]
+    #[allow(deprecated)] // The mapping intentionally uses `GtkEntryCompletion` (see `text_completion`).
+    fn text_completion_maps_the_shared_contract() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let input = create(&mut backend, 67, WidgetKind::TextInput, None);
+        let button = create(&mut backend, 68, WidgetKind::Button, Some("b"));
+
+        // Kind and existence guards.
+        assert!(matches!(
+            backend.set_text_completion_items(button, &["x".to_owned()]),
+            Err(GuiError::UnsupportedWidget("set_text_completion_items"))
+        ));
+        assert!(matches!(
+            backend.set_text_completion_items(WidgetId(9_999), &["x".to_owned()]),
+            Err(GuiError::WidgetNotFound(9_999))
+        ));
+
+        let items = ["alpha".to_owned(), "beta".to_owned(), "Gamma".to_owned()];
+        backend
+            .set_text_completion_items(input, &items)
+            .expect("a TextInput accepts completion items");
+
+        let entry = match backend.widgets.get(&input).expect("widget exists") {
+            NativeWidget::TextInput(entry) => entry.clone(),
+            _ => panic!("expected a text input"),
+        };
+        let completion = entry
+            .completion()
+            .expect("the entry carries the completion");
+        assert!(
+            !completion.is_inline_completion(),
+            "inline completion stays off"
+        );
+        assert!(completion.is_popup_completion(), "the popup is the surface");
+        assert_eq!(completion.text_column(), 0, "one text column");
+        let model = completion.model().expect("the completion binds the store");
+        assert_eq!(
+            model.iter_n_children(None::<&gtk::TreeIter>),
+            3,
+            "all items stored"
+        );
+
+        // The lane filter: case-insensitive prefix on the trimmed query.
+        assert!(text_completion::completion_item_matches("alpha", " AL"));
+        assert!(text_completion::completion_item_matches("Gamma", "gam"));
+        assert!(!text_completion::completion_item_matches("beta", "al"));
+        assert!(!text_completion::completion_item_matches("beta", "  "));
+
+        // A matching text opens a session; a commit reports
+        // `SuggestionSelected` and leaves the entry text for the application
+        // to apply (the shared "notification, not a model write" rule).
+        backend.set_text(input, "al").expect("set text");
+        let _ = events(&mut backend);
+        let iter = model.iter_first().expect("a first row");
+        let handled = completion.emit_by_name::<bool>("match-selected", &[&model, &iter]);
+        assert!(
+            handled,
+            "the lane handles the selection (GTK's text replacement suppressed)"
+        );
+        let seen = events(&mut backend);
+        assert!(
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::SuggestionSelected { widget_id, text }
+                    if *widget_id == input && text == "alpha"
+            )),
+            "the commit bridges to SuggestionSelected: {seen:?}"
+        );
+        assert_eq!(
+            entry.text().as_str(),
+            "al",
+            "the entry text is untouched until the application applies it"
+        );
+
+        // The commit ended the session, so a later match-less text change is
+        // not a dismissal (never follows a selection for the same session).
+        backend.set_text(input, "zz").expect("set text");
+        let seen = events(&mut backend);
+        assert!(
+            !seen.iter().any(|event| matches!(
+                event,
+                UiEvent::SuggestionDismissed { widget_id } if *widget_id == input
+            )),
+            "no dismissal after a commit: {seen:?}"
+        );
+
+        // A fresh session dismisses exactly once when the match set empties.
+        backend.set_text(input, "be").expect("set text");
+        let _ = events(&mut backend);
+        backend.set_text(input, "zzz").expect("set text");
+        let seen = events(&mut backend);
+        let dismissals = seen
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event,
+                    UiEvent::SuggestionDismissed { widget_id } if *widget_id == input
+                )
+            })
+            .count();
+        assert_eq!(dismissals, 1, "one dismissal per session: {seen:?}");
+
+        // A re-set list replaces the wiring instead of stacking handlers
+        // (a second Escape-style dismissal cannot double-report); the
+        // replacement binds only the new list.
+        backend
+            .set_text_completion_items(input, &["one".to_owned()])
+            .expect("replacing the list is accepted");
+        let replacement = entry
+            .completion()
+            .expect("the entry carries the replacement");
+        assert_ne!(
+            completion, replacement,
+            "the completion object was replaced"
+        );
+        let replacement_model = replacement.model().expect("the replacement binds a model");
+        assert_eq!(
+            replacement_model.iter_n_children(None::<&gtk::TreeIter>),
+            1,
+            "the replacement stores only the new list"
+        );
+
+        // IME guard (B-225): the popup is non-interactive while a preedit is
+        // active and restored when the composition ends.
+        text_completion::apply_ime_guard(&replacement, true);
+        assert!(
+            !replacement.is_popup_completion(),
+            "the popup is off during a preedit"
+        );
+        text_completion::apply_ime_guard(&replacement, false);
+        assert!(
+            replacement.is_popup_completion(),
+            "the popup returns after the preedit"
+        );
+
+        // An empty list turns completion off and detaches the wiring.
+        backend
+            .set_text_completion_items(input, &[])
+            .expect("clearing is accepted");
+        assert!(
+            entry.completion().is_none(),
+            "an empty list detaches the completion"
+        );
+    }
+
+    #[test]
+    fn label_text_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 2, WidgetKind::Label, Some("Before"));
+        backend.set_text(id, "After").unwrap();
+        let NativeWidget::Label(label) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(label.label(), "After");
+    }
+
+    #[test]
+    fn text_input_text_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 3, WidgetKind::TextInput, Some("Before"));
+        backend.set_text(id, "After").unwrap();
+        let NativeWidget::TextInput(entry) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(entry.text(), "After");
+    }
+
+    #[test]
+    fn text_area_text_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 4, WidgetKind::TextArea, None);
+        backend.set_text(id, "After").unwrap();
+        let NativeWidget::TextArea(area) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let buffer = area.buffer();
+        let start = buffer.start_iter();
+        let end = buffer.end_iter();
+        assert_eq!(buffer.text(&start, &end, true), "After");
+    }
+
+    /// FS-312: `set_text_selection` applies the shared character offsets to
+    /// the native GTK selection of entries and text views.
+    #[test]
+    fn text_selection_positions_the_native_controls() {
+        let mut backend = backend();
+        let input = create(&mut backend, 61, WidgetKind::TextInput, Some("report.txt"));
+        backend.set_text_selection(input, 0, 6).unwrap();
+        {
+            let NativeWidget::TextInput(entry) = backend.widgets.get(&input).unwrap() else {
+                panic!()
+            };
+            assert_eq!(entry.selection_bounds(), Some((0, 6)));
+        }
+
+        // GTK positions selections in characters, so a non-BMP character
+        // stays one offset (FS-312 contract).
+        backend.set_text(input, "🦀name").unwrap();
+        backend.set_text_selection(input, 1, 3).unwrap();
+        {
+            let NativeWidget::TextInput(entry) = backend.widgets.get(&input).unwrap() else {
+                panic!()
+            };
+            assert_eq!(entry.selection_bounds(), Some((1, 3)));
+        }
+
+        let area = create(
+            &mut backend,
+            62,
+            WidgetKind::TextArea,
+            Some("first\nsecond"),
+        );
+        backend.set_text_selection(area, 0, 5).unwrap();
+        let NativeWidget::TextArea(view) = backend.widgets.get(&area).unwrap() else {
+            panic!()
+        };
+        let buffer = view.buffer();
+        let (start, end) = buffer.selection_bounds().expect("selection is set");
+        assert_eq!((start.offset(), end.offset()), (0, 5));
+    }
+
+    #[test]
+    fn checkbox_checked_state_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 5, WidgetKind::Checkbox, Some("Check"));
+        backend.set_checked(id, true).unwrap();
+        let NativeWidget::Checkbox(check) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert!(check.is_active());
+    }
+
+    #[test]
+    fn radio_checked_state_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 6, WidgetKind::RadioButton, Some("Radio"));
+        backend.set_checked(id, true).unwrap();
+        let NativeWidget::RadioButton(radio) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert!(radio.is_active());
+    }
+
+    /// B-339 regression: a GTK `CheckButton` only draws the radio indicator
+    /// when it belongs to a group (GTK renames the indicator's CSS node to
+    /// `radio`). Attached radios now join their parent's group, so siblings
+    /// are mutually exclusive like the Win32 `BS_AUTORADIOBUTTON` default
+    /// and even a lone radio renders a circle instead of the checkbox square
+    /// the Linux captures showed.
+    #[test]
+    fn radio_buttons_group_per_parent_and_render_radios() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 62, WidgetKind::Window, Some("Radios"));
+        let left = create(&mut backend, 63, WidgetKind::Container, None);
+        let right = create(&mut backend, 64, WidgetKind::Container, None);
+        let first = create(&mut backend, 65, WidgetKind::RadioButton, Some("First"));
+        let second = create(&mut backend, 66, WidgetKind::RadioButton, Some("Second"));
+        let lone = create(&mut backend, 67, WidgetKind::RadioButton, Some("Lone"));
+        let checkbox = create(&mut backend, 68, WidgetKind::Checkbox, Some("Check"));
+
+        backend.add_child(window, left).unwrap();
+        backend.add_child(window, right).unwrap();
+        backend.add_child(left, first).unwrap();
+        backend.add_child(left, second).unwrap();
+        backend.add_child(left, checkbox).unwrap();
+        backend.add_child(right, lone).unwrap();
+
+        // Every radio renders the radio indicator: GTK renames the
+        // indicator's CSS node from `check` to `radio` (the Adwaita theme
+        // styles `radio` as a circle), while an ungrouped checkbox keeps the
+        // `check` node.
+        for id in [first, second, lone] {
+            let NativeWidget::RadioButton(radio) = backend.widgets.get(&id).unwrap() else {
+                panic!()
+            };
+            let indicator = radio
+                .first_child()
+                .expect("the indicator is the check button's first child");
+            assert_eq!(
+                indicator.css_name(),
+                "radio",
+                "the indicator renders as a radio, not a checkbox"
+            );
+        }
+
+        // The sibling checkbox keeps the check indicator.
+        let NativeWidget::Checkbox(check) = backend.widgets.get(&checkbox).unwrap() else {
+            panic!()
+        };
+        let check_indicator = check
+            .first_child()
+            .expect("the indicator is the check button's first child");
+        assert_eq!(check_indicator.css_name(), "check");
+
+        let is_active = |backend: &GtkBackend, id| {
+            matches!(
+                backend.widgets.get(&id),
+                Some(NativeWidget::RadioButton(radio)) if radio.is_active()
+            )
+        };
+
+        // Radios of one parent are mutually exclusive...
+        backend.set_checked(first, true).unwrap();
+        backend.set_checked(second, true).unwrap();
+        assert!(
+            !is_active(&backend, first),
+            "activating the sibling switched the first radio off"
+        );
+        assert!(is_active(&backend, second));
+
+        // ...while a radio in another parent keeps its own selection.
+        backend.set_checked(lone, true).unwrap();
+        assert!(is_active(&backend, lone));
+        assert!(
+            is_active(&backend, second),
+            "the other parent's group is independent"
+        );
+    }
+
+    /// B-351: the GTK date picker is the roadmap's date-chooser mapping - a
+    /// `GtkMenuButton` over a popover `GtkCalendar` - `set_date_value` moves
+    /// the calendar with ISO validation (the Win32 contract), a malformed
+    /// value is a typed error, and only a calendar selection reports
+    /// `DateChanged` (never unvalidated partial text).
+    #[test]
+    fn date_picker_maps_to_a_calendar_popover_and_reports_validated_dates() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 71, WidgetKind::Window, Some("Dates"));
+        let picker_id = create(&mut backend, 72, WidgetKind::DatePicker, None);
+        backend.add_child(window, picker_id).unwrap();
+
+        // The native composition is the calendar affordance.
+        let (button, calendar) = {
+            let NativeWidget::DatePicker(picker) = backend.widgets.get(&picker_id).unwrap() else {
+                panic!()
+            };
+            (picker.button.clone(), picker.calendar.clone())
+        };
+        let popover = button.popover().expect("the button opens a popover");
+        assert!(
+            popover
+                .child()
+                .and_then(|child| child.downcast::<gtk::Calendar>().ok())
+                .is_some(),
+            "the popover hosts a calendar"
+        );
+
+        // `set_date_value` validates and moves the calendar without emitting
+        // an event (the shared setter is the programmatic path).
+        backend.set_date_value(picker_id, "2026-03-06").unwrap();
+        assert_eq!(button.label().as_deref(), Some("2026-03-06"));
+        let date = calendar.date();
+        assert_eq!(
+            (date.year(), date.month(), date.day_of_month()),
+            (2026, 3, 6)
+        );
+        assert!(
+            !events(&mut backend)
+                .iter()
+                .any(|event| matches!(event, UiEvent::DateChanged { .. })),
+            "a programmatic set reports no DateChanged"
+        );
+
+        // Malformed input is a typed error and leaves the picker alone.
+        assert!(matches!(
+            backend.set_date_value(picker_id, "06/03/2026"),
+            Err(GuiError::Backend(_))
+        ));
+        assert_eq!(button.label().as_deref(), Some("2026-03-06"));
+
+        // A calendar selection reports the validated ISO date and re-labels
+        // the button (this is how a user pick arrives).
+        let picked =
+            gtk::glib::DateTime::new(&gtk::glib::TimeZone::local(), 2026, 3, 9, 0, 0, 0.0).unwrap();
+        calendar.select_day(&picked);
+        assert!(pumped_events(&mut backend).iter().any(|event| matches!(
+            event,
+            UiEvent::DateChanged { widget_id, iso_date }
+                if *widget_id == picker_id && iso_date == "2026-03-09"
+        )));
+        assert_eq!(button.label().as_deref(), Some("2026-03-09"));
+    }
+
+    /// CAP-005/B-383: GDK enumeration reports the Xvfb monitor honestly -
+    /// positive physical bounds, a scale factor, one primary, and no
+    /// fabricated work area (the gtk4-rs 0.11 bindings expose none, so the
+    /// full geometry is reported).
+    #[test]
+    fn displays_reports_the_gdk_monitor() {
+        let backend = backend();
+        assert!(backend.display_capabilities().enumeration);
+        assert!(backend.display_capabilities().dpi_change_events);
+
+        let displays = backend.displays().expect("GDK enumerates monitors");
+        assert!(!displays.is_empty(), "Xvfb maps at least one monitor");
+        assert_eq!(
+            displays.iter().filter(|display| display.primary).count(),
+            1,
+            "exactly one primary is reported"
+        );
+        let mut ids: Vec<u32> = displays.iter().map(|display| display.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), displays.len(), "display ids are unique");
+        for display in &displays {
+            assert!(
+                display.bounds.width > 0 && display.bounds.height > 0,
+                "physical bounds are reported: {display:?}"
+            );
+            assert_eq!(
+                display.work_area, display.bounds,
+                "GDK reports no work area, so the geometry is reported as-is"
+            );
+            assert!(display.scale_factor >= 1.0);
+            assert_eq!(display.dpi(), (display.scale_factor * 96.0).round() as u32);
+            assert!(!display.name.is_empty());
+        }
+    }
+
+    /// CAP-005/B-383: the surface's scale-factor notification (how GDK
+    /// reports a window moving to a different-DPI monitor) re-reports the
+    /// window's display through `UiEvent::DisplayChanged`, mirroring the
+    /// Win32 `WM_DPICHANGED` bridge.
+    #[test]
+    fn surface_scale_notify_reports_the_window_display() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 73, WidgetKind::Window, Some("Displays"));
+        backend.show(window).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| matches!(
+                backend.widgets.get(&window),
+                Some(NativeWidget::Window(window)) if window.surface().is_some()
+            )),
+            "the window has a surface under X11"
+        );
+        let _ = events(&mut backend);
+
+        let surface = match backend.widgets.get(&window) {
+            Some(NativeWidget::Window(window)) => window.surface().expect("surface"),
+            _ => panic!(),
+        };
+        // Fire the notification GDK raises on a scale change.
+        surface.notify("scale-factor");
+
+        let reported = pumped_events(&mut backend);
+        let display = reported
+            .iter()
+            .find_map(|event| match event {
+                UiEvent::DisplayChanged { display } => Some(display.clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("the scale notification reports the display: {reported:?}"));
+        let enumerated = backend.displays().expect("enumeration");
+        assert!(
+            enumerated
+                .iter()
+                .any(|candidate| candidate.bounds == display.bounds),
+            "the reported display matches enumeration: {display:?} vs {enumerated:?}"
+        );
+    }
+
+    #[test]
+    fn slider_value_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 7, WidgetKind::Slider, None);
+        backend.set_value(id, 37).unwrap();
+        let NativeWidget::Slider(slider) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(slider.value(), 37.0);
+    }
+
+    #[test]
+    fn spin_box_value_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 8, WidgetKind::SpinBox, None);
+        backend.set_value(id, 42).unwrap();
+        let NativeWidget::SpinBox(spin) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(spin.value(), 42.0);
+    }
+
+    #[test]
+    fn progress_value_propagates_as_fraction() {
+        let mut backend = backend();
+        let id = create(&mut backend, 9, WidgetKind::ProgressBar, None);
+        backend.set_value(id, 25).unwrap();
+        let NativeWidget::ProgressBar(progress) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert!((progress.fraction() - 0.25).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn container_direction_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 10, WidgetKind::Container, None);
+        backend
+            .set_container_direction(id, ContainerDirection::Horizontal)
+            .unwrap();
+        let NativeWidget::Container(container) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(
+            container.content.orientation(),
+            gtk::Orientation::Horizontal
+        );
+    }
+
+    /// B-411: GroupBox captions are updatable so the WYSIWYG preview can
+    /// project GroupBox text portably (Win32/Cocoa already did).
+    #[test]
+    fn group_box_text_updates_frame_label() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let id = create(&mut backend, 44, WidgetKind::GroupBox, Some("Before"));
+        backend.set_text(id, "After").unwrap();
+        let NativeWidget::GroupBox(container) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let frame = container.label_frame.as_ref().expect("group box frame");
+        assert_eq!(frame.label().as_deref(), Some("After"));
+    }
+
+    /// ARTPROV-UI-005 (B-586): `set_icon` composes the portable art-provider
+    /// image beside the label child, `set_text` recomposes without losing the
+    /// art, clearing restores the plain label presentation, and other kinds
+    /// are refused with the shared operation name.
+    #[test]
+    fn button_icons_compose_the_child_and_survive_text_updates() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let button = create(&mut backend, 93, WidgetKind::Button, Some("Save"));
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&button).unwrap() else {
+                panic!("button");
+            };
+            assert_eq!(view.label().as_deref(), Some("Save"));
+        }
+
+        backend.set_icon(button, Some(IconRole::Save)).unwrap();
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&button).unwrap() else {
+                panic!("button");
+            };
+            let row = view
+                .child()
+                .and_then(|child| child.downcast::<gtk::Box>().ok())
+                .expect("icon composition is a box row");
+            let mut children = Vec::new();
+            let mut slot = row.first_child();
+            while let Some(widget) = slot {
+                slot = widget.next_sibling();
+                children.push(widget);
+            }
+            assert_eq!(children.len(), 2, "image + label");
+            assert!(
+                children[0].downcast_ref::<gtk::Image>().is_some(),
+                "the art stands first"
+            );
+            assert_eq!(
+                children[1]
+                    .downcast_ref::<gtk::Label>()
+                    .map(|label| label.text().to_string()),
+                Some("Save".to_owned())
+            );
+        }
+
+        // A text update recomposes with the art retained.
+        backend.set_text(button, "Save all").unwrap();
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&button).unwrap() else {
+                panic!("button");
+            };
+            let row = view
+                .child()
+                .and_then(|child| child.downcast::<gtk::Box>().ok())
+                .expect("the composition survives the text update");
+            let mut last_label = None;
+            let mut slot = row.first_child();
+            while let Some(widget) = slot {
+                slot = widget.next_sibling();
+                if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+                    last_label = Some(label.text().to_string());
+                }
+            }
+            assert_eq!(last_label, Some("Save all".to_owned()));
+        }
+
+        // Clearing restores the plain label presentation.
+        backend.set_icon(button, None).unwrap();
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&button).unwrap() else {
+                panic!("button");
+            };
+            assert!(
+                view.child()
+                    .and_then(|child| child.downcast::<gtk::Box>().ok())
+                    .is_none(),
+                "no composition remains"
+            );
+            assert_eq!(view.label().as_deref(), Some("Save all"));
+        }
+
+        // File chooser buttons share the mapping; other kinds are refused.
+        let chooser = create(
+            &mut backend,
+            94,
+            WidgetKind::FileChooserDialog,
+            Some("Open File..."),
+        );
+        backend.set_icon(chooser, Some(IconRole::Open)).unwrap();
+        {
+            let NativeWidget::FileChooserDialog(view) = backend.widgets.get(&chooser).unwrap()
+            else {
+                panic!("chooser");
+            };
+            assert!(
+                view.child()
+                    .and_then(|child| child.downcast::<gtk::Box>().ok())
+                    .is_some(),
+                "file chooser buttons compose the art too"
+            );
+        }
+        let label = create(&mut backend, 95, WidgetKind::Label, Some("status"));
+        assert_eq!(
+            backend.set_icon(label, Some(IconRole::Save)).unwrap_err(),
+            GuiError::UnsupportedWidget("set_icon")
+        );
+    }
+
+    fn create_toolbar(
+        backend: &mut GtkBackend,
+        id: u64,
+        items: Vec<ToolbarItem>,
+        orientation: ToolbarOrientation,
+    ) -> WidgetId {
+        let mut spec = WidgetSpec::new(WidgetId(id), WidgetKind::Toolbar);
+        spec.toolbar_items = items;
+        spec.toolbar_orientation = orientation;
+        backend.create_widget(&spec).unwrap();
+        spec.id
+    }
+
+    fn toolbar_children(toolbar: &NativeToolbar) -> Vec<gtk::Widget> {
+        use gtk::prelude::*;
+        let mut children = Vec::new();
+        let mut child = toolbar.root.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            children.push(widget);
+        }
+        children
+    }
+
+    /// The tool label a composed button shows (B-483): the label is the
+    /// button's child, and icon-and-text rows carry it after the image.
+    fn toolbar_button_label(button: &gtk::ToggleButton) -> Option<String> {
+        use gtk::prelude::*;
+        let child = button.child()?;
+        if let Some(label) = child.downcast_ref::<gtk::Label>() {
+            return Some(label.text().to_string());
+        }
+        let row = child.downcast_ref::<gtk::Box>()?;
+        let mut slot = row.first_child();
+        while let Some(widget) = slot {
+            slot = widget.next_sibling();
+            if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+                return Some(label.text().to_string());
+            }
+        }
+        None
+    }
+
+    /// B-435: the GTK lane composes the toolbar from native controls instead
+    /// of refusing the kind, with the separator on the cross axis.
+    #[test]
+    fn toolbar_composes_buttons_and_separators() {
+        let mut backend = backend();
+        let items = vec![
+            ToolbarItem::tool(ToolId(1), "New"),
+            ToolbarItem::separator(),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Bold").with_checkable()),
+        ];
+        let id = create_toolbar(&mut backend, 50, items, ToolbarOrientation::Vertical);
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(toolbar.root.orientation(), gtk::Orientation::Vertical);
+        let children = toolbar_children(toolbar);
+        assert_eq!(children.len(), 3);
+        assert_eq!(
+            children[0]
+                .downcast_ref::<gtk::ToggleButton>()
+                .and_then(toolbar_button_label),
+            Some("New".to_owned())
+        );
+        let separator = children[1]
+            .downcast_ref::<gtk::Separator>()
+            .expect("separator row");
+        assert_eq!(separator.orientation(), gtk::Orientation::Horizontal);
+        assert!(children[2].downcast_ref::<gtk::ToggleButton>().is_some());
+    }
+
+    /// B-435: clicks run through the shared rules — plain tools activate,
+    /// radio members toggle with exclusivity reported per changed tool.
+    #[test]
+    fn toolbar_clicks_emit_shared_events() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let items = vec![
+            ToolbarItem::tool(ToolId(1), "Run"),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(10), "Left").with_radio_group(ToolId(10))),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(11), "Right").with_radio_group(ToolId(10))),
+        ];
+        let id = create_toolbar(&mut backend, 51, items, ToolbarOrientation::Horizontal);
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let children = toolbar_children(toolbar);
+        let buttons: Vec<&gtk::ToggleButton> = children
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .collect();
+        assert_eq!(buttons.len(), 3);
+
+        buttons[0].emit_clicked();
+        let queue: Vec<UiEvent> = backend.events.borrow().iter().cloned().collect();
+        assert!(matches!(
+            queue.last(),
+            Some(UiEvent::ToolActivated { tool_id, .. }) if tool_id.0 == 1
+        ));
+
+        buttons[1].emit_clicked();
+        buttons[2].emit_clicked();
+        let queue: Vec<UiEvent> = backend.events.borrow().iter().cloned().collect();
+        assert!(matches!(
+            queue.get(queue.len() - 2),
+            Some(UiEvent::ToolToggled {
+                tool_id,
+                checked: false,
+                ..
+            }) if tool_id.0 == 10
+        ));
+        assert!(matches!(
+            queue.last(),
+            Some(UiEvent::ToolToggled {
+                tool_id,
+                checked: true,
+                ..
+            }) if tool_id.0 == 11
+        ));
+    }
+
+    /// B-483: tool icons render the portable art-provider raster and honor
+    /// `ToolDisplay` — icon-and-text composes image plus label, icon-only
+    /// shows the image (the label stays the tooltip source), text-only
+    /// ignores a configured icon, and a tool without an icon falls back to
+    /// its label.
+    #[test]
+    fn toolbar_tools_render_art_provider_icons_and_display_modes() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let items = vec![
+            ToolbarItem::Tool(ToolSpec::new(ToolId(1), "New").with_icon(IconRole::New)),
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(2), "Open")
+                    .with_icon(IconRole::Open)
+                    .with_display(ToolDisplay::IconOnly),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(3), "Save")
+                    .with_icon(IconRole::Save)
+                    .with_display(ToolDisplay::TextOnly),
+            ),
+            ToolbarItem::tool(ToolId(4), "Plain"),
+        ];
+        let id = create_toolbar(&mut backend, 53, items, ToolbarOrientation::Horizontal);
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let children = toolbar_children(toolbar);
+        let buttons: Vec<&gtk::ToggleButton> = children
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .collect();
+        assert_eq!(buttons.len(), 4);
+
+        // IconAndText: a row holding the image and the label.
+        let row = buttons[0]
+            .child()
+            .and_then(|child| child.downcast::<gtk::Box>().ok())
+            .expect("icon-and-text composes a row");
+        let mut row_children = Vec::new();
+        let mut child = row.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            row_children.push(widget);
+        }
+        assert!(
+            row_children
+                .first()
+                .is_some_and(|widget| widget.is::<gtk::Image>()),
+            "the art-provider image leads the row"
+        );
+        let label = row_children
+            .get(1)
+            .and_then(|widget| widget.downcast_ref::<gtk::Label>())
+            .expect("the label follows the image");
+        assert_eq!(label.text(), "New");
+
+        // IconOnly: the bare image; the label stays the tooltip source.
+        let image = buttons[1]
+            .child()
+            .and_then(|child| child.downcast::<gtk::Image>().ok())
+            .expect("icon-only shows the image");
+        assert!(image.paintable().is_some(), "the icon raster is attached");
+        assert_eq!(buttons[1].tooltip_text().as_deref(), Some("Open"));
+
+        // TextOnly ignores a configured icon; a tool without one falls back
+        // to its label.
+        for button in [buttons[2], buttons[3]] {
+            assert!(
+                button.child().is_some_and(|child| child.is::<gtk::Label>()),
+                "text-only tools render their label"
+            );
+        }
+        assert_eq!(buttons[2].tooltip_text(), None);
+    }
+
+    /// CAP-004d / B-581 runtime evidence: the native tier resolves the
+    /// freedesktop names through the active icon theme for both DPI
+    /// variants; every served raster is non-empty at the requested edge, and
+    /// roles the installed theme cannot serve stay typed
+    /// `UnsupportedCapability` errors instead of fabricated art.
+    #[test]
+    fn native_stock_icons_resolve_through_the_icon_theme() {
+        let backend = backend();
+
+        // Names every freedesktop theme ships; the lane must serve these
+        // natively (the rest of the role set is theme-dependent).
+        let canonical = [
+            IconRole::Information,
+            IconRole::Warning,
+            IconRole::Error,
+            IconRole::Folder,
+            IconRole::NavigateBack,
+            IconRole::NavigateForward,
+        ];
+        for role in canonical {
+            let icon = backend
+                .native_stock_icon(role, IconSize::Large)
+                .unwrap_or_else(|err| panic!("{role:?}: {err:?}"));
+            assert_eq!(icon.source, IconSource::Native);
+            assert_eq!(icon.role, role);
+            assert_eq!(
+                (icon.width, icon.height),
+                (IconSize::Large.pixels(), IconSize::Large.pixels())
+            );
+            assert!(icon.has_visible_pixels(), "{role:?} decoded to an empty raster");
+        }
+
+        // The full role set must degrade honestly: a valid raster or the
+        // typed capability error — never a panic, an empty raster, or
+        // fabricated art.
+        let mut resolved = 0usize;
+        let mut refused = 0usize;
+        for role in IconRole::ALL {
+            for size in IconSize::ALL {
+                match backend.native_stock_icon(role, size) {
+                    Ok(icon) => {
+                        resolved += 1;
+                        assert_eq!(icon.source, IconSource::Native);
+                        assert_eq!((icon.width, icon.height), (size.pixels(), size.pixels()));
+                        assert!(
+                            icon.has_visible_pixels(),
+                            "{role:?}/{size:?} decoded to an empty raster"
+                        );
+                    }
+                    Err(GuiError::UnsupportedCapability(_)) => refused += 1,
+                    Err(other) => panic!("{role:?}/{size:?}: unexpected error {other:?}"),
+                }
+            }
+        }
+        eprintln!(
+            "B-581 GTK native tier: {resolved} resolved, {refused} typed refusals over {} role-size probes",
+            IconRole::ALL.len() * IconSize::ALL.len()
+        );
+    }
+
+    /// B-391: every tool button carries hover tracking (enter/leave) and a
+    /// button-3 context gesture, and the emitters queue the normalized events
+    /// the Win32 lane's hot-item/context bridges also produce.
+    #[test]
+    fn toolbar_tools_report_hover_and_context() {
+        use gtk::gio::prelude::ListModelExt;
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let items = vec![
+            ToolbarItem::tool(ToolId(1), "Run"),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Toggle").with_checkable()),
+        ];
+        let id = create_toolbar(&mut backend, 52, items, ToolbarOrientation::Horizontal);
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let children = toolbar_children(toolbar);
+        let buttons: Vec<&gtk::ToggleButton> = children
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .collect();
+        assert_eq!(buttons.len(), 2);
+        for button in &buttons {
+            let controllers = button.observe_controllers();
+            let mut has_motion = false;
+            let mut has_context = false;
+            for index in 0..controllers.n_items() {
+                let Some(object) = controllers.item(index) else {
+                    continue;
+                };
+                if object
+                    .downcast_ref::<gtk::EventControllerMotion>()
+                    .is_some()
+                {
+                    has_motion = true;
+                }
+                if let Some(click) = object.downcast_ref::<gtk::GestureClick>() {
+                    has_context |= click.button() == 3;
+                }
+            }
+            assert!(has_motion, "tool buttons track pointer enter/leave");
+            assert!(has_context, "tool buttons carry a right-click gesture");
+        }
+
+        emit_tool_hover(&backend.events, id, Some(ToolId(1)));
+        emit_tool_hover(&backend.events, id, None);
+        emit_tool_context(&backend.events, id, ToolId(2));
+        let queue: Vec<UiEvent> = backend.events.borrow().iter().cloned().collect();
+        assert!(matches!(
+            queue.get(queue.len() - 3),
+            Some(UiEvent::ToolHovered { tool_id, .. }) if tool_id.is_some_and(|tool| tool.0 == 1)
+        ));
+        assert!(matches!(
+            queue.get(queue.len() - 2),
+            Some(UiEvent::ToolHovered { tool_id: None, .. })
+        ));
+        assert!(matches!(
+            queue.last(),
+            Some(UiEvent::ToolContext { tool_id, .. }) if tool_id.0 == 2
+        ));
+    }
+
+    /// B-435: rebuilds keep the orientation, vertical switching restyles the
+    /// strip in place, and other kinds still report the typed error.
+    #[test]
+    fn toolbar_items_rebuild_and_orientation_switch() {
+        let mut backend = backend();
+        let id = create_toolbar(
+            &mut backend,
+            52,
+            vec![ToolbarItem::tool(ToolId(1), "One")],
+            ToolbarOrientation::Horizontal,
+        );
+        backend
+            .set_toolbar_items(
+                id,
+                &[
+                    ToolbarItem::tool(ToolId(2), "Two"),
+                    ToolbarItem::separator(),
+                ],
+            )
+            .unwrap();
+        backend
+            .set_toolbar_orientation(id, ToolbarOrientation::Vertical)
+            .unwrap();
+
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(toolbar.root.orientation(), gtk::Orientation::Vertical);
+        let children = toolbar_children(toolbar);
+        let labels: Vec<String> = children
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .map(|button| toolbar_button_label(button).unwrap_or_default())
+            .collect();
+        assert_eq!(labels, vec!["Two"]);
+        let separator = children[1]
+            .downcast_ref::<gtk::Separator>()
+            .expect("separator row");
+        assert_eq!(separator.orientation(), gtk::Orientation::Horizontal);
+
+        let label = create(&mut backend, 53, WidgetKind::Label, Some("x"));
+        assert!(matches!(
+            backend.set_toolbar_items(label, &[]),
+            Err(GuiError::UnsupportedWidget("set_toolbar_items"))
+        ));
+    }
+
+    #[test]
+    fn split_pane_direction_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 11, WidgetKind::SplitPane, None);
+        backend
+            .set_container_direction(id, ContainerDirection::Vertical)
+            .unwrap();
+        let NativeWidget::SplitPane(pane) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(pane.orientation(), gtk::Orientation::Vertical);
+    }
+
+    #[test]
+    fn split_position_maps_the_percentage_onto_the_extent() {
+        assert_eq!(split_position(30, 600), 180);
+        assert_eq!(split_position(0, 860), 0);
+        assert_eq!(split_position(100, 860), 860);
+        assert_eq!(split_position(50, 1), 0);
+        assert_eq!(split_position(100, 1_000_000), 1_000_000);
+    }
+
+    /// B-546: `split_ratio` is the portable 0..=100 percentage. The GTK lane
+    /// used to apply it as a raw pixel offset, so an unset ratio opened the
+    /// divider at 50 px and collapsed the first pane; the ratio must land as
+    /// a share of the paned's real allocation instead.
+    #[test]
+    fn split_pane_ratio_lands_at_a_percentage_of_the_allocation() {
+        let mut backend = backend();
+        let window = create(&mut backend, 62, WidgetKind::Window, Some("Split"));
+        backend.set_size(window, 600, 320).unwrap();
+        let mut spec = WidgetSpec::new(WidgetId(63), WidgetKind::SplitPane);
+        spec.split_ratio = Some(30);
+        backend.create_widget(&spec).unwrap();
+        let split = spec.id;
+        let first = create(&mut backend, 64, WidgetKind::Label, Some("Left"));
+        let second = create(&mut backend, 65, WidgetKind::Label, Some("Right"));
+        backend.add_child(window, split).unwrap();
+        backend.add_child(split, first).unwrap();
+        backend.add_child(split, second).unwrap();
+        backend.show(window).unwrap();
+
+        assert!(
+            pump_until(&mut backend, |backend| {
+                matches!(
+                    backend.widgets.get(&split),
+                    Some(NativeWidget::SplitPane(paned))
+                        if paned.width() > 0
+                            && (paned.position() - split_position(30, paned.width())).abs() <= 2
+                )
+            }),
+            "the divider lands at 30% of the paned allocation"
+        );
+        let NativeWidget::SplitPane(paned) = backend.widgets.get(&split).unwrap() else {
+            panic!()
+        };
+        assert!(
+            paned.width() >= 300,
+            "the smoke window keeps its default width (got {})",
+            paned.width()
+        );
+        let expected = split_position(30, paned.width());
+        assert!(
+            (paned.position() - expected).abs() <= 2,
+            "the divider lands at 30% of {} px (expected {expected} px, got {} px)",
+            paned.width(),
+            paned.position()
+        );
+    }
+
+    #[test]
+    fn button_signal_emits_clicked() {
+        let mut backend = backend();
+        let id = create(&mut backend, 12, WidgetKind::Button, Some("Click"));
+        let NativeWidget::Button(button) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        button.emit_clicked();
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event, UiEvent::Clicked { widget_id } if *widget_id == id
+        )));
+    }
+
+    #[test]
+    fn checkbox_signal_emits_toggled() {
+        let mut backend = backend();
+        let id = create(&mut backend, 13, WidgetKind::Checkbox, Some("Check"));
+        let NativeWidget::Checkbox(check) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        check.set_active(true);
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event, UiEvent::Toggled { widget_id, checked } if *widget_id == id && *checked
+        )));
+    }
+
+    #[test]
+    fn text_input_signal_emits_text_changed() {
+        let mut backend = backend();
+        let id = create(&mut backend, 14, WidgetKind::TextInput, None);
+        let NativeWidget::TextInput(entry) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        entry.set_text("typed");
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event, UiEvent::TextChanged { widget_id, text } if *widget_id == id && text == "typed"
+        )));
+    }
+
+    #[test]
+    fn theme_application_installs_provider() {
+        let mut backend = backend();
+        backend.set_theme(&Theme::light()).unwrap();
+        assert!(backend.theme.is_some());
+        assert!(backend.theme_provider.is_some());
+    }
+
+    #[test]
+    fn invalid_setters_return_typed_errors() {
+        let mut backend = backend();
+        let id = create(&mut backend, 15, WidgetKind::Label, Some("Label"));
+        assert!(matches!(
+            backend.set_value(id, 1),
+            Err(GuiError::UnsupportedWidget("set_value"))
+        ));
+        assert!(matches!(
+            backend.set_checked(id, true),
+            Err(GuiError::UnsupportedWidget("set_checked"))
+        ));
+    }
+
+    /// B-469: the `AlertDialog` widget's click path opens the modern
+    /// `gtk::AlertDialog` toplevel (the GTK 4.10 replacement for the
+    /// deprecated `MessageDialog`).
+    #[test]
+    fn alert_dialog_click_opens_the_modern_dialog_window() {
+        let mut backend = backend();
+        let window = create(&mut backend, 16, WidgetKind::Window, Some("Alerts"));
+        let alert = create(
+            &mut backend,
+            17,
+            WidgetKind::AlertDialog,
+            Some("Something happened"),
+        );
+        backend.add_child(window, alert).unwrap();
+        backend.show(window).unwrap();
+
+        let main_window = backend
+            .widgets
+            .get(&window)
+            .expect("window exists")
+            .widget()
+            .clone();
+        let before = gtk::Window::list_toplevels().len();
+        backend.activate(alert).unwrap();
+        let opened = pump_until(&mut backend, |_| {
+            gtk::Window::list_toplevels().len() > before
+        });
+        assert!(opened, "the alert dialog window should open on click");
+
+        for toplevel in gtk::Window::list_toplevels() {
+            if toplevel != main_window {
+                if let Ok(dialog) = toplevel.downcast::<gtk::Window>() {
+                    dialog.close();
+                }
+            }
+        }
+    }
+
+    /// B-469/B-572: `ComboBox` is a `DropDown` over a `StringList` after the
+    /// GTK 4.10 migration. The bridge reports the selection changes the
+    /// backend did not write (`SelectionChanged` with the selected text and
+    /// index), while `set_selected_index` writes the widget silently - the
+    /// programmatic echo behind B-473's interval-combo noise is gone, in
+    /// line with the Mock/Win32 recorders.
+    #[test]
+    fn combo_box_selection_reports_through_drop_down() {
+        let mut backend = backend();
+        let combo = create(
+            &mut backend,
+            18,
+            WidgetKind::ComboBox,
+            Some("Alpha|Beta|Gamma"),
+        );
+
+        backend.set_selected_index(combo, 2).unwrap();
+        assert!(
+            events(&mut backend).is_empty(),
+            "set_selected_index must not echo SelectionChanged"
+        );
+        {
+            let NativeWidget::ComboBox(native) = backend.widgets.get(&combo).unwrap() else {
+                panic!()
+            };
+            assert_eq!(native.selected(), 2, "the programmatic write lands");
+        }
+
+        // The native path (a user pick) still reports.
+        {
+            let NativeWidget::ComboBox(native) = backend.widgets.get(&combo).unwrap() else {
+                panic!()
+            };
+            native.set_selected(1);
+        }
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event,
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(text),
+                index: Some(1),
+            } if *widget_id == combo && text == "Beta"
+        )));
+    }
+
+    /// B-572: the GTK lane's programmatic writes match the silent Mock/Win32
+    /// recorders - `set_selected_indices` (multi-selection lists),
+    /// `set_checked` (checkbox and radio, including the sibling a radio
+    /// switch deactivates) write native state without echoing
+    /// `MultiSelectionChanged`/`Toggled`. The native paths the bridges were
+    /// built for still report (`checkbox_signal_emits_toggled`, the combo
+    /// test above).
+    #[test]
+    fn programmatic_writes_stay_silent() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 70, WidgetKind::Window, None);
+        let list = create(&mut backend, 71, WidgetKind::DataList, None);
+        backend
+            .set_data_list_items(
+                list,
+                &["Alpha".to_owned(), "Beta".to_owned(), "Gamma".to_owned()],
+            )
+            .unwrap();
+
+        // Multi-selection: the mode switch plus the native selects stay
+        // silent (the B-545 gate covers the row events).
+        backend.set_selected_indices(list, &[0, 2]).unwrap();
+        assert!(
+            events(&mut backend).is_empty(),
+            "set_selected_indices must not echo MultiSelectionChanged"
+        );
+        {
+            let NativeWidget::DataList(native) = backend.widgets.get(&list).unwrap() else {
+                panic!()
+            };
+            assert_eq!(native.selection_mode(), gtk::SelectionMode::Multiple);
+            let selected: Vec<i32> = native
+                .selected_rows()
+                .iter()
+                .map(|row| row.index())
+                .collect();
+            assert_eq!(selected, vec![0, 2], "the programmatic write lands");
+        }
+
+        // Checkbox: the programmatic write is silent.
+        let check = create(&mut backend, 72, WidgetKind::Checkbox, Some("Check"));
+        backend.set_checked(check, true).unwrap();
+        assert!(
+            events(&mut backend).is_empty(),
+            "set_checked must not echo Toggled"
+        );
+        {
+            let NativeWidget::Checkbox(native) = backend.widgets.get(&check).unwrap() else {
+                panic!()
+            };
+            assert!(native.is_active(), "the programmatic write lands");
+        }
+
+        // Radio pair: switching the group's checked member deactivates the
+        // sibling as part of the same programmatic write - still silent.
+        let first = create(&mut backend, 73, WidgetKind::RadioButton, Some("First"));
+        let second = create(&mut backend, 74, WidgetKind::RadioButton, Some("Second"));
+        backend.add_child(window, first).unwrap();
+        backend.add_child(window, second).unwrap();
+        backend.set_checked(first, true).unwrap();
+        assert!(
+            events(&mut backend).is_empty(),
+            "the radio switch must not echo Toggled"
+        );
+        backend.set_checked(second, true).unwrap();
+        assert!(
+            events(&mut backend).is_empty(),
+            "the deactivated sibling must not echo Toggled either"
+        );
+        {
+            let NativeWidget::RadioButton(native) = backend.widgets.get(&first).unwrap() else {
+                panic!()
+            };
+            assert!(!native.is_active(), "the sibling switch lands");
+        }
+    }
+
+    /// DX-006b: the container gap maps to the GTK box spacing and the padding
+    /// lands as a per-widget CSS rule on the same box; `SplitPane` keeps its
+    /// ratio semantics and refuses both.
+    #[test]
+    fn container_gap_and_padding_reach_the_gtk_box() {
+        let mut backend = backend();
+        let container = create(&mut backend, 60, WidgetKind::Container, None);
+
+        backend.set_container_gap(container, 12).unwrap();
+        {
+            let NativeWidget::Container(native) = backend.widgets.get(&container).unwrap() else {
+                panic!()
+            };
+            assert_eq!(native.content.spacing(), 12);
+        }
+
+        backend.set_container_padding(container, 7).unwrap();
+        {
+            let NativeWidget::Container(native) = backend.widgets.get(&container).unwrap() else {
+                panic!()
+            };
+            assert!(
+                native.content.has_css_class("ngrs-pad-60"),
+                "the padding rule is attached to the container box"
+            );
+        }
+
+        let split = create(&mut backend, 61, WidgetKind::SplitPane, None);
+        assert!(matches!(
+            backend.set_container_gap(split, 4),
+            Err(GuiError::UnsupportedWidget("set_container_gap"))
+        ));
+        assert!(matches!(
+            backend.set_container_padding(split, 4),
+            Err(GuiError::UnsupportedWidget("set_container_padding"))
+        ));
+    }
+
+    /// B-469: `show_confirm_dialog` maps the modern `gtk::AlertDialog`'s
+    /// button responses back to `DialogResponse` — the Yes button is the
+    /// first one, so its response id (0) confirms.
+    #[test]
+    fn confirm_dialog_maps_alert_dialog_responses() {
+        fn collect_buttons(widget: &gtk::Widget, found: &mut Vec<gtk::Button>) {
+            if let Ok(button) = widget.clone().downcast::<gtk::Button>() {
+                found.push(button);
+            }
+            let mut child = widget.first_child();
+            while let Some(next) = child {
+                collect_buttons(&next, found);
+                child = next.next_sibling();
+            }
+        }
+
+        let mut backend = backend();
+        let window = create(&mut backend, 19, WidgetKind::Window, Some("Confirm"));
+        backend.show(window).unwrap();
+
+        let main_window = backend
+            .widgets
+            .get(&window)
+            .expect("window exists")
+            .widget()
+            .clone();
+        let before = gtk::Window::list_toplevels().len();
+        backend
+            .show_confirm_dialog(7, "Delete?", "This moves the file to the trash.")
+            .unwrap();
+        assert!(
+            pump_until(&mut backend, |_| {
+                gtk::Window::list_toplevels().len() > before
+            }),
+            "the confirm dialog should open"
+        );
+
+        let dialog = gtk::Window::list_toplevels()
+            .into_iter()
+            .find(|widget| widget != &main_window)
+            .expect("the confirm dialog is a toplevel");
+        let mut buttons = Vec::new();
+        collect_buttons(&dialog, &mut buttons);
+        let yes = buttons
+            .iter()
+            .find(|button| button.label().map(|label| label == "Yes").unwrap_or(false))
+            .expect("the confirm dialog offers a Yes button")
+            .clone();
+
+        yes.emit_clicked();
+        assert!(pumped_events(&mut backend).iter().any(|event| matches!(
+            event,
+            UiEvent::DialogResponse {
+                token: 7,
+                confirmed: true,
+            }
+        )));
+    }
+
+    /// B-504 regression: the attached menu bar must expose the submenus and
+    /// items added after `create_menu`. The bar used to be built from a
+    /// private empty model while `add_submenu` appended to the menu's own
+    /// `items`, so every GTK menu bar (`gui_paint`, `gui_notepad`,
+    /// `gui_file_manager`, `gui_menu_example`) rendered with no entries.
+    #[test]
+    fn menu_bar_model_carries_submenus_and_items_added_later() {
+        use gtk::gio::prelude::*;
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 70, WidgetKind::Window, Some("Menus"));
+        backend.show(window).unwrap();
+
+        let menu = MenuId(8);
+        let file = MenuId(9);
+        backend.create_menu(menu).unwrap();
+        backend
+            .add_submenu(menu, file, MenuItemId(80), "&File")
+            .unwrap();
+        backend
+            .create_menu_item(file, MenuItemId(81), "New", Some("Ctrl+N"))
+            .unwrap();
+        backend.attach_menu_to_window(window, menu).unwrap();
+
+        let NativeWidget::Window(native) = backend.widgets.get(&window).unwrap() else {
+            panic!()
+        };
+        let host = native
+            .child()
+            .and_then(|child| child.downcast::<gtk::Box>().ok())
+            .expect("the window hosts a multi-child box");
+        let menu_bar = host
+            .first_child()
+            .and_then(|child| child.downcast::<gtk::PopoverMenuBar>().ok())
+            .expect("the attached bar sits at the top of the window host");
+
+        // The bar reads the menu's live model: the File submenu added after
+        // `create_menu` is present, and it links the submenu model the item
+        // landed in.
+        let model = menu_bar.menu_model().expect("the bar keeps its model");
+        assert_eq!(model.n_items(), 1, "the bar model carries the File submenu");
+        let file_model = model
+            .item_link(0, gtk::gio::MENU_LINK_SUBMENU)
+            .expect("the File entry links its submenu model");
+        assert_eq!(
+            file_model.n_items(),
+            1,
+            "the File submenu carries the item added later"
+        );
+        let label = file_model
+            .item_attribute_value(0, gtk::gio::MENU_ATTRIBUTE_LABEL, None)
+            .and_then(|value| value.get::<String>())
+            .expect("the item keeps its label");
+        assert_eq!(label, "New");
+    }
+
+    /// MENU-002b (B-542): the dynamic-menu mapping updates the live
+    /// `gio::Menu` model in place - relabel keeps the position and the row's
+    /// action, insert lands at the requested index (past the end appends),
+    /// remove drops the row and its action, and `remove_submenu` detaches a
+    /// subtree (rows and actions) from its parent slot.
+    #[test]
+    fn dynamic_menu_items_update_the_gio_models() {
+        use gtk::gio::prelude::*;
+
+        let mut backend = backend();
+        let menu = MenuId(10);
+        backend.create_menu(menu).unwrap();
+        backend
+            .create_menu_item(menu, MenuItemId(90), "New", Some("Ctrl+N"))
+            .unwrap();
+        backend
+            .create_menu_item(menu, MenuItemId(91), "Open", None)
+            .unwrap();
+
+        let labels = |backend: &GtkBackend| -> Vec<String> {
+            let menu = backend.menus.get(&menu).expect("the menu exists");
+            (0..menu.items.n_items())
+                .map(|index| {
+                    menu.items
+                        .item_attribute_value(index, gtk::gio::MENU_ATTRIBUTE_LABEL, None)
+                        .and_then(|value| value.get::<String>())
+                        .expect("every row keeps its label")
+                })
+                .collect()
+        };
+        assert_eq!(labels(&backend), vec!["New".to_owned(), "Open".to_owned()]);
+
+        // Relabel in place: the slot and the row's action survive.
+        backend
+            .set_menu_item_text(MenuItemId(90), "New Document")
+            .unwrap();
+        assert_eq!(
+            labels(&backend),
+            vec!["New Document".to_owned(), "Open".to_owned()]
+        );
+        assert!(
+            backend.app.lookup_action("menu_10_90").is_some(),
+            "the relabel keeps the row's action"
+        );
+
+        // Insert in the middle; an index past the end appends.
+        backend
+            .insert_menu_item(menu, MenuItemId(92), 1, "Open Recent", None)
+            .unwrap();
+        assert_eq!(
+            labels(&backend),
+            vec![
+                "New Document".to_owned(),
+                "Open Recent".to_owned(),
+                "Open".to_owned()
+            ]
+        );
+        backend
+            .insert_menu_item(menu, MenuItemId(93), 99, "Quit", Some("Ctrl+Q"))
+            .unwrap();
+        assert_eq!(
+            labels(&backend).len(),
+            4,
+            "a stale index appends: {:?}",
+            labels(&backend)
+        );
+
+        // Remove drops the row and its action.
+        backend.remove_menu_item(MenuItemId(93)).unwrap();
+        assert_eq!(labels(&backend).len(), 3);
+        assert!(
+            backend.app.lookup_action("menu_10_93").is_none(),
+            "the removed row's action is gone"
+        );
+
+        // Unknown ids and menus are typed backend errors.
+        assert!(matches!(
+            backend.set_menu_item_text(MenuItemId(999), "x"),
+            Err(GuiError::Backend(_))
+        ));
+        assert!(matches!(
+            backend.remove_menu_item(MenuItemId(999)),
+            Err(GuiError::Backend(_))
+        ));
+        assert!(matches!(
+            backend.insert_menu_item(MenuId(999), MenuItemId(94), 0, "x", None),
+            Err(GuiError::Backend(_))
+        ));
+
+        // Submenu detach: the Recent subtree leaves the model and its
+        // actions leave the application; a second detach is refused.
+        let recent = MenuId(11);
+        backend
+            .add_submenu(menu, recent, MenuItemId(95), "Recent")
+            .unwrap();
+        backend
+            .create_menu_item(recent, MenuItemId(96), "a.txt", None)
+            .unwrap();
+        assert!(backend.app.lookup_action("menu_11_96").is_some());
+        backend.remove_submenu(recent).unwrap();
+        assert!(
+            !backend.menus.contains_key(&recent),
+            "the detached submenu leaves the menu map"
+        );
+        assert!(
+            backend.app.lookup_action("menu_11_96").is_none(),
+            "the subtree's actions are dropped with it"
+        );
+        assert_eq!(
+            labels(&backend).len(),
+            3,
+            "the parent returns to its own rows: {:?}",
+            labels(&backend)
+        );
+        assert!(matches!(
+            backend.remove_submenu(recent),
+            Err(GuiError::Backend(_))
+        ));
+        assert!(matches!(
+            backend.remove_submenu(menu),
+            Err(GuiError::Backend(_))
+        ));
+    }
+
+    /// X11/XTest entry points for the real-keyboard smoke below (B-497).
+    /// Declared inside the test module so the library keeps no link-time X11
+    /// dependency; the GTK CI cell installs `libxtst-dev` for this test.
+    mod xtest {
+        #![allow(non_camel_case_types, non_snake_case)]
+        use std::ffi::c_void;
+        use std::os::raw::{c_char, c_int, c_uchar, c_uint, c_ulong};
+
+        pub type Display = c_void;
+        pub type XWindow = c_ulong;
+
+        #[link(name = "X11")]
+        extern "C" {
+            pub fn XOpenDisplay(name: *const c_char) -> *mut Display;
+            pub fn XCloseDisplay(display: *mut Display) -> c_int;
+            pub fn XSetInputFocus(
+                display: *mut Display,
+                focus: XWindow,
+                revert_to: c_int,
+                time: c_ulong,
+            ) -> c_int;
+            pub fn XKeysymToKeycode(display: *mut Display, keysym: c_ulong) -> c_uchar;
+            pub fn XFlush(display: *mut Display) -> c_int;
+        }
+
+        #[link(name = "Xtst")]
+        extern "C" {
+            pub fn XTestFakeKeyEvent(
+                display: *mut Display,
+                keycode: c_uint,
+                is_press: c_int,
+                delay: c_ulong,
+            ) -> c_int;
+        }
+    }
+
+    /// Keysym of the left Control key (`keysymdef.h`). ASCII keysyms are the
+    /// character codes, so a stroke's key is just `ch as u64`.
+    const XK_CONTROL_L: u64 = 0xffe3;
+
+    /// The X11 window behind a mapped GTK window, or `None` when GDK runs on
+    /// another backend (Wayland has no XTest): the smoke skips there.
+    fn x11_window(window: &gtk::ApplicationWindow) -> Option<u64> {
+        let surface = window.surface()?;
+        let x11 = surface.downcast::<gdk4_x11::X11Surface>().ok()?;
+        Some(x11.xid())
+    }
+
+    /// Hands the X input focus to the window through XTest's sibling Xlib
+    /// call: a bare X server has no window manager to activate the window,
+    /// and GTK only moves the focus widget inside an active toplevel.
+    fn claim_x_focus(xwindow: u64) {
+        /// `RevertToParent`: focus reverts to the parent when the window
+        /// goes away.
+        const REVERT_TO_PARENT: i32 = 2;
+        /// `CurrentTime`.
+        const NOW: u64 = 0;
+
+        unsafe {
+            let display = xtest::XOpenDisplay(std::ptr::null());
+            if display.is_null() {
+                return;
+            }
+            xtest::XSetInputFocus(display, xwindow as xtest::XWindow, REVERT_TO_PARENT, NOW);
+            xtest::XFlush(display);
+            xtest::XCloseDisplay(display);
+        }
+    }
+
+    /// Sends one key stroke - the held `modifiers` plus `key` - to the X11
+    /// window through XTest, i.e. the same server path a physical keyboard
+    /// (and `xdotool key`) takes. The window claims the input focus first
+    /// because the test's own window is not active on a bare X server
+    /// (Xvfb runs no window manager) and because a sibling test process may
+    /// have taken it. Returns false when the X display cannot be opened.
+    fn inject_x_stroke(xwindow: u64, modifiers: &[u64], key: char) -> bool {
+        /// `RevertToParent`: focus reverts to the parent when the window
+        /// goes away.
+        const REVERT_TO_PARENT: i32 = 2;
+        /// `CurrentTime`.
+        const NOW: u64 = 0;
+
+        unsafe {
+            let display = xtest::XOpenDisplay(std::ptr::null());
+            if display.is_null() {
+                return false;
+            }
+            let keycode = |keysym: u64| xtest::XKeysymToKeycode(display, keysym) as u32;
+            xtest::XSetInputFocus(display, xwindow as xtest::XWindow, REVERT_TO_PARENT, NOW);
+            for modifier in modifiers {
+                xtest::XTestFakeKeyEvent(display, keycode(*modifier), 1, NOW);
+            }
+            let code = keycode(key as u64);
+            xtest::XTestFakeKeyEvent(display, code, 1, NOW);
+            xtest::XTestFakeKeyEvent(display, code, 0, NOW);
+            for modifier in modifiers.iter().rev() {
+                xtest::XTestFakeKeyEvent(display, keycode(*modifier), 0, NOW);
+            }
+            xtest::XFlush(display);
+            xtest::XCloseDisplay(display);
+        }
+        true
+    }
+
+    /// Injects one stroke and pumps the main context until `done` holds,
+    /// re-injecting up to three times: a sibling test process that presents
+    /// its own window can steal the X focus between the focus request and
+    /// the delivery, and each retry re-claims it. The events of the last
+    /// attempt are returned for the assertion messages.
+    fn pump_x_stroke(
+        backend: &mut GtkBackend,
+        xwindow: u64,
+        modifiers: &[u64],
+        key: char,
+        done: impl Fn(&[UiEvent]) -> bool,
+    ) -> Vec<UiEvent> {
+        let mut last = Vec::new();
+        for _ in 0..3 {
+            let mut seen = Vec::new();
+            if !inject_x_stroke(xwindow, modifiers, key) {
+                return seen;
+            }
+            for _ in 0..200 {
+                seen.extend(events(backend));
+                if done(&seen) {
+                    return seen;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            last = seen;
+        }
+        last
+    }
+
+    /// B-497/B-225 GTK runtime evidence: real X key events reach a mapped
+    /// window's focused text input and follow the CAP-002c ordering contract
+    /// (`KeyDown -> Char -> KeyUp`), while a stroke claimed by a menu
+    /// accelerator reports `MenuItemSelected` and no widget `KeyDown`/`Char`
+    /// and its `KeyUp` still arrives so apps can clear pressed-key state. The
+    /// Win32 lane asserts the same contract from synthetic messages; this
+    /// smoke drives the X server itself.
+    #[test]
+    fn real_x_keyboard_strokes_follow_ordering_and_accelerator_precedence() {
+        let mut backend = backend();
+        let window = create(&mut backend, 52, WidgetKind::Window, Some("Keys"));
+        let input = create(&mut backend, 53, WidgetKind::TextInput, None);
+        backend.add_child(window, input).unwrap();
+        backend.show(window).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| matches!(
+                backend.widgets.get(&window),
+                Some(NativeWidget::Window(window)) if window.is_mapped()
+            )),
+            "the window maps under X11"
+        );
+
+        let xwindow = match backend.widgets.get(&window) {
+            Some(NativeWidget::Window(native)) => x11_window(native),
+            _ => None,
+        };
+        let Some(xwindow) = xwindow else {
+            eprintln!("skipping: GDK is not running on X11, so XTest cannot inject keys");
+            return;
+        };
+
+        // The accelerator row: attaching the menu makes the window serve it
+        // like an application menu bar (the Win32 smoke's shape).
+        let menu = MenuId(7);
+        let item = MenuItemId(71);
+        backend.create_menu(menu).unwrap();
+        backend
+            .create_menu_item(menu, item, "Save", Some("Ctrl+S"))
+            .unwrap();
+
+        // The X input focus is what activates the toplevel (without a window
+        // manager nothing else would); GTK only moves the focus widget
+        // inside an active toplevel, so the test claims it before focusing.
+        claim_x_focus(xwindow);
+        assert!(
+            pump_until(&mut backend, |backend| matches!(
+                backend.widgets.get(&window),
+                Some(NativeWidget::Window(window)) if window.is_active()
+            )),
+            "the window becomes active under X11"
+        );
+
+        // `GtkEntry.grab_focus` forwards to the control's internal text
+        // widget, so the outer entry is never `is_focus` itself - the lane's
+        // own `FocusChanged` is the readiness signal (and the focus state
+        // the key controller gates on).
+        backend
+            .set_focus(input)
+            .expect("the text input takes focus");
+        let mut focus_events = Vec::new();
+        for _ in 0..200 {
+            focus_events.extend(events(&mut backend));
+            if focus_events.iter().any(|event| {
+                matches!(
+                    event,
+                    UiEvent::FocusChanged {
+                        widget_id,
+                        focused: true
+                    } if *widget_id == input
+                )
+            }) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(
+            focus_events.iter().any(|event| matches!(
+                event,
+                UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true
+                } if *widget_id == input
+            )),
+            "the focused text input reports FocusChanged: {focus_events:?}"
+        );
+        backend.attach_menu_to_window(window, menu).unwrap();
+        let _ = events(&mut backend);
+
+        // A plain letter: the ordering contract on real delivery.
+        let seen = pump_x_stroke(&mut backend, xwindow, &[], 'a', |events| {
+            events
+                .iter()
+                .any(|event| matches!(event, UiEvent::KeyUp { key, .. } if key.as_str() == "a"))
+        });
+        let down = seen.iter().position(|event| {
+            matches!(event, UiEvent::KeyDown { widget_id, key, .. }
+                if *widget_id == input && key.as_str() == "a")
+        });
+        let text = seen.iter().position(|event| {
+            matches!(event, UiEvent::Char { widget_id, text }
+                if *widget_id == input && text.as_str() == "a")
+        });
+        let up = seen.iter().position(|event| {
+            matches!(event, UiEvent::KeyUp { widget_id, key, .. }
+                if *widget_id == input && key.as_str() == "a")
+        });
+        assert!(
+            down.is_some(),
+            "the real key-down reaches the focused text input: {seen:?}"
+        );
+        assert!(text.is_some(), "the commit reports its Char: {seen:?}");
+        assert!(up.is_some(), "the release is reported: {seen:?}");
+        assert!(
+            down < text && text < up,
+            "KeyDown -> Char -> KeyUp: {seen:?}"
+        );
+
+        // Ctrl+S is a claimed stroke: the menu accelerator wins.
+        let seen = pump_x_stroke(&mut backend, xwindow, &[XK_CONTROL_L], 's', |events| {
+            events.iter().any(|event| {
+                matches!(event, UiEvent::MenuItemSelected { item_id, .. } if *item_id == item)
+            }) && events
+                .iter()
+                .any(|event| matches!(event, UiEvent::KeyUp { key, .. } if key.as_str() == "s"))
+        });
+        assert!(
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::MenuItemSelected { menu_id, item_id }
+                    if *menu_id == menu && *item_id == item
+            )),
+            "the claimed stroke activates the menu row: {seen:?}"
+        );
+        assert!(
+            !seen.iter().any(|event| matches!(
+                event,
+                UiEvent::KeyDown { widget_id, key, .. }
+                    if *widget_id == input && key.as_str() == "s"
+            )),
+            "a claimed stroke produces no widget KeyDown: {seen:?}"
+        );
+        assert!(
+            !seen.iter().any(|event| matches!(
+                event,
+                UiEvent::Char { widget_id, .. } if *widget_id == input
+            )),
+            "a claimed stroke produces no Char: {seen:?}"
+        );
+        assert!(
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::KeyUp { widget_id, key, .. }
+                    if *widget_id == input && key.as_str() == "s"
+            )),
+            "the claimed stroke still reports its KeyUp: {seen:?}"
+        );
+    }
+
+    /// PERF-005b (B-540): a canvas surface the X11/cairo raster pipeline
+    /// cannot take is refused with a typed error at both entry points, and a
+    /// refusal leaves the previously stored surface in place.
+    #[test]
+    fn oversized_canvas_surface_is_refused_with_a_typed_error() {
+        let mut backend = backend();
+        let canvas = create(&mut backend, 80, WidgetKind::Canvas, None);
+
+        // 32767 px is the largest edge cairo rasterizes (probed on the wave
+        // host); 32768 is the first refused one.
+        let limit = CanvasSurface::from_rgba(32_767, 1, vec![0u8; 32_767 * 4])
+            .expect("the shared model accepts the limit surface");
+        backend
+            .set_canvas_surface(canvas, &limit)
+            .expect("the largest rasterizable surface lands");
+
+        let oversized = CanvasSurface::from_rgba(32_768, 1, vec![0u8; 32_768 * 4])
+            .expect("the shared model has no raster limit of its own");
+        let err = backend
+            .set_canvas_surface(canvas, &oversized)
+            .expect_err("a surface above the raster limit is refused");
+        let GuiError::Backend(message) = err else {
+            panic!("expected a typed backend error, got {err:?}")
+        };
+        assert!(
+            message.contains("raster limit"),
+            "the message names the raster limit: {message}"
+        );
+        let stored = backend
+            .canvas_surfaces
+            .get(&canvas)
+            .expect("the canvas keeps its surface cell")
+            .borrow()
+            .clone();
+        assert_eq!(
+            stored.as_ref(),
+            Some(&limit),
+            "the refusal is transactional: the stored surface is unchanged"
+        );
+
+        // Creation refuses the same surface before building any state.
+        let mut spec = WidgetSpec::new(WidgetId(81), WidgetKind::Canvas);
+        spec.canvas_surface = Some(oversized);
+        let err = backend
+            .create_widget(&spec)
+            .expect_err("creation refuses the un-rasterizable surface");
+        assert!(matches!(err, GuiError::Backend(_)), "typed: {err:?}");
+        assert!(
+            !backend.widgets.contains_key(&WidgetId(81)),
+            "no widget was registered for the refused spec"
+        );
+    }
+
+    /// PERF-005b (B-540): a backend whose `GApplication` failed to register
+    /// (a colliding id) reports a typed error for window creation instead of
+    /// running the window outside the application; the registering backend
+    /// keeps creating windows.
+    #[test]
+    fn failed_app_registration_reports_a_typed_error() {
+        // GTK is process-global: when a parallel test already initialized it,
+        // `gtk::init` reports the main-context acquire race. The backend only
+        // needs GTK to be initialized at all, so the result is not asserted.
+        let _ = gtk::init();
+        let id = format!("com.native_gui_rs.tests.dupb{}", std::process::id());
+        let mut winner = GtkBackend::new(&id);
+        let mut loser = GtkBackend::new(&id);
+
+        winner
+            .create_widget(&WidgetSpec::new(WidgetId(1), WidgetKind::Window))
+            .expect("the first registration wins the bus name");
+
+        let err = loser
+            .create_widget(&WidgetSpec::new(WidgetId(2), WidgetKind::Window))
+            .expect_err("the losing registration cannot host windows");
+        let GuiError::Backend(message) = err else {
+            panic!("expected a typed backend error, got {err:?}")
+        };
+        assert!(
+            message.contains("registration"),
+            "the message names the registration failure: {message}"
+        );
+    }
+
+    /// WINWIDGET-012 (B-563): the columned `ListView` composes columns
+    /// inside the shipped `ListBox` row contract - one row per record (so
+    /// row indexes stay data-row indexes for selection, keyed applies, and
+    /// the scroll anchor), a header above the first row, one cell per
+    /// column, and a return to the single-label contract when the columns
+    /// are cleared. The splice path is covered too: a cells update reuses
+    /// the row widgets instead of rebuilding them.
+    #[test]
+    fn columned_list_view_composes_headers_and_cells() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let id = create(&mut backend, 50, WidgetKind::ListView, None);
+        backend
+            .set_list_columns(
+                id,
+                &[
+                    ColumnSpec::new("Name").with_width(120),
+                    ColumnSpec::new("Size"),
+                ],
+            )
+            .expect("install columns");
+        backend
+            .set_list_rows(
+                id,
+                &[
+                    vec!["alpha".to_owned(), "1 KB".to_owned()],
+                    vec!["beta".to_owned(), "2 KB".to_owned()],
+                    vec!["gamma".to_owned(), "3 KB".to_owned()],
+                ],
+            )
+            .expect("install rows");
+
+        let NativeWidget::ListView(list) = backend.widgets.get(&id).expect("the list") else {
+            panic!("the ListView keeps the composed ListBox contract");
+        };
+        let list = list.clone();
+
+        // One row per record: the header is not a row, so index math over
+        // the list still addresses the data. GTK keeps the header widget in
+        // the list's child list, so count real rows only.
+        let mut rows: Vec<gtk::ListBoxRow> = Vec::new();
+        let mut headers: Vec<Vec<String>> = Vec::new();
+        let mut child = list.first_child();
+        while let Some(candidate) = child {
+            if let Some(row) = candidate.downcast_ref::<gtk::ListBoxRow>() {
+                rows.push(row.clone());
+            } else {
+                headers.push(row_content_cells(&candidate));
+            }
+            child = candidate.next_sibling();
+        }
+        assert_eq!(rows.len(), 3, "one row per record");
+        assert_eq!(
+            headers,
+            vec![vec!["Name".to_owned(), "Size".to_owned()]],
+            "the header strip is attached in the list"
+        );
+        let mut rows: Vec<gtk::ListBoxRow> = Vec::new();
+        let mut child = list.first_child();
+        while let Some(candidate) = child {
+            if let Some(row) = candidate.downcast_ref::<gtk::ListBoxRow>() {
+                rows.push(row.clone());
+            }
+            child = candidate.next_sibling();
+        }
+
+        // The first row carries the column header strip; later rows do not.
+        let header = rows[0].header().expect("a header above the first row");
+        assert_eq!(row_content_cells(&header), vec!["Name", "Size"]);
+        assert!(rows[1].header().is_none(), "no header on the second row");
+
+        // Every row renders one label per column, in order.
+        assert_eq!(
+            row_contents(&list),
+            vec![
+                vec!["alpha".to_owned(), "1 KB".to_owned()],
+                vec!["beta".to_owned(), "2 KB".to_owned()],
+                vec!["gamma".to_owned(), "3 KB".to_owned()],
+            ]
+        );
+
+        // Splice: a cell update reuses the row widget (selection and the
+        // scroll metrics survive a data change).
+        let before = rows[1].clone();
+        backend
+            .set_list_rows(
+                id,
+                &[
+                    vec!["alpha".to_owned(), "1 KB".to_owned()],
+                    vec!["beta".to_owned(), "9 KB".to_owned()],
+                    vec!["gamma".to_owned(), "3 KB".to_owned()],
+                ],
+            )
+            .expect("update one cell");
+        let NativeWidget::ListView(list) = backend.widgets.get(&id).expect("the list") else {
+            panic!();
+        };
+        let reused = list.row_at_index(1).expect("row 1 survives the splice");
+        assert!(
+            reused == before,
+            "the splice reuses the row widget instead of rebuilding"
+        );
+        assert_eq!(
+            row_contents(list),
+            vec![
+                vec!["alpha".to_owned(), "1 KB".to_owned()],
+                vec!["beta".to_owned(), "9 KB".to_owned()],
+                vec!["gamma".to_owned(), "3 KB".to_owned()],
+            ]
+        );
+
+        // Clearing the columns returns the widget to the shipped label
+        // contract, and the plain population setter still applies.
+        backend.set_list_columns(id, &[]).expect("clear columns");
+        backend
+            .set_data_list_items(id, &["solo".to_owned()])
+            .expect("plain items over the cleared contract");
+        let NativeWidget::ListView(list) = backend.widgets.get(&id).expect("the list") else {
+            panic!();
+        };
+        let row = list.row_at_index(0).expect("the single row");
+        assert!(list.row_at_index(1).is_none(), "one row after the reset");
+        let content = row.child().expect("row content");
+        assert!(
+            content.downcast_ref::<gtk::Label>().is_some(),
+            "back to the shipped label contract"
+        );
+        assert_eq!(
+            content
+                .downcast_ref::<gtk::Label>()
+                .expect("label")
+                .text(),
+            "solo"
+        );
+        assert!(row.header().is_none(), "no header without columns");
+    }
+
+    /// GALLERY-005b (B-567): in a horizontal box a leaf keeps its natural
+    /// cross size. The `gui_widget_container_directions` tree attaches a
+    /// vertical and a horizontal group to a horizontal root: the groups fill
+    /// the root's height, and the horizontal group's leaf buttons must stay
+    /// compact instead of stretching into full-height ribbons (the Win32
+    /// `layout_plan` shape). Containers still fill, which the group height
+    /// itself proves - it is taller than its leaf buttons.
+    #[test]
+    fn horizontal_box_leaves_keep_their_natural_cross_size() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 60, WidgetKind::Window, Some("Directions"));
+        let root = create(&mut backend, 61, WidgetKind::Container, None);
+        backend
+            .set_container_direction(root, ContainerDirection::Horizontal)
+            .unwrap();
+        let vertical = create(&mut backend, 62, WidgetKind::Container, None);
+        backend
+            .set_container_direction(vertical, ContainerDirection::Vertical)
+            .unwrap();
+        let horizontal = create(&mut backend, 63, WidgetKind::Container, None);
+        backend
+            .set_container_direction(horizontal, ContainerDirection::Horizontal)
+            .unwrap();
+        // The vertical group carries the tall column, so the horizontal group
+        // fills its height - exactly the shape that rendered the ribbons.
+        let v_title = create(&mut backend, 64, WidgetKind::Label, Some("Vertical"));
+        let v_one = create(&mut backend, 65, WidgetKind::Button, Some("One"));
+        let v_two = create(&mut backend, 66, WidgetKind::Button, Some("Two"));
+        let h_title = create(&mut backend, 67, WidgetKind::Label, Some("Horizontal"));
+        let h_one = create(&mut backend, 68, WidgetKind::Button, Some("One"));
+        let h_two = create(&mut backend, 69, WidgetKind::Button, Some("Two"));
+
+        backend.add_child(window, root).unwrap();
+        backend.add_child(root, vertical).unwrap();
+        backend.add_child(root, horizontal).unwrap();
+        backend.add_child(vertical, v_title).unwrap();
+        backend.add_child(vertical, v_one).unwrap();
+        backend.add_child(vertical, v_two).unwrap();
+        backend.add_child(horizontal, h_title).unwrap();
+        backend.add_child(horizontal, h_one).unwrap();
+        backend.add_child(horizontal, h_two).unwrap();
+        backend.show(window).unwrap();
+
+        // The vertical group's leaves give the root its height: the
+        // horizontal group stretches to that height (containers fill), while
+        // the row's buttons must stay at their natural, compact height -
+        // the same height the vertical group's buttons render at. Waits for
+        // real allocations (a pre-layout placeholder reports near-zero
+        // heights for every widget and would satisfy a naive comparison).
+        assert!(
+            pump_until(&mut backend, |backend| {
+                let Some(group) = backend.widgets.get(&horizontal) else {
+                    return false;
+                };
+                let (Some(v_button), Some(h_button)) = (
+                    backend.widgets.get(&v_one),
+                    backend.widgets.get(&h_one),
+                ) else {
+                    return false;
+                };
+                let (v_height, h_height) =
+                    (v_button.widget().height(), h_button.widget().height());
+                v_height >= 20 && h_height >= 20 && group.widget().height() > v_height + 8
+            }),
+            "the layout never settled: group={:?} v_one={:?} h_one={:?}",
+            backend
+                .widgets
+                .get(&horizontal)
+                .map(|widget| widget.widget().height()),
+            backend
+                .widgets
+                .get(&v_one)
+                .map(|widget| widget.widget().height()),
+            backend
+                .widgets
+                .get(&h_one)
+                .map(|widget| widget.widget().height())
+        );
+
+        let group_height = backend
+            .widgets
+            .get(&horizontal)
+            .map(|widget| widget.widget().height())
+            .unwrap_or(0);
+        let v_height = backend
+            .widgets
+            .get(&v_one)
+            .map(|widget| widget.widget().height())
+            .unwrap_or(0);
+        let h_height = backend
+            .widgets
+            .get(&h_one)
+            .map(|widget| widget.widget().height())
+            .unwrap_or(0);
+        assert!(
+            group_height > h_height + 8,
+            "the group must be stretched by its taller sibling for this \
+             check: group {group_height}px vs button {h_height}px"
+        );
+        assert!(
+            (h_height - v_height).abs() <= 2,
+            "a nested horizontal group's leaf must keep its natural cross \
+             size (h_one {h_height}px vs the vertical group's {v_height}px, \
+             group {group_height}px)"
+        );
+
+        // A direction flip re-applies the rule: the flipped group keeps its
+        // children laid out under the new orientation.
+        backend
+            .set_container_direction(horizontal, ContainerDirection::Vertical)
+            .unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| {
+                let Some(button) = backend.widgets.get(&h_one) else {
+                    return false;
+                };
+                button.widget().height() > 0
+            }),
+            "the flipped group never settled"
+        );
+    }
+
+    /// BUG (B-623): buttons in vertical/standard containers keep natural cross
+    /// size (halign: Start) matching Win32 instead of stretching across the
+    /// full container/window width.
+    #[test]
+    fn vertical_box_buttons_keep_natural_cross_size() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 70, WidgetKind::Window, Some("Button Natural Size"));
+        let container = create(&mut backend, 71, WidgetKind::Container, None);
+        let button = create(&mut backend, 72, WidgetKind::Button, Some("Press"));
+
+        backend.add_child(window, container).unwrap();
+        backend.add_child(container, button).unwrap();
+        backend.show(window).unwrap();
+
+        assert_eq!(
+            backend.widgets.get(&button).unwrap().widget().halign(),
+            gtk::Align::Start,
+            "button in vertical container must have halign Start to avoid stretching horizontally"
+        );
+    }
+
+    /// GALLERY-027b (B-579): Unconstrained containers expand to absorb layout space
+    /// while explicitly sized containers remain rigid (hexpand/vexpand false, propagate false).
+    #[test]
+    fn container_sizing_rigid_panes_do_not_expand() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 80, WidgetKind::Window, Some("Panes"));
+        let flexible = create(&mut backend, 81, WidgetKind::Container, None);
+        let rigid = create(&mut backend, 82, WidgetKind::Container, None);
+
+        backend.set_size(rigid, 226, 620).unwrap();
+
+        let NativeWidget::Container(flex_c) = backend.widgets.get(&flexible).unwrap() else {
+            panic!("flexible container");
+        };
+        assert!(flex_c.scroller.hexpand(), "unconstrained container must hexpand");
+        assert!(flex_c.scroller.vexpand(), "unconstrained container must vexpand");
+        assert!(flex_c.scroller.propagate_natural_width(), "unconstrained container propagates width");
+        assert!(flex_c.scroller.propagate_natural_height(), "unconstrained container propagates height");
+
+        let NativeWidget::Container(rigid_c) = backend.widgets.get(&rigid).unwrap() else {
+            panic!("rigid container");
+        };
+        assert!(!rigid_c.scroller.hexpand(), "rigid container must not hexpand");
+        assert!(!rigid_c.scroller.vexpand(), "rigid container must not vexpand");
+        assert!(!rigid_c.scroller.propagate_natural_width(), "rigid container must not propagate width");
+        assert!(!rigid_c.scroller.propagate_natural_height(), "rigid container must not propagate height");
+    }
+
+    /// GALLERY-018 (B-584): Window content layer fixed container expands to fill the window
+    /// so positioned direct children layout cleanly across the window area.
+    #[test]
+    fn window_content_layer_fixed_expands_to_window() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 90, WidgetKind::Window, Some("Fixed Layer"));
+        let button = create(&mut backend, 91, WidgetKind::Button, Some("Direct"));
+
+        backend.add_child(window, button).unwrap();
+        backend.set_position(button, 20, 30).unwrap();
+
+        let fixed = backend.window_content_layers.get(&window).expect("fixed content layer");
+        assert!(fixed.hexpand(), "window fixed content layer must hexpand");
+        assert!(fixed.vexpand(), "window fixed content layer must vexpand");
+
+        let button_widget = backend.widgets.get(&button).unwrap().widget();
+        assert_eq!(button_widget.margin_start(), 0, "margin_start migrated to fixed coord");
+        assert_eq!(button_widget.margin_top(), 0, "margin_top migrated to fixed coord");
+    }
+}
+
+/// ADV-002b (B-359): typed default for the GTK lane.
+///
+/// The substrate spike proves the pattern in Mock and on Win32; GTK carries
+/// an honest capability default until its lane verifies real hosting, so a
+/// request against GTK never silently pretends to work. The arm uses no GTK
+/// APIs, so it compiles for the Linux CI lane from any host.
+#[cfg(feature = "property-grid")]
+impl crate::advanced::PropertyGridBackend for GtkBackend {
+    fn property_grid_capabilities(&self) -> crate::advanced::PropertyGridCapabilities {
+        crate::advanced::PropertyGridCapabilities {
+            supported: false,
+            portable: false,
+            engine: None,
+            native_editors: false,
+            virtualization: false,
+        }
+    }
+
+    fn bind_property_model(
+        &mut self,
+        host: crate::WidgetId,
+        _model: &crate::properties::PropertyModel,
+    ) -> crate::error::GuiResult<()> {
+        let _ = host;
+        Err(crate::error::GuiError::UnsupportedCapability(
+            "property_grid_gtk_pending".to_owned(),
+        ))
+    }
+
+    fn set_property_value(
+        &mut self,
+        host: crate::WidgetId,
+        _id: crate::properties::PropertyId,
+        _value: &crate::properties::PropertyValue,
+    ) -> crate::error::GuiResult<()> {
+        let _ = host;
+        Err(crate::error::GuiError::UnsupportedCapability(
+            "property_grid_gtk_pending".to_owned(),
+        ))
+    }
+
+    fn refresh_property_grid(&mut self, host: crate::WidgetId) -> crate::error::GuiResult<()> {
+        let _ = host;
+        Err(crate::error::GuiError::UnsupportedCapability(
+            "property_grid_gtk_pending".to_owned(),
+        ))
+    }
+}

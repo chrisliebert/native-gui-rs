@@ -1,0 +1,75 @@
+---
+name: book-update
+description: 'Maintain and extend "The Native Contract", the technical book in `book/` (plain Markdown, ~500-page first-edition target, mdBook-compatible). Use when a user-visible change lands (new widget, API/behavior change, capability status, example rework, roadmap shift), when asked to update/resync the book, when adding a chapter or appendix, or after any session that changed `src/`, `examples/`, or canonical `docs/`.'
+argument-hint: '[optional: chapter, capability, or changed file]'
+---
+
+# Update the Book
+
+Keeps `book/` (*The Native Contract*) in sync with the codebase, in the same session as
+the change that made it stale. The code is the source of truth; the book explains it.
+
+## When to run
+
+Run after **any user-visible change**:
+
+- a new `WidgetKind`, `Ui::set_*` accessor, `UiEvent`, or `Backend` capability;
+- a behavior change in a backend (Win32, GTK4, Cocoa, Mock) or in the shared model;
+- a capability status change (Mock-only → native, "in development" → GA, new
+  `GuiError::UnsupportedCapability` path);
+- an example pair added/reworked (`gui_*` + `mock_*`), a roadmap or PRD shift, or a
+  testing/screenshot/benchmark change;
+- a `README.md` positioning change that Chapter 1/2/35 restate.
+
+Skip it only for changes with no user-visible surface (internal refactors, CI
+plumbing, backlog bookkeeping).
+
+## Workflow
+
+1. **Identify affected chapters.** Map the changed files through
+   `book/meta/SOURCES.md`. The "High-traffic files" table there widens the fan-out
+   (`src/ui.rs` and `src/widgets.rs` touch most of Parts I–III).
+2. **Re-read `book/meta/STYLE.md`** before editing: voice, terminology, sample rules,
+   platform-note and honesty callouts, chapter skeleton.
+3. **Update the chapters.** For each affected chapter:
+   - fix prose, tables, and code samples against the current API (signatures, names,
+     feature gates — verify against `src/`, never guess);
+   - update capability status honestly (mirror `docs/quality/testing-matrix.md` and
+     `docs/backlog.md`); never claim parity the matrix does not show;
+     For backlog status, treat `docs/backlog.md` as active work and `docs/archive/backlog-archive.md` as completed history only; archived rows are not open or claimable.
+   - add or adjust **Platform note** / **Honesty** callouts where behavior differs;
+   - keep samples under ~40 lines and point long programs at the `examples/` file.
+4. **Refresh the ledger.** Update `Current pp` (1 page ≈ 300 words) and `Status` for
+   changed chapters in `book/meta/OUTLINE.md`. If a chapter was added/renamed/moved,
+   update `book/SUMMARY.md` and the chapter's row in `meta/SOURCES.md` in the same
+   edit.
+5. **Log the revision.** Append a newest-first entry to `book/meta/polish-log.md`
+   under "Maintenance updates": date (UTC), files touched, trigger (backlog ID or
+   source change), and verification done.
+6. **Verify.**
+   - `python scripts/check_book.py` must report 0 issues (`--pages` after length
+     changes; `--self-test` proves the checker itself);
+   - `cargo test` and `cargo check --examples` when the change is code-adjacent (the
+     book itself has no build step);
+   - re-run any command printed in the changed chapters if it is cheap;
+   - walk the changed chapters' relative links (GitHub + mdBook relative paths);
+   - confirm `SUMMARY.md` ↔ `OUTLINE.md` ↔ files on disk agree (chapter count, names).
+
+## Adding a chapter
+
+1. Create `book/<part>/ch-NN-slug.md` (or `appendices/ap-X-slug.md`) using the
+   chapter skeleton in `meta/STYLE.md`.
+2. Add the file to `book/SUMMARY.md` and to `meta/OUTLINE.md` (with target pages), and
+   add its source mapping to `meta/SOURCES.md`.
+3. Log the addition in `meta/polish-log.md`.
+
+## Rules
+
+- Never delete or renumber chapter headings without updating `SUMMARY.md`,
+  `OUTLINE.md`, and every cross-reference, in one edit.
+- Never invent API. If a sample cannot be verified against `src/`, rewrite it to the
+  verified fragment instead of guessing.
+- Keep the page overhang: the OUTLINE targets ≈ 500 pages total, so expansions and
+  retirements both have room.
+- The book is MIT-licensed documentation of an MIT-licensed project — keep attribution
+  and licensing statements intact.
