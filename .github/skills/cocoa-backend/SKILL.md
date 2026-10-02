@@ -113,7 +113,6 @@ B-463; live windows, events, and screenshots stay Mac-only).
 
 ## Next macOS session (prepared 2026-09-18)
 
-## Next macOS session
 
 Use [macos-dev](../macos-dev/SKILL.md) for the live task order. The B-xxx
 sequence in the 2026-09-18 runbook snapshot below is historical, not a current
