@@ -3958,7 +3958,7 @@ impl MacosBackend {
                     nextEventMatchingMask: u64::MAX,
                     untilDate: distant_past,
                     inMode: self.run_loop_mode,
-                    dequeue: false,
+                    dequeue: true,
                 ];
                 if event == nil {
                     break;
