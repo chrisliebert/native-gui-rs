@@ -1369,8 +1369,10 @@ fn test_wysiwyg_editor_left_column_layout() {
     let test_resolutions = [(960, 600), (1200, 800), (800, 520)];
 
     for (win_w, win_h) in test_resolutions {
-        let (left_w, center_w, right_w) = wysiwyg_layout::compute_split_dimensions(win_w, win_h);
-        let left_h = win_h - 48; // accounting for 48pt menu/status chrome
+        let (left_w, right_w, _split_y, split_h) = wysiwyg_layout::compute_split_dimensions(win_w, win_h);
+        let left_h = split_h;
+        let center_w = right_w / 2;
+        let right_col_w = right_w - center_w;
 
         ui.set_size(window, win_w, win_h).unwrap();
         ui.set_size(root, win_w, win_h).unwrap();
@@ -1382,7 +1384,7 @@ fn test_wysiwyg_editor_left_column_layout() {
         ui.set_size(center_canvas, center_w, left_h).unwrap();
         ui.set_position(center_canvas, left_w, 0).unwrap();
 
-        ui.set_size(right_col, right_w, left_h).unwrap();
+        ui.set_size(right_col, right_col_w, left_h).unwrap();
         ui.set_position(right_col, left_w + center_w, 0).unwrap();
 
         let col_layout = wysiwyg_layout::apply_left_col_layout(
