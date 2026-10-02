@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 
 use crate::access::AccessibilitySpec;
@@ -816,8 +816,8 @@ pub struct Ui<B: Backend> {
     theme: Theme,
     /// Per-widget theme overrides recorded by `set_theme_override`.
     theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
-    /// Window whose declarative layout is recomputed on resize events.
-    layout_root: Option<WidgetId>,
+    /// Windows whose declarative layout is recomputed on resize events (B-648).
+    layout_roots: HashSet<WidgetId>,
     pub taffy: taffy::TaffyTree,
     pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>,
     /// Lifecycle events produced by `drain_task_commands`; the event
@@ -853,7 +853,7 @@ impl<B: Backend> Ui<B> {
             next_dialog_token: 1,
             on_window_close: HashMap::new(),
             on_window_resize: HashMap::new(),
-            layout_root: None,
+            layout_roots: HashSet::new(),
             on_menu_item_selected: HashMap::new(),
             clipboard: None,
             focused: None,
@@ -2678,6 +2678,7 @@ impl<B: Backend> Ui<B> {
         self.layout_dirty.remove(&widget_id);
         self.keyed_rows.remove(&widget_id);
         self.keyed_selection.remove(&widget_id);
+        self.layout_roots.remove(&widget_id);
         if self.focused == Some(widget_id) {
             self.focused = None;
         }
@@ -3315,8 +3316,8 @@ impl<B: Backend> Ui<B> {
         handler(event);
     }
 
-    /// Work shared by every dispatch path: layout recompute for the layout
-    /// root, focus bookkeeping, and registered callbacks.
+    /// Work shared by every dispatch path: layout recompute for layout
+    /// roots, focus bookkeeping, and registered callbacks.
     fn pre_dispatch(&mut self, event: &UiEvent) {
         if let UiEvent::WindowResized {
             widget_id,
@@ -3324,7 +3325,7 @@ impl<B: Backend> Ui<B> {
             height,
         } = event
         {
-            if self.layout_root == Some(*widget_id) {
+            if self.layout_roots.contains(widget_id) {
                 let _ = self.compute_layout(*widget_id, *width as f32, *height as f32);
             }
         }
@@ -3424,10 +3425,37 @@ impl<B: Backend> Ui<B> {
     /// `window_id`, `compute_layout` runs with the new dimensions before
     /// user handlers. App code no longer needs manual resize plumbing to
     /// keep taffy-based layouts correct.
+    ///
+    /// Multiple windows can be registered simultaneously (B-648). Calling
+    /// `set_layout_root` adds `window_id` to the registered layout roots.
     pub fn set_layout_root(&mut self, window_id: WidgetId) -> GuiResult<()> {
+        self.add_layout_root(window_id)
+    }
+
+    /// Adds a window to the set of registered layout roots (B-648).
+    ///
+    /// Secondary windows and dialogs can be added so they also automatically
+    /// recompute layout on resize without clobbering other windows.
+    pub fn add_layout_root(&mut self, window_id: WidgetId) -> GuiResult<()> {
         self.ensure_window(window_id, WidgetProperty::LayoutRoot)?;
-        self.layout_root = Some(window_id);
+        self.layout_roots.insert(window_id);
         Ok(())
+    }
+
+    /// Removes a window from the set of registered layout roots (B-648).
+    /// Returns `true` if the window was registered.
+    pub fn remove_layout_root(&mut self, window_id: WidgetId) -> bool {
+        self.layout_roots.remove(&window_id)
+    }
+
+    /// Returns `true` if the given window is currently a registered layout root (B-648).
+    pub fn is_layout_root(&self, window_id: WidgetId) -> bool {
+        self.layout_roots.contains(&window_id)
+    }
+
+    /// Returns the set of currently registered layout roots (B-648).
+    pub fn layout_roots(&self) -> &HashSet<WidgetId> {
+        &self.layout_roots
     }
 
     /// Registers a callback triggered when a menu item is selected.
@@ -4052,6 +4080,104 @@ mod tests {
             .create(WidgetKind::Button, Some("b"))
             .expect("button created");
         let err = ui.set_layout_root(button).expect_err("non-window rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_layout_root"));
+    }
+
+    #[test]
+    fn multiple_layout_roots_recompute_layout_independently_on_window_resize() {
+        use taffy::style::{Dimension, Style};
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window1 = ui
+            .create(WidgetKind::Window, Some("w1"))
+            .expect("window1 created");
+        let btn1 = ui
+            .create(WidgetKind::Button, Some("b1"))
+            .expect("btn1 created");
+        ui.attach(window1, btn1).expect("attached");
+
+        let window2 = ui
+            .create(WidgetKind::Window, Some("w2"))
+            .expect("window2 created");
+        let btn2 = ui
+            .create(WidgetKind::Button, Some("b2"))
+            .expect("btn2 created");
+        ui.attach(window2, btn2).expect("attached");
+
+        if let Some(&node) = ui.taffy_nodes.get(&btn1) {
+            let style = Style {
+                size: taffy::geometry::Size {
+                    width: Dimension::length(50.0),
+                    height: Dimension::length(25.0),
+                },
+                ..Default::default()
+            };
+            let _ = ui.taffy.set_style(node, style);
+        }
+
+        if let Some(&node) = ui.taffy_nodes.get(&btn2) {
+            let style = Style {
+                size: taffy::geometry::Size {
+                    width: Dimension::length(70.0),
+                    height: Dimension::length(35.0),
+                },
+                ..Default::default()
+            };
+            let _ = ui.taffy.set_style(node, style);
+        }
+
+        ui.set_layout_root(window1).expect("window1 layout root set");
+        ui.add_layout_root(window2).expect("window2 layout root added");
+
+        assert!(ui.is_layout_root(window1));
+        assert!(ui.is_layout_root(window2));
+        assert_eq!(ui.layout_roots().len(), 2);
+
+        // Resize window1: only window1 layout is recomputed
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window1,
+            width: 800,
+            height: 600,
+        });
+        let count = ui.dispatch_events(|_| {}).expect("dispatch");
+        assert_eq!(count, 1);
+        assert_eq!(ui.widget(btn1).and_then(|spec| spec.size), Some((50, 25)));
+        assert_eq!(ui.widget(btn2).and_then(|spec| spec.size), None);
+
+        // Resize window2: window2 layout is recomputed
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window2,
+            width: 400,
+            height: 300,
+        });
+        let count = ui.dispatch_events(|_| {}).expect("dispatch");
+        assert_eq!(count, 1);
+        assert_eq!(ui.widget(btn2).and_then(|spec| spec.size), Some((70, 35)));
+
+        // Remove window2 as layout root
+        assert!(ui.remove_layout_root(window2));
+        assert!(!ui.is_layout_root(window2));
+        assert!(ui.is_layout_root(window1));
+        assert_eq!(ui.layout_roots().len(), 1);
+        assert!(!ui.remove_layout_root(window2));
+
+        // Removing the window widget cleans up layout_roots
+        ui.remove(window1).expect("removed");
+        assert!(!ui.is_layout_root(window1));
+        assert!(ui.layout_roots().is_empty());
+    }
+
+    #[test]
+    fn add_layout_root_rejects_non_window_widget() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui
+            .create(WidgetKind::Button, Some("b"))
+            .expect("button created");
+        let err = ui.add_layout_root(button).expect_err("non-window rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_layout_root"));
     }
 

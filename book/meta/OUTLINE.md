@@ -99,8 +99,9 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-10-02 after restoring Chapter 40's missing content, adding its
-Summary and source-map entries, and synchronizing chapter skeleton headings:
+Measured 2026-10-02 after restoring Chapter 40's missing content,
+synchronizing chapter skeleton headings, and reconciling M1/M14/M15 roadmap
+documentation currency (Pass 93, B-649):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
 103,117 words ≈ **343.7 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.

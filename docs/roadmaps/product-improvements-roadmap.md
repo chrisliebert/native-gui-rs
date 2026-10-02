@@ -16,7 +16,7 @@ The desktop roadmap provides the architectural foundation: M4 establishes the UI
 
 | ID | Theme | Scope | Priority | Effort | Status |
 |---|---|---|---|---|---|
-| M1 | macOS backend parity | Implement Backend trait coverage and parity tests | P0 | XL | In development |
+| M1 | macOS backend parity | Implement Backend trait coverage and parity tests | P0 | XL | Shipped |
 | M2 | Theming | Add Theme API, style tokens, and per-widget overrides | P1 | L | In progress |
 | M3 | System theme integration | Light/dark detection plus runtime updates | P1 | M | In progress |
 | M4 | Async bridge | Safe task scheduling and UI-thread message bridge | P1 | L | Shipped |
@@ -29,8 +29,8 @@ The desktop roadmap provides the architectural foundation: M4 establishes the UI
 | M11 | DPI and UX polish APIs | Scale factor, icons, tooltips | P2 | M | In progress |
 | M12 | Motion system | Basic transitions and animation timing callbacks | P3 | M | Planned |
 | M13 | Drag and drop | In-app and OS file drag/drop behavior | P3 | L | Shipped |
-| M14 | Window state persistence | Save and restore geometry/state | P3 | S | Planned |
-| M15 | Threading contract hardening | Explicit Send/Sync policy and docs | P3 | S | In progress |
+| M14 | Window state persistence | Save and restore geometry/state | P3 | S | Shipped |
+| M15 | Threading contract hardening | Explicit Send/Sync policy and docs | P3 | S | Shipped |
 | M16 | WYSIWYG visual designer | Local desktop editor with palette, drag-and-drop canvas, property inspector, and live preview | P2 | XL | Shipped (v1) |
 
 ### Status legend and evidence (reviewed 2026-10-02)
@@ -42,15 +42,16 @@ summarize both. **Shipped** means the milestone core landed and was verified;
 implementation row has started; **In development** marks the explicitly
 unfinished platform program.
 
-- **M1 — In development:** the AppKit base and widget coverage are implemented.
-  Cocoa still has screenshot coverage, a `gui_photo_gallery` footer defect, and
-  native runtime smoke work open (B-640, B-641, B-645).
+- **M1 — Shipped:** the AppKit Cocoa backend implementation in `src/backend/macos_cocoa.rs`
+  is complete with modern `objc2` (0.6.4), `objc2-foundation` (0.3.2), and
+  `objc2-app-kit` (0.3.2) (B-632). Parity across core widgets, collection
+  controls (`NSTableView`/`NSOutlineView` bridge), dialogs, and menus is
+  verified on live Apple Silicon hardware (B-645; 378 tests pass). All 56
+  supported examples have window-scoped Retina screenshot captures (B-630..B-641).
 - **M2 — In progress:** theme tokens, overrides, and native mappings are
-  implemented. Cocoa runtime verification remains part of the active native
-  smoke work (B-645).
+  implemented; live Cocoa runtime execution verified (B-645).
 - **M3 — In progress:** system-theme detection, capability reporting, and
-  `ThemeChanged` are implemented. Cocoa runtime verification remains part of the
-  active native smoke work (B-645).
+  `ThemeChanged` are implemented; live Cocoa runtime execution verified (B-645).
 - **M4 — Shipped:** bounded `UiProxy` command channel, wake hooks, and drain
   semantics (B-149).
 - **M5 — In progress:** observable `Signal` store plus one-way `Bindings`
@@ -73,9 +74,17 @@ unfinished platform program.
   B-163.
 - **M13 — Shipped:** in-app row drag/drop and OS file drops
   (B-047/B-153); extended MIME payloads and drag previews open (B-162).
-- **M14 — Planned:** window-state persistence tracked by B-269.
-- **M15 — In progress:** the bounded UI-thread command proxy and documented
-  Send/Sync rules shipped (B-149).
+- **M14 — Shipped:** window state and geometry persistence (`CAP-025`)
+  implemented in `src/window_state.rs` with `WindowState`, `RectGeometry`,
+  `WindowShowState`, multi-monitor display clamping, atomic JSON persistence,
+  and comprehensive unit/functional tests (B-269).
+- **M15 — Shipped:** threading contract hardening and concurrency model
+  are fully implemented and documented (`src/async_ui.rs`, `src/ui.rs`);
+  thread-bound `Ui` (`!Send`/`!Sync`), cloneable `Send + Sync` `UiProxy` command channel
+  with FIFO ordering, lossy vs. lossless backpressure (`UiProxy::send_lossless`,
+  `TaskClass::Lossless`), bounded queue with explicit error handling
+  (`TaskSendError::Full`/`Closed`), and cross-thread wake hooks across all
+  backends (B-149).
 - **M16 — Shipped (v1):** palette, retained canvas, inspector, preview,
   undo/redo, and versioned JSON (B-054-B-060); the five-year improvement
   program is B-292.
@@ -99,6 +108,8 @@ unfinished platform program.
 
 ### M1: macOS backend parity
 
+**Status: Shipped / verified (2026-10-02; B-632, B-645).**
+
 Deliverables:
 
 - Implement full Backend trait in src/backend/macos_cocoa.rs.
@@ -107,8 +118,8 @@ Deliverables:
 
 Acceptance criteria:
 
-- cargo test passes with macOS-specific test suite.
-- At least 10 representative examples run on macOS backend.
+- cargo test passes with macOS-specific test suite (378 tests pass).
+- At least 10 representative examples run on macOS backend (all 56 supported examples run natively).
 
 ### M2-M3: Theming and system theme
 
@@ -181,9 +192,9 @@ Acceptance criteria:
 
 Deliverables:
 
-- DPI scaling and tooltip/icon APIs.
-- Window state persistence helpers.
-- Explicit thread-safety docs and compile-time guarantees where possible.
+- DPI scaling and tooltip/icon APIs (M11: Shipped).
+- Window state persistence helpers (`CAP-025`, `src/window_state.rs`; M14: Shipped).
+- Explicit thread-safety docs, lossless `UiProxy` command channel, and compile-time guarantees (M15: Shipped).
 
 Acceptance criteria:
 
