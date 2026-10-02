@@ -182,7 +182,9 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::ToolDropdown { widget_id, .. }
         | UiEvent::ToolHovered { widget_id, .. }
         | UiEvent::ToolContext { widget_id, .. }
-        | UiEvent::FocusChanged { widget_id, .. } => Some(*widget_id),
+        | UiEvent::FocusChanged { widget_id, .. }
+        | UiEvent::CalendarDateSelected { widget_id, .. }
+        | UiEvent::CalendarMonthChanged { widget_id, .. } => Some(*widget_id),
         UiEvent::MenuItemSelected { .. }
         | UiEvent::DialogResponse { .. }
         | UiEvent::ThemeChanged { .. }
