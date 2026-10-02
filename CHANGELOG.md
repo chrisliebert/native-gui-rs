@@ -7,6 +7,14 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Cocoa automatic flow layout and widget fixes (`B-650`): `Container`/`GroupBox`
+  children are now stacked by the macOS backend (8 px default gap, gap/padding/direction
+  setters, cross-axis fill, reflow on window resize) instead of piling up at one origin.
+  Explicitly positioned children, including all `compute_layout` apps, are untouched.
+  `SpinBox` is a value field plus `NSStepper`. `TreeView` builds its rows from indented
+  text and starts expanded. `TextArea` honors `set_background_color`. Live AppKit frame
+  assertions were added in `tests/cocoa_contracts.rs`, and the macOS spin-box, tree-view,
+  and background-colors captures were retaken.
 - File Manager dialog layout (`B-646`): prompt, confirm, and message modes now
   wrap long/multiline text, keep OK and Cancel separately laid out, compute geometry
   before presentation, and reflow on secondary-window resize without changing

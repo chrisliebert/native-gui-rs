@@ -180,6 +180,14 @@ extern "C" {
     fn ivar_getOffset(ivar: *mut std::ffi::c_void) -> isize;
 }
 
+#[link(name = "AppKit", kind = "framework")]
+extern "C" {
+    static NSForegroundColorAttributeName: id;
+    static NSUnderlineStyleAttributeName: id;
+    static NSFontAttributeName: id;
+    static NSParagraphStyleAttributeName: id;
+}
+
 fn class_get(name: &str) -> Option<&'static AnyClass> {
     let c_name = std::ffi::CString::new(name).ok()?;
     AnyClass::get(&c_name)
@@ -2484,12 +2492,23 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
         let _: () = msg_send![item, setToolTip: tip];
         release_object(tip);
     }
+    let mut has_image = false;
     if tool.display != ToolDisplay::TextOnly {
         if let Some(role) = tool.icon {
             if let Some(image) = unsafe { cocoa_stock_image(role) } {
                 let _: () = msg_send![item, setImage: image];
+                has_image = true;
             }
         }
+    }
+    // Without an image a bordered item draws an empty bezel (B-651); give it
+    // a title instead, which AppKit renders as a text push button (10.15+).
+    let responds_title: bool = msg_send![item, respondsToSelector: sel!(setTitle:)];
+    if !has_image && responds_title {
+        let title = make_nsstring(&tool.label);
+        let _: () = msg_send![item, setTitle: title];
+        release_object(title);
+        let _: () = msg_send![item, setBordered: YES];
     }
     if tool.dropdown {
         let menu: id = msg_send![class!(NSMenu), new];
@@ -4230,6 +4249,43 @@ impl MacosBackend {
         }
     }
 
+    /// Whether a `LinkLabel`'s native title carries the link presentation
+    /// (system link color + underline). A verification hook for native
+    /// contract tests (B-651); `None` for other widgets.
+    #[doc(hidden)]
+    pub fn native_link_styled(&self, widget_id: WidgetId) -> Option<bool> {
+        let entry = self.widgets.get(&widget_id)?;
+        (entry.kind == WidgetKind::LinkLabel).then(|| unsafe { link_title_is_styled(entry.view) })
+    }
+
+    /// `(title, has_image)` for each native `NSToolbarItem` of a `Toolbar`
+    /// widget; a verification hook for native contract tests (B-651/B-655).
+    #[doc(hidden)]
+    pub fn native_toolbar_items(&self, widget_id: WidgetId) -> Option<Vec<(String, bool)>> {
+        let entry = self.widgets.get(&widget_id)?;
+        if entry.kind != WidgetKind::Toolbar || entry.toolbar == nil {
+            return None;
+        }
+        unsafe {
+            let items: id = msg_send![entry.toolbar, items];
+            let count: usize = if items == nil { 0 } else { msg_send![items, count] };
+            let mut out = Vec::with_capacity(count);
+            for index in 0..count {
+                let item: id = msg_send![items, objectAtIndex: index];
+                let has_title: bool = msg_send![item, respondsToSelector: sel!(title)];
+                let title = if has_title {
+                    let title: id = msg_send![item, title];
+                    if title == nil { String::new() } else { nsstring_to_string(title) }
+                } else {
+                    String::new()
+                };
+                let image: id = msg_send![item, image];
+                out.push((title, image != nil));
+            }
+            Some(out)
+        }
+    }
+
     /// Creates the backend and configures the shared `NSApplication`.
     ///
     /// Must be called on the main thread.
@@ -4988,6 +5044,58 @@ unsafe fn release_object(object: id) {
     let _: () = msg_send![object, release];
 }
 
+/// Gives a `LinkLabel` button its link presentation (B-651): the system link
+/// color, a single underline, the button's own font, and leading alignment,
+/// so it reads as a hyperlink rather than a plain borderless button title.
+unsafe fn apply_link_title(link: id, text: &str) {
+    let font: id = msg_send![link, font];
+    let color: id = msg_send![class!(NSColor), linkColor];
+    let underline: id = msg_send![class!(NSNumber), numberWithInteger: 1i64];
+    let paragraph: id = msg_send![class!(NSMutableParagraphStyle), new];
+    let _: () = msg_send![paragraph, setAlignment: 0i64]; // NSTextAlignmentLeft
+    let attributes: id = msg_send![class!(NSMutableDictionary), dictionary];
+    let _: () = msg_send![attributes, setObject: color, forKey: NSForegroundColorAttributeName];
+    let _: () = msg_send![attributes, setObject: underline, forKey: NSUnderlineStyleAttributeName];
+    let _: () = msg_send![attributes, setObject: paragraph, forKey: NSParagraphStyleAttributeName];
+    if font != nil {
+        let _: () = msg_send![attributes, setObject: font, forKey: NSFontAttributeName];
+    }
+    release_object(paragraph);
+    let string = make_nsstring(text);
+    let title: id = msg_send![class!(NSAttributedString), alloc];
+    let title: id = msg_send![title, initWithString: string, attributes: attributes];
+    release_object(string);
+    let _: () = msg_send![link, setAlignment: 0i64];
+    let _: () = msg_send![link, setAttributedTitle: title];
+    release_object(title);
+}
+
+/// Whether a `LinkLabel` button currently carries the B-651 link presentation
+/// (underline attribute plus the system link color).
+unsafe fn link_title_is_styled(link: id) -> bool {
+    let title: id = msg_send![link, attributedTitle];
+    let length: u64 = if title == nil { 0 } else { msg_send![title, length] };
+    if length == 0 {
+        return false;
+    }
+    let attributes: id = msg_send![title, attributesAtIndex: 0u64, effectiveRange: std::ptr::null_mut::<NSRange>()];
+    if attributes == nil {
+        return false;
+    }
+    let underline: id = msg_send![attributes, objectForKey: NSUnderlineStyleAttributeName];
+    let color: id = msg_send![attributes, objectForKey: NSForegroundColorAttributeName];
+    let link_color: id = msg_send![class!(NSColor), linkColor];
+    let underlined = underline != nil && {
+        let style: i64 = msg_send![underline, integerValue];
+        style != 0
+    };
+    let colored = color != nil && {
+        let same: BOOL = msg_send![color, isEqual: link_color];
+        same == YES
+    };
+    underlined && colored
+}
+
 /// SF Symbols names for the role set (macOS 11+, CAP-004d / B-581).
 ///
 /// SF Symbols cover every portable role, so the native tier is complete on
@@ -5389,11 +5497,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             let link: id = msg_send![class!(NSButton), alloc];
             let link: id = msg_send![link, initWithFrame: rect];
             let _: () = msg_send![link, setBordered: NO];
-            if let Some(text) = &spec.text {
-                let title = make_nsstring(text);
-                let _: () = msg_send![link, setTitle: title];
-                release_object(title);
-            }
+            apply_link_title(link, spec.text.as_deref().unwrap_or(""));
             link
         }
         WidgetKind::SplitPane => {
@@ -5758,10 +5862,10 @@ impl Backend for MacosBackend {
                     let _: () = msg_send![view, setTitle: title];
                     release_object(title);
                 }
+                WidgetKind::LinkLabel => apply_link_title(view, text),
                 WidgetKind::Button
                 | WidgetKind::Checkbox
                 | WidgetKind::RadioButton
-                | WidgetKind::LinkLabel
                 | WidgetKind::FileChooserDialog
                 | WidgetKind::AlertDialog => {
                     let label = make_nsstring(text);
