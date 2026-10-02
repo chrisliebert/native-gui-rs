@@ -642,18 +642,18 @@ impl Stroke {
     }
 }
 
-/// One undoable operation: the rectangle's pixels before and after.
-#[derive(Debug, Clone)]
-struct Patch {
-    x: u32,
-    y: u32,
-    width: u32,
-    height: u32,
-    before: Vec<u8>,
-    after: Vec<u8>,
+///// One undoable pixel region modification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PixelPatch {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+    pub before: Vec<u8>,
+    pub after: Vec<u8>,
 }
 
-impl Patch {
+impl PixelPatch {
     fn bytes(&self) -> usize {
         self.before.len() + self.after.len()
     }
@@ -668,11 +668,55 @@ impl Patch {
     }
 }
 
-/// Byte-capped undo/redo stack of pixel patches.
+/// One undoable canvas dimension and full-buffer change patch (e.g. crop or canvas resize).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DimensionPatch {
+    pub before_width: u32,
+    pub before_height: u32,
+    pub before_pixels: Vec<u8>,
+    pub after_width: u32,
+    pub after_height: u32,
+    pub after_pixels: Vec<u8>,
+}
+
+impl DimensionPatch {
+    fn bytes(&self) -> usize {
+        self.before_pixels.len() + self.after_pixels.len()
+    }
+
+    fn rect(&self) -> DirtyRect {
+        DirtyRect {
+            x: 0,
+            y: 0,
+            width: self.after_width.max(self.before_width),
+            height: self.after_height.max(self.before_height),
+        }
+    }
+}
+
+/// One undoable operation on document raster data.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HistoryPatch {
+    /// In-place pixel region modification.
+    Pixel(PixelPatch),
+    /// Dimension change with full buffer transition (e.g. crop).
+    Dimension(DimensionPatch),
+}
+
+impl HistoryPatch {
+    fn bytes(&self) -> usize {
+        match self {
+            HistoryPatch::Pixel(p) => p.bytes(),
+            HistoryPatch::Dimension(d) => d.bytes(),
+        }
+    }
+}
+
+/// Byte-capped undo/redo stack of pixel and dimension patches.
 #[derive(Debug)]
 struct History {
-    undo: Vec<Patch>,
-    redo: Vec<Patch>,
+    undo: Vec<HistoryPatch>,
+    redo: Vec<HistoryPatch>,
     bytes: usize,
     cap: usize,
 }
@@ -687,10 +731,17 @@ impl History {
         }
     }
 
-    fn push(&mut self, patch: Patch) {
+    fn push_pixel(&mut self, patch: PixelPatch) {
         self.bytes += patch.bytes();
         self.redo.clear();
-        self.undo.push(patch);
+        self.undo.push(HistoryPatch::Pixel(patch));
+        self.evict();
+    }
+
+    fn push_dimension(&mut self, patch: DimensionPatch) {
+        self.bytes += patch.bytes();
+        self.redo.clear();
+        self.undo.push(HistoryPatch::Dimension(patch));
         self.evict();
     }
 
@@ -703,32 +754,58 @@ impl History {
 
     fn undo(&mut self, image: &mut Rgba8Image) -> Option<DirtyRect> {
         let patch = self.undo.pop()?;
-        write_rect(
-            image,
-            patch.x,
-            patch.y,
-            patch.width,
-            patch.height,
-            &patch.before,
-        );
         self.bytes -= patch.bytes();
-        let rect = patch.rect();
+        let rect = match &patch {
+            HistoryPatch::Pixel(p) => {
+                write_rect(
+                    image,
+                    p.x,
+                    p.y,
+                    p.width,
+                    p.height,
+                    &p.before,
+                );
+                p.rect()
+            }
+            HistoryPatch::Dimension(d) => {
+                let _ = image.replace_with(d.before_width, d.before_height, d.before_pixels.clone());
+                DirtyRect {
+                    x: 0,
+                    y: 0,
+                    width: d.before_width,
+                    height: d.before_height,
+                }
+            }
+        };
         self.redo.push(patch);
         Some(rect)
     }
 
     fn redo(&mut self, image: &mut Rgba8Image) -> Option<DirtyRect> {
         let patch = self.redo.pop()?;
-        write_rect(
-            image,
-            patch.x,
-            patch.y,
-            patch.width,
-            patch.height,
-            &patch.after,
-        );
-        self.bytes += patch.bytes();
-        let rect = patch.rect();
+        self.bytes -= patch.bytes();
+        let rect = match &patch {
+            HistoryPatch::Pixel(p) => {
+                write_rect(
+                    image,
+                    p.x,
+                    p.y,
+                    p.width,
+                    p.height,
+                    &p.after,
+                );
+                p.rect()
+            }
+            HistoryPatch::Dimension(d) => {
+                let _ = image.replace_with(d.after_width, d.after_height, d.after_pixels.clone());
+                DirtyRect {
+                    x: 0,
+                    y: 0,
+                    width: d.after_width,
+                    height: d.after_height,
+                }
+            }
+        };
         self.undo.push(patch);
         Some(rect)
     }
@@ -746,6 +823,7 @@ pub struct PaintDocument {
     history: History,
     dirty: bool,
     path: Option<PathBuf>,
+    selection: SelectionState,
 }
 
 impl PaintDocument {
@@ -770,6 +848,7 @@ impl PaintDocument {
             history: History::new(history_bytes),
             dirty: false,
             path: None,
+            selection: SelectionState::None,
         })
     }
 
@@ -786,6 +865,7 @@ impl PaintDocument {
             history: History::new(DEFAULT_HISTORY_BYTES),
             dirty: false,
             path: Some(path.to_path_buf()),
+            selection: SelectionState::None,
         })
     }
 
