@@ -297,6 +297,19 @@ capture_window() {
 
 failures=0
 
+GALLERY_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/b243-samples"
+GALLERY_APPDATA_DIR="${ROOT_DIR}/target/capture-appdata"
+prepare_gallery_fixture() {
+  rm -rf "${GALLERY_FIXTURE_DIR}"
+  mkdir -p "${GALLERY_FIXTURE_DIR}" "${GALLERY_APPDATA_DIR}/data" "${GALLERY_APPDATA_DIR}/config"
+  local index=0 color
+  for color in "#c0392b" "#e67e22" "#f1c40f" "#2ecc71" "#1abc9c" "#3498db" "#9b59b6" "#34495e" "#e74c3c" "#16a085" "#8e44ad" "#d35400"; do
+    index=$((index + 1))
+    convert -size 320x220 "xc:${color}" -gravity center -pointsize 48 -fill white \
+      -annotate 0 "Sample ${index}" "${GALLERY_FIXTURE_DIR}/sample-$(printf '%02d' "${index}").png"
+  done
+}
+
 for example in "${examples[@]+"${examples[@]}"}"; do
   subfolder="widgets"
   if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery)$ ]]; then
@@ -304,6 +317,16 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   fi
   dest_file="${OUTPUT_DIR}/${subfolder}/${example}.png"
   log_file="${LOG_DIR}/${example}.log"
+
+  gallery_env=()
+  if [[ "${example}" == "gui_photo_gallery" ]]; then
+    prepare_gallery_fixture
+    gallery_env=(
+      "NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}"
+      "XDG_DATA_HOME=${GALLERY_APPDATA_DIR}/data"
+      "XDG_CONFIG_HOME=${GALLERY_APPDATA_DIR}/config"
+    )
+  fi
 
   echo "[build] cargo build --features ${FEATURE} --example ${example}"
   if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
@@ -325,7 +348,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   echo "[run] ${exe}"
   (
     cd "${ROOT_DIR}"
-    exec "${exe}"
+    exec env "${gallery_env[@]+"${gallery_env[@]}"}" "${exe}"
   ) >"${log_file}" 2>&1 &
   app_pid=$!
 
