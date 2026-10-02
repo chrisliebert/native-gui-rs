@@ -1989,6 +1989,10 @@ fn toolbar_delegate_class() -> &'static Class {
             sel!(toolbarAllowedItemIdentifiers:),
             handle_toolbar_allowed_identifiers as unsafe extern "C-unwind" fn(id, Sel, id) -> id,
         );
+        decl.add_method(
+            sel!(toolbarDefaultItemIdentifiers:),
+            handle_toolbar_allowed_identifiers as unsafe extern "C-unwind" fn(id, Sel, id) -> id,
+        );
     }
     decl.register()
 }
@@ -2633,6 +2637,8 @@ unsafe fn sync_columns(widget_id: WidgetId, table: id) {
             release_object(cell);
             if let Some(width) = widths.get(&col) {
                 let _: () = msg_send![column, setWidth: f64::from(*width)];
+            } else if count == 1 {
+                let _: () = msg_send![column, setWidth: 800.0f64];
             }
             let _: () = msg_send![table, addTableColumn: column];
             release_object(column);
@@ -3636,6 +3642,7 @@ impl MacosBackend {
                 ));
             }
             let _: bool = msg_send![app, setActivationPolicy: NSApplicationActivationPolicy::Regular];
+            let _: () = msg_send![app, finishLaunching];
             let run_loop_mode = make_nsstring("kCFRunLoopDefaultMode");
             // Observe the system appearance so `UiEvent::ThemeChanged` fires
             // when the user flips light/dark (CAP-004c).
@@ -3760,21 +3767,31 @@ impl MacosBackend {
             if kind == WidgetKind::Window {
                 let _: () = msg_send![view, setContentSize: size];
                 let _: () = msg_send![view, setFrameOrigin: NSPoint::new(frame.x as f64, frame.y as f64)];
-                return;
-            }
-
-            let _: () = msg_send![view, setFrameSize: size];
-            let origin = match parent {
-                Some(parent_id) => match self.parent_height(parent_id) {
-                    Some(parent_height) => NSPoint::new(
-                        frame.x as f64,
-                        parent_height - frame.y as f64 - frame.height as f64,
-                    ),
+            } else {
+                let _: () = msg_send![view, setFrameSize: size];
+                let origin = match parent {
+                    Some(parent_id) => match self.parent_height(parent_id) {
+                        Some(parent_height) => NSPoint::new(
+                            frame.x as f64,
+                            parent_height - frame.y as f64 - frame.height as f64,
+                        ),
+                        None => NSPoint::new(frame.x as f64, frame.y as f64),
+                    },
                     None => NSPoint::new(frame.x as f64, frame.y as f64),
-                },
-                None => NSPoint::new(frame.x as f64, frame.y as f64),
-            };
-            let _: () = msg_send![view, setFrameOrigin: origin];
+                };
+                let _: () = msg_send![view, setFrameOrigin: origin];
+                eprintln!("apply_frame: id={} kind={:?} parent={:?} parent_h={:?} frame={:?} -> origin={:?}", widget_id.0, kind, parent.map(|p| p.0), parent.and_then(|p| self.parent_height(p)), frame, origin);
+            }
+        }
+
+        let children: Vec<WidgetId> = self
+            .widgets
+            .iter()
+            .filter(|(_, w)| w.parent == Some(widget_id))
+            .map(|(id, _)| *id)
+            .collect();
+        for child_id in children {
+            self.apply_frame(child_id);
         }
     }
 
