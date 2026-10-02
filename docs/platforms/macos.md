@@ -147,6 +147,39 @@ generally feature-complete; unsupported capabilities remain explicit.
   and `--tests` cross-checks all run from Windows/Linux hosts; Criterion moved
   behind the optional `bench` feature, so example/test graphs no longer need a
   Darwin `cc`. Linking, AppKit runtime behavior, and screenshots still need a Mac.
+- **Layout, boundary, and toolbar fixes (B-650..B-656 DONE)**:
+  - **B-650 (Container flow, SpinBox, TreeView, TextArea)**: Implemented `plan_flow`
+    automatic container flow layout mirroring Win32 `layout_plan` (8px default gap,
+    padding/direction support, GroupBox title inset, cross-axis fill, lone-child grow,
+    reflow on mutation); wrapped `NSStepper` with an `NSTextField` in a composite
+    `NSView` for `SpinBox`; added `tree_items_from_text` parsing and post-datasource
+    `reloadData`/`expandItem` for `TreeView`; fixed `TextArea` background color
+    painting via `documentView`.
+  - **B-651 (Link affordances, toolbar text bezels, grid columns)**: Styled `LinkLabel`
+    with native blue underline (`NSColor linkColor`, single underline, leading alignment);
+    added bordered bezels to `NSToolbarItem` text buttons with `IconOnly` display mode
+    to eliminate duplicate captions and empty circles; verified all 5 `DataGrid` columns
+    render without clipping.
+  - **B-652 (Separator aspect, grid status stacking)**: Gave `Separator` positive natural
+    frame filling the cross axis as a 1 pt rule (`NSBoxSeparator` aspect orientation for
+    horizontal and vertical rules), resolving label overlap; positioned `DataGrid` status
+    label below table rows.
+  - **B-653 (Split-pane layout and non-anchor positioning)**: Set `NSSplitView` vertical
+    orientation by default (matching GTK Paned / Win32 Horizontal); implemented `split_ratios`
+    and `plan_split` respecting `dividerThickness`; treated `(0,0)` position as unanchored
+    (Win32 parity), resolving Ready/Redo text overlap in `gui_wysiwyg_editor`.
+  - **B-654 (Surface boundary bezels and canvas shadow)**: Added `NSBezelBorder` to
+    `NSScrollView` for `DataList`, `DataGrid`, `TreeView`, and `TextArea` to ensure clear
+    control boundaries against light/white macOS system backgrounds; added `NSShadow` drop
+    shadow to `Canvas`.
+  - **B-655 (Toolbar native SF Symbols)**: Mapped standard toolbar action roles (New, Open,
+    Save, Preferences, Delete) to native SF Symbols in `NSToolbarItem`, replacing empty circle artifacts.
+  - **B-656 (Spin control window capture)**: Targeted live 440x252 window during capture
+    window discovery instead of the 500x500 offscreen dummy system window, replacing the solid-black asset.
+  - **Native contracts suite (`tests/cocoa_contracts.rs`)**: Formalized live AppKit contract
+    tests covering `automatic_flow_layout` (B-650), `link_and_toolbar_affordances` (B-651, B-655),
+    `separator_and_grid_stacking` (B-652), `split_pane_side_by_side` (B-653), and
+    `empty_surfaces_keep_boundaries` (B-654).
 
 ## Test Plan
 
@@ -175,6 +208,7 @@ step (doctests included, B-463). It covers:
 
 ### 2. Functional Testing (Manual / Semi-Automated)
 - **App Launch:** Run `cargo run --example gui_multi_widget --features cocoa-backend` on a macOS machine and verify that all widgets render correctly.
+- **Native Contracts Suite:** Run `cargo test --test cocoa_contracts --features cocoa-backend` to verify AppKit frame geometry, automatic flow layout (B-650), link/toolbar affordances (B-651, B-655), separator/grid stacking (B-652), split view pane ratios (B-653), and surface boundary bezels/shadow (B-654).
 - **Event Dispatching:** Ensure that clicks, text inputs, and window resize events trigger the appropriate `UiEvent`s.
 - **Dialogs:** Trigger `FileChooserDialog` and `AlertDialog` and verify they present natively and return correct results.
 - **Clipboard:** Verify copy/paste interoperability between the native macOS clipboard and the application's data grids.
@@ -209,6 +243,7 @@ git status --short
 python3 scripts/check_backlog.py
 cargo build --features cocoa-backend --examples
 cargo test --features cocoa-backend
+cargo test --test cocoa_contracts --features cocoa-backend
 python3 scripts/update_screenshot_gallery.py --verify
 ```
 
