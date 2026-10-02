@@ -73,26 +73,103 @@
 //
 // All AppKit calls must run on the main thread.
 
-#![allow(deprecated)] // The `cocoa` crate marks its AppKit bindings deprecated in favour of `objc2-app-kit`; migrating is a separate decision.
-                      // Note: `objc` 0.2's `msg_send!` expansion also triggers the `unexpected_cfgs`
-                      // lint (it checks `cfg(feature = "cargo-clippy")`); the warning is attributed
-                      // to the macro definition, so it cannot be allowed from this module.
+// Modernized to objc2, objc2-foundation, and objc2-app-kit (B-630).
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::time::Duration;
 
-use cocoa::appkit::{
-    NSApp, NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSBezelStyle,
-    NSButton, NSControl, NSEventModifierFlags, NSMenu, NSMenuItem, NSPasteboard, NSTextField,
-    NSView, NSWindow, NSWindowStyleMask,
+use objc2::rc::Retained;
+use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
+use objc2::{class, msg_send, sel, ClassType, MainThreadMarker, MainThreadOnly};
+use objc2_foundation::{
+    NSInteger, NSUInteger, NSPoint, NSRange, NSRect, NSSize,
 };
-use cocoa::base::{id, nil, BOOL, NO, YES};
-use cocoa::foundation::{NSDate, NSPoint, NSRange, NSRect, NSSize, NSString};
-use objc::declare::ClassDecl;
-use objc::runtime::{Class, Object, Sel};
-use objc::{class, msg_send, sel, sel_impl, Encode, Encoding};
+use objc2_app_kit::{
+    NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSBezelStyle,
+    NSButtonType, NSEventModifierFlags, NSWindowStyleMask,
+};
+
+#[allow(non_camel_case_types)]
+type id = *mut AnyObject;
+const nil: id = core::ptr::null_mut();
+type BOOL = Bool;
+const YES: Bool = Bool::YES;
+const NO: Bool = Bool::NO;
+type Class = AnyClass;
+type Object = AnyObject;
+
+#[allow(non_snake_case)]
+unsafe fn NSApp() -> id {
+    msg_send![class!(NSApplication), sharedApplication]
+}
+
+struct ClassDecl {
+    builder: ClassBuilder,
+}
+
+impl ClassDecl {
+    fn new(name: &str, superclass: &'static AnyClass) -> Option<Self> {
+        let c_name = std::ffi::CString::new(name).ok()?;
+        let builder = ClassBuilder::new(&c_name, superclass)?;
+        Some(Self { builder })
+    }
+
+    fn add_ivar<T: objc2::encode::Encode>(&mut self, name: &str) {
+        let c_name = std::ffi::CString::new(name).expect("valid ivar name");
+        self.builder.add_ivar::<T>(&c_name);
+    }
+
+    unsafe fn add_method<T, F>(&mut self, sel: Sel, func: F)
+    where
+        T: objc2::Message + ?Sized,
+        F: objc2::runtime::MethodImplementation<Callee = T>,
+    {
+        self.builder.add_method(sel, func);
+    }
+
+    fn register(self) -> &'static AnyClass {
+        self.builder.register()
+    }
+}
+
+trait IvarExt {
+    unsafe fn get_ivar<T: Copy>(&self, name: &str) -> &T;
+    unsafe fn set_ivar<T: Copy>(&self, name: &str, value: T);
+}
+
+impl IvarExt for AnyObject {
+    unsafe fn get_ivar<T: Copy>(&self, name: &str) -> &T {
+        let c_name = std::ffi::CString::new(name).expect("valid ivar name");
+        let cls: *mut AnyClass = msg_send![self as *const _ as *mut _, class];
+        let ivar = class_getInstanceVariable(cls, c_name.as_ptr());
+        assert!(!ivar.is_null(), "ivar {} not found", name);
+        let offset = ivar_getOffset(ivar);
+        let ptr = (self as *const _ as *const u8).offset(offset) as *const T;
+        &*ptr
+    }
+
+    unsafe fn set_ivar<T: Copy>(&self, name: &str, value: T) {
+        let c_name = std::ffi::CString::new(name).expect("valid ivar name");
+        let cls: *mut AnyClass = msg_send![self as *const _ as *mut _, class];
+        let ivar = class_getInstanceVariable(cls, c_name.as_ptr());
+        assert!(!ivar.is_null(), "ivar {} not found", name);
+        let offset = ivar_getOffset(ivar);
+        let ptr = (self as *const _ as *mut u8).offset(offset) as *mut T;
+        *ptr = value;
+    }
+}
+
+extern "C" {
+    fn class_getInstanceVariable(cls: *mut AnyClass, name: *const std::os::raw::c_char) -> *mut std::ffi::c_void;
+    fn ivar_getOffset(ivar: *mut std::ffi::c_void) -> isize;
+}
+
+fn class_get(name: &str) -> Option<&'static AnyClass> {
+    let c_name = std::ffi::CString::new(name).ok()?;
+    Anyclass_get(&c_name)
+}
 
 use crate::access::AccessibleRole;
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
@@ -383,7 +460,7 @@ fn drain_bridged_events() -> Vec<UiEvent> {
 
 /// Action handler shared by button action targets and menu-item targets; the
 /// target object's ivars carry `(kind, first_id, second_id)`.
-extern "C" fn handle_action(this: &Object, _cmd: Sel, sender: id) {
+unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
     unsafe {
         let kind: u64 = *this.get_ivar("nrgKind");
         let first: u64 = *this.get_ivar("nrgFirstId");
@@ -439,7 +516,7 @@ extern "C" fn handle_action(this: &Object, _cmd: Sel, sender: id) {
 /// Double-click handler for clickable images (PG-101): `NSClickGestureRecognizer`
 /// instances wired to this selector report `Activated`, keeping the
 /// click-then-activate order the GTK lane produces.
-extern "C" fn handle_image_activated(this: &Object, _cmd: Sel, _sender: id) {
+unsafe extern "C-unwind" fn handle_image_activated(this: id, _cmd: Sel, _sender: id) {
     let first: u64 = unsafe { *this.get_ivar("nrgFirstId") };
     push_bridged_event(UiEvent::Activated {
         widget_id: WidgetId(first),
@@ -447,7 +524,7 @@ extern "C" fn handle_image_activated(this: &Object, _cmd: Sel, _sender: id) {
     });
 }
 
-extern "C" fn handle_window_will_close(this: &Object, _cmd: Sel, _notification: id) {
+unsafe extern "C-unwind" fn handle_window_will_close(this: id, _cmd: Sel, _notification: id) {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         push_bridged_event(UiEvent::WindowClosed {
@@ -456,7 +533,7 @@ extern "C" fn handle_window_will_close(this: &Object, _cmd: Sel, _notification: 
     }
 }
 
-extern "C" fn handle_window_did_resize(this: &Object, _cmd: Sel, notification: id) {
+unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notification: id) {
     unsafe {
         if notification == nil {
             return;
@@ -481,7 +558,7 @@ extern "C" fn handle_window_did_resize(this: &Object, _cmd: Sel, notification: i
 
 /// Returns the process-wide action target class, registering it on first use.
 fn action_target_class() -> &'static Class {
-    if let Some(class) = Class::get("NRGActionTarget") {
+    if let Some(class) = class_get("NRGActionTarget") {
         return class;
     }
     let mut decl = ClassDecl::new("NRGActionTarget", class!(NSObject))
@@ -492,23 +569,23 @@ fn action_target_class() -> &'static Class {
     unsafe {
         decl.add_method(
             sel!(nrgHandleAction:),
-            handle_action as extern "C" fn(&Object, Sel, id),
+            handle_action as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(ngrsHandleAction:),
-            handle_action as extern "C" fn(&Object, Sel, id),
+            handle_action as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(nrgHandleImageActivated:),
-            handle_image_activated as extern "C" fn(&Object, Sel, id),
+            handle_image_activated as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(ngrsHandleImageActivated:),
-            handle_image_activated as extern "C" fn(&Object, Sel, id),
+            handle_image_activated as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(validateToolbarItem:),
-            validate_toolbar_item as extern "C" fn(&Object, Sel, id) -> BOOL,
+            validate_toolbar_item as unsafe extern "C-unwind" fn(id, Sel, id) -> BOOL,
         );
     }
     decl.register()
@@ -516,7 +593,7 @@ fn action_target_class() -> &'static Class {
 
 /// Returns the process-wide window delegate class, registering it on first use.
 fn window_delegate_class() -> &'static Class {
-    if let Some(class) = Class::get("NRGWindowDelegate") {
+    if let Some(class) = class_get("NRGWindowDelegate") {
         return class;
     }
     let mut decl = ClassDecl::new("NRGWindowDelegate", class!(NSObject))
@@ -525,11 +602,11 @@ fn window_delegate_class() -> &'static Class {
     unsafe {
         decl.add_method(
             sel!(windowWillClose:),
-            handle_window_will_close as extern "C" fn(&Object, Sel, id),
+            handle_window_will_close as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(windowDidResize:),
-            handle_window_did_resize as extern "C" fn(&Object, Sel, id),
+            handle_window_did_resize as unsafe extern "C-unwind" fn(id, Sel, id),
         );
     }
     decl.register()
@@ -538,7 +615,7 @@ fn window_delegate_class() -> &'static Class {
 /// Returns the process-wide appearance observer class, registering it on
 /// first use (CAP-004c).
 fn appearance_observer_class() -> &'static Class {
-    if let Some(class) = Class::get("NRGAppearanceObserver") {
+    if let Some(class) = class_get("NRGAppearanceObserver") {
         return class;
     }
     let mut decl = ClassDecl::new("NRGAppearanceObserver", class!(NSObject))
@@ -546,7 +623,7 @@ fn appearance_observer_class() -> &'static Class {
     unsafe {
         decl.add_method(
             sel!(nrgAppearanceChanged:),
-            handle_appearance_change as extern "C" fn(&Object, Sel, id),
+            handle_appearance_change as unsafe extern "C-unwind" fn(id, Sel, id),
         );
     }
     decl.register()
@@ -555,7 +632,7 @@ fn appearance_observer_class() -> &'static Class {
 /// `AppleInterfaceThemeChangedNotification` handler: the notification carries
 /// no payload, so the current effective appearance is resolved and reported
 /// as [`UiEvent::ThemeChanged`].
-extern "C" fn handle_appearance_change(_this: &Object, _cmd: Sel, _notification: id) {
+unsafe extern "C-unwind" fn handle_appearance_change(_this: id, _cmd: Sel, _notification: id) {
     unsafe {
         if let Some(mode) = effective_theme_mode(NSApp()) {
             push_bridged_event(UiEvent::ThemeChanged { mode });
@@ -606,11 +683,8 @@ unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
 #[allow(dead_code)] // The dirty rect is provided by AppKit; its value is unused.
 struct CanvasDirtyRect(NSRect);
 
-unsafe impl Encode for CanvasDirtyRect {
-    fn encode() -> Encoding {
-        // NSRect is CGRect on 64-bit macOS: origin and size of doubles.
-        unsafe { Encoding::from_str("{CGRect={CGPoint=dd}{CGSize=dd}}") }
-    }
+unsafe impl objc2::encode::Encode for CanvasDirtyRect {
+    const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
 }
 
 /// Converts a shared-model canvas rectangle into an `NSRect`. The canvas view
@@ -929,7 +1003,7 @@ unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
 
 /// Draws the owning widget's scene; registered as `drawRect:` on
 /// `NRGCanvasView`.
-extern "C" fn draw_canvas_rect(this: &Object, _cmd: Sel, _dirty: CanvasDirtyRect) {
+unsafe extern "C-unwind" fn draw_canvas_rect(this: id, _cmd: Sel, _dirty: CanvasDirtyRect) {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let surface = CANVAS_SURFACES.with(|surfaces| surfaces.borrow().get(&widget_id).cloned());
@@ -950,7 +1024,7 @@ extern "C" fn draw_canvas_rect(this: &Object, _cmd: Sel, _dirty: CanvasDirtyRect
 
 /// Reports a top-left origin for the canvas view so scene coordinates apply
 /// directly.
-extern "C" fn canvas_is_flipped(_this: &Object, _cmd: Sel) -> BOOL {
+unsafe extern "C-unwind" fn canvas_is_flipped(_this: id, _cmd: Sel) -> BOOL {
     YES
 }
 
@@ -958,7 +1032,7 @@ extern "C" fn canvas_is_flipped(_this: &Object, _cmd: Sel) -> BOOL {
 /// (CAP-002c) need the view to be a valid first responder, and B-224's
 /// `Backend::set_focus` checks `acceptsFirstResponder` before
 /// `makeFirstResponder:`.
-extern "C" fn canvas_accepts_first_responder(_this: &Object, _cmd: Sel) -> BOOL {
+unsafe extern "C-unwind" fn canvas_accepts_first_responder(_this: id, _cmd: Sel) -> BOOL {
     YES
 }
 
@@ -1002,9 +1076,9 @@ fn text_selection_range(text: &str, start: usize, end: usize) -> NSRange {
 unsafe fn event_modifiers(event: id) -> (bool, bool, bool) {
     let flags: NSEventModifierFlags = msg_send![event, modifierFlags];
     (
-        flags.contains(NSEventModifierFlags::NSCommandKeyMask),
-        flags.contains(NSEventModifierFlags::NSShiftKeyMask),
-        flags.contains(NSEventModifierFlags::NSAlternateKeyMask),
+        flags.contains(NSEventModifierFlags::Command),
+        flags.contains(NSEventModifierFlags::Shift),
+        flags.contains(NSEventModifierFlags::Option),
     )
 }
 
@@ -1015,7 +1089,7 @@ unsafe fn event_modifiers(event: id) -> (bool, bool, bool) {
 /// reach this handler; IME composition on Cocoa lands with the
 /// `NSTextInputClient` bridge (B-155), so the canvas reports no
 /// `CompositionChanged` yet.
-extern "C" fn canvas_key_down(this: &Object, _cmd: Sel, event: id) {
+unsafe extern "C-unwind" fn canvas_key_down(this: id, _cmd: Sel, event: id) {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let characters: id = msg_send![event, characters];
@@ -1039,7 +1113,7 @@ extern "C" fn canvas_key_down(this: &Object, _cmd: Sel, event: id) {
 }
 
 /// Reports the release of a canvas stroke as `KeyUp` (B-225).
-extern "C" fn canvas_key_up(this: &Object, _cmd: Sel, event: id) {
+unsafe extern "C-unwind" fn canvas_key_up(this: id, _cmd: Sel, event: id) {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let key_name: id = msg_send![event, charactersIgnoringModifiers];
@@ -1062,16 +1136,13 @@ extern "C" fn canvas_key_up(this: &Object, _cmd: Sel, event: id) {
 #[allow(dead_code)] // The drag point is provided by AppKit; its value is unused.
 struct BridgePoint(NSPoint);
 
-unsafe impl Encode for BridgePoint {
-    fn encode() -> Encoding {
-        // NSPoint is CGPoint on 64-bit macOS: two doubles.
-        unsafe { Encoding::from_str("{CGPoint=dd}") }
-    }
+unsafe impl objc2::encode::Encode for BridgePoint {
+    const ENCODING: objc2::encode::Encoding = NSPoint::ENCODING;
 }
 
 /// Returns the process-wide canvas view class, registering it on first use.
 fn canvas_view_class() -> &'static Class {
-    if let Some(class) = Class::get("NRGCanvasView") {
+    if let Some(class) = class_get("NRGCanvasView") {
         return class;
     }
     let mut decl = ClassDecl::new("NRGCanvasView", class!(NSView))
@@ -1080,23 +1151,23 @@ fn canvas_view_class() -> &'static Class {
     unsafe {
         decl.add_method(
             sel!(drawRect:),
-            draw_canvas_rect as extern "C" fn(&Object, Sel, CanvasDirtyRect),
+            draw_canvas_rect as unsafe extern "C-unwind" fn(id, Sel, CanvasDirtyRect),
         );
         decl.add_method(
             sel!(isFlipped),
-            canvas_is_flipped as extern "C" fn(&Object, Sel) -> BOOL,
+            canvas_is_flipped as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
         );
         decl.add_method(
             sel!(acceptsFirstResponder),
-            canvas_accepts_first_responder as extern "C" fn(&Object, Sel) -> BOOL,
+            canvas_accepts_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
         );
         decl.add_method(
             sel!(keyDown:),
-            canvas_key_down as extern "C" fn(&Object, Sel, id),
+            canvas_key_down as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(keyUp:),
-            canvas_key_up as extern "C" fn(&Object, Sel, id),
+            canvas_key_up as unsafe extern "C-unwind" fn(id, Sel, id),
         );
     }
     decl.register()
@@ -1108,7 +1179,7 @@ fn canvas_view_class() -> &'static Class {
 /// pointer clicks arrive through `NSClickGestureRecognizer` targets wired in
 /// `wire_events`.
 fn image_view_class() -> &'static Class {
-    if let Some(class) = Class::get("NRGImageView") {
+    if let Some(class) = class_get("NRGImageView") {
         return class;
     }
     let mut decl = ClassDecl::new("NRGImageView", class!(NSImageView))
@@ -1117,11 +1188,11 @@ fn image_view_class() -> &'static Class {
     unsafe {
         decl.add_method(
             sel!(acceptsFirstResponder),
-            image_accepts_first_responder as extern "C" fn(&Object, Sel) -> BOOL,
+            image_accepts_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
         );
         decl.add_method(
             sel!(keyDown:),
-            image_key_down as extern "C" fn(&Object, Sel, id),
+            image_key_down as unsafe extern "C-unwind" fn(id, Sel, id),
         );
     }
     decl.register()
@@ -1129,7 +1200,7 @@ fn image_view_class() -> &'static Class {
 
 /// Accepts keyboard focus exactly when `Backend::set_focusable` cleared
 /// `NSControl.refusesFirstResponder`, so the CAP-002 opt-in stays honest.
-extern "C" fn image_accepts_first_responder(this: &Object, _cmd: Sel) -> BOOL {
+unsafe extern "C-unwind" fn image_accepts_first_responder(this: id, _cmd: Sel) -> BOOL {
     unsafe {
         let refuses: BOOL = msg_send![this, refusesFirstResponder];
         if refuses == NO {
@@ -1142,7 +1213,7 @@ extern "C" fn image_accepts_first_responder(this: &Object, _cmd: Sel) -> BOOL {
 
 /// Reports Return/Space on a focused image as `Activated` (PG-101); other
 /// strokes are ignored, matching the Win32/GTK first cut.
-extern "C" fn image_key_down(this: &Object, _cmd: Sel, event: id) {
+unsafe extern "C-unwind" fn image_key_down(this: id, _cmd: Sel, event: id) {
     unsafe {
         let characters: id = msg_send![event, characters];
         let text = nsstring_to_string(characters);
@@ -1361,7 +1432,7 @@ unsafe fn display_info_for_window(window: id) -> Option<crate::DisplayInfo> {
 /// `NSApplicationDidChangeScreenParametersNotification` per window; the ivar
 /// carries that window so the callback can re-report its display.
 fn display_observer_class() -> &'static Class {
-    if let Some(class) = Class::get("NGRSDisplayObserver") {
+    if let Some(class) = class_get("NGRSDisplayObserver") {
         return class;
     }
     let mut decl = ClassDecl::new("NGRSDisplayObserver", class!(NSObject))
@@ -1370,7 +1441,7 @@ fn display_observer_class() -> &'static Class {
     unsafe {
         decl.add_method(
             sel!(ngrsScreenParametersChanged:),
-            handle_screen_parameters_changed as extern "C" fn(&Object, Sel, id),
+            handle_screen_parameters_changed as unsafe extern "C-unwind" fn(id, Sel, id),
         );
     }
     decl.register()
@@ -1380,7 +1451,7 @@ fn display_observer_class() -> &'static Class {
 /// the observed window's current display as [`UiEvent::DisplayChanged`], the
 /// AppKit analogue of the Win32 `WM_DPICHANGED` and the GTK
 /// `notify::scale-factor` bridges. Silent while the window has no screen.
-extern "C" fn handle_screen_parameters_changed(this: &Object, _cmd: Sel, _notification: id) {
+unsafe extern "C-unwind" fn handle_screen_parameters_changed(this: id, _cmd: Sel, _notification: id) {
     unsafe {
         let window_bits: u64 = *this.get_ivar("ngrsWindowId");
         let window = window_bits as usize as id;
@@ -1604,11 +1675,8 @@ mod text_completion {
 #[derive(Clone, Copy)]
 struct CompletionRange(NSRange);
 
-unsafe impl Encode for CompletionRange {
-    fn encode() -> Encoding {
-        // NSRange is `{_NSRange=QQ}` (two NSUInteger fields).
-        unsafe { Encoding::from_str("{_NSRange=QQ}") }
-    }
+unsafe impl objc2::encode::Encode for CompletionRange {
+    const ENCODING: objc2::encode::Encoding = NSRange::ENCODING;
 }
 
 /// `NSInteger *` as seen by the completion delegate method (the out-pointer
@@ -1618,18 +1686,15 @@ unsafe impl Encode for CompletionRange {
 #[derive(Clone, Copy)]
 struct SelectedItemOut(*mut i64);
 
-unsafe impl Encode for SelectedItemOut {
-    fn encode() -> Encoding {
-        // Pointer to NSInteger.
-        unsafe { Encoding::from_str("^q") }
-    }
+unsafe impl objc2::encode::Encode for SelectedItemOut {
+    const ENCODING: objc2::encode::Encoding = <*mut i64>::ENCODING;
 }
 
 /// Returns the process-wide completion delegate class (INPUT-001c),
 /// registering it on first use. One delegate instance per completion-enabled
 /// `TextInput`; the ivar carries its widget id.
 fn completion_delegate_class() -> &'static Class {
-    if let Some(class) = Class::get("NGRSCompletionDelegate") {
+    if let Some(class) = class_get("NGRSCompletionDelegate") {
         return class;
     }
     let mut decl = ClassDecl::new("NGRSCompletionDelegate", class!(NSObject))
@@ -1639,19 +1704,19 @@ fn completion_delegate_class() -> &'static Class {
         decl.add_method(
             sel!(control:textView:completions:forPartialWordRange:indexOfSelectedItem:),
             handle_completions
-                as extern "C" fn(&Object, Sel, id, id, id, CompletionRange, SelectedItemOut) -> id,
+                as unsafe extern "C-unwind" fn(id, Sel, id, id, id, CompletionRange, SelectedItemOut) -> id,
         );
         decl.add_method(
             sel!(controlTextDidChange:),
-            handle_completion_text_changed as extern "C" fn(&Object, Sel, id),
+            handle_completion_text_changed as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(controlTextDidEndEditing:),
-            handle_completion_editing_ended as extern "C" fn(&Object, Sel, id),
+            handle_completion_editing_ended as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(control:textView:doCommandBySelector:),
-            handle_completion_command as extern "C" fn(&Object, Sel, id, id, Sel) -> BOOL,
+            handle_completion_command as unsafe extern "C-unwind" fn(id, Sel, id, id, Sel) -> BOOL,
         );
     }
     decl.register()
@@ -1687,8 +1752,8 @@ fn push_completion_outcome(widget_id: u64, outcome: text_completion::SessionOutc
 /// row, matching the shared Up/Down/Enter contract. An empty array is
 /// returned when nothing can be offered - including while the B-225 IME
 /// guard is active (marked text means the composition owns the field).
-extern "C" fn handle_completions(
-    this: &Object,
+unsafe extern "C-unwind" fn handle_completions(
+    this: id,
     _cmd: Sel,
     _control: id,
     text_view: id,
@@ -1768,7 +1833,7 @@ extern "C" fn handle_completions(
 /// `controlTextDidChange:` (INPUT-001c): resolves an open session against the
 /// new text; while marked text is present the composition owns the field and
 /// a popup that was open is dismissed (B-225 guard).
-extern "C" fn handle_completion_text_changed(this: &Object, _cmd: Sel, notification: id) {
+unsafe extern "C-unwind" fn handle_completion_text_changed(this: id, _cmd: Sel, notification: id) {
     unsafe {
         let text_view: id = if notification == nil {
             nil
@@ -1806,7 +1871,7 @@ extern "C" fn handle_completion_text_changed(this: &Object, _cmd: Sel, notificat
 
 /// `controlTextDidEndEditing:` (INPUT-001c): a focus move ends the completion
 /// session without acceptance.
-extern "C" fn handle_completion_editing_ended(this: &Object, _cmd: Sel, _notification: id) {
+unsafe extern "C-unwind" fn handle_completion_editing_ended(this: id, _cmd: Sel, _notification: id) {
     let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
     let outcome = COMPLETIONS.with(|map| {
         map.borrow_mut()
@@ -1822,8 +1887,8 @@ extern "C" fn handle_completion_editing_ended(this: &Object, _cmd: Sel, _notific
 /// completion session (`cancelOperation:`), and the stroke stays unhandled
 /// (`NO`) so AppKit's own cancel behaviour is intact - the GTK lane's
 /// `Proceed` parity.
-extern "C" fn handle_completion_command(
-    this: &Object,
+unsafe extern "C-unwind" fn handle_completion_command(
+    this: id,
     _cmd: Sel,
     _control: id,
     _text_view: id,
@@ -1888,7 +1953,7 @@ fn parse_toolbar_tool_identifier(identifier: &str) -> Option<(WidgetId, ToolId)>
 /// on first use. One instance per `Toolbar` widget; the ivar carries its
 /// widget id.
 fn toolbar_delegate_class() -> &'static Class {
-    if let Some(class) = Class::get("NGRSToolbarDelegate") {
+    if let Some(class) = class_get("NGRSToolbarDelegate") {
         return class;
     }
     let mut decl = ClassDecl::new("NGRSToolbarDelegate", class!(NSObject))
@@ -1897,11 +1962,11 @@ fn toolbar_delegate_class() -> &'static Class {
     unsafe {
         decl.add_method(
             sel!(toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:),
-            handle_toolbar_item_for_identifier as extern "C" fn(&Object, Sel, id, id, BOOL) -> id,
+            handle_toolbar_item_for_identifier as unsafe extern "C-unwind" fn(id, Sel, id, id, BOOL) -> id,
         );
         decl.add_method(
             sel!(toolbarAllowedItemIdentifiers:),
-            handle_toolbar_allowed_identifiers as extern "C" fn(&Object, Sel, id) -> id,
+            handle_toolbar_allowed_identifiers as unsafe extern "C-unwind" fn(id, Sel, id) -> id,
         );
     }
     decl.register()
@@ -1918,8 +1983,8 @@ unsafe fn make_toolbar_delegate(widget_id: WidgetId) -> id {
 /// builds the AppKit item for one shared row. Standard identifiers (and any
 /// identifier this lane did not mint) answer `nil`, so AppKit supplies its
 /// own item - that is how separators stay native.
-extern "C" fn handle_toolbar_item_for_identifier(
-    _this: &Object,
+unsafe extern "C-unwind" fn handle_toolbar_item_for_identifier(
+    _this: id,
     _cmd: Sel,
     _toolbar: id,
     identifier: id,
@@ -1946,7 +2011,7 @@ extern "C" fn handle_toolbar_item_for_identifier(
 
 /// `toolbarAllowedItemIdentifiers:` (NPC-008c): exactly the identifiers the
 /// widget's current rows mint, so AppKit accepts them at insert time.
-extern "C" fn handle_toolbar_allowed_identifiers(this: &Object, _cmd: Sel, _toolbar: id) -> id {
+unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(this: id, _cmd: Sel, _toolbar: id) -> id {
     unsafe {
         let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
         let identifiers: Vec<String> = TOOLBARS.with(|map| {
@@ -1981,7 +2046,7 @@ extern "C" fn handle_toolbar_allowed_identifiers(this: &Object, _cmd: Sel, _tool
 /// `UiEvent::ToolDropdown`.
 unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
     let class: &Class = if tool.dropdown {
-        Class::get("NSMenuToolbarItem").unwrap_or_else(|| class!(NSToolbarItem))
+        class_get("NSMenuToolbarItem").unwrap_or_else(|| class!(NSToolbarItem))
     } else {
         class!(NSToolbarItem)
     };
@@ -2018,9 +2083,9 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
         }
     }
     if tool.dropdown {
-        let menu: id = NSMenu::new(nil);
+        let menu: id = msg_send![class!(NSMenu), new];
         if menu != nil {
-            NSMenu::setAutoenablesItems(menu, NO);
+            msg_send![menu, setAutoenablesItems: false];
             let _: () = msg_send![item, setMenu: menu];
             release_object(menu);
         }
@@ -2097,7 +2162,7 @@ fn handle_toolbar_tool_click(widget_id: WidgetId, tool_id: ToolId) {
 /// `validateToolbarItem:` (NPC-008c): answers the shared row's enabled state,
 /// so an explicitly disabled tool is not re-enabled by AppKit's automatic
 /// validation (the shared model decides; AppKit only renders).
-extern "C" fn validate_toolbar_item(_this: &Object, _cmd: Sel, item: id) -> BOOL {
+unsafe extern "C-unwind" fn validate_toolbar_item(_this: id, _cmd: Sel, item: id) -> BOOL {
     unsafe {
         if item == nil {
             return NO;
@@ -2709,7 +2774,7 @@ unsafe fn apply_flat_rows_update(table: id, update: FlatRowsUpdate) {
 }
 
 /// `NGRSTableBridge` data source: row count for the flat collection tables.
-extern "C" fn table_number_of_rows(this: &Object, _cmd: Sel, _table: id) -> i64 {
+unsafe extern "C-unwind" fn table_number_of_rows(this: id, _cmd: Sel, _table: id) -> i64 {
     let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
     COLLECTIONS
         .with(|collections| {
@@ -2722,7 +2787,7 @@ extern "C" fn table_number_of_rows(this: &Object, _cmd: Sel, _table: id) -> i64 
 }
 
 /// `NGRSTableBridge` data source: cell value for the flat collection tables.
-extern "C" fn table_object_value(this: &Object, _cmd: Sel, _table: id, column: id, row: i64) -> id {
+unsafe extern "C-unwind" fn table_object_value(this: id, _cmd: Sel, _table: id, column: id, row: i64) -> id {
     unsafe {
         let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
         let col = column_index(column);
@@ -2743,7 +2808,7 @@ extern "C" fn table_object_value(this: &Object, _cmd: Sel, _table: id, column: i
 /// `NGRSTableBridge` delegate: the selection changed on a table or outline.
 /// Reports text + index like the GTK lane and follows with
 /// `MultiSelectionChanged` while multiple selection is enabled.
-extern "C" fn table_selection_did_change(this: &Object, _cmd: Sel, notification: id) {
+unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, notification: id) {
     unsafe {
         let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
         let table: id = msg_send![notification, object];
@@ -2778,7 +2843,7 @@ extern "C" fn table_selection_did_change(this: &Object, _cmd: Sel, notification:
 
 /// `NGRSTableBridge` delegate: leading grid rows float, which is how the
 /// frozen rows of `set_data_grid_frozen_panes` stay visible while scrolling.
-extern "C" fn table_is_group_row(this: &Object, _cmd: Sel, _table: id, row: i64) -> BOOL {
+unsafe extern "C-unwind" fn table_is_group_row(this: id, _cmd: Sel, _table: id, row: i64) -> BOOL {
     let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
     let frozen = COLLECTIONS.with(|collections| {
         collections
@@ -2794,7 +2859,7 @@ extern "C" fn table_is_group_row(this: &Object, _cmd: Sel, _table: id, row: i64)
 }
 
 /// `NGRSTableBridge` delegate: per-row height override for a `DataGrid`.
-extern "C" fn table_height_of_row(this: &Object, _cmd: Sel, table: id, row: i64) -> f64 {
+unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, row: i64) -> f64 {
     unsafe {
         let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
         let height = COLLECTIONS.with(|collections| {
@@ -2816,7 +2881,7 @@ extern "C" fn table_height_of_row(this: &Object, _cmd: Sel, table: id, row: i64)
 /// `NGRSTableBridge` action: the table's `doubleAction` fired (row/line
 /// activation). AppKit provides no index argument, so the row is read back
 /// from the sender's `clickedRow`.
-extern "C" fn table_handle_activation(this: &Object, _cmd: Sel, sender: id) {
+unsafe extern "C-unwind" fn table_handle_activation(this: id, _cmd: Sel, sender: id) {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let row: i64 = msg_send![sender, clickedRow];
@@ -2852,7 +2917,7 @@ unsafe fn row_pasteboard_writer(widget_id: u64, row: i64) -> id {
 }
 
 /// `NRGTableBridge` data source: drag payload for a table row.
-extern "C" fn table_pasteboard_writer(this: &Object, _cmd: Sel, _table: id, row: i64) -> id {
+unsafe extern "C-unwind" fn table_pasteboard_writer(this: id, _cmd: Sel, _table: id, row: i64) -> id {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         row_pasteboard_writer(widget_id, row)
@@ -2861,7 +2926,7 @@ extern "C" fn table_pasteboard_writer(this: &Object, _cmd: Sel, _table: id, row:
 
 /// `NRGTableBridge` data source: drag payload for an outline node (the
 /// display row is what the shared event contract carries).
-extern "C" fn outline_pasteboard_writer(this: &Object, _cmd: Sel, outline: id, item: id) -> id {
+unsafe extern "C-unwind" fn outline_pasteboard_writer(this: id, _cmd: Sel, outline: id, item: id) -> id {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let row: i64 = msg_send![outline, rowForItem: item];
@@ -2870,8 +2935,8 @@ extern "C" fn outline_pasteboard_writer(this: &Object, _cmd: Sel, outline: id, i
 }
 
 /// `NRGTableBridge` delegate: a row drag began on a table.
-extern "C" fn table_drag_begin(
-    this: &Object,
+unsafe extern "C-unwind" fn table_drag_begin(
+    this: id,
     _cmd: Sel,
     _table: id,
     _session: id,
@@ -2891,8 +2956,8 @@ extern "C" fn table_drag_begin(
 }
 
 /// `NRGTableBridge` delegate: a row drag began on an outline view.
-extern "C" fn outline_drag_begin(
-    this: &Object,
+unsafe extern "C-unwind" fn outline_drag_begin(
+    this: id,
     _cmd: Sel,
     outline: id,
     _session: id,
@@ -2923,8 +2988,8 @@ extern "C" fn outline_drag_begin(
 
 /// `NRGTableBridge` data source: accept the row payload on drag-enabled
 /// tables.
-extern "C" fn table_validate_drop(
-    this: &Object,
+unsafe extern "C-unwind" fn table_validate_drop(
+    this: id,
     _cmd: Sel,
     _table: id,
     info: id,
@@ -2940,8 +3005,8 @@ extern "C" fn table_validate_drop(
 }
 
 /// `NRGTableBridge` data source: report the dropped rows.
-extern "C" fn table_accept_drop(
-    this: &Object,
+unsafe extern "C-unwind" fn table_accept_drop(
+    this: id,
     _cmd: Sel,
     _table: id,
     info: id,
@@ -2972,8 +3037,8 @@ extern "C" fn table_accept_drop(
 
 /// `NRGTableBridge` data source: accept the row payload on drag-enabled
 /// outline views.
-extern "C" fn outline_validate_drop(
-    this: &Object,
+unsafe extern "C-unwind" fn outline_validate_drop(
+    this: id,
     _cmd: Sel,
     _outline: id,
     info: id,
@@ -2990,8 +3055,8 @@ extern "C" fn outline_validate_drop(
 
 /// `NRGTableBridge` data source: report the dropped outline rows. The
 /// `(item, child_index)` target is mapped to a display-row insertion index.
-extern "C" fn outline_accept_drop(
-    this: &Object,
+unsafe extern "C-unwind" fn outline_accept_drop(
+    this: id,
     _cmd: Sel,
     outline: id,
     info: id,
@@ -3026,7 +3091,7 @@ extern "C" fn outline_accept_drop(
 
 /// `NRGTableBridge` data source: children of an outline node (the root is
 /// the `nil` item).
-extern "C" fn outline_number_of_children(this: &Object, _cmd: Sel, _outline: id, item: id) -> i64 {
+unsafe extern "C-unwind" fn outline_number_of_children(this: id, _cmd: Sel, _outline: id, item: id) -> i64 {
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     COLLECTIONS
         .with(|collections| {
@@ -3048,7 +3113,7 @@ extern "C" fn outline_number_of_children(this: &Object, _cmd: Sel, _outline: id,
 }
 
 /// `NRGTableBridge` data source: whether an outline node can be expanded.
-extern "C" fn outline_is_expandable(this: &Object, _cmd: Sel, _outline: id, item: id) -> BOOL {
+unsafe extern "C-unwind" fn outline_is_expandable(this: id, _cmd: Sel, _outline: id, item: id) -> BOOL {
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     let expandable = COLLECTIONS.with(|collections| {
         let collections = collections.borrow();
@@ -3072,7 +3137,7 @@ extern "C" fn outline_is_expandable(this: &Object, _cmd: Sel, _outline: id, item
 }
 
 /// `NRGTableBridge` data source: child node identity of an outline node.
-extern "C" fn outline_child(this: &Object, _cmd: Sel, _outline: id, index: i64, item: id) -> id {
+unsafe extern "C-unwind" fn outline_child(this: id, _cmd: Sel, _outline: id, index: i64, item: id) -> id {
     if index < 0 {
         return nil;
     }
@@ -3103,8 +3168,8 @@ extern "C" fn outline_child(this: &Object, _cmd: Sel, _outline: id, index: i64, 
 }
 
 /// `NRGTableBridge` data source: outline node label.
-extern "C" fn outline_object_value(
-    this: &Object,
+unsafe extern "C-unwind" fn outline_object_value(
+    this: id,
     _cmd: Sel,
     _outline: id,
     column: id,
@@ -3138,7 +3203,7 @@ extern "C" fn outline_object_value(
 /// protocol is selector-sensitive, and the live macOS smoke in
 /// `docs/backlog.md` B-200 is what confirms the runtime wiring.
 fn table_bridge_class() -> &'static Class {
-    if let Some(class) = Class::get("NRGTableBridge") {
+    if let Some(class) = class_get("NRGTableBridge") {
         return class;
     }
     let mut decl = ClassDecl::new("NRGTableBridge", class!(NSObject))
@@ -3147,75 +3212,75 @@ fn table_bridge_class() -> &'static Class {
     unsafe {
         decl.add_method(
             sel!(numberOfRowsInTableView:),
-            table_number_of_rows as extern "C" fn(&Object, Sel, id) -> i64,
+            table_number_of_rows as unsafe extern "C-unwind" fn(id, Sel, id) -> i64,
         );
         decl.add_method(
             sel!(tableView:objectValueForTableColumn:row:),
-            table_object_value as extern "C" fn(&Object, Sel, id, id, i64) -> id,
+            table_object_value as unsafe extern "C-unwind" fn(id, Sel, id, id, i64) -> id,
         );
         decl.add_method(
             sel!(tableViewSelectionDidChange:),
-            table_selection_did_change as extern "C" fn(&Object, Sel, id),
+            table_selection_did_change as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(tableView:isGroupRow:),
-            table_is_group_row as extern "C" fn(&Object, Sel, id, i64) -> BOOL,
+            table_is_group_row as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> BOOL,
         );
         decl.add_method(
             sel!(tableView:heightOfRow:),
-            table_height_of_row as extern "C" fn(&Object, Sel, id, i64) -> f64,
+            table_height_of_row as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> f64,
         );
         decl.add_method(
             sel!(nrgHandleActivation:),
-            table_handle_activation as extern "C" fn(&Object, Sel, id),
+            table_handle_activation as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(tableView:pasteboardWriterForRow:),
-            table_pasteboard_writer as extern "C" fn(&Object, Sel, id, i64) -> id,
+            table_pasteboard_writer as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> id,
         );
         decl.add_method(
             sel!(tableView:draggingSession:willBeginAtPoint:forRowIndexes:),
-            table_drag_begin as extern "C" fn(&Object, Sel, id, id, BridgePoint, id),
+            table_drag_begin as unsafe extern "C-unwind" fn(id, Sel, id, id, BridgePoint, id),
         );
         decl.add_method(
             sel!(tableView:validateDrop:proposedRow:proposedDropOperation:),
-            table_validate_drop as extern "C" fn(&Object, Sel, id, id, i64, u64) -> u64,
+            table_validate_drop as unsafe extern "C-unwind" fn(id, Sel, id, id, i64, u64) -> u64,
         );
         decl.add_method(
             sel!(tableView:acceptDrop:row:dropOperation:),
-            table_accept_drop as extern "C" fn(&Object, Sel, id, id, i64, u64) -> BOOL,
+            table_accept_drop as unsafe extern "C-unwind" fn(id, Sel, id, id, i64, u64) -> BOOL,
         );
         decl.add_method(
             sel!(outlineView:numberOfChildrenOfItem:),
-            outline_number_of_children as extern "C" fn(&Object, Sel, id, id) -> i64,
+            outline_number_of_children as unsafe extern "C-unwind" fn(id, Sel, id, id) -> i64,
         );
         decl.add_method(
             sel!(outlineView:isItemExpandable:),
-            outline_is_expandable as extern "C" fn(&Object, Sel, id, id) -> BOOL,
+            outline_is_expandable as unsafe extern "C-unwind" fn(id, Sel, id, id) -> BOOL,
         );
         decl.add_method(
             sel!(outlineView:child:ofItem:),
-            outline_child as extern "C" fn(&Object, Sel, id, i64, id) -> id,
+            outline_child as unsafe extern "C-unwind" fn(id, Sel, id, i64, id) -> id,
         );
         decl.add_method(
             sel!(outlineView:objectValueForTableColumn:byItem:),
-            outline_object_value as extern "C" fn(&Object, Sel, id, id, id) -> id,
+            outline_object_value as unsafe extern "C-unwind" fn(id, Sel, id, id, id) -> id,
         );
         decl.add_method(
             sel!(outlineView:pasteboardWriterForItem:),
-            outline_pasteboard_writer as extern "C" fn(&Object, Sel, id, id) -> id,
+            outline_pasteboard_writer as unsafe extern "C-unwind" fn(id, Sel, id, id) -> id,
         );
         decl.add_method(
             sel!(outlineView:draggingSession:willBeginAtPoint:forItems:),
-            outline_drag_begin as extern "C" fn(&Object, Sel, id, id, BridgePoint, id),
+            outline_drag_begin as unsafe extern "C-unwind" fn(id, Sel, id, id, BridgePoint, id),
         );
         decl.add_method(
             sel!(outlineView:validateDrop:proposedItem:proposedChildIndex:),
-            outline_validate_drop as extern "C" fn(&Object, Sel, id, id, id, i64) -> u64,
+            outline_validate_drop as unsafe extern "C-unwind" fn(id, Sel, id, id, id, i64) -> u64,
         );
         decl.add_method(
             sel!(outlineView:acceptDrop:item:childIndex:),
-            outline_accept_drop as extern "C" fn(&Object, Sel, id, id, id, i64) -> BOOL,
+            outline_accept_drop as unsafe extern "C-unwind" fn(id, Sel, id, id, id, i64) -> BOOL,
         );
     }
     decl.register()
@@ -3317,15 +3382,15 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
     match spec.kind {
         WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
             let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
-            NSButton::setTarget_(view, target);
-            NSButton::setAction_(view, sel!(nrgHandleAction:));
+            msg_send![view, setTarget: target];
+            msg_send![view, setAction: sel!(nrgHandleAction:)];
             Ok(Some(target))
         }
         WidgetKind::LinkLabel => {
             // The clicked URL is resolved from the link registry at click time.
             let target = make_action_target(ACTION_KIND_LINK, spec.id.0, 0);
-            NSButton::setTarget_(view, target);
-            NSButton::setAction_(view, sel!(nrgHandleAction:));
+            msg_send![view, setTarget: target];
+            msg_send![view, setAction: sel!(nrgHandleAction:)];
             Ok(Some(target))
         }
         WidgetKind::FileChooserDialog => {
@@ -3335,15 +3400,15 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 modes.borrow_mut().insert(spec.id.0, spec.file_chooser_mode);
             });
             let target = make_action_target(ACTION_KIND_FILE_CHOOSER, spec.id.0, 0);
-            NSButton::setTarget_(view, target);
-            NSButton::setAction_(view, sel!(nrgHandleAction:));
+            msg_send![view, setTarget: target];
+            msg_send![view, setAction: sel!(nrgHandleAction:)];
             Ok(Some(target))
         }
         WidgetKind::AlertDialog => {
             // The click shows the registered message as an `NSAlert`.
             let target = make_action_target(ACTION_KIND_ALERT, spec.id.0, 0);
-            NSButton::setTarget_(view, target);
-            NSButton::setAction_(view, sel!(nrgHandleAction:));
+            msg_send![view, setTarget: target];
+            msg_send![view, setAction: sel!(nrgHandleAction:)];
             Ok(Some(target))
         }
         WidgetKind::Image => {
@@ -3376,7 +3441,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
         }
         WidgetKind::Window => {
             let delegate = make_window_delegate(spec.id);
-            NSWindow::setDelegate_(view, delegate);
+            msg_send![view, setDelegate: delegate];
             Ok(Some(delegate))
         }
         WidgetKind::ListView
@@ -3471,10 +3536,10 @@ fn shortcut_parts(shortcut: &str) -> (String, NSEventModifierFlags) {
         match token.trim() {
             "" => {}
             "Ctrl" | "Cmd" | "Meta" | "Command" => {
-                modifiers |= NSEventModifierFlags::NSCommandKeyMask;
+                modifiers |= NSEventModifierFlags::Command;
             }
-            "Shift" => modifiers |= NSEventModifierFlags::NSShiftKeyMask,
-            "Alt" => modifiers |= NSEventModifierFlags::NSAlternateKeyMask,
+            "Shift" => modifiers |= NSEventModifierFlags::Shift,
+            "Alt" => modifiers |= NSEventModifierFlags::Option,
             other => key = other.to_ascii_lowercase(),
         }
     }
@@ -3550,7 +3615,7 @@ impl MacosBackend {
                 ));
             }
             let _: BOOL = app.setActivationPolicy_(
-                NSApplicationActivationPolicy::NSApplicationActivationPolicyRegular,
+                NSApplicationActivationPolicy::Regular,
             );
             let run_loop_mode = make_nsstring("kCFRunLoopDefaultMode");
             // Observe the system appearance so `UiEvent::ThemeChanged` fires
@@ -3651,7 +3716,7 @@ impl MacosBackend {
         let entry = self.widgets.get(&parent)?;
         unsafe {
             let target = if entry.kind == WidgetKind::Window {
-                NSWindow::contentView(entry.view)
+                msg_send![entry.view, contentView]
             } else {
                 entry.view
             };
@@ -3673,8 +3738,8 @@ impl MacosBackend {
 
         unsafe {
             if kind == WidgetKind::Window {
-                NSWindow::setContentSize_(view, size);
-                NSWindow::setFrameOrigin_(view, NSPoint::new(frame.x as f64, frame.y as f64));
+                msg_send![view, setContentSize: size];
+                msg_send![view, setFrameOrigin: NSPoint::new(frame.x as f64, frame.y as f64)];
                 return;
             }
 
@@ -3698,7 +3763,7 @@ impl MacosBackend {
             let entry = self.native(parent)?;
             let kind = entry.kind;
             let view = if kind == WidgetKind::Window {
-                unsafe { NSWindow::contentView(entry.view) }
+                unsafe { msg_send![entry.view, contentView] }
             } else {
                 entry.view
             };
@@ -3869,7 +3934,7 @@ impl MacosBackend {
             loop {
                 let event = self.app.nextEventMatchingMask_untilDate_inMode_dequeue_(
                     u64::MAX, // NSEventMaskAny
-                    NSDate::distantPast(nil),
+                    msg_send![class!(NSDate), distantPast],
                     self.run_loop_mode,
                     NO,
                 );
@@ -3939,7 +4004,8 @@ impl Drop for MacosBackend {
 
 /// Creates a `NSString` with a +1 retain count; callers release it.
 unsafe fn make_nsstring(value: &str) -> id {
-    NSString::alloc(nil).init_str(value)
+    let s = objc2_foundation::NSString::from_str(value);
+    Retained::into_raw(s) as id
 }
 
 /// Releases an Objective-C object owned by the backend.
@@ -4127,29 +4193,29 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
 
     let view = match spec.kind {
         WidgetKind::Window => {
-            let style = NSWindowStyleMask::NSTitledWindowMask
-                | NSWindowStyleMask::NSClosableWindowMask
-                | NSWindowStyleMask::NSMiniaturizableWindowMask
-                | NSWindowStyleMask::NSResizableWindowMask;
+            let style = NSWindowStyleMask::Titled
+                | NSWindowStyleMask::Closable
+                | NSWindowStyleMask::Miniaturizable
+                | NSWindowStyleMask::Resizable;
             let window = NSWindow::initWithContentRect_styleMask_backing_defer_(
-                NSWindow::alloc(nil),
+                msg_send![class!(NSWindow), alloc],
                 rect,
                 style,
-                NSBackingStoreType::NSBackingStoreBuffered,
+                NSBackingStoreType::Buffered,
                 NO,
             );
-            NSWindow::setReleasedWhenClosed_(window, NO);
+            msg_send![window, setReleasedWhenClosed: false];
             if let Some(text) = &spec.text {
                 let title = make_nsstring(text);
-                NSWindow::setTitle_(window, title);
+                msg_send![window, setTitle: title];
                 release_object(title);
             }
             window
         }
-        WidgetKind::Container => NSView::initWithFrame_(NSView::alloc(nil), rect),
+        WidgetKind::Container => NSView::initWithFrame_(msg_send![class!(NSView), alloc], rect),
         WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
-            let button = NSButton::initWithFrame_(NSButton::alloc(nil), rect);
-            NSButton::setBezelStyle_(button, NSBezelStyle::NSRoundedBezelStyle);
+            let button = NSButton::initWithFrame_(msg_send![class!(NSButton), alloc], rect);
+            msg_send![button, setBezelStyle: NSBezelStyle::Rounded];
             match spec.kind {
                 WidgetKind::Checkbox => {
                     let _: () = msg_send![button, setButtonType: NS_BUTTON_TYPE_SWITCH];
@@ -4161,7 +4227,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             }
             if let Some(text) = &spec.text {
                 let title = make_nsstring(text);
-                NSButton::setTitle_(button, title);
+                msg_send![button, setTitle: title];
                 release_object(title);
             }
             if let Some(checked) = spec.checked {
@@ -4175,7 +4241,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             button
         }
         WidgetKind::Label => {
-            let label = NSTextField::initWithFrame_(NSTextField::alloc(nil), rect);
+            let label = NSTextField::initWithFrame_(msg_send![class!(NSTextField), alloc], rect);
             NSTextField::setEditable_(label, NO);
             let _: () = msg_send![label, setDrawsBackground: NO];
             let _: () = msg_send![label, setBezeled: NO];
@@ -4188,7 +4254,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             label
         }
         WidgetKind::TextInput => {
-            let input = NSTextField::initWithFrame_(NSTextField::alloc(nil), rect);
+            let input = NSTextField::initWithFrame_(msg_send![class!(NSTextField), alloc], rect);
             if let Some(text) = &spec.text {
                 let value = make_nsstring(text);
                 NSTextField::setStringValue_(input, value);
@@ -4339,11 +4405,11 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             split
         }
         WidgetKind::FileChooserDialog | WidgetKind::AlertDialog => {
-            let button = NSButton::initWithFrame_(NSButton::alloc(nil), rect);
-            NSButton::setBezelStyle_(button, NSBezelStyle::NSRoundedBezelStyle);
+            let button = NSButton::initWithFrame_(msg_send![class!(NSButton), alloc], rect);
+            msg_send![button, setBezelStyle: NSBezelStyle::Rounded];
             if let Some(text) = &spec.text {
                 let title = make_nsstring(text);
-                NSButton::setTitle_(button, title);
+                msg_send![button, setTitle: title];
                 release_object(title);
             }
             if spec.kind == WidgetKind::AlertDialog {
@@ -4396,7 +4462,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             // layout record while the native toolbar lives in
             // `MacosBackend::toolbars` and attaches through the window
             // (NPC-008c).
-            NSView::initWithFrame_(NSView::alloc(nil), rect)
+            NSView::initWithFrame_(msg_send![class!(NSView), alloc], rect)
         }
         WidgetKind::ListView
         | WidgetKind::TreeView
@@ -4478,7 +4544,7 @@ impl Backend for MacosBackend {
 
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
         unsafe {
-            let menu: id = NSMenu::new(nil);
+            let menu: id = msg_send![class!(NSMenu), new];
             if menu == nil {
                 return Err(GuiError::Backend(
                     "macOS backend: NSMenu could not be created".to_owned(),
@@ -4486,7 +4552,7 @@ impl Backend for MacosBackend {
             }
             // Items are owned by the app, so keep them enabled and let the app
             // decide their state instead of relying on menu validation.
-            NSMenu::setAutoenablesItems(menu, NO);
+            msg_send![menu, setAutoenablesItems: false];
             self.menus.insert(menu_id, menu);
         }
         Ok(())
@@ -4506,8 +4572,8 @@ impl Backend for MacosBackend {
             )));
         };
         unsafe {
-            let submenu: id = NSMenu::new(nil);
-            let item: id = NSMenuItem::new(nil);
+            let submenu: id = msg_send![class!(NSMenu), new];
+            let item: id = msg_send![class!(NSMenuItem), new];
             if submenu == nil || item == nil {
                 return Err(GuiError::Backend(
                     "macOS backend: NSMenu/NSMenuItem could not be created".to_owned(),
@@ -4521,7 +4587,7 @@ impl Backend for MacosBackend {
             let title = make_nsstring(&plain);
             let _: () = msg_send![item, setTitle: title];
             release_object(title);
-            NSMenuItem::setSubmenu_(item, submenu);
+            msg_send![item, setSubmenu: submenu];
             NSMenu::addItem_(parent, item);
             // The parent menu retains the item; the backend retains the submenu.
             release_object(item);
@@ -4552,7 +4618,7 @@ impl Backend for MacosBackend {
             let title = make_nsstring(&plain);
             let key_string = make_nsstring(&key);
             let item: id = NSMenuItem::initWithTitle_action_keyEquivalent_(
-                NSMenuItem::alloc(nil),
+                msg_send![class!(NSMenuItem), alloc],
                 title,
                 sel!(nrgHandleAction:),
                 key_string,
@@ -4565,9 +4631,9 @@ impl Backend for MacosBackend {
                 ));
             }
             let target = make_action_target(ACTION_KIND_MENU_ITEM, menu_id.0, item_id.0);
-            NSMenuItem::setTarget_(item, target);
+            msg_send![item, setTarget: target];
             NSMenuItem::setKeyEquivalentModifierMask_(item, modifiers);
-            NSMenu::addItem_(menu, item);
+            msg_send![menu, addItem: item];
             self.menu_item_targets.insert((menu_id, item_id), target);
             self.menu_items.insert((menu_id, item_id), item);
         }
@@ -4623,7 +4689,7 @@ impl Backend for MacosBackend {
             // as the menu bar and queues `MenuItemSelected`.
             let target = if kind == WidgetKind::Window {
                 // `NSWindow` has no menu; the content view carries it.
-                NSWindow::contentView(view)
+                msg_send![view, contentView]
             } else {
                 view
             };
@@ -4652,7 +4718,7 @@ impl Backend for MacosBackend {
             match kind {
                 WidgetKind::Window => {
                     let title = make_nsstring(text);
-                    NSWindow::setTitle_(view, title);
+                    msg_send![view, setTitle: title];
                     release_object(title);
                 }
                 WidgetKind::Button
@@ -5629,7 +5695,7 @@ impl Backend for MacosBackend {
         };
         unsafe {
             if kind == WidgetKind::Window {
-                NSWindow::makeKeyAndOrderFront_(view, nil);
+                msg_send![view, makeKeyAndOrderFront: nil];
                 NSApplication::activateIgnoringOtherApps_(self.app, YES);
                 // Watch screen-parameter changes so a display transition
                 // re-reports this window's display (CAP-005c); one observer
@@ -5659,7 +5725,7 @@ impl Backend for MacosBackend {
         };
         unsafe {
             if kind == WidgetKind::Window {
-                NSWindow::orderOut_(view, nil);
+                msg_send![view, orderOut: nil];
             } else if kind == WidgetKind::Toolbar {
                 if let Some(entry) = self.toolbars.get(&widget_id) {
                     let _: () = msg_send![entry.toolbar, setVisible: NO];
@@ -5724,7 +5790,7 @@ impl Backend for MacosBackend {
                 NSWindow::setDelegate_(entry.view, nil);
                 NSWindow::close(entry.view);
             } else {
-                NSView::removeFromSuperview(entry.view);
+                msg_send![entry.view, removeFromSuperview];
             }
             if let Some(event_object) = entry.event_object {
                 release_object(event_object);
@@ -5904,13 +5970,13 @@ impl Backend for MacosBackend {
 
     fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
         unsafe {
-            let pasteboard: id = NSPasteboard::generalPasteboard(nil);
+            let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
             if pasteboard == nil {
                 return Err(GuiError::Backend(
                     "macOS backend: NSPasteboard is unavailable".to_owned(),
                 ));
             }
-            NSPasteboard::clearContents(pasteboard);
+            msg_send![pasteboard, clearContents];
             let value = make_nsstring(text);
             let type_name = make_nsstring(PASTEBOARD_TYPE_STRING);
             let _: BOOL = NSPasteboard::setString_forType(pasteboard, value, type_name);
@@ -5922,7 +5988,7 @@ impl Backend for MacosBackend {
 
     fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
         unsafe {
-            let pasteboard: id = NSPasteboard::generalPasteboard(nil);
+            let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
             if pasteboard == nil {
                 return Ok(None);
             }
@@ -6594,7 +6660,7 @@ mod tests {
         let _guard = class_registration_guard();
         unsafe {
             let _ = display_observer_class();
-            assert!(Class::get("NGRSDisplayObserver").is_some());
+            assert!(class_get("NGRSDisplayObserver").is_some());
 
             let observer: id = msg_send![display_observer_class(), new];
             (*observer).set_ivar("ngrsWindowId", 0u64);
@@ -6724,7 +6790,7 @@ mod tests {
         let _guard = class_registration_guard();
         unsafe {
             let _ = completion_delegate_class();
-            assert!(Class::get("NGRSCompletionDelegate").is_some());
+            assert!(class_get("NGRSCompletionDelegate").is_some());
 
             let delegate = make_completion_delegate(WidgetId(77));
             let range = CompletionRange(NSRange::new(0, 0));

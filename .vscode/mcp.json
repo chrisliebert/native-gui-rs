@@ -8,8 +8,8 @@
     "nrg": {
       "type": "stdio",
       "command": "cargo",
-      "args": ["run", "--quiet", "-p", "ngrs-mcp"],
-      "cwd": "${workspaceFolder}"
+      "args": ["run", "--quiet", "--manifest-path", "/Users/chris/Documents/native-gui-rs/tools/mcp/Cargo.toml"],
+      "cwd": "/Users/chris/Documents/native-gui-rs"
     }
   }
 }
