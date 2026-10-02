@@ -7,6 +7,12 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- File Manager dialog layout (`B-646`): prompt, confirm, and message modes now
+  wrap long/multiline text, keep OK and Cancel separately laid out, compute geometry
+  before presentation, and reflow on secondary-window resize without changing
+  focus or keyboard/cancel behavior. Mock geometry tests and the Cocoa-feature
+  test/example-build lanes pass; live AppKit text-bound capture remains separate
+  evidence.
 - Floating text insertion, photo subsampling, interactive canvas viewer, focus grid, high-contrast presets, syntax lexer, and developer recipes (Wave 34, B-617..B-628):
   - PA-103 paint stretch floating text insertion (`examples/common/paint_core.rs`, `B-617`): floating text insertion layer with `TextTypography` (font size, font family, bold, italic, color), 8x8 font glyph rasterizer with italic slant, `TextInsertionState` (Inactive, Active, Committed) with origin/buffer/cursor/bounding box, live character entry, backspace/delete, cursor navigation, caret position, `measure_text_bounds`, `rasterize_text` with source-over alpha blending, and `commit_text_insertion` with undoable `PixelPatch`.
   - PG-116 photo gallery EXIF subsampling and decode bounds (`examples/common/photo_gallery/thumbs.rs`, `B-618`): DCT downscale subsampling factor in {1, 2, 4, 8}, downscale memory ceiling validation (16 MB), orientation-aware cover-crop source bounding rects, decompression bomb heuristics, and simulated large JPEG/PNG fixture generators.

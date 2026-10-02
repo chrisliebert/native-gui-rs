@@ -94,10 +94,7 @@ impl Rect {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LayoutViolation {
     /// Widget has no computed size in its spec.
-    UncomputedSize {
-        id: WidgetId,
-        kind: WidgetKind,
-    },
+    UncomputedSize { id: WidgetId, kind: WidgetKind },
     /// Widget size has non-positive width or height.
     NonPositiveSize {
         id: WidgetId,
@@ -105,10 +102,7 @@ pub enum LayoutViolation {
         size: (i32, i32),
     },
     /// Widget has no computed position in its spec.
-    UncomputedPosition {
-        id: WidgetId,
-        kind: WidgetKind,
-    },
+    UncomputedPosition { id: WidgetId, kind: WidgetKind },
     /// Child widget bounds extend outside its direct parent container bounds.
     OutOfBounds {
         id: WidgetId,
@@ -424,8 +418,14 @@ impl LayoutVerifier {
                             let intersection = rect_a
                                 .intersection(&rect_b)
                                 .unwrap_or_else(|| Rect::new(0, 0, 0, 0));
-                            let kind_a = ui.widget(a_id).map(|s| s.kind).unwrap_or(WidgetKind::Button);
-                            let kind_b = ui.widget(b_id).map(|s| s.kind).unwrap_or(WidgetKind::Button);
+                            let kind_a = ui
+                                .widget(a_id)
+                                .map(|s| s.kind)
+                                .unwrap_or(WidgetKind::Button);
+                            let kind_b = ui
+                                .widget(b_id)
+                                .map(|s| s.kind)
+                                .unwrap_or(WidgetKind::Button);
 
                             violations.push(LayoutViolation::SiblingOverlap {
                                 first_id: a_id,
@@ -479,8 +479,14 @@ impl LayoutVerifier {
                             let intersection = rect_a
                                 .intersection(&rect_b)
                                 .unwrap_or_else(|| Rect::new(0, 0, 0, 0));
-                            let kind_a = ui.widget(a_id).map(|s| s.kind).unwrap_or(WidgetKind::Button);
-                            let kind_b = ui.widget(b_id).map(|s| s.kind).unwrap_or(WidgetKind::Button);
+                            let kind_a = ui
+                                .widget(a_id)
+                                .map(|s| s.kind)
+                                .unwrap_or(WidgetKind::Button);
+                            let kind_b = ui
+                                .widget(b_id)
+                                .map(|s| s.kind)
+                                .unwrap_or(WidgetKind::Button);
 
                             violations.push(LayoutViolation::ControlCollision {
                                 first_id: a_id,
@@ -510,11 +516,7 @@ impl LayoutVerifier {
     }
 
     /// Asserts that layout is strictly valid, panicking with rich diagnostic info if invalid.
-    pub fn assert_valid(
-        &self,
-        ui: &Ui<MockBackend>,
-        root_window: WidgetId,
-    ) -> LayoutReport {
+    pub fn assert_valid(&self, ui: &Ui<MockBackend>, root_window: WidgetId) -> LayoutReport {
         match self.verify(ui, root_window) {
             Ok(report) => report,
             Err(violations) => {
@@ -704,7 +706,10 @@ fn test_uncomputed_dialog_layout_rejected() {
 
     // Uncomputed layout has missing sizes or positions on child widgets.
     assert!(
-        violations.iter().any(|v| matches!(v, LayoutViolation::UncomputedSize { .. } | LayoutViolation::UncomputedPosition { .. })),
+        violations.iter().any(|v| matches!(
+            v,
+            LayoutViolation::UncomputedSize { .. } | LayoutViolation::UncomputedPosition { .. }
+        )),
         "Uncomputed dialog must be rejected with uncomputed size/position violations, got: {:?}",
         violations
     );
@@ -729,7 +734,9 @@ fn test_overlapping_sibling_action_buttons_rejected() {
     let violations = verifier.assert_rejected(&ui, dialog.window);
 
     assert!(
-        violations.iter().any(|v| matches!(v, LayoutViolation::SiblingOverlap { .. })),
+        violations
+            .iter()
+            .any(|v| matches!(v, LayoutViolation::SiblingOverlap { .. })),
         "Colliding action buttons must be rejected with SiblingOverlap, got: {:?}",
         violations
     );
@@ -766,13 +773,8 @@ fn test_message_label_overlapping_buttons_rejected() {
 #[test]
 fn test_child_exceeding_dialog_bounds_rejected() {
     let mut ui = Ui::new(MockBackend::default());
-    let dialog = TestDialog::build_properly_laid_out(
-        &mut ui,
-        460,
-        240,
-        DialogMode::Prompt,
-        "Rename file",
-    );
+    let dialog =
+        TestDialog::build_properly_laid_out(&mut ui, 460, 240, DialogMode::Prompt, "Rename file");
 
     // Make input field wider than window (width 500 in a 460 window).
     ui.set_size(dialog.input, 500, 32).unwrap();
@@ -793,13 +795,8 @@ fn test_child_exceeding_dialog_bounds_rejected() {
 #[test]
 fn test_uncomputed_or_subminimum_sized_control_rejected() {
     let mut ui = Ui::new(MockBackend::default());
-    let dialog = TestDialog::build_properly_laid_out(
-        &mut ui,
-        460,
-        240,
-        DialogMode::Prompt,
-        "Rename file",
-    );
+    let dialog =
+        TestDialog::build_properly_laid_out(&mut ui, 460, 240, DialogMode::Prompt, "Rename file");
 
     // 1. Attached child with uncomputed size is rejected.
     let extra = ui.create(WidgetKind::Button, Some("extra")).unwrap();
@@ -885,13 +882,8 @@ fn test_hidden_controls_excluded_from_layout_verification() {
 #[test]
 fn test_visibility_toggle_transitions() {
     let mut ui = Ui::new(MockBackend::default());
-    let dialog = TestDialog::build_properly_laid_out(
-        &mut ui,
-        460,
-        240,
-        DialogMode::Prompt,
-        "New Folder",
-    );
+    let dialog =
+        TestDialog::build_properly_laid_out(&mut ui, 460, 240, DialogMode::Prompt, "New Folder");
 
     // 1. Prompt mode: all visible.
     let prompt_verifier = LayoutVerifier::new();
@@ -952,12 +944,24 @@ fn test_file_manager_prompt_presentation_layout() {
     assert!(input_rect.is_positive());
 
     // Assert non-overlap.
-    assert!(!ok_rect.overlaps(&cancel_rect), "OK and Cancel must not overlap");
-    assert!(!msg_rect.overlaps(&input_rect), "Message and Input must not overlap");
-    assert!(!input_rect.overlaps(&ok_rect), "Input and OK must not overlap");
+    assert!(
+        !ok_rect.overlaps(&cancel_rect),
+        "OK and Cancel must not overlap"
+    );
+    assert!(
+        !msg_rect.overlaps(&input_rect),
+        "Message and Input must not overlap"
+    );
+    assert!(
+        !input_rect.overlaps(&ok_rect),
+        "Input and OK must not overlap"
+    );
 
     // Assert button bar ordering: OK is to the left of Cancel.
-    assert!(ok_rect.right() <= cancel_rect.x, "OK should precede Cancel horizontally");
+    assert!(
+        ok_rect.right() <= cancel_rect.x,
+        "OK should precede Cancel horizontally"
+    );
 }
 
 #[test]
@@ -1016,13 +1020,8 @@ fn test_multiline_long_message_dialog_layout() {
     let mut ui = Ui::new(MockBackend::default());
     let long_msg = "Are you sure you want to permanently delete 'very_long_file_name_that_spans_multiple_lines_in_the_dialog_box.tar.gz' and 14 other items? This action cannot be undone and will permanently free 1.2 GB of disk space.";
 
-    let dialog = TestDialog::build_properly_laid_out(
-        &mut ui,
-        460,
-        260,
-        DialogMode::Confirm,
-        long_msg,
-    );
+    let dialog =
+        TestDialog::build_properly_laid_out(&mut ui, 460, 260, DialogMode::Confirm, long_msg);
 
     let verifier = LayoutVerifier::new().with_hidden(dialog.input);
     let report = verifier.assert_valid(&ui, dialog.window);
@@ -1394,7 +1393,10 @@ fn test_secondary_window_and_dynamic_dialog_inventory() {
         .filter(|e| !matches!(e.status, CoverageStatus::Executed))
         .count();
 
-    assert!(executed_count >= 10, "Must have at least 10 executed scenarios");
+    assert!(
+        executed_count >= 10,
+        "Must have at least 10 executed scenarios"
+    );
     assert_eq!(executed_count + unverified_count, inventory.len());
 
     // Every unverified entry must provide an explicit, non-empty reason.
@@ -1404,12 +1406,17 @@ fn test_secondary_window_and_dynamic_dialog_inventory() {
                 assert!(!entry.verification_notes.is_empty());
             }
             CoverageStatus::UnverifiedInMock(reason) => {
-                assert!(!reason.is_empty(), "Unverified item must have an explicit reason");
+                assert!(
+                    !reason.is_empty(),
+                    "Unverified item must have an explicit reason"
+                );
             }
             CoverageStatus::UnverifiedOffHost(reason) => {
-                assert!(!reason.is_empty(), "Unverified item must have an explicit reason");
+                assert!(
+                    !reason.is_empty(),
+                    "Unverified item must have an explicit reason"
+                );
             }
         }
     }
 }
-
