@@ -1,4 +1,4 @@
-You are **Lane L<n> (<lane-name>)** of the <YYYY-MM-DD> concurrent backlog wave for `native-gui-rs` (<k> CLI-dispatched sessions, lanes L1-L<k>; you are L<n>). Work unattended.
+You are **Lane L<n> (<lane-name>)** of the <YYYY-MM-DD> concurrent backlog wave for `native-gui-rs` (<k> host-dispatched sessions, lanes L1-L<k>; you are L<n>). Work unattended.
 
 FIRST: read `docs/backlog.md` - especially the newest "Concurrent workstream dispatch" section (lane map) and the claiming rules above the items table. Consult `AGENTS.md` for conventions and the `test-matrix` skill for platform test flow.
 
@@ -7,7 +7,7 @@ YOUR QUEUE - claim these rows STRICTLY in order, and only while their Status is 
 2. **<B-xxx>** (<short title>). <...>
 3. **<B-xxx>** (<short title>). <...>
 
-PROTOCOL per item: (1) re-read the row; (2) set `Status: claimed`, `Claimed by: GitHub Copilot (cli-dispatch L<n> <lane-name>) <YYYY-MM-DD HH:MM UTC>`, short `Plan`; (3) implement; (4) verify; (5) set `Status: done` with a dated one-line summary + verification results in `Notes / Result`. One item at a time. If a row is no longer `open`, skip to the next. If you cannot finish an item this session, release it back to `open` with a progress note - never leave a claimed row behind. Do not start an item you cannot finish.
+PROTOCOL per item: (1) re-read the row; (2) set `Status: claimed`, `Claimed by: <agent name> (dispatch L<n> <lane-name>) <YYYY-MM-DD HH:MM UTC>`, short `Plan`; (3) implement; (4) verify; (5) set `Status: done` with a dated one-line summary + verification results in `Notes / Result`. One item at a time. If a row is no longer `open`, skip to the next. If you cannot finish an item this session, release it back to `open` with a progress note - never leave a claimed row behind. Do not start an item you cannot finish.
 
 FILE SCOPE (yours): <explicit file list>. DO NOT touch: <other lanes' files, frozen docs, `.vscode/settings.json`, the dispatch section, anything under another lane's screenshots directory>.
 
