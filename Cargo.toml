@@ -23,7 +23,13 @@ default = []
 gtk-backend = ["dep:gtk4", "dep:gdk4-wayland", "dep:gdk4-x11"]
 windows-backend = ["dep:windows", "dep:windows-core"]
 vulkan-demo = ["dep:ash"]
-cocoa-backend = ["dep:cocoa", "dep:objc"]
+cocoa-backend = [
+  "dep:cocoa",
+  "dep:objc",
+  "dep:objc2",
+  "dep:objc2-foundation",
+  "dep:objc2-app-kit",
+]
 # Advanced-control families (ADV-002 RFC, docs/spikes/advanced-control-architecture-rfc.md).
 # Independent families plus the aggregate; `styled-text` and `webview` are
 # placeholders until their substrate rows land (B-359 lands `property-grid`).
@@ -49,6 +55,87 @@ taffy = "0.14.0"
 [target.'cfg(target_os = "macos")'.dependencies]
 cocoa = { version = "0.26.1", optional = true }
 objc = { version = "0.2", optional = true }
+objc2 = { version = "0.6.4", optional = true }
+objc2-foundation = { version = "0.3.2", optional = true, features = [
+  "NSArray",
+  "NSData",
+  "NSDate",
+  "NSDateFormatter",
+  "NSDictionary",
+  "NSDistributedNotificationCenter",
+  "NSGeometry",
+  "NSIndexSet",
+  "NSNotification",
+  "NSObject",
+  "NSProcessInfo",
+  "NSRange",
+  "NSString",
+  "NSThread",
+  "NSValue",
+] }
+objc2-app-kit = { version = "0.3.2", optional = true, features = [
+  "NSAccessibility",
+  "NSActionCell",
+  "NSAlert",
+  "NSAppearance",
+  "NSApplication",
+  "NSBezierPath",
+  "NSBitmapImageRep",
+  "NSBox",
+  "NSButton",
+  "NSButtonCell",
+  "NSCell",
+  "NSClickGestureRecognizer",
+  "NSColor",
+  "NSColorPanel",
+  "NSComboBox",
+  "NSControl",
+  "NSDatePicker",
+  "NSDatePickerCell",
+  "NSEvent",
+  "NSFont",
+  "NSFontPanel",
+  "NSGraphics",
+  "NSGraphicsContext",
+  "NSImage",
+  "NSImageView",
+  "NSMenu",
+  "NSMenuItem",
+  "NSMenuToolbarItem",
+  "NSOpenPanel",
+  "NSOutlineView",
+  "NSPanel",
+  "NSParagraphStyle",
+  "NSPasteboard",
+  "NSPasteboardItem",
+  "NSProgressIndicator",
+  "NSResponder",
+  "NSSavePanel",
+  "NSScreen",
+  "NSScrollView",
+  "NSSlider",
+  "NSSliderCell",
+  "NSSplitView",
+  "NSStackView",
+  "NSStepper",
+  "NSTabView",
+  "NSTabViewItem",
+  "NSTableColumn",
+  "NSTableHeaderView",
+  "NSTableView",
+  "NSText",
+  "NSTextField",
+  "NSTextFieldCell",
+  "NSTextInputClient",
+  "NSTextView",
+  "NSToolbar",
+  "NSToolbarItem",
+  "NSView",
+  "NSViewController",
+  "NSWindow",
+  "NSWindowController",
+] }
+
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk4 = { version = "0.11.4", optional = true, features = ["v4_10"] }
