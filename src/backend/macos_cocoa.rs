@@ -6548,6 +6548,61 @@ mod tests {
     use super::*;
     use crate::widgets::ALL_KINDS;
 
+    #[test]
+    fn scroll_document_extent_tracks_only_enabled_axes() {
+        let viewport = Frame {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 80,
+        };
+        let children = [Frame {
+            x: 5,
+            y: 20,
+            width: 140,
+            height: 90,
+        }];
+
+        assert_eq!(scroll_document_size(viewport, &children, true, true), (145, 110));
+        assert_eq!(scroll_document_size(viewport, &children, true, false), (100, 110));
+        assert_eq!(scroll_document_size(viewport, &children, false, true), (145, 80));
+        assert_eq!(scroll_document_size(viewport, &children, false, false), (100, 80));
+    }
+
+    #[test]
+    fn cover_source_rect_crops_the_overflowing_image_axis() {
+        let wide = image_cover_source_rect(
+            NSSize::new(200.0, 100.0),
+            NSSize::new(100.0, 100.0),
+        )
+        .expect("positive image and bounds sizes");
+        assert_eq!(wide.origin, NSPoint::new(50.0, 0.0));
+        assert_eq!(wide.size, NSSize::new(100.0, 100.0));
+
+        let tall = image_cover_source_rect(
+            NSSize::new(100.0, 200.0),
+            NSSize::new(100.0, 100.0),
+        )
+        .expect("positive image and bounds sizes");
+        assert_eq!(tall.origin, NSPoint::new(0.0, 50.0));
+        assert_eq!(tall.size, NSSize::new(100.0, 100.0));
+    }
+
+    #[test]
+    fn each_image_fit_has_an_appkit_scaling_mode() {
+        for fit in [
+            ImageFit::Contain,
+            ImageFit::Cover,
+            ImageFit::Fill,
+            ImageFit::None,
+        ] {
+            assert!(
+                ns_image_scaling(fit).is_some(),
+                "{fit:?} should have an NSImageScaling mode"
+            );
+        }
+    }
+
     /// Every portable role resolves to a concrete AppKit accessibility role
     /// identifier (the values behind the `NSAccessibilityRole` constants).
     #[test]
