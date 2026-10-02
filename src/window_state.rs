@@ -124,7 +124,7 @@ pub fn clamp_to_displays(
         return safe_req;
     }
 
-    let primary = displays.iter().find(|d| d.is_primary).unwrap_or(&displays[0]);
+    let primary = displays.iter().find(|d| d.primary).unwrap_or(&displays[0]);
     let titlebar_h = titlebar_height.max(24) as i32;
 
     // Check intersection with any display work area
@@ -160,7 +160,7 @@ pub fn clamp_to_displays(
     // If at least 100px or 50% of the titlebar is visible on a display
     if let Some(display) = best_overlap_display {
         let wa = &display.work_area;
-        let mut clamped_x = safe_req.x;
+        let clamped_x = safe_req.x;
         let mut clamped_y = safe_req.y;
 
         // Ensure titlebar top is not hidden under top panel
@@ -175,18 +175,18 @@ pub fn clamp_to_displays(
         }
 
         // Ensure window width fits within work area
-        let clamped_w = safe_req.width.min(wa.width);
-        let clamped_h = safe_req.height.min(wa.height);
+        let clamped_w = safe_req.width.min(wa.width.max(0) as u32);
+        let clamped_h = safe_req.height.min(wa.height.max(0) as u32);
 
         RectGeometry::new(clamped_x, clamped_y, clamped_w, clamped_h)
     } else {
         // Off-screen: center within primary display work area
         let p_wa = &primary.work_area;
-        let clamped_w = safe_req.width.min(p_wa.width);
-        let clamped_h = safe_req.height.min(p_wa.height);
+        let clamped_w = safe_req.width.min(p_wa.width.max(0) as u32);
+        let clamped_h = safe_req.height.min(p_wa.height.max(0) as u32);
 
-        let center_x = p_wa.x + ((p_wa.width.saturating_sub(clamped_w)) / 2) as i32;
-        let center_y = p_wa.y + ((p_wa.height.saturating_sub(clamped_h)) / 2) as i32;
+        let center_x = p_wa.x + ((p_wa.width.saturating_sub(clamped_w as i32)) / 2);
+        let center_y = p_wa.y + ((p_wa.height.saturating_sub(clamped_h as i32)) / 2);
 
         RectGeometry::new(center_x, center_y, clamped_w, clamped_h)
     }
@@ -202,25 +202,25 @@ pub fn get_window_state_path(app_data_root: &Path, app_name: &str, window_name: 
 /// Saves window geometry atomically to disk via write-and-rename.
 pub fn save_window_geometry_to_path(target_path: &Path, geometry: &WindowGeometry) -> GuiResult<()> {
     if let Some(parent) = target_path.parent() {
-        fs::create_dir_all(parent).map_err(|e| GuiError::Other(format!("Failed to create state dir: {e}")))?;
+        fs::create_dir_all(parent).map_err(|e| GuiError::Backend(format!("Failed to create state dir: {e}")))?;
     }
 
     let temp_path = target_path.with_extension(format!("tmp.{}", std::process::id()));
 
     let json_data = serde_json::to_string_pretty(geometry)
-        .map_err(|e| GuiError::Other(format!("Failed to serialize window geometry: {e}")))?;
+        .map_err(|e| GuiError::Backend(format!("Failed to serialize window geometry: {e}")))?;
 
     {
         let mut file = File::create(&temp_path)
-            .map_err(|e| GuiError::Other(format!("Failed to create temp state file: {e}")))?;
+            .map_err(|e| GuiError::Backend(format!("Failed to create temp state file: {e}")))?;
         file.write_all(json_data.as_bytes())
-            .map_err(|e| GuiError::Other(format!("Failed to write temp state file: {e}")))?;
+            .map_err(|e| GuiError::Backend(format!("Failed to write temp state file: {e}")))?;
         file.sync_all()
-            .map_err(|e| GuiError::Other(format!("Failed to sync temp state file: {e}")))?;
+            .map_err(|e| GuiError::Backend(format!("Failed to sync temp state file: {e}")))?;
     }
 
     fs::rename(&temp_path, target_path)
-        .map_err(|e| GuiError::Other(format!("Failed to atomically replace state file: {e}")))?;
+        .map_err(|e| GuiError::Backend(format!("Failed to atomically replace state file: {e}")))?;
 
     Ok(())
 }
@@ -270,7 +270,7 @@ mod tests {
                 bounds: DisplayRect { x: 0, y: 0, width: 1920, height: 1080 },
                 work_area: DisplayRect { x: 0, y: 40, width: 1920, height: 1040 },
                 scale_factor: 1.0,
-                is_primary: true,
+                primary: true,
             },
             DisplayInfo {
                 id: 2,
@@ -278,7 +278,7 @@ mod tests {
                 bounds: DisplayRect { x: 1920, y: 0, width: 1920, height: 1080 },
                 work_area: DisplayRect { x: 1920, y: 0, width: 1920, height: 1080 },
                 scale_factor: 1.0,
-                is_primary: false,
+                primary: false,
             },
         ]
     }

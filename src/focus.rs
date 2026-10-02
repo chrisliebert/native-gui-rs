@@ -50,7 +50,8 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::AlertDialog
         | WidgetKind::ColorDialog
         | WidgetKind::FontDialog
-        | WidgetKind::Canvas => true,
+        | WidgetKind::Canvas
+        | WidgetKind::Calendar => true,
     }
 }
 
