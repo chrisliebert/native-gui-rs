@@ -268,6 +268,9 @@ _RE_HR = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,})\s*$")
 _RE_BLOCKQUOTE = re.compile(r"^\s*>\s?")
 _RE_LIST_ITEM = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)(.*)$")
 _RE_TABLE_LINE = re.compile(r"^\s*\|")
+_RE_TABLE_DELIM = re.compile(r"^\s*:?-{2,}:?\s*\|[\s|:-]*$")
+_RE_MATH_BLOCK = re.compile(r"\$\$.*?\$\$", re.DOTALL)
+_RE_INLINE_MATH = re.compile(r"(?<!\$)\$(?!\$)([^\$\n]+?)(?<!\$)\$(?!\$)")
 _RE_BOLD_ITALIC = re.compile(r"\*\*\*(.+?)\*\*\*", re.DOTALL)
 _RE_BOLD = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
 _RE_ITALIC_STAR = re.compile(r"\*(.+?)\*", re.DOTALL)
@@ -281,6 +284,9 @@ _WORD_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     (r"\betc\.", "et cetera"),
     (r"\bvs\.", "versus"),
     (r"\bcf\.", "compare"),
+    (r"\bUiEvent\b", "Ui Event"),
+    (r"\bGuiError\b", "Gui Error"),
+    (r"\bGuiResult\b", "Gui Result"),
 )
 
 _CHAR_REPLACEMENTS: tuple[tuple[str, str], ...] = (
@@ -295,6 +301,9 @@ _CHAR_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     ("\u00f7", " divided by "),
     ("\u2265", " at least "),
     ("\u2264", " at most "),
+    ("\u2260", " is not equal to "),
+    ("\u2261", " is equivalent to "),
+    ("\u2020", " "),          # dagger mark
     ("\u2192", " to "),
     ("\u2190", " from "),
     ("\u00b7", ", "),          # middle dot
@@ -307,7 +316,43 @@ _ROMAN_VALUES = {
     "XV": "fifteen", "XVI": "sixteen", "XVII": "seventeen", "XVIII": "eighteen",
     "XIX": "nineteen", "XX": "twenty",
 }
-_RE_PART_ROMAN = re.compile(r"\b(Part|Appendix)\s+([IVX]{1,5})\b")
+_RE_PART_ROMAN = re.compile(r"\b(Part|Appendix|Chapter|Section)\s+([IVX]{1,5})\b")
+
+
+def _clean_latex_math(expr: str) -> str:
+    expr = re.sub(r"\\text\{([^}]+)\}", r"\1", expr)
+    expr = re.sub(r"\\operatorname\{([^}]+)\}", r"\1", expr)
+    expr = re.sub(r"\\mathbf\{([^}]+)\}", r"\1", expr)
+    expr = re.sub(r"\\mathcal\{([^}]+)\}", r"\1", expr)
+    expr = re.sub(r"\\mathbb\{([^}]+)\}", r"\1", expr)
+    expr = expr.replace(r"\Delta", " delta ")
+    expr = expr.replace(r"\lambda", " lambda ")
+    expr = expr.replace(r"\mu", " mu ")
+    expr = expr.replace(r"\rightarrow", " to ")
+    expr = expr.replace(r"\to", " to ")
+    expr = expr.replace(r"\leftrightarrow", " to ")
+    expr = expr.replace(r"\implies", " implies ")
+    expr = expr.replace(r"\forall", " for all ")
+    expr = expr.replace(r"\exists", " there exists ")
+    expr = expr.replace(r"\notin", " not in ")
+    expr = expr.replace(r"\in", " in ")
+    expr = expr.replace(r"\subset", " in ")
+    expr = expr.replace(r"\cap", " intersect ")
+    expr = expr.replace(r"\cup", " union ")
+    expr = expr.replace(r"\emptyset", " empty set ")
+    expr = expr.replace(r"\ne", " is not equal to ")
+    expr = expr.replace(r"\le", " at most ")
+    expr = expr.replace(r"\ge", " at least ")
+    expr = expr.replace(r"\approx", " approximately ")
+    expr = expr.replace(r"\times", " times ")
+    expr = expr.replace(r"\cdot", " times ")
+    expr = expr.replace(r"\{", " ").replace(r"\}", " ")
+    expr = re.sub(r"_\{([^}]+)\}", r" \1 ", expr)
+    expr = re.sub(r"_([0-9a-zA-Z])", r" \1 ", expr)
+    expr = expr.replace(r"\mid", " such that ")
+    expr = re.sub(r"\\(?:quad|qquad|;|!|,)", " ", expr)
+    expr = re.sub(r"\|\s*([A-Za-z]+)\s*\|", r" size of \1 ", expr)
+    return expr
 
 
 def _is_fence_close(line: str, char: str) -> bool:
@@ -370,6 +415,10 @@ def _speakable(text: str) -> str:
     text = _RE_ITALIC_UNDER.sub(r"\1", text)
     text = text.replace("`", " ")
     text = text.replace("*", " ")  # any stray emphasis marker
+    text = _RE_INLINE_MATH.sub(lambda m: _clean_latex_math(m.group(1)), text)
+    text = text.replace("$", " ")
+    text = re.sub(r"\s+\|\s+", ", ", text)
+    text = text.replace("|", " or ")
     for pattern, replacement in _WORD_REPLACEMENTS:
         text = re.sub(pattern, replacement, text)
     for char, replacement in _CHAR_REPLACEMENTS:
@@ -397,13 +446,15 @@ def markdown_to_blocks(
     """Convert chapter Markdown into narration blocks.
 
     Dropped by design: fenced code (unless ``read_code``), mermaid diagrams,
-    tables, images, HTML, reference-link/footnote bookkeeping, rules. The
-    ``Sources:`` trailer that every chapter carries is skipped by default.
+    tables, math formula blocks, images, HTML, reference-link/footnote
+    bookkeeping, rules. The ``Sources:`` trailer that every chapter carries
+    is skipped by default.
     """
 
     md = md.replace("\r\n", "\n").replace("\r", "\n")
     md = _RE_FRONTMATTER.sub("", md)
     md = _RE_HTML_COMMENT.sub(" ", md)
+    md = _RE_MATH_BLOCK.sub(" ", md)
     md = _strip_fences(md, read_code)
     md = _RE_REF_LINK_DEF.sub(" ", md)
     md = _RE_FOOTNOTE_DEF.sub(" ", md)
@@ -417,6 +468,7 @@ def markdown_to_blocks(
     blocks: list[NarrationBlock] = []
     buffer: list[str] = []
     kind = "paragraph"
+    in_table = False
 
     def flush() -> None:
         nonlocal buffer, kind
@@ -431,13 +483,25 @@ def markdown_to_blocks(
         line = raw.rstrip()
         if not line.strip():
             flush()
+            in_table = False
             continue
         if _RE_HR.match(line):
             flush()
+            in_table = False
+            continue
+        if _RE_TABLE_DELIM.match(line):
+            if buffer:
+                buffer.pop()
+            flush()
+            in_table = True
             continue
         if _RE_TABLE_LINE.match(line):
             flush()  # table row (including the delimiter row)
+            in_table = True
             continue
+        if in_table and "|" in line:
+            continue
+        in_table = False
         heading = _RE_HEADING.match(line)
         if heading:
             flush()

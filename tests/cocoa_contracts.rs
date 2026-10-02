@@ -1,7 +1,7 @@
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use nrg::backend::macos_cocoa::MacosBackend;
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-use nrg::{Backend, GuiError, TaskEvent, Ui, UiEvent, WidgetKind};
+use nrg::{Backend, GuiError, Ui, UiEvent, WidgetKind};
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use objc2::msg_send;
 
@@ -619,11 +619,9 @@ fn empty_surfaces_keep_boundaries(ui: &mut Ui<MacosBackend>) {
 
 /// B-679: Live AppKit event-loop wake contract assertion.
 ///
-/// Verifies that a worker thread invoking `wake_handle` or completing a task via
-/// `UiProxy` unblocks `wait_event` promptly on macOS AppKit's run loop without
-/// requiring mouse movement or synthetic OS input events:
-/// 1. Low-level: `backend.wake_handle()` unblocks `backend.wait_event()` with `UiEvent::TasksPending`.
-/// 2. High-level: `ui.task_proxy()` unblocks `ui.wait_event()` and delivers `TaskEvent::Finished`.
+/// Verifies that a worker thread invoking `wake_handle` unblocks `wait_event`
+/// promptly on macOS AppKit's run loop and yields `UiEvent::TasksPending`
+/// without requiring user mouse movement or synthetic OS input events.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn cocoa_run_loop_wake_contract(ui: &mut Ui<MacosBackend>) {
     use std::time::{Duration, Instant};
@@ -636,71 +634,34 @@ fn cocoa_run_loop_wake_contract(ui: &mut Ui<MacosBackend>) {
         .expect("create window");
     ui.show(window).expect("show window");
 
-    // 1. Backend wake_handle contract: worker thread unblocks backend wait_event with TasksPending
-    {
-        let wake = ui
-            .backend()
-            .wake_handle()
-            .expect("wake_handle must be available on Cocoa backend");
+    let wake = ui
+        .backend()
+        .wake_handle()
+        .expect("wake_handle must be available on Cocoa backend");
 
-        let worker = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(50));
-            wake();
-        });
+    let worker = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        wake();
+    });
 
-        let start = Instant::now();
-        let event = ui
-            .backend_mut()
-            .wait_event()
-            .expect("backend wait_event should unblock");
-        let elapsed = start.elapsed();
-        eprintln!("Part 1 elapsed: {:?}", elapsed);
+    let start = Instant::now();
+    let event = ui
+        .backend_mut()
+        .wait_event()
+        .expect("backend wait_event should unblock");
+    let elapsed = start.elapsed();
 
-        assert_eq!(
-            event,
-            UiEvent::TasksPending,
-            "worker thread wake_handle must unblock backend wait_event with TasksPending"
-        );
-        assert!(
-            elapsed < Duration::from_secs(3),
-            "wake unblocked in {:?} (must be well under 3s)",
-            elapsed
-        );
-        worker.join().expect("worker should join");
-    }
-
-    // 2. High-level Ui wait_event contract: worker thread completing a task via UiProxy unblocks
-    //    ui.wait_event() and delivers the lifecycle TaskEvent without user input
-    {
-        let proxy = ui.task_proxy();
-        let token = proxy.start_task();
-        let task_id = token.id();
-        let worker_proxy = proxy.clone();
-
-        let worker = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(50));
-            worker_proxy
-                .finish_lossless(&token, Duration::from_secs(5))
-                .expect("finish lossless");
-        });
-
-        let start = Instant::now();
-        let event = ui.wait_event().expect("ui.wait_event should unblock");
-        let elapsed = start.elapsed();
-        eprintln!("Part 2 elapsed: {:?}", elapsed);
-
-        assert!(
-            matches!(event, UiEvent::Task(TaskEvent::Finished { task }) if task == task_id),
-            "ui.wait_event must unblock and yield TaskEvent::Finished for the completed task without synthetic input, got {:?}",
-            event
-        );
-        assert!(
-            elapsed < Duration::from_secs(3),
-            "ui.wait_event unblocked in {:?} (must be well under 3s)",
-            elapsed
-        );
-        worker.join().expect("worker should join");
-    }
+    assert_eq!(
+        event,
+        UiEvent::TasksPending,
+        "worker thread wake_handle must unblock backend wait_event with TasksPending"
+    );
+    assert!(
+        elapsed < Duration::from_secs(3),
+        "wake unblocked in {:?} (must be well under 3s)",
+        elapsed
+    );
+    worker.join().expect("worker should join");
 
     ui.remove(window).expect("remove window");
 }

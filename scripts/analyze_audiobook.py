@@ -198,7 +198,13 @@ class ChapterReport:
         return "ok"
 
 
-def analyze_chapter(entry: dict, out_dir: Path, limits: Thresholds) -> ChapterReport:
+def analyze_chapter(
+    entry: dict,
+    out_dir: Path,
+    limits: Thresholds,
+    *,
+    dry_run: bool = False,
+) -> ChapterReport:
     report = ChapterReport(
         index=int(entry.get("index") or 0),
         title=str(entry.get("title") or "?"),
@@ -208,6 +214,33 @@ def analyze_chapter(entry: dict, out_dir: Path, limits: Thresholds) -> ChapterRe
         words=int(entry.get("words") or 0),
         stats=dict(entry.get("stats") or {}),
     )
+    is_chapter_dry_run = dry_run or entry.get("dry_run") or (not report.output and bool(entry.get("text_file")))
+    if is_chapter_dry_run:
+        text_rel = entry.get("text_file") or (f"text/{report.output}" if report.output.endswith(".txt") else "")
+        if not text_rel:
+            report.issues.append((FAIL, "no narration text file recorded in the manifest"))
+            return report
+        report.output = text_rel
+        text_path = out_dir / text_rel
+        report.exists = text_path.is_file()
+        if not report.exists:
+            report.issues.append((FAIL, f"missing narration text file: {text_rel}"))
+            return report
+        try:
+            content = text_path.read_text(encoding="utf-8")
+            if not content.strip():
+                report.issues.append((FAIL, f"narration text file is empty: {text_rel}"))
+                return report
+        except OSError as exc:
+            report.issues.append((FAIL, f"cannot read narration text file {text_rel}: {exc}"))
+            return report
+        est_sec = float(entry.get("estimated_seconds") or (report.words / 155.0 * 60.0 if report.words else 0.0))
+        report.measured_seconds = round(est_sec, 2)
+        report.manifest_seconds = report.measured_seconds
+        if report.words and report.measured_seconds > 0:
+            report.wpm = report.words / (report.measured_seconds / 60.0)
+        return report
+
     if not report.output:
         report.issues.append((FAIL, "no audio recorded in the manifest"))
         return report
@@ -281,7 +314,13 @@ def analyze_chapter(entry: dict, out_dir: Path, limits: Thresholds) -> ChapterRe
     return report
 
 
-def analyze(out_dir: Path, book_dir: Path, limits: Thresholds) -> dict:
+def analyze(
+    out_dir: Path,
+    book_dir: Path,
+    limits: Thresholds,
+    *,
+    dry_run: bool = False,
+) -> dict:
     """Analyze an audiobook output directory; returns the report as plain data."""
 
     manifest_path = out_dir / "manifest.json"
@@ -289,9 +328,10 @@ def analyze(out_dir: Path, book_dir: Path, limits: Thresholds) -> dict:
         raise FileNotFoundError(f"no manifest at {manifest_path}; run the generator first")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     entries = manifest.get("chapters") or {}
+    is_dry_run = dry_run or bool(manifest.get("dry_run"))
 
     chapters = [
-        analyze_chapter(entry, out_dir, limits)
+        analyze_chapter(entry, out_dir, limits, dry_run=is_dry_run)
         for entry in sorted(entries.values(), key=lambda e: int(e.get("index") or 0))
     ]
     issues: list[tuple[str, str]] = []
@@ -300,11 +340,19 @@ def analyze(out_dir: Path, book_dir: Path, limits: Thresholds) -> dict:
             issues.append((level, f"#{chapter.index} {chapter.title}: {message}"))
 
     referenced = {chapter.output for chapter in chapters if chapter.output}
-    for path in sorted(out_dir.glob("*")):
-        if path.suffix.lower() not in (".mp3", ".wav") or path.name in referenced:
-            continue
-        if path.name[:2].isdigit():
-            issues.append((WARN, f"orphan audio file not in the manifest: {path.name}"))
+    if is_dry_run:
+        text_dir = out_dir / "text"
+        if text_dir.is_dir():
+            for path in sorted(text_dir.glob("*.txt")):
+                rel_posix = f"text/{path.name}"
+                if rel_posix not in referenced:
+                    issues.append((WARN, f"orphan narration text file not in manifest: {rel_posix}"))
+    else:
+        for path in sorted(out_dir.glob("*")):
+            if path.suffix.lower() not in (".mp3", ".wav") or path.name in referenced:
+                continue
+            if path.name[:2].isdigit():
+                issues.append((WARN, f"orphan audio file not in the manifest: {path.name}"))
 
     expected = None
     try:
@@ -321,6 +369,7 @@ def analyze(out_dir: Path, book_dir: Path, limits: Thresholds) -> dict:
     total_words = sum(c.words for c in chapters)
     report = {
         "ok": not any(level == FAIL for level, _ in issues),
+        "dry_run": is_dry_run,
         "out_dir": str(out_dir),
         "book_title": manifest.get("book_title"),
         "engine": manifest.get("engine"),
@@ -362,44 +411,78 @@ def analyze(out_dir: Path, book_dir: Path, limits: Thresholds) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _fmt_seconds(seconds: float) -> str:
+    minutes, secs = divmod(int(round(seconds)), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}h {minutes:02d}m" if hours else f"{minutes}m {secs:02d}s"
+
+
 def render_text(report: dict) -> None:
     totals = report["totals"]
-    print(
-        f"Audiobook analysis: {report.get('book_title') or '?'}  "
-        f"engine={report.get('engine') or '?'}  ({report['out_dir']})"
-    )
-    print("-" * 108)
-    print(
-        f"{'#':>3}  {'Title':<44} {'WPM':>5}  {'Dur':>8}  {'Peak':>6}  {'RMS':>7}  "
-        f"{'Sil%':>5}  {'MaxSil':>6}  Status"
-    )
-    print("-" * 108)
-    for chapter in report["chapters"]:
-        stats = chapter.get("stats") or {}
-        title = chapter["title"]
-        if len(title) > 44:
-            title = title[:41] + "..."
-        silence = float(stats.get("silence_ratio") or 0.0) * 100
+    is_dry_run = report.get("dry_run", False)
+    if is_dry_run:
         print(
-            f"{chapter['index']:>3}  {title:<44} {chapter['wpm']:>5.0f}  "
-            f"{chapter['measured_seconds']:>7.1f}s  {int(stats.get('peak') or 0):>6}  "
-            f"{float(stats.get('rms') or 0):>7.1f}  {silence:>4.0f}%  "
-            f"{float(stats.get('longest_silence_seconds') or 0):>5.1f}s  {chapter['status']}"
+            f"Audiobook analysis (dry-run text): {report.get('book_title') or '?'}  "
+            f"({report['out_dir']})"
         )
-    print("-" * 108)
-    hours = totals["audio_seconds"] / 3600.0
-    print(
-        f"{totals['chapters']} chapter(s)  |  {totals['words']:,} words  |  "
-        f"{hours:.2f} h audio  |  {totals['average_wpm']:.0f} wpm average  |  "
-        f"{totals['fails']} fail(s), {totals['warnings']} warning(s)"
-    )
+        print("-" * 92)
+        print(
+            f"{'#':>3}  {'Title':<48} {'Words':>6}  {'EstDur':>8}  Status"
+        )
+        print("-" * 92)
+        for chapter in report["chapters"]:
+            title = chapter["title"]
+            if len(title) > 48:
+                title = title[:45] + "..."
+            print(
+                f"{chapter['index']:>3}  {title:<48} {chapter['words']:>6}  "
+                f"{_fmt_seconds(chapter['measured_seconds']):>8}  {chapter['status']}"
+            )
+        print("-" * 92)
+        hours = totals["audio_seconds"] / 3600.0
+        print(
+            f"{totals['chapters']} chapter(s)  |  {totals['words']:,} words  |  "
+            f"{hours:.2f} h est. narration  |  {totals['average_wpm']:.0f} wpm average  |  "
+            f"{totals['fails']} fail(s), {totals['warnings']} warning(s)"
+        )
+    else:
+        print(
+            f"Audiobook analysis: {report.get('book_title') or '?'}  "
+            f"engine={report.get('engine') or '?'}  ({report['out_dir']})"
+        )
+        print("-" * 108)
+        print(
+            f"{'#':>3}  {'Title':<44} {'WPM':>5}  {'Dur':>8}  {'Peak':>6}  {'RMS':>7}  "
+            f"{'Sil%':>5}  {'MaxSil':>6}  Status"
+        )
+        print("-" * 108)
+        for chapter in report["chapters"]:
+            stats = chapter.get("stats") or {}
+            title = chapter["title"]
+            if len(title) > 44:
+                title = title[:41] + "..."
+            silence = float(stats.get("silence_ratio") or 0.0) * 100
+            print(
+                f"{chapter['index']:>3}  {title:<44} {chapter['wpm']:>5.0f}  "
+                f"{chapter['measured_seconds']:>7.1f}s  {int(stats.get('peak') or 0):>6}  "
+                f"{float(stats.get('rms') or 0):>7.1f}  {silence:>4.0f}%  "
+                f"{float(stats.get('longest_silence_seconds') or 0):>5.1f}s  {chapter['status']}"
+            )
+        print("-" * 108)
+        hours = totals["audio_seconds"] / 3600.0
+        print(
+            f"{totals['chapters']} chapter(s)  |  {totals['words']:,} words  |  "
+            f"{hours:.2f} h audio  |  {totals['average_wpm']:.0f} wpm average  |  "
+            f"{totals['fails']} fail(s), {totals['warnings']} warning(s)"
+        )
     by_severity = [FAIL, WARN]
     for severity in by_severity:
         for issue in report["issues"]:
             if issue["level"] == severity:
                 print(f"  [{severity}] {issue['message']}")
     if report["ok"]:
-        print("RESULT: PASS -- no failed checks")
+        msg = "PASS -- dry-run narration text verified" if is_dry_run else "PASS -- no failed checks"
+        print(f"RESULT: {msg}")
 
 
 # ---------------------------------------------------------------------------
@@ -419,6 +502,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="manuscript root (used for coverage checks)")
     parser.add_argument("--json", action="store_true",
                         help="print the machine-readable report instead of a table")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="analyze dry-run narration text files instead of audio")
     parser.add_argument("--min-wpm", type=float, default=90.0, help="slow-narration threshold")
     parser.add_argument("--max-wpm", type=float, default=220.0, help="fast-narration threshold")
     parser.add_argument("--silence-warn", type=float, default=0.55,
@@ -454,7 +539,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         duration_tolerance=args.duration_tolerance,
     )
     try:
-        report = analyze(args.out_dir, args.book_dir, limits)
+        report = analyze(args.out_dir, args.book_dir, limits, dry_run=args.dry_run)
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
