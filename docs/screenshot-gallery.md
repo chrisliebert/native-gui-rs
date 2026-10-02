@@ -26,7 +26,7 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
 | **Windows** | Win32 | Live / In-Progress | 53 / 58 | 91.4% |
-| **macOS** | Cocoa | In Development | 49 / 58 | 84.5% |
+| **macOS** | Cocoa | In Development | 48 / 58 | 82.8% |
 | **Linux** | GTK4 | Live Reference | 57 / 58 | 98.3% |
 
 ## Application Examples Matrix
@@ -68,7 +68,7 @@ Targeted demonstration applications showcasing architectural capabilities such a
 | [Spin Control Pattern](examples-index.md#application-and-api-demonstrations)<br/>`gui_spin_control` | Composite speed and numeric controller combining checkboxes, sliders, and spin boxes with bidirectional data flow. | [![Spin Control Pattern Windows](screenshots/windows/widgets/gui_spin_control.png)](screenshots/windows/widgets/gui_spin_control.png) | [![Spin Control Pattern macOS](screenshots/macos/widgets/gui_spin_control.png)](screenshots/macos/widgets/gui_spin_control.png) | [![Spin Control Pattern Linux](screenshots/linux/widgets/gui_spin_control.png)](screenshots/linux/widgets/gui_spin_control.png) |
 | [Spreadsheet](reference/widget-reference.md#datagrid)<br/>`gui_spreadsheet` | Interactive spreadsheet table utilizing DataGrid inline cell editors and attributes with dynamic formula calculation. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [![Spreadsheet Linux](screenshots/linux/widgets/gui_spreadsheet.png)](screenshots/linux/widgets/gui_spreadsheet.png) |
 | [Tab Order](reference/widget-reference.md#focus-and-tab-order)<br/>`gui_taborder` | Focus traversal over a small form: creation-order tabbing that skips disabled widgets, non-focusable kinds, and `set_focusable(false)` overrides. | [![Tab Order Windows](screenshots/windows/widgets/gui_taborder.png)](screenshots/windows/widgets/gui_taborder.png) | [![Tab Order macOS](screenshots/macos/widgets/gui_taborder.png)](screenshots/macos/widgets/gui_taborder.png) | [![Tab Order Linux](screenshots/linux/widgets/gui_taborder.png)](screenshots/linux/widgets/gui_taborder.png) |
-| [Vulkan Paint Surface](examples-index.md#application-and-api-demonstrations)<br/>`gui_vulkan_paint` | High-performance GPU rendering canvas embedding Vulkan graphics commands within a standard native window frame. | [![Vulkan Paint Surface Windows](screenshots/windows/widgets/gui_vulkan_paint.png)](screenshots/windows/widgets/gui_vulkan_paint.png) | [![Vulkan Paint Surface macOS](screenshots/macos/widgets/gui_vulkan_paint.png)](screenshots/macos/widgets/gui_vulkan_paint.png) | [![Vulkan Paint Surface Linux](screenshots/linux/widgets/gui_vulkan_paint.png)](screenshots/linux/widgets/gui_vulkan_paint.png) |
+| [Vulkan Paint Surface](examples-index.md#application-and-api-demonstrations)<br/>`gui_vulkan_paint` | High-performance GPU rendering canvas embedding Vulkan graphics commands within a standard native window frame. | [![Vulkan Paint Surface Windows](screenshots/windows/widgets/gui_vulkan_paint.png)](screenshots/windows/widgets/gui_vulkan_paint.png) | *In Development (Cocoa)* | [![Vulkan Paint Surface Linux](screenshots/linux/widgets/gui_vulkan_paint.png)](screenshots/linux/widgets/gui_vulkan_paint.png) |
 
 ## Core Widget Matrix
 
@@ -149,4 +149,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-02T17:56:22.475739+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-02T18:03:28.971222+00:00 UTC.*
