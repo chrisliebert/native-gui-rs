@@ -1,5 +1,30 @@
 # Polish Log
 
+## Pass 94 — Roadmap milestone status reconciliation and macOS platform doc alignment (B-658, 2026-10-02)
+
+- Scope: `docs/roadmaps/product-improvements-roadmap.md`, `docs/platforms/macos.md`,
+  `docs/quality/testing-matrix.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes: Reconciled the product improvements roadmap milestone table and notes
+  with shipped implementation evidence: updated M7 (Accessibility), M10 (Visual
+  regression tests), and M11 (DPI and UX polish APIs) from In progress to Shipped;
+  updated M2 (Theming) and M3 (System theme integration) notes and deliverables to
+  record verified runtime execution (B-645) and Cocoa background color styling fixes
+  (B-650); updated M16 (WYSIWYG visual designer) to document the Cocoa split-view ratio,
+  divider thickness, and non-anchor positioning fixes (B-653). Aligned macOS platform
+  documentation (`docs/platforms/macos.md`) with the B-650..B-656 Cocoa layout, boundary,
+  and toolbar fixes (automatic container flow, SpinBox field/stepper wrapper, TreeView
+  hierarchy reload, LinkLabel native affordance, Separator aspect filling, SplitPane
+  ratio handling, NSScrollView bezel boundaries, Canvas drop shadow, toolbar native SF Symbols,
+  and spin-control window targeting), and documented the `tests/cocoa_contracts.rs`
+  native verification suite across session kickoff and functional testing checklists.
+  Synchronized measured word and page totals in `book/meta/OUTLINE.md` (55 content files,
+  104,079 words, 346.9 pp).
+- Verification: `scripts/check_backlog.py` (30 rows, 0 issues, 0 warnings);
+  `scripts/check_mojibake.py` (clean);
+  `scripts/check_book.py --pages` (55 content files, 104,079 words, 346.9 pp, 0 hygiene issues);
+  `git diff --check` passes cleanly.
+- Trigger: B-658 (Reconcile docs/roadmaps/product-improvements-roadmap.md milestone table with shipped status (M7, M10, M11) and align macOS platform docs with B-650-B-656 Cocoa layout/boundary/toolbar fixes).
+
 ## Pass 93 — Documentation currency and roadmap reconciliation (B-649, 2026-10-02)
 
 - Scope: `docs/platforms/macos.md`, `docs/roadmaps/product-improvements-roadmap.md`,

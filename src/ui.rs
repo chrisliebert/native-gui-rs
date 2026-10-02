@@ -767,6 +767,10 @@ pub trait Backend: TextMeasure {
 
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
 
+/// Minimum height for a `Tabs` widget strip (B-657), ensuring empty tab pages
+/// do not collapse the tab bar to zero height.
+pub const MIN_TABS_HEIGHT: f32 = 30.0;
+
 /// Cross-platform UI manager over a concrete backend implementation.
 pub struct Ui<B: Backend> {
     backend: B,
@@ -818,6 +822,8 @@ pub struct Ui<B: Backend> {
     theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
     /// Windows whose declarative layout is recomputed on resize events (B-648).
     layout_roots: HashSet<WidgetId>,
+    /// Widgets currently hidden via `hide` or `set_visible` (B-657).
+    hidden_widgets: HashSet<WidgetId>,
     pub taffy: taffy::TaffyTree,
     pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>,
     /// Lifecycle events produced by `drain_task_commands`; the event
@@ -854,6 +860,7 @@ impl<B: Backend> Ui<B> {
             on_window_close: HashMap::new(),
             on_window_resize: HashMap::new(),
             layout_roots: HashSet::new(),
+            hidden_widgets: HashSet::new(),
             on_menu_item_selected: HashMap::new(),
             clipboard: None,
             focused: None,
@@ -916,7 +923,14 @@ impl<B: Backend> Ui<B> {
             self.children_index.entry(parent).or_default().push(id);
         }
 
-        let node = self.taffy.new_leaf(taffy::style::Style::default()).unwrap();
+        let mut style = taffy::style::Style::default();
+        if self.hidden_widgets.contains(&id) {
+            style.display = taffy::style::Display::None;
+        }
+        if kind == WidgetKind::Tabs {
+            style.min_size.height = taffy::style::LengthPercentageAuto::length(MIN_TABS_HEIGHT);
+        }
+        let node = self.taffy.new_leaf(style).unwrap();
         self.taffy_nodes.insert(id, node);
 
         // A creation-time size request (`WidgetSpec::with_size` and friends)
@@ -2282,19 +2296,29 @@ impl<B: Backend> Ui<B> {
                     continue;
                 }
                 if let Ok(layout) = self.taffy.layout(*node) {
-                    let (w, h) = (layout.size.width as i32, layout.size.height as i32);
+                    let is_hidden = self.is_effectively_hidden(*id);
+                    let (w, h) = if is_hidden {
+                        (0, 0)
+                    } else {
+                        (layout.size.width as i32, layout.size.height as i32)
+                    };
                     let (x, y) = (layout.location.x as i32, layout.location.y as i32);
                     // Apply each component only when it changed: the spec
                     // carries the values written by the last pass, so an
                     // unchanged branch never re-writes native geometry
                     // (PERF-006). A non-positive component is skipped
-                    // because `set_size` rejects it without any effect. The
+                    // because `set_size` rejects it without any effect,
+                    // except for hidden widgets which report 0x0 (B-657). The
                     // scan itself stays full-range because taffy can
                     // reposition siblings of a changed branch.
                     let spec = self.widgets.get(id);
-                    let size_changed =
-                        w > 0 && h > 0 && spec.is_some_and(|spec| spec.size != Some((w, h)));
-                    let position_changed = spec.is_some_and(|spec| spec.position != Some((x, y)));
+                    let size_changed = if is_hidden {
+                        spec.is_some_and(|spec| spec.size != Some((0, 0)))
+                    } else {
+                        w > 0 && h > 0 && spec.is_some_and(|spec| spec.size != Some((w, h)))
+                    };
+                    let position_changed =
+                        !is_hidden && spec.is_some_and(|spec| spec.position != Some((x, y)));
                     if size_changed || position_changed {
                         widget_updates.push((
                             *id,
@@ -2454,21 +2478,36 @@ impl<B: Backend> Ui<B> {
                         taffy::style::FlexDirection::Row | taffy::style::FlexDirection::RowReverse
                     )
                 });
+            let is_hidden = self.is_effectively_hidden(id);
             let wants_width = parent_row && style.size.width == taffy::style::Dimension::auto();
             let wants_height = style.size.height == taffy::style::Dimension::auto();
-            let natural = if is_leaf && (wants_width || wants_height) {
+            let natural = if !is_hidden && is_leaf && (wants_width || wants_height) {
                 self.backend.natural_size(id)
             } else {
                 None
             };
             let mut next = style;
             let mut changed = false;
+            let expected_display = if is_hidden {
+                taffy::style::Display::None
+            } else {
+                taffy::style::Display::Flex
+            };
+            if next.display != expected_display {
+                next.display = expected_display;
+                changed = true;
+            }
             if next.min_size.width != taffy::style::LengthPercentageAuto::length(0.0) {
                 next.min_size.width = taffy::style::LengthPercentageAuto::length(0.0);
                 changed = true;
             }
-            if next.min_size.height != taffy::style::LengthPercentageAuto::length(0.0) {
-                next.min_size.height = taffy::style::LengthPercentageAuto::length(0.0);
+            let min_height = if self.widgets.get(&id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
+                MIN_TABS_HEIGHT
+            } else {
+                0.0
+            };
+            if next.min_size.height != taffy::style::LengthPercentageAuto::length(min_height) {
+                next.min_size.height = taffy::style::LengthPercentageAuto::length(min_height);
                 changed = true;
             }
             if let Some((natural_width, natural_height)) = natural {
@@ -2628,6 +2667,16 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        self.hidden_widgets.remove(&widget_id);
+        if let Some(&node) = self.taffy_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.taffy.style(node).cloned() {
+                if style.display != taffy::style::Display::Flex {
+                    style.display = taffy::style::Display::Flex;
+                    let _ = self.taffy.set_style(node, style);
+                }
+            }
+        }
+        self.invalidate_layout(widget_id);
         self.backend.show(widget_id)
     }
 
@@ -2636,7 +2685,47 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        self.hidden_widgets.insert(widget_id);
+        if let Some(&node) = self.taffy_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.taffy.style(node).cloned() {
+                if style.display != taffy::style::Display::None {
+                    style.display = taffy::style::Display::None;
+                    let _ = self.taffy.set_style(node, style);
+                }
+            }
+        }
+        self.invalidate_layout(widget_id);
         self.backend.hide(widget_id)
+    }
+
+    /// Sets whether a widget is visible or hidden (B-657).
+    ///
+    /// Hidden widgets are given `display: Display::None` in the layout tree so
+    /// they do not occupy layout space during `compute_layout`.
+    pub fn set_visible(&mut self, widget_id: WidgetId, visible: bool) -> GuiResult<()> {
+        if visible {
+            self.show(widget_id)
+        } else {
+            self.hide(widget_id)
+        }
+    }
+
+    /// Whether the widget is currently visible (not hidden via [`Self::hide`]).
+    pub fn is_visible(&self, widget_id: WidgetId) -> bool {
+        self.widgets.contains_key(&widget_id) && !self.is_effectively_hidden(widget_id)
+    }
+
+    /// Whether the widget is effectively hidden, either directly via [`Self::hide`]
+    /// or by having an ancestor that is hidden (B-657).
+    pub fn is_effectively_hidden(&self, widget_id: WidgetId) -> bool {
+        let mut cursor = Some(widget_id);
+        while let Some(id) = cursor {
+            if self.hidden_widgets.contains(&id) {
+                return true;
+            }
+            cursor = self.widgets.get(&id).and_then(|spec| spec.parent);
+        }
+        false
     }
 
     /// Removes a widget (and, recursively, its descendants) from the UI tree.
@@ -2679,6 +2768,7 @@ impl<B: Backend> Ui<B> {
         self.keyed_rows.remove(&widget_id);
         self.keyed_selection.remove(&widget_id);
         self.layout_roots.remove(&widget_id);
+        self.hidden_widgets.remove(&widget_id);
         if self.focused == Some(widget_id) {
             self.focused = None;
         }
@@ -3054,11 +3144,7 @@ impl<B: Backend> Ui<B> {
                     self.note_task_outcome(&command, result, &mut report);
                 }
                 TaskCommand::SetVisible { widget_id, visible } => {
-                    let result = if *visible {
-                        self.show(*widget_id)
-                    } else {
-                        self.hide(*widget_id)
-                    };
+                    let result = self.set_visible(*widget_id, *visible);
                     self.note_task_outcome(&command, result, &mut report);
                 }
                 TaskCommand::SetDataListItems { widget_id, items } => {
@@ -7631,5 +7717,146 @@ mod tests {
             assert_eq!(ui.widget(widget).cloned(), before);
             assert!(ui.widget(widget).unwrap().completion_items.is_empty());
         }
+    }
+
+    #[test]
+    fn hidden_widget_in_container_does_not_take_layout_space_and_has_zero_dimension() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui
+            .create(WidgetKind::Container, Some("col"))
+            .expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+
+        let item1 = ui.create(WidgetKind::Label, Some("item1")).expect("item1");
+        ui.set_size(item1, 200, 30).expect("item1 size");
+
+        let chooser = ui
+            .create(WidgetKind::FileChooserDialog, Some("hidden_chooser"))
+            .expect("chooser");
+        ui.set_size(chooser, 200, 40).expect("chooser size");
+
+        let item2 = ui.create(WidgetKind::Label, Some("item2")).expect("item2");
+        ui.set_size(item2, 200, 30).expect("item2 size");
+
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, item1).expect("attach item1");
+        ui.attach(column, chooser).expect("attach chooser");
+        ui.attach(column, item2).expect("attach item2");
+
+        // Hide chooser before computing layout
+        ui.hide(chooser).expect("hide chooser");
+        assert!(!ui.is_visible(chooser));
+        assert!(ui.is_visible(item1));
+        assert!(ui.is_visible(item2));
+
+        ui.compute_layout(window, 400.0, 300.0).expect("layout pass");
+
+        // Hidden chooser must have zero dimension
+        assert_eq!(
+            ui.widget(chooser).and_then(|spec| spec.size),
+            Some((0, 0)),
+            "hidden widget must report zero dimension in computed size"
+        );
+        let chooser_node = *ui.taffy_nodes.get(&chooser).expect("taffy node");
+        let chooser_layout = ui.taffy.layout(chooser_node).expect("taffy layout");
+        assert_eq!(chooser_layout.size.width, 0.0);
+        assert_eq!(chooser_layout.size.height, 0.0);
+
+        // item2 must not be displaced by the hidden chooser
+        let item1_y = ui.widget(item1).and_then(|spec| spec.position).map(|pos| pos.1).unwrap_or(0);
+        let item2_y = ui.widget(item2).and_then(|spec| spec.position).map(|pos| pos.1).unwrap_or(0);
+        assert_eq!(item1_y, 0);
+        assert_eq!(
+            item2_y, 30,
+            "item2 must follow immediately after item1 without space taken by hidden chooser"
+        );
+
+        // Re-showing the chooser restores its layout participation
+        ui.show(chooser).expect("show chooser");
+        assert!(ui.is_visible(chooser));
+        ui.compute_layout(window, 400.0, 300.0).expect("layout pass");
+
+        assert_eq!(
+            ui.widget(chooser).and_then(|spec| spec.size),
+            Some((200, 40)),
+            "visible chooser restores its size"
+        );
+        let item2_y_after = ui.widget(item2).and_then(|spec| spec.position).map(|pos| pos.1).unwrap_or(0);
+        assert_eq!(
+            item2_y_after, 70,
+            "item2 must now be placed after item1 (30) + chooser (40)"
+        );
+    }
+
+    #[test]
+    fn empty_or_childless_tabs_preserves_minimum_height_in_compute_layout() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui
+            .create(WidgetKind::Container, Some("col"))
+            .expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+
+        // 1. Childless Tabs widget
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        let following = ui.create(WidgetKind::Label, Some("below")).expect("label");
+        ui.set_size(following, 200, 20).expect("following size");
+
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, tabs).expect("attach tabs");
+        ui.attach(column, following).expect("attach following");
+
+        ui.compute_layout(window, 500.0, 400.0).expect("layout pass");
+
+        let tabs_size = ui.widget(tabs).and_then(|spec| spec.size).expect("tabs size");
+        assert!(
+            tabs_size.1 >= MIN_TABS_HEIGHT as i32,
+            "childless tabs must preserve minimum height ({}), got {}",
+            MIN_TABS_HEIGHT,
+            tabs_size.1
+        );
+        let tabs_node = *ui.taffy_nodes.get(&tabs).expect("taffy node");
+        let tabs_layout = ui.taffy.layout(tabs_node).expect("taffy layout");
+        assert!(
+            tabs_layout.size.height >= MIN_TABS_HEIGHT,
+            "childless tabs taffy height must be >= {}, got {}",
+            MIN_TABS_HEIGHT,
+            tabs_layout.size.height
+        );
+        let following_y = ui.widget(following).and_then(|spec| spec.position).map(|p| p.1).unwrap_or(0);
+        assert!(
+            following_y >= MIN_TABS_HEIGHT as i32,
+            "following widget y offset must be >= tabs minimum height, got {}",
+            following_y
+        );
+
+        // 2. Tabs widget with empty container pages (WYSIWYG editor pattern)
+        let page1 = ui.create(WidgetKind::Container, None).expect("page1");
+        let page2 = ui.create(WidgetKind::Container, None).expect("page2");
+        ui.attach(tabs, page1).expect("attach page1");
+        ui.attach(tabs, page2).expect("attach page2");
+
+        ui.compute_layout(window, 500.0, 400.0).expect("layout pass with empty pages");
+
+        let tabs_size_pages = ui.widget(tabs).and_then(|spec| spec.size).expect("tabs size with pages");
+        assert!(
+            tabs_size_pages.1 >= MIN_TABS_HEIGHT as i32,
+            "tabs with empty container pages must preserve minimum height ({}), got {}",
+            MIN_TABS_HEIGHT,
+            tabs_size_pages.1
+        );
+        let following_y_pages = ui.widget(following).and_then(|spec| spec.position).map(|p| p.1).unwrap_or(0);
+        assert!(
+            following_y_pages >= MIN_TABS_HEIGHT as i32,
+            "following widget y offset must remain >= tabs minimum height with empty pages, got {}",
+            following_y_pages
+        );
     }
 }
