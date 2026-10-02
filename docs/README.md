@@ -1,6 +1,6 @@
 # Documentation Map
 
-Welcome to the `nrg` documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks.
+Welcome to the canonical `nrg` 1.0 documentation hub (formerly published as `native-gui-rs`). This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa — shipped with modern `objc2`, 378 passing tests, and 56/58 Retina captures; VulkanCanvas pending CAP-026 GPU surface degradation contract), alongside the headless `Mock` backend for CI.
 
 Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, and widget-expansion plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (retired coordination staging files), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
 
@@ -104,7 +104,7 @@ python scripts/update_screenshot_gallery.py
 
 ## 🍎 macOS Subsystem (Cocoa)
 
-- [macOS (Cocoa) Backend](platforms/macos.md) — The single macOS document: requirements (`GH-005`), detailed design and implementation status, test plan, contributor runbook (host setup, cross-target checks, smoke order, table-bridge checklist), and the backend bounty.
+- [macOS (Cocoa) Backend](platforms/macos.md) — The single macOS document: requirements (`GH-005`), detailed design and shipped implementation status (modern `objc2`, live Apple Silicon verification, B-632, B-645, B-650..B-656), test plan, and contributor runbook.
 
 ---
 
@@ -218,7 +218,7 @@ python scripts/update_screenshot_gallery.py
 | [GTK Sample Audit](audits/gtk-sample-audit.md) | Audits | Comparison with GTK4 demo and GNOME applications |
 | [Independent PhD Review Board Report](defense/phd-defense-independent-review-2026-09-15.md) | Reviews | Independent second-board critique and governance remediation ARs |
 | [Launch Blog Post](business/launch-blog-post.md) | Marketing | Public project introduction and visual launch article |
-| [macOS (Cocoa) Backend](platforms/macos.md) | macOS | Requirements, design, test plan, runbook, and bounty in one document |
+| [macOS (Cocoa) Backend](platforms/macos.md) | macOS | Requirements, design, shipped status, test plan, and runbook in one document |
 | [Marketing Launch Kit](business/marketing-launch-kit.md) | Marketing | Social copy, press kit, and outreach materials |
 | [MCP Development Acceleration](spikes/mcp-development-acceleration.md) | Spikes / RFC | Model Context Protocol integration and developer acceleration |
 | [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) | Spikes / RFC | Win32 lane module boundaries and the 14k-line execution trigger |

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -24,7 +25,7 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(check_dx_metrics)
 
 CLEAN_MAIN = """\
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 fn main() -> GuiResult<()> {
     app::run("Demo", Demo::default())
@@ -39,6 +40,10 @@ def tutorial_with_sample(sample: str) -> str:
 class EntryPointTests(unittest.TestCase):
     def test_clean_entry_point_passes(self) -> None:
         self.assertEqual(check_dx_metrics.scan_entry_point(CLEAN_MAIN), [])
+
+    def test_legacy_shim_prelude_passes(self) -> None:
+        text = CLEAN_MAIN.replace("use nrg::prelude::*;", "use native_gui_rs::prelude::*;")
+        self.assertEqual(check_dx_metrics.scan_entry_point(text), [])
 
     def test_cfg_attribute_is_flagged(self) -> None:
         text = CLEAN_MAIN + '#[cfg(feature = "windows-backend")]\nfn win_only() {}\n'
@@ -110,6 +115,23 @@ class SurfaceTests(unittest.TestCase):
 
 
 class RenderTests(unittest.TestCase):
+    def test_manifest_renders_canonical_nrg_dependency(self) -> None:
+        manifest = (
+            '[package]\nname = "{{project-name}}"\n\n'
+            '[dependencies]\n'
+            'nrg = { version = "1.0", default-features = false }\n'
+        )
+        repo = Path("/tmp/fake-repo")
+        rendered = check_dx_metrics.render_manifest(manifest, repo)
+        expected_path = Path(repo).resolve().as_posix()
+        self.assertIn('name = "starter-check"', rendered)
+        self.assertIn(
+            f'nrg = {{ path = "{expected_path}", default-features = false }}',
+            rendered,
+        )
+        self.assertNotIn("{{project-name}}", rendered)
+        self.assertNotIn('version = "1.0"', rendered)
+
     def test_manifest_renders_placeholder_and_path_dependency(self) -> None:
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
@@ -123,6 +145,40 @@ class RenderTests(unittest.TestCase):
         self.assertIn(f'path = "{expected_path}"', rendered)
         self.assertNotIn("{{project-name}}", rendered)
         self.assertNotIn('version = "0.1"', rendered)
+
+    def test_manifest_renders_shim_with_existing_crates_dir(self) -> None:
+        manifest = (
+            '[package]\nname = "{{project-name}}"\n\n'
+            '[dependencies]\n'
+            'native-gui-rs = { version = "1.0", default-features = false }\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            shim = repo / "crates" / "nrg_shim"
+            shim.mkdir(parents=True)
+            rendered = check_dx_metrics.render_manifest(manifest, repo)
+            expected_path = shim.resolve().as_posix()
+            self.assertIn(
+                f'native-gui-rs = {{ path = "{expected_path}", default-features = false }}',
+                rendered,
+            )
+
+    def test_manifest_renders_nrg_even_when_shim_dir_exists(self) -> None:
+        manifest = (
+            '[package]\nname = "{{project-name}}"\n\n'
+            '[dependencies]\n'
+            'nrg = { version = "1.0", default-features = false }\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            shim = repo / "crates" / "nrg_shim"
+            shim.mkdir(parents=True)
+            rendered = check_dx_metrics.render_manifest(manifest, repo)
+            expected_path = repo.resolve().as_posix()
+            self.assertIn(
+                f'nrg = {{ path = "{expected_path}", default-features = false }}',
+                rendered,
+            )
 
 
 if __name__ == "__main__":
