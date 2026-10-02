@@ -15,8 +15,11 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
   runbook, and bounty.
 - `prd.md` (GH-005, M1) and `docs/backlog.md` (COCOA items B-178…B-181 under epic B-150; B-152 contributor guide).
 - `docs/quality/testing-matrix.md` — `MATRIX-007` Cocoa cell (CI-only, currently L0 compile).
+- `docs/backlog.md` is the only source for active/claimable rows; completed rows and dispatch history belong to `docs/archive/backlog-archive.md`. Never claim an archived ID. If the archive is missing or empty while the active backlog says history was moved there, report the mismatch instead of inferring status.
 
-## Current state (verified 2026-09-18)
+Use [macos-dev](../macos-dev/SKILL.md) to select the live priority. ObjC2 modernization is the first strategic Cocoa item after any active P0 blocker; the deprecated-warning suppression described below is not a migration.
+
+## Historical implementation snapshot (verified 2026-09-18; revalidate before work)
 
 | Item | State |
 |---|---|
@@ -29,8 +32,8 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
 ## Files to touch, in order
 
 1. **`Cargo.toml` — decide the crate stack first.** Options:
-   - **Recommended:** migrate to `objc2`/`objc2-app-kit`/`objc2-foundation` (0.6.x / 0.3.x). Complete auto-generated AppKit bindings (the deprecated `cocoa` crate lacks `setButtonType_`, `NSProgressIndicator`, `NSSlider`, `NSDatePicker` methods — the stub already had to comment them out), `Retained<T>` memory model, `MainThreadMarker`. Replaces the `objc` `sel_impl!`/`msg_send!` hacks.
-   - Legacy: keep `cocoa`/`objc` for continuity with the bounty note. B-178 added the module-scoped `#[allow(deprecated)]` and B-177 declared the upstream `cargo-clippy` cfg value in `Cargo.toml`, so the `-D warnings` clippy lane is now green; an objc2 migration remains a standalone future decision (the legacy bindings still lack some AppKit methods).
+   - **Priority:** migrate to `objc2`/`objc2-app-kit`/`objc2-foundation` using the latest mutually compatible stable releases that satisfy the repository MSRV and macOS deployment target. Verify versions and APIs against current upstream docs at execution time; do not copy historical pins. Use generated AppKit bindings, `Retained<T>`, and `MainThreadMarker` to replace the legacy `sel_impl!`/`msg_send!` path.
+   - Keep `cocoa`/`objc` only for a documented, evidence-backed migration blocker. B-178/B-177's lint allowances and cfg declaration clear clippy noise; they do not complete the ObjC2 migration. B-177 is historical and must be resolved from the archive, not treated as an active row.
    Record the decision in `docs/backlog.md` / the design doc. Target-gate deps; make the `cocoa-backend` feature enable them via `dep:`.
 2. **`src/backend/mod.rs`** — done in B-178: gating is `#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]`; keep it aligned with GTK/Win32.
 3. **`src/backend/macos_cocoa.rs`** — extend the existing `MacosBackend` (B-178: struct, full `Backend` impl, AppKit pump, lifecycle; read the file first). Add the remaining widget arms and `set_*` apply logic, mirroring `Win32Backend` (`src/backend/windows_win32.rs`).

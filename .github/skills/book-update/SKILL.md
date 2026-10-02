@@ -36,6 +36,7 @@ plumbing, backlog bookkeeping).
      feature gates — verify against `src/`, never guess);
    - update capability status honestly (mirror `docs/quality/testing-matrix.md` and
      `docs/backlog.md`); never claim parity the matrix does not show;
+     For backlog status, treat `docs/backlog.md` as active work and `docs/archive/backlog-archive.md` as completed history only; archived rows are not open or claimable.
    - add or adjust **Platform note** / **Honesty** callouts where behavior differs;
    - keep samples under ~40 lines and point long programs at the `examples/` file.
 4. **Refresh the ledger.** Update `Current pp` (1 page ≈ 300 words) and `Status` for

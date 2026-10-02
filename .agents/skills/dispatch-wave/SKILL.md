@@ -17,7 +17,7 @@ Turns the open backlog into N conflict-free lanes, dispatches one concurrent Ant
 ## Preconditions — check before designing anything
 
 1. **Host dispatch mechanism**: You must have access to the `invoke_subagent` tool.
-2. **Backlog state**: `python scripts/check_backlog.py` must be green (0 issues) before you touch the file; note open/claimed counts and the current highest `B-` id.
+2. **Backlog state**: `python scripts/check_backlog.py` must be green (0 issues) before you touch the file; note open/claimed counts and the current highest `B-` id. `docs/backlog.md` is the only claimable source; `docs/archive/backlog-archive.md` contains completed history only. Never queue or claim archived rows. If the archive is missing/empty despite the active backlog saying history was moved, stop and report the mismatch; do not recreate historical rows.
 3. **Wave size**: ~5 lanes on a 12-core/32 GB host. More lanes queue on the shared cargo target-dir lock and multiply model-rate pressure; fewer underuse the host.
 4. **Terminal / pty host alive**: `run_in_terminal` must actually execute a command — verify with a side-effect probe (write a scratch file, read it back). If every command returns "Command produced no output" and probe files are never created, the window's **pty host is dead**; see the section below. Do not design or dispatch a wave on a dead terminal: every verification gate and the `code chat` CLI dispatch path go through it.
 
