@@ -32,6 +32,7 @@ The desktop roadmap provides the architectural foundation: M4 establishes the UI
 | M14 | Window state persistence | Save and restore geometry/state | P3 | S | Shipped |
 | M15 | Threading contract hardening | Explicit Send/Sync policy and docs | P3 | S | Shipped |
 | M16 | WYSIWYG visual designer | Local desktop editor with palette, drag-and-drop canvas, property inspector, and live preview | P2 | XL | Shipped (v1) |
+| M17 | Embedded GPU & Canvas degradation | GPU surface capability discovery, degradation contract, and Metal bridge (CAP-022, CAP-026) | P3 | M | Planned |
 
 ### Status legend and evidence (reviewed 2026-10-02)
 
@@ -49,7 +50,9 @@ unfinished platform program.
   pass); the supported native examples launched and have window-scoped Retina
   captures. Captures establish rendering, not interaction coverage. This
   milestone does not mean every shared capability maps to Cocoa: for example,
-  `VulkanCanvas` remains unsupported, and the current platform matrix remains
+  `VulkanCanvas` remains unsupported pending the [CAP-026 cross-platform GPU bridge degradation contract](../decisions/cap-026-gpu-surface-contract.md)
+  (capability discovery via `ui.supports_capability("vulkan_surface")`, typed `GuiError::UnsupportedCapability`,
+  diagnostic placeholders, and forward-looking `CAMetalLayer` bridging), and the current platform matrix remains
   authoritative for capability status.
 - **M2 — In progress:** theme tokens, overrides, and native mappings are
   implemented; full Cocoa runtime execution is verified (B-645), and Cocoa
@@ -103,6 +106,10 @@ unfinished platform program.
   program is B-292. Cocoa split-view pane layout, divider thickness, and ratio
   handling were fixed in B-653 (`plan_split`, vertical orientation, side-by-side
   panes eliminating Ready/Redo overlap in `gui_wysiwyg_editor`).
+- **M17 — Planned:** embedded GPU surface capability discovery, graceful
+  degradation semantics, diagnostic fallback rendering, and native Apple Metal
+  (`CAMetalLayer`) bridging under [CAP-022](../decisions/cap-022-gpu-acceleration-contract.md)
+  and [CAP-026](../decisions/cap-026-gpu-surface-contract.md) (B-175, B-664).
 
 ### PRD and Backlog story mapping
 
@@ -117,6 +124,7 @@ unfinished platform program.
 - M11–M14 → GH-019, B-153 (polish APIs, CF_HDROP drag and drop)
 - M15 → GH-016 (threading contract)
 - M16 → GH-035 (WYSIWYG visual designer)
+- M17 → GH-011, B-175, B-664 (CAP-022 GPU surface, CAP-026 degradation contract and Metal bridge)
 - Core Maintenance → B-152 (backend contributor guides)
 
 ## Milestone details
@@ -225,6 +233,25 @@ Acceptance criteria:
 
 - New APIs fully documented with examples and tests.
 
+### M17: Embedded GPU surfaces and graceful degradation (CAP-022, CAP-026)
+
+**Status: Planned / design contracts landed (2026-10-02; B-175, B-664).**
+
+Deliverables:
+
+- Pre-flight capability discovery protocol: `Ui::supports_capability("vulkan_surface")` and typed `GpuSurfaceCapabilities` (CAP-026).
+- Honest error taxonomy replacing `UnsupportedWidget("vulkan_canvas")` with `GuiError::UnsupportedCapability("vulkan_surface")` across all backends.
+- Configurable degradation policy (`StrictFail`, `DiagnosticPlaceholder`, `Canvas2DFallback`) to preserve Taffy layout geometry when hardware acceleration is unavailable.
+- Diagnostic placeholder rendering contract with theme-aware borders and platform diagnostic badges.
+- Native Apple Silicon Metal surface bridging (`MetalCanvas` / `CAMetalLayer` with `raw-window-handle` v0.6 support).
+- Headless Mock bisimulation allowing programmatic capability toggling in CI.
+
+Acceptance criteria:
+
+- `Ui::supports_capability` allows querying GPU capability before widget creation.
+- Non-Vulkan platforms (clean macOS Cocoa) return typed `UnsupportedCapability` or render non-collapsing diagnostic placeholders.
+- Mock backend tests verify all degradation states without hardware GPU dependencies.
+
 ## Execution order
 
 Phase 1:
@@ -241,7 +268,7 @@ Phase 3:
 
 Phase 4:
 
-- M6, M11, M12, M13, M14, M15
+- M6, M11, M12, M13, M14, M15, M17
 
 ## Tracking
 

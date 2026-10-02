@@ -1058,6 +1058,9 @@ pub struct WidgetSpec {
     /// Optional grouping metadata (radio-like widgets).
     pub group_name: Option<String>,
     /// Optional tab labels metadata (`WidgetKind::Tabs`).
+    ///
+    /// Tab strip height is dynamically resolved in layout passes from backend measurements
+    /// or typography scaling, backed by a minimum floor (B-657, B-662) to prevent collapse.
     pub tab_items: Vec<String>,
     /// Optional selected item index metadata.
     pub selected_index: Option<usize>,
@@ -1359,6 +1362,11 @@ impl WidgetSpec {
     }
 
     /// Sets tab labels metadata.
+    ///
+    /// When rendered within a layout, tab strips automatically enforce a dynamic
+    /// typography- and DPI-aware minimum height floor based on backend measurements
+    /// (or falling back to 30.0pt, B-657, B-662), ensuring empty or short tab pages
+    /// do not collapse the tab header strip.
     pub fn with_tab_items(mut self, items: impl IntoIterator<Item = String>) -> Self {
         self.tab_items = items.into_iter().collect();
         self
