@@ -22,11 +22,11 @@ The desktop roadmap provides the architectural foundation: M4 establishes the UI
 | M4 | Async bridge | Safe task scheduling and UI-thread message bridge | P1 | L | Shipped |
 | M5 | State and data binding | Observable store with widget bindings | P1 | XL | In progress |
 | M6 | Localization | Locale-aware text and formatting APIs | P1 | M | Shipped |
-| M7 | Accessibility | Focus order, labels, keyboard navigation | P1 | L | In progress |
+| M7 | Accessibility | Focus order, labels, keyboard navigation | P1 | L | Shipped |
 | M8 | Declarative macro | Ergonomic DSL for widget trees and bindings | P2 | L | Shipped |
 | M9 | GUI builder round-trip | JSON import/export and live preview improvements | P2 | M | Shipped |
-| M10 | Visual regression tests | Deterministic snapshots for Mock backend | P2 | M | In progress |
-| M11 | DPI and UX polish APIs | Scale factor, icons, tooltips | P2 | M | In progress |
+| M10 | Visual regression tests | Deterministic snapshots for Mock backend | P2 | M | Shipped |
+| M11 | DPI and UX polish APIs | Scale factor, icons, tooltips | P2 | M | Shipped |
 | M12 | Motion system | Basic transitions and animation timing callbacks | P3 | M | Planned |
 | M13 | Drag and drop | In-app and OS file drag/drop behavior | P3 | L | Shipped |
 | M14 | Window state persistence | Save and restore geometry/state | P3 | S | Shipped |
@@ -52,9 +52,13 @@ unfinished platform program.
   `VulkanCanvas` remains unsupported, and the current platform matrix remains
   authoritative for capability status.
 - **M2 — In progress:** theme tokens, overrides, and native mappings are
-  implemented; live Cocoa runtime execution verified (B-645).
+  implemented; full Cocoa runtime execution is verified (B-645), and Cocoa
+  background-color rendering and container flow defects were resolved in B-650
+  (TextArea documentView background painting, verified 6-widget color
+  application in `gui_widget_background_colors`).
 - **M3 — In progress:** system-theme detection, capability reporting, and
-  `ThemeChanged` are implemented; live Cocoa runtime execution verified (B-645).
+  `ThemeChanged` are implemented; full Cocoa runtime execution and theme event
+  propagation are verified (B-645).
 - **M4 — Shipped:** bounded `UiProxy` command channel and UI-thread drain
   semantics (B-149). Wake hooks are implemented by Mock and Win32; GTK4 and
   Cocoa use the default no-hook path and drain queued commands on a later
@@ -96,7 +100,9 @@ unfinished platform program.
   `docs/quality/safety-evidence.md`.
 - **M16 — Shipped (v1):** palette, retained canvas, inspector, preview,
   undo/redo, and versioned JSON (B-054-B-060); the five-year improvement
-  program is B-292.
+  program is B-292. Cocoa split-view pane layout, divider thickness, and ratio
+  handling were fixed in B-653 (`plan_split`, vertical orientation, side-by-side
+  panes eliminating Ready/Redo overlap in `gui_wysiwyg_editor`).
 
 ### PRD and Backlog story mapping
 
@@ -136,16 +142,20 @@ Acceptance criteria:
 
 ### M2-M3: Theming and system theme
 
+**Status: In progress / runtime-verified (2026-10-02; B-645, B-650).**
+
 Deliverables:
 
 - Introduce Theme struct with palette and spacing primitives.
 - Add optional runtime theme update callback/event.
 - Provide backend mappings for light and dark variants.
+- Fix per-widget background color overrides across platforms, including Cocoa (B-650).
 
 Acceptance criteria:
 
 - Theme applies consistently across supported widgets.
 - Runtime theme switch updates without process restart.
+- Cocoa background colors render accurately across child controls (verified in `gui_widget_background_colors` via B-645/B-650).
 
 ### M4: Async bridge
 
@@ -185,8 +195,9 @@ Acceptance criteria:
 Delivered so far: the `ui!` statement macro with per-node attributes and the
 `menu!` menu-bar macro, plus `Signal` observability (B-151/B-260), the
 versioned design document with JSON load/save, validation, and the live
-preview pipeline (B-055/B-057/B-059), and screenshot manifest plus canvas
-paint-evidence verification (B-006/B-203). Remaining scope below.
+preview pipeline (B-055/B-057/B-059), screenshot manifest plus canvas
+paint-evidence verification (B-006/B-203), and Cocoa split-view ratio / pane
+layout fixes (B-653). Remaining scope below.
 
 Deliverables:
 

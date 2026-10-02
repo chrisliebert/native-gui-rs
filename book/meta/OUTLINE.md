@@ -101,10 +101,11 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 Measured 2026-10-02 after restoring Chapter 40's missing content,
 synchronizing chapter skeleton headings, reconciling M1/M14/M15 roadmap
-documentation currency (B-649), and documenting shared File Manager dialog
-layout and multiple layout roots (B-646):
+documentation currency (B-649), documenting shared File Manager dialog
+layout and multiple layout roots (B-646), and Cocoa container flow, boundary,
+and toolbar layout fixes (B-650..B-656):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-103,432 words ≈ **344.8 pages** (`python scripts/check_book.py --pages` is
+104,079 words ≈ **346.9 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -116,12 +117,12 @@ above.
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 36.6 |
 | Part II | 138 | 116.7 |
-| Part III | 104 | 59.8 |
+| Part III | 104 | 61.9 |
 | Part IV | 68 | 52.1 |
-| Part V | 74 | 38.6 |
-| Part VI | 26 | 11.2 |
+| Part V | 74 | 38.5 |
+| Part VI | 26 | 11.3 |
 | Appendices | 35 | 22.1 |
-| **Total** | **523** | **344.8** |
+| **Total** | **523** | **346.9** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
