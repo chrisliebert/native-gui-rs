@@ -3,22 +3,22 @@
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::GuiResult;
+use nrg::GuiResult;
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-use native_gui_rs::GuiError;
+use nrg::GuiError;
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-use native_gui_rs::backend::linux_gtk::GtkBackend;
+use nrg::backend::linux_gtk::GtkBackend;
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use gtk4 as gtk;
 
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-use native_gui_rs::backend::windows_win32::Win32Backend;
+use nrg::backend::windows_win32::Win32Backend;
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-use native_gui_rs::backend::macos_cocoa::MacosBackend;
+use nrg::backend::macos_cocoa::MacosBackend;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -39,7 +39,7 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, Ui, UiEvent, WidgetKind};
+use nrg::{ContainerDirection, Ui, UiEvent, WidgetKind};
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 fn make_backend(app_id: &str) -> GuiResult<GtkBackend> {
@@ -130,6 +130,7 @@ fn parse_widget_kind(label: &str) -> WidgetKind {
         "Checkbox" => WidgetKind::Checkbox,
         "ComboBox" => WidgetKind::ComboBox,
         "ProgressBar" => WidgetKind::ProgressBar,
+        "Calendar" => WidgetKind::Calendar,
         _ => WidgetKind::Label,
     }
 }
@@ -171,6 +172,7 @@ fn kind_name(kind: WidgetKind) -> &'static str {
         WidgetKind::ColorDialog => "ColorDialog",
         WidgetKind::FontDialog => "FontDialog",
         WidgetKind::Toolbar => "Toolbar",
+        WidgetKind::Calendar => "Calendar",
     }
 }
 
@@ -478,11 +480,13 @@ fn main() {
             }
             UiEvent::SelectionChanged {
                 widget_id,
-                selected: Some(kind_text),
+                ref selected,
                 index: _,
             } if widget_id == kind_combo => {
-                selected_kind = parse_widget_kind(&kind_text);
-                pending_status = Some(format!("Selected: {}", kind_name(selected_kind)));
+                if let Some(kind_text) = selected {
+                    selected_kind = parse_widget_kind(kind_text);
+                    pending_status = Some(format!("Selected: {}", kind_name(selected_kind)));
+                }
             }
             UiEvent::TextChanged { widget_id, text } if widget_id == text_input => {
                 draft_text = text;

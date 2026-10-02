@@ -265,6 +265,7 @@ mod tests {
             (WidgetKind::ColorDialog, AccessibleRole::Dialog),
             (WidgetKind::FontDialog, AccessibleRole::Dialog),
             (WidgetKind::Toolbar, AccessibleRole::Toolbar),
+            (WidgetKind::Calendar, AccessibleRole::DatePicker),
         ];
 
         // Canary: the table must stay in lockstep with the abstractable set.

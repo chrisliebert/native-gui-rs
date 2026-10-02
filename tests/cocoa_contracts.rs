@@ -11,7 +11,8 @@ use native_gui_rs::{GuiError, Ui, WidgetKind};
 /// native surface only.
 #[test]
 fn cocoa_native_contract_invariants() {
-    let mut ui = Ui::new(CocoaBackend::new("com.native_gui_rs.tests.cocoa_contracts"));
+    let backend = CocoaBackend::new().expect("create backend");
+    let mut ui = Ui::new(backend);
 
     let window = ui.create(WidgetKind::Window, Some("Native Contracts")).expect("create window");
     let container = ui.create(WidgetKind::Container, None).expect("create container");
@@ -21,14 +22,14 @@ fn cocoa_native_contract_invariants() {
     ui.attach(container, button).expect("attach button");
 
     // 1. Refusal Taxonomy (transactional no-mutation on the native record)
-    let refusal = ui.set_value_range(button, 0, 100);
+    let refusal = ui.set_range(button, 0, 100);
     assert!(
         matches!(refusal, Err(GuiError::UnsupportedWidget(_))),
         "Cocoa must reject invalid properties transactionally"
     );
 
     let slider = ui.create(WidgetKind::Slider, None).expect("create slider");
-    let range_err = ui.set_value_range(slider, 100, 0); // min > max
+    let range_err = ui.set_range(slider, 100, 0); // min > max
     assert!(
         matches!(range_err, Err(GuiError::Backend(_))),
         "Cocoa must reject inverted ranges"

@@ -1688,7 +1688,7 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::LayoutRoot => |ui, id| ui.set_layout_root(id),
         WidgetProperty::WindowCallback => |ui, id| ui.on_window_close(id, || {}),
         WidgetProperty::NativeHandle => {
-            |ui, id| ui.vulkan_canvas_handle(id).map(|_handle| ())
+            |ui, id| ui.native_handle(id).map(|_handle| ())
         }
         WidgetProperty::DrawDemoCube => |ui, id| ui.draw_demo_cube(id),
         WidgetProperty::CopyToClipboard => |ui, id| ui.copy_to_clipboard(id),

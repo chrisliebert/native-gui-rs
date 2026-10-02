@@ -2439,6 +2439,7 @@ impl PaintDocument {
             ref mut typography,
             ref mut bounding_box,
             origin,
+            ..
         } = self.text_insertion
         {
             *typography = new_typography;
