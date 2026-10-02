@@ -335,6 +335,15 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
     }
 }
 
+/// Splits `extent` points into two split-view panes around a `divider`:
+/// the first takes `ratio` percent of the free space (B-546 semantics),
+/// the second the remainder, each at least 1 pt (B-653).
+fn plan_split(extent: i32, divider: i32, ratio: u8) -> (i32, i32) {
+    let free = (extent - divider.max(0)).max(2);
+    let first = (free * i32::from(ratio.min(100)) / 100).clamp(1, free - 1);
+    (first, free - first)
+}
+
 fn default_position(kind: WidgetKind) -> (i32, i32) {
     match kind {
         WidgetKind::Window => (100, 100),
@@ -540,7 +549,10 @@ fn plan_flow(
         content_width = content_width.max(frame.x + frame.width);
         content_height = content_height.max(frame.y + frame.height);
     }
-    (placements, (content_width + padding, content_height + padding))
+    (
+        placements,
+        (content_width + padding, content_height + padding),
+    )
 }
 
 /// Builds the indented-text fallback for a TreeView without `tree_items`:
@@ -4195,6 +4207,8 @@ pub struct MacosBackend {
     container_directions: HashMap<WidgetId, ContainerDirection>,
     container_gaps: HashMap<WidgetId, i32>,
     container_paddings: HashMap<WidgetId, i32>,
+    /// First-pane share (0..=100) of `SplitPane` widgets (B-653).
+    split_ratios: HashMap<WidgetId, u8>,
 }
 
 /// Native state of one `Toolbar` widget (NPC-008c).
@@ -4278,14 +4292,22 @@ impl MacosBackend {
         }
         unsafe {
             let items: id = msg_send![toolbar, items];
-            let count: usize = if items == nil { 0 } else { msg_send![items, count] };
+            let count: usize = if items == nil {
+                0
+            } else {
+                msg_send![items, count]
+            };
             let mut out = Vec::with_capacity(count);
             for index in 0..count {
                 let item: id = msg_send![items, objectAtIndex: index];
                 let has_title: bool = msg_send![item, respondsToSelector: sel!(title)];
                 let title = if has_title {
                     let title: id = msg_send![item, title];
-                    if title == nil { String::new() } else { nsstring_to_string(title) }
+                    if title == nil {
+                        String::new()
+                    } else {
+                        nsstring_to_string(title)
+                    }
                 } else {
                     String::new()
                 };
@@ -4346,6 +4368,7 @@ impl MacosBackend {
                 container_directions: HashMap::new(),
                 container_gaps: HashMap::new(),
                 container_paddings: HashMap::new(),
+                split_ratios: HashMap::new(),
             })
         }
     }
@@ -4450,8 +4473,8 @@ impl MacosBackend {
     }
 
     fn flow_params(&self, parent: WidgetId) -> FlowParams {
-        let horizontal = self.container_directions.get(&parent).copied()
-            == Some(ContainerDirection::Horizontal);
+        let horizontal =
+            self.container_directions.get(&parent).copied() == Some(ContainerDirection::Horizontal);
         let (scroll_vertical, scroll_horizontal) = self
             .widgets
             .get(&parent)
@@ -4460,9 +4483,15 @@ impl MacosBackend {
             .unwrap_or((false, false));
         FlowParams {
             horizontal,
-            gap: self.container_gaps.get(&parent).copied().unwrap_or(FLOW_GAP),
+            gap: self
+                .container_gaps
+                .get(&parent)
+                .copied()
+                .unwrap_or(FLOW_GAP),
             padding: self.container_paddings.get(&parent).copied().unwrap_or(0),
-            top_inset: if self.widgets.get(&parent).map(|entry| entry.kind) == Some(WidgetKind::GroupBox) {
+            top_inset: if self.widgets.get(&parent).map(|entry| entry.kind)
+                == Some(WidgetKind::GroupBox)
+            {
                 GROUPBOX_TITLE_INSET
             } else {
                 0
@@ -4480,8 +4509,8 @@ impl MacosBackend {
         let Some(order) = self.child_order.get(&parent) else {
             return Vec::new();
         };
-        let horizontal = self.container_directions.get(&parent).copied()
-            == Some(ContainerDirection::Horizontal);
+        let horizontal =
+            self.container_directions.get(&parent).copied() == Some(ContainerDirection::Horizontal);
         order
             .iter()
             .filter(|child| !self.hidden_widgets.contains(child))
@@ -4590,14 +4619,95 @@ impl MacosBackend {
         self.update_scroll_document_size(parent);
     }
 
+    /// Sizes a split pane's two panes from its ratio (B-653): `NSSplitView`
+    /// only moves its divider, so without this each pane kept its creation
+    /// frame and a large pane spilled outside the split. Anchored panes and
+    /// other child counts keep their own frames; a lone pane fills the split.
+    fn reflow_split(&mut self, split_id: WidgetId) {
+        let Some((width, height)) = self.flow_available(split_id) else {
+            return;
+        };
+        let Some(entry) = self.widgets.get(&split_id) else {
+            return;
+        };
+        let (side_by_side, divider): (BOOL, f64) = unsafe {
+            (
+                msg_send![entry.view, isVertical],
+                msg_send![entry.view, dividerThickness],
+            )
+        };
+        let side_by_side = side_by_side == YES;
+        // The split owns its pane frames (GTK `Paned` parity): explicit or
+        // layout-root geometry on a pane never overrides the ratio.
+        let children = self.flow_children(split_id);
+        let frames: Vec<Frame> = match children.len() {
+            1 => vec![Frame {
+                x: 0,
+                y: 0,
+                width,
+                height,
+            }],
+            2 => {
+                let extent = if side_by_side { width } else { height };
+                let ratio = self.split_ratios.get(&split_id).copied().unwrap_or(50);
+                let (first, second) = plan_split(extent, divider.round() as i32, ratio);
+                let offset = extent - second;
+                if side_by_side {
+                    vec![
+                        Frame {
+                            x: 0,
+                            y: 0,
+                            width: first,
+                            height,
+                        },
+                        Frame {
+                            x: offset,
+                            y: 0,
+                            width: second,
+                            height,
+                        },
+                    ]
+                } else {
+                    vec![
+                        Frame {
+                            x: 0,
+                            y: 0,
+                            width,
+                            height: first,
+                        },
+                        Frame {
+                            x: 0,
+                            y: offset,
+                            width,
+                            height: second,
+                        },
+                    ]
+                }
+            }
+            _ => return,
+        };
+        for (child, frame) in children.iter().zip(frames) {
+            if let Some(entry) = self.widgets.get_mut(&child.id) {
+                entry.frame = frame;
+            }
+            self.apply_frame_inner(child.id, false);
+        }
+    }
+
     fn reflow_tree(&mut self, widget_id: WidgetId) {
         let Some(kind) = self.widgets.get(&widget_id).map(|entry| entry.kind) else {
             return;
         };
         if is_flow_parent(kind) {
             self.reflow_children(widget_id);
+        } else if kind == WidgetKind::SplitPane {
+            self.reflow_split(widget_id);
         }
-        let children = self.child_order.get(&widget_id).cloned().unwrap_or_default();
+        let children = self
+            .child_order
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
         for child in children {
             self.reflow_tree(child);
         }
@@ -4684,12 +4794,8 @@ impl MacosBackend {
         let Some(entry) = self.widgets.get(&widget_id) else {
             return;
         };
-        let (view, kind, frame, parent) = (
-            entry.outer_view(),
-            entry.kind,
-            entry.frame,
-            entry.parent,
-        );
+        let (view, kind, frame, parent) =
+            (entry.outer_view(), entry.kind, entry.frame, entry.parent);
         let size = NSSize::new(frame.width as f64, frame.height as f64);
 
         unsafe {
@@ -5093,11 +5199,16 @@ unsafe fn apply_link_title(link: id, text: &str) {
 /// (underline attribute plus the system link color).
 unsafe fn link_title_is_styled(link: id) -> bool {
     let title: id = msg_send![link, attributedTitle];
-    let length: u64 = if title == nil { 0 } else { msg_send![title, length] };
+    let length: u64 = if title == nil {
+        0
+    } else {
+        msg_send![title, length]
+    };
     if length == 0 {
         return false;
     }
-    let attributes: id = msg_send![title, attributesAtIndex: 0u64, effectiveRange: std::ptr::null_mut::<NSRange>()];
+    let attributes: id =
+        msg_send![title, attributesAtIndex: 0u64, effectiveRange: std::ptr::null_mut::<NSRange>()];
     if attributes == nil {
         return false;
     }
@@ -5522,6 +5633,10 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
         WidgetKind::SplitPane => {
             let split: id = msg_send![class!(NSSplitView), alloc];
             let split: id = msg_send![split, initWithFrame: rect];
+            // `NSSplitView` defaults to stacked panes; the portable default
+            // is side by side (`GtkPaned` horizontal, Win32 parity, B-653).
+            let side_by_side = spec.container_direction != Some(ContainerDirection::Vertical);
+            let _: () = msg_send![split, setVertical: if side_by_side { YES } else { NO }];
             split
         }
         WidgetKind::FileChooserDialog | WidgetKind::AlertDialog => {
@@ -5659,7 +5774,10 @@ impl Backend for MacosBackend {
         if spec.position.is_some() {
             self.explicit_positions.insert(spec.id);
         }
-        if spec.size.is_some_and(|(width, height)| width > 0 && height > 0) {
+        if spec
+            .size
+            .is_some_and(|(width, height)| width > 0 && height > 0)
+        {
             self.explicit_sizes.insert(spec.id);
         }
         if matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox) {
@@ -5672,6 +5790,10 @@ impl Backend for MacosBackend {
             if let Some(padding) = spec.container_padding {
                 self.container_paddings.insert(spec.id, padding);
             }
+        }
+        if spec.kind == WidgetKind::SplitPane {
+            self.split_ratios
+                .insert(spec.id, spec.split_ratio.unwrap_or(50).min(100));
         }
         if spec.container_scroll_vertical || spec.container_scroll_horizontal {
             self.set_container_scroll(
@@ -6559,7 +6681,14 @@ impl Backend for MacosBackend {
             entry.frame.x = x;
             entry.frame.y = y;
         }
-        self.explicit_positions.insert(widget_id);
+        // The container origin is not an absolute anchor (Win32/GTK parity):
+        // `Ui::compute_layout` emits `(0, 0)` for nodes it leaves to the
+        // native container, so only non-origin positions pin the widget.
+        if x != 0 || y != 0 {
+            self.explicit_positions.insert(widget_id);
+        } else {
+            self.explicit_positions.remove(&widget_id);
+        }
         self.apply_frame(widget_id);
         self.reflow_from(widget_id);
         Ok(())
@@ -7083,6 +7212,7 @@ impl Backend for MacosBackend {
         self.container_directions.remove(&widget_id);
         self.container_gaps.remove(&widget_id);
         self.container_paddings.remove(&widget_id);
+        self.split_ratios.remove(&widget_id);
         LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
         CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().remove(&widget_id.0));
@@ -7817,6 +7947,16 @@ mod tests {
         shrink: true,
     };
 
+    /// B-653: split panes share the free extent by ratio around the divider.
+    #[test]
+    fn plan_split_honours_ratio_and_divider() {
+        assert_eq!(plan_split(401, 1, 50), (200, 200));
+        assert_eq!(plan_split(901, 1, 25), (225, 675));
+        assert_eq!(plan_split(100, 0, 0), (1, 99));
+        assert_eq!(plan_split(100, 0, 100), (99, 1));
+        assert_eq!(plan_split(0, 9, 50), (1, 1));
+    }
+
     /// B-650: flow children stack along the direction with the gap instead
     /// of all sitting at the shared default origin.
     #[test]
@@ -7826,8 +7966,24 @@ mod tests {
         assert_eq!(
             placements,
             vec![
-                (WidgetId(1), Frame { x: 0, y: 0, width: 200, height: 20 }),
-                (WidgetId(2), Frame { x: 0, y: 28, width: 100, height: 32 }),
+                (
+                    WidgetId(1),
+                    Frame {
+                        x: 0,
+                        y: 0,
+                        width: 200,
+                        height: 20
+                    }
+                ),
+                (
+                    WidgetId(2),
+                    Frame {
+                        x: 0,
+                        y: 28,
+                        width: 100,
+                        height: 32
+                    }
+                ),
             ]
         );
         assert_eq!(content, (200, 60));
@@ -7839,8 +7995,24 @@ mod tests {
             ..VERTICAL
         };
         let (placements, content) = plan_flow(&children, horizontal, None);
-        assert_eq!(placements[0].1, Frame { x: 10, y: 10, width: 200, height: 20 });
-        assert_eq!(placements[1].1, Frame { x: 214, y: 10, width: 100, height: 32 });
+        assert_eq!(
+            placements[0].1,
+            Frame {
+                x: 10,
+                y: 10,
+                width: 200,
+                height: 20
+            }
+        );
+        assert_eq!(
+            placements[1].1,
+            Frame {
+                x: 214,
+                y: 10,
+                width: 100,
+                height: 32
+            }
+        );
         assert_eq!(content, (324, 52));
     }
 
@@ -7851,13 +8023,29 @@ mod tests {
         let mut tree = flow_leaf(1, 240, 220);
         tree.fills_cross = true;
         let (placements, _) = plan_flow(&[tree], VERTICAL, Some((500, 400)));
-        assert_eq!(placements[0].1, Frame { x: 0, y: 0, width: 500, height: 220 });
+        assert_eq!(
+            placements[0].1,
+            Frame {
+                x: 0,
+                y: 0,
+                width: 500,
+                height: 220
+            }
+        );
 
         let mut root = flow_leaf(2, 300, 120);
         root.fills_cross = true;
         root.grows = true;
         let (placements, _) = plan_flow(&[root], VERTICAL, Some((500, 400)));
-        assert_eq!(placements[0].1, Frame { x: 0, y: 0, width: 500, height: 400 });
+        assert_eq!(
+            placements[0].1,
+            Frame {
+                x: 0,
+                y: 0,
+                width: 500,
+                height: 400
+            }
+        );
 
         let children = [flow_leaf(3, 100, 100), flow_leaf(4, 100, 100)];
         let (placements, _) = plan_flow(&children, VERTICAL, Some((100, 108)));
@@ -7866,7 +8054,10 @@ mod tests {
         assert!(placements[1].1.y + placements[1].1.height <= 108);
 
         // A scrolling main axis keeps natural sizes.
-        let scrolling = FlowParams { shrink: false, ..VERTICAL };
+        let scrolling = FlowParams {
+            shrink: false,
+            ..VERTICAL
+        };
         let (placements, content) = plan_flow(&children, scrolling, Some((100, 108)));
         assert_eq!(placements[1].1.height, 100);
         assert_eq!(content.1, 208);
@@ -7877,13 +8068,29 @@ mod tests {
     #[test]
     fn plan_flow_leaves_anchored_children_and_insets_titles() {
         let mut anchored = flow_leaf(1, 50, 50);
-        anchored.anchored = Some(Frame { x: 300, y: 200, width: 50, height: 50 });
+        anchored.anchored = Some(Frame {
+            x: 300,
+            y: 200,
+            width: 50,
+            height: 50,
+        });
         let children = [anchored, flow_leaf(2, 80, 20)];
-        let params = FlowParams { top_inset: GROUPBOX_TITLE_INSET, ..VERTICAL };
+        let params = FlowParams {
+            top_inset: GROUPBOX_TITLE_INSET,
+            ..VERTICAL
+        };
         let (placements, content) = plan_flow(&children, params, Some((400, 300)));
         assert_eq!(
             placements,
-            vec![(WidgetId(2), Frame { x: 0, y: GROUPBOX_TITLE_INSET, width: 80, height: 20 })]
+            vec![(
+                WidgetId(2),
+                Frame {
+                    x: 0,
+                    y: GROUPBOX_TITLE_INSET,
+                    width: 80,
+                    height: 20
+                }
+            )]
         );
         assert_eq!(content, (350, 250));
     }
