@@ -53,7 +53,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 10.3 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.2 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.0 | polished* |
-| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 7.3 | polished* |
+| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 7.4 | polished* |
 | 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 15.6 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.3 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.7 | polished* |
@@ -64,7 +64,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 15.6 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 5.7 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 6.5 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 6.3 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
@@ -99,12 +99,12 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-10-02 after synchronizing Chapter 21 (Cocoa backend) with
-post-Wave-6 modern AppKit convergence, container flow, and objc2 architecture,
-and Chapter 24 (The Test Matrix) with live AppKit contract testing and the
-2026-10-02 Doctoral Review Board Examination formal theorems (B-665):
+Measured 2026-10-02 after the Cocoa and test-matrix synchronization (B-665),
+WYSIWYG and accessibility synchronization (B-671), and the ten-pass documentation
+polish updating architecture, GTK mappings, and screenshot evidence workflow
+(B-673):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-105,670 words ≈ **352.2 pages** (`python scripts/check_book.py --pages` is
+107,223 words ≈ **357.4 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -117,11 +117,11 @@ above.
 | Part I | 68 | 36.6 |
 | Part II | 138 | 118.4 |
 | Part III | 104 | 64.2 |
-| Part IV | 68 | 55.1 |
+| Part IV | 68 | 56.0 |
 | Part V | 74 | 41.1 |
-| Part VI | 26 | 11.3 |
+| Part VI | 26 | 11.2 |
 | Appendices | 35 | 22.1 |
-| **Total** | **523** | **356.5** |
+| **Total** | **523** | **357.4** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
