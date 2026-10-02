@@ -63,7 +63,7 @@ COOKBOOK = Path("docs/guides/cookbook.md")
 EXAMPLES_INDEX = Path("docs/examples-index.md")
 
 DEPENDENCY_PIN = re.compile(
-    r'native-gui-rs = \{ version = "[^"]+", default-features = false \}'
+    r'(?P<pkg>nrg|native-gui-rs) = \{ version = "[^"]+", default-features = false \}'
 )
 
 
@@ -89,7 +89,10 @@ def scan_entry_point(text: str) -> list[str]:
     ):
         if pattern in text:
             issues.append(f"{MAIN_RS}: app core contains {label}")
-    if "use native_gui_rs::prelude::*;" not in text:
+    if (
+        "use nrg::prelude::*;" not in text
+        and "use native_gui_rs::prelude::*;" not in text
+    ):
         issues.append(f"{MAIN_RS}: entry point does not use the DX-008 prelude")
     return issues
 
@@ -137,13 +140,20 @@ def scan_surfaces(cookbook: str, examples_index: str) -> list[str]:
 def render_manifest(text: str, repo_root: Path) -> str:
     """Substitute the project placeholder and point the pin at this checkout."""
     rendered = text.replace(PROJECT_PLACEHOLDER, PROJECT_NAME)
-    shim_dir = Path(repo_root) / "crates" / "nrg_shim"
-    target_path = shim_dir if shim_dir.is_dir() else Path(repo_root)
-    replacement = (
-        f'native-gui-rs = {{ path = "{target_path.resolve().as_posix()}", '
-        "default-features = false }"
-    )
-    return DEPENDENCY_PIN.sub(replacement, rendered, count=1)
+
+    def _replace_dep(match: re.Match[str]) -> str:
+        pkg = match.group("pkg")
+        if pkg == "nrg":
+            target_path = Path(repo_root)
+        else:
+            shim_dir = Path(repo_root) / "crates" / "nrg_shim"
+            target_path = shim_dir if shim_dir.is_dir() else Path(repo_root)
+        return (
+            f'{pkg} = {{ path = "{target_path.resolve().as_posix()}", '
+            "default-features = false }"
+        )
+
+    return DEPENDENCY_PIN.sub(_replace_dep, rendered, count=1)
 
 
 def render_template(repo_root: Path, dest: Path) -> Path:

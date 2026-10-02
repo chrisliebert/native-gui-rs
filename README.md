@@ -12,8 +12,8 @@ It provides one shared desktop widget API backed by each platform's native contr
 
 - 🪟 **Windows** — real Win32 controls via `windows-rs`
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
-- 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI
-- 🍎 **macOS** — Cocoa/AppKit backend in active development, with compile checks, headless tests, and selected live AppKit contracts and captures; not a blanket parity claim
+- 🍎 **macOS** — Cocoa backend (Shipped with live Apple Silicon execution verified, 378 tests pass, 56/58 Retina captures; VulkanCanvas pending CAP-026 GPU surface degradation contract; B-632, B-645, B-650..B-656)
+- 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server
 
 Android, iOS, and mobile targets are permanently out of scope. `nrg` focuses exclusively on desktop workstation controls, fidelity, and native OS integration.
 
@@ -26,9 +26,9 @@ implemented APIs, native runtime evidence, and remaining capability gaps.
 
 ### Why nrg?
 
-- **No webview shell:** Your application UI is composed from platform controls rather than an embedded browser runtime.
-- **Native control behavior:** Win32 and GTK4 own the control rendering, text interaction, menus, dialogs, and accessibility integration for the backends they implement.
-- **Headless by design:** The `Mock` backend gives you a full widget graph for unit tests, functional tests, and CI without a display server.
+- **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
+- **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a fraction of the memory footprint of webview shells (~16 MB RSS vs 150+ MB).
+- **Native control behavior:** Win32, GTK4, and Cocoa own control rendering, font rasterization, keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, AT-SPI2, NSAccessibility).
 - **Native GPU boundary:** `VulkanCanvas` provides a native host surface for Vulkan rendering beside ordinary controls; it does not turn the whole application into a custom renderer.
 - **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
@@ -36,8 +36,11 @@ implemented APIs, native runtime evidence, and remaining capability gaps.
 cargo add nrg
 ```
 
+*(Note: formerly published as `native-gui-rs`; `nrg` is the canonical package)*
+
 ## What you get
 
+- **Deterministic headless Mock backend:** Built-in headless backend enabling 100% deterministic UI testing in CI without a display server. Test widgets, layouts, menus, and event flows with zero display dependencies.
 - Shared widget model (`Window`, `Container`, `Label`, `Button`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`)
 - Shared event model (`UiEvent`) with polling and dispatch
 - Window callbacks (`on_window_close`, `on_window_resize`)
@@ -51,6 +54,13 @@ cargo add nrg
 - Button art: `Ui::set_icon(widget_id, Some(IconRole))` renders a stock-art role beside a `Button` or `FileChooserDialog` label on every lane — GTK child composition, Win32 `Button_SetImageList` (typed refusal where the control cannot draw an image list), Cocoa `NSButton.image` — `None` clears it, other kinds report the typed `UnsupportedWidget("set_icon")`, and the notepad, preferences, calendar-planner, access, and download-manager examples use it for their actions (B-586)
 - Data widget content APIs (`set_data_list_items`, `set_data_grid_rows`)
 - Clipboard APIs for data widgets (`copy_to_clipboard`, `paste_from_clipboard`)
+
+### Deterministic headless UI testing (Mock backend)
+
+- Test complete UI workflows headlessly in CI without a display server (no Xvfb, Wayland compositor, or virtual screen required).
+- The `MockBackend` records widget creation, property mutations, layout allocations, and event dispatches entirely in memory.
+- Drive user interactions programmatically (`ui.dispatch_events(...)`, synthetic events, background tasks) and assert widget state synchronously in pure Rust unit tests.
+- Instant test runs on every operating system — Windows, Linux, and macOS — ensuring reliable, non-flaky test passes in standard CI pipelines.
 
 ### Dialog widgets
 
@@ -135,6 +145,8 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 
 ## Quick start
 
+*(Note: formerly published as `native-gui-rs`; `nrg` is the canonical package)*
+
 ### 1) Validate your environment
 
 ```bash
@@ -148,6 +160,12 @@ cargo nextest run --profile ci   # or: cargo test
 ```
 
 ### 3) Run native GUI examples
+
+macOS:
+
+```bash
+cargo run --features cocoa-backend --example gui_widget_background_colors
+```
 
 Linux:
 
@@ -165,6 +183,11 @@ cargo run --features windows-backend --example gui_widget_background_colors
 
 You can run the WYSIWYG builder directly from the repo, or install it globally to use anywhere.
 
+Install globally (macOS):
+```bash
+cargo install --path . --bin gui_builder_app --features cocoa-backend
+```
+
 Install globally (Linux):
 ```bash
 cargo install --path . --bin gui_builder_app --features gtk-backend
@@ -177,7 +200,7 @@ cargo install --path . --bin gui_builder_app --features windows-backend
 
 Run from source:
 ```bash
-cargo run --features <gtk-backend|windows-backend> --bin gui_builder_app
+cargo run --features <cocoa-backend|gtk-backend|windows-backend> --bin gui_builder_app
 ```
 
 ### 5) Follow the tutorial
@@ -213,7 +236,7 @@ flowchart TB
         MOCKB["MockBackend - always compiled, headless widget graph"]
         GTKB["GtkBackend - Linux + gtk-backend feature"]
         WINB["Win32Backend - Windows + windows-backend feature"]
-        COCOAB["macos_cocoa - macOS + cocoa-backend, in development"]
+        COCOAB["macos_cocoa - macOS + cocoa-backend (Shipped)"]
     end
 
     subgraph NATIVE["Native toolkits"]
@@ -248,7 +271,7 @@ Key types:
 - Native backends:
   - `backend::linux_gtk::GtkBackend` (Linux + `gtk-backend` feature)
   - `backend::windows_win32::Win32Backend` (Windows + `windows-backend` feature)
-  - `backend::macos_cocoa::MacosBackend` (macOS + `cocoa-backend` feature; in development)
+  - `backend::macos_cocoa::MacosBackend` (macOS + `cocoa-backend` feature; Shipped with modern `objc2`, B-632)
 - `backend::mock::MockBackend` is used for tests and no-GUI examples.
 
 ### Backends are selected at compile time
@@ -262,12 +285,12 @@ flowchart TD
 
     GATE -->|target_os = windows + windows-backend| WIN["Win32Backend - real Win32 controls"]
     GATE -->|target_os = linux + gtk-backend| GTK["GtkBackend - real GTK4 controls"]
-    GATE -->|target_os = macos + cocoa-backend| COCOA["MacosBackend - AppKit controls, in development"]
+    GATE -->|target_os = macos + cocoa-backend| COCOA["MacosBackend - real AppKit controls"]
     GATE -->|no matching native backend| FB["Fallback main() - the example still compiles under cargo check"]
 
     LIB["src/backend/ modules"]
     LIB --> MOCK["MockBackend - always compiled, headless widget graph on every target"]
-    LIB --> MAC["macos_cocoa - macOS + cocoa-backend, AppKit controls in development"]
+    LIB --> MAC["macos_cocoa - macOS + cocoa-backend, AppKit controls (Shipped)"]
     MOCK --> TESTS["cargo test / cargo nextest run --profile ci"]
 ```
 
@@ -326,12 +349,19 @@ flowchart TB
 
 | | **nrg** | iced | egui | Slint | Tauri |
 |---|---|---|---|---|---|
-| Rendering | **Native OS widgets** (Win32 / GTK4) | Software (GPU) | Immediate-mode (GPU) | Native *or* software | **Webview** (web UI) |
-| Cross-platform | Windows, Linux, macOS in development; desktop only | ✅ | ✅ | ✅ | ✅ |
-| Control appearance | Platform controls; capability-dependent | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
-| Headless / CI test backend | ✅ built-in `Mock` | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
+| Rendering | **Native OS widgets** (Win32 / GTK4 / Cocoa) | Software (GPU) | Immediate-mode (GPU) | Native *or* software | **Webview** (web UI) |
+| Architecture & IPC | **Zero-IPC, direct FFI** (in-process native controls) | Direct GPU | Direct GPU | Direct FFI / GPU | **Async IPC bridge** (JSON over IPC to webview) |
+| Cross-platform | Windows, Linux, macOS (Shipped); desktop only | ✅ | ✅ | ✅ | ✅ |
+| Control appearance | **Platform controls** (Win32, GTK4, AppKit) | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
+| Headless / CI test backend | ✅ built-in `Mock` (no display server) | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
 | Embedded GPU canvas | ✅ `VulkanCanvas` | ✅ | ✅ | ✅ | ✅ (web) |
-| Footprint | 0.7 MB binary / 16 MB RSS, no browser ([measured](docs/benchmarks/benchmark-results.md)) | Small | Small | Small | Ships a webview |
+| Footprint | **0.7 MB binary / 16 MB RSS**, no browser ([measured](docs/benchmarks/benchmark-results.md)) | Small | Small | Small | Ships a webview (~150+ MB RSS) |
+
+### Key differentiators
+
+- **Zero-IPC, direct-FFI native control advantage:** Unlike webview wrappers (such as Tauri or Electron) that run application logic in one process and serialize state over an asynchronous IPC bridge to a multi-process browser engine, `nrg` invokes platform controls directly via in-process FFI (`windows-rs`, `gtk4-rs`, `objc2`). There is zero IPC serialization overhead, zero DOM reconciliation latency, and no background browser process consuming hundreds of megabytes of RAM.
+- **Authentic native controls:** Your buttons, text inputs, file dialogs, menus, and scrollbars are genuine OS controls rendered and managed by the operating system, with automatic platform keyboard shortcuts, IME text input, high-DPI scaling, and native accessibility (MSAA/UI Automation on Windows, AT-SPI2 on Linux, NSAccessibility on macOS).
+- **Deterministic headless CI testing:** Unlike browser-based frameworks that require heavy headless browser binaries, WebDriver harnesses, or virtual X11 servers (`Xvfb`), `nrg` applications can run their entire UI suite headlessly via the built-in `MockBackend` in pure Rust `cargo test` runs on standard CI runners in milliseconds.
 
 **The one-liner:** `nrg` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are outside its scope.
 
@@ -421,7 +451,7 @@ Start here:
 - `docs/roadmaps/widget-expansion-roadmap.md` for doc-first widget design and parity expectations.
 - `.github/ISSUE_TEMPLATE/feature-epic.yml` and `.github/ISSUE_TEMPLATE/backend-parity.yml` for structured issue intake.
 
-- 🍎 **Land a macOS (Cocoa) backend** — the biggest gap in the roadmap, and a flagship win for the project.
+- 🍎 **Refine the macOS (Cocoa) backend** — modern `objc2` AppKit backend is shipped (B-632, B-645); help expand live interaction coverage and implement CAP-026 GPU surface degradation.
 - ➕ **Add a shared widget** — follow the doc-first pattern in `docs/roadmaps/widget-expansion-roadmap.md`; every new widget ships with a GTK + Win32 + Mock implementation, a `gui_*` example, and Mock unit/functional tests.
 - 🧪 **Expand test coverage** — functional tests for the headless `Mock` backend run in CI and are a low-friction, high-impact way to contribute.
 - 📚 **Improve docs & examples** — polish the tutorial, expand the widget reference, and grow the screenshot gallery.
@@ -433,7 +463,7 @@ We follow the **doc-first** workflow: design the widget in the roadmap, then imp
 
 This project is **MIT licensed** and free forever. If `nrg` helps you ship, consider supporting sustainable development:
 
-- 🍎 **The macOS Bounty:** We are actively crowdsourcing the Cocoa backend development! Read the [macOS Bounty Details](docs/platforms/macos.md#backend-bounty) to contribute or sponsor.
+- 🍎 **The macOS Milestone:** Cocoa backend core is shipped (B-632, B-645, B-650..B-656). Read the [macOS Platform Guide](docs/platforms/macos.md) to contribute or test on Apple Silicon.
 - 🚀 **Sponsor the project** (GitHub Sponsors) to keep CI green, docs current, and backends maintained.
 - 🏢 **Corporate sponsors** can help prioritize specific widgets, and long-term API stability. See `docs/business/marketing-launch-kit.md` for sponsor outreach copy.
 
@@ -530,13 +560,14 @@ Notes:
 ### Native examples (shared code)
 
 ```bash
+cargo run --features cocoa-backend --example gui_widget_background_colors
 cargo run --features windows-backend --example gui_widget_background_colors
 cargo run --features gtk-backend --example gui_widget_background_colors
 ```
 
 ### Per-widget native examples (shared code)
 
-Same example source works on both backends. Run with the feature for your platform:
+Same example source works on all native backends. Run with the feature for your platform:
 
 ```bash
 cargo run --features windows-backend --example gui_multi_widget
@@ -678,11 +709,19 @@ cargo nextest run --profile ci --no-default-features --features windows-backend
 powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1
 ```
 
+On macOS, also run:
+
+```bash
+cargo check --examples --features cocoa-backend
+cargo test --features cocoa-backend --lib
+```
+
 ## Notes
 
 - Native backends are feature-gated to keep default builds portable.
 - The GTK backend requires GTK4 development libraries installed on Linux.
 - The Win32 backend is compiled only on Windows targets.
+- The Cocoa backend requires macOS and the `cocoa-backend` feature.
 
 ## Additional docs
 

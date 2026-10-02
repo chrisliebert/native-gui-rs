@@ -1,9 +1,17 @@
 # Deep Market Research & Monetization Opportunities
-**native-gui-rs — September 2026**
+**nrg (formerly native-gui-rs) — September 2026 / October 2026 Update**
 
-> Companion to [business-plan-deck.md](business-plan-deck.md). This document provides deep competitive intelligence, vertical market sizing, pricing benchmarks, and actionable monetization strategies.
+- **ID:** BIZ-001
+- **Companion Documents:**
+  - [`README.md`](README.md) — Business & Monetization Suite Hub
+  - [`business-plan-deck.md`](business-plan-deck.md) — Commercial Strategy & Pitch Deck
+  - [`customer-validation-study.md`](customer-validation-study.md) — Enterprise Customer Validation Study & Pricing Tolerance Report
+  - [`competitive-marketing-research-2026-10.md`](competitive-marketing-research-2026-10.md) — BIZ-002 Refreshed Competitive Landscape & Product Improvement Plan
+  - [`marketing-launch-kit.md`](marketing-launch-kit.md) — Product Launch & Positioning Playbook
+
+> This document provides foundational competitive intelligence, vertical market sizing, pricing benchmarks, and actionable monetization strategies.
 >
-> Estimates are directional, sourced from public filings, pricing pages, and industry reports.
+> Estimates are directional, sourced from public filings, pricing pages, and industry reports. For empirical discovery across 10 enterprise Rust engineering teams validating willingness-to-pay ($1,999/dev/yr) and control priorities, see [`customer-validation-study.md`](customer-validation-study.md). For the October 2026 competitive landscape refresh, sharpened 4-point wedge, and prioritized execution roadmap, see [`competitive-marketing-research-2026-10.md`](competitive-marketing-research-2026-10.md) (BIZ-002).
 
 ---
 
@@ -16,7 +24,7 @@ The Rust GUI ecosystem in 2026 faces two unsolved crises:
 | **The Webview Tax** | Electron: ~150 MB RAM idle, ~120 MB binary. Tauri: ~50 MB RAM. IPC serialization bottlenecks. | VDI/Citrix shops, kiosk operators, latency-sensitive finance |
 | **The Uncanny Valley** | Custom renderers (egui, iced, Slint) fail native accessibility, system themes, OS keyboard shortcuts. | Regulated industries, enterprise tools, accessibility-mandated orgs |
 
-`native-gui-rs` exploits both: ≈16 MB RSS / ≈2.5 MB private commit and ≈0.7 MB binary for a single-window app (measured 2026-09-13; see `docs/benchmarks/benchmark-results.md`), 100% native OS accessibility, zero IPC, zero GPU pipeline — by wrapping real OS controls (Win32 `HWND`, GTK4 `GtkWidget`, Cocoa `NSView`).
+`nrg` (formerly `native-gui-rs`) exploits both: ≈16 MB RSS / ≈2.5 MB private commit and ≈0.7 MB binary for a single-window app (measured 2026-09-13; see [`benchmark-results.md`](../benchmarks/benchmark-results.md)), 100% native OS accessibility, zero IPC, zero GPU pipeline — by wrapping real OS controls (Win32 `HWND`, GTK4 `GtkWidget`, Cocoa `NSView`).
 
 No other Rust framework occupies this position. egui's own README: *"If you want a GUI that looks native, egui is not for you."*
 
@@ -72,7 +80,7 @@ No other Rust framework occupies this position. egui's own README: *"If you want
 | Infragistics | $1,095–$1,495/dev/yr | $40–60M | ❌ None |
 | Syncfusion | $995–$1,495/dev/yr | $40–70M | ❌ None |
 
-**Zero commercial component vendors serve Rust.** This is an open runway.
+**Zero commercial component vendors serve Rust.** This is an open runway. In our [Customer Validation Study](customer-validation-study.md) (§4), 90% of enterprise willingness-to-pay was directly anchored to high-performance native `DataGrid` and `PropertyGrid` controls. The delivery sequencing and dated release gates for these anchor controls are established in [BIZ-002](competitive-marketing-research-2026-10.md) (§3.3, §4).
 
 ---
 
@@ -139,7 +147,7 @@ No other Rust framework occupies this position. egui's own README: *"If you want
 
 ### Pillar 2: Premium Components Suite
 
-No Rust vendor exists for DataGrid, PropertyGrid, or StyledText. Enterprise pricing comp: $999–$2,199/dev/yr.
+No Rust vendor exists for DataGrid, PropertyGrid, or StyledText. Enterprise pricing comp: $999–$2,199/dev/yr. In our [Customer Validation Study](customer-validation-study.md) (§4, §6), 10 out of 10 enterprise teams confirmed willingness to pay $1,999/dev/year for an Enterprise tier providing production-grade native `DataGrid` and `PropertyGrid`. In [BIZ-002](competitive-marketing-research-2026-10.md) (§3.3, §4 P2), delivery of this anchor is prioritized with explicit acceptance criteria and dated release gates.
 
 ### Pillar 3: Infrastructure Cloud
 
@@ -182,12 +190,13 @@ WYSIWYG Builder: Community (free) → Pro ($39–79/dev/mo) → Enterprise ($249
 
 ## 8. Strategic Recommendations
 
-### Immediate (Next 90 Days)
+### Immediate (Next 90 Days) — Execution Status
 
-1. Interview 10 enterprise Rust teams about PropertyGrid/DataGrid needs and pricing tolerance.
-2. Build "WebView Tax" calculator for lead generation.
-3. Publish reproducible benchmarks vs. egui, iced, Tauri, Electron.
-4. Draft EULA and commercial license terms.
+1. **Interview 10 enterprise Rust teams about PropertyGrid/DataGrid needs and pricing tolerance**: Completed. Published in [`customer-validation-study.md`](customer-validation-study.md) (B-198), validating 100% replacement interest, $1,999/dev/yr WTP, and zero-telemetry requirements.
+2. **Build "WebView Tax" calculator for lead generation**: Completed. Published as [`webview-tax-calculator.html`](webview-tax-calculator.html); technical audit documented in [`the-webview-tax.md`](../audits/the-webview-tax.md).
+3. **Publish reproducible benchmarks vs. egui, iced, Tauri, Electron**: Completed. Published in [`benchmark-results.md`](../benchmarks/benchmark-results.md) and [`comparison.md`](../benchmarks/comparison.md).
+4. **Draft EULA and commercial license terms**: Completed. Published in [`EULA-DRAFT.md`](EULA-DRAFT.md).
+5. **Competitive Landscape Refresh & Product Improvement Plan**: Completed. Formulated in [`competitive-marketing-research-2026-10.md`](competitive-marketing-research-2026-10.md) (BIZ-002), identifying the 4-point wedge, DX branding convergence, and dated anchor delivery gates.
 
 ### Competitive Moat
 

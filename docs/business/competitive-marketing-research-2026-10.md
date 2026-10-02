@@ -3,7 +3,7 @@
 - **ID:** BIZ-002
 - **Status:** Session deliverable (research + planning)
 - **Date:** 2026-10-02
-- **Companion docs:** [`monetization-market-research.md`](monetization-market-research.md), [`business-plan-deck.md`](business-plan-deck.md), [`customer-validation-study.md`](customer-validation-study.md), [`marketing-launch-kit.md`](marketing-launch-kit.md)
+- **Companion docs:** [`README.md`](README.md), [`monetization-market-research.md`](monetization-market-research.md), [`business-plan-deck.md`](business-plan-deck.md), [`customer-validation-study.md`](customer-validation-study.md), [`marketing-launch-kit.md`](marketing-launch-kit.md)
 - **Scope:** Refresh the competitive picture, audit the current positioning against the *actual* repo state, and produce a prioritized product + marketing improvement plan.
 
 > This document is deliberately grounded in the codebase as of 2026-10-02. Where the commercial story and the shipped product disagree, the disagreement is called out — that is the point of the session.
@@ -16,8 +16,8 @@ The strategic wedge is real and defensible: **genuine OS controls + a headless t
 
 But the session surfaced **three gaps between the commercial story and the product that are actively suppressing adoption and conversion**, and they are fixable without new architecture:
 
-1. **Branding split (adoption blocker).** The published crate is [`nrg`](../../Cargo.toml:2) v1.0.0, but the DX-008 starter template, the marketing launch kit, and the webview-tax page all still point users at the deprecated `native-gui-rs` name. A first-time user following the "first-run success" path is steered to the wrong crate.
-2. **The anchor product is not built.** The two controls that drive ~90% of enterprise willingness-to-pay — `DataGrid` (5.0/5.0) and `PropertyGrid` (4.7/5.0) — are **empty feature placeholders** in [`Cargo.toml`](../../Cargo.toml:34). The commercial deck sells them as the Enterprise anchor; the code does not yet ship them.
+1. **Branding split (adoption blocker).** The published crate is [`nrg`](../../Cargo.toml) v1.0.0, but the DX-008 starter template, the marketing launch kit, and the webview-tax page all still point users at the deprecated `native-gui-rs` name. A first-time user following the "first-run success" path is steered to the wrong crate.
+2. **The anchor product is not built.** The two controls that drive ~90% of enterprise willingness-to-pay — `DataGrid` (5.0/5.0) and `PropertyGrid` (4.7/5.0) — are **empty feature placeholders** in [`Cargo.toml`](../../Cargo.toml). The commercial deck sells them as the Enterprise anchor; the code does not yet ship them.
 3. **macOS status is inconsistent across surfaces.** The roadmap marks M1 "Shipped" (B-632/B-645, 378 tests pass), but the README still says "in active development." macOS is the #1 objection in the validation study, so the public status must be accurate and consistent.
 
 The plan below sequences fixes in the order that maximizes adoption and conversion per unit of effort: **trust/branding → first-run DX → anchor controls → macOS proof → enterprise packaging.**
@@ -67,26 +67,26 @@ The crate was rebranded to `nrg` v1.0.0, with a deprecated shim left for migrati
 
 | Surface | References | Status |
 |:---|:---|:---|
-| [`Cargo.toml`](../../Cargo.toml:2) | `name = "nrg"`, `version = "1.0.0"` | ✅ correct |
-| [`README.md`](../../README.md:31) | `cargo add nrg` | ✅ correct |
-| [`crates/nrg_shim/src/lib.rs`](../../crates/nrg_shim/src/lib.rs:14) | `#[deprecated]` re-export of `nrg` | ✅ correct (migration path) |
-| [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml:28) | `native-gui-rs = { version = "0.1" }` | ❌ **wrong crate + wrong version** |
-| [`starter-template/src/main.rs`](../../starter-template/src/main.rs:11) | `use native_gui_rs::prelude::*;` | ❌ **deprecated name** |
-| [`marketing-launch-kit.md`](marketing-launch-kit.md:89) | `cargo add native-gui-rs` | ❌ **deprecated name** |
-| [`the-webview-tax.md`](../audits/the-webview-tax.md:64) | `cargo add native-gui-rs` | ❌ **deprecated name** |
+| [`Cargo.toml`](../../Cargo.toml) | `name = "nrg"`, `version = "1.0.0"` | ✅ correct |
+| [`README.md`](../../README.md) | `cargo add nrg` | ✅ correct |
+| [`crates/nrg_shim/src/lib.rs`](../../crates/nrg_shim/src/lib.rs) | `#[deprecated]` re-export of `nrg` | ✅ correct (migration path) |
+| [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) | `native-gui-rs = { version = "0.1" }` | ❌ **wrong crate + wrong version** |
+| [`starter-template/src/main.rs`](../../starter-template/src/main.rs) | `use native_gui_rs::prelude::*;` | ❌ **deprecated name** |
+| [`marketing-launch-kit.md`](marketing-launch-kit.md) | `cargo add native-gui-rs` | ❌ **deprecated name** |
+| [`the-webview-tax.md`](../audits/the-webview-tax.md) | `cargo add native-gui-rs` | ❌ **deprecated name** |
 
 **Why this matters:** the DX-008 starter template is the literal "first-run success" KPI (≥80% README→`mock_demo`). A new user who copies the template gets a dependency on the deprecated `native-gui-rs` shim at version `0.1`, which does not match the published `nrg` `1.0.0`. This is a trust and correctness failure at the exact moment of first contact.
 
 **Fix (small, high-leverage):**
-- Point [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml:28) at `nrg = { version = "1.0", default-features = false }` and update the feature re-exports to `nrg/...`.
-- Change [`starter-template/src/main.rs`](../../starter-template/src/main.rs:11) to `use nrg::prelude::*;`.
-- Replace every `cargo add native-gui-rs` in [`marketing-launch-kit.md`](marketing-launch-kit.md:89) and [`the-webview-tax.md`](../audits/the-webview-tax.md:64) with `cargo add nrg`.
+- Point [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) at `nrg = { version = "1.0", default-features = false }` and update the feature re-exports to `nrg/...`.
+- Change [`starter-template/src/main.rs`](../../starter-template/src/main.rs) to `use nrg::prelude::*;`.
+- Replace every `cargo add native-gui-rs` in [`marketing-launch-kit.md`](marketing-launch-kit.md) and [`the-webview-tax.md`](../audits/the-webview-tax.md) with `cargo add nrg`.
 - Add a one-line "formerly `native-gui-rs`" note in the README so search traffic on the old name still lands correctly.
 
 ### 3.2 macOS status inconsistency — **trust issue (P1)**
 
-- [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md:19) marks **M1 macOS backend parity: Shipped** (B-632, B-645, 378 tests pass, 56 examples run).
-- [`README.md`](../../README.md:16) still says *"macOS — Cocoa backend in active development (compile-verified plus a headless unit/bridge suite on CI; live runtime smoke evidence in progress)."*
+- [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md) marks **M1 macOS backend parity: Shipped** (B-632, B-645, 378 tests pass, 56 examples run).
+- [`README.md`](../../README.md) still says *"macOS — Cocoa backend in active development (compile-verified plus a headless unit/bridge suite on CI; live runtime smoke evidence in progress)."*
 
 macOS is the **#1 objection** in the validation study (§8.2: *"macOS support must be first-class"*). An inconsistent public status undermines the exact claim enterprise buyers are testing. The README should reflect the shipped state (with the honest caveat that `VulkanCanvas`/Metal bridging is still pending under CAP-026), and the two documents should cite the same evidence.
 
@@ -94,14 +94,14 @@ macOS is the **#1 objection** in the validation study (§8.2: *"macOS support mu
 
 The commercial deck and validation study make `DataGrid` + `PropertyGrid` the Enterprise anchor (90% of WTP). In the code:
 
-- [`Cargo.toml`](../../Cargo.toml:34) declares `property-grid = []`, `styled-text = []`, `webview = []` as **empty placeholders** — "placeholders until their substrate rows land."
+- [`Cargo.toml`](../../Cargo.toml) declares `property-grid = []`, `styled-text = []`, `webview = []` as **empty placeholders** — "placeholders until their substrate rows land."
 - `DataGrid` exists as a shared widget kind (see the README widget table and `gui_widget_data_grid`), but the *enterprise-grade* virtualized/frozen-column/inline-edit tier that Org-A/Org-C/Org-G asked for is not the shipped surface.
 
 **Implication:** the Enterprise tier ($1,999/dev/yr) is currently selling a capability that is not yet delivered. That is fine as a *roadmap commitment* — but it must be (a) dated, (b) gated on a real acceptance criterion, and (c) not presented as available today. The business deck already says "Pro and Enterprise only after their included capabilities pass release gates" — keep that discipline and make the gate explicit.
 
 ### 3.4 First-run "aha" tension — **DX (P1)**
 
-Default features are empty ([`Cargo.toml`](../../Cargo.toml:22)), so `cargo run` on the starter template builds headlessly on `Mock` and exits ([`starter-template/src/main.rs`](../../starter-template/src/main.rs:52)). This is a *defensible* design (portable, CI-friendly) and the headless path is a feature, not a bug. But the "wow" moment — a real native window — requires the user to know to add `--features windows-backend`/`gtk-backend`/`cocoa-backend`.
+Default features are empty ([`Cargo.toml`](../../Cargo.toml)), so `cargo run` on the starter template builds headlessly on `Mock` and exits ([`starter-template/src/main.rs`](../../starter-template/src/main.rs)). This is a *defensible* design (portable, CI-friendly) and the headless path is a feature, not a bug. But the "wow" moment — a real native window — requires the user to know to add `--features windows-backend`/`gtk-backend`/`cocoa-backend`.
 
 **Recommendation (no architecture change):**
 - Make the README quick-start show the *native* command first (the "aha"), with the headless `cargo run` as the "no display? this still works" line.
@@ -118,9 +118,9 @@ Prioritization rule: **adoption and conversion per unit of effort**, weighted by
 
 | # | Action | Why | Evidence / owner |
 |:---|:---|:---|:---|
-| P0-1 | Fix the branding split: point the starter template + marketing + webview-tax page at `nrg` `1.0` | First-contact correctness; the "first-run success" KPI currently routes to the deprecated crate | [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml:28), [`marketing-launch-kit.md`](marketing-launch-kit.md:89) |
-| P0-2 | Reconcile macOS status: README ↔ roadmap, cite B-632/B-645, keep the honest CAP-026 caveat | #1 enterprise objection; inconsistent status erodes trust | [`README.md`](../../README.md:16), [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md:19) |
-| P0-3 | Publish a dated, gated commitment for `DataGrid`/`PropertyGrid` (the Enterprise anchor) with an explicit acceptance criterion | The revenue anchor must be a *dated commitment*, not an implied availability | [`Cargo.toml`](../../Cargo.toml:34), [`business-plan-deck.md`](business-plan-deck.md:30) |
+| P0-1 | Fix the branding split: point the starter template + marketing + webview-tax page at `nrg` `1.0` | First-contact correctness; the "first-run success" KPI currently routes to the deprecated crate | [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml), [`marketing-launch-kit.md`](marketing-launch-kit.md) |
+| P0-2 | Reconcile macOS status: README ↔ roadmap, cite B-632/B-645, keep the honest CAP-026 caveat | #1 enterprise objection; inconsistent status erodes trust | [`README.md`](../../README.md), [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md) |
+| P0-3 | Publish a dated, gated commitment for `DataGrid`/`PropertyGrid` (the Enterprise anchor) with an explicit acceptance criterion | The revenue anchor must be a *dated commitment*, not an implied availability | [`Cargo.toml`](../../Cargo.toml), [`business-plan-deck.md`](business-plan-deck.md) |
 
 ### P1 — Convert the wedge into a story (next sprint)
 
@@ -160,14 +160,16 @@ P0 removes the things that *actively suppress* adoption (wrong crate, inconsiste
 
 ## 6. Concrete action items (file-level)
 
-- [ ] [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml:28) — depend on `nrg = { version = "1.0", default-features = false }`; re-export `nrg/...` features.
-- [ ] [`starter-template/src/main.rs`](../../starter-template/src/main.rs:11) — `use nrg::prelude::*;`.
-- [ ] [`marketing-launch-kit.md`](marketing-launch-kit.md:89) — `cargo add nrg` (all occurrences).
-- [ ] [`the-webview-tax.md`](../audits/the-webview-tax.md:64) — `cargo add nrg`.
-- [ ] [`README.md`](../../README.md:16) — reconcile macOS status with [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md:19); cite B-632/B-645; keep CAP-026 caveat.
-- [ ] [`README.md`](../../README.md:31) — add "formerly `native-gui-rs`" note; reorder quick-start (native first); add `cargo-generate` one-liner.
-- [ ] [`business-plan-deck.md`](business-plan-deck.md:30) — make the DataGrid/PropertyGrid Enterprise gate explicit and dated.
-- [ ] [`Cargo.toml`](../../Cargo.toml:34) — keep `property-grid`/`styled-text`/`webview` placeholders until the substrate rows land; do not advertise as available.
+- [ ] [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) (tracked via B-674) — depend on `nrg = { version = "1.0", default-features = false }`; re-export `nrg/...` features.
+- [ ] [`starter-template/src/main.rs`](../../starter-template/src/main.rs) (tracked via B-674) — `use nrg::prelude::*;`.
+- [ ] [`marketing-launch-kit.md`](marketing-launch-kit.md) (tracked via B-675) — `cargo add nrg` (all occurrences).
+- [ ] [`the-webview-tax.md`](../audits/the-webview-tax.md) (tracked via B-675) — `cargo add nrg`.
+- [ ] [`README.md`](../../README.md) (tracked via B-676) — reconcile macOS status with [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md); cite B-632/B-645; keep CAP-026 caveat.
+- [ ] [`README.md`](../../README.md) (tracked via B-676) — add "formerly `native-gui-rs`" note; reorder quick-start (native first); add `cargo-generate` one-liner.
+- [ ] [`business-plan-deck.md`](business-plan-deck.md) (tracked via B-675) — make the DataGrid/PropertyGrid Enterprise gate explicit and dated.
+- [ ] [`Cargo.toml`](../../Cargo.toml) — keep `property-grid`/`styled-text`/`webview` placeholders until the substrate rows land; do not advertise as available.
+- [x] [`docs/business/README.md`](README.md) (tracked via B-677) — author comprehensive business & monetization index hub linking all 5 business suite documents.
+- [x] [`docs/business/competitive-marketing-research-2026-10.md`](competitive-marketing-research-2026-10.md) (tracked via B-677) — formalize BIZ-002 deliverable into git tracking with verified cross-references.
 
 ---
 

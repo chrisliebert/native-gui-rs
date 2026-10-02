@@ -1,5 +1,29 @@
 # Polish Log
 
+## Pass 98 — Synchronize Chapter 35 (Road Ahead) and Appendix C (Platform Matrix) with Cocoa convergence, B-666 wake hooks, dynamic tab height measurement (B-662), and CAP-026 GPU contract (B-678, 2026-10-02 UTC)
+
+- Scope: `book/part-6-contributing-and-future/ch-35-road-ahead.md`, `book/appendices/ap-c-feature-platform-matrix.md`,
+  `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes:
+  - In Chapter 35 (`book/part-6-contributing-and-future/ch-35-road-ahead.md`):
+    - Synchronized roadmap Gantt chart and milestone narrative with current evidence: milestone M1 (macOS Cocoa backend parity) shipped and verified ahead of multi-year schedule (378 tests pass, 56/58 window-scoped Retina captures across core widgets, dialogs, collections, and split views; B-632, B-645, B-650..B-656).
+    - Recorded M14 (Window state and geometry persistence, CAP-025, B-269) and M15 (Threading contract hardening and concurrency model, B-149) as shipped.
+    - Documented cross-platform native UI-thread event loop wake hooks (B-666) unblocking worker tasks without waiting for organic user events via Win32 `WM_NRG_WAKE`, GTK4 `glib::MainContext::wakeup`, Cocoa `CFRunLoopWakeUp(CFRunLoopGetMain())`, and Mock in-memory callback, returning `UiEvent::TasksPending`.
+    - Formalized CAP-026 (Cross-Platform GPU Surface Degradation and Capability Discovery Contract, B-664) governing `WidgetKind::VulkanCanvas`: dynamic discovery (`ui.supports_capability("vulkan_surface")`), explicit error taxonomy (`GuiError::UnsupportedCapability`), configurable degradation policies (`StrictFail`, `DiagnosticPlaceholder`, `Canvas2DFallback`), and roadmap toward native Apple Silicon Metal surface bridging (`MetalCanvas` / `CAMetalLayer` / `raw-window-handle` v0.6) under milestone M17.
+    - Updated Maturity Ledger: promoted Cocoa desktop core to Shipped and evidenced; updated Cocoa remaining gaps to focus honestly on embedded GPU acceleration (CAP-026) and advanced controls; updated risks and adoption checklists accordingly.
+  - In Appendix C (`book/appendices/ap-c-feature-platform-matrix.md`):
+    - Updated Cargo Features table: updated `cocoa-backend` to reflect shipped desktop parity (378 tests, 56/58 Retina captures; B-632, B-645) with planned `objc2` migration.
+    - Updated Platform Lanes table: updated Cocoa row status to Shipped / converged (M1; B-632, B-645; 378 passing tests, 56/58 Retina captures; core widgets, collections, dialogs, split views, and `CFRunLoopWakeUp` wake handle); updated Mock, GTK4, and Win32 evidence notes with wake handle mechanics (`WM_NRG_WAKE`, `glib::MainContext::wakeup`, atomic flag).
+    - Updated Capability Families table: added `CAP-016`/`M15` (Event-loop wake handles and thread contract across all four backends, B-149, B-666), `CAP-025`/`M14` (Window state and geometry persistence, B-269), `CAP-026`/`M17` (GPU surface capability discovery and degradation contract, B-664), and `LAY-001`/`Tabs` (dynamic DPI/typography natural tab height measurement via `backend.natural_size(id)` with 30.0pt fallback floor, B-662).
+  - In `book/meta/OUTLINE.md`:
+    - Updated measured word and page totals using `scripts/check_book.py --pages`: Chapter 35 expanded to 5.7 pp (1,718 words), Appendix C expanded to 2.9 pp (862 words), Part VI to 11.9 pp, Appendices to 22.8 pp, and overall book totals to 55 content files, 107,610 words ≈ 358.7 pp.
+- Verification: `scripts/check_book.py --pages` (55 content files, 107,610 words, 358.7 pp, 0 issues);
+  `scripts/check_book.py --self-test` (4 fixture expectations met);
+  `scripts/check_mojibake.py` (clean across 260 files);
+  `scripts/check_claims.py` (24 claims checked, 0 issues);
+  `scripts/check_backlog.py` (clean);
+  `git diff --check` on scoped files (clean).
+
 ## Pass 97 — Ten focused documentation polish passes (B-673, 2026-10-02 UTC)
 
 - Trigger: requested ten-pass documentation polish; no native capability was
