@@ -170,9 +170,10 @@ they are deliberate:
 `Ui::set_*` accessors check the widget kind before touching anything and return
 `GuiError::UnsupportedWidget("...")` when the operation does not apply; backends
 repeat the guard (defense in depth) and return the same error. `WidgetNotFound`
-covers stale or invented ids; `InvalidParentChild` covers tree violations. A search
-through the backends for silent no-ops comes up empty; the project treats
-"returning `Ok` without doing the work" as a bug class.
+covers stale or invented ids; `InvalidParentChild` covers tree violations. Outside
+documented default semantics, the project treats "returning `Ok` without doing
+the work" as a bug class. Mock storage, native compilation, and native runtime
+application require separate evidence.
 
 ## One click, end to end
 
@@ -250,7 +251,8 @@ model are always compiled, which is why the default build (`default = []`) still
 produces a working library — one that runs headlessly.
 
 **Backends are optional dependencies, not vendored code.** `gtk4`, `windows`,
-`cocoa`/`objc`, and `ash` (for the Vulkan demo) are all optional; a default build
+`objc2`/`objc2-foundation`/`objc2-app-kit`, and `ash` (for the Vulkan demo) are
+all optional; a default build
 carries only `serde`, `serde_json`, and `taffy`. Your application pays for exactly
 the platform it targets.
 
