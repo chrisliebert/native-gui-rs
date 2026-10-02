@@ -122,31 +122,23 @@ proves the data-source selector wiring), B-181 (parity evidence,
 menus). B-177 resolved the clippy lane; the legacy `cocoa`/`objc` stack stays
 with a module-scoped `#![allow(deprecated)]`.
 
-### Session status (2026-09-17/18)
+### Session status (2026-10-02)
 
-The examples lane is live and the screenshot lane is being repaired:
+The Cocoa backend modernization, live runtime verification, and full screenshot suite are complete:
 
-- **B-440 (DONE)**: `examples/common/platform_backend.rs` gained the macOS arm
-  (`NativeBackend = MacosBackend`, `make_backend`, `Ui::run_until_closed` pump);
-  54 example/bin files carry the `all(target_os = "macos", feature = "cocoa-backend")`
-  guard and `gui_paint` has a macOS `main`. Verified on a real Mac (macOS 26.6.2,
-  rustc 1.94.0): `cargo build --features cocoa-backend --examples` exit 0 and the
-  macOS lib tests pass.
-- **Screenshot lane**: 49 macOS captures were committed from an early
-  (pre-hardening) run; B-446 re-cropped the 31 sound frames in place.
-  `scripts/capture_macos_screenshots.sh` now resolves the real `CGWindowID`
-  (JXA), captures `-l<cgid>` with a validated region fallback, and rejects any
-  PNG whose size does not match the window bounds (B-448).
-- **Remaining re-captures**: 18 assets - the 6 window-missing files (B-447) and
-  the 12 wrong/leftover-window files (B-448); re-run the capture script on a Mac
-  and finish with `python scripts/update_screenshot_gallery.py --verify`.
-- **Open runtime rows**: B-200 (table-bridge smoke), B-392 (Cocoa `Toolbar` -
-  still a structured `UnsupportedWidget("toolbar")` until it lands), B-189
-  (context menus), B-442 (autoclose hooks), B-443 (verification evidence). The
-  B-444 CI lane landed its test half with B-463 (the `cocoa-macos` cell runs the
-  headless suite plus `cargo test --features cocoa-backend`); the gated headful
-  capture smoke is tracked as B-531 and specified in test-plan section 3 below.
-- **Off-Mac verification (B-452 resolved 2026-09-18)**: the `--lib`, `--examples`,
+- **B-632 (DONE)**: Modernized `src/backend/macos_cocoa.rs` to modern `objc2` (0.6.4),
+  `objc2-foundation` (0.3.2), and `objc2-app-kit` (0.3.2), completely removing the
+  deprecated `cocoa 0.26` and `objc 0.2` dependencies.
+- **Screenshot lane (B-630..B-641 DONE)**: Eliminated all unisolated whole-desktop
+  captures. All 56 supported examples now have validated, window-scoped Retina PNGs
+  in `docs/screenshots/macos/` (56/58 captured, 0 in-development, 2 unsupported
+  Vulkan examples). CoreGraphics window discovery (.optionAll) and bounds validation
+  guarantee window isolation.
+- **Native runtime verification (B-645 DONE)**: Full test suite passing on macOS Apple
+  Silicon (330 unit tests + 37 functional flow + 11 doc tests = 378 tests passed,
+  0 failed); live AppKit window execution, event loops, and control interactions
+  verified across core and collection widgets.
+- **Off-Mac verification (B-452 resolved)**: the `--lib`, `--examples`,
   and `--tests` cross-checks all run from Windows/Linux hosts; Criterion moved
   behind the optional `bench` feature, so example/test graphs no longer need a
   Darwin `cc`. Linking, AppKit runtime behavior, and screenshots still need a Mac.

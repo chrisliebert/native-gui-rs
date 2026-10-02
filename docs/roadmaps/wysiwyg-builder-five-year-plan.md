@@ -18,7 +18,7 @@ The shipped core does not yet meet the full long-range vision. The inspector sti
 
 The recommended five-year shape is: **harden the shipped M16 core, then run a permanent feature-ingestion pipeline that keeps the builder within one quarter of every portable library capability, wrapped in a rigorous, measured UI/UX quality program (WCAG 2.2 AA, keyboard-only parity, heuristic and usability evidence, performance and visual-regression budgets), with code generation, templates, and components gated in only after the quality baseline holds.**
 
-The plan requires **6.5 planned engineer-years** across five bets, delivered by a reference team of **2.0 engineering FTE plus part-time design/accessibility review**. The current one-engineer baseline supplies 3.5 planned engineer-years, leaving a 3.0 engineer-year gap. If the gap is not closed, the reduced plan keeps the core, the ingestion pipeline, and the quality baseline, and drops code generation and the component library.
+The original five-bet estimate is **6.5 planned engineer-years**, delivered by a reference team of **2.0 engineering FTE plus part-time design/accessibility review**. That estimate includes M16 core-completion work delivered before this plan's horizon; the 3.5-year one-engineer baseline and 3.0-year gap are original planning figures, not a re-estimated remaining-spend forecast. Rebaseline at the next review before using these figures for a resource decision. If the gap is not closed, the reduced plan keeps the shipped core, the ingestion pipeline, and the quality baseline, and drops code generation and the component library.
 
 ---
 
@@ -92,7 +92,7 @@ Quality is a release gate, not a phase. No builder release ships without: the fu
 Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene, pure-function commands, versioned JSON, a preview pipeline applying the same operation list to a real `Ui<B>` or `Ui<MockBackend>`. Additions across the horizon:
 
 - An **inspector adapter layer** that can project the document into either the hand-built inspector (today) or PropertyGrid (B-071-B-076) without changing the document model.
-- An **asset registry** for images, fonts, and icons backed by the library's typed image resources once the Canvas program (B-118-B-131) stabilizes (B-125/B-126/B-128).
+- An **asset registry** for images, fonts, and icons backed by the library's typed resource contracts, retaining explicit capability handling while backend support differs.
 - A **code-export module** (v2 per the design doc's open questions) emitting idiomatic `Ui`/`ui!` code for the covered capability set, with compile-tested golden outputs.
 - A **coverage ledger** (`docs/design/wysiwyg-coverage.md`, generated) proving palette/inspector/scene/preview/scenario coverage per `WidgetKind`, with a Mock test failing when the ledger drifts.
 - A **settings and recovery store** under `Ui::app_data_dir()` (window state B-269, recent files, autosave journal), never CWD-relative.
@@ -101,16 +101,16 @@ Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene,
 
 ## 3. Strategic Bets
 
-### Bet 1: M16 Core Completion and Hardening
+### Bet 1: M16 Core Hardening and Adoption
 
 - **Pillar:** P1, P5
 - **Category:** Core
-- **Hypothesis:** Completing the claimed B-056 command/interaction work with full gesture, snap, selection, and history semantics is the single highest-value next step; every other bet is blocked or diluted without it.
-- **Confidence:** H - the design contract is detailed, the data model and JSON already exist (T1), and the remaining work is enumerated in the design doc's sections 3-5 (T1).
-- **Investment:** 1.6 planned engineer-years (Year 1 heavy).
-- **Success criteria:** B-056 done with gesture coalescing, 3 px drag threshold, 8 px snap, multi-select (Shift+click; marquee selection is a post-v1 extension tracked in B-293), arrow-key nudge, cut/copy/paste/duplicate, and 200-entry history proven in Mock; all 11+ Mock scenarios and the JSON golden files green; preview applied from the same operation list on `Ui<MockBackend>`; `cargo check --examples` keeps both editor examples compiling with default features.
-- **Kill criteria:** None for completion - this is owed scope. If B-056's stale claim is not released or completed within one sprint, take over per backlog rule 4 and re-sequence everything else behind it.
-- **Key assumption:** The interaction state machine in `interaction.rs` can carry snap/alignment/multi-select without a rewrite; if not, split the work rather than smuggling a redesign into the completion.
+- **Hypothesis:** If the shipped M16 core stays green under its Mock and example-target gates while the team measures builder-specific usability and coverage gaps, it remains a credible dogfood foundation rather than a frozen demo.
+- **Confidence:** H - command history, gesture handling, undo/redo, and JSON round-trip are delivered; formal usability evidence and several power features remain future scope.
+- **Investment:** 1.6 planned engineer-years in the original model; core completion is delivered, and remaining hardening should be re-estimated at the next quarterly gate.
+- **Success criteria:** The 11-scenario Mock walkthrough, command-history tests, JSON golden files, and default-feature example checks remain green; every new library capability is either adopted through the coverage ledger or explicitly deferred with evidence.
+- **Kill criteria:** Keep the shipped core as the supported scope if adoption evidence is weak; defer code generation and components until the disconfirming check passes.
+- **Key assumption:** The existing interaction state machine can support future alignment, multi-selection, and keyboard editing without undermining the shipped command/history model; validate each extension at its own gate.
 
 ### Bet 2: One-Quarter Feature-Ingestion Pipeline
 
@@ -119,7 +119,7 @@ Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene,
 - **Hypothesis:** If every library capability must appear in the builder within one release quarter through a fixed five-artifact checklist, the builder will stay the canonical adopter and the pipeline will surface API gaps that specs alone miss.
 - **Confidence:** H - the repo already has the components (doc-first rule in `widget-expansion-roadmap.md`, `add-widget` parity skill, Mock-first conventions); the pipeline mostly formalizes existing practice (T1).
 - **Investment:** 1.5 planned engineer-years, spread across Years 1-5.
-- **Success criteria:** Within one quarter of landings: new `WidgetKind`s (e.g. `Calendar` B-264) get palette entries, scene glyphs, inspector editors, preview lowering, and Mock scenarios; editor-facing library features get adopted where they belong - `Toolbar` for chrome (B-099), `ColorDialog`/`FontDialog` for color/font properties (B-093-B-097), menu check state for View toggles (B-278), cursor styles for tools (B-275), window state for the shell (B-269), DnD for palette drag and reparenting (M13/B-162), theming tokens for canvas and chrome (B-229-B-232), accessibility metadata for panes and canvas (B-204-B-208), focus/keyboard/IME for the full editor (B-223-B-228), wrap/flow layout where containers need it (B-167 done), DX runner/ routes/bindings to cut shell boilerplate (B-256-B-263).
+- **Success criteria:** Within one quarter of landings: new `WidgetKind`s (e.g. `Calendar`) get palette entries, scene glyphs, inspector editors, preview lowering, and Mock scenarios; editor-facing library features get adopted where they belong - `Toolbar` for chrome, `ColorDialog`/`FontDialog` for color/font properties, menu check state for View toggles, cursor styles for tools, window state for the shell, and theming/accessibility/focus APIs for canvas and chrome. Palette dragging is implemented; editor-specific drag-to-container reparenting remains distinct from operating-system file drag/drop and should receive its own evidence-backed gate.
 - **Kill criteria:** If in any two consecutive quarters the pipeline backlog exceeds four quarters of work, cut the candidate list to widget-kind additions plus features the builder itself already uses, and defer the rest explicitly.
 - **Key assumption:** The one-quarter SLA is affordable because library rows already carry Mock/native parity work; builder adoption is the thin layer on top.
 
@@ -128,11 +128,11 @@ Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene,
 - **Pillar:** P2, P3, P4
 - **Category:** Core
 - **Hypothesis:** If the builder adopts the library's design tokens, accessibility model, focus/keyboard contract, and a measured review cadence - and if the canvas reaches visual truth on every native lane - then "polish" becomes demonstrable rather than claimed.
-- **Confidence:** M - the library primitives exist or are in flight (theming B-229-B-232 done/near-done, focus B-223-B-226 landed, accessibility model B-204 landed with native application in progress), but nobody has yet reviewed the editor against a formal UX standard (T6).
+- **Confidence:** M - the library's theming, focus, and native accessibility foundations are delivered, but builder adoption and review against a formal UX standard remain future work (T6).
 - **Investment:** 1.7 planned engineer-years.
 - **Success criteria:** Design-token adoption across chrome and canvas with dark/light verification captures; WCAG 2.2 AA audit with zero severity-1/2 findings; keyboard-only completion of every core task; documented screen-reader scripts passing on Windows (UIA) and Linux (AT-SPI); performance budgets green (section 6); first usability study with SUS >= 80 and >= 90% core task success; visual-regression goldens for 100% of `CanvasPrimitive` variants and the editor's chrome states; the polish registry (section 6.3) fully closed or explicitly re-scoped.
 - **Kill criteria:** If the Year 2 Q1 accessibility audit finds severity-1 defects that cannot be fixed within the quarter, freeze new builder features until the audit is green; accessibility debt is the one debt this plan refuses to carry.
-- **Key assumption:** The Canvas drawing program (B-118-B-131) lands image resources, text, and damage-driven rendering on the plan's schedule; the builder's visual truth depends on it (fallbacks are typed errors, never silent approximations).
+- **Key assumption:** The Canvas API, renderer, and release contracts are documented; renderer capabilities still differ by backend. The builder must use explicit capability results and gate image parity, zoom, damage optimization, or export on measured implementation evidence.
 
 ### Bet 4: Productivity and Ecosystem (Code Export, Templates, Components)
 
