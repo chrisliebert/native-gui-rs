@@ -302,7 +302,12 @@ fn main() {
     // Library-managed resize: `dispatch_events` recomputes the layout whenever
     // the window is resized. No manual resize plumbing.
     ui.set_layout_root(window_id).expect("register layout root");
-    eprintln!("UI SETUP COMPLETED, ENTERING EVENT LOOP");
+
+    for id in 1..=ui.widget_count() {
+        if let Some(spec) = ui.widget(WidgetId(id as u64)) {
+            eprintln!("ID {}: kind={:?} parent={:?} pos={:?} size={:?} text={:?}", spec.id.0, spec.kind, spec.parent.map(|p| p.0), spec.position, spec.size, spec.text);
+        }
+    }
 
     let calculator_state = Rc::new(RefCell::new(calculator_core::Calculator::new()));
     let pending_display = Rc::new(RefCell::new(None::<String>));
