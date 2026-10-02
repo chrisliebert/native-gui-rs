@@ -69,6 +69,22 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def load_archived_ids(path: Path) -> set[str]:
+    archive_path = path.parent / "archive" / "backlog-archive.md"
+    if not archive_path.is_file():
+        return set()
+    try:
+        archive_text = archive_path.read_text(encoding="utf-8")
+        ids: set[str] = set()
+        for line in archive_text.splitlines():
+            match = ROW_RE.match(line)
+            if match:
+                ids.add(match.group(1))
+        return ids
+    except OSError:
+        return set()
+
+
 def split_row_cells(line: str) -> list[str]:
     """Split a table row into cells, honoring backslash-escaped pipes."""
     cells: list[str] = []
@@ -133,7 +149,11 @@ def escape_raw_pipes(line: str) -> str:
 
 
 def check(
-    text: str, *, apply_fix: bool = False, now: datetime | None = None
+    text: str,
+    *,
+    apply_fix: bool = False,
+    now: datetime | None = None,
+    archived_ids: set[str] | None = None,
 ) -> tuple[str, dict]:
     """Return (possibly fixed text, report)."""
     lines = text.splitlines()
@@ -241,8 +261,9 @@ def check(
                 if not (first_row < number < last_row and not line.strip())
             ]
 
+    valid_archived = archived_ids or set()
     for reference in sorted(references):
-        if reference in seen or reference in RETIRED_IDS:
+        if reference in seen or reference in RETIRED_IDS or reference in valid_archived:
             continue
         where = ", ".join(str(number) for number in references[reference][:4])
         warnings.append(
@@ -356,7 +377,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: cannot read {path}: {err}", file=sys.stderr)
         return 2
 
-    fixed_text, report = check(text, apply_fix=args.fix)
+    archived = load_archived_ids(path) if path.name == "backlog.md" else set()
+    fixed_text, report = check(text, apply_fix=args.fix, archived_ids=archived)
     report["file"] = str(path)
 
     if args.fix and fixed_text != text:
