@@ -6,6 +6,13 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Fixed
+- Shared layout-root (Taffy) model gaps (`B-657`):
+  - Hidden widgets (via `Ui::hide` or `Ui::set_visible(false)`) now receive `display: Display::None` in Taffy layout, preventing hidden controls (such as the WYSIWYG editor's programmatic `FileChooserDialog`) from occupying layout space, and reporting zero dimension `(0, 0)`. Showing a widget restores `Display::Flex` and invalidates layout.
+  - `WidgetKind::Tabs` enforces a minimum tab strip height (`MIN_TABS_HEIGHT = 30.0` pt) during style seeding and Taffy layout pass, preventing childless tab bars or tab strips with empty container pages from collapsing to zero height and overlapping following controls.
+  - Regression coverage added in `src/ui.rs` and `tests/dialog_layout_regression.rs`.
+  - Recaptured `docs/screenshots/macos/apps/gui_wysiwyg_editor.png` on macOS displaying the preserved tab strip header and properly offset split panes.
+
 ### Added
 - macOS capture and toolbar evidence (`B-655`): the capture script's Swift window
   discovery now considers only on-screen windows. AppKit owns an off-screen

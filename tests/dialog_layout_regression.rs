@@ -915,6 +915,141 @@ fn test_visibility_toggle_transitions() {
     assert_eq!(r4.visible_widgets.len(), 6);
 }
 
+#[test]
+fn test_hidden_widget_in_container_takes_no_space_and_has_zero_dimension() {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
+    let col = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(col, ContainerDirection::Vertical)
+        .unwrap();
+
+    let btn1 = ui.create(WidgetKind::Button, Some("Top")).unwrap();
+    ui.set_size(btn1, 200, 35).unwrap();
+
+    let hidden_dialog = ui
+        .create(WidgetKind::FileChooserDialog, Some("Open File"))
+        .unwrap();
+    ui.set_size(hidden_dialog, 200, 40).unwrap();
+
+    let btn2 = ui.create(WidgetKind::Button, Some("Bottom")).unwrap();
+    ui.set_size(btn2, 200, 35).unwrap();
+
+    ui.attach(window, col).unwrap();
+    ui.attach(col, btn1).unwrap();
+    ui.attach(col, hidden_dialog).unwrap();
+    ui.attach(col, btn2).unwrap();
+
+    // Explicitly hide the dialog trigger before compute_layout
+    ui.hide(hidden_dialog).unwrap();
+    assert!(!ui.is_visible(hidden_dialog));
+    assert!(ui.is_visible(btn1));
+    assert!(ui.is_visible(btn2));
+
+    ui.compute_layout(window, 500.0, 400.0).unwrap();
+
+    // Hidden widget must have zero dimension
+    assert_eq!(
+        ui.widget(hidden_dialog).and_then(|s| s.size),
+        Some((0, 0)),
+        "hidden FileChooserDialog must report zero dimension in computed size"
+    );
+
+    // btn2 must immediately follow btn1 without space allocated for the hidden dialog
+    let btn1_y = ui.widget(btn1).and_then(|s| s.position).map(|p| p.1).unwrap_or(0);
+    let btn2_y = ui.widget(btn2).and_then(|s| s.position).map(|p| p.1).unwrap_or(0);
+    assert_eq!(btn1_y, 0);
+    assert_eq!(
+        btn2_y, 35,
+        "btn2 must be at y=35 directly after btn1 (35px high), not displaced by hidden dialog"
+    );
+
+    // When shown again, layout space is allocated
+    ui.show(hidden_dialog).unwrap();
+    assert!(ui.is_visible(hidden_dialog));
+    ui.compute_layout(window, 500.0, 400.0).unwrap();
+
+    assert_eq!(
+        ui.widget(hidden_dialog).and_then(|s| s.size),
+        Some((200, 40)),
+        "restored dialog must receive its layout size"
+    );
+    let btn2_y_after = ui.widget(btn2).and_then(|s| s.position).map(|p| p.1).unwrap_or(0);
+    assert_eq!(
+        btn2_y_after, 75,
+        "btn2 must now follow btn1 (35) + dialog (40) = 75"
+    );
+}
+
+#[test]
+fn test_empty_and_childless_tabs_preserve_minimum_height() {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
+    let col = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(col, ContainerDirection::Vertical)
+        .unwrap();
+
+    let tab_strip = ui.create(WidgetKind::Tabs, None).unwrap();
+    let following = ui.create(WidgetKind::Label, Some("Status")).unwrap();
+    ui.set_size(following, 300, 24).unwrap();
+
+    ui.attach(window, col).unwrap();
+    ui.attach(col, tab_strip).unwrap();
+    ui.attach(col, following).unwrap();
+
+    // 1. Childless Tabs strip
+    ui.compute_layout(window, 600.0, 400.0).unwrap();
+
+    let tabs_size = ui
+        .widget(tab_strip)
+        .and_then(|s| s.size)
+        .expect("computed tabs size");
+    assert!(
+        tabs_size.1 >= 30,
+        "childless tabs must preserve at least 30pt height, got {}",
+        tabs_size.1
+    );
+
+    let following_y = ui
+        .widget(following)
+        .and_then(|s| s.position)
+        .map(|p| p.1)
+        .unwrap_or(0);
+    assert!(
+        following_y >= 30,
+        "widget following childless tabs must be placed below tab strip (y >= 30), got {}",
+        following_y
+    );
+
+    // 2. Tabs strip with empty container pages (WYSIWYG editor scenario B-657)
+    let page1 = ui.create(WidgetKind::Container, None).unwrap();
+    let page2 = ui.create(WidgetKind::Container, None).unwrap();
+    ui.attach(tab_strip, page1).unwrap();
+    ui.attach(tab_strip, page2).unwrap();
+
+    ui.compute_layout(window, 600.0, 400.0).unwrap();
+
+    let tabs_size_pages = ui
+        .widget(tab_strip)
+        .and_then(|s| s.size)
+        .expect("computed tabs size with pages");
+    assert!(
+        tabs_size_pages.1 >= 30,
+        "tabs with empty container pages must preserve at least 30pt height, got {}",
+        tabs_size_pages.1
+    );
+
+    let following_y_pages = ui
+        .widget(following)
+        .and_then(|s| s.position)
+        .map(|p| p.1)
+        .unwrap_or(0);
+    assert!(
+        following_y_pages >= 30,
+        "widget following tabs with empty pages must be placed below tab strip (y >= 30), got {}",
+        following_y_pages
+    );
+}
+
 // ============================================================================
 // 5. Tests: Dialog Presentations (Prompt, Confirm, Message)
 // ============================================================================
