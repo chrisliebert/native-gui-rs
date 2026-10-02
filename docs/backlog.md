@@ -4,6 +4,19 @@ Single shared backlog for all active and open development work in `native-gui-rs
 
 > Completed items (`B-001` through `B-628`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling.
 
+## Concurrent workstream dispatch (2026-10-02, wave 1)
+
+Wave 1 (2026-10-02 ~16:03 UTC): two lanes dispatched per operator request (`/dispatch-wave 2`). Both open items are P1 macOS Cocoa application screenshot and layout fixes (B-630, B-631). Disjoint file scopes prevent merge collisions; capture serialization prevents window cross-contamination.
+
+Lane queues:
+- **L1 calculator-cocoa** (B-630): `examples/gui_calculator.rs`, `docs/screenshots/macos/apps/gui_calculator.png`. Triage calculator layout/render defects, verify window-scoped capture, re-capture.
+- **L2 file-manager-cocoa** (B-631): `examples/gui_file_manager.rs`, `examples/common/file_manager.rs`, `docs/screenshots/macos/apps/gui_file_manager.png`. Triage missing window in screenshot, verify example runtime, re-capture.
+
+House rules:
+- Strictly disjoint file scopes: L1 edits only calculator files, L2 edits only file manager files.
+- Capture serialization: Never run `scripts/capture_macos_screenshots.sh` concurrently. Check `pgrep -f capture_macos_screenshots.sh` before launching capture.
+- Claiming protocol: Update `docs/backlog.md` to `claimed` before starting work; mark `done` with verification evidence upon completion.
+
 ## Status legend
 
 - `open` — available to claim

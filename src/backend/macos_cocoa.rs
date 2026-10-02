@@ -727,6 +727,16 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
     )
 }
 
+#[repr(C)]
+struct CGColor {
+    _private: [u8; 0],
+}
+unsafe impl objc2::encode::RefEncode for CGColor {
+    const ENCODING_REF: objc2::encode::Encoding = objc2::encode::Encoding::Pointer(
+        &objc2::encode::Encoding::Struct("CGColor", &[]),
+    );
+}
+
 /// Applies a background color through the view's backing layer (AppKit views
 /// have no background color of their own); shared by `set_background_color`
 /// and theme overrides.
@@ -739,7 +749,7 @@ unsafe fn apply_view_background(view: id, color: Color) -> GuiResult<()> {
         ));
     }
     let ns_color = make_ns_color(color);
-    let cg_color: id = msg_send![ns_color, CGColor];
+    let cg_color: *mut CGColor = msg_send![ns_color, CGColor];
     let _: () = msg_send![layer, setBackgroundColor: cg_color];
     Ok(())
 }
@@ -750,7 +760,7 @@ unsafe fn clear_view_background(view: id) {
     let layer: id = msg_send![view, layer];
     if layer != nil {
         let clear: id = msg_send![class!(NSColor), clearColor];
-        let cg_color: id = msg_send![clear, CGColor];
+        let cg_color: *mut CGColor = msg_send![clear, CGColor];
         let _: () = msg_send![layer, setBackgroundColor: cg_color];
     }
 }
@@ -2786,7 +2796,7 @@ unsafe fn apply_flat_rows_update(table: id, update: FlatRowsUpdate) {
 
 /// `NGRSTableBridge` data source: row count for the flat collection tables.
 unsafe extern "C-unwind" fn table_number_of_rows(this: id, _cmd: Sel, _table: id) -> i64 {
-    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     COLLECTIONS
         .with(|collections| {
             collections
@@ -2800,7 +2810,7 @@ unsafe extern "C-unwind" fn table_number_of_rows(this: id, _cmd: Sel, _table: id
 /// `NGRSTableBridge` data source: cell value for the flat collection tables.
 unsafe extern "C-unwind" fn table_object_value(this: id, _cmd: Sel, _table: id, column: id, row: i64) -> id {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let col = column_index(column);
         let value = COLLECTIONS.with(|collections| {
             collections
@@ -2821,7 +2831,7 @@ unsafe extern "C-unwind" fn table_object_value(this: id, _cmd: Sel, _table: id, 
 /// `MultiSelectionChanged` while multiple selection is enabled.
 unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, notification: id) {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let table: id = msg_send![notification, object];
         if table == nil {
             return;
@@ -2855,7 +2865,7 @@ unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, noti
 /// `NGRSTableBridge` delegate: leading grid rows float, which is how the
 /// frozen rows of `set_data_grid_frozen_panes` stay visible while scrolling.
 unsafe extern "C-unwind" fn table_is_group_row(this: id, _cmd: Sel, _table: id, row: i64) -> BOOL {
-    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     let frozen = COLLECTIONS.with(|collections| {
         collections
             .borrow()
@@ -2872,7 +2882,7 @@ unsafe extern "C-unwind" fn table_is_group_row(this: id, _cmd: Sel, _table: id, 
 /// `NGRSTableBridge` delegate: per-row height override for a `DataGrid`.
 unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, row: i64) -> f64 {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let height = COLLECTIONS.with(|collections| {
             collections
                 .borrow()
@@ -4390,7 +4400,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
         WidgetKind::Image => {
             let image_view: id = msg_send![image_view_class(), alloc];
             let image_view: id = msg_send![image_view, initWithFrame: rect];
-            (*image_view).set_ivar("ngrsWidgetId", spec.id.0);
+            (*image_view).set_ivar("nrgWidgetId", spec.id.0);
             if let Some(scaling) = ns_image_scaling(spec.image_fit) {
                 let _: () = msg_send![image_view, setImageScaling: scaling];
             }
@@ -4448,7 +4458,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
         WidgetKind::Canvas => {
             let view: id = msg_send![canvas_view_class(), alloc];
             let view: id = msg_send![view, initWithFrame: rect];
-            (*view).set_ivar("ngrsWidgetId", spec.id.0);
+            (*view).set_ivar("nrgWidgetId", spec.id.0);
             if let Some(scene) = &spec.canvas_scene {
                 CANVAS_SCENES.with(|scenes| scenes.borrow_mut().insert(spec.id.0, scene.clone()));
             }
