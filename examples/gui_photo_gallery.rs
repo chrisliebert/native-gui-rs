@@ -633,30 +633,39 @@ fn main() {
         .expect("create open chooser");
     ui.set_file_chooser_mode(open_chooser, FileChooserMode::PickFolder)
         .expect("folder picker");
+    ui.set_size(open_chooser, 130, 28).expect("open chooser size");
     let rescan_btn = ui
         .create(WidgetKind::Button, Some("Rescan"))
         .expect("create rescan");
+    ui.set_size(rescan_btn, 80, 28).expect("rescan size");
     let prev_btn = ui
         .create(WidgetKind::Button, Some("<"))
         .expect("create prev page");
+    ui.set_size(prev_btn, 36, 28).expect("prev size");
     let next_btn = ui
         .create(WidgetKind::Button, Some(">"))
         .expect("create next page");
+    ui.set_size(next_btn, 36, 28).expect("next size");
     let page_label = ui
         .create(WidgetKind::Label, Some("Page 1 / 1"))
         .expect("create page label");
+    ui.set_size(page_label, 90, 24).expect("page label size");
     let search = ui
         .create(WidgetKind::TextInput, None)
         .expect("create search");
+    ui.set_size(search, 200, 24).expect("search size");
     let filter_combo = ui
         .create(WidgetKind::ComboBox, Some(&shell::filter_combo_label()))
         .expect("create filter combo");
+    ui.set_size(filter_combo, 140, 24).expect("filter combo size");
     let sort_combo = ui
         .create(WidgetKind::ComboBox, Some(&shell::sort_combo_label()))
         .expect("create sort combo");
+    ui.set_size(sort_combo, 140, 24).expect("sort combo size");
     let descending = ui
         .create(WidgetKind::Checkbox, Some("Descending"))
         .expect("create descending");
+    ui.set_size(descending, 120, 24).expect("descending size");
 
     ui.attach(window, root).expect("attach root");
     ui.attach(root, main_row).expect("attach main row");
@@ -1002,23 +1011,6 @@ fn main() {
     // pinned capture folder (and every `NGRS_GALLERY_FOLDER` run) stable.
     let _ = ui.focus(search);
     let _ = ui.compute_layout(window, 1100.0, 700.0);
-    for (name, id) in [
-        ("window", window),
-        ("root", root),
-        ("main_row", main_row),
-        ("left", left),
-        ("content_row", content_row),
-        ("right", right),
-        ("toolbar", toolbar),
-        ("controls", controls),
-        ("controls_sort", controls_sort),
-        ("grid", grid),
-        ("inspector", inspector),
-    ] {
-        if let Some(spec) = ui.widget(id) {
-            eprintln!("LAYOUT {:15}: pos={:?} size={:?}", name, spec.position, spec.size);
-        }
-    }
     ui.show(window).expect("show window");
 
     while !should_exit.get() {
