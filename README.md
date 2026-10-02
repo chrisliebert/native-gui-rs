@@ -8,16 +8,21 @@
 
 If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `nrg` gives you a shared widget model while leaving rendering and interaction to the native backend.
 
-`nrg` is the antidote. It is a cross-platform desktop GUI library with a single shared widget API that compiles down to each supported platform's *genuine* OS controls:
+It provides one shared desktop widget API backed by each platform's native controls:
 
 - 🪟 **Windows** — real Win32 controls via `windows-rs`
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI
-- 🍎 **macOS** — Cocoa backend in active development (compile-verified plus a headless unit/bridge suite on CI; live runtime smoke evidence in progress)
+- 🍎 **macOS** — Cocoa/AppKit backend in active development, with compile checks, headless tests, and selected live AppKit contracts and captures; not a blanket parity claim
 
 Android, iOS, and mobile targets are permanently out of scope. `nrg` focuses exclusively on desktop workstation controls, fidelity, and native OS integration.
 
 📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, and macOS lanes, with pending or in-progress cells marked as such.
+
+Start with the [tutorial](docs/guides/tutorial.md) for your first app. Use the
+[testing matrix](docs/quality/testing-matrix.md) and
+[claim-to-evidence ledger](docs/quality/claim-evidence-ledger.md) to distinguish
+implemented APIs, native runtime evidence, and remaining capability gaps.
 
 ### Why nrg?
 
@@ -239,10 +244,11 @@ Key types:
 
 - `Ui<B: Backend>` is the cross-platform UI builder/manager.
 - `Backend` defines native widget operations, while the current desktop backends also provide event polling and blocking `wait_event` for `Ui::run_until_closed`.
-- Future mobile hosts will use a separate host-driven lifecycle contract for Activity/scene attach, detach, suspension, restoration, and UI-thread callbacks. They will preserve widget construction and normalized events without taking ownership of an Android or iOS run loop.
+- Android and iOS hosts are outside the project scope; the event lifecycle here is desktop-only.
 - Native backends:
   - `backend::linux_gtk::GtkBackend` (Linux + `gtk-backend` feature)
   - `backend::windows_win32::Win32Backend` (Windows + `windows-backend` feature)
+  - `backend::macos_cocoa::MacosBackend` (macOS + `cocoa-backend` feature; in development)
 - `backend::mock::MockBackend` is used for tests and no-GUI examples.
 
 ### Backends are selected at compile time
@@ -256,6 +262,7 @@ flowchart TD
 
     GATE -->|target_os = windows + windows-backend| WIN["Win32Backend - real Win32 controls"]
     GATE -->|target_os = linux + gtk-backend| GTK["GtkBackend - real GTK4 controls"]
+    GATE -->|target_os = macos + cocoa-backend| COCOA["MacosBackend - AppKit controls, in development"]
     GATE -->|no matching native backend| FB["Fallback main() - the example still compiles under cargo check"]
 
     LIB["src/backend/ modules"]
@@ -266,7 +273,7 @@ flowchart TD
 
 ### Event lifecycle
 
-Native callbacks are normalized into `UiEvent`s by the backend, then drained by `Ui::dispatch_events` (non-blocking) or `Ui::run_until_closed` (blocking until `WindowClosed`). Every event recomputes the declarative layout on resize, runs registered callbacks, and finally reaches your handler.
+Native callbacks are normalized into `UiEvent`s by the backend, then drained by `Ui::dispatch_events` (non-blocking) or `Ui::run_until_closed` (blocking until `WindowClosed`). 
 
 ```mermaid
 sequenceDiagram
@@ -317,17 +324,17 @@ flowchart TB
 | | **nrg** | iced | egui | Slint | Tauri |
 |---|---|---|---|---|---|
 | Rendering | **Native OS widgets** (Win32 / GTK4) | Software (GPU) | Immediate-mode (GPU) | Native *or* software | **Webview** (web UI) |
-| Cross-platform | Windows, Linux, macOS in development; Android/iOS planned separately | ✅ | ✅ | ✅ | ✅ |
-| Looks 100% native | ✅ out of the box | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
+| Cross-platform | Windows, Linux, macOS in development; desktop only | ✅ | ✅ | ✅ | ✅ |
+| Control appearance | Platform controls; capability-dependent | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
 | Headless / CI test backend | ✅ built-in `Mock` | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
 | Embedded GPU canvas | ✅ `VulkanCanvas` | ✅ | ✅ | ✅ | ✅ (web) |
 | Footprint | 0.7 MB binary / 16 MB RSS, no browser ([measured](docs/benchmarks/benchmark-results.md)) | Small | Small | Small | Ships a webview |
 
-**The one-liner:** `nrg` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are future hosts with a distinct lifecycle contract, not current support claims.
+**The one-liner:** `nrg` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are outside its scope.
 
 ## Visual gallery and examples
 
-- **[Screenshot Gallery](docs/screenshot-gallery.md)** — The single screenshot gallery: every application, demo, and widget, showing Windows (Win32), Linux (GTK4), and macOS (Cocoa) captures where they exist with pending cells marked; the Android and iOS lanes are planned, not captured.
+- **[Screenshot Gallery](docs/screenshot-gallery.md)** — The single screenshot gallery: every application, demo, and widget, showing Windows (Win32), Linux (GTK4), and macOS (Cocoa) captures where they exist with pending cells marked. Captures are visual evidence, not a guarantee of behavior or parity.
 - **[Examples Index](docs/examples-index.md)** — Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them.
 - **[Documentation Map](docs/README.md)** — Central index of all architectural specifications, developer guides, and PRDs.
 

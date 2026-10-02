@@ -338,6 +338,10 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_selected_index(...)`
   - `Ui::set_tab_items(tabs, &labels)` — labels follow attached pages in attach order
   - `Ui::attach(tabs, child_page_widget)`
+  - `Ui::min_tabs_height(tabs)` / `Ui::tabs_min_height(tabs)` — resolves the dynamic minimum height floor for the tab strip
+- Layout & natural sizing:
+  - Dynamic DPI/typography-aware natural height resolution (B-662): `min_tabs_height` queries the active backend via `backend.natural_size(id)`, dynamically honoring platform typography metrics, font scaling, and display density for native tab bars (e.g. GTK header bars, Win32 tab controls, Cocoa segmented controls).
+  - Fallback floor: When the backend reports no natural measurement or returns zero (e.g. childless tabs or headless Mock), the tab strip enforces a 30.0pt minimum height floor (`MIN_TABS_HEIGHT`) preventing empty tab pages from collapsing the tab bar to zero height or distorting downstream Taffy layout. Updating tab labels via `Ui::set_tab_items` triggers layout invalidation to re-evaluate dynamic tab strip bounds.
 - Events: `UiEvent::SelectionChanged`.
 - Example: `examples/gui_widget_tabs.rs`
 
@@ -407,7 +411,7 @@ Use this quick index to jump directly to a widget section.
 - Common APIs:
   - `Ui::set_tree_items(...)`
 - Events: `UiEvent::SelectionChanged` with `index` (row position) and `selected` (row text); `UiEvent::MultiSelectionChanged` after `Ui::set_selected_indices(...)`; `UiEvent::Activated` (double-click).
-- Backend coverage: Mock/GTK/Win32 render the tree as indented rows; Cocoa maps it to an `NSOutlineView` (real hierarchy, expanded on load, `NGRSTableBridge` data source/delegate — B-200; live macOS smoke pending). Expansion events are not part of the shared contract yet.
+- Backend coverage: Mock/GTK/Win32 render the tree as indented rows; Cocoa maps it to an `NSOutlineView` (real hierarchy, expanded on load, `NGRSTableBridge` data source/delegate — B-200; live macOS smoke pending). Expansion events are not part of the shared contract yet. Cocoa lane note (B-654): The enclosing `NSScrollView` configures native `NSBezelBorder` border framing, giving the hierarchical outline view a defined native recessed boundary that prevents white-on-white boundary clipping against current macOS window backgrounds.
 - Example: `examples/gui_widget_tree_view.rs`
 
 ### SplitPane
@@ -502,17 +506,29 @@ Use this quick index to jump directly to a widget section.
 - Purpose: multiline text editing/display.
 - Key options: `text`, `text_selection` (a `(start, end)` character range).
 - Common APIs: `Ui::set_text(...)`, `Ui::set_text_selection(area, start, end)` (see TextInput; offsets apply to the control's text).
+- Backend coverage: Mock stores text and tracks selections; Win32 hosts a multiline `EDIT` control; GTK wraps a `GtkTextView` in a `GtkScrolledWindow`; Cocoa hosts an `NSTextView` inside an `NSScrollView` configured with native `NSBezelBorder` border framing (B-654), ensuring multiline editor surfaces maintain distinct visual edges and do not bleed or clip invisibly into the white macOS window background.
 - Events: `UiEvent::TextChanged`.
 - Example: `examples/gui_widget_text_area.rs`
 
 ### VulkanCanvas
 
 - Kind: `WidgetKind::VulkanCanvas`
-- Purpose: native drawable host for Vulkan rendering.
+- Purpose: native drawable host for hardware-accelerated Vulkan rendering pipelines (Win32 HWND child swapchains, Linux GTK4 X11 Window / Wayland wl_surface, or macOS MoltenVK CAMetalLayer).
 - Key options: `size`, `position`.
 - Common APIs:
   - `Ui::vulkan_canvas_handle(...)`
   - `Ui::draw_demo_cube(...)`
+  - `Ui::supports_capability("vulkan_surface")`
+  - `Ui::gpu_surface_capabilities()`
+  - `Ui::set_gpu_degradation_policy(...)`
+- Capability discovery & degradation contract (CAP-026, B-664):
+  - Pre-flight discovery protocol: Applications can query `ui.supports_capability("vulkan_surface")` or inspect strongly-typed capabilities via `ui.gpu_surface_capabilities()` (`vulkan_surface`, `metal_surface`, `directx_surface`, `raw_window_handle`, `diagnostic_placeholder`, `headless_emulation`) prior to UI instantiation to determine hardware acceleration availability across platforms.
+  - Explicit error taxonomy: Replaces ambiguous `GuiError::UnsupportedWidget` with `GuiError::UnsupportedCapability("vulkan_surface")` when Vulkan drivers or ICDs are unavailable in the host environment, cleanly distinguishing model taxonomy from runtime capability boundaries.
+  - Non-Vulkan platform degradation policies: On platforms without native Vulkan drivers (such as macOS Cocoa without MoltenVK runtime libraries installed), behavior is governed by `GpuDegradationPolicy` via `ui.set_gpu_degradation_policy(...)`:
+    - `StrictFail` (default): returns explicit `Err(GuiError::UnsupportedCapability("vulkan_surface"))` on canvas instantiation.
+    - `DiagnosticPlaceholder`: transparently substitutes the missing viewport with a theme-aware, non-collapsing diagnostic placeholder control detailing platform graphics status and remediation steps, preserving Taffy layout geometry and preventing window collapse.
+    - `Canvas2DFallback`: transparently instantiates a software 2D Canvas (`WidgetKind::Canvas`) allowing alternative 2D rendering paths.
+  - Metal architecture roadmap: CAP-026 establishes the architectural blueprint for native Apple Silicon Metal surface bridging (`MetalCanvas` / `CAMetalLayer` / `raw-window-handle` v0.6) on macOS AppKit under milestone M17.
 - Events: none canvas-specific.
 - Example: `examples/gui_widget_vulkan_canvas.rs`
 
@@ -558,7 +574,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
-- Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending). Win32 lane note (DX-009a, B-568, 2026-09-25): the keyed capabilities are native - a same-length `set_data_list_items` patches changed rows in place (`LB_DELETESTRING` + `LB_INSERTSTRING`, keeping selection and scroll), `clear_selection` clears through `LB_SETCURSEL`, and `visible_anchor`/`scroll_to_row` read and move `LB_GETTOPINDEX`/`LB_SETTOPINDEX`. GTK lane note (DX-009b, B-569, 2026-09-25): `clear_selection` clears through `ListBox::unselect_all`, population splices the rendered rows (changed middle rewritten in place) instead of rebuilding, and `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the topmost visible row and re-anchor through it.
+- Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending). Cocoa lane note (B-654): The enclosing `NSScrollView` applies native `NSBezelBorder` border framing, ensuring empty lists and list backgrounds maintain distinct, recessed boundaries against the default white macOS window background instead of clipping or bleeding invisibly into surrounding window chrome. Win32 lane note (DX-009a, B-568, 2026-09-25): the keyed capabilities are native - a same-length `set_data_list_items` patches changed rows in place (`LB_DELETESTRING` + `LB_INSERTSTRING`, keeping selection and scroll), `clear_selection` clears through `LB_SETCURSEL`, and `visible_anchor`/`scroll_to_row` read and move `LB_GETTOPINDEX`/`LB_SETTOPINDEX`. GTK lane note (DX-009b, B-569, 2026-09-25): `clear_selection` clears through `ListBox::unselect_all`, population splices the rendered rows (changed middle rewritten in place) instead of rebuilding, and `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the topmost visible row and re-anchor through it.
 - Example: `examples/gui_widget_data_list.rs`; `examples/gui_file_manager.rs` (places sidebar adopts `set_rows_keyed`, B-571); `examples/gui_photo_gallery.rs` (places list adopts `set_rows_keyed`, B-571)
 
 ### DataGrid
