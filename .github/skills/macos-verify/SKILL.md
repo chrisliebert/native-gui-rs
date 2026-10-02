@@ -8,6 +8,8 @@ argument-hint: '(none — runs the macOS verification lanes)'
 
 Runs every macOS verification lane that is possible without a Mac, states honestly what remains unverified, and names the CI cell that will cover the rest. **Do not ask the user questions — run, report, and flag gaps.**
 
+Use `docs/backlog.md` for active/claimable work and `docs/archive/backlog-archive.md` for completed history only; never infer that an archived row is open. ObjC2 modernization is the first strategic Cocoa priority after active P0 blockers. For dependency selection or migration work, use [macos-dev](../macos-dev/SKILL.md) and verify current upstream releases rather than relying on version notes below.
+
 ## What is and is not verifiable off-Mac
 
 | Lane | Off-Mac (Windows/Linux) | macOS host | CI (`macos-latest`) |
@@ -72,7 +74,7 @@ Mock behavior is the shared contract; a Cocoa change must never alter it. Follow
 cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings
 ```
 
-**Verified 2026-09-18 (B-177 + B-452):** the lane exits 0 with no extra flags (B-452 restored it on non-Mac hosts by removing the criterion/`alloca` transitive). `macos_cocoa.rs` scopes `#![allow(deprecated)]` (B-178) for the legacy `cocoa`/`objc` deprecations, and `Cargo.toml` declares the upstream `cargo-clippy` cfg value (`[lints.rust.unexpected_cfgs] check-cfg = ['cfg(feature, values("cargo-clippy"))']`) so `objc` 0.2's `sel_impl!` expansion no longer trips `unexpected_cfgs`. The legacy stack stays until an objc2 migration is decided on its own merits; re-verify this lane after any `Cargo.toml` lints edits.
+**Historical verification (2026-09-18; re-run on the current tree):** the lane passed with B-177/B-452's lint workaround. `macos_cocoa.rs` scopes `#![allow(deprecated)]` for legacy bindings and `Cargo.toml` declares the upstream `cargo-clippy` cfg value. This only suppresses lint noise; it is not an ObjC2 migration. Keep the warning workaround only as needed while completing the higher-priority migration. Re-verify after dependency or lint changes.
 
 When reading cross-target output, separate noise from signal:
 - Known noise: residual `cocoa`/`objc` deprecation warnings outside `macos_cocoa.rs` (its module-scoped allow covers only that file). The `sel_impl` `unexpected_cfgs` noise is suppressed by the `Cargo.toml` check-cfg entry — if it reappears, the lints table was probably removed.

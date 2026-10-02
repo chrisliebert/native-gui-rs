@@ -34,3 +34,4 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 
 | ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |
 |----|----------|------|--------|--------|------------|------|----------------|
+| B-629 | P1 | Create workspace macos-dev skill: use docs/backlog.md for active work and docs/archive/backlog-archive.md for completed history; prioritize ObjC2 migration and live Mac Cocoa verification | User request 2026-10-02 | claimed | GitHub Copilot (Backlog Dev) 2026-10-02 14:29 UTC | Create .github/skills/macos-dev/SKILL.md; update Cocoa skills with archive-aware active backlog rules and ObjC2 priority; validate skill frontmatter, links, backlog hygiene, and diff | |

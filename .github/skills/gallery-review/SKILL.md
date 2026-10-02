@@ -135,6 +135,7 @@ GTK lane equivalent (needs a Linux host): `bash scripts/capture_linux_screenshot
 Follow the claiming rules in `docs/backlog.md`:
 
 1. Re-read the tail of the backlog and take the next free `B-xxx` IDs; append rows at the end — never edit another agent's row.
+1. Re-read the active backlog and take the next free `B-xxx` ID; append rows at the end — never edit another agent's row. Use `docs/archive/backlog-archive.md` only to check completed history and avoid duplicate findings; never claim or reuse an archived ID. If the archive is empty or unavailable, report the integrity gap instead of treating historical references as open.
 2. Group by root cause, not per file: one row may list many captures when a single layout/theme defect explains them.
 3. Reference the owning lane/row (`B-209` Win32 auto-layout, `B-230` theme application, `B-219` capture tooling, `B-227` GTK image raster, `B-252`…`B-254` gallery lanes) and add `Depends on …` so the fix lane absorbs the finding.
 4. Row shape: **Item** = visible symptom + exact asset paths + the example names; **Source** = `gallery review <date>` + the commands that produced the evidence; **Plan** = re-capture list and `--verify`; **Notes** = classification (current-code vs stale vs lane-pending).

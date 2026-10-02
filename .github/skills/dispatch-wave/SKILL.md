@@ -26,7 +26,7 @@ Turns the open backlog into N conflict-free lanes, dispatches one concurrent age
    - `code chat "Run this exact command in a terminal: git rev-parse --short HEAD. Reply PROBE_OK <hash>." -m agent` — proves terminal auto-approval.
    - `code chat "Create the file target/dispatch/w1.txt containing the single line W1_OK, then reply W1_OK." -m agent` — proves edit auto-approval.
    - Sanity note: those probes prove the pipeline but **not** the permission level — `git log` and tiny file writes can pass via built-in default auto-approve rules even at Default. To assert the level, open the freshest `%APPDATA%\Code\User\workspaceStorage\<workspace-hash>\chatSessions\*.jsonl` and check that the spawned session's `modeInfo.permissionLevel` reads `"autopilot"` (recorded per request; `"default"` means the `chat.permissions.default` prerequisite above is missing).
-4. **Backlog state**: `python scripts/check_backlog.py` must be green (0 issues) before you touch the file; note open/claimed counts and the current highest `B-` id.
+4. **Backlog state**: `python scripts/check_backlog.py` must be green (0 issues) before you touch the file; note open/claimed counts and the current highest `B-` id. `docs/backlog.md` is the only claimable source; `docs/archive/backlog-archive.md` contains completed history only. Never queue or claim archived rows. If the archive is missing/empty despite the active backlog saying history was moved, stop and report the mismatch; do not recreate historical rows.
 5. **Wave size**: ~5 lanes on a 12-core/32 GB host. More lanes queue on the shared cargo target-dir lock and multiply model-rate pressure; fewer underuse the host.
 
 ## Step 1 — Design conflict-free lanes
