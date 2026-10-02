@@ -13,6 +13,7 @@ The test matrix turns vague assertions into deterministic artifacts. It defines 
 - The canvas paint evidence harnesses and why stored scene trees are never render evidence.
 - A worked change trace: walking an API enhancement through the matrix from `L1` to `L4`.
 - The application twin pattern (`gui_*` and `mock_*`) and coverage verification.
+- Formal invariants and doctoral defense theorems: dynamic visibility, multi-root layout isolation, bounded task liveness, and coordinate isomorphism.
 - The CI topology: Nextest profiles, JUnit test reporting, and artifact schemas.
 - Operational troubleshooting: resolving `LNK1104` stale process locks and triaging red cells.
 
@@ -66,14 +67,18 @@ The repository maps platform targets and backends to canonical cell identifiers 
 | `MATRIX-004` | Windows 2022 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
 | `MATRIX-005` | Windows 2022 | Win32 | `windows-backend` | `L0`–`L3` | `cargo check --examples --features windows-backend`<br/>`cargo nextest run --profile ci --no-default-features --features windows-backend`<br/>`powershell -File .\scripts\run_windows_widget_examples.ps1` | JUnit XML<br/>Windows smoke logs | **Live** (Every push) |
 | `MATRIX-006` | macOS 14 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
-| `MATRIX-007` | macOS 14 | Cocoa | `cocoa-backend` | `L0`–`L2` | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`<br/>`cargo test --features cocoa-backend` (B-463 suite)<br/>`cargo check --examples --features cocoa-backend` | JUnit XML | **Live** (Compile + headless unit/bridge; live smoke pending) |
+| `MATRIX-007` | macOS 14 / Apple Silicon | Cocoa | `cocoa-backend` | `L0`–`L4` | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`<br/>`cargo test --features cocoa-backend --test cocoa_contracts`<br/>`cargo check --examples --features cocoa-backend`<br/>`bash scripts/capture_macos_screenshots.sh`<br/>`python scripts/update_screenshot_gallery.py --verify` | JUnit XML<br/>`docs/screenshots/macos/**/*.png`<br/>`docs/screenshots/manifest.json` | **Live** (`L0` compile, `L1` unit, `L2` functional, `L3` live AppKit contracts & window smoke, `L4` 56/58 Retina captures) |
 
 ### Scope Decisions and Honesty Callouts
 
 The matrix records three deliberate architectural scope boundaries:
 
 - **X11 vs. Wayland in CI (`MATRIX-003`)**: Headless Wayland compositors (such as headless Weston or Cage) introduce non-deterministic frame pacing and coordinate jitter when running rapid screenshot capture loops. CI explicitly standardizes on X11 backed by `Xvfb` (X Virtual Framebuffer). GTK4 runs against X11 via `GDK_BACKEND=x11`, guaranteeing pixel-perfect reproducibility across headless test runners.
-- **macOS Cocoa Progression (`MATRIX-007`)**: The Cocoa backend currently compiles with `-D warnings` on both macOS and cross-compilation lanes, passing all headless unit and table-bridge tests (`B-463`). Live interactive AppKit window smoke tests and screen captures remain gated on dedicated bare-metal macOS display runners (`B-441`..`B-448`).
+- **macOS Cocoa Progression (`MATRIX-007`)**: The Cocoa lane has advanced across all levels `L0` through `L4` following bare-metal Apple Silicon verification (`B-645`) and Wave 5/6 AppKit convergence (`B-650`..`B-657`). In CI and local verification, `MATRIX-007` exercises:
+  1. `L0` cross-compilation via `cargo check --target aarch64-apple-darwin` with zero warnings under modern `objc2` (`B-632`);
+  2. `L1` unit semantics and `L2` functional flows across 339 library tests;
+  3. `L3` live AppKit contract testing in `tests/cocoa_contracts.rs`, which validates runtime invariants on live `NSView` instances without mocking: transactional refusal taxonomy (`UnsupportedWidget` on buttons, `Backend` error on inverted slider ranges), tree cycle rejection, cascading window destruction, automatic container flow frames (`plan_flow`), link styling and SF Symbols toolbar mapping, separator aspect filling, split pane ratios (`plan_split`), and surface boundary persistence (`NSBezelBorder` and `NSShadow`);
+  4. `L4` visual ground truth: 56 of 58 native examples captured as window-scoped Retina PNGs in `docs/screenshots/macos/`, with only Vulkan-dependent examples (`gui_widget_vulkan_canvas`, `gui_vulkan_paint`) cleanly returning `UnsupportedWidget` (CAP-026).
 - **Permanent Exclusion of Mobile Platforms**: Mobile targets (Android, iOS) are permanently excluded from the library scope. The former `MOBILE-001` and `MOBILE-002` cells were formally retired in September 2026. The project concentrates exclusively on workstation desktop OS control fidelity (Windows, Linux, macOS).
 
 ---
@@ -309,6 +314,61 @@ The script verifies:
 
 ---
 
+## Formal Invariants and Doctoral Defense Theorems
+
+In October 2026, the project convened a formal Doctoral Review Board Examination (`docs/defense/phd-defense-review-board-examination-2026-10-02.md`) evaluating heterogeneous native toolkit convergence. The examination audited the mathematical soundness of the unified retained-declarative abstract machine across layout, concurrency, and platform coordinate spaces, formalizing four core theorems:
+
+### Theorem 1: Dynamic Visibility Monotonicity in Taffy Layout
+
+Let $G = (V, E)$ be the retained widget tree with layout root $r \in V$. Let $\mathcal{T} : V \to \text{TaffyNode}$ be the bijective embedding into the Taffy layout graph. Let $v : V \to \{\text{true}, \text{false}\}$ denote explicit widget visibility (`Ui::show` / `Ui::hide`).
+
+**Definition 1 (Effective Visibility):**
+A node $u \in V$ is effectively visible, denoted $\mathcal{V}(u) = \text{true}$, if and only if every ancestor on the path to root $r$ is explicitly visible:
+$$ \mathcal{V}(u) \iff \bigwedge_{w \in \operatorname{Path}(r, u)} v(w) $$
+
+**Theorem 1.1 (Zero-Area Bounding and Non-Displacement):**
+Under `Ui::compute_layout`, if $\mathcal{V}(u) = \text{false}$, then:
+$$ \operatorname{Area}(\operatorname{Box}(u)) = \operatorname{Width}(u) \times \operatorname{Height}(u) = 0 $$
+and node $u$ contributes zero displacement to any adjacent sibling $w \in \operatorname{Siblings}(u)$ along the container's primary layout axis:
+$$ \operatorname{Offset}_{\text{axis}}(w) = \sum_{k < w, \, \mathcal{V}(k) = \text{true}} \left(\operatorname{Size}_{\text{axis}}(k) + \operatorname{Gap}\right) $$
+
+*Proof and Realization (B-657):* In `src/ui.rs`, `Ui::is_effectively_hidden` recursively evaluates the ancestor chain. When $\mathcal{V}(u) = \text{false}$, Taffy sets `display: Display::None`. By CSS flexbox specification, nodes with `Display::None` generate no layout box and contribute zero dimension to the parent flex stream. In `Ui::compute_layout`, effective visibility clamps dimensions to $(0, 0)$ and suppresses child frame emission, eliminating ghost spacing and sibling displacement.
+
+### Theorem 2: Disjoint Multi-Root Layout Isolation
+
+Let $R \subset V$ be the set of registered layout roots in `Ui::layout_roots` (`HashSet<WidgetId>`). Let $T(r) = (V_r, E_r)$ denote the subtree rooted at $r \in R$.
+
+**Theorem 2.1 (Subtree Disjointness Invariant):**
+If all registered layout roots are disjoint:
+$$ \forall r_1, r_2 \in R \quad (r_1 \ne r_2 \implies V_{r_1} \cap V_{r_2} = \emptyset) $$
+then any resize perturbation $\Delta(w, h)$ applied to $r_1$ leaves the layout of $T(r_2)$ strictly invariant:
+$$ \frac{\partial \operatorname{Layout}(u)}{\partial \operatorname{Size}(r_1)} = 0, \quad \forall u \in V_{r_2} $$
+
+*Proof and Realization (B-648):* Secondary dialogs, floating palettes, and inspector windows register as separate layout roots via `Ui::add_layout_root`. In `Ui::compute_layout(r, w, h)`, Taffy layout recomputation is strictly scoped to the perturbed node $\mathcal{T}(r)$ and its descendants. Because disjoint subtrees share no layout edges in the Taffy graph, secondary window resize operations cannot alter the geometry or trigger unintended re-layouts of the primary application window.
+
+### Theorem 3: Bounded Mailbox Backpressure and Liveness
+
+Let $\mathcal{M}$ be the bounded task channel of capacity $C = 1024$ associated with `UiProxy`. Let $\lambda_{\text{prod}}$ be the arrival rate of asynchronous worker tasks, and $\mu_{\text{cons}}$ be the UI thread event pump consumption rate.
+
+**Theorem 3.1 (Lossless Determinism):**
+For any task $t \in \mathcal{M}$ submitted via `UiProxy::send_lossless(t)`, if the channel reaches capacity ($|\mathcal{M}| = C$), the producing thread suspends execution without dropped frames or message corruption:
+$$ \mathbb{P}(\operatorname{Drop}(t)) = 0 $$
+Furthermore, upon UI thread pump resumption ($\mu_{\text{cons}} > 0$), progress is guaranteed with FIFO ordering:
+$$ t_1 \prec_{\text{enqueue}} t_2 \implies t_1 \prec_{\text{dispatch}} t_2 $$
+
+*Proof and Realization (M15 / B-649):* Threaded worker tasks communicate with the UI thread exclusively through `UiProxy`. Tasks submitted through `send_lossless` block producing threads cleanly when the bounded queue saturates, preventing unconstrained memory growth while guaranteeing that every task executes in strict FIFO sequence when the main event loop drains the mailbox.
+
+### Theorem 4: Platform Coordinate Space Isomorphism
+
+AppKit default views place $(0, 0)$ at the bottom-left with $Y$ increasing upward, contrasting with Win32, GTK4, and standard screen geometry ($y=0$ at top-left, increasing downward).
+
+**Invariant 4.1 (Uniform Coordinate Homomorphism):**
+All container views and custom controls created by `native-gui-rs` on macOS (`NRGContainerView`, `NRGWindowView`, `NRGImageView`, `NRGCanvasView`) implement `isFlipped -> YES`. Consequently:
+$$ \mathbf{x}_{\text{AppKit}} = (x, y), \quad \text{where } (0, 0) \text{ is Top-Left and } y \text{ increases downwards} $$
+This guarantees that container hierarchies remain strictly homomorphic across Win32, GTK4, Cocoa, and Mock backends without per-widget Cartesian coordinate flips or child inversion bugs.
+
+---
+
 ## Operational Troubleshooting Runbook
 
 ### Resolving Stale Windows Process Locks (`LNK1104`)
@@ -400,8 +460,10 @@ When introducing a new operating system target, containerized runtime, or distin
 
 - The **Evidence Ladder** grades claims across five strict levels: `L0` (Compile), `L1` (Unit Semantics), `L2` (Mock Functional Flows), `L3` (Native Backend Smoke), and `L4` (Visual Ground Truth).
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
+- `MATRIX-007` covers `L0`–`L4` on Apple Silicon macOS, validated by live AppKit contract tests in `tests/cocoa_contracts.rs` and 56/58 Retina window captures.
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
+- The 2026-10-02 Doctoral Review Board Examination established formal proofs for four runtime invariants: dynamic visibility monotonicity (Taffy `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, and uniform top-left coordinate isomorphism via `isFlipped`.
 - Operational hygiene guards like `check_stale_target_processes.ps1` and Nextest's `ci` profile eliminate binary locks and flake noise in CI.
 - When an automated test turns red, always follow the four-step triage ladder: shared model → platform compilation → native smoke → visual capture.
 
@@ -410,17 +472,18 @@ When introducing a new operating system target, containerized runtime, or distin
 ## Try it
 
 1. **Trace an API Mutation**: Add a new property `WidgetSpec.placeholder_text` to `WidgetKind::TextArea`. Follow the worked example in this chapter: write an `L1` test in `src/widgets.rs`, verify it with `cargo test`, implement the native mapping in `src/backend/windows_win32.rs` or `linux_gtk.rs`, and verify `L0` compile validity across all feature flags.
-2. **Run the Cheap Gates**: Execute the three standard workstation gates in sequence and record total execution time:
+2. **Execute Live Contract Invariants**: On macOS or under CI, run `cargo test --features cocoa-backend --test cocoa_contracts`. Observe how transactional refusals, tree cycle rejection, automatic container flows, split-pane ratios, and surface boundaries are validated on real AppKit controls.
+3. **Run the Cheap Gates**: Execute the three standard workstation gates in sequence and record total execution time:
    ```bash
    cargo test
    cargo check --examples
    python scripts/check_example_coverage.py
    ```
-3. **Simulate a Stale Process Lock**: On a Windows workstation, start `cargo run --features windows-backend --example gui_todo_board` in a background terminal. Attempt to recompile with `cargo check --examples --features windows-backend`. Observe the `LNK1104` linker failure. Use `powershell scripts\check_stale_target_processes.ps1 -Kill` to inspect and clear the lock.
-4. **Audit Matrix Parity**: Inspect `.github/workflows/ci.yml` and match each workflow job to its corresponding `MATRIX-nnn` cell in this chapter. Identify which matrix cells are run on every commit versus nightly schedules.
+4. **Simulate a Stale Process Lock**: On a Windows workstation, start `cargo run --features windows-backend --example gui_todo_board` in a background terminal. Attempt to recompile with `cargo check --examples --features windows-backend`. Observe the `LNK1104` linker failure. Use `powershell scripts\check_stale_target_processes.ps1 -Kill` to inspect and clear the lock.
+5. **Audit Matrix Parity**: Inspect `.github/workflows/ci.yml` and match each workflow job to its corresponding `MATRIX-nnn` cell in this chapter. Identify which matrix cells are run on every commit versus nightly schedules.
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, `docs/quality/test-plan.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_gui_widget_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`.
+*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, `docs/quality/test-plan.md`, `tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

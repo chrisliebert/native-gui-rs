@@ -1,5 +1,42 @@
 # Polish Log
 
+## Pass 95 — Synchronize The Native Contract book with post-Wave-6 Cocoa convergence, multi-root layout invariants, and PhD defense findings (B-665, 2026-10-02)
+
+- Scope: `book/part-3-backends/ch-21-cocoa-backend.md`, `book/part-4-quality/ch-24-test-matrix.md`,
+  `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes:
+  - In Chapter 21 (`book/part-3-backends/ch-21-cocoa-backend.md`): Documented the modern AppKit
+    convergence achieved across Waves 5 and 6 (B-650..B-657): automatic container flow layout
+    (`plan_flow`) providing Win32-parity vertical/horizontal stacking with 8 px gaps, GroupBox
+    title insets, cross-axis filling, and anchored layout authority decoupling; proportional
+    split-view pane ratio calculation (`plan_split`) with side-by-side default orientation and
+    native `dividerThickness` accounting; native surface boundary realization (`NSBezelBorder`
+    for collection scroll views and `TextArea`, and `NSShadow` soft drop shadow for `Canvas`
+    against macOS's white window background); native SF Symbols toolbar mapping with titled
+    push-button bezels for `ToolDisplay::TextOnly` tools and `NSToolbarDisplayModeIconOnly` for
+    all-text toolbars; compound `SpinBox` wrapper architecture pairing an `NSTextField` with an
+    `NSStepper`; and `TreeView` outline data source reload with indented text conversion via
+    `tree_items_from_text`. Fully updated Section 8 to reflect the landed `objc2` migration
+    (B-632, `objc2 0.6.4`, `objc2-foundation 0.3.2`, `objc2-app-kit 0.3.2`) with typed selectors
+    and compile-time ARC lifetime safety.
+  - In Chapter 24 (`book/part-4-quality/ch-24-test-matrix.md`): Updated `MATRIX-007` to `L0`–`L4`
+    live status reflecting bare-metal Apple Silicon verification (B-645), live AppKit contract
+    testing (`tests/cocoa_contracts.rs`), and 56/58 Retina window captures. Added the dedicated
+    section "Formal Invariants and Doctoral Defense Theorems" formalizing the mathematical proofs
+    from the 2026-10-02 Doctoral Review Board Examination: Theorem 1 (Dynamic Visibility Monotonicity
+    in Taffy Layout via `Display::None` and zero-area bounding), Theorem 2 (Disjoint Multi-Root
+    Layout Isolation via `Ui::layout_roots` preventing dialog resize perturbation), Theorem 3
+    (Bounded Mailbox Backpressure and Liveness via lossless `UiProxy`), and Invariant 4 (Uniform
+    Coordinate Homomorphism via `isFlipped -> YES` across container hierarchies).
+  - In `book/meta/OUTLINE.md`: Synchronized measured word and page totals: Chapter 21 updated to
+    15.6 pp (4,694 words), Chapter 24 updated to 15.6 pp (4,688 words), Part III to 64.2 pp,
+    Part IV to 55.1 pp, and book totals to 55 content files, 105,670 words ≈ 352.2 pp.
+- Verification: `scripts/check_book.py --pages` (55 content files, 105,670 words, 352.2 pp, 0 issues);
+  `scripts/check_mojibake.py` (258 files checked, 0 issues);
+  `scripts/check_backlog.py` (0 issues, 0 warnings);
+  `git diff --check` (clean).
+- Trigger: B-665 (Synchronize The Native Contract book with post-Wave-6 Cocoa convergence, multi-root layout invariants, and PhD defense findings).
+
 ## Pass 94 — Roadmap milestone status reconciliation and macOS platform doc alignment (B-658, 2026-10-02)
 
 - Scope: `docs/roadmaps/product-improvements-roadmap.md`, `docs/platforms/macos.md`,
