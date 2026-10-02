@@ -46,6 +46,11 @@ pub fn backlog_path(repo_root: &Path) -> PathBuf {
     repo_root.join("docs").join("backlog.md")
 }
 
+/// Path of the archived backlog inside `repo_root`.
+pub fn archive_backlog_path(repo_root: &Path) -> PathBuf {
+    repo_root.join("docs").join("archive").join("backlog-archive.md")
+}
+
 // ---------------------------------------------------------------------------
 // Parsing
 // ---------------------------------------------------------------------------
@@ -89,6 +94,11 @@ pub fn split_row_cells(line: &str) -> Vec<String> {
 /// leading pipe), mirroring the query scan.
 fn is_row_candidate(line: &str) -> bool {
     line.trim_start().starts_with("| B-")
+}
+
+fn is_table_divider(line: &str) -> bool {
+    let trimmed = line.trim();
+    trimmed.starts_with('|') && (trimmed.contains("---") || trimmed.contains("-|-"))
 }
 
 /// Reads the `B-nnn` id off a row line, matching the checker's row regex
@@ -362,11 +372,16 @@ impl EditSession {
             .position(|chunk| id_of(chunk).as_deref() == Some(id))
     }
 
-    /// Index of the last row chunk (the table's end).
+    /// Index of the last row chunk (the table's end), or the table header divider if empty.
     fn last_row(&self) -> Option<usize> {
         self.chunks
             .iter()
             .rposition(|chunk| is_row_candidate(chunk))
+            .or_else(|| {
+                self.chunks
+                    .iter()
+                    .rposition(|chunk| is_table_divider(chunk))
+            })
     }
 
     fn cells(&self, index: usize) -> Vec<String> {
@@ -786,7 +801,9 @@ pub fn append(repo_root: &Path, arguments: &Value) -> ToolResult {
     };
     // Next-free allocation happens under the same lock as the write, so
     // concurrent appends cannot pick the same id.
-    let id = format!("B-{:03}", max_row_number(&before) + 1);
+    let archive_text = fs::read_to_string(archive_backlog_path(repo_root)).unwrap_or_default();
+    let max_id = max_row_number(&before).max(max_row_number(&archive_text));
+    let id = format!("B-{:03}", max_id + 1);
     let cells: Vec<String> = vec![
         id.clone(),
         priority.to_owned(),
@@ -1116,6 +1133,36 @@ mod tests {
         let validate_report = payload(validate(&root));
         assert_eq!(validate_report["issue_count"], 0, "{validate_report}");
         assert_eq!(validate_report["rows"], 3);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn append_allocates_into_empty_table_with_archive() {
+        let root = fixture(
+            "append-empty",
+            "| ID | Priority | Item | Source | Status | Claimed by | Plan | Notes |\n|---|---|---|---|---|---|---|---|\n",
+        );
+        let archive_dir = root.join("docs").join("archive");
+        fs::create_dir_all(&archive_dir).unwrap();
+        fs::write(
+            archive_dir.join("backlog-archive.md"),
+            "| B-628 | P2 | item | src | done | | | note |\n",
+        )
+        .unwrap();
+
+        let report = payload(append(
+            &root,
+            &json!({
+                "priority": "P2",
+                "item": "new after archive",
+                "source": "test",
+            }),
+        ));
+        assert_eq!(report["appended"], true);
+        assert_eq!(report["id"], "B-629");
+
+        let text = fs::read_to_string(root.join("docs").join("backlog.md")).unwrap();
+        assert!(text.contains("| B-629 | P2 | new after archive | test | open |"));
         let _ = fs::remove_dir_all(&root);
     }
 
