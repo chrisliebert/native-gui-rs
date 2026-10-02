@@ -988,6 +988,9 @@ impl PaintDocument {
 
     /// Begins a stroke or performs a one-shot tool operation.
     pub fn begin_stroke(&mut self, x: i32, y: i32) -> StrokeOutcome {
+        if self.tool != PaintTool::Select && self.selection.is_floating() {
+            let _ = self.commit_floating_selection();
+        }
         if self.stroke.is_some() {
             return StrokeOutcome::Busy;
         }
@@ -1005,6 +1008,11 @@ impl PaintDocument {
                 } else {
                     StrokeOutcome::NoOp
                 }
+            }
+            PaintTool::Select => {
+                self.begin_selection(x, y);
+                self.stroke = Some(Stroke::new(PaintTool::Select, (x, y)));
+                StrokeOutcome::Started
             }
             tool => {
                 let mut stroke = Stroke::new(tool, (x, y));
@@ -1080,6 +1088,10 @@ impl PaintDocument {
                 let start = stroke.start;
                 draw_ellipse(image, stroke, start, (x, y), size, primary, filled)
             }
+            PaintTool::Select => {
+                self.update_selection(x, y);
+                true
+            }
             PaintTool::FloodFill | PaintTool::Eyedropper => false,
         };
         if let Some(stroke) = self.stroke.as_mut() {
@@ -1091,6 +1103,10 @@ impl PaintDocument {
     /// Commits the active stroke into history.
     pub fn end_stroke(&mut self) -> Option<DirtyRect> {
         let stroke = self.stroke.take()?;
+        if stroke.tool == PaintTool::Select {
+            let rect = self.end_selection()?;
+            return rect.to_dirty_rect();
+        }
         let rect = self.commit(stroke)?;
         self.dirty = true;
         Some(rect)
@@ -1099,6 +1115,9 @@ impl PaintDocument {
     /// Aborts the active stroke, restoring the original pixels.
     pub fn cancel_stroke(&mut self) -> Option<DirtyRect> {
         let mut stroke = self.stroke.take()?;
+        if stroke.tool == PaintTool::Select {
+            return self.cancel_selection();
+        }
         let (min_x, min_y, max_x, max_y) = stroke.bounds()?;
         let image = &mut self.image;
         for (index, original) in stroke.before.drain() {
@@ -1149,7 +1168,7 @@ impl PaintDocument {
         for index in 0..pixels {
             self.image.set_pixel_at(index, WHITE);
         }
-        self.history.push(Patch {
+        self.history.push_pixel(PixelPatch {
             x: 0,
             y: 0,
             width,
@@ -1164,6 +1183,376 @@ impl PaintDocument {
             width,
             height,
         })
+    }
+
+    /// Active selection state.
+    pub fn selection(&self) -> &SelectionState {
+        &self.selection
+    }
+
+    /// Sets the selection state directly.
+    pub fn set_selection(&mut self, state: SelectionState) {
+        self.selection = state;
+    }
+
+    /// Selects an explicit rectangle on the canvas.
+    pub fn select_rect(&mut self, rect: SelectionRect) {
+        if let Some(clamped) = rect.clamp_to(self.image.width(), self.image.height()) {
+            self.selection = SelectionState::Selected { rect: clamped };
+        } else {
+            self.selection = SelectionState::None;
+        }
+    }
+
+    /// Begins marquee selection definition or interaction at `(x, y)`.
+    pub fn begin_selection(&mut self, x: i32, y: i32) {
+        match self.selection {
+            SelectionState::Floating { current_rect, .. } => {
+                if !current_rect.contains(x, y) {
+                    let _ = self.commit_floating_selection();
+                    self.selection = SelectionState::defining((x, y), (x, y));
+                }
+            }
+            SelectionState::Selected { rect } => {
+                if rect.contains(x, y) {
+                    let _ = self.lift_selection();
+                } else {
+                    self.selection = SelectionState::defining((x, y), (x, y));
+                }
+            }
+            _ => {
+                self.selection = SelectionState::defining((x, y), (x, y));
+            }
+        }
+    }
+
+    /// Updates the selection definition during pointer drag to `(x, y)`.
+    pub fn update_selection(&mut self, x: i32, y: i32) {
+        match self.selection {
+            SelectionState::Defining { origin, .. } => {
+                self.selection = SelectionState::defining(origin, (x, y));
+            }
+            SelectionState::Floating {
+                ref mut current_rect,
+                ..
+            } => {
+                current_rect.x = x - current_rect.width as i32 / 2;
+                current_rect.y = y - current_rect.height as i32 / 2;
+            }
+            _ => {}
+        }
+    }
+
+    /// Finalizes the marquee selection definition.
+    pub fn end_selection(&mut self) -> Option<SelectionRect> {
+        match self.selection {
+            SelectionState::Defining { rect, .. } => {
+                if let Some(clamped) = rect.clamp_to(self.image.width(), self.image.height()) {
+                    self.selection = SelectionState::Selected { rect: clamped };
+                    Some(clamped)
+                } else {
+                    self.selection = SelectionState::None;
+                    None
+                }
+            }
+            SelectionState::Selected { rect } => Some(rect),
+            SelectionState::Floating { current_rect, .. } => Some(current_rect),
+            SelectionState::None => None,
+        }
+    }
+
+    /// Clears any active selection, committing floating pixels if present.
+    pub fn deselect(&mut self) -> Option<DirtyRect> {
+        if self.selection.is_floating() {
+            let rect = self.commit_floating_selection().ok().flatten();
+            self.selection = SelectionState::None;
+            rect
+        } else if self.selection.is_active() {
+            let rect = self.selection.rect().and_then(|r| r.to_dirty_rect());
+            self.selection = SelectionState::None;
+            rect
+        } else {
+            None
+        }
+    }
+
+    /// Lifts the currently selected rectangle into [`SelectionState::Floating`],
+    /// erasing the original area to white on the canvas and capturing an undoable
+    /// pixel patch for the erased canvas region.
+    pub fn lift_selection(&mut self) -> Result<Option<DirtyRect>, PaintError> {
+        let rect = match self.selection {
+            SelectionState::Selected { rect } => rect,
+            SelectionState::Floating { .. } => return Ok(None),
+            _ => return Err(PaintError::NoSelection),
+        };
+
+        let Some(clamped) = rect.clamp_to(self.image.width(), self.image.height()) else {
+            return Err(PaintError::InvalidDimensions {
+                width: 0,
+                height: 0,
+            });
+        };
+
+        let stride = self.image.width() as usize;
+        let w = clamped.width as usize;
+        let h = clamped.height as usize;
+        let mut pixels = Vec::with_capacity(w * h * 4);
+        let mut white_after = Vec::with_capacity(w * h * 4);
+        for _ in 0..w * h {
+            white_after.extend_from_slice(&WHITE);
+        }
+
+        for row in 0..h {
+            let y = clamped.y as usize + row;
+            let start = (y * stride + clamped.x as usize) * 4;
+            let end = start + w * 4;
+            pixels.extend_from_slice(&self.image.pixels[start..end]);
+        }
+
+        // Erase region on canvas to white
+        for row in 0..h {
+            let y = clamped.y as usize + row;
+            let start = (y * stride + clamped.x as usize) * 4;
+            let end = start + w * 4;
+            self.image.pixels[start..end].fill(255);
+        }
+
+        self.history.push_pixel(PixelPatch {
+            x: clamped.x as u32,
+            y: clamped.y as u32,
+            width: clamped.width,
+            height: clamped.height,
+            before: pixels.clone(),
+            after: white_after,
+        });
+
+        self.selection = SelectionState::Floating {
+            original_rect: clamped,
+            current_rect: clamped,
+            pixels,
+        };
+        self.dirty = true;
+
+        Ok(clamped.to_dirty_rect())
+    }
+
+    /// Commits floating selection pixels back onto the canvas at its current location,
+    /// pushing an undoable [`PixelPatch`] to history.
+    pub fn commit_floating_selection(&mut self) -> Result<Option<DirtyRect>, PaintError> {
+        let (current_rect, pixels) = match &self.selection {
+            SelectionState::Floating {
+                current_rect,
+                pixels,
+                ..
+            } => (*current_rect, pixels.clone()),
+            _ => return Ok(None),
+        };
+
+        let Some(clamped) = current_rect.clamp_to(self.image.width(), self.image.height()) else {
+            // Entirely outside canvas, dismiss floating
+            self.selection = SelectionState::None;
+            return Ok(None);
+        };
+
+        let w = clamped.width as usize;
+        let h = clamped.height as usize;
+        let stride = self.image.width() as usize;
+
+        // Capture 'before' pixels
+        let mut before = Vec::with_capacity(w * h * 4);
+        for row in 0..h {
+            let y = clamped.y as usize + row;
+            let start = (y * stride + clamped.x as usize) * 4;
+            let end = start + w * 4;
+            before.extend_from_slice(&self.image.pixels[start..end]);
+        }
+
+        // Blit floating pixels into the image
+        self.image.blit_pixels(
+            &pixels,
+            current_rect.width,
+            current_rect.height,
+            current_rect.x,
+            current_rect.y,
+        );
+
+        // Capture 'after' pixels
+        let mut after = Vec::with_capacity(w * h * 4);
+        for row in 0..h {
+            let y = clamped.y as usize + row;
+            let start = (y * stride + clamped.x as usize) * 4;
+            let end = start + w * 4;
+            after.extend_from_slice(&self.image.pixels[start..end]);
+        }
+
+        self.history.push_pixel(PixelPatch {
+            x: clamped.x as u32,
+            y: clamped.y as u32,
+            width: clamped.width,
+            height: clamped.height,
+            before,
+            after,
+        });
+
+        self.selection = SelectionState::Selected { rect: current_rect };
+        self.dirty = true;
+
+        Ok(clamped.to_dirty_rect())
+    }
+
+    /// Moves the floating selection by `(dx, dy)`. Returns true if floating.
+    pub fn move_floating_selection(&mut self, dx: i32, dy: i32) -> bool {
+        if let SelectionState::Floating {
+            ref mut current_rect,
+            ..
+        } = self.selection
+        {
+            *current_rect = current_rect.translate(dx, dy);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Deletes the contents of the active selection (fills with white on canvas).
+    pub fn delete_selection(&mut self) -> Result<Option<DirtyRect>, PaintError> {
+        match self.selection {
+            SelectionState::Floating { .. } => {
+                // Floating selection was already lifted and canvas erased, just discard
+                self.selection = SelectionState::None;
+                Ok(None)
+            }
+            SelectionState::Selected { rect } => {
+                let Some(clamped) = rect.clamp_to(self.image.width(), self.image.height()) else {
+                    return Ok(None);
+                };
+                let w = clamped.width as usize;
+                let h = clamped.height as usize;
+                let stride = self.image.width() as usize;
+
+                let mut before = Vec::with_capacity(w * h * 4);
+                let mut after = Vec::with_capacity(w * h * 4);
+                for _ in 0..w * h {
+                    after.extend_from_slice(&WHITE);
+                }
+
+                for row in 0..h {
+                    let y = clamped.y as usize + row;
+                    let start = (y * stride + clamped.x as usize) * 4;
+                    let end = start + w * 4;
+                    before.extend_from_slice(&self.image.pixels[start..end]);
+                    self.image.pixels[start..end].fill(255);
+                }
+
+                self.history.push_pixel(PixelPatch {
+                    x: clamped.x as u32,
+                    y: clamped.y as u32,
+                    width: clamped.width,
+                    height: clamped.height,
+                    before,
+                    after,
+                });
+                self.dirty = true;
+                Ok(clamped.to_dirty_rect())
+            }
+            _ => Err(PaintError::NoSelection),
+        }
+    }
+
+    /// Cancels any in-progress marquee definition or resets selection.
+    pub fn cancel_selection(&mut self) -> Option<DirtyRect> {
+        match self.selection {
+            SelectionState::Defining { rect, .. } => {
+                self.selection = SelectionState::None;
+                rect.to_dirty_rect()
+            }
+            SelectionState::Floating {
+                original_rect,
+                pixels,
+                ..
+            } => {
+                // Restore floating pixels back to original location
+                self.image.blit_pixels(
+                    &pixels,
+                    original_rect.width,
+                    original_rect.height,
+                    original_rect.x,
+                    original_rect.y,
+                );
+                // Pop the lift undo patch from history
+                let _ = self.history.undo.pop();
+                self.selection = SelectionState::None;
+                original_rect.to_dirty_rect()
+            }
+            SelectionState::Selected { rect } => {
+                self.selection = SelectionState::None;
+                rect.to_dirty_rect()
+            }
+            SelectionState::None => None,
+        }
+    }
+
+    /// Crops the canvas to the specified selection rectangle.
+    ///
+    /// The canvas dimensions change to match `rect` (clamped to the existing
+    /// canvas bounds), and an undoable [`DimensionPatch`] is pushed into history.
+    /// Any active selection state is reset to [`SelectionState::None`].
+    pub fn crop_to_rect(&mut self, rect: SelectionRect) -> Result<DirtyRect, PaintError> {
+        if self.selection.is_floating() {
+            let _ = self.commit_floating_selection();
+        }
+
+        let Some(clamped) = rect.clamp_to(self.image.width(), self.image.height()) else {
+            return Err(PaintError::InvalidDimensions {
+                width: 0,
+                height: 0,
+            });
+        };
+        validate_dimensions(clamped.width, clamped.height)?;
+
+        let before_width = self.image.width();
+        let before_height = self.image.height();
+        let before_pixels = self.image.pixels().to_vec();
+
+        let new_width = clamped.width;
+        let new_height = clamped.height;
+
+        let mut after_pixels = Vec::with_capacity((new_width * new_height * 4) as usize);
+        let stride = before_width as usize;
+        for row in 0..new_height as usize {
+            let y = clamped.y as usize + row;
+            let start = (y * stride + clamped.x as usize) * 4;
+            let end = start + new_width as usize * 4;
+            after_pixels.extend_from_slice(&before_pixels[start..end]);
+        }
+
+        self.image.replace_with(new_width, new_height, after_pixels.clone())?;
+
+        self.history.push_dimension(DimensionPatch {
+            before_width,
+            before_height,
+            before_pixels,
+            after_width: new_width,
+            after_height: new_height,
+            after_pixels,
+        });
+
+        self.selection = SelectionState::None;
+        self.dirty = true;
+
+        Ok(DirtyRect {
+            x: 0,
+            y: 0,
+            width: new_width,
+            height: new_height,
+        })
+    }
+
+    /// Crops the canvas to the active selection. Returns `Err(PaintError::NoSelection)`
+    /// when no selection rectangle is established.
+    pub fn crop(&mut self) -> Result<DirtyRect, PaintError> {
+        let rect = self.selection.rect().ok_or(PaintError::NoSelection)?;
+        self.crop_to_rect(rect)
     }
 
     fn apply_flood_fill(&mut self, x: i32, y: i32) -> bool {
@@ -1252,7 +1641,7 @@ impl PaintDocument {
                 }
             }
         }
-        self.history.push(Patch {
+        self.history.push_pixel(PixelPatch {
             x: rect_x,
             y: rect_y,
             width: rect_width,
@@ -1293,7 +1682,7 @@ impl PaintDocument {
                 after.extend_from_slice(&self.image.pixel_at(index));
             }
         }
-        self.history.push(Patch {
+        self.history.push_pixel(PixelPatch {
             x: rect.x,
             y: rect.y,
             width: rect.width,

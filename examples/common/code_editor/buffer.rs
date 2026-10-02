@@ -982,20 +982,21 @@ impl PieceTableBuffer {
         if self.transaction_depth == 0 {
             return Err(BufferError::UndoTransactionError(0));
         }
-        self.transaction_depth -= 1;
 
-        if self.transaction_depth == 0 {
-            if let Some(HistoryEntry::Group {
-                token: tok, deltas, ..
-            }) = self.undo_stack.last()
-            {
+        if self.transaction_depth == 1 {
+            if let Some(HistoryEntry::Group { token: tok, .. }) = self.undo_stack.last() {
                 if *tok != token {
                     return Err(BufferError::UndoTransactionError(self.transaction_depth));
                 }
+            }
+            self.transaction_depth = 0;
+            if let Some(HistoryEntry::Group { deltas, .. }) = self.undo_stack.last() {
                 if deltas.is_empty() {
                     self.undo_stack.pop();
                 }
             }
+        } else {
+            self.transaction_depth -= 1;
         }
         Ok(())
     }
@@ -1625,7 +1626,7 @@ mod tests {
         // Ending with wrong token
         assert_eq!(
             buf.end_undo_action(UndoTransactionToken(9999)),
-            Err(BufferError::UndoTransactionError(0))
+            Err(BufferError::UndoTransactionError(1))
         );
         // Correct token ends transaction
         assert!(buf.end_undo_action(token1).is_ok());
