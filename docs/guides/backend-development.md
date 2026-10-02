@@ -6,10 +6,12 @@ the **Mock** backend that serves as the semantic reference. It documents the
 internal architecture, the unsafe FFI boundaries, the per-platform quirks that
 bite in practice, and the verification lanes you can run from any host.
 
-Related reading: `CONTRIBUTING.md` (workflow), `docs/quality/test-plan.md` (test
-levels), `docs/quality/testing-matrix.md` (platform matrix), the `add-widget` skill
-(porting a widget across backends), the `cocoa-backend` and `macos-verify`
-skills (macOS-specific work), `docs/design/canvas-api-rfc.md` (drawing model).
+Related reading: [contribution workflow](../../CONTRIBUTING.md),
+[test plan](../quality/test-plan.md), [platform matrix](../quality/testing-matrix.md),
+[widget-porting workflow](../../.github/skills/add-widget/SKILL.md),
+[Cocoa implementation workflow](../../.github/skills/cocoa-backend/SKILL.md),
+[macOS verification](../../.github/skills/macos-verify/SKILL.md), and
+[drawing model](../design/canvas-api-rfc.md).
 
 ## 1. The shared seam
 
@@ -21,15 +23,18 @@ The library is split into a backend-agnostic model and thin native adapters:
 - Every `Ui::set_*` accessor follows the same pattern: look up and validate
   the `WidgetSpec` kind, update the shared field, then forward to the backend.
   Backends repeat the kind guard and return
-  `GuiError::UnsupportedWidget(operation)` — **nothing is ever a silent
-  no-op**.
+  `GuiError::UnsupportedWidget(operation)` for an inapplicable operation.
+  Missing lane capabilities use `GuiError::UnsupportedCapability(key)` where
+  the API defines a capability key. Do not treat a stored property as proof
+  that a native backend has applied it.
 - Backends translate native input into `UiEvent` values; `Ui` drains them in
   `wait_event`/`poll_event`/`dispatch_events` (and applies queued background
   task commands, see `src/async_ui.rs`).
 
-Trait methods are added with default implementations whenever a backend cannot
-support them yet (for example `reparent` delegates to `add_child`, and
-`wake_handle` defaults to `None`). This keeps the contract additive.
+Some trait methods provide defaults (for example `reparent` delegates to
+`add_child`, and `wake_handle` defaults to `None`). Others are required.
+Inspect each method's default semantics before extending a backend; an
+additive API does not automatically imply native support.
 
 To add a widget kind or an accessor, start with
 `docs/roadmaps/widget-expansion-roadmap.md` (doc-first), then implement **Mock + at
@@ -70,8 +75,9 @@ and dialog events become `UiEvent`s. `WM_TASK_WAKE` (`0x800D`) is the
 standard-control subclass are bridged into `UiEvent::FocusChanged`. GTK
 applies `set_can_focus`/`grab_focus` and reports `GtkEventControllerFocus`
 enter/leave; Cocoa checks `acceptsFirstResponder` and calls
-`makeFirstResponder:`. Both non-Windows lanes are compile-verified from any
-host and await their CI smoke evidence.
+`makeFirstResponder:`. Use the [platform matrix](../quality/testing-matrix.md)
+for current native evidence; cross-target compilation alone cannot verify
+focus transitions or assistive-technology behavior.
 
 **Message pump.** `wait_event` blocks in `GetMessageW`, runs
 `TranslateMessage`/`DispatchMessageW`, then maps the message; `poll_event`
@@ -124,30 +130,39 @@ reentrancy points.
 
 **Structure.** A `NativeWidget` enum maps each kind to its native widget:
 `ApplicationWindow`; `Button`/`CheckButton` (RadioButton and Checkbox);
-`Entry`/`TextView` (DatePicker and LinkLabel also map to `Entry`/`LinkButton`);
+`Entry`/`TextView`; a `MenuButton`/`Calendar` composition for DatePicker and
+`LinkButton` for LinkLabel;
 `Scale`/`SpinButton`; `Notebook` for Tabs; `Picture` for Image; `ListBox` for
 ListView/TreeView/DataList; `NativeDataGrid`; `DrawingArea` for Canvas; and
 `NativeVulkanCanvas` for the Vulkan host surface. Containers use a bespoke
 `NativeContainer` so scroll flags and orientation stay in one place.
 
+**Window children.** A GTK window accepts one direct child. The backend installs
+a vertical host box containing an expanding `gtk::Fixed` content layer; menu bars
+are siblings of that layer. Positioned controls belong in the fixed layer rather
+than accumulating box margins (B-449/B-574/B-584).
+
 **Events.** Signal callbacks push into an
 `Rc<RefCell<VecDeque<UiEvent>>>`; `wait_event` iterates the default
 `glib::MainContext` (`iteration(true)`) so the UI thread parks inside GTK
-instead of polling. Everything is main-thread and refcounted — clone `Rc`s,
-never widgets, across threads.
+instead of polling. GTK widgets and the event queue stay on the UI thread.
+Use `UiProxy` for background work; neither GTK widgets nor `Rc` state should
+cross a worker-thread boundary.
 
-**Canvas.** Cairo replays the retained scene in the DrawingArea draw function;
-the scene lives in an `Rc<RefCell<Option<CanvasScene>>>`. A backend-injected
-white background and 8 px grid are legacy behavior being removed in B-202 —
-decorations belong in the application's scene builder.
+**Canvas.** Cairo replays the retained scene in the DrawingArea draw function.
+The backend does not invent an editor grid or a white page background;
+decorations belong in the application's scene builder. Native pixel evidence
+is separate from a Mock assertion that a scene was stored.
 
 ## 5. Cocoa (`src/backend/macos_cocoa.rs`)
 
-**Structure.** The backend uses the legacy `cocoa`/`objc` crates (deprecated
-upstream; the migration decision is tracked as B-177, and the module carries a
-scoped `#![allow(deprecated)]`). `MacosBackend` stores a
-`HashMap<WidgetId, NativeWidget { view, kind, parent, frame, event_object }>`
-plus menus, menu items, and retained menu targets.
+**Structure.** The B-632 migration replaced `cocoa`/`objc` with `objc2`,
+`objc2-foundation`, and `objc2-app-kit`, behind the target-specific
+`cocoa-backend` feature. `MacosBackend` stores native views, parent/frame
+metadata, retained callback targets, menus, and menu items. Composite controls
+and scrollable containers also track wrapper views. Modern bindings do not
+remove the need to inspect ownership: this implementation still uses raw
+object pointers and explicit retain/release helpers.
 
 **Coordinates.** The shared model is top-left; AppKit is bottom-left.
 `apply_frame` flips against the parent height, and the canvas view overrides
@@ -164,14 +179,20 @@ them on `remove`/drop.
 registries (`LINK_URLS`, `CANVAS_SCENES`, `ALERT_INFO`) bridge them to widget
 state; `remove` clears the entries.
 
-**`objc::Encode`.** The upstream geometry types do not implement
-`objc::Encode`; the canvas `drawRect:` override registers a
-`#[repr(transparent)]` `CanvasDirtyRect` wrapper carrying the modern `CGRect`
-encoding.
+**Callback encodings.** The canvas `drawRect:` override uses a
+`#[repr(transparent)]` `CanvasDirtyRect` wrapper implementing
+`objc2::encode::Encode`. Runtime-declared methods must match their Objective-C
+argument encodings and ABI; typed message sends do not validate every
+custom callback registration.
+
+**Toolbar.** Cocoa composes a window-owned `NSToolbar` with retained action
+targets. Vertical orientation returns
+`UnsupportedCapability("toolbar_vertical")`; do not infer hover, overflow,
+or right-click event parity from a visible native toolbar.
 
 **Verification reality check.** From Windows/Linux you can cross-compile
-(`cargo check --target aarch64-apple-darwin --features cocoa-backend`, add
-`--all-targets`) and run the cross clippy lane, but runtime behavior is only
+(`cargo check --target aarch64-apple-darwin --all-targets --features cocoa-backend`)
+and run the cross clippy lane, but runtime behavior is only
 provable on a macOS host or CI. Selector-sensitive work — the Cocoa
 `NSTableView`/`NSOutlineView` data-source bridge landed in B-200 is the
 current example — must be paired with a live macOS smoke rather than trusted
@@ -194,7 +215,8 @@ from a compile-only pass.
    values. `expect` is reserved for programmer errors at registration time
    (class registration, class-name w!).
 6. **Errors are structured.** If a backend cannot honor an operation, return
-   `UnsupportedWidget`/`Backend` errors. Silent skips are defects — B-119
+   `UnsupportedWidget`/`UnsupportedCapability`/`Backend` errors as defined by
+   the operation. Silent skips are defects — B-119
    shipped precisely because stored scenes without paint paths lied.
 
 ## 7. Platform quirks checklist
@@ -203,9 +225,9 @@ from a compile-only pass.
   need the parent's `WM_COMMAND` forwarding; `WM_CTLCOLOR*` brushes must be
   deleted before destroy; painting needs explicit `InvalidateRect`; modal
   dialogs are reentrant message pumps.
-- **GTK4**: park inside the main context rather than sleeping; disconnect
-  signal handlers or they keep closures alive; widget structs are refcounted —
-  move `Rc`s, not clones, across callbacks.
+- **GTK4**: park inside the main context rather than sleeping; account for
+  signal closures when reasoning about ownership cycles; keep widget and `Rc`
+  access on the UI thread.
 - **Cocoa**: the app menu bar is global (`NSApp.setMainMenu_`), not
   per-window; windows owned by the backend need
   `setReleasedWhenClosed:NO`; registries must be cleared on `remove`; any new
@@ -216,18 +238,22 @@ from a compile-only pass.
 | Lane | Command | Runs where |
 |---|---|---|
 | Shared + Mock | `cargo test`, `cargo check --examples` | Everywhere |
-| Win32 | `cargo check/test/clippy --all-targets --features windows-backend -- -D warnings` | Windows |
+| Win32 compile | `cargo check --all-targets --features windows-backend` | Windows |
+| Win32 tests | `cargo test --features windows-backend` | Windows |
+| Win32 lint | `cargo clippy --all-targets --features windows-backend -- -D warnings` | Windows |
 | GTK4 | `cargo check --features gtk-backend`, `cargo clippy --all-targets --features gtk-backend -- -D warnings` | Linux/CI |
 | GTK smoke | `bash scripts/run_widget_examples_headless.sh` | Linux + Xvfb |
-| Cocoa (compile) | `cargo check/clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings` | Windows/Linux cross |
-| Screenshots/gallery | `scripts/capture_*`, `scripts/update_screenshot_gallery.py --verify` | Per platform owner |
+| Cocoa compile | `cargo check --target aarch64-apple-darwin --all-targets --features cocoa-backend` | macOS or Windows/Linux cross |
+| Cocoa lint | `cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings` | macOS or Windows/Linux cross |
+| Cocoa contracts | `cargo test --features cocoa-backend --test cocoa_contracts` | macOS; run without overlapping capture sessions |
+| Gallery references | `python scripts/update_screenshot_gallery.py --verify` | Everywhere; image review and fresh captures need separate evidence |
 
 Remember that default features enable **no backend** — code behind
 `gtk-backend`/`windows-backend`/`cocoa-backend` is invisible to the default
-lanes, and the two desktop backends are mutually exclusive per OS by their
-target gates. The macOS clippy lane relies on the
-`[lints.rust.unexpected_cfgs]` declaration in `Cargo.toml` (B-177); keep it
-intact.
+lanes. Select the feature matching your target OS; enabling another host's
+feature does not exercise its backend. Cross-target checks need the target
+installed and do not link or run AppKit. The former deprecated-Cocoa
+lint workaround is no longer part of the current dependency setup.
 
 ## 9. Working agreements
 
@@ -270,9 +296,9 @@ Copyable template for the PR or backlog row:
 - Docs:            <widget-reference / roadmap / book chapter synced in the same change>
 ```
 
-**Worked example — the toolbar family (NPC-007/NPC-008).** The most recent
-trait addition (`set_toolbar_items`, `set_toolbar_orientation`) annotated in
-full:
+**Worked example — the toolbar family (NPC-007/NPC-008).** The two composition
+methods (`set_toolbar_items`, `set_toolbar_orientation`) illustrate the
+declarations:
 
 - **Group:** widget content/composition — the `Toolbar` kind's surface.
 - **Default:** refusal — both methods default to
@@ -287,7 +313,8 @@ full:
   `ToolActivated`/`ToolToggled`/`ToolDropdown` — pinned by the Mock toolbar
   tests and the functional canary.
 - **Parity owner:** Win32 composed (`B-390`), GTK composed (`B-435`), Cocoa
-  refuses until `NSToolbar` lands (NPC-008c, `B-392`/`B-099`).
+  composed through `NSToolbar` (NPC-008c, `B-392`), with vertical orientation
+  and some event capabilities still explicitly unavailable.
 - **Docs:** `docs/reference/widget-reference.md`, Chapter 5's model section, Appendix A.
 
 **Review checklist for any trait-touching PR:** all five declarations are

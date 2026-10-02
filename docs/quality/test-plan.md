@@ -1,6 +1,6 @@
 # Test Plan
 
-Navigation: [documentation map](../README.md) | [testing matrix](testing-matrix.md) | [widget reference](../reference/widget-reference.md) | [drawing API](../spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | [advanced controls](advanced-controls-test-plan.md) | [mobile platform plan](../platforms/mobile-platform-five-year-plan.md)
+Navigation: [documentation map](../README.md) | [testing matrix](testing-matrix.md) | [widget reference](../reference/widget-reference.md) | [drawing API](../spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | [advanced controls](advanced-controls-test-plan.md)
 
 ## Scope
 
@@ -40,7 +40,9 @@ The dedicated [advanced-controls test plan](advanced-controls-test-plan.md) exte
 
 The [drawing API migration spike](../spikes/architecture-drawing-api-wxwidgets-migration-spike.md) extends the same taxonomy with retained-scene lifecycle, deterministic reference pixels, native damage/DPI evidence, resource ownership, robustness, performance, and accessibility gates for `WidgetKind::Canvas`. Backlog epic B-118 tracks delivery.
 
-The [mobile platform plan](../platforms/mobile-platform-five-year-plan.md) defines a future mobile test profile. Mobile adds host lifecycle, graph restoration, density/safe-area/keyboard metrics, IME, document-resource handles, UI-thread dispatch, accessibility, emulator/simulator, and physical-device gates. These are planned Mock/Android/iOS cells, not current desktop L0-L4 coverage. The existing `run_until_closed` and blocking `wait_event` tests remain desktop-runner tests.
+The test plan covers desktop hosts only: Windows, Linux, macOS, and the headless
+Mock backend. Android and iOS are outside project scope; historical mobile
+planning documents do not add release gates or active matrix cells.
 
 ### 1) Unit tests (`src/**/*.rs`)
 

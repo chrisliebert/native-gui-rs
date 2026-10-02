@@ -6,7 +6,7 @@
 |---|---|
 | **Edition** | First edition, living manuscript |
 | **Tracks** | nrg `1.0.0` |
-| **Last synced** | 2026-09-29 |
+| **Last synced** | 2026-10-02 |
 | **Format** | Plain Markdown (`.md`), mdBook-compatible layout |
 | **License** | MIT, same as the project |
 
@@ -43,11 +43,13 @@ This book is continuously updated alongside the project. It is intentionally mai
 as plain Markdown so that it can be reviewed in the same pull requests as the code.
 
 - **Target length:** ≈ 500 pages (≈ 150,000 words at 300 words/page).
-- **Current progress (2026-09-25):** first draft complete, polished through the
-  20-pass cadence plus the BOOK-009 deep prose passes, and examined by the review
-  board — 35 chapters, 6 appendices, front matter; 80,129 words ≈ 267.1 pages
-  across 50 content files (`python scripts/check_book.py --pages`). The remaining
-  distance to the ≈ 500-page target
+- **Current progress:** 40 chapters, 6 appendices, front matter, and part
+  introductions across 55 content files. The measured word and page totals
+  live in [`meta/OUTLINE.md`](meta/OUTLINE.md); run
+  `python scripts/check_book.py --pages` from the repository root for a fresh
+  measurement. Earlier chapters have completed the 20-pass cadence and
+  subsequent maintenance; newer chapters retain their individual draft status.
+  The remaining distance to the ≈ 500-page target
   is worked in `book-update` maintenance cycles (B-377; per-chapter gap in
   [`meta/OUTLINE.md`](meta/OUTLINE.md)).
 - **Polish history:** every revision pass is recorded in
@@ -58,7 +60,10 @@ as plain Markdown so that it can be reviewed in the same pull requests as the co
 
 > **Honesty rule.** The book never claims support the library does not have. Where a
 > capability is partial — such as the Cocoa backend, or a Mock-only API — the text says
-> so explicitly and links to the tracking item in `docs/backlog.md`.
+> so explicitly. Use the [testing matrix](../docs/quality/testing-matrix.md),
+> [claim-to-evidence ledger](../docs/quality/claim-evidence-ledger.md), and
+> [active backlog](../docs/backlog.md) for current evidence and remaining work;
+> completed rows may live in the [archive](../docs/archive/backlog-archive.md).
 
 ## Reading the manuscript
 
@@ -73,7 +78,7 @@ cargo install mdbook
 mdbook serve book
 ```
 
-`book/SUMMARY.md` is the mdBook table of contents; keep it in sync whenever chapters
+[SUMMARY.md](SUMMARY.md) is the mdBook table of contents; keep it in sync whenever chapters
 are added, renamed, or moved.
 
 ## Listening to the book

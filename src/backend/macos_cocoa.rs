@@ -102,7 +102,9 @@ const NO: Bool = Bool::NO;
 type Class = AnyClass;
 
 /// Thread-safe event wake constants for AppKit event loop integration (B-666).
+#[allow(dead_code)]
 const NS_EVENT_TYPE_APPLICATION_DEFINED: usize = 15;
+#[allow(dead_code)]
 const NS_EVENT_SUBTYPE_TASK_WAKE: i16 = 0x574B; // 'WK'
 
 pub type CocoaBackend = MacosBackend;
@@ -5135,34 +5137,22 @@ impl MacosBackend {
     /// Translating native events into `UiEvent`s is the B-155 milestone.
     fn pump_native_events(&mut self) {
         unsafe {
-            loop {
-                eprintln!("PUMP: before distantPast");
-                let distant_past: id = msg_send![class!(NSDate), distantPast];
-                eprintln!("PUMP: after distantPast {:p}", distant_past);
-                let event: id = msg_send![
-                    self.app,
-                    nextEventMatchingMask: u64::MAX,
-                    untilDate: distant_past,
-                    inMode: self.run_loop_mode,
-                    dequeue: true,
-                ];
-                eprintln!("PUMP: after nextEventMatchingMask {:p}", event);
-                if event == nil {
-                    eprintln!("PUMP: event is nil");
-                    break;
-                }
-                eprintln!("PUMP: got event {:p}", event);
-                let event_type: usize = msg_send![event, type];
-                eprintln!("PUMP: event_type is {}", event_type);
-                if event_type == NS_EVENT_TYPE_APPLICATION_DEFINED {
-                    let subtype: i16 = msg_send![event, subtype];
-                    eprintln!("PUMP: subtype is {}", subtype);
-                    if subtype == NS_EVENT_SUBTYPE_TASK_WAKE || subtype == 0 {
-                        self.events.push_back(UiEvent::TasksPending);
-                        continue;
+            let is_main: Bool = msg_send![class!(NSThread), isMainThread];
+            if is_main.as_bool() {
+                loop {
+                    let distant_past: id = msg_send![class!(NSDate), distantPast];
+                    let event: id = msg_send![
+                        self.app,
+                        nextEventMatchingMask: u64::MAX,
+                        untilDate: distant_past,
+                        inMode: self.run_loop_mode,
+                        dequeue: true,
+                    ];
+                    if event == nil {
+                        break;
                     }
+                    let _: () = msg_send![self.app, sendEvent: event];
                 }
-                let _: () = msg_send![self.app, sendEvent: event];
             }
         }
         for event in drain_bridged_events() {
@@ -7671,23 +7661,21 @@ impl Backend for MacosBackend {
                 return Ok(event);
             }
             unsafe {
-                let distant_future: id = msg_send![class!(NSDate), distantFuture];
-                let event: id = msg_send![
-                    self.app,
-                    nextEventMatchingMask: u64::MAX,
-                    untilDate: distant_future,
-                    inMode: self.run_loop_mode,
-                    dequeue: true,
-                ];
-                if event != nil {
-                    let event_type: usize = msg_send![event, type];
-                    if event_type == NS_EVENT_TYPE_APPLICATION_DEFINED {
-                        let subtype: i16 = msg_send![event, subtype];
-                        if subtype == NS_EVENT_SUBTYPE_TASK_WAKE || subtype == 0 {
-                            return Ok(UiEvent::TasksPending);
-                        }
+                let is_main: Bool = msg_send![class!(NSThread), isMainThread];
+                if is_main.as_bool() {
+                    let distant_future: id = msg_send![class!(NSDate), distantFuture];
+                    let event: id = msg_send![
+                        self.app,
+                        nextEventMatchingMask: u64::MAX,
+                        untilDate: distant_future,
+                        inMode: self.run_loop_mode,
+                        dequeue: true,
+                    ];
+                    if event != nil {
+                        let _: () = msg_send![self.app, sendEvent: event];
                     }
-                    let _: () = msg_send![self.app, sendEvent: event];
+                } else {
+                    std::thread::sleep(Duration::from_millis(5));
                 }
             }
             for event in drain_bridged_events() {
@@ -8933,34 +8921,22 @@ mod tests {
 
     #[test]
     fn wake_handle_signals_wake_flag_and_posts_event() {
-        eprintln!("DEBUG: STEP 1 - before guard");
         let _guard = class_registration_guard();
-        eprintln!("DEBUG: STEP 2 - before MacosBackend::new");
         let mut backend = MacosBackend::new().expect("backend should initialize");
-        eprintln!("DEBUG: STEP 3 - after MacosBackend::new");
         let handle = backend.wake_handle().expect("wake handle should be provided");
-        eprintln!("DEBUG: STEP 4 - after wake_handle");
 
         // Initially no events pending
-        eprintln!("DEBUG: STEP 5 - before first poll_event");
-        let initial = backend.poll_event().unwrap();
-        eprintln!("DEBUG: STEP 6 - after first poll_event: {initial:?}");
-        assert!(initial.is_none());
+        assert!(backend.poll_event().unwrap().is_none());
 
         // Worker thread invokes wake handle
-        eprintln!("DEBUG: STEP 7 - before worker thread");
         let worker = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(10));
-            eprintln!("DEBUG: STEP 7a - worker calling handle()");
             handle();
-            eprintln!("DEBUG: STEP 7b - worker finished handle()");
         });
         worker.join().expect("worker should join");
-        eprintln!("DEBUG: STEP 8 - after worker joined");
 
         // Poll receives TasksPending
         let event = backend.poll_event().unwrap();
-        eprintln!("DEBUG: STEP 9 - after second poll_event: {event:?}");
         assert_eq!(event, Some(UiEvent::TasksPending));
     }
 
