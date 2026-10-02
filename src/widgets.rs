@@ -1488,19 +1488,13 @@ impl WidgetSpec {
     }
 
     /// Sets the calendar first day of the week convention (CAP-024).
-    pub fn with_calendar_first_day_of_week(
-        mut self,
-        first_day: CalendarFirstDayOfWeek,
-    ) -> Self {
+    pub fn with_calendar_first_day_of_week(mut self, first_day: CalendarFirstDayOfWeek) -> Self {
         self.calendar_first_day_of_week = first_day;
         self
     }
 
     /// Sets the calendar selection mode (CAP-024).
-    pub fn with_calendar_selection_mode(
-        mut self,
-        mode: CalendarSelectionMode,
-    ) -> Self {
+    pub fn with_calendar_selection_mode(mut self, mode: CalendarSelectionMode) -> Self {
         self.calendar_selection_mode = mode;
         self
     }
@@ -1843,14 +1837,23 @@ mod tests {
 
         let spec = WidgetSpec::new(WidgetId(20), WidgetKind::Calendar)
             .with_calendar_selected_dates(vec![valid_date])
-            .with_calendar_bounds(Some(CalendarDate::new(2024, 1, 1)), Some(CalendarDate::new(2024, 12, 31)))
+            .with_calendar_bounds(
+                Some(CalendarDate::new(2024, 1, 1)),
+                Some(CalendarDate::new(2024, 12, 31)),
+            )
             .with_calendar_first_day_of_week(CalendarFirstDayOfWeek::Monday)
             .with_calendar_selection_mode(CalendarSelectionMode::Range);
 
         assert_eq!(spec.calendar_selected_dates, vec![valid_date]);
         assert_eq!(spec.calendar_min_date, Some(CalendarDate::new(2024, 1, 1)));
-        assert_eq!(spec.calendar_max_date, Some(CalendarDate::new(2024, 12, 31)));
-        assert_eq!(spec.calendar_first_day_of_week, CalendarFirstDayOfWeek::Monday);
+        assert_eq!(
+            spec.calendar_max_date,
+            Some(CalendarDate::new(2024, 12, 31))
+        );
+        assert_eq!(
+            spec.calendar_first_day_of_week,
+            CalendarFirstDayOfWeek::Monday
+        );
         assert_eq!(spec.calendar_selection_mode, CalendarSelectionMode::Range);
     }
 

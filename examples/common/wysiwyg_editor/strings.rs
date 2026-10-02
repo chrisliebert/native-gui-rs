@@ -192,10 +192,7 @@ fn english() -> MessageCatalog {
         keys::STATUS_PREVIEW_REFRESHED,
         &[
             (PluralCategory::One, "Preview auto-refreshed ({n} op)"),
-            (
-                PluralCategory::Other,
-                "Preview auto-refreshed ({n} ops)",
-            ),
+            (PluralCategory::Other, "Preview auto-refreshed ({n} ops)"),
         ],
     );
     catalog.insert_plural(
@@ -237,7 +234,10 @@ fn german() -> MessageCatalog {
     catalog.insert_plural(
         keys::STATUS_PREVIEW_REFRESHED,
         &[
-            (PluralCategory::One, "Vorschau automatisch aktualisiert ({n} Operation)"),
+            (
+                PluralCategory::One,
+                "Vorschau automatisch aktualisiert ({n} Operation)",
+            ),
             (
                 PluralCategory::Other,
                 "Vorschau automatisch aktualisiert ({n} Operationen)",
@@ -685,12 +685,18 @@ mod tests {
             newer_store.set_locale("en").is_err(),
             "a newer store is never overwritten"
         );
-        assert_eq!(std::fs::read_to_string(&store_path).expect("read back"), newer);
+        assert_eq!(
+            std::fs::read_to_string(&store_path).expect("read back"),
+            newer
+        );
     }
 
     #[test]
     fn store_path_lives_under_the_editor_app_data_folder() {
         let path = LocaleStore::store_path(Path::new("/home/user/.local/share"));
-        assert!(path.ends_with("wysiwyg-editor/settings.json") || path.ends_with(r"wysiwyg-editor\settings.json"));
+        assert!(
+            path.ends_with("wysiwyg-editor/settings.json")
+                || path.ends_with(r"wysiwyg-editor\settings.json")
+        );
     }
 }

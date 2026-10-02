@@ -2053,7 +2053,8 @@ impl<B: Backend> Ui<B> {
         }
         spec.calendar_min_date = min_date;
         spec.calendar_max_date = max_date;
-        self.backend.set_calendar_bounds(widget_id, min_date, max_date)
+        self.backend
+            .set_calendar_bounds(widget_id, min_date, max_date)
     }
 
     /// Sets the first day of the week convention for a calendar widget (CAP-024).
@@ -2064,7 +2065,8 @@ impl<B: Backend> Ui<B> {
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::CalendarFirstDayOfWeek)?;
         spec.calendar_first_day_of_week = first_day;
-        self.backend.set_calendar_first_day_of_week(widget_id, first_day)
+        self.backend
+            .set_calendar_first_day_of_week(widget_id, first_day)
     }
 
     /// Sets the selection mode for a calendar widget (CAP-024).

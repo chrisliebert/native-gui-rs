@@ -311,7 +311,10 @@ mod tests {
         planner.save_to(&path).unwrap();
         let updated = std::fs::read_to_string(&path).unwrap();
         assert!(updated.contains("Review"));
-        assert!(!temporary.exists(), "no temp file survives a successful save");
+        assert!(
+            !temporary.exists(),
+            "no temp file survives a successful save"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

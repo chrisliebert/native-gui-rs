@@ -267,8 +267,11 @@ fn main() {
     // 2. Unknown size: byte readout only, no percent samples.
     let mut fixture = Fixture::new("unknown");
     let run = spawn_download(
-        Box::new(ScriptedTransport::new(vec![ScriptPlan::patterned(32 * 1024, 2)
-            .without_total()])),
+        Box::new(ScriptedTransport::new(vec![ScriptPlan::patterned(
+            32 * 1024,
+            2,
+        )
+        .without_total()])),
         fixture.config("http://demo.local/tiny.bin"),
         fixture.proxy.clone(),
     );
@@ -434,8 +437,7 @@ fn main() {
         "an open failure reports zero bytes received",
     );
     harness.check(
-        fixture.status_text()
-            == failed_line("missing.bin", "scripted transport is exhausted", 0),
+        fixture.status_text() == failed_line("missing.bin", "scripted transport is exhausted", 0),
         "the open-failure status line carries the transport detail",
     );
     fixture.cleanup();
@@ -537,7 +539,10 @@ fn main() {
 
     println!();
     if harness.failures == 0 {
-        println!("mock_download_manager PASS — {} scenarios", harness.scenarios);
+        println!(
+            "mock_download_manager PASS — {} scenarios",
+            harness.scenarios
+        );
     } else {
         println!(
             "mock_download_manager FAIL — {} of {} scenarios failed",

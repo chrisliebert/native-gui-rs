@@ -155,7 +155,10 @@ fn main() {
         })
         .expect("create toolbar");
     let open_button = ui
-        .create(WidgetKind::FileChooserDialog, Some(&localizer.tr(keys::BTN_OPEN)))
+        .create(
+            WidgetKind::FileChooserDialog,
+            Some(&localizer.tr(keys::BTN_OPEN)),
+        )
         .expect("open chooser");
     // Tab strip (PLAN-005): placeholder pages keep the native tab items
     // visible (B-349: labels follow attached pages in attach order).
@@ -199,10 +202,16 @@ fn main() {
         .create(WidgetKind::TextInput, None)
         .expect("create inspector input");
     let inspector_apply = ui
-        .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_APPLY_TEXT)))
+        .create(
+            WidgetKind::Button,
+            Some(&localizer.tr(keys::BTN_APPLY_TEXT)),
+        )
         .expect("create inspector apply");
     let inspector_toggle = ui
-        .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_TOGGLE_CHECKED)))
+        .create(
+            WidgetKind::Button,
+            Some(&localizer.tr(keys::BTN_TOGGLE_CHECKED)),
+        )
         .expect("create inspector toggle");
     let status = ui
         .create(WidgetKind::Label, Some(&localizer.tr(keys::STATUS_READY)))
@@ -210,10 +219,8 @@ fn main() {
 
     ui.attach(window, column).expect("attach column");
     ui.attach(column, toolbar).expect("attach toolbar");
-    ui.attach(column, open_button)
-        .expect("attach open chooser");
-    ui.hide(open_button)
-        .expect("hide the programmatic chooser");
+    ui.attach(column, open_button).expect("attach open chooser");
+    ui.hide(open_button).expect("hide the programmatic chooser");
     ui.attach(column, tab_strip).expect("attach tab strip");
     ui.attach(column, split).expect("attach split");
     ui.attach(split, left_col).expect("attach left column");
@@ -379,13 +386,22 @@ fn main() {
         ui.set_container_direction(prompt_row, ContainerDirection::Horizontal)
             .expect("recovery row direction");
         let recover_btn = ui
-            .create(WidgetKind::Button, Some(&localizer.tr(keys::RECOVERY_RECOVER)))
+            .create(
+                WidgetKind::Button,
+                Some(&localizer.tr(keys::RECOVERY_RECOVER)),
+            )
             .expect("create recover button");
         let discard_btn = ui
-            .create(WidgetKind::Button, Some(&localizer.tr(keys::RECOVERY_DISCARD)))
+            .create(
+                WidgetKind::Button,
+                Some(&localizer.tr(keys::RECOVERY_DISCARD)),
+            )
             .expect("create discard button");
         let later_btn = ui
-            .create(WidgetKind::Button, Some(&localizer.tr(keys::RECOVERY_LATER)))
+            .create(
+                WidgetKind::Button,
+                Some(&localizer.tr(keys::RECOVERY_LATER)),
+            )
             .expect("create later button");
         ui.attach(prompt_window, prompt_col)
             .expect("attach recovery column");
@@ -588,13 +604,7 @@ fn main() {
                 preview_windows.retain(|id| *id != window);
             }
             *session = None;
-            return Some(open_preview(
-                ui,
-                shell,
-                session,
-                preview_windows,
-                localizer,
-            ));
+            return Some(open_preview(ui, shell, session, preview_windows, localizer));
         }
         let current = session.as_mut().expect("checked above");
         match current.refresh(ui, &shell.doc, &batch.commands) {
@@ -967,7 +977,9 @@ fn main() {
                             .find_node(id)
                             .and_then(|node| node.props.checked);
                         match checked {
-                            Some(checked) if workspace.active_shell_mut().set_checked(id, !checked) => {
+                            Some(checked)
+                                if workspace.active_shell_mut().set_checked(id, !checked) =>
+                            {
                                 tree_dirty = true;
                                 scene_dirty = true;
                                 let message = strings::render(
@@ -1106,14 +1118,10 @@ fn main() {
                         if let Some(prompt) = recovery_window.take() {
                             let _ = ui.hide(prompt);
                         }
-                        let edits = localizer.trn(
-                            keys::RECOVERY_EDITS,
-                            found.snapshot.checkpoint as i64,
-                        );
-                        let mut message = format!(
-                            "{} ({edits})",
-                            localizer.tr(keys::NOTICE_RECOVERED)
-                        );
+                        let edits =
+                            localizer.trn(keys::RECOVERY_EDITS, found.snapshot.checkpoint as i64);
+                        let mut message =
+                            format!("{} ({edits})", localizer.tr(keys::NOTICE_RECOVERED));
                         if found.from_backup {
                             message.push(' ');
                             message.push_str(&localizer.tr(keys::RECOVERY_BACKUP));
@@ -1216,11 +1224,8 @@ fn main() {
                     inspector_draft.clear();
                     tree_dirty = true;
                     scene_dirty = true;
-                    let message = strings::render(
-                        &mut localizer,
-                        keys::STATUS_CLOSED,
-                        &[("title", &title)],
-                    );
+                    let message =
+                        strings::render(&mut localizer, keys::STATUS_CLOSED, &[("title", &title)]);
                     let _ = ui.set_text(status, &message);
                 }
                 Action::OpenRecent(index) => {
@@ -1312,14 +1317,9 @@ fn main() {
                                 ToolUpdate::new().with_label(localizer.tr(key)),
                             );
                         }
-                        let _ = ui.set_text(
-                            inspector_apply,
-                            &localizer.tr(keys::BTN_APPLY_TEXT),
-                        );
-                        let _ = ui.set_text(
-                            inspector_toggle,
-                            &localizer.tr(keys::BTN_TOGGLE_CHECKED),
-                        );
+                        let _ = ui.set_text(inspector_apply, &localizer.tr(keys::BTN_APPLY_TEXT));
+                        let _ =
+                            ui.set_text(inspector_toggle, &localizer.tr(keys::BTN_TOGGLE_CHECKED));
                         for (item, key) in &menu_texts {
                             let text = localizer.tr(key);
                             let _ = ui.set_menu_item_text(*item, &text);
@@ -1363,8 +1363,10 @@ fn main() {
             let _ = ui.set_text(inspector, &inspector_body);
             let shell = workspace.active_shell();
             let nodes = localizer.trn(keys::STATUS_SUMMARY_NODES, shell.doc.nodes.len() as i64);
-            let undoable =
-                localizer.trn(keys::STATUS_SUMMARY_UNDOABLE, shell.history.undo_len() as i64);
+            let undoable = localizer.trn(
+                keys::STATUS_SUMMARY_UNDOABLE,
+                shell.history.undo_len() as i64,
+            );
             let tabs = localizer.trn(keys::STATUS_SUMMARY_TABS, workspace.len() as i64);
             let _ = ui.set_text(status, &format!("{nodes} · {undoable} · {tabs}"));
             let _ = validate_structure(&shell.doc); // commands mirror exactly

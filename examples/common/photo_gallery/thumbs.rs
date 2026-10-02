@@ -362,10 +362,7 @@ pub struct Matrix2x2 {
 impl Matrix2x2 {
     /// Applies the 2x2 linear transformation: $\begin{pmatrix} x' \\ y' \end{pmatrix} = \begin{pmatrix} m11 & m12 \\ m21 & m22 \end{pmatrix} \begin{pmatrix} x \\ y \end{pmatrix}$.
     pub const fn apply(&self, x: i32, y: i32) -> (i32, i32) {
-        (
-            self.m11 * x + self.m12 * y,
-            self.m21 * x + self.m22 * y,
-        )
+        (self.m11 * x + self.m12 * y, self.m21 * x + self.m22 * y)
     }
 }
 
@@ -464,7 +461,9 @@ impl ThumbnailCacheKey {
         size_bytes.hash(&mut hasher);
         mtime.hash(&mut hasher);
         orientation.hash(&mut hasher);
-        Self { hash: hasher.finish() }
+        Self {
+            hash: hasher.finish(),
+        }
     }
 
     /// Formats the 64-bit hash as a 16-character hexadecimal string.
@@ -595,7 +594,10 @@ impl ThumbnailCache {
 
     /// Cache path for a photo with a specific EXIF orientation.
     pub fn path_for_orientation(&self, photo: &Photo, orientation: ExifOrientation) -> PathBuf {
-        self.root.join(format!("{}.jpg", photo_cache_key_with_orientation(photo, orientation)))
+        self.root.join(format!(
+            "{}.jpg",
+            photo_cache_key_with_orientation(photo, orientation)
+        ))
     }
 
     /// Cache hit: the file exists and is non-empty.
@@ -799,7 +801,12 @@ pub struct CropRect {
 impl CropRect {
     /// Constructs a new `CropRect`.
     pub const fn new(x: u32, y: u32, width: u32, height: u32) -> Self {
-        Self { x, y, width, height }
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 
     /// Right edge coordinate: `x + width`.
@@ -893,7 +900,12 @@ impl CoverCropBounds {
         let visual_crop = CropRect::new(crop_x, crop_y, crop_w, crop_h);
 
         // Map 4 corners of visual crop back to source coordinate space
-        let c1 = orientation.inverse_transform_coordinate(visual_crop.x, visual_crop.y, src_width, src_height);
+        let c1 = orientation.inverse_transform_coordinate(
+            visual_crop.x,
+            visual_crop.y,
+            src_width,
+            src_height,
+        );
         let c2 = orientation.inverse_transform_coordinate(
             visual_crop.x + visual_crop.width.saturating_sub(1),
             visual_crop.y,
@@ -951,7 +963,9 @@ impl CoverCropBounds {
     /// Returns the estimated uncompressed buffer size in bytes for the downscaled source crop raster.
     pub fn estimated_source_crop_buffer_bytes(&self, bytes_per_pixel: usize) -> usize {
         let sub = self.subsampled_source_crop();
-        (sub.width as usize).saturating_mul(sub.height as usize).saturating_mul(bytes_per_pixel)
+        (sub.width as usize)
+            .saturating_mul(sub.height as usize)
+            .saturating_mul(bytes_per_pixel)
     }
 }
 
@@ -969,7 +983,8 @@ pub fn validate_dimensions(
         return Err(ThumbnailError::ImageExceedsSafeDimensionLimit);
     }
     let total_pixels = (width as u64).saturating_mul(height as u64);
-    if total_pixels > DECOMPRESSION_BOMB_MAX_PIXELS && file_size < DECOMPRESSION_BOMB_MIN_FILE_SIZE {
+    if total_pixels > DECOMPRESSION_BOMB_MAX_PIXELS && file_size < DECOMPRESSION_BOMB_MIN_FILE_SIZE
+    {
         return Err(ThumbnailError::ImageExceedsSafeDimensionLimit);
     }
     Ok(())
@@ -1142,7 +1157,9 @@ fn parse_tiff_exif(bytes: &[u8]) -> ExifOrientation {
 pub fn probe_image_header(path: &Path) -> Result<ImageHeaderInfo, ThumbnailError> {
     let mut file = fs::File::open(path).map_err(|e| ThumbnailError::IoError(e.to_string()))?;
     let mut buffer = [0u8; 65536];
-    let bytes_read = file.read(&mut buffer).map_err(|e| ThumbnailError::IoError(e.to_string()))?;
+    let bytes_read = file
+        .read(&mut buffer)
+        .map_err(|e| ThumbnailError::IoError(e.to_string()))?;
     if bytes_read == 0 {
         return Err(ThumbnailError::InvalidHeader);
     }
@@ -1189,7 +1206,10 @@ pub fn transform_image_rgb(img: &image::RgbImage, orientation: ExifOrientation) 
 }
 
 /// Applies geometric orientation transformation (rotate/flip) to an RGBA raster (PG-116 Section 4.1).
-pub fn transform_image_rgba(img: &image::RgbaImage, orientation: ExifOrientation) -> image::RgbaImage {
+pub fn transform_image_rgba(
+    img: &image::RgbaImage,
+    orientation: ExifOrientation,
+) -> image::RgbaImage {
     if orientation == ExifOrientation::Normal {
         return img.clone();
     }
@@ -1209,7 +1229,10 @@ pub fn transform_image_rgba(img: &image::RgbaImage, orientation: ExifOrientation
 }
 
 /// Applies EXIF orientation transformation to a `DynamicImage`.
-pub fn apply_orientation(image: image::DynamicImage, orientation: ExifOrientation) -> image::DynamicImage {
+pub fn apply_orientation(
+    image: image::DynamicImage,
+    orientation: ExifOrientation,
+) -> image::DynamicImage {
     if orientation == ExifOrientation::Normal {
         return image;
     }
@@ -1351,7 +1374,11 @@ pub fn write_fixture_png(path: &Path, width: u32, height: u32) -> io::Result<()>
 ///
 /// Generates a lightweight, valid JPEG header containing SOI, APP1 EXIF segment (Tag 0x0112),
 /// and SOF0 frame header with (width, height), without decompressing scanlines or inflating RAM.
-pub fn create_simulated_large_jpeg(width: u32, height: u32, orientation: ExifOrientation) -> Vec<u8> {
+pub fn create_simulated_large_jpeg(
+    width: u32,
+    height: u32,
+    orientation: ExifOrientation,
+) -> Vec<u8> {
     let mut tiff = Vec::new();
     // TIFF Little Endian header
     tiff.extend_from_slice(b"II\x2A\x00");
@@ -1365,7 +1392,7 @@ pub fn create_simulated_large_jpeg(width: u32, height: u32, orientation: ExifOri
     tiff.extend_from_slice(&1u32.to_le_bytes());
     tiff.extend_from_slice(&orientation.tag().to_le_bytes());
     tiff.extend_from_slice(&[0u8, 0u8]); // padding for 4-byte value field
-    // Next IFD offset = 0
+                                         // Next IFD offset = 0
     tiff.extend_from_slice(&0u32.to_le_bytes());
 
     let mut jpeg = Vec::new();
@@ -1616,7 +1643,10 @@ impl ThumbnailPool {
         for handle in self.handles.drain(..) {
             let _ = handle.join();
         }
-        if let Err(err) = self.proxy.finish_lossless(&self.signal, THUMB_WORKER_TIMEOUT) {
+        if let Err(err) = self
+            .proxy
+            .finish_lossless(&self.signal, THUMB_WORKER_TIMEOUT)
+        {
             eprintln!("thumbnail pool failed to post finish: {err:?}");
         }
     }
@@ -1891,7 +1921,7 @@ mod tests {
         tiff.extend_from_slice(&1u32.to_le_bytes());
         tiff.extend_from_slice(&orientation.to_le_bytes());
         tiff.extend_from_slice(&[0u8, 0u8]); // padding for 4-byte value field
-        // Next IFD offset = 0
+                                             // Next IFD offset = 0
         tiff.extend_from_slice(&0u32.to_le_bytes());
 
         let mut jpeg = Vec::new();
@@ -2188,14 +2218,18 @@ mod tests {
         assert_eq!(dims_png, (1920, 1080));
 
         let jpeg_bytes = create_jpeg_header(1280, 720);
-        let dims_jpeg = probe_image_dimensions_from_bytes(&jpeg_bytes).expect("probe JPEG dimensions");
+        let dims_jpeg =
+            probe_image_dimensions_from_bytes(&jpeg_bytes).expect("probe JPEG dimensions");
         assert_eq!(dims_jpeg, (1280, 720));
     }
 
     #[test]
     fn pg116_010_downscale_on_load_memory_cap() {
         let factor = compute_subsampling_factor(6000, 4000, 256);
-        assert_eq!(factor, 8, "sub-sampling factor for 6000x4000 to target 256 is 8");
+        assert_eq!(
+            factor, 8,
+            "sub-sampling factor for 6000x4000 to target 256 is 8"
+        );
 
         let downscaled_w = 6000 / factor;
         let downscaled_h = 4000 / factor;
@@ -2220,18 +2254,28 @@ mod tests {
         let path = Path::new("/photos/sunset.jpg");
         let key1 = ThumbnailCacheKey::generate(path, 4096, 12345, 1);
         let key6 = ThumbnailCacheKey::generate(path, 4096, 12345, 6);
-        assert_ne!(key1, key6, "orientation 1 vs 6 must yield distinct ThumbnailCacheKeys");
+        assert_ne!(
+            key1, key6,
+            "orientation 1 vs 6 must yield distinct ThumbnailCacheKeys"
+        );
 
         let fnv1 = cache_key_with_orientation(path, 12345, 4096, ExifOrientation::Normal);
         let fnv6 = cache_key_with_orientation(path, 12345, 4096, ExifOrientation::Rotate90Cw);
-        assert_ne!(fnv1, fnv6, "orientation Normal vs Rotate90Cw must yield distinct FNV-1a keys");
+        assert_ne!(
+            fnv1, fnv6,
+            "orientation Normal vs Rotate90Cw must yield distinct FNV-1a keys"
+        );
     }
 
     #[test]
     fn pg116_013_missing_exif_header_fallback() {
         let png = create_png_header(100, 100);
         let orient = extract_exif_orientation_from_bytes(&png);
-        assert_eq!(orient, ExifOrientation::Normal, "format without EXIF defaults to Tag 1");
+        assert_eq!(
+            orient,
+            ExifOrientation::Normal,
+            "format without EXIF defaults to Tag 1"
+        );
     }
 
     #[test]
@@ -2243,7 +2287,11 @@ mod tests {
 
         let jpeg_tag99 = create_jpeg_with_exif(99);
         let orient = extract_exif_orientation_from_bytes(&jpeg_tag99);
-        assert_eq!(orient, ExifOrientation::Normal, "unmapped tag falls back to Tag 1");
+        assert_eq!(
+            orient,
+            ExifOrientation::Normal,
+            "unmapped tag falls back to Tag 1"
+        );
     }
 
     #[test]
@@ -2252,7 +2300,11 @@ mod tests {
         // Truncate in the middle of the EXIF block
         let truncated = &jpeg[..jpeg.len().saturating_sub(15)];
         let orient = extract_exif_orientation_from_bytes(truncated);
-        assert_eq!(orient, ExifOrientation::Normal, "truncated EXIF defaults to Normal");
+        assert_eq!(
+            orient,
+            ExifOrientation::Normal,
+            "truncated EXIF defaults to Normal"
+        );
 
         let corrupt_header = b"\xFF\xD8\xC0\x00\x02";
         let dim_result = probe_image_dimensions_from_bytes(corrupt_header);
@@ -2290,10 +2342,22 @@ mod tests {
         assert_eq!(SubsamplingFactor::from_factor(64), SubsamplingFactor::Eight);
 
         // Dimension scaling
-        assert_eq!(SubsamplingFactor::Eight.scale_dimensions(6000, 4000), (750, 500));
-        assert_eq!(SubsamplingFactor::Four.scale_dimensions(6000, 4000), (1500, 1000));
-        assert_eq!(SubsamplingFactor::Two.scale_dimensions(6000, 4000), (3000, 2000));
-        assert_eq!(SubsamplingFactor::One.scale_dimensions(6000, 4000), (6000, 4000));
+        assert_eq!(
+            SubsamplingFactor::Eight.scale_dimensions(6000, 4000),
+            (750, 500)
+        );
+        assert_eq!(
+            SubsamplingFactor::Four.scale_dimensions(6000, 4000),
+            (1500, 1000)
+        );
+        assert_eq!(
+            SubsamplingFactor::Two.scale_dimensions(6000, 4000),
+            (3000, 2000)
+        );
+        assert_eq!(
+            SubsamplingFactor::One.scale_dimensions(6000, 4000),
+            (6000, 4000)
+        );
 
         // Subsampling predicate
         assert!(!SubsamplingFactor::One.is_subsampled());
@@ -2341,7 +2405,10 @@ mod tests {
             4,
             MAX_DOWNSCALED_DECODE_BUFFER_BYTES,
         );
-        assert!(matches!(val_err, Err(ThumbnailError::MemoryCeilingExceeded(_))));
+        assert!(matches!(
+            val_err,
+            Err(ThumbnailError::MemoryCeilingExceeded(_))
+        ));
 
         // Checked arithmetic overflow protection
         let overflow = checked_buffer_size(u32::MAX, u32::MAX, 4);
@@ -2374,7 +2441,8 @@ mod tests {
         assert_eq!(bounds_t6.source_crop.height, 4000);
 
         // Tag 8 (Rotate 270 CW): visual is also 4000x6000, cropped to height 3000.
-        let bounds_t8 = CoverCropBounds::compute(6000, 4000, ExifOrientation::Rotate270Cw, 320, 240);
+        let bounds_t8 =
+            CoverCropBounds::compute(6000, 4000, ExifOrientation::Rotate270Cw, 320, 240);
         assert_eq!(bounds_t8.visual_crop, CropRect::new(0, 1500, 4000, 3000));
         assert_eq!(bounds_t8.source_crop.width, 3000);
         assert_eq!(bounds_t8.source_crop.height, 4000);
@@ -2450,7 +2518,10 @@ mod tests {
 
         assert!(jpeg_path.exists());
         let meta = fs::metadata(&jpeg_path).expect("metadata");
-        assert!(meta.len() < 1024, "simulated JPEG file is lightweight (< 1 KB)");
+        assert!(
+            meta.len() < 1024,
+            "simulated JPEG file is lightweight (< 1 KB)"
+        );
 
         // Probe header
         let header = probe_image_header(&jpeg_path).expect("probe simulated jpeg");
@@ -2470,15 +2541,14 @@ mod tests {
         let small_bomb_bytes = create_simulated_large_jpeg(60000, 60000, ExifOrientation::Normal);
         assert!(small_bomb_bytes.len() < (DECOMPRESSION_BOMB_MIN_FILE_SIZE as usize));
         let bomb_val = validate_dimensions(60000, 60000, small_bomb_bytes.len() as u64, 100000);
-        assert_eq!(bomb_val, Err(ThumbnailError::ImageExceedsSafeDimensionLimit));
+        assert_eq!(
+            bomb_val,
+            Err(ThumbnailError::ImageExceedsSafeDimensionLimit)
+        );
 
         // Padded file >= 100 KB with safe dimensions passes
-        let padded_safe = create_simulated_large_jpeg_with_size(
-            4000,
-            3000,
-            ExifOrientation::Normal,
-            120 * 1024,
-        );
+        let padded_safe =
+            create_simulated_large_jpeg_with_size(4000, 3000, ExifOrientation::Normal, 120 * 1024);
         assert!(padded_safe.len() >= 100 * 1024);
         let safe_val = validate_dimensions(4000, 3000, padded_safe.len() as u64, 8192);
         assert_eq!(safe_val, Ok(()));

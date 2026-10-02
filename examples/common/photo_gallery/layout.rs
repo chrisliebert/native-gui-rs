@@ -106,32 +106,12 @@ pub const DEFAULT_ZOOM: f64 = 1.00;
 ///
 /// Prevents blurred bilinear resampling artifacts at irrational zoom levels.
 pub const ZOOM_LADDER: [f64; 11] = [
-    0.25,
-    0.3333,
-    0.50,
-    0.6667,
-    1.00,
-    1.50,
-    2.00,
-    3.00,
-    4.00,
-    6.00,
-    8.00,
+    0.25, 0.3333, 0.50, 0.6667, 1.00, 1.50, 2.00, 3.00, 4.00, 6.00, 8.00,
 ];
 
 /// Zoom percentages corresponding to the ladder steps.
 pub const ZOOM_PERCENTAGES: [f64; 11] = [
-    25.0,
-    33.3,
-    50.0,
-    66.7,
-    100.0,
-    150.0,
-    200.0,
-    300.0,
-    400.0,
-    600.0,
-    800.0,
+    25.0, 33.3, 50.0, 66.7, 100.0, 150.0, 200.0, 300.0, 400.0, 600.0, 800.0,
 ];
 
 /// Recommended canvas sampling filter mode for a given scale factor (PG-117 section 3.1).
@@ -187,7 +167,7 @@ pub fn step_filter_mode(index: usize) -> CanvasFilterMode {
         1 => CanvasFilterMode::Bilinear,
         2 => CanvasFilterMode::Bilinear, // Bilinear / Box Averaging
         3 => CanvasFilterMode::Bilinear,
-        4 => CanvasFilterMode::Nearest,  // 1:1 Direct Blit
+        4 => CanvasFilterMode::Nearest, // 1:1 Direct Blit
         5 => CanvasFilterMode::Bilinear,
         6 => CanvasFilterMode::Bilinear, // Nearest or Bilinear
         7 => CanvasFilterMode::Bilinear, // Nearest or Bilinear
@@ -268,11 +248,7 @@ pub fn inverse_transform(screen_pt: (f64, f64), scale: f64, pan: (f64, f64)) -> 
 /// [ 0   z   pan_y ]
 /// [ 0   0     1   ]
 pub fn affine_matrix_3x3(scale: f64, pan: (f64, f64)) -> [[f64; 3]; 3] {
-    [
-        [scale, 0.0, pan.0],
-        [0.0, scale, pan.1],
-        [0.0, 0.0, 1.0],
-    ]
+    [[scale, 0.0, pan.0], [0.0, scale, pan.1], [0.0, 0.0, 1.0]]
 }
 
 /// Computes standard 2D affine 6-tuple `[m11, m12, m21, m22, dx, dy]`:
@@ -347,7 +323,11 @@ pub fn clamp_pan(
 ///
 /// z_fit = min(W_view / W_img, H_view / H_img), centered along both axes.
 pub fn zoom_to_fit(viewport_size: (f64, f64), image_size: (f64, f64)) -> (f64, (f64, f64)) {
-    if image_size.0 <= 0.0 || image_size.1 <= 0.0 || viewport_size.0 <= 0.0 || viewport_size.1 <= 0.0 {
+    if image_size.0 <= 0.0
+        || image_size.1 <= 0.0
+        || viewport_size.0 <= 0.0
+        || viewport_size.1 <= 0.0
+    {
         return (DEFAULT_ZOOM, (0.0, 0.0));
     }
     let z_fit = (viewport_size.0 / image_size.0).min(viewport_size.1 / image_size.1);
@@ -832,13 +812,16 @@ mod tests {
     #[test]
     fn filter_mode_selection_rules() {
         assert_eq!(step_filter_mode(0), CanvasFilterMode::AreaBoxAveraging); // 25%
-        assert_eq!(step_filter_mode(1), CanvasFilterMode::Bilinear);         // 33.3%
-        assert_eq!(step_filter_mode(4), CanvasFilterMode::Nearest);          // 100% (1:1)
-        assert_eq!(step_filter_mode(8), CanvasFilterMode::Nearest);          // 400%
-        assert_eq!(step_filter_mode(10), CanvasFilterMode::Nearest);         // 800%
+        assert_eq!(step_filter_mode(1), CanvasFilterMode::Bilinear); // 33.3%
+        assert_eq!(step_filter_mode(4), CanvasFilterMode::Nearest); // 100% (1:1)
+        assert_eq!(step_filter_mode(8), CanvasFilterMode::Nearest); // 400%
+        assert_eq!(step_filter_mode(10), CanvasFilterMode::Nearest); // 800%
 
         assert_eq!(filter_mode_for_scale(1.0), CanvasFilterMode::Nearest);
-        assert_eq!(filter_mode_for_scale(0.25), CanvasFilterMode::AreaBoxAveraging);
+        assert_eq!(
+            filter_mode_for_scale(0.25),
+            CanvasFilterMode::AreaBoxAveraging
+        );
         assert_eq!(filter_mode_for_scale(1.5), CanvasFilterMode::Bilinear);
         assert_eq!(filter_mode_for_scale(8.0), CanvasFilterMode::Nearest);
     }
@@ -849,11 +832,7 @@ mod tests {
         assert_eq!(zp.matrix_2x3(), [2.0, 0.0, 0.0, 2.0, 10.0, -20.0]);
         assert_eq!(
             zp.matrix_3x3(),
-            [
-                [2.0, 0.0, 10.0],
-                [0.0, 2.0, -20.0],
-                [0.0, 0.0, 1.0],
-            ]
+            [[2.0, 0.0, 10.0], [0.0, 2.0, -20.0], [0.0, 0.0, 1.0],]
         );
     }
 }

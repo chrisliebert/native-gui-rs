@@ -13,9 +13,15 @@ use native_gui_rs::{GuiError, Ui, WidgetKind};
 fn win32_native_contract_invariants() {
     let mut ui = Ui::new(Win32Backend::new("com.native_gui_rs.tests.win32_contracts"));
 
-    let window = ui.create(WidgetKind::Window, Some("Native Contracts")).expect("create window");
-    let container = ui.create(WidgetKind::Container, None).expect("create container");
-    let button = ui.create(WidgetKind::Button, Some("Submit")).expect("create button");
+    let window = ui
+        .create(WidgetKind::Window, Some("Native Contracts"))
+        .expect("create window");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("create container");
+    let button = ui
+        .create(WidgetKind::Button, Some("Submit"))
+        .expect("create button");
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, button).expect("attach button");
@@ -38,10 +44,7 @@ fn win32_native_contract_invariants() {
 
     // 2. Tree Invariants (attach/reparent, cycles)
     let cycle_err = ui.attach(button, window);
-    assert!(
-        cycle_err.is_err(),
-        "Win32 must reject cycle attachments"
-    );
+    assert!(cycle_err.is_err(), "Win32 must reject cycle attachments");
 
     // 3. Remove Cascade
     // Dropping the root container should cascade through Win32 handles.

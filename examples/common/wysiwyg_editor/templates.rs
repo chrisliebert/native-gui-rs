@@ -275,12 +275,7 @@ impl Builder {
         self.place(parent, node, rect)
     }
 
-    fn groupbox(
-        &mut self,
-        parent: NodeId,
-        text: &str,
-        rect: (i32, i32, i32, i32),
-    ) -> NodeId {
+    fn groupbox(&mut self, parent: NodeId, text: &str, rect: (i32, i32, i32, i32)) -> NodeId {
         let mut node = self.node(WidgetKind::GroupBox);
         node.props.text = Some(text.to_owned());
         self.place(parent, node, rect)
@@ -304,7 +299,13 @@ impl Builder {
         self.place(parent, node, rect)
     }
 
-    fn link(&mut self, parent: NodeId, text: &str, url: &str, rect: (i32, i32, i32, i32)) -> NodeId {
+    fn link(
+        &mut self,
+        parent: NodeId,
+        text: &str,
+        url: &str,
+        rect: (i32, i32, i32, i32),
+    ) -> NodeId {
         let mut node = self.node(WidgetKind::LinkLabel);
         node.props.text = Some(text.to_owned());
         node.props.link_url = Some(url.to_owned());
@@ -389,12 +390,7 @@ fn calculator_grid() -> DesignDocument {
             b.button(
                 root,
                 key,
-                (
-                    24 + column as i32 * 68,
-                    104 + row as i32 * 68,
-                    60,
-                    60,
-                ),
+                (24 + column as i32 * 68, 104 + row as i32 * 68, 60, 60),
             );
         }
     }

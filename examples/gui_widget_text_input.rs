@@ -161,7 +161,10 @@ impl<B: Backend> App<B> for CompletionDemo {
         ui.attach(window, input)?;
         ui.set_position(input, 16, 42)?;
         ui.set_size(input, 728, 28)?;
-        let items: Vec<String> = COMMANDS.iter().map(|command| (*command).to_owned()).collect();
+        let items: Vec<String> = COMMANDS
+            .iter()
+            .map(|command| (*command).to_owned())
+            .collect();
         ui.set_text_completion_items(input, &items)?;
 
         let status = ui.create(WidgetKind::Label, Some(&status_line("")))?;
@@ -244,24 +247,23 @@ impl<B: Backend> App<B> for CompletionDemo {
                     "dismissed — popup closed without acceptance; the field is unchanged",
                 )?;
             }
-            UiEvent::CompositionChanged { widget_id, text } if widget_id == ids.input => {
-                match text {
-                    Some(preedit) => {
-                        let line = format!(
-                            "compose   preedit \"{preedit}\" — popup non-interactive (IME guard)"
-                        );
-                        self.push_log(ui, &line)?;
-                        self.set_guard(
+            UiEvent::CompositionChanged { widget_id, text } if widget_id == ids.input => match text
+            {
+                Some(preedit) => {
+                    let line = format!(
+                        "compose   preedit \"{preedit}\" — popup non-interactive (IME guard)"
+                    );
+                    self.push_log(ui, &line)?;
+                    self.set_guard(
                             ui,
                             "IME guard: composition active — the completion popup is non-interactive until it commits or cancels.",
                         )?;
-                    }
-                    None => {
-                        self.push_log(ui, "compose   ended — popup interactive again")?;
-                        self.set_guard(ui, GUARD_IDLE)?;
-                    }
                 }
-            }
+                None => {
+                    self.push_log(ui, "compose   ended — popup interactive again")?;
+                    self.set_guard(ui, GUARD_IDLE)?;
+                }
+            },
             UiEvent::Clicked { widget_id } if widget_id == ids.reset => {
                 ui.set_text(ids.input, "")?;
                 self.push_log(ui, "reset     field cleared")?;

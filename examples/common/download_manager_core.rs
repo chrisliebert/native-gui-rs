@@ -123,8 +123,12 @@ pub struct GateHandle {
 pub fn stream_gate() -> (GateHandle, StreamGate) {
     let (release_tx, release_rx) = mpsc::channel();
     (
-        GateHandle { release: release_tx },
-        StreamGate { release: release_rx },
+        GateHandle {
+            release: release_tx,
+        },
+        StreamGate {
+            release: release_rx,
+        },
     )
 }
 
@@ -167,10 +171,7 @@ impl ScriptPlan {
 
     /// Builds a plan that emits `chunks` and ends, advertising their sum.
     pub fn chunks(chunks: Vec<Vec<u8>>) -> Self {
-        let total = chunks
-            .iter()
-            .map(|chunk| chunk.len() as u64)
-            .sum::<u64>();
+        let total = chunks.iter().map(|chunk| chunk.len() as u64).sum::<u64>();
         let mut steps: Vec<ScriptStep> = chunks.into_iter().map(ScriptStep::Chunk).collect();
         steps.push(ScriptStep::End);
         Self::new(Some(total), steps)
@@ -530,11 +531,7 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let mp = (5 * doy + 2) / 153;
     let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
     let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (
-        if month <= 2 { year + 1 } else { year },
-        month,
-        day,
-    )
+    (if month <= 2 { year + 1 } else { year }, month, day)
 }
 
 /// A wall-clock epoch stamp in milliseconds.
@@ -741,8 +738,9 @@ impl CompletedLog {
 
     /// Records a completion (same URL + file name replaces, newest first).
     pub fn record(&mut self, entry: CompletedEntry) {
-        self.entries
-            .retain(|existing| !(existing.url == entry.url && existing.file_name == entry.file_name));
+        self.entries.retain(|existing| {
+            !(existing.url == entry.url && existing.file_name == entry.file_name)
+        });
         self.entries.insert(0, entry);
         self.entries.truncate(MAX_COMPLETED);
     }
@@ -1311,7 +1309,10 @@ mod tests {
         log.save(&file).expect("save");
         let loaded = CompletedLog::load(&file);
         assert_eq!(loaded, log);
-        assert_eq!(CompletedLog::load(&dir.join("missing.json")), CompletedLog::default());
+        assert_eq!(
+            CompletedLog::load(&dir.join("missing.json")),
+            CompletedLog::default()
+        );
 
         fs::write(&file, "{\"version\": 99, \"entries\": []}").expect("foreign version");
         assert_eq!(CompletedLog::load(&file), CompletedLog::default());
@@ -1325,7 +1326,10 @@ mod tests {
             ScriptPlan::chunks(vec![b"aaa".to_vec()]),
             ScriptPlan::new(
                 None,
-                vec![ScriptStep::Chunk(b"bb".to_vec()), ScriptStep::Fail("boom".to_owned())],
+                vec![
+                    ScriptStep::Chunk(b"bb".to_vec()),
+                    ScriptStep::Fail("boom".to_owned()),
+                ],
             ),
         ]);
 
@@ -1354,7 +1358,10 @@ mod tests {
             thread::sleep(Duration::from_millis(20));
             assert!(handle.release());
         });
-        assert_eq!(stream.read_chunk().expect("gated chunk"), Some(b"x".to_vec()));
+        assert_eq!(
+            stream.read_chunk().expect("gated chunk"),
+            Some(b"x".to_vec())
+        );
         release.join().expect("release thread");
     }
 }

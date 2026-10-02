@@ -181,9 +181,9 @@ impl<B: Backend> App<B> for SocketChatApp {
             UiEvent::Clicked { widget_id } if widget_id == ids.send => {
                 self.send_current(ui)?;
             }
-            UiEvent::KeyDown {
-                widget_id, key, ..
-            } if widget_id == ids.input && (key == "Enter" || key == "Return") => {
+            UiEvent::KeyDown { widget_id, key, .. }
+                if widget_id == ids.input && (key == "Enter" || key == "Return") =>
+            {
                 self.send_current(ui)?;
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.disconnect => {

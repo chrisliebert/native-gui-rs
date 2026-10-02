@@ -360,7 +360,11 @@ pub fn patch_ops(commands: &[EditorCommand]) -> Vec<PatchOp> {
                 removed_ids.extend(nodes.iter().map(|node| node.id));
             }
             EditorCommand::MoveNode { id, .. } => {
-                push_set(&mut sets, &mut set_keys, PatchOp::SetPosition { node_id: *id });
+                push_set(
+                    &mut sets,
+                    &mut set_keys,
+                    PatchOp::SetPosition { node_id: *id },
+                );
             }
             EditorCommand::ResizeNode { id, .. } => {
                 push_set(&mut sets, &mut set_keys, PatchOp::SetSize { node_id: *id });
@@ -1004,9 +1008,15 @@ mod tests {
             op(PropField::Checked),
             Some(PatchOp::SetChecked { node_id: id })
         );
-        assert_eq!(op(PropField::Range), Some(PatchOp::SetRange { node_id: id }));
+        assert_eq!(
+            op(PropField::Range),
+            Some(PatchOp::SetRange { node_id: id })
+        );
         assert_eq!(op(PropField::Step), Some(PatchOp::SetStep { node_id: id }));
-        assert_eq!(op(PropField::Value), Some(PatchOp::SetValue { node_id: id }));
+        assert_eq!(
+            op(PropField::Value),
+            Some(PatchOp::SetValue { node_id: id })
+        );
         assert_eq!(
             op(PropField::SelectedIndex),
             Some(PatchOp::SetSelectedIndex { node_id: id })
@@ -1245,7 +1255,10 @@ mod tests {
         session.refresh(&mut ui, &doc, &[add]).expect("refresh");
         let child_widget = session.widget_id(child_id).expect("projected");
         let right_widget = session.widget_id(right).expect("projected");
-        assert_eq!(ui.widget(child_widget).unwrap().parent, session.widget_id(left));
+        assert_eq!(
+            ui.widget(child_widget).unwrap().parent,
+            session.widget_id(left)
+        );
 
         let reparent = EditorCommand::ReparentNode {
             id: child_id,
@@ -1255,7 +1268,9 @@ mod tests {
             new_z: 1,
         };
         reparent.clone().apply(&mut doc);
-        let ops = session.refresh(&mut ui, &doc, &[reparent]).expect("refresh");
+        let ops = session
+            .refresh(&mut ui, &doc, &[reparent])
+            .expect("refresh");
         assert_eq!(ops, vec![PatchOp::Reparent { node_id: child_id }]);
         assert_eq!(ui.widget(child_widget).unwrap().parent, Some(right_widget));
         assert_eq!(
@@ -1335,9 +1350,7 @@ mod tests {
         for node in &doc.nodes {
             let live = session.widget_id(node.id).expect("projected node");
             let live_spec = ui.widget(live).expect("live spec");
-            let oracle_spec = oracle_ui
-                .widget(oracle_ids[&node.id])
-                .expect("oracle spec");
+            let oracle_spec = oracle_ui.widget(oracle_ids[&node.id]).expect("oracle spec");
             assert_eq!(live_spec.kind, oracle_spec.kind, "kind #{}", node.id.0);
             assert_eq!(
                 live_spec.text.as_deref().unwrap_or_default(),

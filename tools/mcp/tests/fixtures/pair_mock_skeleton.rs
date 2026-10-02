@@ -33,7 +33,8 @@ fn main() {
 
     // 2. A click dispatches through the same event path the native app uses.
     scenarios += 1;
-    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: button });
+    ui.backend_mut()
+        .push_event(UiEvent::Clicked { widget_id: button });
     match ui.poll_event().expect("event should dispatch") {
         Some(UiEvent::Clicked { widget_id }) => assert_eq!(widget_id, button),
         other => panic!("expected Clicked, got {other:?}"),

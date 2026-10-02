@@ -48,7 +48,10 @@ pub fn backlog_path(repo_root: &Path) -> PathBuf {
 
 /// Path of the archived backlog inside `repo_root`.
 pub fn archive_backlog_path(repo_root: &Path) -> PathBuf {
-    repo_root.join("docs").join("archive").join("backlog-archive.md")
+    repo_root
+        .join("docs")
+        .join("archive")
+        .join("backlog-archive.md")
 }
 
 // ---------------------------------------------------------------------------

@@ -83,8 +83,7 @@ use windows::Win32::UI::Accessibility::{
     UIA_IsSelectionItemPatternAvailablePropertyId, UIA_IsSelectionPatternAvailablePropertyId,
     UIA_RangeValuePatternId, UIA_ScrollItemPatternId, UIA_SelectionItemIsSelectedPropertyId,
     UIA_SelectionItemPatternId, UIA_SelectionPatternId, UIA_TogglePatternId, UiaAppendRuntimeId,
-    UiaClientsAreListening, UiaDisconnectProvider, UiaRaiseAutomationPropertyChangedEvent,
-    UiaRect,
+    UiaClientsAreListening, UiaDisconnectProvider, UiaRaiseAutomationPropertyChangedEvent, UiaRect,
 };
 use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
@@ -157,8 +156,8 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
-    ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, WidgetId,
+    WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -3841,10 +3840,7 @@ fn uia_notify_property_changed(
         if UiaClientsAreListening().as_bool() {
             if let Some(provider) = get_or_create_uia_provider(hwnd) {
                 let _ = UiaRaiseAutomationPropertyChangedEvent(
-                    &provider,
-                    prop_id,
-                    &old_value,
-                    &new_value,
+                    &provider, prop_id, &old_value, &new_value,
                 );
             }
         }
@@ -4245,14 +4241,18 @@ unsafe fn canvas_primitive_bounds(hwnd: HWND, index: usize) -> Option<(i32, i32,
     let prim = scene.primitives.get(index)?;
     let (x, y, w, h) = match prim {
         CanvasPrimitive::Rect { rect, .. } => (rect.x, rect.y, rect.width, rect.height),
-        CanvasPrimitive::Line { from, to, width, .. } => {
+        CanvasPrimitive::Line {
+            from, to, width, ..
+        } => {
             let x = from.0.min(to.0);
             let y = from.1.min(to.1);
             let w = (from.0 - to.0).abs().max(*width as i32);
             let h = (from.1 - to.1).abs().max(*width as i32);
             (x, y, w, h)
         }
-        CanvasPrimitive::Text { pos, text, size, .. } => {
+        CanvasPrimitive::Text {
+            pos, text, size, ..
+        } => {
             let h = (*size as i32).max(12);
             let w = (text.len() as i32 * (h / 2).max(6)).max(8);
             (pos.0, pos.1, w, h)
@@ -4264,13 +4264,7 @@ unsafe fn canvas_primitive_bounds(hwnd: HWND, index: usize) -> Option<(i32, i32,
 
 unsafe fn canvas_primitive_screen_rect(hwnd: HWND, index: usize) -> Option<RECT> {
     let (x, y, w, h) = canvas_primitive_bounds(hwnd, index)?;
-    let mut points = [
-        POINT { x, y },
-        POINT {
-            x: x + w,
-            y: y + h,
-        },
-    ];
+    let mut points = [POINT { x, y }, POINT { x: x + w, y: y + h }];
     let _ = MapWindowPoints(Some(hwnd), None, &mut points);
     Some(RECT {
         left: points[0].x,
@@ -4677,10 +4671,7 @@ impl IScrollItemProvider_Impl for NrgUiaGridRow_Impl {
 /// UIA element provider for one `Canvas` primitive (DEFENSE-007b, part b): the
 /// primitive appears as a virtual fragment under the canvas element, announces
 /// its name and control type, and serves bounding rect and fragment navigation.
-#[windows::core::implement(
-    IRawElementProviderSimple,
-    IRawElementProviderFragment
-)]
+#[windows::core::implement(IRawElementProviderSimple, IRawElementProviderFragment)]
 struct NrgUiaCanvasPrimitive {
     canvas: isize,
     index: usize,
@@ -5936,8 +5927,11 @@ impl Backend for Win32Backend {
             SetWindowTextW(widget.hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
-        let has_explicit_name =
-            unsafe { read_a11y_snapshot(widget.hwnd).and_then(|s| s.name).is_some() };
+        let has_explicit_name = unsafe {
+            read_a11y_snapshot(widget.hwnd)
+                .and_then(|s| s.name)
+                .is_some()
+        };
         if !has_explicit_name && old_text != text {
             let old_var = variant_bstr(&old_text);
             let new_var = variant_bstr(&text);
@@ -8953,7 +8947,6 @@ unsafe fn seed_creation_sentinel() {
     SetLastError(WIN32_ERROR(CREATION_ERROR_SENTINEL));
 }
 
-
 /// Builds the typed error for a failed Win32 call that reports through
 /// `GetLastError` (class registration, menus, clipboard, memory): a
 /// resource-exhaustion code is classified with a stable `OS resources
@@ -8962,7 +8955,10 @@ unsafe fn seed_creation_sentinel() {
 /// (`GuiError::Backend`), so no error variant is invented for the lane.
 fn windows_error(context: &'static str, code: u32) -> GuiError {
     match exhaustion_name(code) {
-        Some(_) => GuiError::ResourceExhausted { operation: context, code: Some(code) },
+        Some(_) => GuiError::ResourceExhausted {
+            operation: context,
+            code: Some(code),
+        },
         None if code == 0 => {
             GuiError::Backend(format!("{context} failed: no Win32 error code reported"))
         }
@@ -8985,7 +8981,10 @@ fn windows_error(context: &'static str, code: u32) -> GuiError {
 /// call did report is classified like any other failure.
 fn creation_failure(context: &'static str, code: u32) -> GuiError {
     if code == CREATION_ERROR_SENTINEL || code == 0 {
-        return GuiError::ResourceExhausted { operation: context, code: None };
+        return GuiError::ResourceExhausted {
+            operation: context,
+            code: None,
+        };
     }
     windows_error(context, code)
 }
@@ -14560,9 +14559,8 @@ mod tests {
     #[test]
     fn uia_canvas_serves_primitives_as_fragments() {
         use windows::Win32::UI::Accessibility::{
-            CUIAutomation, IUIAutomation, TreeScope_Children,
-            UIA_PaneControlTypeId, UIA_SeparatorControlTypeId,
-            UIA_TextControlTypeId,
+            CUIAutomation, IUIAutomation, TreeScope_Children, UIA_PaneControlTypeId,
+            UIA_SeparatorControlTypeId, UIA_TextControlTypeId,
         };
 
         let _guard = native_test_guard();
@@ -14573,9 +14571,7 @@ mod tests {
         let window = ui
             .create(WidgetKind::Window, Some("UIA canvas smoke"))
             .expect("window");
-        let canvas = ui
-            .create(WidgetKind::Canvas, None)
-            .expect("canvas");
+        let canvas = ui.create(WidgetKind::Canvas, None).expect("canvas");
         ui.attach(window, canvas).expect("attach");
         ui.set_position(canvas, 10, 10).expect("position");
         ui.set_size(canvas, 320, 240).expect("size");
@@ -14637,7 +14633,9 @@ mod tests {
             "Rect 1"
         );
         assert_eq!(
-            unsafe { prim0.CurrentAutomationId() }.expect("id").to_string(),
+            unsafe { prim0.CurrentAutomationId() }
+                .expect("id")
+                .to_string(),
             "primitive-0"
         );
 
@@ -14651,7 +14649,9 @@ mod tests {
             "Hello Canvas"
         );
         assert_eq!(
-            unsafe { prim1.CurrentAutomationId() }.expect("id").to_string(),
+            unsafe { prim1.CurrentAutomationId() }
+                .expect("id")
+                .to_string(),
             "primitive-1"
         );
 
@@ -14665,7 +14665,9 @@ mod tests {
             "Line 3"
         );
         assert_eq!(
-            unsafe { prim2.CurrentAutomationId() }.expect("id").to_string(),
+            unsafe { prim2.CurrentAutomationId() }
+                .expect("id")
+                .to_string(),
             "primitive-2"
         );
 
@@ -14688,16 +14690,19 @@ mod tests {
         let window = ui
             .create(WidgetKind::Window, Some("UIA cache smoke"))
             .expect("window");
-        let container = ui
-            .create(WidgetKind::Container, None)
-            .expect("container");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
         ui.attach(window, container).expect("attach");
         ui.show(window).expect("show");
 
-        let container_hwnd = ui.backend().widgets.get(&container).expect("container").hwnd;
+        let container_hwnd = ui
+            .backend()
+            .widgets
+            .get(&container)
+            .expect("container")
+            .hwnd;
 
-        let provider1 = get_or_create_uia_provider(container_hwnd)
-            .expect("provider should be created");
+        let provider1 =
+            get_or_create_uia_provider(container_hwnd).expect("provider should be created");
         let provider2 = get_or_create_uia_provider(container_hwnd)
             .expect("provider should be returned from cache");
 
@@ -14708,11 +14713,17 @@ mod tests {
         );
 
         let prop = unsafe { GetPropW(container_hwnd, w!("NRG_UIA_PROVIDER")) };
-        assert!(!prop.0.is_null(), "provider pointer should be stored on the window property");
+        assert!(
+            !prop.0.is_null(),
+            "provider pointer should be stored on the window property"
+        );
 
         drop_uia_provider(container_hwnd);
         let prop_after = unsafe { GetPropW(container_hwnd, w!("NRG_UIA_PROVIDER")) };
-        assert!(prop_after.0.is_null(), "drop_uia_provider should clear the window property");
+        assert!(
+            prop_after.0.is_null(),
+            "drop_uia_provider should clear the window property"
+        );
 
         // Idempotent drop should not panic.
         drop_uia_provider(container_hwnd);
@@ -17256,8 +17267,7 @@ mod tests {
         // dividing by the scale; at 100% that is the identity.
         let (lx, ly) = ui.logical_pointer_projection(window, 125.0, 250.0);
         assert!(
-            (lx - 125.0 / scale as f32).abs() < 1e-3
-                && (ly - 250.0 / scale as f32).abs() < 1e-3,
+            (lx - 125.0 / scale as f32).abs() < 1e-3 && (ly - 250.0 / scale as f32).abs() < 1e-3,
             "the projection inverts the scale: ({lx}, {ly}) for scale {scale}"
         );
 

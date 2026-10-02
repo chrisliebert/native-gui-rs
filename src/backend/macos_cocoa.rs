@@ -83,11 +83,11 @@ use std::time::Duration;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
-use objc2_foundation::{NSPoint, NSRange, NSRect, NSSize};
 use objc2_app_kit::{
-    NSApplicationActivationPolicy, NSBackingStoreType, NSBezelStyle,
-    NSEventModifierFlags, NSWindowStyleMask,
+    NSApplicationActivationPolicy, NSBackingStoreType, NSBezelStyle, NSEventModifierFlags,
+    NSWindowStyleMask,
 };
+use objc2_foundation::{NSPoint, NSRange, NSRect, NSSize};
 
 #[allow(non_camel_case_types)]
 type id = *mut AnyObject;
@@ -173,7 +173,10 @@ impl IvarExt for *mut AnyObject {
 }
 
 extern "C" {
-    fn class_getInstanceVariable(cls: *mut AnyClass, name: *const std::os::raw::c_char) -> *mut std::ffi::c_void;
+    fn class_getInstanceVariable(
+        cls: *mut AnyClass,
+        name: *const std::os::raw::c_char,
+    ) -> *mut std::ffi::c_void;
     fn ivar_getOffset(ivar: *mut std::ffi::c_void) -> isize;
 }
 
@@ -771,9 +774,8 @@ struct CGColor {
     _private: [u8; 0],
 }
 unsafe impl objc2::encode::RefEncode for CGColor {
-    const ENCODING_REF: objc2::encode::Encoding = objc2::encode::Encoding::Pointer(
-        &objc2::encode::Encoding::Struct("CGColor", &[]),
-    );
+    const ENCODING_REF: objc2::encode::Encoding =
+        objc2::encode::Encoding::Pointer(&objc2::encode::Encoding::Struct("CGColor", &[]));
 }
 
 /// Applies a background color through the view's backing layer (AppKit views
@@ -1236,8 +1238,8 @@ fn canvas_view_class() -> &'static Class {
     if let Some(class) = class_get("NRGCanvasView") {
         return class;
     }
-    let mut decl = ClassDecl::new("NRGCanvasView", class!(NSView))
-        .expect("NRGCanvasView class registration");
+    let mut decl =
+        ClassDecl::new("NRGCanvasView", class!(NSView)).expect("NRGCanvasView class registration");
     decl.add_ivar::<u64>("nrgWidgetId");
     unsafe {
         decl.add_method(
@@ -1607,7 +1609,11 @@ fn display_observer_class() -> &'static Class {
 /// the observed window's current display as [`UiEvent::DisplayChanged`], the
 /// AppKit analogue of the Win32 `WM_DPICHANGED` and the GTK
 /// `notify::scale-factor` bridges. Silent while the window has no screen.
-unsafe extern "C-unwind" fn handle_screen_parameters_changed(this: id, _cmd: Sel, _notification: id) {
+unsafe extern "C-unwind" fn handle_screen_parameters_changed(
+    this: id,
+    _cmd: Sel,
+    _notification: id,
+) {
     unsafe {
         let window_bits: u64 = *this.get_ivar("ngrsWindowId");
         let window = window_bits as usize as id;
@@ -1860,7 +1866,15 @@ fn completion_delegate_class() -> &'static Class {
         decl.add_method(
             sel!(control:textView:completions:forPartialWordRange:indexOfSelectedItem:),
             handle_completions
-                as unsafe extern "C-unwind" fn(id, Sel, id, id, id, CompletionRange, SelectedItemOut) -> id,
+                as unsafe extern "C-unwind" fn(
+                    id,
+                    Sel,
+                    id,
+                    id,
+                    id,
+                    CompletionRange,
+                    SelectedItemOut,
+                ) -> id,
         );
         decl.add_method(
             sel!(controlTextDidChange:),
@@ -1929,11 +1943,8 @@ unsafe extern "C-unwind" fn handle_completions(
         let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
         let value: id = msg_send![text_view, string];
         let text = nsstring_to_string(value);
-        let (prefix, query, suffix) = text_completion::split_partial_word(
-            &text,
-            range.0.location,
-            range.0.length,
-        );
+        let (prefix, query, suffix) =
+            text_completion::split_partial_word(&text, range.0.location, range.0.length);
 
         // Resolve a pending session against the current text: a candidate
         // the popup inserted is visible here.
@@ -2027,7 +2038,11 @@ unsafe extern "C-unwind" fn handle_completion_text_changed(this: id, _cmd: Sel, 
 
 /// `controlTextDidEndEditing:` (INPUT-001c): a focus move ends the completion
 /// session without acceptance.
-unsafe extern "C-unwind" fn handle_completion_editing_ended(this: id, _cmd: Sel, _notification: id) {
+unsafe extern "C-unwind" fn handle_completion_editing_ended(
+    this: id,
+    _cmd: Sel,
+    _notification: id,
+) {
     let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
     let outcome = COMPLETIONS.with(|map| {
         map.borrow_mut()
@@ -2118,7 +2133,8 @@ fn toolbar_delegate_class() -> &'static Class {
     unsafe {
         decl.add_method(
             sel!(toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:),
-            handle_toolbar_item_for_identifier as unsafe extern "C-unwind" fn(id, Sel, id, id, BOOL) -> id,
+            handle_toolbar_item_for_identifier
+                as unsafe extern "C-unwind" fn(id, Sel, id, id, BOOL) -> id,
         );
         decl.add_method(
             sel!(toolbarAllowedItemIdentifiers:),
@@ -2171,7 +2187,11 @@ unsafe extern "C-unwind" fn handle_toolbar_item_for_identifier(
 
 /// `toolbarAllowedItemIdentifiers:` (NPC-008c): exactly the identifiers the
 /// widget's current rows mint, so AppKit accepts them at insert time.
-unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(this: id, _cmd: Sel, _toolbar: id) -> id {
+unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(
+    this: id,
+    _cmd: Sel,
+    _toolbar: id,
+) -> id {
     unsafe {
         let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
         let identifiers: Vec<String> = TOOLBARS.with(|map| {
@@ -2384,7 +2404,11 @@ impl CollectionRows {
     /// Number of display rows (for a virtual grid, the model's row count).
     fn row_count(&self) -> usize {
         match self {
-            Self::List { items, columns, rows } => {
+            Self::List {
+                items,
+                columns,
+                rows,
+            } => {
                 if columns.is_empty() {
                     items.len()
                 } else {
@@ -2401,7 +2425,11 @@ impl CollectionRows {
     /// Cell text at `(row, col)`; missing cells read as empty strings.
     fn cell(&self, row: usize, col: usize) -> String {
         match self {
-            Self::List { items, columns, rows } => {
+            Self::List {
+                items,
+                columns,
+                rows,
+            } => {
                 if columns.is_empty() {
                     if col == 0 {
                         items.get(row).cloned().unwrap_or_default()
@@ -2908,9 +2936,8 @@ unsafe fn apply_flat_rows_update(table: id, update: FlatRowsUpdate) {
         }
         FlatRowsUpdate::Noop => return,
     };
-    let range = |count: usize| -> Vec<usize> {
-        (splice.location..splice.location + count).collect()
-    };
+    let range =
+        |count: usize| -> Vec<usize> { (splice.location..splice.location + count).collect() };
     let _: () = msg_send![table, beginUpdates];
     if splice.removed == splice.inserted {
         // In-place update: reload the changed rows across every column.
@@ -2950,7 +2977,13 @@ unsafe extern "C-unwind" fn table_number_of_rows(this: id, _cmd: Sel, _table: id
 }
 
 /// `NGRSTableBridge` data source: cell value for the flat collection tables.
-unsafe extern "C-unwind" fn table_object_value(this: id, _cmd: Sel, _table: id, column: id, row: i64) -> id {
+unsafe extern "C-unwind" fn table_object_value(
+    this: id,
+    _cmd: Sel,
+    _table: id,
+    column: id,
+    row: i64,
+) -> id {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let col = column_index(column);
@@ -3080,7 +3113,12 @@ unsafe fn row_pasteboard_writer(widget_id: u64, row: i64) -> id {
 }
 
 /// `NRGTableBridge` data source: drag payload for a table row.
-unsafe extern "C-unwind" fn table_pasteboard_writer(this: id, _cmd: Sel, _table: id, row: i64) -> id {
+unsafe extern "C-unwind" fn table_pasteboard_writer(
+    this: id,
+    _cmd: Sel,
+    _table: id,
+    row: i64,
+) -> id {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         row_pasteboard_writer(widget_id, row)
@@ -3089,7 +3127,12 @@ unsafe extern "C-unwind" fn table_pasteboard_writer(this: id, _cmd: Sel, _table:
 
 /// `NRGTableBridge` data source: drag payload for an outline node (the
 /// display row is what the shared event contract carries).
-unsafe extern "C-unwind" fn outline_pasteboard_writer(this: id, _cmd: Sel, outline: id, item: id) -> id {
+unsafe extern "C-unwind" fn outline_pasteboard_writer(
+    this: id,
+    _cmd: Sel,
+    outline: id,
+    item: id,
+) -> id {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let row: i64 = msg_send![outline, rowForItem: item];
@@ -3254,7 +3297,12 @@ unsafe extern "C-unwind" fn outline_accept_drop(
 
 /// `NRGTableBridge` data source: children of an outline node (the root is
 /// the `nil` item).
-unsafe extern "C-unwind" fn outline_number_of_children(this: id, _cmd: Sel, _outline: id, item: id) -> i64 {
+unsafe extern "C-unwind" fn outline_number_of_children(
+    this: id,
+    _cmd: Sel,
+    _outline: id,
+    item: id,
+) -> i64 {
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     COLLECTIONS
         .with(|collections| {
@@ -3276,7 +3324,12 @@ unsafe extern "C-unwind" fn outline_number_of_children(this: id, _cmd: Sel, _out
 }
 
 /// `NRGTableBridge` data source: whether an outline node can be expanded.
-unsafe extern "C-unwind" fn outline_is_expandable(this: id, _cmd: Sel, _outline: id, item: id) -> BOOL {
+unsafe extern "C-unwind" fn outline_is_expandable(
+    this: id,
+    _cmd: Sel,
+    _outline: id,
+    item: id,
+) -> BOOL {
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     let expandable = COLLECTIONS.with(|collections| {
         let collections = collections.borrow();
@@ -3300,7 +3353,13 @@ unsafe extern "C-unwind" fn outline_is_expandable(this: id, _cmd: Sel, _outline:
 }
 
 /// `NRGTableBridge` data source: child node identity of an outline node.
-unsafe extern "C-unwind" fn outline_child(this: id, _cmd: Sel, _outline: id, index: i64, item: id) -> id {
+unsafe extern "C-unwind" fn outline_child(
+    this: id,
+    _cmd: Sel,
+    _outline: id,
+    index: i64,
+    item: id,
+) -> id {
     if index < 0 {
         return nil;
     }
@@ -3786,7 +3845,8 @@ impl MacosBackend {
                     "macOS backend: NSApplication could not be created".to_owned(),
                 ));
             }
-            let _: bool = msg_send![app, setActivationPolicy: NSApplicationActivationPolicy::Regular];
+            let _: bool =
+                msg_send![app, setActivationPolicy: NSApplicationActivationPolicy::Regular];
             let _: () = msg_send![app, finishLaunching];
             let run_loop_mode = make_nsstring("kCFRunLoopDefaultMode");
             // Observe the system appearance so `UiEvent::ThemeChanged` fires
@@ -3980,7 +4040,8 @@ impl MacosBackend {
         unsafe {
             if kind == WidgetKind::Window {
                 let _: () = msg_send![view, setContentSize: size];
-                let _: () = msg_send![view, setFrameOrigin: NSPoint::new(frame.x as f64, frame.y as f64)];
+                let _: () =
+                    msg_send![view, setFrameOrigin: NSPoint::new(frame.x as f64, frame.y as f64)];
             } else {
                 let is_tab_page = parent
                     .and_then(|p| self.widgets.get(&p))
@@ -4800,9 +4861,9 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             // `MacosBackend::toolbars` and attaches through the window
             // (NPC-008c).
             {
-            let uninit: id = msg_send![class!(NSView), alloc];
-            msg_send![uninit, initWithFrame: rect]
-        }
+                let uninit: id = msg_send![class!(NSView), alloc];
+                msg_send![uninit, initWithFrame: rect]
+            }
         }
         WidgetKind::ListView
         | WidgetKind::TreeView
@@ -5563,11 +5624,7 @@ impl Backend for MacosBackend {
         ensure_property(kind, WidgetProperty::DataGridRows)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         let update = with_collection(widget_id, |entry| {
-            if let CollectionRows::Grid {
-                rows: slot,
-                model,
-            } = &mut entry.rows
-            {
+            if let CollectionRows::Grid { rows: slot, model } = &mut entry.rows {
                 // A virtual model's current cells cannot be diffed here:
                 // replacing it with literal rows reloads.
                 let update = if model.is_some() {
@@ -6805,18 +6862,18 @@ mod tests {
         list.set_list_rows(vec![
             vec!["a.txt".to_owned(), "12 KB".to_owned()],
             vec!["b.txt".to_owned()],
-            vec![
-                "c.txt".to_owned(),
-                "3 KB".to_owned(),
-                "ignored".to_owned(),
-            ],
+            vec!["c.txt".to_owned(), "3 KB".to_owned(), "ignored".to_owned()],
         ]);
         assert_eq!(list.row_count(), 3);
         assert_eq!(list.column_count(), 2);
         assert_eq!(list.cell(0, 1), "12 KB");
         assert_eq!(list.cell(1, 1), "", "ragged row renders an empty cell");
         assert_eq!(list.cell(2, 1), "3 KB");
-        assert_eq!(list.cell(2, 2), "", "cells beyond the columns are not served");
+        assert_eq!(
+            list.cell(2, 2),
+            "",
+            "cells beyond the columns are not served"
+        );
         assert_eq!(list.cell(0, 0), "a.txt", "columned rows replace the items");
         assert_eq!(list.list_columns().len(), 2);
 
@@ -6870,7 +6927,8 @@ mod tests {
             }
         );
 
-        let replace = row_splice(&rows(&["a", "b", "c"]), &rows(&["a", "x", "c"])).expect("replace");
+        let replace =
+            row_splice(&rows(&["a", "b", "c"]), &rows(&["a", "x", "c"])).expect("replace");
         assert_eq!(
             replace,
             RowSplice {

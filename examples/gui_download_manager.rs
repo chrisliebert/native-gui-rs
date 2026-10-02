@@ -204,10 +204,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
             UiEvent::Clicked { widget_id } if widget_id == ids.cancel => {
                 if let Some(run) = &self.running {
                     run.cancel();
-                    ui.set_text(
-                        ids.status,
-                        "Cancelling — the partial file will be removed…",
-                    )?;
+                    ui.set_text(ids.status, "Cancelling — the partial file will be removed…")?;
                     ui.set_enabled(ids.cancel, false)?;
                 }
             }

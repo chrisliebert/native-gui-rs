@@ -62,8 +62,7 @@ fn main() {
     ui.set_selected_index(list_view, 1).unwrap();
     let spec = ui.widget(list_view).expect("list view spec");
     harness.check(
-        spec.data_list_items
-            == vec!["One".to_owned(), "Two".to_owned(), "Three".to_owned()],
+        spec.data_list_items == vec!["One".to_owned(), "Two".to_owned(), "Three".to_owned()],
         "single-column items are recorded in order",
     );
     harness.check(
@@ -187,8 +186,7 @@ fn main() {
         "an empty column list clears the columned model",
     );
     harness.check(
-        spec.data_list_items
-            == vec!["One".to_owned(), "Two".to_owned(), "Three".to_owned()],
+        spec.data_list_items == vec!["One".to_owned(), "Two".to_owned(), "Three".to_owned()],
         "the single-column items survive the columned round-trip",
     );
 
