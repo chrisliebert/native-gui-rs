@@ -115,7 +115,10 @@ python scripts/update_screenshot_gallery.py
 
 - [Project Timeline](roadmaps/project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
 - The defense and review archive lives in `defense/`:
+  - [Doctoral Dissertation Defense (2026-10-02)](defense/phd-defense-examination-2026-10-02.md) — Comprehensive dissertation defense on heterogeneous native toolkit convergence, retained-declarative layout calculus, multi-root propagation, and Wave 5 visual audit remediation.
+  - [Doctoral Dissertation Critical Review: The Native Contract (2026-09-24)](defense/phd-defense-book-critical-review-2026-09-24.md) — Monograph review board critique evaluating book architecture, epistemological claims, and technical pedagogy.
   - [Doctoral Confirmation Defense (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) — Confirmation defense after the 2026-09-16 re-examination, assessing outstanding remediation items.
+  - [PhD Defense Review Board Examination (2026-09-18)](defense/phd-defense-review-board-examination-2026-09-18.md) — Formal review-board critical remediation pass mapping residual gaps to concrete backlog items.
   - [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) — Complete transcript and academic examination of the nrg architecture.
   - [PhD Defense Re-examination (2026-09-16)](defense/phd-defense-reexamination-2026-09-16.md) — Re-examination defense proceeding reviewing applied architectural remediations.
   - [PhD Defense Review Board Remediation](defense/phd-defense-review-board-remediation.md) — Review board findings, action items, and structural remediations across the codebase.
@@ -204,9 +207,12 @@ python scripts/update_screenshot_gallery.py
 | [Monetization Market Research](business/monetization-market-research.md) | Business | GUI ecosystem market research and commercial models |
 | [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) | Reviews | Example application defense review and remediation history |
 | [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
+| [PhD Defense Book Review (2026-09-24)](defense/phd-defense-book-critical-review-2026-09-24.md) | Reviews | Monograph critical review and epistemological audit of The Native Contract |
 | [PhD Defense Confirmation (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) | Reviews | Confirmation defense record and outstanding-remediation status |
 | [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) | Reviews | Academic defense transcript and examination record |
+| [PhD Defense Examination (2026-10-02)](defense/phd-defense-examination-2026-10-02.md) | Reviews | Dissertation defense on heterogeneous toolkit convergence and Wave 5 remediation |
 | [PhD Defense Re-examination (2026-09-16)](defense/phd-defense-reexamination-2026-09-16.md) | Reviews | Follow-up doctoral re-examination record |
+| [PhD Defense Review Board Examination (2026-09-18)](defense/phd-defense-review-board-examination-2026-09-18.md) | Reviews | Critical remediation pass mapping residual gaps to concrete backlog items |
 | [PhD Defense Review Board Remediation](defense/phd-defense-review-board-remediation.md) | Reviews | Dissertation review board findings and remediation plan |
 | [Photo Gallery PRD](prds/prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
 | [PRD Critical Analysis](defense/prd-critical-analysis.md) | Reviews | Critical analysis of the v1.0 PRD |
