@@ -3780,7 +3780,6 @@ impl MacosBackend {
                     None => NSPoint::new(frame.x as f64, frame.y as f64),
                 };
                 let _: () = msg_send![view, setFrameOrigin: origin];
-                eprintln!("apply_frame: id={} kind={:?} parent={:?} parent_h={:?} frame={:?} -> origin={:?}", widget_id.0, kind, parent.map(|p| p.0), parent.and_then(|p| self.parent_height(p)), frame, origin);
             }
         }
 
