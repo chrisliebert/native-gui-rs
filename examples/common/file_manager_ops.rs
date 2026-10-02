@@ -7,7 +7,7 @@
 
 #![allow(dead_code)]
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
 use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
@@ -195,10 +195,23 @@ pub struct DialogWidgets {
     pub input: WidgetId,
     pub ok: WidgetId,
     pub cancel: WidgetId,
+    content: WidgetId,
+    button_bar: WidgetId,
+    message_lines: RefCell<Vec<WidgetId>>,
+    message_text: RefCell<String>,
+    mode: Cell<DialogMode>,
+    size: Cell<(i32, i32)>,
     /// Whether the dialog is currently shown (FS-312). Interior mutability
     /// keeps the shared helpers' `&DialogWidgets` signatures, so the shell
     /// can ask the dialog whether Escape and Enter belong to it.
     visible: Cell<bool>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DialogMode {
+    Prompt,
+    Confirm,
+    Message,
 }
 
 impl DialogWidgets {
@@ -217,11 +230,13 @@ impl DialogWidgets {
 pub fn build_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<DialogWidgets> {
     let window = ui.create(WidgetKind::Window, Some("File Manager dialog"))?;
     let container = ui.create(WidgetKind::Container, None)?;
-    let message = ui.create(WidgetKind::Label, Some(""))?;
+    let message = ui.create(WidgetKind::Container, None)?;
     let input = ui.create(WidgetKind::TextInput, None)?;
     let buttons = ui.create(WidgetKind::Container, None)?;
     let ok = ui.create(WidgetKind::Button, Some("OK"))?;
     let cancel = ui.create(WidgetKind::Button, Some("Cancel"))?;
+    ui.set_container_direction(container, ContainerDirection::Vertical)?;
+    ui.set_container_direction(message, ContainerDirection::Vertical)?;
     ui.set_container_direction(buttons, ContainerDirection::Horizontal)?;
     ui.attach(window, container)?;
     ui.attach(container, message)?;
@@ -230,6 +245,7 @@ pub fn build_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<DialogWidgets> {
     ui.attach(buttons, ok)?;
     ui.attach(buttons, cancel)?;
     ui.set_size(window, 460, 240)?;
+    ui.set_layout_root(window)?;
     ui.hide(window)?;
     Ok(DialogWidgets {
         window,
@@ -237,6 +253,12 @@ pub fn build_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<DialogWidgets> {
         input,
         ok,
         cancel,
+        content: container,
+        button_bar: buttons,
+        message_lines: RefCell::new(Vec::new()),
+        message_text: RefCell::new(String::new()),
+        mode: Cell::new(DialogMode::Prompt),
+        size: Cell::new((460, 240)),
         visible: Cell::new(false),
     })
 }
@@ -257,10 +279,12 @@ pub fn show_dialog<B: Backend>(
     prefill: &str,
 ) -> GuiResult<()> {
     ui.set_text(dialog.window, title)?;
-    ui.set_text(dialog.message, message)?;
     ui.set_text(dialog.input, prefill)?;
+    *dialog.message_text.borrow_mut() = message.to_owned();
+    dialog.mode.set(DialogMode::Prompt);
     ui.show(dialog.input)?;
     ui.show(dialog.cancel)?;
+    layout_dialog(ui, dialog)?;
     ui.show(dialog.window)?;
     ui.focus(dialog.input)?;
     dialog.visible.set(true);
@@ -277,10 +301,12 @@ pub fn show_confirm<B: Backend>(
     message: &str,
 ) -> GuiResult<()> {
     ui.set_text(dialog.window, title)?;
-    ui.set_text(dialog.message, message)?;
     ui.set_text(dialog.input, "")?;
+    *dialog.message_text.borrow_mut() = message.to_owned();
+    dialog.mode.set(DialogMode::Confirm);
     ui.hide(dialog.input)?;
     ui.show(dialog.cancel)?;
+    layout_dialog(ui, dialog)?;
     ui.show(dialog.window)?;
     ui.focus(dialog.ok)?;
     dialog.visible.set(true);
@@ -296,14 +322,125 @@ pub fn show_message<B: Backend>(
     message: &str,
 ) -> GuiResult<()> {
     ui.set_text(dialog.window, title)?;
-    ui.set_text(dialog.message, message)?;
     ui.set_text(dialog.input, "")?;
+    *dialog.message_text.borrow_mut() = message.to_owned();
+    dialog.mode.set(DialogMode::Message);
     ui.hide(dialog.input)?;
     ui.hide(dialog.cancel)?;
+    layout_dialog(ui, dialog)?;
     ui.show(dialog.window)?;
     ui.focus(dialog.ok)?;
     dialog.visible.set(true);
     Ok(())
+}
+
+/// Reflows the currently shown dialog after its native window is resized.
+pub fn resize_dialog<B: Backend>(
+    ui: &mut Ui<B>,
+    dialog: &DialogWidgets,
+    width: i32,
+    height: i32,
+) -> GuiResult<()> {
+    if dialog.is_visible() && width > 0 && height > 0 {
+        dialog.size.set((width, height));
+        layout_dialog(ui, dialog)?;
+    }
+    Ok(())
+}
+
+fn layout_dialog<B: Backend>(ui: &mut Ui<B>, dialog: &DialogWidgets) -> GuiResult<()> {
+    let (requested_width, requested_height) = dialog.size.get();
+    let width = requested_width.max(220);
+    let content_width = width - 32;
+    let lines = wrap_dialog_message(&dialog.message_text.borrow(), content_width);
+    for line_id in dialog.message_lines.borrow_mut().drain(..) {
+        ui.remove(line_id)?;
+    }
+
+    for (index, line) in lines.iter().enumerate() {
+        let line_id = ui.create(WidgetKind::Label, Some(line))?;
+        ui.attach(dialog.message, line_id)?;
+        dialog.message_lines.borrow_mut().push(line_id);
+        ui.set_size(line_id, content_width, 20)?;
+        ui.set_position(line_id, 0, index as i32 * 20)?;
+    }
+
+    let message_height = lines.len() as i32 * 20;
+    let mode = dialog.mode.get();
+    let minimum_height = match mode {
+        DialogMode::Prompt => 120 + message_height,
+        DialogMode::Confirm | DialogMode::Message => 76 + message_height,
+    };
+    let height = requested_height.max(minimum_height);
+    ui.set_size(dialog.window, width, height)?;
+    ui.compute_layout(dialog.window, width as f32, height as f32)?;
+
+    ui.set_size(dialog.content, width, height)?;
+    ui.set_position(dialog.content, 0, 0)?;
+    ui.set_size(dialog.message, content_width, message_height.max(20))?;
+    ui.set_position(dialog.message, 16, 16)?;
+
+    let input_y = 16 + message_height + 12;
+    ui.set_size(dialog.input, content_width, 32)?;
+    ui.set_position(dialog.input, 16, input_y)?;
+
+    ui.set_size(dialog.button_bar, content_width, 32)?;
+    ui.set_position(dialog.button_bar, 16, height - 48)?;
+    ui.set_size(dialog.ok, 84, 32)?;
+    ui.set_position(dialog.ok, content_width - 84, 0)?;
+    if mode != DialogMode::Message {
+        ui.set_size(dialog.cancel, 84, 32)?;
+        ui.set_position(dialog.cancel, content_width - 84, 0)?;
+        ui.set_position(dialog.ok, content_width - 178, 0)?;
+    }
+    dialog.size.set((width, height));
+    Ok(())
+}
+
+fn wrap_dialog_message(message: &str, content_width: i32) -> Vec<String> {
+    let max_width = content_width.saturating_sub(16).max(1) as usize;
+    let mut lines = Vec::new();
+
+    for paragraph in message.split('\n') {
+        let mut line = String::new();
+        let mut line_width = 0;
+        for word in paragraph.split_whitespace() {
+            let word_width: usize = word.chars().map(dialog_char_width).sum();
+            if !line.is_empty() && line_width + 4 + word_width > max_width {
+                lines.push(std::mem::take(&mut line));
+                line_width = 0;
+            }
+            if !line.is_empty() {
+                line.push(' ');
+                line_width += 4;
+            }
+            for character in word.chars() {
+                let character_width = dialog_char_width(character);
+                if !line.is_empty() && line_width + character_width > max_width {
+                    lines.push(std::mem::take(&mut line));
+                    line_width = 0;
+                }
+                line.push(character);
+                line_width += character_width;
+            }
+        }
+        lines.push(line);
+    }
+    if lines.is_empty() {
+        lines.push(String::new());
+    }
+    lines
+}
+
+fn dialog_char_width(character: char) -> usize {
+    match character {
+        ' ' => 4,
+        '\t' => 16,
+        character if character.is_ascii_uppercase() => 12,
+        character if character.is_ascii_punctuation() => 7,
+        character if character.is_ascii() => 8,
+        _ => 18,
+    }
 }
 
 /// Like [`show_dialog`], but selects the `(start, end)` character range in
@@ -378,7 +515,7 @@ pub fn is_escape_key(key: &str) -> bool {
 mod tests {
     use super::{
         basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key,
-        place_drop_target, show_confirm, show_dialog, show_message,
+        place_drop_target, resize_dialog, show_confirm, show_dialog, show_message,
     };
 
     /// FS-319: one shared dialog serves three presentations - prompt (input
@@ -391,6 +528,7 @@ mod tests {
 
         let mut ui = Ui::new(MockBackend::default());
         let dialog = build_dialog(&mut ui).expect("build dialog");
+        assert!(ui.is_layout_root(dialog.window));
         assert_eq!(
             ui.widget(dialog.window).and_then(|spec| spec.text.clone()),
             Some("File Manager dialog".to_owned()),
@@ -399,6 +537,7 @@ mod tests {
 
         show_dialog(&mut ui, &dialog, "Rename", "New name:", "report.txt").expect("prompt");
         assert_eq!(ui.focused(), Some(dialog.input), "prompts focus the input");
+        assert_dialog_geometry(&ui, &dialog);
 
         show_confirm(&mut ui, &dialog, "Delete", "Move 2 item(s) to the trash?").expect("confirm");
         assert_eq!(
@@ -410,11 +549,141 @@ mod tests {
             ui.widget(dialog.window).and_then(|spec| spec.text.clone()),
             Some("Delete".to_owned())
         );
+        assert_dialog_geometry(&ui, &dialog);
 
         show_message(&mut ui, &dialog, "About", "native-gui-rs 0.1.1 · MIT").expect("message");
         assert_eq!(ui.focused(), Some(dialog.ok));
+        assert_dialog_geometry(&ui, &dialog);
         hide_dialog(&mut ui, &dialog).expect("hide");
         assert!(!dialog.is_visible());
+    }
+
+    #[test]
+    fn dialog_layout_reflows_long_multiline_messages_on_resize() {
+        use native_gui_rs::backend::mock::MockBackend;
+        use native_gui_rs::Ui;
+
+        let mut ui = Ui::new(MockBackend::default());
+        let dialog = build_dialog(&mut ui).expect("build dialog");
+        let message = "Move this exceptionally-long-file-name-that-needs-wrapping.txt and several other selected items to the trash?\nThis action can be canceled.";
+        show_confirm(&mut ui, &dialog, "Delete", message).expect("confirm");
+        resize_dialog(&mut ui, &dialog, 320, 180).expect("resize");
+
+        let (width, height) = ui.widget(dialog.window).unwrap().size.unwrap();
+        assert_eq!(width, 320);
+        assert!(height >= 180, "wrapped message must fit vertically");
+        assert!(dialog.message_lines.borrow().len() >= 4);
+        let rendered_message = dialog
+            .message_lines
+            .borrow()
+            .iter()
+            .map(|id| ui.widget(*id).unwrap().text.as_deref().unwrap())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let rendered_chars: String = rendered_message
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect();
+        let source_chars: String = message
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect();
+        assert_eq!(rendered_chars, source_chars);
+        for line_id in dialog.message_lines.borrow().iter() {
+            let line = ui.widget(*line_id).unwrap().text.as_deref().unwrap();
+            let estimated_width: usize = line.chars().map(super::dialog_char_width).sum();
+            assert!(estimated_width <= 320 - 32 - 16);
+        }
+        assert_dialog_geometry(&ui, &dialog);
+        assert_eq!(
+            ui.focused(),
+            Some(dialog.ok),
+            "resizing must preserve focus"
+        );
+
+        show_message(
+            &mut ui,
+            &dialog,
+            "About",
+            "Native file manager example\nnative-gui-rs",
+        )
+        .expect("message");
+        resize_dialog(&mut ui, &dialog, 460, 240).expect("widen message");
+        assert_eq!(dialog.message_lines.borrow().len(), 2);
+        assert_eq!(ui.focused(), Some(dialog.ok));
+        assert_dialog_geometry(&ui, &dialog);
+
+        show_dialog(
+            &mut ui,
+            &dialog,
+            "Rename",
+            "Enter a new name for the selected file:",
+            "a-very-long-filename.txt",
+        )
+        .expect("prompt");
+        resize_dialog(&mut ui, &dialog, 320, 180).expect("narrow prompt");
+        assert_eq!(ui.focused(), Some(dialog.input));
+        assert_dialog_geometry(&ui, &dialog);
+    }
+
+    fn assert_dialog_geometry(
+        ui: &native_gui_rs::Ui<native_gui_rs::backend::mock::MockBackend>,
+        dialog: &super::DialogWidgets,
+    ) {
+        let rect = |id| {
+            let spec = ui.widget(id).expect("widget exists");
+            let (mut x, mut y) = spec.position.unwrap_or((0, 0));
+            let (width, height) = spec.size.expect("widget has laid out size");
+            let mut parent = spec.parent;
+            while let Some(parent_id) = parent {
+                let parent_spec = ui.widget(parent_id).expect("parent exists");
+                let (parent_x, parent_y) = parent_spec.position.unwrap_or((0, 0));
+                x += parent_x;
+                y += parent_y;
+                parent = parent_spec.parent;
+            }
+            (x, y, width, height)
+        };
+        let (window_width, window_height) = ui.widget(dialog.window).unwrap().size.unwrap();
+        let message_rects: Vec<_> = dialog
+            .message_lines
+            .borrow()
+            .iter()
+            .map(|id| rect(*id))
+            .collect();
+        let input_rect = rect(dialog.input);
+        let ok_rect = rect(dialog.ok);
+        let cancel_rect = rect(dialog.cancel);
+
+        assert!(!message_rects.is_empty());
+        for (index, (x, y, width, height)) in message_rects.iter().copied().enumerate() {
+            assert!(width > 0 && height > 0);
+            assert!(x >= 0 && y >= 0 && x + width <= window_width && y + height <= window_height);
+            if index > 0 {
+                assert!(message_rects[index - 1].1 + message_rects[index - 1].3 <= y);
+            }
+            assert!(y + height <= ok_rect.1, "message must not overlap actions");
+            assert!(
+                y + height <= cancel_rect.1,
+                "message must not overlap Cancel"
+            );
+        }
+        assert!(ok_rect.2 > 0 && ok_rect.3 > 0);
+        if dialog.mode.get() != super::DialogMode::Message {
+            assert!(cancel_rect.2 > 0 && cancel_rect.3 > 0);
+            assert!(
+                ok_rect.0 + ok_rect.2 <= cancel_rect.0
+                    || cancel_rect.0 + cancel_rect.2 <= ok_rect.0,
+                "OK and Cancel must remain separate"
+            );
+        }
+        if dialog.mode.get() == super::DialogMode::Prompt {
+            assert!(input_rect.2 > 0 && input_rect.3 > 0);
+            assert!(
+                input_rect.1 >= message_rects.last().unwrap().1 + message_rects.last().unwrap().3
+            );
+            assert!(input_rect.1 + input_rect.3 <= ok_rect.1);
+        }
     }
 
     #[test]

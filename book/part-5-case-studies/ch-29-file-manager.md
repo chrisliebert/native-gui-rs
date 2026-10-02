@@ -139,6 +139,15 @@ manipulation:
   must not steal a focused text control's editing keys (`Ctrl+C/X/V`, `Delete`, ...),
   or pasting into the rename field would also run the app's file Paste — the Win32
   pump now exempts exactly that class (FS-312, Chapter 9).
+- **Dialog layout** (`B-646`): the shared helper handles prompt, confirm, and message
+  modes in one secondary window. It wraps long and multiline messages, lays out OK
+  and Cancel in separate positions, computes geometry before showing, and registers
+  the dialog as another layout root. A dialog-specific resize handler reflows the
+  current message and actions while preserving the prompt's input focus and the
+  confirm/message OK focus. The focused helper tests assert message preservation,
+  positive geometry, button separation, and non-overlap across modes and sizes.
+  These are Mock geometry checks; the Cocoa-feature test/build lane does not by
+  itself prove live AppKit text bounds or a state-specific screenshot.
 - **Background transfers** (`B-487`): paste, move, and search ran synchronously in
   the event loop, so a large copy froze the window — the clearest argument this app
   makes for the task pipeline. The core grew caller-owned seams —
@@ -261,6 +270,6 @@ is flaky or must be deferred, the row names the user-visible promise at stake.
 *Sources:* `docs/prds/prd-file-manager.md`, `examples/common/file_manager_core.rs`,
 `examples/common/file_manager_ops.rs`, `examples/common/file_manager_bookmarks.rs`,
 `examples/gui_file_manager.rs`, `examples/mock_file_manager.rs`,
-`docs/backlog.md` (`B-022`, `B-039`…`B-050`).
+`docs/backlog.md` (`B-022`, `B-039`…`B-050`, `B-646`).
 
 **Next:** [Chapter 30 — Case Study: A Paint App](ch-30-paint-app.md) →

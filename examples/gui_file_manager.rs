@@ -1153,8 +1153,8 @@ fn main() {
 
     // Shared prompt/confirm dialog (created once; shown on demand).
     use file_manager_ops::{
-        basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key, show_confirm,
-        show_dialog, show_dialog_with_selection, show_message, DialogWidgets,
+        basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key, resize_dialog,
+        show_confirm, show_dialog, show_dialog_with_selection, show_message, DialogWidgets,
     };
     let dialog: DialogWidgets = build_dialog(&mut ui).expect("build dialog");
 
@@ -1259,6 +1259,7 @@ fn main() {
         Paste,
         DialogOk,
         DialogCancel,
+        DialogResized(i32, i32),
         SetDialogInput(String),
         FindRequest,
         ExitSearch,
@@ -1568,6 +1569,13 @@ fn main() {
                         window_height = height as f32;
                     }
                 }
+                UiEvent::WindowResized {
+                    widget_id,
+                    width,
+                    height,
+                } if widget_id == dialog.window && width > 0 && height > 0 => {
+                    actions.push(Action::DialogResized(width, height));
+                }
                 UiEvent::WindowClosed { widget_id } if widget_id == window => {
                     should_exit.set(true);
                 }
@@ -1657,6 +1665,10 @@ fn main() {
                 | Action::DuplicateTab
                 | Action::CloseTab
                 | Action::CloseTabAt(_) => {}
+                Action::DialogResized(width, height) => {
+                    resize_dialog(&mut ui, &dialog, width, height)
+                        .expect("dialog layout should recompute after resize");
+                }
                 Action::Navigate(path) => {
                     dir_dirty |= tab.navigate_to(path).is_ok();
                 }

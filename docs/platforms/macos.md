@@ -14,11 +14,11 @@ sponsorship bounty.
 Canonical v1.0 requirements and user stories live in `prd.md` (`GH-005`); this document details the Cocoa backend specifically.
 
 ### Overview
-The macOS backend provides native desktop GUI rendering for `native-gui-rs` applications running on macOS. It uses the `cocoa` and `objc` crates to interface with AppKit controls directly.
+The macOS backend provides native desktop GUI rendering for `native-gui-rs` applications running on macOS. It uses `objc2`, `objc2-foundation`, and `objc2-app-kit` to interface with AppKit controls.
 
 ### Functional Requirements
 1. **Window Management:** Create, show, and handle events for native macOS windows (`NSWindow`).
-2. **Widget Parity:** Support all `WidgetKind` variants defined in the shared API (Labels, Buttons, TextInputs, etc.) using AppKit equivalents (`NSTextField`, `NSButton`, etc.).
+2. **Widget Parity:** Map supported `WidgetKind` variants to AppKit controls (`NSTextField`, `NSButton`, and others); report unsupported capabilities explicitly rather than implying every shared kind has a Cocoa equivalent.
 3. **Event Loop:** Implement `UiEvent` polling and dispatching via the `NSApplication` run loop.
 4. **Layout:** Translate shared container layouts (vertical/horizontal) into macOS coordinate layouts.
 5. **Dialogs:** Implement `FileChooserDialog` using `NSOpenPanel` and `AlertDialog` using `NSAlert`.
@@ -36,7 +36,7 @@ The macOS backend will implement the `Backend` trait defined in `crate::ui::Back
 
 #### Core Structures
 - `MacosBackend`: The main state struct holding the `NSApplication` reference, active widgets, and event queues.
-- `NativeWidget`: An enum mapping `WidgetKind` to the underlying Objective-C `id` (e.g., `NSWindow`, `NSButton`, `NSTextField`).
+- `NativeWidget`: An enum mapping `WidgetKind` to AppKit objects such as `NSWindow`, `NSButton`, and `NSTextField`.
 
 #### Initialization
 ```rust
@@ -67,7 +67,7 @@ The backend will use `nextEventMatchingMask` on `NSApplication` to poll events n
 #### Layout System
 macOS uses a bottom-left coordinate system natively. The backend will need to flip Y-coordinates when translating from the library's top-left coordinate system, or use `isFlipped` in custom `NSView` subclasses.
 
-### Implementation status (2026-09-12)
+### Implementation history (2026-09-12)
 
 The core milestone (backlog B-178) replaced the earlier free-function stub with
 `MacosBackend`, a real `Backend` implementation in `src/backend/macos_cocoa.rs`:
@@ -114,17 +114,22 @@ scene and requests a redraw). `set_background_color` paints through a
 layer-backed view, and `VulkanCanvas` returns a structured `UnsupportedWidget`
 because macOS has no portable Vulkan equivalent.
 
-The selector-sensitive `NSTableView`/`NSOutlineView` collection bridge
-(ListView, TreeView, DataList, DataGrid and their setters; B-200),
-`platform_backend.rs` macOS arm and parity support matrix (B-181), and
-native context menus (B-189) are fully implemented and verified on macOS
-with the modern `objc2` stack. Modernization to `objc2` 0.6+ (B-632) resolved
-the clippy and deprecation lanes, completely removing legacy `cocoa`/`objc`
-dependencies.
+The `NSTableView`/`NSOutlineView` collection bridge (ListView, TreeView,
+DataList, and DataGrid) and the macOS arm of `platform_backend.rs` are
+implemented. B-645 records live macOS execution and interaction checks for
+core and collection widgets. Native context menus are implemented; the B-645
+result does not separately record a live context-menu interaction, so retain
+that scenario in the smoke checklist rather than treating compilation or
+screenshots as interaction evidence. The earlier B-181, B-189, and B-200
+implementation rows are completed history, not remaining open work.
+Modernization to `objc2` 0.6+ (B-632) resolved the clippy and deprecation
+lanes, completely removing legacy `cocoa`/`objc` dependencies.
 
-### Session status (2026-10-02)
+### Session status (2026-10-02; M1 shipped / verified)
 
-The Cocoa backend modernization, live runtime verification, and full screenshot suite are complete:
+The M1 backend-parity milestone is shipped / verified. This milestone status
+does not claim that every shared capability maps to Cocoa or that Cocoa is
+generally feature-complete; unsupported capabilities remain explicit.
 
 - **B-632 (DONE)**: Modernized `src/backend/macos_cocoa.rs` to modern `objc2` (0.6.4),
   `objc2-foundation` (0.3.2), and `objc2-app-kit` (0.3.2), completely removing the
@@ -165,8 +170,8 @@ step (doctests included, B-463). It covers:
   (with the nil-notification resize guard) into the bridge queue.
 - **Accessibility mapping:** every portable role resolves to an AppKit role string.
 - **Coordinate Conversion (hardware lane):** the top-left to bottom-left flip math
-  runs inside `apply_frame`, which needs a live window; the macOS session checklist
-  exercises it (B-443).
+  runs inside `apply_frame`, which needs a live window; include it in native
+  smoke evidence rather than treating the headless suite as runtime coverage.
 
 ### 2. Functional Testing (Manual / Semi-Automated)
 - **App Launch:** Run `cargo run --example gui_multi_widget --features cocoa-backend` on a macOS machine and verify that all widgets render correctly.
@@ -183,13 +188,11 @@ Two `macos-latest` cells cover the lane today (`.github/workflows/ci.yml`):
   pass (doctests included; B-463), `cargo check --examples --features
   cocoa-backend`, and clippy (MATRIX-007, recorded L0-L2 headless).
 
-The **capture smoke** (launch the examples, grab window-scoped PNGs, upload the
-artifacts) is deliberately not wired yet: it needs B-442's per-example
-autoclose/raise hooks so headful runs are deterministic on a runner, plus the
-B-441/B-448 capture-lane fixes. Add it to the `cocoa-macos` cell (or a dedicated
-`macos-capture` job) when those land, gated behind the autoclose environment
-variables, and upload `docs/screenshots/macos/**` as the workflow artifact
-(B-531, follow-up of B-444).
+The `cocoa-macos` CI cell remains a compile/test/clippy lane and does not run
+headful screenshot capture. The manual capture lane has since completed: the
+current supported-example PNGs are window-scoped and gallery-verified as
+recorded in Session status. Keep runtime and screenshot evidence distinct from
+the headless CI result.
 
 ## Contributor Runbook
 
@@ -298,9 +301,9 @@ Run the smallest smoke first, then widen the surface. Keep one process per smoke
 
 The current high-risk smoke is the table bridge. AppKit selectors for `NSTableView`/`NSOutlineView` are compile-valid but can still be wired incorrectly at runtime.
 
-`gui_widget_toolbar` reports a structured `UnsupportedWidget("toolbar")` on
-Cocoa until B-392 lands - that refusal is the expected current behavior, not a
-smoke failure.
+The Cocoa toolbar is implemented. Its unsupported vertical orientation is an
+explicit capability refusal; exercise the supported toolbar behavior separately
+from the vertical-orientation refusal.
 
 ### 5. Table-Bridge Smoke Checklist
 
@@ -335,25 +338,16 @@ bash scripts/capture_macos_screenshots.sh
 python scripts/update_screenshot_gallery.py --verify
 ```
 
-Re-capture the 18 known-defective assets from the 2026-09-17 run (B-447: 6
-window-missing files; B-448: 12 wrong or leftover windows):
+For a future single-example refresh, capture only the named example and then
+verify the manifest and gallery:
 
 ```bash
-for ex in \
-  gui_file_manager gui_todo_board gui_background_tasks gui_declarative_demo \
-  gui_event_dispatch gui_menu_example \
-  gui_calculator gui_wizard gui_access gui_taborder gui_keyboard \
-  gui_widget_container_scroll gui_widget_data_grid gui_vulkan_paint \
-  gui_photo_gallery gui_preferences gui_spin_control gui_widget_theme; do
-  bash scripts/capture_macos_screenshots.sh --example "$ex" || echo "FAILED: $ex"
-done
+bash scripts/capture_macos_screenshots.sh --example gui_widget_button
 python scripts/update_screenshot_gallery.py --verify
 ```
 
-If an example never raises its window, let the capture script's 20-second
-window discovery fail loudly instead of retrying blindly; the
-`NGRS_*_AUTOCLOSE_MS`-style hooks that would make this deterministic are B-442.
-`gui_menu_example` may need the menu closed before capture.
+If window discovery fails, let the capture script report the failure instead of
+retrying blindly.
 
 For the legacy full-desktop assets (pre-hardening),
 `scripts/crop_macos_screenshots.py` detects the window rectangle and re-crops
@@ -416,22 +410,14 @@ At the end of a macOS session, leave:
 
 ## Backend Bounty
 
-`native-gui-rs` currently provides rock-solid native implementations for **Windows (Win32)**, **Linux (GTK4)**, and headless **CI (Mock)**.
+The original sponsorship proposal below is historical and no longer describes
+the implementation status. M1 is shipped / verified as recorded above, using
+the modern `objc2` stack. Cocoa remains an in-development backend overall;
+consult the current platform matrix and roadmap for remaining capability gaps.
 
-The final piece of the cross-platform puzzle is **macOS (Cocoa)**.
+### Original sponsorship proposal
 
-Rather than building a subpar, rushed macOS backend, we are launching a community bounty to fund the proper implementation of the Cocoa backend using `objc` and `cocoa` crates.
-
-### The Goal
-To achieve 100% feature parity with the Win32 and GTK4 backends on macOS, including:
-- Native application menus and shortcuts
-- All 25+ shared widgets (Buttons, DataGrids, FileChooserDialogs)
-- Vulkan/Metal canvas embedding
-- Accessibility (VoiceOver) support
-
-### How to Sponsor
-
-We are pooling funds to sponsor a dedicated Rust/macOS systems engineer to complete this milestone. If you or your company wants to see `native-gui-rs` run natively on Apple Silicon without webviews, please consider sponsoring:
+The original proposal sought to pool funds to sponsor a dedicated Rust/macOS systems engineer to complete this milestone. Its sponsorship links remain placeholders:
 
 1. **GitHub Sponsors:** [Sponsor the project here](#) *(link your GitHub Sponsors profile)*
 2. **Open Collective:** [Contribute to the macOS Milestone](#) *(link your Open Collective)*
