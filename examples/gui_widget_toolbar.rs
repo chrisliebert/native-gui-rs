@@ -24,8 +24,8 @@ mod platform_backend;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    ContainerDirection, GuiResult, IconRole, LoopFlow, ToolDisplay, ToolId, ToolSpec, ToolUpdate,
-    ToolbarItem, ToolbarOrientation, Ui, UiEvent, WidgetKind,
+    ContainerDirection, GuiError, GuiResult, IconRole, LoopFlow, ToolDisplay, ToolId, ToolSpec,
+    ToolUpdate, ToolbarItem, ToolbarOrientation, Ui, UiEvent, WidgetKind,
 };
 
 #[cfg(any(
@@ -98,14 +98,17 @@ fn main() {
         .expect("toolbar should be created");
     // Win32 applies `CCS_VERT` when the native control is created, so the
     // vertical variant is a second toolbar whose spec carries the orientation
-    // from the start (B-400).
-    let vertical_toolbar = ui
-        .create_with(WidgetKind::Toolbar, |spec| {
-            spec.text = Some("Vertical".to_owned());
-            spec.toolbar_orientation = ToolbarOrientation::Vertical;
-            spec.toolbar_items = toolbar_items();
-        })
-        .expect("vertical toolbar should be created");
+    // from the start (B-400). Platforms that do not support vertical toolbars
+    // return GuiError::UnsupportedCapability.
+    let vertical_toolbar = match ui.create_with(WidgetKind::Toolbar, |spec| {
+        spec.text = Some("Vertical".to_owned());
+        spec.toolbar_orientation = ToolbarOrientation::Vertical;
+        spec.toolbar_items = toolbar_items();
+    }) {
+        Ok(tb) => Some(tb),
+        Err(GuiError::UnsupportedCapability(_)) => None,
+        Err(err) => panic!("vertical toolbar should be created: {err}"),
+    };
     let status = ui
         .create(WidgetKind::Label, Some("Click a tool"))
         .expect("status label should be created");
@@ -129,9 +132,10 @@ fn main() {
 
     ui.attach(window, column).expect("attach column");
     ui.attach(column, toolbar).expect("attach toolbar");
-    ui.attach(column, vertical_toolbar)
-        .expect("attach vertical toolbar");
-    ui.hide(vertical_toolbar).expect("hide vertical toolbar");
+    if let Some(vt) = vertical_toolbar {
+        ui.attach(column, vt).expect("attach vertical toolbar");
+        ui.hide(vt).expect("hide vertical toolbar");
+    }
     ui.attach(column, status).expect("attach status");
     ui.attach(column, row).expect("attach button row");
     for button in [check_left, toggle_bold, disable_new, vertical] {
@@ -184,15 +188,19 @@ fn main() {
                     )?;
                     format!("New {}", if new_enabled { "enabled" } else { "disabled" })
                 } else if widget_id == vertical {
-                    vertical_shown = !vertical_shown;
-                    if vertical_shown {
-                        ui.hide(toolbar)?;
-                        ui.show(vertical_toolbar)?;
-                        "vertical toolbar shown (created with the orientation set)".to_owned()
+                    if let Some(vertical_toolbar) = vertical_toolbar {
+                        vertical_shown = !vertical_shown;
+                        if vertical_shown {
+                            ui.hide(toolbar)?;
+                            ui.show(vertical_toolbar)?;
+                            "vertical toolbar shown (created with the orientation set)".to_owned()
+                        } else {
+                            ui.hide(vertical_toolbar)?;
+                            ui.show(toolbar)?;
+                            "horizontal toolbar restored".to_owned()
+                        }
                     } else {
-                        ui.hide(vertical_toolbar)?;
-                        ui.show(toolbar)?;
-                        "horizontal toolbar restored".to_owned()
+                        "vertical toolbar is unsupported on this platform".to_owned()
                     }
                 } else {
                     return Ok(LoopFlow::Continue);

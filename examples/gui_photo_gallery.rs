@@ -474,6 +474,7 @@ fn main() {
     let status = ui
         .create(WidgetKind::Label, Some("Ready"))
         .expect("create status");
+    ui.set_size(status, 1080, 24).expect("status size");
 
     // --- Inspector pane (B-316) ------------------------------------------
     let inspector_title = ui
@@ -826,7 +827,7 @@ fn main() {
     ui.attach_menu_to_window(window, menu).expect("attach menu");
 
     ui.set_layout_root(window).expect("register layout root");
-    ui.set_size(window, 1100, 700).expect("set size");
+    ui.set_size(window, 1100, 740).expect("set size");
 
     // --- Persistence + initial state ------------------------------------
     let store_path = ui
@@ -1010,7 +1011,7 @@ fn main() {
     // just scanned. Steering focus to the search input first keeps the
     // pinned capture folder (and every `NGRS_GALLERY_FOLDER` run) stable.
     let _ = ui.focus(search);
-    let _ = ui.compute_layout(window, 1100.0, 700.0);
+    let _ = ui.compute_layout(window, 1100.0, 740.0);
     ui.show(window).expect("show window");
 
     while !should_exit.get() {

@@ -476,6 +476,12 @@ def build_manifest_data(examples: List[str]) -> Dict[str, Any]:
                     "size_bytes": abs_path.stat().st_size,
                 }
                 platform_stats[pid]["captured"] += 1
+            elif pid == "macos" and ex_id in ("gui_widget_vulkan_canvas", "gui_vulkan_paint"):
+                platform_records[pid] = {
+                    "status": "unsupported",
+                    "path": None,
+                    "size_bytes": 0,
+                }
             else:
                 platform_records[pid] = {
                     "status": p["default_status"],
@@ -507,6 +513,8 @@ def format_matrix_cell(platform_rec: Dict[str, Any], platform_meta: Dict[str, An
     path = platform_rec.get("path")
     if status == "captured" and path:
         return f"[![{title} {platform_meta['name']}]({path})]({path})"
+    elif status == "unsupported":
+        return f"*Unsupported ({platform_meta['badge']})*"
     elif status == "in-development":
         return f"*In Development ({platform_meta['badge']})*"
     elif status == "planned":
