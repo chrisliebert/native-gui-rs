@@ -16,16 +16,17 @@ Turns the open backlog into N conflict-free lanes, dispatches one concurrent age
 
 ## Preconditions — check before designing anything
 
-1. **Host dispatch mechanism**: VS Code with the `code` CLI on PATH; `code chat --help` must show the prompt/mode flags. (On this repo's host the wave was dispatched from the interactive PowerShell terminal at the repo root.)
-2. **Approval prerequisites** in `.vscode/settings.json` (workspace scope; working-tree edits take effect immediately — keep them in the repo so future waves inherit them):
+1. **Host dispatch mechanism**: Prefer the host's session-creation tool when available (`create_session` in Copilot; `invoke_subagent` in Antigravity). Use `code chat` only when no host session tool is available; for that route, `code` must be on PATH and `code chat --help` must show the prompt/mode flags. A missing CLI is not a blocker when the host session tool is available.
+2. **CLI-only approval prerequisites** in `.vscode/settings.json` (workspace scope; working-tree edits take effect immediately — keep them in the repo so future CLI waves inherit them):
    - `"chat.permissions.default": "autopilot"` — **the critical one. `code chat`-spawned sessions do not inherit the parent chat's permission picker**; every new session starts at the `chat.permissions.default` level (enum: `"default"` | `"autoApprove"` | `"autopilot"`, default `"default"`). Without it, lanes get Default permissions and stall on tool approvals; there is no CLI flag to override it (`code chat --help` lists none).
    - `"chat.defaultConfiguration": { "approvals": "allowAll" }` — delegated/background agent sessions only (schema: `approvals` ∈ `manual|assisted|allowAll`, `mode` ∈ `interactive|plan|autopilot`). Add `"mode": "autopilot"` there too if those sessions should run at Autopilot.
    - `"chat.agent.maxRequests": 400` — the default (50) truncates multi-item lanes mid-work.
-3. **Probe the pipeline** with three disposable prompts before the real wave (each verified via the session store, not assumptions):
+3. **Probe the CLI pipeline only when using `code chat`** with three disposable prompts before the real wave (each verified via the session store, not assumptions):
    - `code chat "Reply with exactly PROBE_OK." -m ask` — proves session creation.
    - `code chat "Run this exact command in a terminal: git rev-parse --short HEAD. Reply PROBE_OK <hash>." -m agent` — proves terminal auto-approval.
    - `code chat "Create the file target/dispatch/w1.txt containing the single line W1_OK, then reply W1_OK." -m agent` — proves edit auto-approval.
-   - Sanity note: those probes prove the pipeline but **not** the permission level — `git log` and tiny file writes can pass via built-in default auto-approve rules even at Default. To assert the level, open the freshest `%APPDATA%\Code\User\workspaceStorage\<workspace-hash>\chatSessions\*.jsonl` and check that the spawned session's `modeInfo.permissionLevel` reads `"autopilot"` (recorded per request; `"default"` means the `chat.permissions.default` prerequisite above is missing).
+   - Sanity note: those probes prove the pipeline but **not** the permission level — `git log` and tiny file writes can pass via built-in default auto-approve rules even at Default. To assert the level, inspect the host's session record and confirm the spawned request's permission level is `"autopilot"`; `"default"` means the CLI approval prerequisite above is missing.
+   - When using a host session tool, skip CLI probes and `.vscode/settings.json` CLI approval checks; verify each dispatched lane by its first backlog claim instead.
 4. **Backlog state**: `python scripts/check_backlog.py` must be green (0 issues) before you touch the file; note open/claimed counts and the current highest `B-` id. `docs/backlog.md` is the only claimable source; `docs/archive/backlog-archive.md` contains completed history only. Never queue or claim archived rows. If the archive is missing/empty despite the active backlog saying history was moved, stop and report the mismatch; do not recreate historical rows.
 5. **Wave size**: ~5 lanes on a 12-core/32 GB host. More lanes queue on the shared cargo target-dir lock and multiply model-rate pressure; fewer underuse the host.
 
@@ -49,31 +50,40 @@ Rules:
 - Pick the **next free `B-xxx` id** for anything you split; re-read the file's max id immediately before filing.
 - Record everything in a `## Concurrent workstream dispatch (YYYY-MM-DD)` section in `docs/backlog.md`: lane map (scope + queue), wave-2 roster, gated list, house rules, and the confirmed-claim summary. Write it as **bullets, not tables** — `check_backlog.py` enforces one contiguous data table and a second table risks confusing it. Finish with `python scripts/check_backlog.py` and `git diff --check`.
 
-## Step 2 — Write a lane brief per lane
+## Step 2 — Prepare a self-contained lane brief per lane
 
-Copy [`./assets/lane-brief-template.txt`](./assets/lane-brief-template.txt) to `target/dispatch/L<n>-<lane>.txt` (scratch; `target/` is gitignored). Each brief must contain: queue with per-item pointers, claim protocol (`claimed` + name + UTC stamp + plan → implement → verify → `done` with dated result), **file scope + explicit DO-NOT-TOUCH list**, lane verification commands, and house rules (one item at a time; release a row back to `open` with a progress note if you cannot finish; no `git commit`/`push`/`checkout`/`reset`/`stash`; re-read files before editing; note cross-lane build noise instead of fixing other lanes' files).
+Use [`./assets/lane-brief-template.txt`](./assets/lane-brief-template.txt) to prepare the complete brief. Each brief must contain: queue with per-item pointers, claim protocol (`claimed` + name + UTC stamp + plan → implement → verify → `done` with dated result), **file scope + explicit DO-NOT-TOUCH list**, lane verification commands, and house rules (one item at a time; release a row back to `open` with a progress note if you cannot finish; no `git commit`/`push`/`checkout`/`reset`/`stash`; re-read files before editing; note cross-lane build noise instead of fixing other lanes' files).
 
-Briefs are self-contained on purpose: if the custom mode fails to load, the prompt alone still defines the job.
+When using a host session tool, embed the full brief directly in the session prompt; do not create scratch files. When using `code chat`, either embed the full brief or write it to `target/dispatch/` and use a short prompt that points to it. Briefs remain self-contained if custom skill modes fail to load.
 
-## Step 3 — Dispatch, one lane at a time, verify by claim
+## Step 3 — Dispatch one lane at a time and verify by claim
 
+**Copilot host session tool (`create_session`)**:
+- Create one session per lane with `relationship: "currentSession"` so it shares this workspace and task lifecycle. Do not use `independent` or request a worktree unless the user explicitly asks for one.
+- Set a descriptive lane title and put the complete brief in `prompt`. Ask the lane to claim its first row before doing other work.
+- Dispatch one lane, then confirm its first backlog row is `claimed` by the expected lane before dispatching the next. Session creation alone does not prove the handoff succeeded.
+
+**Antigravity host subagent (`invoke_subagent`)**:
+- Dispatch one subagent per lane with the complete brief in `Prompt`, a distinct lane `Role`, and the host's self-contained agent type. Verify each first-row claim before proceeding.
+
+**VS Code CLI fallback (`code chat`)**:
 ```
 code chat "Lane L<n> of the <date> backlog wave. Read the workspace file target/dispatch/L<n>-<lane>.txt and follow it exactly as your full brief. Claim <first-row> first. Work unattended." -m agent
 ```
 
 Hard-won mechanics (all observed in the 2026-09-24 wave):
 
-- **Keep the bootstrap prompt short and single-line; point at the brief file.** Do not paste huge briefs/multiline content as the argument.
-- **Spawned sessions take their permission level from `chat.permissions.default`, never from the parent session's picker** (the setting behind the "Autopilot (Preview)" chip). If a lane shows Default permissions or stops on approvals, fix that workspace setting first; in-flight sessions keep the level they started with — only new sessions pick up changes.
-- **Invoke `code chat` directly from the terminal, one command per lane.** Wrapping it in a PowerShell script (`& code chat $prompt | Out-Null` inside a `.ps1`) silently no-ops — 0 sessions from 20 scripted invocations vs most succeeding when invoked directly.
+- For CLI dispatch, **keep the bootstrap prompt short and single-line; point at the brief file.** Host session tools receive the full brief directly.
+- **CLI-spawned sessions take their permission level from `chat.permissions.default`, never from the parent session's picker** (the setting behind the "Autopilot (Preview)" chip). If a CLI lane shows Default permissions or stops on approvals, fix that workspace setting before launching more CLI sessions; in-flight sessions keep the level they started with. Host session tools follow their own permission model.
+- **Invoke CLI `code chat` directly from the terminal, one command per lane.** Wrapping it in a PowerShell script (`& code chat $prompt | Out-Null` inside a `.ps1`) silently no-ops — 0 sessions from 20 scripted invocations vs most succeeding when invoked directly.
 - `-m agent` and `-m backlog-dev` both work. Do **not** use `-n` (new-window) for lane work: it opens an empty window whose chat has no workspace files.
-- **Verify liveness by the backlog, never by session metadata**: the lane's first row must turn `claimed` (with the expected claimant name) within ~2–4 minutes. Session transcripts index with a ~5–9 minute lag, and marker-searching them false-positives on your own session's transcript.
+- **Verify liveness by the backlog, never by session metadata**: the lane's first row must turn `claimed` (with the expected claimant name) within ~2–4 minutes. Session/transcript indexing may lag, so do not use transcript searches as claim confirmation.
 - Handoffs drop silently roughly a third of the time, and late deliveries are real (a session can claim minutes after dispatch). Before retrying, wait out the patience window; retry with a **reworded** prompt ("Execute the lane brief stored in target/dispatch/… and carry out its instructions; start by claiming …") — rewording succeeded where immediate identical retries had not.
-- Duplicate sessions for one lane are tolerable: claim-first arbitration means one session wins the row and the other skips to the next queue item. Name claims distinctly (`cli-dispatch L1 win32, second session`).
+- Duplicate sessions for one lane are tolerable: claim-first arbitration means one session wins the row and the other skips to the next queue item. Include `dispatch L<n>` plus a distinct session label in each claimant name.
 
 ## Step 4 — Operate the wave
 
-- Sibling sessions may join a lane (user-launched or retries). Before editing anything, identify owners via the claims and the chat session files; treat same-lane siblings as collaborators — take the **next unclaimed** queue item, and leave claimed rows alone.
+- Sibling sessions may join a lane (user-launched or retries). Before editing anything, identify owners via backlog claims and available session context; treat same-lane siblings as collaborators — take the **next unclaimed** queue item, and leave claimed rows alone.
 - Status sweep (all in-flight lane claims at a glance):
   ```bash
   python -X utf8 -c "import re
@@ -81,7 +91,7 @@ Hard-won mechanics (all observed in the 2026-09-24 wave):
       m=re.match(r'^\| (B-\d+) \|',l)
       if m:
           c=[x.strip() for x in l.strip().strip('|').split('|')]
-          if c[4]!='done' and 'cli-dispatch' in c[5]: print(m.group(1),'->',c[4],'|',c[5][:60])"
+          if c[4]!='done' and 'dispatch' in c[5]: print(m.group(1),'->',c[4],'|',c[5][:60])"
   ```
 - **Never run two screenshot-capture runs concurrently** — the subjects' windows can overlap and cross-contaminate frames. Before capturing, check for fresh writes under `docs/screenshots/**` and running example processes; if a sibling's capture is live, wait it out and re-capture only what is stale afterward.
 - Some sessions in this repo commit the whole tree liberally. Your uncommitted lane work may be committed by someone else — that is acceptable; never run destructive git commands, and record cross-lane noise instead of reverting others.
@@ -97,7 +107,7 @@ Hard-won mechanics (all observed in the 2026-09-24 wave):
 ## Quality gates
 
 - [ ] Lanes have disjoint file scopes; wave-2/cross-cutting rows excluded.
-- [ ] Dispatch prerequisites committed; probes passed (session, terminal, edit).
+- [ ] Dispatch prerequisites passed for the selected path: session-tool handoffs verified by claims, or CLI settings/probes verified before CLI dispatch.
 - [ ] Every dispatched lane confirmed by a `claimed` row — unconfirmed lanes retried until claimed or reported as undelivered.
 - [ ] Gated list published so no session claims host-impossible rows.
 - [ ] Wave section present, bullet-formatted, current; checkers green.

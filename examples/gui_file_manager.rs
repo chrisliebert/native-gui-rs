@@ -1154,7 +1154,8 @@ fn main() {
     // Shared prompt/confirm dialog (created once; shown on demand).
     use file_manager_ops::{
         basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key, resize_dialog,
-        show_confirm, show_dialog, show_dialog_with_selection, show_message, DialogWidgets,
+        show_confirm, show_delete_confirm, show_dialog_with_selection, show_message, show_prompt,
+        DialogWidgets,
     };
     let dialog: DialogWidgets = build_dialog(&mut ui).expect("build dialog");
 
@@ -1777,7 +1778,7 @@ fn main() {
                 }
                 Action::NewFolderRequest => {
                     pending_dialog = Pending::NewFolder;
-                    let _ = show_dialog(&mut ui, &dialog, "New folder", "Folder name:", "");
+                    let _ = show_prompt(&mut ui, &dialog, "New folder", "Folder name:", "");
                 }
                 Action::RenameRequest => {
                     let selected = tab.model.selected_entries();
@@ -1811,7 +1812,7 @@ fn main() {
                     } else {
                         let message = format!("Move {} item(s) to the trash?", paths.len());
                         pending_dialog = Pending::ConfirmDelete(paths);
-                        let _ = show_confirm(&mut ui, &dialog, "Delete", &message);
+                        let _ = show_delete_confirm(&mut ui, &dialog, &message);
                     }
                 }
                 Action::Copy => {
@@ -2019,7 +2020,7 @@ fn main() {
                 }
                 Action::FindRequest => {
                     pending_dialog = Pending::Search;
-                    let _ = show_dialog(&mut ui, &dialog, "Find", "Search for:", "");
+                    let _ = show_prompt(&mut ui, &dialog, "Find", "Search for:", "");
                 }
                 Action::AboutRequest => {
                     // Help->About was dead (FS-319): version and license now

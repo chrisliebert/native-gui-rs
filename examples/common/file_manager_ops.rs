@@ -247,7 +247,7 @@ pub fn build_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<DialogWidgets> {
     ui.set_size(window, 460, 240)?;
     ui.set_layout_root(window)?;
     ui.hide(window)?;
-    Ok(DialogWidgets {
+    let dialog = DialogWidgets {
         window,
         message,
         input,
@@ -260,7 +260,9 @@ pub fn build_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<DialogWidgets> {
         mode: Cell::new(DialogMode::Prompt),
         size: Cell::new((460, 240)),
         visible: Cell::new(false),
-    })
+    };
+    layout_dialog(ui, &dialog)?;
+    Ok(dialog)
 }
 
 /// Presents the shared dialog as a prompt (FS-312): title, message, and an
@@ -280,6 +282,7 @@ pub fn show_dialog<B: Backend>(
 ) -> GuiResult<()> {
     ui.set_text(dialog.window, title)?;
     ui.set_text(dialog.input, prefill)?;
+    ui.set_text(dialog.ok, "OK")?;
     *dialog.message_text.borrow_mut() = message.to_owned();
     dialog.mode.set(DialogMode::Prompt);
     ui.show(dialog.input)?;
@@ -289,6 +292,18 @@ pub fn show_dialog<B: Backend>(
     ui.focus(dialog.input)?;
     dialog.visible.set(true);
     Ok(())
+}
+
+/// Presents the shared dialog as a prompt (FS-312): title, message, and an
+/// editable input pre-filled with `prefill`, plus OK/Cancel. Alias for [`show_dialog`].
+pub fn show_prompt<B: Backend>(
+    ui: &mut Ui<B>,
+    dialog: &DialogWidgets,
+    title: &str,
+    message: &str,
+    prefill: &str,
+) -> GuiResult<()> {
+    show_dialog(ui, dialog, title, message, prefill)
 }
 
 /// Presents a confirmation (FS-319): title, message, and OK/Cancel with no
@@ -302,6 +317,12 @@ pub fn show_confirm<B: Backend>(
 ) -> GuiResult<()> {
     ui.set_text(dialog.window, title)?;
     ui.set_text(dialog.input, "")?;
+    let ok_text = if title.to_ascii_lowercase().contains("delete") {
+        "Delete"
+    } else {
+        "OK"
+    };
+    ui.set_text(dialog.ok, ok_text)?;
     *dialog.message_text.borrow_mut() = message.to_owned();
     dialog.mode.set(DialogMode::Confirm);
     ui.hide(dialog.input)?;
@@ -310,6 +331,18 @@ pub fn show_confirm<B: Backend>(
     ui.show(dialog.window)?;
     ui.focus(dialog.ok)?;
     dialog.visible.set(true);
+    Ok(())
+}
+
+/// Presents a delete confirmation dialog (FS-319): title "Delete", message,
+/// and action buttons "Delete" and "Cancel" with focus on "Delete".
+pub fn show_delete_confirm<B: Backend>(
+    ui: &mut Ui<B>,
+    dialog: &DialogWidgets,
+    message: &str,
+) -> GuiResult<()> {
+    show_confirm(ui, dialog, "Delete", message)?;
+    ui.set_text(dialog.ok, "Delete")?;
     Ok(())
 }
 
@@ -323,6 +356,7 @@ pub fn show_message<B: Backend>(
 ) -> GuiResult<()> {
     ui.set_text(dialog.window, title)?;
     ui.set_text(dialog.input, "")?;
+    ui.set_text(dialog.ok, "OK")?;
     *dialog.message_text.borrow_mut() = message.to_owned();
     dialog.mode.set(DialogMode::Message);
     ui.hide(dialog.input)?;
@@ -515,7 +549,8 @@ pub fn is_escape_key(key: &str) -> bool {
 mod tests {
     use super::{
         basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key,
-        place_drop_target, resize_dialog, show_confirm, show_dialog, show_message,
+        place_drop_target, resize_dialog, show_confirm, show_delete_confirm, show_dialog,
+        show_message, show_prompt,
     };
 
     /// FS-319: one shared dialog serves three presentations - prompt (input
@@ -548,6 +583,28 @@ mod tests {
         assert_eq!(
             ui.widget(dialog.window).and_then(|spec| spec.text.clone()),
             Some("Delete".to_owned())
+        );
+        assert_dialog_geometry(&ui, &dialog);
+
+        show_delete_confirm(&mut ui, &dialog, "Move 1 item(s) to the trash?").expect("delete confirm");
+        assert_eq!(
+            ui.focused(),
+            Some(dialog.ok),
+            "delete confirmation focuses Delete action button"
+        );
+        assert_eq!(
+            ui.widget(dialog.ok).and_then(|spec| spec.text.clone()),
+            Some("Delete".to_owned()),
+            "action button is labeled Delete in delete confirm mode"
+        );
+        assert_dialog_geometry(&ui, &dialog);
+
+        show_prompt(&mut ui, &dialog, "New folder", "Folder name:", "").expect("prompt alias");
+        assert_eq!(ui.focused(), Some(dialog.input));
+        assert_eq!(
+            ui.widget(dialog.ok).and_then(|spec| spec.text.clone()),
+            Some("OK".to_owned()),
+            "action button resets to OK in prompt mode"
         );
         assert_dialog_geometry(&ui, &dialog);
 
