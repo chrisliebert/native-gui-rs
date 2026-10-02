@@ -4402,7 +4402,21 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
     Ok(view)
 }
 
+impl crate::ui::TextMeasure for MacosBackend {
+    fn measure_text(
+        &self,
+        widget_id: crate::widgets::WidgetId,
+        known_dimensions: taffy::geometry::Size<Option<f32>>,
+        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
+    ) -> Option<taffy::geometry::Size<f32>> {
+        let _ = (widget_id, known_dimensions, available_space);
+        None
+    }
+}
+
 impl Backend for MacosBackend {
+    type NativeHandle = VulkanCanvasHandle;
+
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         if self.widgets.contains_key(&spec.id) {
             return Err(GuiError::Backend(format!(
@@ -5575,10 +5589,10 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
+    fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
         let kind = self.kind_of(widget_id)?;
-        ensure_property(kind, WidgetProperty::VulkanCanvasHandle)?;
-        Err(Self::not_implemented("get_vulkan_canvas_handle"))
+        ensure_property(kind, WidgetProperty::NativeHandle)?;
+        Err(Self::not_implemented("native_handle"))
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {

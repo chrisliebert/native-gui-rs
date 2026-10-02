@@ -47,6 +47,7 @@ pub fn kind_name(kind: WidgetKind) -> &'static str {
         WidgetKind::ColorDialog => "ColorDialog",
         WidgetKind::FontDialog => "FontDialog",
         WidgetKind::Toolbar => "Toolbar",
+        WidgetKind::Calendar => "Calendar",
     }
 }
 
@@ -82,6 +83,7 @@ pub fn kind_from_str(value: &str) -> Option<WidgetKind> {
         "ColorDialog" => WidgetKind::ColorDialog,
         "FontDialog" => WidgetKind::FontDialog,
         "Toolbar" => WidgetKind::Toolbar,
+        "Calendar" => WidgetKind::Calendar,
         _ => return None,
     })
 }

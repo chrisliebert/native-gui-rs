@@ -82,6 +82,7 @@ fn row_index(kind: WidgetKind) -> usize {
         WidgetKind::ColorDialog => 27,
         WidgetKind::FontDialog => 28,
         WidgetKind::Toolbar => 29,
+        WidgetKind::Calendar => 30,
     }
 }
 
@@ -357,6 +358,15 @@ pub const COVERAGE: &[KindCoverage] = &[
         preview: true,
         builder: true,
         justification: "Shared model only until the native compositions (NPC-008/B-099) land; not placeable from the palette yet.",
+    },
+    KindCoverage {
+        kind: WidgetKind::Calendar,
+        palette_group: Some("Advanced"),
+        scene: SceneSupport::FrameAndLabel,
+        inspector: &["date_value", "geometry"],
+        preview: true,
+        builder: true,
+        justification: "",
     },
 ];
 

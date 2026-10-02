@@ -1854,6 +1854,7 @@ mod tests {
             (WidgetKind::ColorDialog, true),
             (WidgetKind::FontDialog, true),
             (WidgetKind::Toolbar, false),
+            (WidgetKind::Calendar, true),
         ];
 
         // Canary: the table must stay in lockstep with the abstractable set.
