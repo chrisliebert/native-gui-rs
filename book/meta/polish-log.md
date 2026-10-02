@@ -1,5 +1,35 @@
 # Polish Log
 
+## Pass 96 — Synchronize The Native Contract monograph case studies (Chapter 32 WYSIWYG Builder) and accessibility architecture (Chapter 37) with Wave 7 proportional layout reflow (B-660) and live AppKit accessibility contracts (B-663) (B-671, 2026-10-02)
+
+- Scope: `book/part-5-case-studies/ch-32-wysiwyg-builder.md`, `book/part-2-building-applications/ch-37-accessibility.md`,
+  `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes:
+  - In Chapter 32 (`book/part-5-case-studies/ch-32-wysiwyg-builder.md`): Added architecture coverage for the newly introduced
+    `wysiwyg_editor::layout` module (`examples/common/wysiwyg_editor/layout.rs`, B-660). Documented the `LeftColLayout`
+    struct and its pure proportional computation: 45% palette, 35% widget tree, and 20% recent designs separated by 6 pt
+    uniform gaps and clamped to safe minimum heights. Explained how this decoupled layout module solves cross-platform
+    container overlap across Win32, GTK4, and AppKit without leaking OS-specific window message logic. Detailed the
+    responsive `WindowResized` reflow pipeline where `compute_split_dimensions` and `apply_left_col_layout` dynamically
+    recompute split chrome and list bounds in lockstep. Added regression test documentation referencing `tests/dialog_layout_regression.rs`.
+  - In Chapter 37 (`book/part-2-building-applications/ch-37-accessibility.md`): Documented live AppKit accessibility
+    attribute propagation contracts (`tests/cocoa_contracts.rs`, B-663). Detailed how `set_accessible_name` maps to
+    `setAccessibilityLabel:`, `set_accessible_description` maps to `setAccessibilityHelp:`, and `AccessibleRole` maps to
+    `setAccessibilityRole:` across native `NSView` elements, while titled controls preserve `accessibilityTitle` and custom
+    `Canvas` surfaces explicitly opt into `isAccessibilityElement = YES` to expose `AXImage` to VoiceOver. Explained live
+    contract assertions via `LiveAccessibilitySnapshot` covering both declarative (`create_with`) and runtime imperative
+    mutation. Updated the Accessibility Gap Matrix to record Cocoa's verified support for role mapping, names, descriptions,
+    native states, and VoiceOver integration.
+  - In `book/meta/OUTLINE.md`: Synchronized measured word and page totals using `scripts/check_book.py --pages`: Chapter 32
+    expanded to 8.2 pp (2,471 words), Chapter 37 expanded to 8.9 pp (2,681 words), Part II to 118.4 pp, Part V to 41.1 pp,
+    and book totals to 55 content files, 106,953 words ≈ 356.5 pp.
+- Verification: `scripts/check_book.py --pages` (55 content files, 106,953 words, 356.5 pp, 0 issues);
+  `scripts/check_book.py --self-test` (4 fixture expectations met);
+  `scripts/check_mojibake.py` (clean);
+  `scripts/check_backlog.py` (clean);
+  `git diff --check` (clean).
+- Trigger: B-671 (Synchronize The Native Contract monograph case studies (Chapter 32 WYSIWYG Builder) and accessibility architecture (Chapter 37) with Wave 7 proportional layout reflow (B-660) and live AppKit accessibility contracts (B-663)).
+
 ## Pass 95 — Synchronize The Native Contract book with post-Wave-6 Cocoa convergence, multi-root layout invariants, and PhD defense findings (B-665, 2026-10-02)
 
 - Scope: `book/part-3-backends/ch-21-cocoa-backend.md`, `book/part-4-quality/ch-24-test-matrix.md`,

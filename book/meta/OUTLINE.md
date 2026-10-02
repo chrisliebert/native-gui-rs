@@ -44,7 +44,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.3 | polished* |
 | 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 5.4 | polished* |
 | 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 8.6 | draft |
-| 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 7.2 | draft |
+| 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 8.9 | draft |
 
 ## Part III — The Backends
 
@@ -78,7 +78,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 7.9 | polished* |
 | 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 13.4 | polished* |
 | 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 4.5 | polished* |
-| 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 5.7 | polished* |
+| 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 8.2 | polished* |
 | 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 6.0 | polished* |
 
 ## Part VI — Contributing and the Future
@@ -115,13 +115,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 36.6 |
-| Part II | 138 | 116.7 |
+| Part II | 138 | 118.4 |
 | Part III | 104 | 64.2 |
 | Part IV | 68 | 55.1 |
-| Part V | 74 | 38.5 |
+| Part V | 74 | 41.1 |
 | Part VI | 26 | 11.3 |
 | Appendices | 35 | 22.1 |
-| **Total** | **523** | **352.2** |
+| **Total** | **523** | **356.5** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

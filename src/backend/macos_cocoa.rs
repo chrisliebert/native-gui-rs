@@ -78,6 +78,8 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 use objc2::rc::Retained;
@@ -98,6 +100,12 @@ type BOOL = Bool;
 const YES: Bool = Bool::YES;
 const NO: Bool = Bool::NO;
 type Class = AnyClass;
+
+/// Thread-safe event wake constants for AppKit event loop integration (B-666).
+const NS_EVENT_TYPE_APPLICATION_DEFINED: usize = 15;
+const NS_EVENT_SUBTYPE_TASK_WAKE: i16 = 0x574B; // 'WK'
+
+pub type CocoaBackend = MacosBackend;
 
 #[allow(non_snake_case)]
 unsafe fn NSApp() -> id {
@@ -4231,6 +4239,9 @@ pub struct MacosBackend {
     container_paddings: HashMap<WidgetId, i32>,
     /// First-pane share (0..=100) of `SplitPane` widgets (B-653).
     split_ratios: HashMap<WidgetId, u8>,
+    /// Thread-safe flag signaled by `wake_handle` when background task commands
+    /// are posted (B-666).
+    wake_flag: Arc<AtomicBool>,
 }
 
 /// Native state of one `Toolbar` widget (NPC-008c).
@@ -4417,10 +4428,19 @@ impl MacosBackend {
                 container_gaps: HashMap::new(),
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
+                wake_flag: Arc::new(AtomicBool::new(false)),
             })
         }
     }
+}
 
+impl Default for MacosBackend {
+    fn default() -> Self {
+        Self::new().expect("MacosBackend initialization failed")
+    }
+}
+
+impl MacosBackend {
     fn not_implemented(operation: &str) -> GuiError {
         GuiError::Backend(format!("macOS backend: {operation} is not implemented yet"))
     }
@@ -5116,7 +5136,9 @@ impl MacosBackend {
     fn pump_native_events(&mut self) {
         unsafe {
             loop {
+                eprintln!("PUMP: before distantPast");
                 let distant_past: id = msg_send![class!(NSDate), distantPast];
+                eprintln!("PUMP: after distantPast {:p}", distant_past);
                 let event: id = msg_send![
                     self.app,
                     nextEventMatchingMask: u64::MAX,
@@ -5124,8 +5146,21 @@ impl MacosBackend {
                     inMode: self.run_loop_mode,
                     dequeue: true,
                 ];
+                eprintln!("PUMP: after nextEventMatchingMask {:p}", event);
                 if event == nil {
+                    eprintln!("PUMP: event is nil");
                     break;
+                }
+                eprintln!("PUMP: got event {:p}", event);
+                let event_type: usize = msg_send![event, type];
+                eprintln!("PUMP: event_type is {}", event_type);
+                if event_type == NS_EVENT_TYPE_APPLICATION_DEFINED {
+                    let subtype: i16 = msg_send![event, subtype];
+                    eprintln!("PUMP: subtype is {}", subtype);
+                    if subtype == NS_EVENT_SUBTYPE_TASK_WAKE || subtype == 0 {
+                        self.events.push_back(UiEvent::TasksPending);
+                        continue;
+                    }
                 }
                 let _: () = msg_send![self.app, sendEvent: event];
             }
@@ -7591,18 +7626,85 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn wake_handle(&self) -> Option<std::sync::Arc<dyn Fn() + Send + Sync>> {
+        let wake_flag = Arc::clone(&self.wake_flag);
+        Some(std::sync::Arc::new(move || {
+            wake_flag.store(true, Ordering::SeqCst);
+            #[link(name = "CoreFoundation", kind = "framework")]
+            extern "C" {
+                fn CFRunLoopGetMain() -> *mut core::ffi::c_void;
+                fn CFRunLoopWakeUp(rl: *mut core::ffi::c_void);
+            }
+            unsafe {
+                let main_rl = CFRunLoopGetMain();
+                if !main_rl.is_null() {
+                    CFRunLoopWakeUp(main_rl);
+                }
+            }
+        }))
+    }
+
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        if self.wake_flag.swap(false, Ordering::SeqCst) {
+            return Ok(Some(UiEvent::TasksPending));
+        }
         self.pump_native_events();
+        if self.wake_flag.swap(false, Ordering::SeqCst) {
+            return Ok(Some(UiEvent::TasksPending));
+        }
         Ok(self.events.pop_front())
     }
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
+            if self.wake_flag.swap(false, Ordering::SeqCst) {
+                return Ok(UiEvent::TasksPending);
+            }
             if let Some(event) = self.events.pop_front() {
                 return Ok(event);
             }
             self.pump_native_events();
-            std::thread::sleep(Duration::from_millis(5));
+            if self.wake_flag.swap(false, Ordering::SeqCst) {
+                return Ok(UiEvent::TasksPending);
+            }
+            if let Some(event) = self.events.pop_front() {
+                return Ok(event);
+            }
+            unsafe {
+                let distant_future: id = msg_send![class!(NSDate), distantFuture];
+                let event: id = msg_send![
+                    self.app,
+                    nextEventMatchingMask: u64::MAX,
+                    untilDate: distant_future,
+                    inMode: self.run_loop_mode,
+                    dequeue: true,
+                ];
+                if event != nil {
+                    let event_type: usize = msg_send![event, type];
+                    if event_type == NS_EVENT_TYPE_APPLICATION_DEFINED {
+                        let subtype: i16 = msg_send![event, subtype];
+                        if subtype == NS_EVENT_SUBTYPE_TASK_WAKE || subtype == 0 {
+                            return Ok(UiEvent::TasksPending);
+                        }
+                    }
+                    let _: () = msg_send![self.app, sendEvent: event];
+                }
+            }
+            for event in drain_bridged_events() {
+                if let UiEvent::WindowResized {
+                    widget_id,
+                    width,
+                    height,
+                } = event
+                {
+                    if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                        entry.frame.width = width;
+                        entry.frame.height = height;
+                    }
+                    self.reflow_from(widget_id);
+                }
+                self.events.push_back(event);
+            }
         }
     }
 
@@ -8827,5 +8929,58 @@ mod tests {
             assert!(drain_bridged_events().is_empty());
             release_object(delegate);
         }
+    }
+
+    #[test]
+    fn wake_handle_signals_wake_flag_and_posts_event() {
+        eprintln!("DEBUG: STEP 1 - before guard");
+        let _guard = class_registration_guard();
+        eprintln!("DEBUG: STEP 2 - before MacosBackend::new");
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        eprintln!("DEBUG: STEP 3 - after MacosBackend::new");
+        let handle = backend.wake_handle().expect("wake handle should be provided");
+        eprintln!("DEBUG: STEP 4 - after wake_handle");
+
+        // Initially no events pending
+        eprintln!("DEBUG: STEP 5 - before first poll_event");
+        let initial = backend.poll_event().unwrap();
+        eprintln!("DEBUG: STEP 6 - after first poll_event: {initial:?}");
+        assert!(initial.is_none());
+
+        // Worker thread invokes wake handle
+        eprintln!("DEBUG: STEP 7 - before worker thread");
+        let worker = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(10));
+            eprintln!("DEBUG: STEP 7a - worker calling handle()");
+            handle();
+            eprintln!("DEBUG: STEP 7b - worker finished handle()");
+        });
+        worker.join().expect("worker should join");
+        eprintln!("DEBUG: STEP 8 - after worker joined");
+
+        // Poll receives TasksPending
+        let event = backend.poll_event().unwrap();
+        eprintln!("DEBUG: STEP 9 - after second poll_event: {event:?}");
+        assert_eq!(event, Some(UiEvent::TasksPending));
+    }
+
+    #[test]
+    fn wake_handle_unblocks_wait_event() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        let handle = backend.wake_handle().expect("wake handle should be provided");
+
+        let worker = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            handle();
+        });
+
+        let start = std::time::Instant::now();
+        let event = backend.wait_event().expect("wait_event should unblock");
+        let elapsed = start.elapsed();
+        assert_eq!(event, UiEvent::TasksPending);
+        assert!(elapsed < Duration::from_secs(2), "wait_event unblocked in {:?}", elapsed);
+
+        worker.join().expect("worker should join");
     }
 }

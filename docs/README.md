@@ -8,6 +8,24 @@ Related material is grouped into subfolders: `guides/` (tutorial, cookbook, back
 
 ---
 
+## Choose a starting point
+
+- **Build an app:** start with the [tutorial](guides/tutorial.md), then use the
+  [cookbook](guides/cookbook.md) for a specific task.
+- **Evaluate support:** compare the [testing matrix](quality/testing-matrix.md)
+  with the [claim-to-evidence ledger](quality/claim-evidence-ledger.md).
+  A screenshot or successful compile alone does not establish runtime parity.
+- **Contribute:** read [CONTRIBUTING.md](../CONTRIBUTING.md) and the
+  [backend development guide](guides/backend-development.md). Claim work only
+  from the [active backlog](backlog.md); the [archive](archive/backlog-archive.md)
+  is historical evidence, not an active queue.
+- **Read the architecture in depth:** follow
+  [The Native Contract](../book/README.md) and its reading paths.
+
+Commands on these pages assume the repository root unless stated otherwise.
+Select the backend feature for your desktop host; no native backend is enabled
+by default. Android and iOS are outside the project scope.
+
 ## 🖼️ Screenshots & Example Index (Start Here)
 
 All screenshots live in exactly one place; supporting pages stay text-only:
