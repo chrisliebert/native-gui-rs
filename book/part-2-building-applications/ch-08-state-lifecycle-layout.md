@@ -264,9 +264,12 @@ The shared model bridges this gap by never exposing physical coordinates to the 
 
 > **Platform note.** A few container behaviors are native per lane: GTK containers
 > are `gtk::Box` inside `gtk::ScrolledWindow` (scrolling via `set_container_scroll`),
-> Win32 containers are custom-class windows re-laid-out on resize. The rectangles
-> computed are identical — the engine is shared — but *when* native layout runs
-> differs, which is why the layout-root mechanism exists at all.
+> Cocoa containers wrap their `NSView` in an `NSScrollView` when either scroll axis
+> is enabled, while Win32 containers are custom-class windows re-laid-out on resize.
+> Gap and padding remain shared Taffy geometry; Cocoa applies the resulting child
+> rectangles in the same top-left `Frame` model. The rectangles computed are
+> identical — the engine is shared — but *when* native layout runs differs, which
+> is why the layout-root mechanism exists at all.
 
 ![Container directions layout demonstration](../../docs/screenshots/windows/widgets/gui_widget_container_directions.png)
 *Figure 8.2: Container layout with horizontal and vertical stacking on Windows Win32 (gui_widget_container_directions).*

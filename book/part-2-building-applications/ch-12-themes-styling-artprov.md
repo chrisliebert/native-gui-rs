@@ -226,7 +226,9 @@ Cocoa resolves the role through the same SF-Symbols/named-asset path as
 `native_stock_icon` onto `NSButton.image`. The icon is always additive — the label stays the accessible
 name — a wrong kind reports the typed `UnsupportedWidget("set_icon")` instead of
 dropping the call, and a role AppKit cannot resolve fails with the same typed
-capability error as `native_stock_icon`.
+capability error as `native_stock_icon`. Cocoa toolbar tools use this same resolver,
+so their SF Symbol roles are attached as actual `NSToolbarItem` images rather than
+being limited to the smaller legacy named-image set.
 
 ```rust
 // The notepad's file row: native art on the two most common actions.

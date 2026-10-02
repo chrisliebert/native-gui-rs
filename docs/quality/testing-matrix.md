@@ -22,7 +22,7 @@ Canonical current platform/backend test matrix for `native-gui-rs`. This documen
 | MATRIX-004 | windows-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Live |
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
-| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit | Live (compile + headless unit/bridge suite; live smoke and screenshots pending B-441/B-443/B-446/B-448) |
+| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; window-scoped Retina screenshots captured for 56/58 examples in `docs/screenshots/macos/`, B-639/B-640) |
 
 ### Canvas paint evidence
 

@@ -94,6 +94,12 @@ When documentation or release notes state that a control is supported on macOS, 
 code compiles cleanly against the Apple SDK and exercises verified unit bridges — not that every
 edge case of macOS rendering has reached visual screenshot sign-off.
 
+**B-638 layout update.** Cocoa now wraps scroll-enabled containers in `NSScrollView`
+and sizes the document view from child frames. `ImageFit::Cover` draws a centered,
+aspect-preserving crop in `NRGImageView`. The Cocoa compile, unit, and lint lanes pass;
+the capture lane owns visual confirmation, so these changes do not claim screenshot
+sign-off.
+
 ---
 
 ## 2. Complete AppKit Control Mapping
@@ -105,7 +111,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `WidgetKind` | Native AppKit Control | Key Configuration & Selectors | Operational Notes |
 |---|---|---|---|
 | `Window` | `NSWindow` | `initWithContentRect:styleMask:backing:defer:` (`Titled`, `Closable`, `Miniaturizable`, `Resizable`) | Sets `setReleasedWhenClosed:NO`; wires `NRGWindowDelegate` for close and resize notifications. |
-| `Container` | `NSView` | `initWithFrame:` | Transparent layout container; serves as parent coordinate frame for children. |
+| `Container` | `NSView`; wrapped by `NSScrollView` when scrolling is enabled | `setDocumentView:`, axis-specific scroller policies | Keeps the container as the document view; its extent follows child frames while the shared top-left frame model is retained. |
 | `Button` | `NSButton` | `setBezelStyle:NSRoundedBezelStyle` | Wires `NRGActionTarget` with `nrgHandleAction:` to emit `UiEvent::Clicked`. |
 | `Checkbox` | `NSButton` | `setButtonType:NSButtonTypeSwitch` (3) | Translates boolean state to `NSControlStateValueOn` (1) / `Off` (0). |
 | `RadioButton` | `NSButton` | `setButtonType:NSButtonTypeRadio` (4) | Uses AppKit radio button cell styling; mutual exclusion managed via application logic. |
@@ -117,7 +123,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `ProgressBar` | `NSProgressIndicator` | `setIndeterminate:NO`, `setMinValue:0.0`, `setMaxValue:100.0` | Determinate progress bar; animated via `setDoubleValue:`. |
 | `ComboBox` | `NSComboBox` | `setNumberOfVisibleItems:10`, `addItemWithObjectValue:` | Dropdown combo selector; populates items from `data_list_items`. |
 | `Tabs` | `NSTabView` | `addTabViewItem:`, `selectTabViewItemAtIndex:` | Tabbed notebook; child containers added via `attach_view` become page views. |
-| `Image` | `NRGImageView` (`NSImageView`) | `setImageScaling:`, `addGestureRecognizer:` | Custom subclass with click/double-click gesture recognizers; supports `ImageFit`. |
+| `Image` | `NRGImageView` (`NSImageView`) | `setImageScaling:`, custom `drawRect:` for `Cover`, `addGestureRecognizer:` | Custom subclass with click/double-click gesture recognizers; `Cover` uses a centered source crop. |
 | `DatePicker` | `NSDatePicker` | `setDateValue:`, `NSDateFormatter ("yyyy-MM-dd")` | Calendar/text date input formatted according to ISO 8601 strings. |
 | `LinkLabel` | `NSButton` | `setBordered:NO`, `setTitle:` | Unbordered button; clicks resolve URL from registry and emit `UiEvent::LinkActivated`. |
 | `Separator` | `NSBox` | `setBoxType:NSBoxSeparator` (2) | Standard horizontal dividing rule. |
@@ -125,7 +131,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `SplitPane` | `NSSplitView` | `initWithFrame:`, `setDividerStyle:` | Movable splitter container; lays out two resizable child panes. |
 | `FileChooserDialog` | `NSButton` → `NSOpenPanel` | `runModal`, `setCanChooseFiles:`, `setCanChooseDirectories:` | Button triggers modal `NSOpenPanel` / `NSSavePanel`; emits `SelectionChanged`. |
 | `AlertDialog` | `NSButton` → `NSAlert` | `setAlertStyle:`, `addButtonWithTitle:`, `runModal` | Button triggers modal alert dialog; styled according to `AlertLevel`. |
-| `Toolbar` | `NSView` + `NSToolbar` | `[window setToolbar:]`, `NSToolbarDelegate` | Window-owned toolbar; view serves as layout anchor while items attach to `NSWindow`. |
+| `Toolbar` | `NSView` + `NSToolbar` | `[window setToolbar:]`, `NSToolbarDelegate` | Window-owned toolbar; view serves as layout anchor, and tool icons use the shared Cocoa stock-art resolver (SF Symbols with named-image fallbacks). |
 | `Canvas` | `NRGCanvasView` (`NSView`) | `isFlipped:YES`, `drawRect:`, `acceptsFirstResponder:YES` | Custom retained-mode drawing view; renders `CanvasScene` and `CanvasSurface`. |
 | `ListView` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Single-column list with selection and drag/drop support. |
 | `DataList` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
@@ -458,7 +464,6 @@ Table 21.3 documents the exact capability boundary on macOS today:
 | `WidgetKind::ColorDialog` | `Err(GuiError::UnsupportedWidget("color_dialog"))` | `NSColorPanel` modal sheet mapping is in design under NPC-004. |
 | `WidgetKind::FontDialog` | `Err(GuiError::UnsupportedWidget("font_dialog"))` | `NSFontPanel` modal sheet mapping is in design under NPC-006. |
 | `ToolbarOrientation::Vertical` | `Err(GuiError::UnsupportedCapability("toolbar_vertical"))` | `NSToolbar` is strictly window-pinned and horizontal in AppKit. |
-| `ImageFit::Cover` | `Err(GuiError::UnsupportedCapability("image_fit_cover"))` | Standard `NSImageView` supports `Contain`, `Fill`, and `None`; `Cover` requires manual cropping. |
 | `DataGrid` Frozen Panes | `Err(GuiError::UnsupportedCapability("data_grid_frozen_panes"))` | `NSTableView` has no native frozen columns or split-pane pinning mechanism. |
 | `Canvas` IME Composition | Silent text commit | `CompositionChanged` preedit events await full `NSTextInputClient` conformance (B-155). |
 
