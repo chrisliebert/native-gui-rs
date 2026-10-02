@@ -114,7 +114,7 @@ python scripts/update_screenshot_gallery.py
 ## 📜 Reviews, Defense & Project History
 
 - [Project Timeline](roadmaps/project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
-- The defense and review archive lives in `defense/`:
+- [Doctoral Defense & Adversarial Review Archive](defense/README.md) — The centralized defense archive. *(Notice: Defense proceedings and examination boards are synthetic adversarial simulations conducted via AI prompts—formalized in the [`phd-review` skill](../.agents/skills/phd-review/SKILL.md). All named professors, academic committees, and universities are fictional personas created to stress-test architecture and code quality without marketing bias; they are not real people or actual academic degree conferrals.)*
   - [Doctoral Dissertation Defense (2026-10-02)](defense/phd-defense-examination-2026-10-02.md) — Comprehensive dissertation defense on heterogeneous native toolkit convergence, retained-declarative layout calculus, multi-root propagation, and Wave 5 visual audit remediation.
   - [Doctoral Dissertation Critical Review: The Native Contract (2026-09-24)](defense/phd-defense-book-critical-review-2026-09-24.md) — Monograph review board critique evaluating book architecture, epistemological claims, and technical pedagogy.
   - [Doctoral Confirmation Defense (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) — Confirmation defense after the 2026-09-16 re-examination, assessing outstanding remediation items.
