@@ -351,6 +351,9 @@ fn main() {
     let root = ui.create(WidgetKind::Container, None).expect("create root");
     ui.set_container_direction(root, ContainerDirection::Vertical)
         .expect("root direction");
+    ui.set_container_padding(root, 10).expect("root padding");
+    ui.set_container_gap(root, 8).expect("root gap");
+
     // The main row is a plain horizontal container, not a `SplitPane`
     // (B-473): the GTK split pane opens with a ~50 px divider and never
     // re-clamps it to the sidebar's size request, so the places/tree column
@@ -362,12 +365,16 @@ fn main() {
         .expect("create main row");
     ui.set_container_direction(main_row, ContainerDirection::Horizontal)
         .expect("main row direction");
+    ui.set_container_gap(main_row, 10).expect("main row gap");
+
     let left = ui
         .create(WidgetKind::Container, None)
         .expect("create left column");
     ui.set_container_direction(left, ContainerDirection::Vertical)
         .expect("left direction");
+    ui.set_container_gap(left, 8).expect("left gap");
     ui.set_size(left, 210, 620).expect("sidebar size");
+
     let places_list = ui
         .create(WidgetKind::DataList, None)
         .expect("create places");
@@ -381,37 +388,50 @@ fn main() {
     ui.set_size(places_list, 210, 170).expect("places size");
     ui.set_size(collections, 210, 330)
         .expect("collections size");
-    let right = ui
-        .create(WidgetKind::Container, None)
-        .expect("create right column");
-    ui.set_container_direction(right, ContainerDirection::Vertical)
-        .expect("right direction");
+
     let content_row = ui
         .create(WidgetKind::Container, None)
         .expect("create content row");
     ui.set_container_direction(content_row, ContainerDirection::Horizontal)
         .expect("content row direction");
+    ui.set_container_gap(content_row, 12).expect("content row gap");
+
+    let right = ui
+        .create(WidgetKind::Container, None)
+        .expect("create right column");
+    ui.set_container_direction(right, ContainerDirection::Vertical)
+        .expect("right direction");
+    ui.set_container_gap(right, 8).expect("right gap");
+
     let inspector = ui
         .create(WidgetKind::Container, None)
         .expect("create inspector");
     ui.set_container_direction(inspector, ContainerDirection::Vertical)
         .expect("inspector direction");
+    ui.set_container_gap(inspector, 8).expect("inspector gap");
     // Inspector column geometry (B-461): the lane budget inside the 1100 px
     // window is sidebar 210 + gap + grid 640 + gap + inspector 226, so the
     // column and its controls stay inside the client area instead of spilling
     // past the right window edge (the pre-fix layout clipped the rating
     // buttons and the counts line there).
     ui.set_size(inspector, 226, 620).expect("inspector size");
+
     let toolbar = ui
         .create(WidgetKind::Container, None)
         .expect("create toolbar");
     ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
         .expect("toolbar direction");
+    ui.set_container_gap(toolbar, 8).expect("toolbar gap");
+    ui.set_size(toolbar, 640, 32).expect("toolbar size");
+
     let controls = ui
         .create(WidgetKind::Container, None)
         .expect("create controls row");
     ui.set_container_direction(controls, ContainerDirection::Horizontal)
         .expect("controls direction");
+    ui.set_container_gap(controls, 8).expect("controls gap");
+    ui.set_size(controls, 640, 28).expect("controls size");
+
     // Two control rows (B-461): search + filter and sort + descending. One
     // combined row measured ~824 px, which pushed the whole right column (and
     // the inspector behind it) past the client area; split, the widest row
@@ -421,11 +441,17 @@ fn main() {
         .expect("create sort controls row");
     ui.set_container_direction(controls_sort, ContainerDirection::Horizontal)
         .expect("sort controls direction");
+    ui.set_container_gap(controls_sort, 8).expect("sort controls gap");
+    ui.set_size(controls_sort, 640, 28).expect("sort controls size");
+
     let grid = ui.create(WidgetKind::Container, None).expect("create grid");
     ui.set_container_direction(grid, ContainerDirection::Vertical)
         .expect("grid direction");
     ui.set_container_scroll(grid, false, true)
         .expect("grid scrolls vertically");
+    ui.set_container_gap(grid, 6).expect("grid gap");
+    ui.set_size(grid, 640, 480).expect("grid size");
+
     let mut tiles: Vec<WidgetId> = Vec::with_capacity(shell::DEFAULT_TILES_PER_PAGE);
     for _ in 0..shell::GRID_ROWS {
         let row = ui
@@ -433,6 +459,8 @@ fn main() {
             .expect("create tile row");
         ui.set_container_direction(row, ContainerDirection::Horizontal)
             .expect("tile row direction");
+        ui.set_container_gap(row, 6).expect("tile row gap");
+        ui.set_size(row, 640, 120).expect("tile row size");
         ui.attach(grid, row).expect("attach tile row");
         for _ in 0..shell::GRID_COLUMNS {
             let tile = ui.create(WidgetKind::Image, None).expect("create tile");
