@@ -302,10 +302,14 @@ GALLERY_APPDATA_DIR="${ROOT_DIR}/target/capture-appdata"
 prepare_gallery_fixture() {
   rm -rf "${GALLERY_FIXTURE_DIR}"
   mkdir -p "${GALLERY_FIXTURE_DIR}" "${GALLERY_APPDATA_DIR}/data" "${GALLERY_APPDATA_DIR}/config"
+  local font="/System/Library/Fonts/Supplemental/Arial.ttf"
+  if [[ ! -f "${font}" ]]; then
+    font="/System/Library/Fonts/Helvetica.ttc"
+  fi
   local index=0 color
   for color in "#c0392b" "#e67e22" "#f1c40f" "#2ecc71" "#1abc9c" "#3498db" "#9b59b6" "#34495e" "#e74c3c" "#16a085" "#8e44ad" "#d35400"; do
     index=$((index + 1))
-    convert -size 320x220 "xc:${color}" -gravity center -pointsize 48 -fill white \
+    magick -size 320x220 "xc:${color}" -font "${font}" -gravity center -pointsize 48 -fill white \
       -annotate 0 "Sample ${index}" "${GALLERY_FIXTURE_DIR}/sample-$(printf '%02d' "${index}").png"
   done
 }
