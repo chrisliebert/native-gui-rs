@@ -11,7 +11,7 @@ use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientat
 use crate::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    ImageFit, LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
+    ImageFit, LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, TextRun, Ui, UiEvent, WidgetId,
     WidgetKind, WidgetProperty, WidgetSpec,
 };
 
@@ -840,6 +840,28 @@ impl Backend for MockBackend {
         };
         spec.ensure_property(WidgetProperty::TextCompletion)?;
         spec.completion_items = items.to_vec();
+        Ok(())
+    }
+
+    fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::PlaceholderText)?;
+        spec.placeholder_text = if text.is_empty() {
+            None
+        } else {
+            Some(text.to_owned())
+        };
+        Ok(())
+    }
+
+    fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::RichTextRuns)?;
+        spec.rich_text_runs = runs.to_vec();
         Ok(())
     }
 

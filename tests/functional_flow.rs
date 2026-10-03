@@ -1715,10 +1715,8 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::CalendarSelectionMode => {
             |ui, id| ui.set_calendar_selection_mode(id, CalendarSelectionMode::Range)
         }
-        WidgetProperty::RichTextRuns => |ui, id| {
-            let spec = ui.widget(id).ok_or(GuiError::WidgetNotFound(id.0))?;
-            spec.ensure_property(WidgetProperty::RichTextRuns)
-        },
+        WidgetProperty::RichTextRuns => |ui, id| ui.set_rich_text_runs(id, &[]),
+        WidgetProperty::PlaceholderText => |ui, id| ui.set_placeholder_text(id, "Search..."),
     }
 }
 

@@ -102,7 +102,8 @@ pub use properties::{
 pub use routes::Routes;
 pub use taffy;
 pub use theme::{
-    Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing, ThemeTypography,
+    HighContrastPreset, Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing,
+    ThemeTypography,
 };
 pub use toolbar::{
     ToolDisplay, ToolId, ToolInteraction, ToolSpec, ToolUpdate, ToolbarError, ToolbarItem,
@@ -113,8 +114,8 @@ pub use widgets::{
     abstractable_widget_types, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    ImageFit, LabelAlignment, LabelWrap, LabelWrapMode, RowDelta, RowKey, RowSet, TreeItem,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ImageFit, LabelAlignment, LabelWrap, LabelWrapMode, RowDelta, RowKey, RowSet, TextRun,
+    TextStyle, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 pub use window_state::{
     clamp_to_displays, get_window_state_path, load_window_geometry_from_path,
