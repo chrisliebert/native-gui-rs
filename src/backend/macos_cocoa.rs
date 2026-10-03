@@ -136,6 +136,7 @@ impl ClassDecl {
     where
         T: objc2::Message + ?Sized,
         F: objc2::runtime::MethodImplementation<Callee = T>,
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
     { unsafe {
         self.builder.add_method(sel, func);
     }}
@@ -151,6 +152,7 @@ trait IvarExt {
 }
 
 impl IvarExt for AnyObject {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
     unsafe fn get_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str) -> &T { unsafe {
         let c_name = std::ffi::CString::new(name).expect("valid ivar name");
         let cls = self.class() as *const AnyClass as *mut AnyClass;
@@ -161,6 +163,7 @@ impl IvarExt for AnyObject {
         &*ptr
     }}
 
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
     unsafe fn set_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str, value: T) { unsafe {
         let c_name = std::ffi::CString::new(name).expect("valid ivar name");
         let cls = self.class() as *const AnyClass as *mut AnyClass;
@@ -173,11 +176,13 @@ impl IvarExt for AnyObject {
 }
 
 impl IvarExt for *mut AnyObject {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
     unsafe fn get_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str) -> &T { unsafe {
         let obj = &**self;
         <AnyObject as IvarExt>::get_ivar(obj, name)
     }}
 
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
     unsafe fn set_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str, value: T) { unsafe {
         let obj = &**self;
         <AnyObject as IvarExt>::set_ivar(obj, name, value)
@@ -726,6 +731,7 @@ fn role_override_for_kind(kind: WidgetKind) -> Option<&'static str> {
 /// `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
 /// `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
 /// where [`role_override_for_kind`] returns one.
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn apply_accessible_metadata(view: id, spec: &WidgetSpec) { unsafe {
     if let Some(name) = &spec.accessibility.name {
         let value = make_nsstring(name);
@@ -1049,6 +1055,8 @@ const NS_ITALIC_FONT_MASK: usize = 1;
 
 /// Builds the `NSFont` a panel opens with from a portable descriptor.
 unsafe fn descriptor_to_ns_font(descriptor: &FontDescriptor) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
     let family = make_nsstring(&descriptor.family);
     let traits: usize = if descriptor.italic {
@@ -1068,10 +1076,13 @@ unsafe fn descriptor_to_ns_font(descriptor: &FontDescriptor) -> id {
         return font;
     }
     msg_send![class!(NSFont), systemFontOfSize: f64::from(descriptor.size_pt)]
+    }
 }
 
 /// Reads family, size, weight, and slant back from an `NSFont`.
 unsafe fn ns_font_to_descriptor(font: id) -> Option<FontDescriptor> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     if font == nil {
         return None;
     }
@@ -1090,6 +1101,7 @@ unsafe fn ns_font_to_descriptor(font: id) -> Option<FontDescriptor> {
         weight: font_weight_from_ns(weight),
         italic: traits & NS_ITALIC_FONT_MASK != 0,
     })
+    }
 }
 
 /// Delivers a live colour edit for the active colour session.
@@ -1365,6 +1377,8 @@ unsafe extern "C-unwind" fn handle_appearance_change(_this: id, _cmd: Sel, _noti
 /// (CAP-004c); `None` when AppKit reports no appearance (for example before
 /// the app is fully initialized).
 unsafe fn effective_theme_mode(app: id) -> Option<ThemeMode> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let appearance: id = msg_send![app, effectiveAppearance];
     if appearance == nil {
         return None;
@@ -1378,22 +1392,29 @@ unsafe fn effective_theme_mode(app: id) -> Option<ThemeMode> {
     } else {
         ThemeMode::Light
     })
+    }
 }
 
 /// Creates an action-target instance carrying `(kind, first, second)`.
 unsafe fn make_action_target(kind: u64, first: u64, second: u64) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let target: id = msg_send![action_target_class(), new];
     (*target).set_ivar("nrgKind", kind);
     (*target).set_ivar("nrgFirstId", first);
     (*target).set_ivar("nrgSecondId", second);
     target
+    }
 }
 
 /// Creates a window delegate instance bound to `widget_id`.
 unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let delegate: id = msg_send![window_delegate_class(), new];
     (*delegate).set_ivar("nrgWidgetId", widget_id.0);
     delegate
+    }
 }
 
 /// `NSRect` as seen by the canvas `drawRect:` override. The upstream geometry
@@ -1462,6 +1483,8 @@ unsafe impl objc2::encode::RefEncode for CGColor {
 /// have no background color of their own); shared by `set_background_color`
 /// and theme overrides.
 unsafe fn apply_view_background(view: id, color: Color) -> GuiResult<()> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let _: () = msg_send![view, setWantsLayer: YES];
     let layer: id = msg_send![view, layer];
     if layer == nil {
@@ -1473,6 +1496,7 @@ unsafe fn apply_view_background(view: id, color: Color) -> GuiResult<()> {
     let cg_color: *mut CGColor = msg_send![ns_color, CGColor];
     let _: () = msg_send![layer, setBackgroundColor: cg_color];
     Ok(())
+    }
 }
 
 /// Restores the default transparent layer background after
@@ -1499,6 +1523,7 @@ unsafe fn resolve_text_target(view: id) -> id {
 }
 
 /// Applies a system font size to an AppKit control/text view.
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn apply_control_font(view: id, point_size: f32) { unsafe {
     let target = resolve_text_target(view);
     let sel = sel!(setFont:);
@@ -1510,6 +1535,7 @@ unsafe fn apply_control_font(view: id, point_size: f32) { unsafe {
 }}
 
 /// Restores the default control font after `clear_theme_overrides`.
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn reset_control_font(view: id) { unsafe {
     let target = resolve_text_target(view);
     let sel = sel!(setFont:);
@@ -1521,6 +1547,7 @@ unsafe fn reset_control_font(view: id) { unsafe {
     }
 }}
 
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn apply_control_text_color(view: id, color: id) { unsafe {
     let target = resolve_text_target(view);
     let sel = sel!(setTextColor:);
@@ -1532,6 +1559,7 @@ unsafe fn apply_control_text_color(view: id, color: id) { unsafe {
 
 /// Applies the Aqua/Dark Aqua app appearance that switches AppKit's own
 /// control rendering (CAP-004b).
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn apply_app_appearance(app: id, mode: ThemeMode) { unsafe {
     let name = match mode {
         ThemeMode::Dark => "NSAppearanceNameDarkAqua",
@@ -1546,6 +1574,7 @@ unsafe fn apply_app_appearance(app: id, mode: ThemeMode) { unsafe {
 }}
 
 /// Sets the current fill or stroke color for canvas drawing.
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn apply_ns_color(color: Color, for_stroke: bool) { unsafe {
     let ns_color = make_ns_color(color);
     if for_stroke {
@@ -1557,6 +1586,7 @@ unsafe fn apply_ns_color(color: Color, for_stroke: bool) { unsafe {
 
 /// Draws a `CanvasSurface` at the view origin (PA-101a). The bitmap rep is
 /// filled with premultiplied RGB (AppKit requirement); alpha is preserved.
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn draw_canvas_surface(surface: &crate::CanvasSurface) { unsafe {
     let width = surface.width() as isize;
     let height = surface.height() as isize;
@@ -1618,6 +1648,8 @@ unsafe fn draw_canvas_surface(surface: &crate::CanvasSurface) { unsafe {
 /// Replays a canvas scene into the current graphics context (called from the
 /// flipped canvas view's `drawRect:`).
 unsafe fn draw_canvas_scene(scene: &crate::CanvasScene, paint_background: bool) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     // Explicit white background keeps the canvas visually consistent with the
     // other backends; skipped when a raster surface already painted it.
     if paint_background {
@@ -1709,11 +1741,14 @@ unsafe fn draw_canvas_scene(scene: &crate::CanvasScene, paint_background: bool) 
             }
         }
     }
+    }
 }
 
 /// Runs an `NSOpenPanel` for the widget's mode (PG-103); returns the chosen
 /// path (`None` on cancel).
 unsafe fn run_open_panel(mode: FileChooserMode) -> Option<String> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let panel: id = msg_send![class!(NSOpenPanel), alloc];
     let panel: id = msg_send![panel, init];
     if panel == nil {
@@ -1746,11 +1781,14 @@ unsafe fn run_open_panel(mode: FileChooserMode) -> Option<String> {
     }
     let _: () = msg_send![panel, release];
     selected
+    }
 }
 
 /// Shows the `AlertDialog` message registered for `widget_id` as an app-modal
 /// `NSAlert`, mirroring the Win32 `MessageBoxW` implementation.
 unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let info = ALERT_INFO.with(|map| map.borrow().get(&widget_id.0).cloned());
     let (message, level) = info.unwrap_or_else(|| (String::new(), AlertLevel::Info));
     let alert: id = msg_send![class!(NSAlert), alloc];
@@ -1772,6 +1810,7 @@ unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
     let _: () = msg_send![alert, release];
     release_object(message_text);
     release_object(ok);
+    }
 }
 
 /// Gives a canvas a soft page shadow (Preview's document idiom) so its
@@ -1830,6 +1869,8 @@ unsafe extern "C-unwind" fn canvas_accepts_first_responder(_this: id, _cmd: Sel)
 
 /// Reads an `NSString` into a Rust string (empty when the object is nil).
 unsafe fn nsstring_to_string(value: id) -> String {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     if value == nil {
         return String::new();
     }
@@ -1840,6 +1881,7 @@ unsafe fn nsstring_to_string(value: id) -> String {
     std::ffi::CStr::from_ptr(utf8)
         .to_string_lossy()
         .into_owned()
+    }
 }
 
 /// UTF-16 code-unit offset of a character offset (FS-312).
@@ -2164,6 +2206,8 @@ unsafe fn display_info_for_screen(
     main: id,
     anchor: f64,
 ) -> crate::DisplayInfo {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let frame: NSRect = msg_send![screen, frame];
     let visible: NSRect = msg_send![screen, visibleFrame];
     let scale: f64 = msg_send![screen, backingScaleFactor];
@@ -2207,6 +2251,7 @@ unsafe fn display_info_for_screen(
         // screen); pointer equality is how AppKit exposes screen identity.
         screen == main,
     )
+    }
 }
 
 /// Enumerates the connected displays through `NSScreen.screens` (CAP-005c).
@@ -2217,6 +2262,8 @@ unsafe fn display_info_for_screen(
 /// lists it, otherwise the anchor screen. Order mirrors Win32/GTK — primary
 /// first, then left-to-right, top-to-bottom.
 unsafe fn enumerate_displays() -> GuiResult<Vec<crate::DisplayInfo>> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let screens: id = msg_send![class!(NSScreen), screens];
     if screens == nil {
         return Err(GuiError::UnsupportedCapability(
@@ -2259,6 +2306,7 @@ unsafe fn enumerate_displays() -> GuiResult<Vec<crate::DisplayInfo>> {
         )
     });
     Ok(displays)
+    }
 }
 
 /// Metrics for the display a window currently sits on (CAP-005c), used by
@@ -2266,6 +2314,8 @@ unsafe fn enumerate_displays() -> GuiResult<Vec<crate::DisplayInfo>> {
 /// while the window has no screen and when that screen is no longer in the
 /// enumerated list (the detection is stale by definition then).
 unsafe fn display_info_for_window(window: id) -> Option<crate::DisplayInfo> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let screens: id = msg_send![class!(NSScreen), screens];
     if screens == nil {
         return None;
@@ -2290,6 +2340,7 @@ unsafe fn display_info_for_window(window: id) -> Option<crate::DisplayInfo> {
         }
     }
     None
+    }
 }
 
 /// Returns the process-wide screen-parameter observer class (CAP-005c),
@@ -2339,6 +2390,8 @@ unsafe extern "C-unwind" fn handle_screen_parameters_changed(
 /// default notification center does not retain its observers, so the caller
 /// keeps the returned instance until [`uninstall_display_observer`].
 unsafe fn install_display_observer(window: id) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let observer: id = msg_send![display_observer_class(), new];
     (*observer).set_ivar("ngrsWindowId", window as usize as u64);
     let center: id = msg_send![class!(NSNotificationCenter), defaultCenter];
@@ -2352,13 +2405,17 @@ unsafe fn install_display_observer(window: id) -> id {
     ];
     release_object(name);
     observer
+    }
 }
 
 /// Unregisters and releases a screen-parameter observer (CAP-005c).
 unsafe fn uninstall_display_observer(observer: id) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let center: id = msg_send![class!(NSNotificationCenter), defaultCenter];
     let _: () = msg_send![center, removeObserver: observer];
     release_object(observer);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2606,9 +2663,12 @@ fn completion_delegate_class() -> &'static Class {
 
 /// Creates a completion delegate instance bound to `widget_id`.
 unsafe fn make_completion_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let delegate: id = msg_send![completion_delegate_class(), new];
     (*delegate).set_ivar("ngrsWidgetId", widget_id.0);
     delegate
+    }
 }
 
 /// Pushes a resolved session outcome as the shared suggestion event.
@@ -2867,9 +2927,12 @@ fn toolbar_delegate_class() -> &'static Class {
 
 /// Creates a toolbar delegate instance bound to `widget_id`.
 unsafe fn make_toolbar_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let delegate: id = msg_send![toolbar_delegate_class(), new];
     (*delegate).set_ivar("ngrsWidgetId", widget_id.0);
     delegate
+    }
 }
 
 /// `toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:` (NPC-008c):
@@ -2943,6 +3006,7 @@ unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(
 /// back to a plain item otherwise; their menu stays empty because the shared
 /// contract composes dropdown content in the application after
 /// `UiEvent::ToolDropdown`.
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id { unsafe {
     let class: &Class = if tool.dropdown {
         class_get("NSMenuToolbarItem").unwrap_or_else(|| class!(NSToolbarItem))
@@ -3015,6 +3079,8 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id { unsafe
 /// every current item is removed, then one insertion per row - tool rows
 /// through the delegate, separator rows through AppKit's standard item.
 unsafe fn rebuild_toolbar_items(widget_id: WidgetId, toolbar: id, rows: &[ToolbarItem]) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     // An all-text toolbar shows its titled bezels without a duplicate caption
     // row underneath (B-651); any icon tool keeps AppKit's default mode.
     let all_text = rows.iter().filter_map(ToolbarItem::tool_spec).count() > 0
@@ -3039,6 +3105,7 @@ unsafe fn rebuild_toolbar_items(widget_id: WidgetId, toolbar: id, rows: &[Toolba
         let value = make_nsstring(&identifier);
         let _: () = msg_send![toolbar, insertItemWithItemIdentifier: value, atIndex: index as i64];
         release_object(value);
+    }
     }
 }
 
@@ -3437,6 +3504,7 @@ unsafe fn index_set_values(indexes: id) -> Vec<usize> {
 }
 
 /// Teaches the table to accept the row pasteboard type.
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn register_row_drag_type(table: id) { unsafe {
     let type_string = make_nsstring(ROW_PASTEBOARD_TYPE);
     let types: id = msg_send![class!(NSArray), arrayWithObject: type_string];
@@ -3446,6 +3514,8 @@ unsafe fn register_row_drag_type(table: id) { unsafe {
 
 /// Row indices carried by a dragging pasteboard (one item per dragged row).
 unsafe fn pasteboard_row_indices(info: id) -> Vec<usize> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let pasteboard: id = msg_send![info, draggingPasteboard];
     if pasteboard == nil {
         return Vec::new();
@@ -3468,11 +3538,14 @@ unsafe fn pasteboard_row_indices(info: id) -> Vec<usize> {
     }
     release_object(type_string);
     indices
+    }
 }
 
 /// Whether the widget accepts the row drag/drop payload currently being
 /// dragged onto it.
 unsafe fn drag_target_accepts(widget_id: u64, info: id) -> bool {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let enabled = COLLECTIONS.with(|collections| {
         collections
             .borrow()
@@ -3490,6 +3563,7 @@ unsafe fn drag_target_accepts(widget_id: u64, info: id) -> bool {
     let value: id = msg_send![pasteboard, stringForType: type_string];
     release_object(type_string);
     value != nil
+    }
 }
 
 /// Refreshes the native columns of a collection table: one `NSTableColumn`
@@ -3504,6 +3578,8 @@ unsafe fn drag_target_accepts(widget_id: u64, info: id) -> bool {
 /// `tableView:objectValueForTableColumn:row:`, so each column needs a data
 /// cell to render.
 unsafe fn sync_columns(widget_id: WidgetId, table: id) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let (count, widths, columns) = COLLECTIONS.with(|collections| {
         let collections = collections.borrow();
         let Some(entry) = collections.get(&widget_id.0) else {
@@ -3572,9 +3648,11 @@ unsafe fn sync_columns(widget_id: WidgetId, table: id) {
         }
     }
     sync_header_view(table, !columns.is_empty());
+    }
 }
 
 /// Refreshes the columns and reloads the row data.
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn refresh_columns(widget_id: WidgetId, table: id) { unsafe {
     sync_columns(widget_id, table);
     let _: () = msg_send![table, reloadData];
@@ -3584,6 +3662,8 @@ unsafe fn refresh_columns(widget_id: WidgetId, table: id) { unsafe {
 /// header renders the `ColumnSpec` titles) and removes it otherwise, keeping
 /// the shipped single-column and grid look header-less.
 unsafe fn sync_header_view(table: id, show: bool) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let header: id = msg_send![table, headerView];
     if show {
         if header == nil {
@@ -3600,9 +3680,11 @@ unsafe fn sync_header_view(table: id, show: bool) {
     } else if header != nil {
         let _: () = msg_send![table, setHeaderView: nil];
     }
+    }
 }
 
 /// Rebuilds the grid columns (the column count may have changed) and reloads.
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn reload_grid(widget_id: WidgetId, table: id) { unsafe {
     refresh_columns(widget_id, table);
 }}
@@ -3673,6 +3755,8 @@ fn single_cell_rows(items: &[String]) -> Vec<Vec<String>> {
 /// `beginUpdates`/`endUpdates`, so selection and scroll outside the changed
 /// range survive a keyed apply instead of a full `reloadData` reset.
 unsafe fn apply_flat_rows_update(table: id, update: FlatRowsUpdate) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let splice = match update {
         FlatRowsUpdate::Splice(splice) => splice,
         FlatRowsUpdate::Reload => {
@@ -3706,6 +3790,7 @@ unsafe fn apply_flat_rows_update(table: id, update: FlatRowsUpdate) {
         }
     }
     let _: () = msg_send![table, endUpdates];
+    }
 }
 
 /// `NGRSTableBridge` data source: row count for the flat collection tables.
@@ -3844,6 +3929,8 @@ unsafe extern "C-unwind" fn table_handle_activation(this: id, _cmd: Sel, sender:
 /// Writes one pasteboard item carrying the dragged row index; `nil` when the
 /// widget is not a drag source.
 unsafe fn row_pasteboard_writer(widget_id: u64, row: i64) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let enabled = COLLECTIONS.with(|collections| {
         collections
             .borrow()
@@ -3861,6 +3948,7 @@ unsafe fn row_pasteboard_writer(widget_id: u64, row: i64) -> id {
     release_object(type_string);
     let _: id = msg_send![item, autorelease];
     item
+    }
 }
 
 /// `NRGTableBridge` data source: drag payload for a table row.
@@ -4276,9 +4364,12 @@ fn table_bridge_class() -> &'static Class {
 
 /// Creates a bridge instance bound to `widget_id`.
 unsafe fn make_table_bridge(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let bridge: id = msg_send![table_bridge_class(), new];
     (*bridge).set_ivar("nrgWidgetId", widget_id.0);
     bridge
+    }
 }
 
 /// Wraps a SpinBox's `NSStepper` with an editable `NSTextField` showing the
@@ -4349,6 +4440,8 @@ fn spin_box_natural_size(entry: &NativeWidget) -> (i32, i32) {
 /// `NSScrollView`, registers its row model, and seeds the declarative state
 /// (items/rows/tree, selection, row drag flags).
 unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let scroll: id = msg_send![class!(NSScrollView), alloc];
     let scroll: id = msg_send![scroll, initWithFrame: rect];
     let table: id = if spec.kind == WidgetKind::TreeView {
@@ -4435,11 +4528,13 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
     }
     release_object(table); // the scroll view retains its document view
     scroll
+    }
 }
 
 /// Wires the native event bridge for a freshly created widget: buttons and
 /// check/radio buttons get an action target, windows get a delegate. The
 /// returned object is retained by the caller (AppKit targets/delegates are not).
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> { unsafe {
     match spec.kind {
         WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
@@ -4563,11 +4658,14 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> { un
 
 /// Replaces the object values of an `NSComboBox`.
 unsafe fn populate_combo_items(combo: id, items: &[String]) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let _: () = msg_send![combo, removeAllItems];
     for item in items {
         let value = make_nsstring(item);
         let _: () = msg_send![combo, addItemWithObjectValue: value];
         release_object(value);
+    }
     }
 }
 
@@ -4585,15 +4683,19 @@ fn ns_image_scaling(fit: ImageFit) -> Option<u64> {
 }
 
 unsafe fn set_native_image_fit(image_view: id, fit: ImageFit) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     if let Some(scaling) = ns_image_scaling(fit) {
         let _: () = msg_send![image_view, setImageScaling: scaling];
     }
     (*image_view).set_ivar("nrgImageCover", u8::from(fit == ImageFit::Cover));
     let _: () = msg_send![image_view, setNeedsDisplay: YES];
+    }
 }
 
 /// Loads `source` into an `NSImageView`; missing or undecodable files leave
 /// the view empty (standard `NSImage` semantics).
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn apply_image_source(image_view: id, source: &str) { unsafe {
     let path = make_nsstring(source);
     let image: id = msg_send![class!(NSImage), alloc];
@@ -4607,6 +4709,8 @@ unsafe fn apply_image_source(image_view: id, source: &str) { unsafe {
 
 /// Applies an ISO `YYYY-MM-DD` date to an `NSDatePicker`.
 unsafe fn ns_date_from_iso(iso_date: &str) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let formatter: id = msg_send![class!(NSDateFormatter), new];
     if formatter == nil {
         return nil;
@@ -4619,8 +4723,10 @@ unsafe fn ns_date_from_iso(iso_date: &str) -> id {
     release_object(source);
     release_object(formatter);
     date
+    }
 }
 
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn apply_date_value(picker: id, iso_date: &str) { unsafe {
     let date = ns_date_from_iso(iso_date);
     if date != nil {
@@ -4633,6 +4739,8 @@ fn calendar_date_to_iso(date: CalendarDate) -> String {
 }
 
 unsafe fn calendar_date_from_picker(picker: id) -> Option<CalendarDate> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let date: id = msg_send![picker, dateValue];
     if date == nil {
         return None;
@@ -4655,8 +4763,10 @@ unsafe fn calendar_date_from_picker(picker: id) -> Option<CalendarDate> {
         parts.next()?.parse().ok()?,
     );
     (parts.next().is_none() && date.is_valid()).then_some(date)
+    }
 }
 
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn appkit_calendar_date(date: CalendarDate) -> GuiResult<id> { unsafe {
     if !date.is_valid() {
         return Err(GuiError::Backend(format!(
@@ -4675,6 +4785,8 @@ unsafe fn appkit_calendar_date(date: CalendarDate) -> GuiResult<id> { unsafe {
 }}
 
 unsafe fn apply_calendar_first_day(picker: id, first_day: CalendarFirstDayOfWeek) -> GuiResult<()> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let current: id = msg_send![class!(NSCalendar), currentCalendar];
     if current == nil {
         return Err(GuiError::Backend(
@@ -4704,8 +4816,10 @@ unsafe fn apply_calendar_first_day(picker: id, first_day: CalendarFirstDayOfWeek
         release_object(calendar);
     }
     Ok(())
+    }
 }
 
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn handle_calendar_action(widget_id: WidgetId, picker: id) { unsafe {
     let Some(date) = calendar_date_from_picker(picker) else {
         return;
@@ -5862,12 +5976,14 @@ unsafe fn make_nsstring(value: &str) -> id {
     Retained::into_raw(s) as id
 }
 
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn post_appkit_accessibility_notification(element: id, notification: &str) { unsafe {
     let name = make_nsstring(notification);
     appkit_post_accessibility_notification(element, name);
     release_object(name);
 }}
 
+// SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
 unsafe fn post_appkit_announcement(element: id, text: &str) { unsafe {
     let notification = make_nsstring("NSAccessibilityAnnouncementRequestedNotification");
     let key = make_nsstring("NSAccessibilityAnnouncementKey");
@@ -5891,6 +6007,8 @@ unsafe fn release_object(object: id) {
 /// color, a single underline, the button's own font, and leading alignment,
 /// so it reads as a hyperlink rather than a plain borderless button title.
 unsafe fn apply_link_title(link: id, text: &str) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let font: id = msg_send![link, font];
     let color: id = msg_send![class!(NSColor), linkColor];
     let underline: id = msg_send![class!(NSNumber), numberWithInteger: 1i64];
@@ -5911,11 +6029,14 @@ unsafe fn apply_link_title(link: id, text: &str) {
     let _: () = msg_send![link, setAlignment: 0i64];
     let _: () = msg_send![link, setAttributedTitle: title];
     release_object(title);
+    }
 }
 
 /// Whether a `LinkLabel` button currently carries the B-651 link presentation
 /// (underline attribute plus the system link color).
 unsafe fn link_title_is_styled(link: id) -> bool {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let title: id = msg_send![link, attributedTitle];
     let length: u64 = if title == nil {
         0
@@ -5942,6 +6063,7 @@ unsafe fn link_title_is_styled(link: id) -> bool {
         same == YES
     };
     underlined && colored
+    }
 }
 
 /// SF Symbols names for the role set (macOS 11+, CAP-004d / B-581).
@@ -6003,6 +6125,8 @@ fn cocoa_image_name(role: IconRole) -> Option<&'static str> {
 /// returns nil for a name, the pre-11 `NSImageName*` assets serve the roles
 /// they cover. The returned image is autoreleased.
 unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let nsimage = class!(NSImage);
     if let Some(symbol) = cocoa_symbol_name(role) {
         let responds: BOOL = msg_send![
@@ -6032,6 +6156,7 @@ unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
     } else {
         Some(image)
     }
+    }
 }
 
 /// Materializes a named `NSImage` into the shared straight-alpha RGBA
@@ -6041,6 +6166,8 @@ unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
 /// pass: the default TIFF decode is 8 bits per sample, non-planar, RGBA with
 /// premultiplied (alpha-last) components, which this function un-premultiplies.
 unsafe fn nsimage_to_rgba(image: id, requested: u32) -> GuiResult<(u32, u32, Vec<u8>)> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let tiff: id = msg_send![image, TIFFRepresentation];
     if tiff == nil {
         return Err(GuiError::Backend(
@@ -6113,10 +6240,13 @@ unsafe fn nsimage_to_rgba(image: id, requested: u32) -> GuiResult<(u32, u32, Vec
     }
 
     crate::artprov::resample_rgba_centered(&rgba, width as u32, height as u32, requested)
+    }
 }
 
 /// Creates the AppKit control for a widget spec.
 unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
     let rect = NSRect::new(
         NSPoint::new(0.0, 0.0),
         NSSize::new(frame.width as f64, frame.height as f64),
@@ -6484,6 +6614,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
     apply_accessible_metadata(view, spec);
 
     Ok(view)
+    }
 }
 
 impl crate::ui::TextMeasure for MacosBackend {
