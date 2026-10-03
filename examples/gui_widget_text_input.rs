@@ -18,7 +18,7 @@
 //! the same contract through the Mock fixtures.
 
 use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 /// The suggestion corpus (mirrored by the headless twin). Filtering is
 /// lane-owned; the documented default is a case-insensitive prefix match on
@@ -148,6 +148,11 @@ impl<B: Backend> App<B> for CompletionDemo {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("TextInput completion"))?;
         ui.set_size(window, 760, 600)?;
+        let root = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.set_container_padding(root, 16)?;
+        ui.set_container_gap(root, 8)?;
+        ui.attach(window, root)?;
 
         let intro = ui.create(
             WidgetKind::Label,
@@ -155,14 +160,12 @@ impl<B: Backend> App<B> for CompletionDemo {
                 "Type a command prefix — the field suggests matching commands. Up/Down selects, Enter commits, Escape dismisses.",
             ),
         )?;
-        ui.attach(window, intro)?;
-        ui.set_position(intro, 16, 12)?;
-        ui.set_size(intro, 728, 44)?;
+        ui.attach(root, intro)?;
+        ui.set_min_size(intro, 0, 44)?;
 
         let input = ui.create(WidgetKind::TextInput, Some(""))?;
-        ui.attach(window, input)?;
-        ui.set_position(input, 16, 64)?;
-        ui.set_size(input, 728, 28)?;
+        ui.attach(root, input)?;
+        ui.set_min_size(input, 360, 28)?;
         let items: Vec<String> = COMMANDS
             .iter()
             .map(|command| (*command).to_owned())
@@ -170,9 +173,7 @@ impl<B: Backend> App<B> for CompletionDemo {
         ui.set_text_completion_items(input, &items)?;
 
         let status = ui.create(WidgetKind::Label, Some(&status_line("")))?;
-        ui.attach(window, status)?;
-        ui.set_position(status, 16, 100)?;
-        ui.set_size(status, 728, 22)?;
+        ui.attach(root, status)?;
 
         let contract = ui.create(
             WidgetKind::Label,
@@ -180,34 +181,31 @@ impl<B: Backend> App<B> for CompletionDemo {
                 "A commit is a notification, not a model write: the accepted text is applied by the app through Ui::set_text.",
             ),
         )?;
-        ui.attach(window, contract)?;
-        ui.set_position(contract, 16, 128)?;
-        ui.set_size(contract, 728, 22)?;
+        ui.attach(root, contract)?;
 
         let log_label = ui.create(WidgetKind::Label, Some("Event log:"))?;
-        ui.attach(window, log_label)?;
-        ui.set_position(log_label, 16, 158)?;
-        ui.set_size(log_label, 728, 22)?;
+        ui.attach(root, log_label)?;
 
         let log = ui.create(WidgetKind::TextArea, Some(""))?;
-        ui.attach(window, log)?;
-        ui.set_position(log, 16, 184)?;
-        ui.set_size(log, 728, 298)?;
+        ui.attach(root, log)?;
+        ui.set_min_size(log, 480, 260)?;
+        ui.set_flex_grow(log, 1.0)?;
+
+        let row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(row, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(row, 10)?;
+        ui.attach(root, row)?;
 
         let reset = ui.create(WidgetKind::Button, Some("Reset field"))?;
-        ui.attach(window, reset)?;
-        ui.set_position(reset, 16, 494)?;
-        ui.set_size(reset, 110, 28)?;
+        ui.attach(row, reset)?;
 
         let focus = ui.create(WidgetKind::Button, Some("Focus input"))?;
-        ui.attach(window, focus)?;
-        ui.set_position(focus, 136, 494)?;
-        ui.set_size(focus, 110, 28)?;
+        ui.attach(row, focus)?;
 
         let guard = ui.create(WidgetKind::Label, Some(GUARD_IDLE))?;
-        ui.attach(window, guard)?;
-        ui.set_position(guard, 16, 534)?;
-        ui.set_size(guard, 728, 44)?;
+        ui.attach(root, guard)?;
+        ui.set_min_size(guard, 0, 44)?;
+        ui.set_layout_root(window)?;
 
         self.ids = Some(Ids {
             intro,
@@ -310,9 +308,7 @@ mod tests {
         // 1. Intro label has sufficient height (>= 40pt) and holds full navigation instructions.
         let intro = ui.widget(ids.intro).expect("intro spec");
         assert_eq!(intro.kind, WidgetKind::Label);
-        assert_eq!(intro.position, Some((16, 12)));
-        let (intro_w, intro_h) = intro.size.expect("intro size");
-        assert_eq!(intro_w, 728);
+        let (_, intro_h) = ui.min_size(ids.intro).expect("intro min size");
         assert!(
             intro_h >= 40,
             "intro height must be at least 40pt to prevent instruction clipping, got {intro_h}"
@@ -323,63 +319,27 @@ mod tests {
             "intro text must include all keyboard navigation instructions"
         );
 
-        // 2. Downstream controls maintain strictly non-overlapping vertical layout.
+        // 2. The event log is the primary pane: it has a minimum but grows.
         let input = ui.widget(ids.input).expect("input spec");
         assert_eq!(input.kind, WidgetKind::TextInput);
-        let (input_x, input_y) = input.position.expect("input pos");
-        let (_, input_h) = input.size.expect("input size");
-        assert_eq!(input_x, 16);
-        assert!(
-            input_y >= 12 + intro_h,
-            "input y ({input_y}) must be below intro bottom ({})",
-            12 + intro_h
-        );
+        assert_eq!(ui.min_size(ids.input).expect("input min size"), (360, 28));
 
         let status = ui.widget(ids.status).expect("status spec");
-        let (_, status_y) = status.position.expect("status pos");
-        let (_, status_h) = status.size.expect("status size");
-        assert!(
-            status_y >= input_y + input_h,
-            "status y ({status_y}) must be below input bottom ({})",
-            input_y + input_h
-        );
+        assert_eq!(status.kind, WidgetKind::Label);
 
         let log = ui.widget(ids.log).expect("log spec");
-        let (_, log_y) = log.position.expect("log pos");
-        let (_, log_h) = log.size.expect("log size");
-        assert!(
-            log_y >= status_y + status_h,
-            "log y ({log_y}) must be below status bottom ({})",
-            status_y + status_h
-        );
+        assert_eq!(log.kind, WidgetKind::TextArea);
+        assert_eq!(ui.min_size(ids.log).expect("log min size"), (480, 260));
+        assert_eq!(ui.flex_grow(ids.log).expect("log flex"), 1.0);
 
         let reset = ui.widget(ids.reset).expect("reset spec");
-        let (_, reset_y) = reset.position.expect("reset pos");
-        let (_, reset_h) = reset.size.expect("reset size");
-        assert!(
-            reset_y >= log_y + log_h,
-            "reset button y ({reset_y}) must be below log bottom ({})",
-            log_y + log_h
-        );
+        assert_eq!(reset.kind, WidgetKind::Button);
 
         let focus = ui.widget(ids.focus).expect("focus spec");
-        let (_, focus_y) = focus.position.expect("focus pos");
-        assert_eq!(reset_y, focus_y);
+        assert_eq!(focus.kind, WidgetKind::Button);
 
         let guard = ui.widget(ids.guard).expect("guard spec");
-        let (_, guard_y) = guard.position.expect("guard pos");
-        let (_, guard_h) = guard.size.expect("guard size");
-        assert!(
-            guard_y >= reset_y + reset_h,
-            "guard y ({guard_y}) must be below buttons ({})",
-            reset_y + reset_h
-        );
-
-        let (_, window_h) = window_spec.size.expect("window size");
-        assert!(
-            guard_y + guard_h <= window_h,
-            "guard bottom ({}) must be within window height ({window_h})",
-            guard_y + guard_h
-        );
+        assert_eq!(guard.kind, WidgetKind::Label);
+        assert_eq!(ui.min_size(ids.guard).expect("guard min size"), (0, 44));
     }
 }

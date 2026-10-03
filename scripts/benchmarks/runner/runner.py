@@ -196,7 +196,8 @@ def _required_provenance(provenance: Any, framework: str) -> list[str]:
     if not isinstance(provenance, dict):
         return ["provenance object is missing"]
     for field in fields:
-        if field not in provenance or provenance[field] in (None, "", []):
+        if field not in provenance or provenance[field] in (None, "") \
+                or (field != "build_flags" and provenance[field] == []):
             reasons.append(f"provenance is missing {field}")
     for field in ("tree_sha256", "adapter_source_sha256", "dependency_lock_sha256"):
         if field in provenance and not _valid_sha(provenance[field]):
@@ -414,6 +415,7 @@ def write_immutable(path: Path, raw: dict[str, Any]) -> None:
 @dataclass(frozen=True)
 class ProcIdentity:
     pid: int
+    state: str
     ppid: int
     pgrp: int
     start_ticks: int
@@ -433,6 +435,7 @@ def read_proc_identity(pid: int, proc_root: Path = Path("/proc")) -> ProcIdentit
     try:
         return ProcIdentity(
             pid=pid,
+            state=fields[0],
             ppid=int(fields[1]),
             pgrp=int(fields[2]),
             start_ticks=int(fields[19]),
@@ -489,10 +492,11 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
     deadline = time.monotonic() + grace_s
     while time.monotonic() < deadline:
         table = scan_proc()
-        live = owned_identities(process.pid, table)
+        live = [item for item in owned_identities(process.pid, table) if item.state != "Z"]
         live.extend(
             table[pid] for pid, start_ticks in known.items()
             if pid in table and table[pid].start_ticks == start_ticks
+            and table[pid].state != "Z"
             and all(item.pid != pid for item in live)
         )
         if not live:
@@ -526,10 +530,11 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
             errors.append(f"cannot kill owned pid {identity.pid}: {exc}")
     time.sleep(0.05)
     table = scan_proc()
-    remaining = owned_identities(process.pid, table)
+    remaining = [item for item in owned_identities(process.pid, table) if item.state != "Z"]
     remaining.extend(
         table[pid] for pid, start_ticks in known.items()
         if pid in table and table[pid].start_ticks == start_ticks
+        and table[pid].state != "Z"
         and all(item.pid != pid for item in remaining)
     )
     if remaining:
@@ -613,7 +618,7 @@ def _new_raw(manifest: dict[str, Any], synthetic: bool) -> dict[str, Any]:
         }),
         "attribution": {
             "status": "unavailable",
-            "reason": "no complete dedicated cgroup v2 process inventory configured",
+            "reason": "process attribution unavailable: no complete dedicated cgroup v2 inventory configured",
         },
         "process": {
             "root_pid": None, "root_start_ticks": None, "exit_code": None,
@@ -707,6 +712,8 @@ def run_manifest(manifest: dict[str, Any], output: Path,
     task_complete_seen = False
     messages: queue.Queue[Any] = queue.Queue()
     stderr_lines: deque[str] = deque(maxlen=100)
+    thread: threading.Thread | None = None
+    stderr_thread: threading.Thread | None = None
     last_sample = 0
     last_process_scan = 0
     cgroup_path = manifest.get("cgroup_path")
@@ -851,6 +858,13 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                 raw["process"]["exit_code"] = process.wait(timeout=1)
             except subprocess.TimeoutExpired:
                 reasons.append("owned root process did not reap after cleanup")
+            if thread is not None:
+                thread.join(timeout=1)
+            if stderr_thread is not None:
+                stderr_thread.join(timeout=1)
+            for stream in (process.stdin, process.stdout, process.stderr):
+                if stream is not None and not stream.closed:
+                    stream.close()
         elif process is not None:
             reasons.append("owned process identity unavailable; cleanup could not be verified")
     raw["process"]["timed_out"] = timed_out
@@ -895,12 +909,11 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         reasons.append("one or more required input/ready/presentation/completion markers are missing")
     if raw["process"]["cleanup_verified"] is not True:
         reasons.append("owned-process cleanup was not verified")
-    if timed_out:
-        raw["status"] = "failed"
-    elif early_exit:
-        raw["status"] = "failed"
-    elif raw["process"]["exit_code"] not in (0, None, -signal.SIGTERM) \
-            or (raw["process"]["exit_code"] == -signal.SIGTERM and not task_complete_seen):
+    if timed_out or early_exit or (
+        raw["process"]["exit_code"] not in (0, None, -signal.SIGTERM)
+    ) or (
+        raw["process"]["exit_code"] == -signal.SIGTERM and not task_complete_seen
+    ):
         raw["status"] = "failed"
     elif reasons:
         raw["status"] = "invalid"
@@ -911,7 +924,8 @@ def run_manifest(manifest: dict[str, Any], output: Path,
     validation = validate_raw(raw)
     if validation:
         raw["reasons"] = list(dict.fromkeys(raw["reasons"] + validation))
-        raw["status"] = "invalid"
+        if raw["status"] == "measured":
+            raw["status"] = "invalid"
         raw["complete"] = False
     write_immutable(output, raw)
     return raw

@@ -19,7 +19,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetKind};
+use native_gui_rs::{ContainerDirection, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -33,6 +33,15 @@ fn main() {
     let window = ui
         .create(WidgetKind::Window, Some("Widget theming"))
         .expect("window should be created");
+    let root = ui
+        .create(WidgetKind::Container, None)
+        .expect("root container should be created");
+    ui.set_container_direction(root, ContainerDirection::Vertical)
+        .expect("root should be vertical");
+    ui.set_container_padding(root, 20)
+        .expect("root padding should be set");
+    ui.set_container_gap(root, 8)
+        .expect("root gap should be set");
     let status = ui
         .create(WidgetKind::Label, Some("Theme mode: dark"))
         .expect("status label should be created");
@@ -70,39 +79,23 @@ fn main() {
         .create(WidgetKind::Button, Some("Switch to light"))
         .expect("toggle button should be created");
 
-    ui.attach(window, status).expect("attach status label");
-    ui.attach(window, heading).expect("attach heading label");
-    ui.attach(window, body).expect("attach body label");
-    ui.attach(window, input).expect("attach text input");
-    ui.attach(window, area).expect("attach text area");
-    ui.attach(window, checkbox).expect("attach checkbox");
-    ui.attach(window, combo).expect("attach combo box");
-    ui.attach(window, progress).expect("attach progress bar");
-    ui.attach(window, panel).expect("attach panel");
-    ui.attach(window, toggle).expect("attach toggle button");
-
-    ui.set_position(status, 20, 16).expect("position status");
-    ui.set_size(status, 580, 24).expect("size status");
-    ui.set_position(heading, 20, 52).expect("position heading");
-    ui.set_size(heading, 320, 30).expect("size heading");
-    ui.set_position(body, 20, 92).expect("position body");
-    ui.set_size(body, 420, 24).expect("size body");
-    ui.set_position(input, 20, 128).expect("position input");
-    ui.set_size(input, 280, 32).expect("size input");
-    ui.set_position(area, 20, 176).expect("position area");
-    ui.set_size(area, 280, 120).expect("size area");
-    ui.set_position(checkbox, 330, 128)
-        .expect("position checkbox");
-    ui.set_size(checkbox, 240, 28).expect("size checkbox");
-    ui.set_position(combo, 330, 168).expect("position combo");
-    ui.set_size(combo, 220, 32).expect("size combo");
-    ui.set_position(progress, 330, 212)
-        .expect("position progress");
-    ui.set_size(progress, 220, 24).expect("size progress");
-    ui.set_position(panel, 20, 316).expect("position panel");
-    ui.set_size(panel, 530, 40).expect("size panel");
-    ui.set_position(toggle, 330, 372).expect("position toggle");
-    ui.set_size(toggle, 220, 36).expect("size toggle");
+    ui.attach(window, root).expect("attach root container");
+    ui.attach(root, status).expect("attach status label");
+    ui.attach(root, heading).expect("attach heading label");
+    ui.attach(root, body).expect("attach body label");
+    ui.attach(root, input).expect("attach text input");
+    ui.attach(root, area).expect("attach text area");
+    ui.attach(root, checkbox).expect("attach checkbox");
+    ui.attach(root, combo).expect("attach combo box");
+    ui.attach(root, progress).expect("attach progress bar");
+    ui.attach(root, panel).expect("attach panel");
+    ui.attach(root, toggle).expect("attach toggle button");
+    ui.set_min_size(input, 280, 32)
+        .expect("text input minimum size");
+    ui.set_min_size(area, 280, 120)
+        .expect("text area minimum size");
+    ui.set_flex_grow(area, 1.0).expect("text area should grow");
+    ui.set_min_size(panel, 0, 40).expect("panel minimum height");
 
     // Per-widget overrides: they survive the theme switch below because the
     // backends re-apply recorded overrides after theme application.

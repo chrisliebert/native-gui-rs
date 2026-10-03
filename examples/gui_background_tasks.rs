@@ -37,7 +37,7 @@ use background_jobs::{
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{TaskEvent, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -84,23 +84,34 @@ fn main() {
         .expect("window should be created");
     ui.set_size(window, 660, 470).expect("size window");
 
+    let root = ui
+        .create(WidgetKind::Container, None)
+        .expect("root container should be created");
+    ui.set_container_direction(root, ContainerDirection::Vertical)
+        .expect("root should be vertical");
+    ui.set_flex_grow(root, 1.0).expect("root should grow");
+    ui.attach(window, root).expect("attach root");
+
     let intro = ui
         .create(
             WidgetKind::Label,
             Some("Workers post commands through UiProxy; the UI thread drains them while it waits for events."),
         )
         .expect("intro label should be created");
-    ui.attach(window, intro).expect("attach intro");
+    ui.attach(root, intro).expect("attach intro");
     ui.set_position(intro, 16, 12).expect("position intro");
-    ui.set_size(intro, 620, 24).expect("size intro");
+    ui.set_min_size(intro, 620, 24).expect("size intro");
 
     let jobs_list = ui
         .create(WidgetKind::DataList, None)
         .expect("jobs list should be created");
-    ui.attach(window, jobs_list).expect("attach jobs list");
+    ui.attach(root, jobs_list).expect("attach jobs list");
     ui.set_position(jobs_list, 16, 48)
         .expect("position jobs list");
-    ui.set_size(jobs_list, 300, 280).expect("size jobs list");
+    ui.set_min_size(jobs_list, 300, 180)
+        .expect("size jobs list");
+    ui.set_flex_grow(jobs_list, 1.0)
+        .expect("jobs list should grow");
     let names: Vec<String> = jobs.iter().map(|job| job.name.clone()).collect();
     ui.set_data_list_items(jobs_list, &names)
         .expect("populate jobs list");
@@ -110,36 +121,35 @@ fn main() {
     let status = ui
         .create(WidgetKind::Label, Some("idle"))
         .expect("status label should be created");
-    ui.attach(window, status).expect("attach status");
+    ui.attach(root, status).expect("attach status");
     ui.set_position(status, 332, 48).expect("position status");
-    ui.set_size(status, 304, 24).expect("size status");
+    ui.set_min_size(status, 304, 24).expect("size status");
 
     let progress = ui
         .create(WidgetKind::ProgressBar, None)
         .expect("progress bar should be created");
-    ui.attach(window, progress).expect("attach progress");
+    ui.attach(root, progress).expect("attach progress");
     ui.set_position(progress, 332, 80)
         .expect("position progress");
-    ui.set_size(progress, 304, 24).expect("size progress");
+    ui.set_min_size(progress, 304, 24).expect("size progress");
 
     let start_button = ui
         .create(WidgetKind::Button, Some("Start"))
         .expect("start button should be created");
-    ui.attach(window, start_button)
-        .expect("attach start button");
+    ui.attach(root, start_button).expect("attach start button");
     ui.set_position(start_button, 332, 120)
         .expect("position start button");
-    ui.set_size(start_button, 140, 32)
+    ui.set_min_size(start_button, 140, 32)
         .expect("size start button");
 
     let cancel_button = ui
         .create(WidgetKind::Button, Some("Cancel"))
         .expect("cancel button should be created");
-    ui.attach(window, cancel_button)
+    ui.attach(root, cancel_button)
         .expect("attach cancel button");
     ui.set_position(cancel_button, 496, 120)
         .expect("position cancel button");
-    ui.set_size(cancel_button, 140, 32)
+    ui.set_min_size(cancel_button, 140, 32)
         .expect("size cancel button");
     ui.set_enabled(cancel_button, false)
         .expect("disable cancel button");
@@ -147,19 +157,21 @@ fn main() {
     let log_widget = ui
         .create(WidgetKind::TextArea, Some("Select a job and press Start."))
         .expect("log should be created");
-    ui.attach(window, log_widget).expect("attach log");
+    ui.attach(root, log_widget).expect("attach log");
     ui.set_position(log_widget, 16, 344).expect("position log");
-    ui.set_size(log_widget, 620, 100).expect("size log");
+    ui.set_min_size(log_widget, 620, 100).expect("size log");
+    ui.set_flex_grow(log_widget, 1.0).expect("log should grow");
 
     let history_list = ui
         .create(WidgetKind::DataList, None)
         .expect("history list should be created");
-    ui.attach(window, history_list)
-        .expect("attach history list");
+    ui.attach(root, history_list).expect("attach history list");
     ui.set_position(history_list, 332, 164)
         .expect("position history list");
-    ui.set_size(history_list, 304, 156)
+    ui.set_min_size(history_list, 304, 120)
         .expect("size history list");
+    ui.set_flex_grow(history_list, 0.6)
+        .expect("history should grow");
 
     let targets = JobTargets { status, progress };
     let history = HistoryList::new(history_list, ["Run history".to_owned()]);
@@ -169,6 +181,8 @@ fn main() {
     let mut selected = 0usize;
     let mut log_lines = vec!["Select a job and press Start.".to_owned()];
 
+    ui.set_layout_root(window)
+        .expect("register resize layout root");
     ui.show(window).expect("show window");
 
     loop {

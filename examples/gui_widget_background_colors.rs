@@ -49,6 +49,9 @@ fn main() {
         .expect("progress bar should be created");
 
     ui.attach(window, container).expect("attach container");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
+    ui.set_container_gap(container, 8).expect("container gap");
     ui.attach(container, label).expect("attach label");
     ui.attach(container, button).expect("attach button");
     ui.attach(container, text_area).expect("attach text area");

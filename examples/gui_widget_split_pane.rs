@@ -46,7 +46,8 @@ fn main() {
     ui.attach(split, left).expect("attach left pane");
     ui.attach(split, right).expect("attach right pane");
     ui.set_flex_grow(left, 1.0).expect("left pane should grow");
-    ui.set_flex_grow(right, 1.0).expect("right pane should grow");
+    ui.set_flex_grow(right, 1.0)
+        .expect("right pane should grow");
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");

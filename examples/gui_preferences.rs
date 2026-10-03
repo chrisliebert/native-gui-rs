@@ -248,8 +248,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("attach level list");
     ui.set_min_size(level_list, 200, 110)
         .expect("level list minimum");
-    ui.set_flex_grow(level_list, 1.0)
-        .expect("level list grow");
+    ui.set_flex_grow(level_list, 1.0).expect("level list grow");
     let level_rows: Vec<String> = LogLevel::ALL
         .iter()
         .map(|level| level.label().to_owned())
