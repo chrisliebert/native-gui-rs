@@ -12,7 +12,8 @@ mod wizard_core;
 
 use native_gui_rs::app::{self, App, AppFlow};
 use native_gui_rs::{
-    Backend, GuiResult, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiResult, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 use wizard_core::{Page, Plan, WizardState};
 
@@ -71,27 +72,29 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
     let theme = ui.theme().clone();
     let spacing = theme.spacing;
     let margin = spacing.xl; // window gutter
-    let content_width = 720 - 2 * margin;
     let title_height = 34;
-    let page_top = spacing.md + title_height + spacing.md;
-    let nav_y = page_top + 360 + spacing.lg;
-    let cancel_x = 720 - margin - 100;
-    let next_x = cancel_x - spacing.md - 100;
-    let back_x = next_x - spacing.md - 100;
 
     let window = ui
         .create(WidgetKind::Window, Some("Setup Wizard"))
         .expect("window should be created");
     ui.set_size(window, 720, 520).expect("size window");
 
+    let root = ui
+        .create(WidgetKind::Container, None)
+        .expect("root should be created");
+    ui.set_container_direction(root, ContainerDirection::Vertical)
+        .expect("root direction");
+    ui.set_container_padding(root, margin)
+        .expect("root padding");
+    ui.set_container_gap(root, spacing.md).expect("root gap");
+    ui.attach(window, root).expect("attach root");
+
     let title = ui
         .create(WidgetKind::Label, Some(state.page().title()))
         .expect("title should be created");
-    ui.attach(window, title).expect("attach title");
-    ui.set_position(title, margin, spacing.md)
-        .expect("position title");
-    ui.set_size(title, content_width, title_height)
-        .expect("size title");
+    ui.attach(root, title).expect("attach title");
+    ui.set_min_size(title, 0, title_height)
+        .expect("title minimum");
     ui.set_theme_override(
         title,
         ThemeOverride::FontSize(theme.typography.heading_size),
@@ -102,71 +105,74 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
     let details = ui
         .create(WidgetKind::Container, None)
         .expect("details page should be created");
-    ui.attach(window, details).expect("attach details page");
-    ui.set_position(details, margin, page_top)
-        .expect("position details");
-    ui.set_size(details, content_width, 360)
-        .expect("size details");
+    ui.set_container_direction(details, ContainerDirection::Vertical)
+        .expect("details direction");
+    ui.set_container_padding(details, spacing.md)
+        .expect("details padding");
+    ui.set_container_gap(details, spacing.md)
+        .expect("details gap");
+    ui.attach(root, details).expect("attach details page");
+    ui.set_min_size(details, 0, 300).expect("details minimum");
+    ui.set_flex_grow(details, 1.0).expect("details grow");
 
     let name_label = ui
         .create(WidgetKind::Label, Some("Name"))
         .expect("name label should be created");
     ui.attach(details, name_label).expect("attach name label");
-    ui.set_position(name_label, 20, 20)
-        .expect("position name label");
-    ui.set_size(name_label, 200, 20).expect("size name label");
+    ui.set_min_size(name_label, 0, 20)
+        .expect("name label minimum");
 
     let name_input = ui
         .create(WidgetKind::TextInput, None)
         .expect("name input should be created");
     ui.attach(details, name_input).expect("attach name input");
-    ui.set_position(name_input, 20, 46)
-        .expect("position name input");
-    ui.set_size(name_input, 320, 28).expect("size name input");
+    ui.set_min_size(name_input, 320, 28)
+        .expect("name input minimum");
     ui.set_text(name_input, state.name()).expect("seed name");
 
     let email_label = ui
         .create(WidgetKind::Label, Some("Email"))
         .expect("email label should be created");
     ui.attach(details, email_label).expect("attach email label");
-    ui.set_position(email_label, 20, 96)
-        .expect("position email label");
-    ui.set_size(email_label, 200, 20).expect("size email label");
+    ui.set_min_size(email_label, 0, 20)
+        .expect("email label minimum");
 
     let email_input = ui
         .create(WidgetKind::TextInput, None)
         .expect("email input should be created");
     ui.attach(details, email_input).expect("attach email input");
-    ui.set_position(email_input, 20, 122)
-        .expect("position email input");
-    ui.set_size(email_input, 320, 28).expect("size email input");
+    ui.set_min_size(email_input, 320, 28)
+        .expect("email input minimum");
     ui.set_text(email_input, state.email()).expect("seed email");
 
     // --- Plan page ----------------------------------------------------------
     let plan_page = ui
         .create(WidgetKind::Container, None)
         .expect("plan page should be created");
-    ui.attach(window, plan_page).expect("attach plan page");
-    ui.set_position(plan_page, margin, page_top)
-        .expect("position plan page");
-    ui.set_size(plan_page, content_width, 360)
-        .expect("size plan page");
+    ui.set_container_direction(plan_page, ContainerDirection::Vertical)
+        .expect("plan page direction");
+    ui.set_container_padding(plan_page, spacing.md)
+        .expect("plan page padding");
+    ui.set_container_gap(plan_page, spacing.md)
+        .expect("plan page gap");
+    ui.attach(root, plan_page).expect("attach plan page");
+    ui.set_min_size(plan_page, 0, 300)
+        .expect("plan page minimum");
+    ui.set_flex_grow(plan_page, 1.0).expect("plan page grow");
 
     let plan_label = ui
         .create(WidgetKind::Label, Some("Plan"))
         .expect("plan label should be created");
     ui.attach(plan_page, plan_label).expect("attach plan label");
-    ui.set_position(plan_label, 20, 20)
-        .expect("position plan label");
-    ui.set_size(plan_label, 200, 20).expect("size plan label");
+    ui.set_min_size(plan_label, 0, 20)
+        .expect("plan label minimum");
 
     let plan_list = ui
         .create(WidgetKind::DataList, None)
         .expect("plan list should be created");
     ui.attach(plan_page, plan_list).expect("attach plan list");
-    ui.set_position(plan_list, 20, 46)
-        .expect("position plan list");
-    ui.set_size(plan_list, 320, 120).expect("size plan list");
+    ui.set_min_size(plan_list, 320, 120)
+        .expect("plan list minimum");
     let labels: Vec<String> = Plan::ALL
         .iter()
         .map(|plan| plan.label().to_owned())
@@ -180,38 +186,44 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
     let billing = ui
         .create(WidgetKind::Container, None)
         .expect("billing page should be created");
-    ui.attach(window, billing).expect("attach billing page");
-    ui.set_position(billing, margin, page_top)
-        .expect("position billing");
-    ui.set_size(billing, content_width, 360)
-        .expect("size billing");
+    ui.set_container_direction(billing, ContainerDirection::Vertical)
+        .expect("billing direction");
+    ui.set_container_padding(billing, spacing.md)
+        .expect("billing padding");
+    ui.set_container_gap(billing, spacing.md)
+        .expect("billing gap");
+    ui.attach(root, billing).expect("attach billing page");
+    ui.set_min_size(billing, 0, 300).expect("billing minimum");
+    ui.set_flex_grow(billing, 1.0).expect("billing grow");
 
     let card_label = ui
         .create(WidgetKind::Label, Some("Card number"))
         .expect("card label should be created");
     ui.attach(billing, card_label).expect("attach card label");
-    ui.set_position(card_label, 20, 20)
-        .expect("position card label");
-    ui.set_size(card_label, 200, 20).expect("size card label");
+    ui.set_min_size(card_label, 0, 20)
+        .expect("card label minimum");
 
     let card_input = ui
         .create(WidgetKind::TextInput, None)
         .expect("card input should be created");
     ui.attach(billing, card_input).expect("attach card input");
-    ui.set_position(card_input, 20, 46)
-        .expect("position card input");
-    ui.set_size(card_input, 320, 28).expect("size card input");
+    ui.set_min_size(card_input, 320, 28)
+        .expect("card input minimum");
     ui.set_text(card_input, state.card()).expect("seed card");
 
     // --- Review page --------------------------------------------------------
     let review = ui
         .create(WidgetKind::Container, None)
         .expect("review page should be created");
-    ui.attach(window, review).expect("attach review page");
-    ui.set_position(review, margin, page_top)
-        .expect("position review");
-    ui.set_size(review, content_width, 360)
-        .expect("size review");
+    ui.set_container_direction(review, ContainerDirection::Vertical)
+        .expect("review direction");
+    ui.set_container_padding(review, spacing.md)
+        .expect("review padding");
+    ui.set_container_gap(review, spacing.md)
+        .expect("review gap");
+    ui.attach(root, review).expect("attach review page");
+    ui.set_min_size(review, 0, 300).expect("review minimum");
+    ui.set_flex_grow(review, 1.0).expect("review grow");
 
     let summary_rows = state.summary();
     let mut summary_ids = [WidgetId(0); 4];
@@ -220,9 +232,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
             .create(WidgetKind::Label, Some(&format!("{key}: {value}")))
             .expect("summary row should be created");
         ui.attach(review, label).expect("attach summary row");
-        ui.set_position(label, 20, 20 + 28 * index as i32)
-            .expect("position summary row");
-        ui.set_size(label, 620, 24).expect("size summary row");
+        ui.set_min_size(label, 0, 24).expect("summary row minimum");
         summary_ids[index] = label;
     }
 
@@ -230,69 +240,67 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Checkbox, Some("I accept the terms of service"))
         .expect("agreement checkbox should be created");
     ui.attach(review, agree).expect("attach agreement checkbox");
-    ui.set_position(agree, 20, 150)
-        .expect("position agreement checkbox");
-    ui.set_size(agree, 320, 24)
-        .expect("size agreement checkbox");
+    ui.set_min_size(agree, 320, 24).expect("agreement minimum");
 
     // --- Done page ----------------------------------------------------------
     let done = ui
         .create(WidgetKind::Container, None)
         .expect("done page should be created");
-    ui.attach(window, done).expect("attach done page");
-    ui.set_position(done, margin, page_top)
-        .expect("position done page");
-    ui.set_size(done, content_width, 360)
-        .expect("size done page");
+    ui.set_container_direction(done, ContainerDirection::Vertical)
+        .expect("done direction");
+    ui.set_container_padding(done, spacing.md)
+        .expect("done padding");
+    ui.set_container_gap(done, spacing.md).expect("done gap");
+    ui.attach(root, done).expect("attach done page");
+    ui.set_min_size(done, 0, 300).expect("done minimum");
+    ui.set_flex_grow(done, 1.0).expect("done grow");
 
     let done_label = ui
         .create(WidgetKind::Label, Some("Setup complete."))
         .expect("done label should be created");
     ui.attach(done, done_label).expect("attach done label");
-    ui.set_position(done_label, 20, 20)
-        .expect("position done label");
-    ui.set_size(done_label, 620, 24).expect("size done label");
+    ui.set_min_size(done_label, 0, 24)
+        .expect("done label minimum");
 
     let hint = ui
         .create(WidgetKind::Label, Some("Your choices were recorded."))
         .expect("hint should be created");
     ui.attach(done, hint).expect("attach hint");
-    ui.set_position(hint, 20, 50).expect("position hint");
-    ui.set_size(hint, 620, 24).expect("size hint");
+    ui.set_min_size(hint, 0, 24).expect("hint minimum");
 
     // --- Navigation ---------------------------------------------------------
+    let nav = ui
+        .create(WidgetKind::Container, None)
+        .expect("nav row should be created");
+    ui.set_container_direction(nav, ContainerDirection::Horizontal)
+        .expect("nav direction");
+    ui.set_container_gap(nav, spacing.md).expect("nav gap");
+    ui.attach(root, nav).expect("attach nav");
+
     let back = ui
         .create(WidgetKind::Button, Some("Back"))
         .expect("back button should be created");
-    ui.attach(window, back).expect("attach back button");
-    ui.set_position(back, back_x, nav_y)
-        .expect("position back button");
+    ui.attach(nav, back).expect("attach back button");
     ui.set_size(back, 100, 32).expect("size back button");
 
     let next = ui
         .create(WidgetKind::Button, Some("Next"))
         .expect("next button should be created");
-    ui.attach(window, next).expect("attach next button");
-    ui.set_position(next, next_x, nav_y)
-        .expect("position next button");
+    ui.attach(nav, next).expect("attach next button");
     ui.set_size(next, 100, 32).expect("size next button");
 
     let cancel = ui
         .create(WidgetKind::Button, Some("Cancel"))
         .expect("cancel button should be created");
-    ui.attach(window, cancel).expect("attach cancel button");
-    ui.set_position(cancel, cancel_x, nav_y)
-        .expect("position cancel button");
+    ui.attach(nav, cancel).expect("attach cancel button");
     ui.set_size(cancel, 100, 32).expect("size cancel button");
 
     let status = ui
         .create(WidgetKind::Label, Some(""))
         .expect("status label should be created");
-    ui.attach(window, status).expect("attach status label");
-    ui.set_position(status, margin, nav_y + 32 + spacing.md)
-        .expect("position status label");
-    ui.set_size(status, content_width, 24)
-        .expect("size status label");
+    ui.attach(root, status).expect("attach status label");
+    ui.set_min_size(status, 0, 24).expect("status minimum");
+    ui.set_layout_root(window).expect("layout root");
 
     let ids = Ids {
         window,

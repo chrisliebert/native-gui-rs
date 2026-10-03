@@ -57,6 +57,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("root container should be created");
     ui.set_container_direction(root, ContainerDirection::Vertical)
         .expect("root should be vertical");
+    ui.set_flex_grow(root, 1.0).expect("root should grow");
     ui.attach(window, root).expect("attach root");
 
     // Filter row.
@@ -65,7 +66,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("search input should be created");
     ui.attach(root, search).expect("attach search");
     ui.set_position(search, 20, 20).expect("position search");
-    ui.set_size(search, 860, 28).expect("size search");
+    ui.set_min_size(search, 860, 28).expect("size search");
     ui.set_tooltip(
         search,
         "Type to filter the catalog (name, category, or description)",
@@ -87,7 +88,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("category rows should be set");
     ui.set_position(categories, 20, 60)
         .expect("position categories");
-    ui.set_size(categories, 200, 180).expect("size categories");
+    ui.set_min_size(categories, 200, 140)
+        .expect("size categories");
+    ui.set_flex_grow(categories, 0.6)
+        .expect("categories should grow");
 
     // Entry list.
     let entries = ui
@@ -95,7 +99,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("entry list should be created");
     ui.attach(root, entries).expect("attach entries");
     ui.set_position(entries, 240, 60).expect("position entries");
-    ui.set_size(entries, 400, 180).expect("size entries");
+    ui.set_min_size(entries, 400, 140).expect("size entries");
+    ui.set_flex_grow(entries, 1.0).expect("entries should grow");
     refresh_entries(ui, entries, lab);
 
     // Preview area.
@@ -106,8 +111,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("attach preview container");
     ui.set_position(preview_container, 20, 260)
         .expect("position preview container");
-    ui.set_size(preview_container, 620, 200)
+    ui.set_min_size(preview_container, 620, 160)
         .expect("size preview container");
+    ui.set_flex_grow(preview_container, 1.0)
+        .expect("preview should grow");
 
     // Inspector controls.
     let text_input = ui
@@ -116,7 +123,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.attach(root, text_input).expect("attach text input");
     ui.set_position(text_input, 660, 60)
         .expect("position text input");
-    ui.set_size(text_input, 220, 28).expect("size text input");
+    ui.set_min_size(text_input, 220, 28)
+        .expect("size text input");
     ui.set_tooltip(text_input, "Preview text (Ui::set_text)")
         .expect("tooltip text input");
 
@@ -126,7 +134,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.attach(root, value_slider).expect("attach value slider");
     ui.set_position(value_slider, 660, 100)
         .expect("position value slider");
-    ui.set_size(value_slider, 220, 24)
+    ui.set_min_size(value_slider, 220, 24)
         .expect("size value slider");
     ui.set_range(value_slider, 0, 100)
         .expect("range value slider");
@@ -142,7 +150,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("attach enabled toggle");
     ui.set_position(enabled_toggle, 660, 140)
         .expect("position enabled toggle");
-    ui.set_size(enabled_toggle, 220, 24)
+    ui.set_min_size(enabled_toggle, 220, 24)
         .expect("size enabled toggle");
     ui.set_checked(enabled_toggle, lab.enabled())
         .expect("set enabled toggle");
@@ -154,7 +162,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("attach hidden toggle");
     ui.set_position(hidden_toggle, 660, 170)
         .expect("position hidden toggle");
-    ui.set_size(hidden_toggle, 220, 24)
+    ui.set_min_size(hidden_toggle, 220, 24)
         .expect("size hidden toggle");
     ui.set_checked(hidden_toggle, !lab.visible())
         .expect("set hidden toggle");
@@ -165,7 +173,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.attach(root, reset_button).expect("attach reset button");
     ui.set_position(reset_button, 660, 210)
         .expect("position reset button");
-    ui.set_size(reset_button, 220, 32)
+    ui.set_min_size(reset_button, 220, 32)
         .expect("size reset button");
     ui.set_tooltip(reset_button, "Restore default preview values")
         .expect("tooltip reset button");
@@ -176,7 +184,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("status label should be created");
     ui.attach(root, status).expect("attach status");
     ui.set_position(status, 20, 470).expect("position status");
-    ui.set_size(status, 860, 20).expect("size status");
+    ui.set_min_size(status, 860, 20).expect("size status");
 
     let log_label = ui
         .create(WidgetKind::Label, Some("Events: (none yet)"))
@@ -184,7 +192,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.attach(root, log_label).expect("attach log label");
     ui.set_position(log_label, 20, 500)
         .expect("position log label");
-    ui.set_size(log_label, 860, 80).expect("size log label");
+    ui.set_min_size(log_label, 860, 80).expect("size log label");
+    ui.set_flex_grow(log_label, 0.4).expect("log should grow");
+    ui.set_layout_root(window)
+        .expect("register resize layout root");
 
     Ok(Ids {
         window,
@@ -348,7 +359,9 @@ fn rebuild_preview<B: Backend>(
     ui.attach(preview_container, widget)
         .expect("preview should attach");
     ui.set_position(widget, 10, 10).expect("position preview");
-    ui.set_size(widget, 320, 140).expect("size preview");
+    ui.set_min_size(widget, 320, 140).expect("size preview");
+    ui.set_flex_grow(widget, 1.0)
+        .expect("preview widget should grow");
     let _ = ui.set_value(widget, lab.value());
     let _ = ui.set_checked(widget, lab.checked());
     let _ = ui.set_enabled(widget, lab.enabled());

@@ -4,7 +4,9 @@ mod calendar_planner_core;
 
 use calendar_planner_core::CalendarPlanner;
 use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{
+    Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
+};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy)]
@@ -39,42 +41,50 @@ impl PlannerApp {
 fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids> {
     let window = ui.create(WidgetKind::Window, Some("Calendar Planner"))?;
     ui.set_size(window, 640, 460)?;
+
+    let root = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(root, ContainerDirection::Vertical)?;
+    ui.set_flex_grow(root, 1.0)?;
+    ui.attach(window, root)?;
+
     let date = ui.create(WidgetKind::DatePicker, None)?;
-    ui.attach(window, date)?;
+    ui.attach(root, date)?;
     ui.set_position(date, 20, 20)?;
-    ui.set_size(date, 160, 28)?;
+    ui.set_min_size(date, 160, 28)?;
     ui.set_date_value(date, planner.selected_date())?;
     let title = ui.create(WidgetKind::TextInput, Some("Appointment title"))?;
-    ui.attach(window, title)?;
+    ui.attach(root, title)?;
     ui.set_position(title, 200, 20)?;
-    ui.set_size(title, 400, 28)?;
+    ui.set_min_size(title, 400, 28)?;
     let notes = ui.create(WidgetKind::TextInput, Some("Notes"))?;
-    ui.attach(window, notes)?;
+    ui.attach(root, notes)?;
     ui.set_position(notes, 20, 60)?;
-    ui.set_size(notes, 580, 28)?;
+    ui.set_min_size(notes, 580, 28)?;
     let rows = ui.create(WidgetKind::DataList, None)?;
-    ui.attach(window, rows)?;
+    ui.attach(root, rows)?;
     ui.set_position(rows, 20, 105)?;
-    ui.set_size(rows, 580, 220)?;
+    ui.set_min_size(rows, 580, 220)?;
+    ui.set_flex_grow(rows, 1.0)?;
     let add = ui.create(WidgetKind::Button, Some("Add or update"))?;
-    ui.attach(window, add)?;
+    ui.attach(root, add)?;
     ui.set_position(add, 20, 345)?;
-    ui.set_size(add, 140, 32)?;
+    ui.set_min_size(add, 140, 32)?;
     let delete = ui.create(WidgetKind::Button, Some("Delete selected"))?;
-    ui.attach(window, delete)?;
+    ui.attach(root, delete)?;
     ui.set_position(delete, 170, 345)?;
-    ui.set_size(delete, 140, 32)?;
+    ui.set_min_size(delete, 140, 32)?;
     // ARTPROV-UI-005 (B-586): native art beside the verb labels.
     ui.set_icon(delete, Some(IconRole::Delete))?;
     let save = ui.create(WidgetKind::Button, Some("Save"))?;
-    ui.attach(window, save)?;
+    ui.attach(root, save)?;
     ui.set_position(save, 320, 345)?;
-    ui.set_size(save, 100, 32)?;
+    ui.set_min_size(save, 100, 32)?;
     ui.set_icon(save, Some(IconRole::Save))?;
     let status = ui.create(WidgetKind::Label, Some(""))?;
-    ui.attach(window, status)?;
+    ui.attach(root, status)?;
     ui.set_position(status, 20, 395)?;
-    ui.set_size(status, 580, 32)?;
+    ui.set_min_size(status, 580, 32)?;
+    ui.set_layout_root(window)?;
     Ok(Ids {
         window,
         date,

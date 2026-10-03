@@ -113,8 +113,7 @@ fn main() {
         .expect("controls row direction");
     ui.set_container_gap(controls_row, 12)
         .expect("controls row gap");
-    ui.attach(root, controls_row)
-        .expect("attach controls row");
+    ui.attach(root, controls_row).expect("attach controls row");
 
     let start_button = ui
         .create(WidgetKind::Button, Some("Start"))
@@ -144,8 +143,7 @@ fn main() {
     let output_label = ui
         .create(WidgetKind::Label, Some("Output:"))
         .expect("output label should be created");
-    ui.attach(root, output_label)
-        .expect("attach output label");
+    ui.attach(root, output_label).expect("attach output label");
     ui.set_min_size(output_label, 0, 24)
         .expect("output label minimum");
 

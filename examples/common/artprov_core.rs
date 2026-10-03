@@ -17,8 +17,8 @@
 use std::path::{Path, PathBuf};
 
 use native_gui_rs::{
-    Backend, GuiError, GuiResult, IconRole, IconSize, StockIcon, ThemeMode, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, IconSize, StockIcon, ThemeMode, Ui,
+    UiEvent, WidgetId, WidgetKind,
 };
 
 /// Sibling temp path used for atomic commits: `<file name>.tmp`, so the
@@ -145,6 +145,12 @@ impl ArtprovDemo {
         )?;
         ui.set_size(window, 1120, 820)?;
 
+        let root = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.set_container_scroll(root, true, false)?;
+        ui.set_flex_grow(root, 1.0)?;
+        ui.attach(window, root)?;
+
         let art_dir = ui.app_data_dir()?.join("native-gui-rs").join("artprov");
         std::fs::create_dir_all(&art_dir)
             .map_err(|error| GuiError::Backend(format!("cannot create art dir: {error}")))?;
@@ -156,9 +162,9 @@ impl ArtprovDemo {
                 IconRole::ALL.len()
             )),
         )?;
-        ui.attach(window, heading)?;
+        ui.attach(root, heading)?;
         ui.set_position(heading, 20, 16)?;
-        ui.set_size(heading, 1080, 22)?;
+        ui.set_min_size(heading, 1080, 22)?;
 
         let subtitle = ui.create(
             WidgetKind::Label,
@@ -166,32 +172,32 @@ impl ArtprovDemo {
                 "Previews are the provider's own rasters (small 32 px / large 64 px raster at 2x), written as BMP and shown through Image widgets.",
             ),
         )?;
-        ui.attach(window, subtitle)?;
+        ui.attach(root, subtitle)?;
         ui.set_position(subtitle, 20, 40)?;
-        ui.set_size(subtitle, 1080, 20)?;
+        ui.set_min_size(subtitle, 1080, 20)?;
 
         let light_button = ui.create(WidgetKind::Button, Some("Light theme"))?;
-        ui.attach(window, light_button)?;
+        ui.attach(root, light_button)?;
         ui.set_position(light_button, 20, 68)?;
-        ui.set_size(light_button, 120, 30)?;
+        ui.set_min_size(light_button, 120, 30)?;
         ui.set_tooltip(
             light_button,
             "Re-resolve every preview with the light palette",
         )?;
 
         let dark_button = ui.create(WidgetKind::Button, Some("Dark theme"))?;
-        ui.attach(window, dark_button)?;
+        ui.attach(root, dark_button)?;
         ui.set_position(dark_button, 150, 68)?;
-        ui.set_size(dark_button, 120, 30)?;
+        ui.set_min_size(dark_button, 120, 30)?;
         ui.set_tooltip(
             dark_button,
             "Re-resolve every preview with the dark palette",
         )?;
 
         let mode_label = ui.create(WidgetKind::Label, Some(""))?;
-        ui.attach(window, mode_label)?;
+        ui.attach(root, mode_label)?;
         ui.set_position(mode_label, 290, 74)?;
-        ui.set_size(mode_label, 810, 20)?;
+        ui.set_min_size(mode_label, 810, 20)?;
 
         let mut previews = Vec::with_capacity(PREVIEW_ROLES.len());
         for (index, (role, title)) in PREVIEW_ROLES.iter().enumerate() {
@@ -202,26 +208,26 @@ impl ArtprovDemo {
                 WidgetKind::Label,
                 Some(&format!("{title}  ({})", role.as_str())),
             )?;
-            ui.attach(window, label)?;
+            ui.attach(root, label)?;
             ui.set_position(label, x, y)?;
-            ui.set_size(label, 300, 18)?;
+            ui.set_min_size(label, 300, 18)?;
 
             let small = ui.create(WidgetKind::Image, None)?;
-            ui.attach(window, small)?;
+            ui.attach(root, small)?;
             ui.set_position(small, x, y + 22)?;
             ui.set_size(small, 32, 32)?;
             ui.set_tooltip(small, "Small variant at 2x (32 px raster)")?;
 
             let large = ui.create(WidgetKind::Image, None)?;
-            ui.attach(window, large)?;
+            ui.attach(root, large)?;
             ui.set_position(large, x + 44, y + 22)?;
             ui.set_size(large, 64, 64)?;
             ui.set_tooltip(large, "Large variant at 2x (64 px raster)")?;
 
             let caption = ui.create(WidgetKind::Label, Some(""))?;
-            ui.attach(window, caption)?;
+            ui.attach(root, caption)?;
             ui.set_position(caption, x + 122, y + 38)?;
-            ui.set_size(caption, 330, 20)?;
+            ui.set_min_size(caption, 330, 20)?;
 
             previews.push(PreviewRow {
                 role: *role,
@@ -236,9 +242,9 @@ impl ArtprovDemo {
             WidgetKind::Label,
             Some("Native tier: OS stock art where the lane provides it, typed UnsupportedCapability otherwise"),
         )?;
-        ui.attach(window, native_heading)?;
+        ui.attach(root, native_heading)?;
         ui.set_position(native_heading, 20, 584)?;
-        ui.set_size(native_heading, 1080, 18)?;
+        ui.set_min_size(native_heading, 1080, 18)?;
 
         let mut native = Vec::with_capacity(NATIVE_ROLES.len());
         for (index, role) in NATIVE_ROLES.iter().enumerate() {
@@ -250,19 +256,19 @@ impl ArtprovDemo {
                 WidgetKind::Label,
                 Some(&format!("{} (large)", role.as_str())),
             )?;
-            ui.attach(window, label)?;
+            ui.attach(root, label)?;
             ui.set_position(label, x, y)?;
-            ui.set_size(label, 132, 20)?;
+            ui.set_min_size(label, 132, 20)?;
 
             let image = ui.create(WidgetKind::Image, None)?;
-            ui.attach(window, image)?;
+            ui.attach(root, image)?;
             ui.set_position(image, x + 136, y - 6)?;
             ui.set_size(image, 32, 32)?;
 
             let status = ui.create(WidgetKind::Label, Some(""))?;
-            ui.attach(window, status)?;
+            ui.attach(root, status)?;
             ui.set_position(status, x + 174, y)?;
-            ui.set_size(status, 350, 20)?;
+            ui.set_min_size(status, 350, 20)?;
 
             native.push(NativeRow {
                 role: *role,
@@ -273,9 +279,10 @@ impl ArtprovDemo {
         }
 
         let status = ui.create(WidgetKind::Label, Some(""))?;
-        ui.attach(window, status)?;
+        ui.attach(root, status)?;
         ui.set_position(status, 20, 772)?;
-        ui.set_size(status, 1080, 20)?;
+        ui.set_min_size(status, 1080, 20)?;
+        ui.set_layout_root(window)?;
 
         Ok(Self {
             widgets: ArtprovWidgets {

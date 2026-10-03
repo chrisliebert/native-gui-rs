@@ -32,9 +32,10 @@ class SyntheticBundle:
         for name in ("fixture", "trace", "oracle", "font", "tree",
                      "toolchain", "source", "dependency_lock", "checkpoint"):
             self.put(name, {"synthetic": True, "name": name})
+        trace_count = 100 if scenario == "W6" else 240
         trace = report.w1_trace() if scenario == "W1" else b"".join(
             (json.dumps(["probe", index], separators=(",", ":")) + "\n").encode()
-            for index in range(240))
+            for index in range(trace_count))
         (self.root / "trace").write_bytes(trace)
         self.manifest["trace"] = report.digest(trace)
         self.put("oracle-check", {
@@ -78,7 +79,8 @@ class SyntheticBundle:
                          "analyze": "python -B report.py --input bundle.json"},
             "cells": [],
         }
-        for framework, value in (("nrg", left), ("eframe", right)):
+        comparator = "tauri" if scenario.split("/")[0] in {"W5", "W6"} else "eframe"
+        for framework, value in (("nrg", left), (comparator, right)):
             self.add_cell(framework, value, kpi, scenario, statistic)
 
     def put(self, name: str, value: object) -> None:
@@ -129,7 +131,17 @@ class SyntheticBundle:
             },
             "attempts": [],
         }
-        sample_count = 1000 if statistic.startswith("p") else 1
+        if framework == "tauri":
+            for name in ("frontend", "plugins", "assets"):
+                self.put(name, {"synthetic": True, "name": name})
+            cell["provenance"]["tauri"] = {
+                "frontend": "frontend", "plugins": "plugins", "assets": "assets",
+                "cli": "synthetic-2", "webview": "synthetic-webview",
+                "package_manager": "synthetic-npm-1",
+            }
+        sample_count = (240 if base == "W3" else 1000) if statistic.startswith("p") else 1
+        if statistic == "slope":
+            sample_count = 100
         for session in self.bundle["sessions"]:
             for block in range(30):
                 run_id = f"{cell['id']}-{session['id']}-{block}"
@@ -137,9 +149,12 @@ class SyntheticBundle:
                                   "block": block, "framework": framework,
                                   "scenario": scenario, "kpi": kpi,
                                   "unit": definition["unit"], "endpoint": definition["endpoint"],
-                                  "order_position": session["orders"][block].index(framework),
+                                  "order_position": session[
+                                      "pair_orders" if base in {"W5", "W6"} else "orders"
+                                  ][block].index(framework),
                                   "sample_ids": list(range(sample_count)),
-                                  "samples": [value] * sample_count,
+                                  "samples": ([10000 + index * value for index in range(100)]
+                                              if statistic == "slope" else [value] * sample_count),
                                   "summary": value, "peak_memory_bytes": 1024,
                                   "disk_bytes": 1024})
                 cell["attempts"].append({
@@ -164,7 +179,7 @@ class SyntheticBundle:
 
     def rows(self) -> list[dict]:
         return [row for row in self.result()["comparisons"]
-                if row["comparator"] == "eframe"
+                if row["comparator"] == self.bundle["cells"][1]["framework"]
                 and row["scenario"] == self.bundle["cells"][0]["scenario"]
                 and row["kpi"] == self.bundle["cells"][0]["kpi"]
                 and row["statistic"] == self.bundle["cells"][0]["statistic"]]
