@@ -170,7 +170,7 @@ disposition changes, or a new upstream sample family appears.
 | `printing` | Print setup, preview, and document printing | **API first** | B-128 tracks target-independent rendering/export; printer dialogs and paginated jobs need a separate capability layer. |
 | `propgrid` | Typed hierarchical property editor | **API first** | The PropertyGrid program is tracked by B-071 through B-076. |
 | `regtest` | Windows registry access | **Defer** | The portable settings example should use application data; raw registry access is not a shared GUI concern. |
-| `render` | Replacing the toolkit renderer with a plugin | **Defer** | Native-gui-rs intentionally preserves native controls; theme tokens and Canvas renderers are the portable extension points. |
+| `render` | Replacing the toolkit renderer with a plugin | **Defer** | nrg intentionally preserves native controls; theme tokens and Canvas renderers are the portable extension points. |
 | `ribbon` | Ribbon bar, pages, groups, and tools | **API first** | Consider only after Toolbar ships and adopter demand justifies the larger navigation model. |
 | `richtext` | Rich text editing, formatting, files, and printing | **API first** | Coordinate with the StyledText program B-077 through B-083; do not fake rich text with `TextArea`. |
 | `sashtest` | Sash-managed panes | **Covered** | `SplitPane` is the portable replacement and has native/Mock examples. |

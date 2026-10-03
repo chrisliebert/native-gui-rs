@@ -178,7 +178,7 @@ To verify the library on your own machine:
 
 ```bash
 # Clone the repository
-git clone https://github.com/chrisliebert/native-gui-rs.git
+git clone https://github.com/chrisliebert/nrg.git
 cd nrg
 
 # Run all 253 headless core library tests (completes in seconds)

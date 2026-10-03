@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/native-gui-rs)
+[![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/nrg)
 
 **Write once. Ship native. Test anywhere.**
 
@@ -43,10 +43,10 @@ No public donation checkout is verified or active yet.
 - **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
-cargo add nrg --git https://github.com/chrisliebert/native-gui-rs --no-default-features
+cargo add nrg --git https://github.com/chrisliebert/nrg --no-default-features
 ```
 
-`nrg` is the canonical package name (formerly `native-gui-rs`), but it is
+`nrg` is the canonical package name (formerly `nrg`), but it is
 not yet published on crates.io. Install from GitHub as shown above; Cargo.lock
 records the resolved Git revision for reproducible builds. Enable the matching
 native backend feature when you are ready to open a window.
@@ -159,7 +159,7 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 
 ## Quick start
 
-*(Note: formerly published as `native-gui-rs`; `nrg` is the canonical package)*
+*(Note: formerly published as `nrg`; `nrg` is the canonical package)*
 
 ### 1) Validate your environment
 

@@ -92,7 +92,7 @@ The upstream collection is predominantly a control/API test bench, not an applic
 - **APP/LAB**: `docview`, `mediaplayer`, `richtext`, `stc`, and `webview`.
 - Everything else is a broad subsystem **LAB**, focused **PROBE**, or companion **INFRA** artifact even when it has a frame, menus, and an app entry point.
 
-For local comparison, `native-gui-rs` already covers the main intent of `minimal`, most `widgets` pages, calendar/date, combo, list/tree/grid/data views, notebook/tabs, splitter, scrolling, image display, menus/shortcuts/context menus, file and alert dialogs, text editing, progress, retained 2D Canvas, and OpenGL-style native GPU hosting through Vulkan. It also already has stronger app-level examples (file manager, notepad, calculator, TODO board, WYSIWYG designer) and row-level in-app drag/drop. Upstream equivalents in those areas are best used as parity-test inventories, not copied as more examples.
+For local comparison, `nrg` already covers the main intent of `minimal`, most `widgets` pages, calendar/date, combo, list/tree/grid/data views, notebook/tabs, splitter, scrolling, image display, menus/shortcuts/context menus, file and alert dialogs, text editing, progress, retained 2D Canvas, and OpenGL-style native GPU hosting through Vulkan. It also already has stronger app-level examples (file manager, notepad, calculator, TODO board, WYSIWYG designer) and row-level in-app drag/drop. Upstream equivalents in those areas are best used as parity-test inventories, not copied as more examples.
 
 ### Complete Examples
 
@@ -227,7 +227,7 @@ Classification: **APP** is a usable end-user workflow or utility; **APP/LAB** is
 | [`samples/xrc`](https://github.com/wxWidgets/wxWidgets/tree/f854225f8c6709669b9a26f1d169fea76861fe67/samples/xrc) — `xrcdemo` | Declarative UI/resources; **LAB** | XML-defined frames/dialogs/menus/toolbars, derived and custom classes, object references, ID ranges, art provider resources, platform-specific resources, and runtime loading. | All with XRC; aggregate build currently requires HTML + ribbon because the sample exercises them. |
 | [`samples/xti`](https://github.com/wxWidgets/wxWidgets/tree/f854225f8c6709669b9a26f1d169fea76861fe67/samples/xti) — `xti` | Reflection/tooling; **LAB** | Extended runtime metadata, dynamically constructing controls, enumerating registered classes/properties/handlers, XML persistence/de-persistence, and generating C++ from persisted UI metadata. | Experimental `wxUSE_EXTENDED_RTTI`; not in aggregate Bakefile list. |
 
-### Portability Ranking for native-gui-rs
+### Portability Ranking for nrg
 
 The score is out of 25: cross-platform semantic fit, user/workflow value, architectural leverage, feasibility for the small stated team, and size of the unmet local gap are each scored 0–5. Rank is for a reference scenario and its minimum enabling API, not permission to absorb unrelated wxWidgets subsystems. Ties are ordered by dependency value and fit with the existing roadmap.
 

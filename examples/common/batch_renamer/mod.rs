@@ -272,6 +272,33 @@ impl Preview {
     pub fn request_apply(&self) -> Result<(), Error> {
         Err(Error(APPLY_GATE.into()))
     }
+
+    /// Executes the verified conflict-free preview using the guarded rename engine.
+    /// Performs atomic no-replace moves, staged swaps/cycles, durable crash journaling,
+    /// identity verification, and clean rollback on error or cancellation.
+    pub fn execute_guarded(
+        &self,
+        is_cancelled: impl Fn() -> bool,
+    ) -> Result<Vec<(String, String)>, GuardedRenameError> {
+        if self.has_conflicts() {
+            return Err(GuardedRenameError::Io(
+                "Cannot execute plan with unresolved conflicts".into(),
+            ));
+        }
+        self.recheck_advisory().map_err(|e| GuardedRenameError::Io(e.0))?;
+
+        let anchored = AnchoredDirectory::open(&self.snapshot.directory)?;
+        let engine = GuardedRenameEngine::new(&anchored);
+
+        let mappings: Vec<(String, String)> = self
+            .operations
+            .iter()
+            .filter(|op| op.source != op.destination)
+            .map(|op| (op.source.clone(), op.destination.clone()))
+            .collect();
+
+        engine.execute_batch(&mappings, is_cancelled)
+    }
 }
 
 pub fn preview(snapshot: Snapshot, selected: &[String], rules: &Rules) -> Result<Preview, Error> {

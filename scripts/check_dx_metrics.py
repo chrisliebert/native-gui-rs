@@ -61,7 +61,7 @@ EXAMPLES_INDEX_SECTION = "## Authoring styles: before and after"
 
 MAIN_RS = Path("starter-template/src/main.rs")
 MANIFEST = Path("starter-template/Cargo.toml")
-NRG_GIT_URL = "https://github.com/chrisliebert/native-gui-rs"
+NRG_GIT_URL = "https://github.com/chrisliebert/nrg"
 TUTORIAL = Path("docs/guides/tutorial.md")
 COOKBOOK = Path("docs/guides/cookbook.md")
 EXAMPLES_INDEX = Path("docs/examples-index.md")

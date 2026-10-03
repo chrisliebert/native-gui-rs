@@ -230,7 +230,7 @@ automated 24-hour continuous soak test before GA certification:
 
 ### 7.1 Upstream vulnerability tracking (Chromium & WebKit)
 
-Browser engines receive weekly security advisories and zero-day patches. Native-gui-rs defines a
+Browser engines receive weekly security advisories and zero-day patches. nrg defines a
 strict response protocol:
 1. **Advisory Monitoring:** Core maintainers subscribe to Chromium Security Releases, WebKit Security
    Advisories, and Microsoft Edge Security Updates.

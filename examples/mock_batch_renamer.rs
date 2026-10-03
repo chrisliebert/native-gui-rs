@@ -19,6 +19,7 @@ use batch_renamer::guarded::{
     ItemStatus, JournalItem, JournalPhase, RenameJournal,
 };
 use batch_renamer::shell::RenamerApp;
+use batch_renamer::{preview_targets, scan};
 
 use nrg::app::App;
 use nrg::backend::mock::MockBackend;
@@ -354,6 +355,95 @@ fn test_mock_shell_walkthrough() -> GuiResult<()> {
     Ok(())
 }
 
+fn test_preview_execute_guarded_swaps_and_cycles() {
+    let mut fix = TempFixture::new();
+    fix.create_file("swap1.txt", b"content 1");
+    fix.create_file("swap2.txt", b"content 2");
+
+    let snapshot = scan(fix.path()).expect("scan directory");
+    let targets = vec![
+        ("swap1.txt".to_string(), "swap2.txt".to_string()),
+        ("swap2.txt".to_string(), "swap1.txt".to_string()),
+    ];
+    let plan = preview_targets(snapshot, &targets).expect("preview swap");
+    assert!(!plan.has_conflicts());
+
+    let res = plan.execute_guarded(|| false).expect("execute swap");
+    assert_eq!(res.len(), 2);
+    assert_eq!(fs::read(fix.path().join("swap1.txt")).unwrap(), b"content 2");
+    assert_eq!(fs::read(fix.path().join("swap2.txt")).unwrap(), b"content 1");
+
+    // Cycle test: c1 -> c2 -> c3 -> c1
+    let mut fix2 = TempFixture::new();
+    fix2.create_file("c1.txt", b"A");
+    fix2.create_file("c2.txt", b"B");
+    fix2.create_file("c3.txt", b"C");
+
+    let snapshot2 = scan(fix2.path()).expect("scan cycle dir");
+    let targets2 = vec![
+        ("c1.txt".to_string(), "c2.txt".to_string()),
+        ("c2.txt".to_string(), "c3.txt".to_string()),
+        ("c3.txt".to_string(), "c1.txt".to_string()),
+    ];
+    let plan2 = preview_targets(snapshot2, &targets2).expect("preview cycle");
+    assert!(!plan2.has_conflicts());
+    let res2 = plan2.execute_guarded(|| false).expect("execute cycle");
+    assert_eq!(res2.len(), 3);
+    assert_eq!(fs::read(fix2.path().join("c1.txt")).unwrap(), b"C");
+    assert_eq!(fs::read(fix2.path().join("c2.txt")).unwrap(), b"A");
+    assert_eq!(fs::read(fix2.path().join("c3.txt")).unwrap(), b"B");
+}
+
+fn test_mock_shell_apply_with_mutation_allowed() -> GuiResult<()> {
+    let mut fix = TempFixture::new();
+    fix.create_file("file_a.txt", b"data A");
+    fix.create_file("file_b.txt", b"data B");
+
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::with_startup_folder(Some(fix.path())).with_mutation(true);
+    let _window = app.build(&mut ui)?;
+    let controls = app.controls.expect("controls");
+
+    // Click preview.
+    app.update(
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: controls.preview,
+        },
+    )?;
+
+    // Apply button should now be enabled.
+    assert_eq!(ui.widget(controls.apply).unwrap().enabled, Some(true));
+
+    // Click apply.
+    app.update(
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: controls.apply,
+        },
+    )?;
+
+    // Files should be renamed to preview-file_a.txt and preview-file_b.txt.
+    assert_eq!(
+        fs::read(fix.path().join("preview-file_a.txt")).unwrap(),
+        b"data A"
+    );
+    assert_eq!(
+        fs::read(fix.path().join("preview-file_b.txt")).unwrap(),
+        b"data B"
+    );
+    assert!(!fix.path().join("file_a.txt").exists());
+    assert!(!fix.path().join("file_b.txt").exists());
+
+    let status_text = ui.widget(controls.status).unwrap().text.clone().unwrap();
+    assert!(status_text.contains("Applied 2 rename(s) successfully"));
+
+    // Apply button should be disabled after execution.
+    assert_eq!(ui.widget(controls.apply).unwrap().enabled, Some(false));
+
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Running mock_batch_renamer verification suite...");
 
@@ -384,8 +474,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     test_crash_journal_recovery();
     println!("  [OK] Crash journal recovery");
 
+    test_preview_execute_guarded_swaps_and_cycles();
+    println!("  [OK] Preview execute guarded swaps and cycles");
+
     test_mock_shell_walkthrough()?;
     println!("  [OK] Mock shell walkthrough");
+
+    test_mock_shell_apply_with_mutation_allowed()?;
+    println!("  [OK] Mock shell apply with mutation allowed");
 
     println!("All mock_batch_renamer tests passed successfully!");
     Ok(())

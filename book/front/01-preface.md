@@ -134,7 +134,7 @@ manuscript stands at any moment.
 The book describes the public repository:
 
 ```bash
-git clone https://github.com/chrisliebert/native-gui-rs nrg
+git clone https://github.com/chrisliebert/nrg nrg
 cd nrg
 cargo test                      # Mock-lane test suite — no display needed
 cargo check --examples          # type-check every example

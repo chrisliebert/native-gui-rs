@@ -13,6 +13,7 @@ from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts/benchmarks/runner"))
 import runner  # noqa: E402
 
@@ -271,6 +272,77 @@ class RunnerTests(unittest.TestCase):
             )
             self.assertEqual(list(Path(directory).glob("*.pending")), [])
 
+    def test_w1_trace_generation_and_oracle_fingerprint(self) -> None:
+        from scripts.benchmarks.adapters.common import (
+            W1_TRACE_FINGERPRINT,
+            W1_TOTAL_RECORDS,
+            generate_w1_trace,
+            w1_oracle_final,
+        )
+        trace, raw_bytes, fp, digest = generate_w1_trace()
+        self.assertEqual(len(trace), W1_TOTAL_RECORDS)
+        self.assertEqual(fp, W1_TRACE_FINGERPRINT)
+        self.assertEqual(fp, "742fc84974d9cfeb")
+        self.assertEqual(len(digest), 64)
+        oracle = w1_oracle_final()
+        self.assertEqual(len(oracle), 10)
+        self.assertEqual(oracle[0], ["final0", True, 0, "A"])
+        self.assertEqual(oracle[9], ["final9", True, 9, "A"])
+
+    def test_w1_validation_state_machine(self) -> None:
+        from scripts.benchmarks.adapters.common import FormState
+        state = FormState()
+        self.assertTrue(state.is_save_enabled())
+        # Apply invalid text edit
+        state.apply_action(["text", 0, "   "])
+        self.assertFalse(state.is_save_enabled())
+        self.assertEqual(state.errors().get(0), "required")
+        # Repair text
+        state.apply_action(["text", 0, "final0"])
+        self.assertTrue(state.is_save_enabled())
+        # Apply out-of-range integer
+        state.apply_action(["integer", 2, -1])
+        self.assertFalse(state.is_save_enabled())
+        self.assertEqual(state.errors().get(2), "range")
+        # Repair integer
+        state.apply_action(["integer", 2, 0])
+        self.assertTrue(state.is_save_enabled())
+
+    def test_form_adapter_execution_for_all_frameworks(self) -> None:
+        from scripts.benchmarks.adapters.form_adapter import FormTaskAdapter
+        for fw in ["nrg", "egui", "eframe", "iced", "slint", "fltk-rs"]:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                adapter = FormTaskAdapter(fw, output_dir=Path(tmpdir))
+                result = adapter.run({"run_id": f"test-{fw}", "task": "W1", "framework": fw})
+                self.assertTrue(result["oracle_pass"])
+                self.assertTrue(result["durable_output"])
+                self.assertTrue(result["exact_work"])
+                self.assertEqual(result["counts"]["semantic_actions"], 1065)
+
+    def test_runner_executes_form_adapter_subprocess(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "form_run.json"
+            command = [
+                sys.executable, "-m",
+                "scripts.benchmarks.adapters.form_adapter",
+                "--framework", "nrg",
+                "--output-dir", directory,
+            ]
+            config = manifest(command)
+            config["timeout_s"] = 10.0
+            raw = runner.run_manifest(config, output, synthetic=True)
+            self.assertEqual(raw["status"], "invalid")
+            self.assertEqual(len(raw["markers"]["ready"]), 1)
+            self.assertEqual(len(raw["markers"]["input"]), 1)
+            self.assertEqual(len(raw["markers"]["ack"]), 1)
+            self.assertEqual(len(raw["markers"]["presentation"]), 1)
+            self.assertEqual(len(raw["markers"]["complete"]), 1)
+            self.assertIsNotNone(raw["workload_evidence"])
+            self.assertEqual(raw["workload_evidence"]["counts"]["semantic_actions"], 1065)
+            self.assertTrue(raw["workload_evidence"]["oracle_pass"])
+            self.assertTrue(raw["workload_evidence"]["durable_output"])
+
 
 if __name__ == "__main__":
     unittest.main()
+

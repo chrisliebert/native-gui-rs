@@ -25,7 +25,7 @@ description = "A native GUI application built with nrg"
 [dependencies]
 # nrg is not yet published on crates.io; Cargo.lock pins the Git revision.
 # Inside an nrg checkout, use: nrg = { path = "..", default-features = false }
-nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
 
 [features]
 default = []

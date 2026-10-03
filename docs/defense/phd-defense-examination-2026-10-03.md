@@ -5,7 +5,7 @@
 
 ## Dissertation: *From Contract to Consumer: Distribution Integrity, Documentation Truthfulness, and Evidence Currency in a Unified Native Desktop Toolkit*
 
-**Candidate:** The `native-gui-rs` (`nrg`) Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `nrg` (`nrg`) Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** October 3, 2026 (dev-cycle Phase 1)  

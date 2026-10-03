@@ -19,7 +19,7 @@ published as `nrg`. The current source is available from GitHub; it is
 not yet published on crates.io:
 
 ```bash
-cargo add nrg --git https://github.com/chrisliebert/native-gui-rs --no-default-features
+cargo add nrg --git https://github.com/chrisliebert/nrg --no-default-features
 ```
 
 macOS Cocoa has live Apple Silicon runtime evidence and a shipped core. The
