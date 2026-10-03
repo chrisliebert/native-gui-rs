@@ -46,10 +46,10 @@ pub const BACKUP_SUFFIX: &str = ".bak";
 pub const DEFAULT_DEBOUNCE_MS: u64 = 1500;
 
 /// The editor's journal path under an app-data root, mirroring the
-/// `native-gui-rs/wysiwyg-editor/` folder the design file uses.
+/// `nrg/wysiwyg-editor/` folder the design file uses.
 pub fn journal_path(app_data_dir: &Path) -> PathBuf {
     app_data_dir
-        .join("native-gui-rs")
+        .join("nrg")
         .join("wysiwyg-editor")
         .join(JOURNAL_FILE_NAME)
 }
@@ -365,7 +365,7 @@ mod tests {
     use super::*;
     use crate::wysiwyg_editor::document::{DesignNode, LayoutProps, NodeId};
     use crate::wysiwyg_editor::journal;
-    use native_gui_rs::WidgetKind;
+    use nrg::WidgetKind;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     static SCRATCH: AtomicU32 = AtomicU32::new(0);

@@ -6,8 +6,8 @@
 //! and the backend record agree, later calls replace earlier ones, and an
 //! unknown id reports a typed error.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Color, GuiError, Ui, WidgetId, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Color, GuiError, Ui, WidgetId, WidgetKind};
 
 struct Harness {
     scenarios: usize,

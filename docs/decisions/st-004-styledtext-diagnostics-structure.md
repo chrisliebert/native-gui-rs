@@ -35,13 +35,13 @@ In traditional wxWidgets desktop development, `wxStyledTextCtrl` exposed Scintil
 - Indicator numbers colliding with lexer styling bytes, causing text color corruption.
 - Undefined behavior when folding collapsed lines that contained active selections.
 
-`native-gui-rs` rejects this leaky abstraction. The desktop editor surface must support industrial IDE capabilities—rich debuggers, diagnostics squiggles, inline linter annotations, and hierarchical code folding—through a coherent, idiomatic Rust model that compiles down cleanly to Scintilla (Win32, Cocoa), GtkSourceView 5 (GTK4), and an in-memory headless Mock backend for deterministic CI.
+`nrg` rejects this leaky abstraction. The desktop editor surface must support industrial IDE capabilities—rich debuggers, diagnostics squiggles, inline linter annotations, and hierarchical code folding—through a coherent, idiomatic Rust model that compiles down cleanly to Scintilla (Win32, Cocoa), GtkSourceView 5 (GTK4), and an in-memory headless Mock backend for deterministic CI.
 
 ---
 
 ## 3. Core Domain Model & Public API Contract
 
-The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and re-exported via `native_gui_rs::styled_text::*`.
+The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and re-exported via `nrg::styled_text::*`.
 
 ### 3.1 Group S11: Margins & Markers
 
@@ -440,4 +440,4 @@ The conformance suite defines 27 deterministic acceptance tests implemented in `
 
 ## 9. Verification & Conclusion
 
-This decision contract delivers the authoritative specification for B-081. Once implemented under `styled-text`, applications can construct full-featured IDE editors, syntax-aware log viewers, and interactive debuggers entirely through `native-gui-rs`'s shared API.
+This decision contract delivers the authoritative specification for B-081. Once implemented under `styled-text`, applications can construct full-featured IDE editors, syntax-aware log viewers, and interactive debuggers entirely through `nrg`'s shared API.

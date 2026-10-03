@@ -223,7 +223,7 @@ flag is `true` on every backend (including the Mock).
   one file per report, named `<ReportId>-<timestamp>.json` (or `.zip` when the adopter requests
   a zip; the JSON is always the canonical, human-openable form).
 - **Schema:** the bundle is a single JSON document with a stable top-level shape:
-  `{ "schema": "native-gui-rs/crash-report/1", "report": <CrashReport>, "system": <SystemInfo> }`.
+  `{ "schema": "nrg/crash-report/1", "report": <CrashReport>, "system": <SystemInfo> }`.
   The `schema` string is the version; a reader that does not know it must not guess.
 - **Deterministic (acceptance-critical: the Mock report fixture).** For a fixed `CrashReport`
   input, the Mock produces a **byte-stable** bundle: field order is fixed, timestamps are

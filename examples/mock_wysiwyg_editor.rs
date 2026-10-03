@@ -8,7 +8,7 @@
 #[path = "common/wysiwyg_editor/mod.rs"]
 mod wysiwyg_editor;
 
-use native_gui_rs::{CanvasPrimitive, CanvasRect, CanvasScene, Color, UiEvent, WidgetKind};
+use nrg::{CanvasPrimitive, CanvasRect, CanvasScene, Color, UiEvent, WidgetKind};
 use wysiwyg_editor::document::{
     validate_structure, DesignDocument, DesignNode, LayoutProps, NodeId,
 };
@@ -127,7 +127,7 @@ fn main() {
 
     // 8. Preview pipeline: the document lowers to an ordered operation list
     // and builds the same widget graph on the Mock backend.
-    let mut ui = native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+    let mut ui = nrg::Ui::new(nrg::backend::mock::MockBackend::default());
     let ids = wysiwyg_editor::preview::apply_preview(&mut ui, &doc).expect("preview applies");
     assert_eq!(ids.len(), doc.nodes.len());
     assert_eq!(ui.widget_count(), doc.nodes.len());
@@ -522,7 +522,7 @@ fn main() {
     // applied-command batch, the preview derives coalesced diffed operations
     // from it, and widgets keep their identity — no per-edit rebuild.
     use wysiwyg_editor::preview::{PatchOp, PreviewSession};
-    let mut live_ui = native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+    let mut live_ui = nrg::Ui::new(nrg::backend::mock::MockBackend::default());
     let mut live = EditorShell::new("Preview live");
     let live_root = live.doc.window_node().map(|window| window.id).unwrap();
     let mut session = PreviewSession::open(&mut live_ui, &live.doc).expect("preview opens");
@@ -655,7 +655,7 @@ fn main() {
     {
         let mut conv = EditorShell::new("Converge");
         let mut conv_ui =
-            native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+            nrg::Ui::new(nrg::backend::mock::MockBackend::default());
         let mut conv_session = PreviewSession::open(&mut conv_ui, &conv.doc).expect("open");
         conv.arm(WidgetKind::Container);
         let container_command = conv.pointer_down((0, 0)).expect("container placed");
@@ -678,7 +678,7 @@ fn main() {
             .expect("text refresh");
 
         let mut oracle_ui =
-            native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+            nrg::Ui::new(nrg::backend::mock::MockBackend::default());
         let oracle_ids =
             wysiwyg_editor::preview::apply_preview(&mut oracle_ui, &conv.doc).expect("oracle");
         assert_eq!(conv_session.node_count(), conv.doc.nodes.len());
@@ -876,7 +876,7 @@ fn main() {
         let saved = json::save(&document).expect("template passes the design schema");
         assert_eq!(json::load(&saved).expect("template reloads"), document);
         let mut template_ui =
-            native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+            nrg::Ui::new(nrg::backend::mock::MockBackend::default());
         let ids = wysiwyg_editor::preview::apply_preview(&mut template_ui, &document)
             .expect("template previews on Mock");
         assert_eq!(ids.len(), document.nodes.len());
@@ -892,7 +892,7 @@ fn main() {
     // from the shipped catalog in both locales, a switch re-renders live
     // widget text, the choice persists under app-data, RTL locales isolate
     // dynamic values, and unknown locales fall back instead of failing.
-    use native_gui_rs::i18n::Locale;
+    use nrg::i18n::Locale;
     use wysiwyg_editor::strings::{self, keys, LocaleStore};
     let locale_home =
         std::env::temp_dir().join(format!("ngrs-wysiwyg-locale-{}", std::process::id()));
@@ -914,7 +914,7 @@ fn main() {
 
     // A live widget re-renders from the catalog on switch (the GUI's path).
     let mut locale_ui =
-        native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+        nrg::Ui::new(nrg::backend::mock::MockBackend::default());
     let undo_label = locale_ui
         .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_UNDO)))
         .expect("button creates");

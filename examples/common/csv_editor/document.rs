@@ -185,6 +185,25 @@ impl CsvEditorDocument {
         self.source.is_complete()
     }
 
+    pub fn index_all(&mut self, cancellation: &CancellationToken) -> Result<(), DocumentError> {
+        while !self.is_complete() {
+            cancellation.check().map_err(super::parser::ParseError::from)?;
+            match self.source_index_step(1024, cancellation)? {
+                IndexStatus::Complete { .. } => break,
+                IndexStatus::Provisional { .. } => {}
+                IndexStatus::Failed { reason, .. } => {
+                    return Err(DocumentError::Parse(super::parser::ParseError::Storage(
+                        super::storage::StorageError::Io(std::io::Error::new(
+                            std::io::ErrorKind::Other,
+                            reason,
+                        )),
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn is_dirty(&self) -> bool {
         self.cells
             .values()

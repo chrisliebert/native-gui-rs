@@ -3,7 +3,7 @@
 mod platform_backend;
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-use native_gui_rs::{FontDescriptor, FontDialogData, GuiResult, LoopFlow, Ui, UiEvent, WidgetKind};
+use nrg::{FontDescriptor, FontDialogData, GuiResult, LoopFlow, Ui, UiEvent, WidgetKind};
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn main() {

@@ -5,8 +5,8 @@
 #[path = "common/batch_renamer/mod.rs"]
 mod batch_renamer;
 
-use native_gui_rs::app;
-use native_gui_rs::GuiResult;
+use nrg::app;
+use nrg::GuiResult;
 
 fn main() -> GuiResult<()> {
     if !app::has_native_backend() {

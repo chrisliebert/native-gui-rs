@@ -19,7 +19,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetKind};
+use nrg::{ContainerDirection, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),

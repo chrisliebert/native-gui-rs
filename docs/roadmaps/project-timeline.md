@@ -1,6 +1,6 @@
 # Project Timeline
 
-A chronological visualization of everything delivered in `native-gui-rs`, from the first commit on **2026-02-28** through the backlog snapshot on **2026-09-14** — eight eras spanning genesis, a v0.1.1 bootstrap, a first platform expansion, a six-month dormancy, and the September delivery waves that followed.
+A chronological visualization of everything delivered in `nrg`, from the first commit on **2026-02-28** through the backlog snapshot on **2026-09-14** — eight eras spanning genesis, a v0.1.1 bootstrap, a first platform expansion, a six-month dormancy, and the September delivery waves that followed.
 
 Sources: git history (145 commits across 12 active days), [`CHANGELOG.md`](../../CHANGELOG.md), and the `DONE <date>` markers in [`backlog.md`](../backlog.md). See [How this timeline was built](#how-this-timeline-was-built) for the method and caveats.
 
@@ -25,7 +25,7 @@ Sources: git history (145 commits across 12 active days), [`CHANGELOG.md`](../..
 
 ```mermaid
 timeline
-    title native-gui-rs delivery timeline - 2026
+    title nrg delivery timeline - 2026
     section Genesis
         2026-02-28 : Repository seeded from the initial generation prompt
     section Bootstrap - v0.1.0 to v0.1.1

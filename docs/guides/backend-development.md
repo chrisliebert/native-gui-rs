@@ -1,7 +1,7 @@
 # Backend development guide
 
 This guide is for contributors maintaining the native backends of
-`native-gui-rs`: **Win32** (Windows), **GTK4** (Linux), **Cocoa** (macOS), and
+`nrg`: **Win32** (Windows), **GTK4** (Linux), **Cocoa** (macOS), and
 the **Mock** backend that serves as the semantic reference. It documents the
 internal architecture, the unsafe FFI boundaries, the per-platform quirks that
 bite in practice, and the verification lanes you can run from any host.

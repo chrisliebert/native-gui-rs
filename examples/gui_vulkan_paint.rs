@@ -19,7 +19,7 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Color, ContainerDirection, Ui, WidgetKind};
+use nrg::{Color, ContainerDirection, Ui, WidgetKind};
 
 #[cfg(all(
     any(
@@ -31,7 +31,7 @@ use native_gui_rs::{Color, ContainerDirection, Ui, WidgetKind};
 ))]
 mod vulkan_cube {
     use ash::{util, vk, Entry};
-    use native_gui_rs::{GuiError, GuiResult, VulkanCanvasHandle};
+    use nrg::{GuiError, GuiResult, VulkanCanvasHandle};
     use std::ffi::CString;
     use std::io::Cursor;
     use std::mem::size_of;
@@ -1457,7 +1457,7 @@ fn main() {
 
     #[cfg(feature = "vulkan-demo")]
     let hwnd = match handle {
-        native_gui_rs::VulkanCanvasHandle::Win32 { hwnd, .. } => hwnd as isize,
+        nrg::VulkanCanvasHandle::Win32 { hwnd, .. } => hwnd as isize,
         // Non-Win32 surfaces have no HWND; the Win32-only mouse input path is disabled there.
         _ => 0,
     };
@@ -1492,17 +1492,17 @@ fn main() {
         let mut renderer_failed = false;
         while !closed {
             ui.dispatch_events(|event| match event {
-                native_gui_rs::UiEvent::WindowClosed { widget_id } => {
+                nrg::UiEvent::WindowClosed { widget_id } => {
                     if widget_id == window {
                         closed = true;
                     }
                 }
-                native_gui_rs::UiEvent::Toggled { widget_id, checked }
+                nrg::UiEvent::Toggled { widget_id, checked }
                     if widget_id == spin_checkbox =>
                 {
                     renderer.set_spinning(checked);
                 }
-                native_gui_rs::UiEvent::SelectionChanged {
+                nrg::UiEvent::SelectionChanged {
                     widget_id,
                     selected,
                     index: _,

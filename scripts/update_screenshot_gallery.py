@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Screenshot Gallery & Examples Index Generator for native-gui-rs.
+"""Screenshot Gallery & Examples Index Generator for nrg.
 
 Maintains:
   - docs/screenshots/manifest.json (comprehensive cross-platform manifest)
@@ -115,7 +115,7 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
     "gui_wysiwyg_editor": {
         "title": "WYSIWYG Designer",
         "category": "application",
-        "description": "Visual UI designer built directly on native-gui-rs with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization.",
+        "description": "Visual UI designer built directly on nrg with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization.",
         "widget_doc": "design/wysiwyg-editor-design.md",
     },
     "gui_controls_lab": {
@@ -556,7 +556,7 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines = []
     lines.append("# Screenshot Gallery")
     lines.append("")
-    lines.append("The single screenshot gallery for `native-gui-rs`: one visual comparison matrix covering")
+    lines.append("The single screenshot gallery for `nrg`: one visual comparison matrix covering")
     lines.append("every application, demonstration, and core widget across the three native desktop platform")
     lines.append("lanes — captured where evidence exists and marked pending or in development otherwise.")
     lines.append("Runnable-example details live in the [Examples Index](examples-index.md); CI status and")
@@ -618,7 +618,7 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     render_section(
         "Application Examples Matrix",
         "application",
-        "Full-fledged native desktop applications built on top of `native-gui-rs`, exercising complex multi-widget state, menus, dialogs, and event flows."
+        "Full-fledged native desktop applications built on top of `nrg`, exercising complex multi-widget state, menus, dialogs, and event flows."
     )
 
     # Demonstrations & Composite Patterns

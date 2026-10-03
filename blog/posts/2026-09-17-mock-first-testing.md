@@ -16,7 +16,7 @@ When teams do attempt automated assertions against native controls, they frequen
 
 ## MockBackend as Semantic Oracle
 
-In `native-gui-rs`, we chose a different architectural foundation: headless verification is not an afterthought, an optional external mock crate, or a test harness bolted on top of native OS controls. It is a first-class, zero-dependency implementation of our core `Backend` trait: `MockBackend`.
+In `nrg`, we chose a different architectural foundation: headless verification is not an afterthought, an optional external mock crate, or a test harness bolted on top of native OS controls. It is a first-class, zero-dependency implementation of our core `Backend` trait: `MockBackend`.
 
 The `Backend` trait defines the contract between the platform-agnostic `Ui<B>` facade and the underlying windowing environment. It encompasses 80 discrete methods covering widget lifecycle, container hierarchies, property mutations, window geometry, menu bars, clipboard operations, dialog invocations, and input event polling. The Win32 backend on Windows and the GTK4 backend on Linux implement this trait. `MockBackend` implements the exact same trait. Crucially, `MockBackend` is **always compiled** into the crate without feature flags. When you run `cargo test` on a clean checkout with default features, your test suite exercises a complete, functional backend implementation—not a hollow stub.
 
@@ -32,13 +32,13 @@ We treat `MockBackend` as the **semantic oracle** of the library: when platform 
 
 ## The Three Test Levels
 
-To maintain rigorous quality across 30 widget kinds and three operating systems, `native-gui-rs` organizes its test suite into three structured tiers.
+To maintain rigorous quality across 30 widget kinds and three operating systems, `nrg` organizes its test suite into three structured tiers.
 
 ### L1 — Unit Tests
 
 Level 1 tests reside in inline `#[cfg(test)]` modules throughout `src/widgets.rs` and `src/ui.rs`. These tests execute directly against `MockBackend::default()` to verify property validation, boundary conditions, and typed error handling.
 
-A key discipline of L1 tests is that they perform double duty: they verify both the happy path and the typed rejection path. Because `native-gui-rs` guards its setters at runtime against incompatible `WidgetKind` variants, every setter must reject mismatched widgets with a descriptive `GuiError::UnsupportedWidget`:
+A key discipline of L1 tests is that they perform double duty: they verify both the happy path and the typed rejection path. Because `nrg` guards its setters at runtime against incompatible `WidgetKind` variants, every setter must reject mismatched widgets with a descriptive `GuiError::UnsupportedWidget`:
 
 ```rust
 #[test]
@@ -90,7 +90,7 @@ This canary test explicitly loops over the `ALL_KINDS` array containing all 30 `
 
 ### L3 — Application Walkthroughs
 
-The third testing level verifies full application scenarios. In `native-gui-rs`, substantial examples are structured with a clean separation: the application state machine lives in an extracted core module (such as `examples/common/notepad_core.rs`), while the GUI frontend is implemented twice:
+The third testing level verifies full application scenarios. In `nrg`, substantial examples are structured with a clean separation: the application state machine lives in an extracted core module (such as `examples/common/notepad_core.rs`), while the GUI frontend is implemented twice:
 1. A graphical binary (e.g., `examples/gui_notepad.rs`) targeting the native OS backend.
 2. A headless walkthrough binary (e.g., `examples/mock_notepad.rs`) running on `MockBackend`.
 
@@ -110,7 +110,7 @@ If any scenario check fails, the walkthrough outputs a diagnostic line and exits
 
 A common flaw in GUI mock libraries is simulating events by invoking callbacks directly. Bypassing the framework's runtime message loop invalidates the test: it fails to verify event deduplication, layout invalidation, task coordination, or re-entrancy protection.
 
-In `native-gui-rs`, tests inject events by pushing them into `MockBackend`'s internal FIFO queue:
+In `nrg`, tests inject events by pushing them into `MockBackend`'s internal FIFO queue:
 
 ```rust
 let mut backend = MockBackend::default();

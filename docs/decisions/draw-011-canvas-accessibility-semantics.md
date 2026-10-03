@@ -31,7 +31,7 @@ In native desktop GUI applications, standard native controls (buttons, checkboxe
   - **Decorative canvas:** A purely visual element (e.g. static background gradient, decorative logo, illustration) requires only top-level accessible metadata (`name` and `description` via `WidgetSpec.accessibility`) or an explicit indication that it is decorative and should be skipped by assistive navigation.
   - **Interactive canvas:** A custom surface featuring selectable, actionable, or navigable elements (e.g. data chart with inspectable bars, CAD viewport, diagram editor) requires an explicit, separate `CanvasSemantics` tree populated with stable virtual children.
 - **Top-left DIP coordinate alignment:** Semantic bounding boxes (`Rect`) are specified in the exact same logical Device-Independent Pixel (DIP) space as drawing commands in `CanvasScene`. Backends automatically handle scaling to physical pixels and mapping to screen coordinates.
-- **Bi-directional event flow:** Assistive technologies must not only read state; they must be able to perform actions (click, toggle, adjust, focus) on virtual semantic nodes, which native-gui-rs bridges into portable `UiEvent`s delivered to the application event loop.
+- **Bi-directional event flow:** Assistive technologies must not only read state; they must be able to perform actions (click, toggle, adjust, focus) on virtual semantic nodes, which nrg bridges into portable `UiEvent`s delivered to the application event loop.
 
 ---
 

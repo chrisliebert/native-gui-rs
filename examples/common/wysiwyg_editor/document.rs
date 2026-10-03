@@ -5,7 +5,7 @@
 //! values are document-local and stable within a document; they never alias
 //! the `WidgetId` values owned by a preview `Ui`.
 
-use native_gui_rs::{Color, WidgetKind};
+use nrg::{Color, WidgetKind};
 use serde::{Deserialize, Serialize};
 
 /// Document-local node identifier (never a library `WidgetId`).
@@ -31,20 +31,20 @@ pub enum Direction {
     Horizontal,
 }
 
-impl From<Direction> for native_gui_rs::ContainerDirection {
+impl From<Direction> for nrg::ContainerDirection {
     fn from(value: Direction) -> Self {
         match value {
-            Direction::Vertical => native_gui_rs::ContainerDirection::Vertical,
-            Direction::Horizontal => native_gui_rs::ContainerDirection::Horizontal,
+            Direction::Vertical => nrg::ContainerDirection::Vertical,
+            Direction::Horizontal => nrg::ContainerDirection::Horizontal,
         }
     }
 }
 
-impl From<native_gui_rs::ContainerDirection> for Direction {
-    fn from(value: native_gui_rs::ContainerDirection) -> Self {
+impl From<nrg::ContainerDirection> for Direction {
+    fn from(value: nrg::ContainerDirection) -> Self {
         match value {
-            native_gui_rs::ContainerDirection::Vertical => Direction::Vertical,
-            native_gui_rs::ContainerDirection::Horizontal => Direction::Horizontal,
+            nrg::ContainerDirection::Vertical => Direction::Vertical,
+            nrg::ContainerDirection::Horizontal => Direction::Horizontal,
         }
     }
 }

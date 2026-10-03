@@ -1,10 +1,10 @@
-# PRD: native-gui-rs File Manager Example
+# PRD: nrg File Manager Example
 
 ## 1. Product overview
 
 ### 1.1 Document title and version
 
-- PRD: native-gui-rs file manager example
+- PRD: nrg file manager example
 - Version: 1.0
 - Date: 2026-09-07
 
@@ -12,7 +12,7 @@ User story IDs continue the canonical scheme in `prd.md` (`GH-001`–`GH-019`) a
 
 ### 1.2 Product summary
 
-This epic delivers a flagship example application for `native-gui-rs`: a fully functioning, cross-platform file manager that a user could adopt as a daily replacement for Thunar on Linux or Windows Explorer on Windows. It is built exclusively on the shared, backend-agnostic API, so the same example source renders as genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn widgets.
+This epic delivers a flagship example application for `nrg`: a fully functioning, cross-platform file manager that a user could adopt as a daily replacement for Thunar on Linux or Windows Explorer on Windows. It is built exclusively on the shared, backend-agnostic API, so the same example source renders as genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn widgets.
 
 The application covers the complete daily file-management loop: browse, open, search, copy, move, rename, create folders, and delete to the operating system's trash, with multi-tab browsing, a places sidebar, breadcrumbs, a folder tree, multi-select, and progress feedback. Every capability is driven through the existing `WidgetKind`, `Ui::set_*`, `UiEvent`, and menu APIs, and the small number of genuine library gaps (folder-tree data, multi-select metadata, context menus, drag-and-drop) are designed doc-first in `docs/roadmaps/widget-expansion-roadmap.md` and delivered with Mock, GTK, and Win32 parity.
 
@@ -22,7 +22,7 @@ Like the notepad and calculator, the file manager ships as a paired native and h
 
 ### 2.1 Business goals
 
-- Prove that `native-gui-rs` can build a real, daily-drivable application, not just per-widget demos.
+- Prove that `nrg` can build a real, daily-drivable application, not just per-widget demos.
 - Create a showcase application for the README, the screenshot gallery, and launch material (`docs/business/launch-blog-post.md`).
 - Exercise all 26 widgets in one realistic app, exposing library gaps as prioritized, doc-first roadmap items.
 - Attract contributors and adopters by shipping a file manager that feels native and polished on Linux and Windows.

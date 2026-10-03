@@ -10,7 +10,7 @@ Related: `docs/roadmaps/product-improvements-roadmap.md` (M5 state/binding, M8 d
 
 ## 1. Executive summary
 
-**Question.** How can `native-gui-rs` make application code dramatically easier to write —
+**Question.** How can `nrg` make application code dramatically easier to write —
 through high-level abstractions or macros — without weakening the invariants that make the
 library what it is (backend-agnostic core, Mock as the semantic reference, native backends own
 platform behavior, additive public API)?
@@ -36,7 +36,7 @@ platform behavior, additive public API)?
    nothing connects it to widgets; every app hand-writes "if state changed, call `set_*`". The
    todo board's B-016 fix (per-column dirty flags so `render()` writes zero widgets when idle) is
    precisely this pattern, reinvented.
-5. **The declarative story is split.** `native_gui_rs::ui!` (B-151) builds static trees with
+5. **The declarative story is split.** `nrg::ui!` (B-151) builds static trees with
    literal text and no attributes; `declarative::Node` + `DeclarativeUi::render` builds dynamic
    trees with flexbox styling. Both are good; together they are a discoverability problem ("which
    one do I use?") and neither covers properties, events, or loops.
@@ -294,7 +294,7 @@ existing parity rules.
 
 ### DX-002 — Application bootstrap API (B-256, P1)
 
-**Outcome.** `native_gui_rs::app` with `App::run(title, build)` / `run_app(...)`: picks the
+**Outcome.** `nrg::app` with `App::run(title, build)` / `run_app(...)`: picks the
 compile-time backend (GTK/Win32/Cocoa behind existing features), falls back to Mock under default
 features, normalizes the platform init (GTK `init`, Win32 class name), owns the loop, and returns
 `GuiResult<()>`. Examples 47…90 then shrink to one `main`.
@@ -302,7 +302,7 @@ features, normalizes the platform init (GTK `init`, Win32 class name), owns the 
 removal of ~40 cfg/boilerplate lines each; Mock test drives `run_app` to `WindowClosed`.
 **Kill criterion.** If the generic type cannot be hidden without exposing backend types in the
 public signature (e.g., `App<B: Backend>` leaks), ship bootstrap helpers per backend
-(`native_gui_rs::app::run_default`) instead of a generic builder.
+(`nrg::app::run_default`) instead of a generic builder.
 
 ### DX-003 — Handler context access (B-257, P1, small)
 
@@ -354,7 +354,7 @@ spacing plus CSS padding and the Win32 planner gap/inset, documented in
 
 ### DX-007 — Typed handles / proc-macro decision (B-261, P2, gated)
 
-**Outcome.** An RFC deciding whether `native-gui-rs-macros` (proc macro crate, optional feature)
+**Outcome.** An RFC deciding whether `nrg-macros` (proc macro crate, optional feature)
 should provide `view!` with typed handles (`LabelId`, `ButtonId`) and compile-time attribute
 checking; includes workspace layout, MSRV, dependency, CI lane, and API-stability costs.
 **Gate.** Only start after DX-002…006 have shipped and the tutorial/starter rewrite (DX-008) shows
@@ -365,7 +365,7 @@ example and reports error quality.
 
 ### DX-008 — DX docs, prelude, starter refresh (B-262, P2)
 
-**Outcome.** `native_gui_rs::prelude`; tutorial rewritten to "app in ~30 lines" on
+**Outcome.** `nrg::prelude`; tutorial rewritten to "app in ~30 lines" on
 DX-002…005; `starter-template/` updated; cookbook page (dialogs, persistence, async, menus,
 theming); `docs/example-gallery.md` before/after entry; roadmap M8 status corrected; CHANGELOG.
 **Evidence plan.** Doc builds + `cargo check` on the template; links verified per B-065 rules.

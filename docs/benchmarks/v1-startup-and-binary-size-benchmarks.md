@@ -1,7 +1,7 @@
 # v1.0 Startup Latency and Binary Size Benchmark Audit
 
 > Document Version: 1.0.0  
-> Evaluation Target: `native-gui-rs` (`nrg`) v1.0 Architecture & Distribution Profile  
+> Evaluation Target: `nrg` (`nrg`) v1.0 Architecture & Distribution Profile  
 > Reference Tracking: `B-628` (Verification Milestone)  
 > Canonical Benchmark Evidence: [Framework Comparison](comparison.md) (BIZ-003, B-194)  
 > Raw Benchmark Datasets: [comparison.json](comparison.json) & [comparison-webview.json](comparison-webview.json) (B-357)  
@@ -14,7 +14,7 @@
 
 ## 1. Executive Summary & Audit Scorecard
 
-This benchmark audit delivers an exhaustive empirical evaluation of the startup latency characteristics, stripped binary footprint across platform backends, and comparative distribution efficiency of `native-gui-rs` (`nrg`) for the **v1.0 General Availability (GA)** milestone.
+This benchmark audit delivers an exhaustive empirical evaluation of the startup latency characteristics, stripped binary footprint across platform backends, and comparative distribution efficiency of `nrg` (`nrg`) for the **v1.0 General Availability (GA)** milestone.
 
 Every metric in this report is derived from reproducible, automated instrumentation harnesses executing on production-grade reference hardware. No metric is estimated or extrapolated.
 
@@ -32,8 +32,8 @@ Every metric in this report is derived from reproducible, automated instrumentat
    - **User Experience Impact**: Eliminates the 1.7 to 2.0-second initialization pauses characteristic of custom GPU-rendering frameworks (`egui`, `iced`), presenting an OS-native top-level window within human perceptual comfort thresholds.
 
 3. **Cross-Framework Distribution Scorecard**:
-   - **Binary Size vs. Comparators**: `native-gui-rs` (0.67 MiB) is **5.5× smaller** than `egui` (3.67 MiB), **13.3× smaller** than `iced` (8.88 MiB), **10.0× smaller** than `Tauri` (6.70 MiB), and **322× smaller** than `Electron`'s launcher executable alone (216.08 MiB).
-   - **Memory Working Set (RSS) vs. Comparators**: `native-gui-rs` (16.34 MiB working set, 2.44 MiB private commit) consumes **4.0× less memory** than `egui` (65.08 MiB), **7.9× less memory** than `iced` (129.00 MiB), and **19.3× less memory** than `Electron`'s full process tree (315.36 MiB).
+   - **Binary Size vs. Comparators**: `nrg` (0.67 MiB) is **5.5× smaller** than `egui` (3.67 MiB), **13.3× smaller** than `iced` (8.88 MiB), **10.0× smaller** than `Tauri` (6.70 MiB), and **322× smaller** than `Electron`'s launcher executable alone (216.08 MiB).
+   - **Memory Working Set (RSS) vs. Comparators**: `nrg` (16.34 MiB working set, 2.44 MiB private commit) consumes **4.0× less memory** than `egui` (65.08 MiB), **7.9× less memory** than `iced` (129.00 MiB), and **19.3× less memory** than `Electron`'s full process tree (315.36 MiB).
 
 ### Comprehensive v1.0 Startup & Sizing Scorecard
 
@@ -96,7 +96,7 @@ Data captured via `scripts/benchmarks/run_comparison.ps1` on identical hardware 
 
 | Framework | Cold Launch (Run 1) | Run 2 | Run 3 | Run 4 | Run 5 | Warm Median | Cold-to-Warm Ratio |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`native-gui-rs` (Win32)** | **1021.0 ms** | **443.5 ms** | **480.2 ms** | **439.3 ms** | **436.0 ms** | **443.5 ms** | **2.30×** |
+| **`nrg` (Win32)** | **1021.0 ms** | **443.5 ms** | **480.2 ms** | **439.3 ms** | **436.0 ms** | **443.5 ms** | **2.30×** |
 | **`Tauri 2` (WebView2)** | 755.8 ms | 664.1 ms | 646.3 ms | 686.9 ms | 797.8 ms | 686.9 ms | 1.10× |
 | **`egui 0.32` (Glow/OpenGL)**| 2103.9 ms | 1738.6 ms | 1148.4 ms | 1357.6 ms | 3933.1 ms | 1738.6 ms | 1.21× |
 | **`iced 0.13` (wgpu/Skia)** | 1735.2 ms | 2794.9 ms | 7064.0 ms | 2011.2 ms | 960.5 ms | 2011.2 ms | 0.86× (stochastic) |
@@ -104,8 +104,8 @@ Data captured via `scripts/benchmarks/run_comparison.ps1` on identical hardware 
 
 ```
                      Time-to-Window Startup Latency (ms)
-  native-gui-rs (Warm) | === 443.5 ms
-  native-gui-rs (Cold) | ======== 1021.0 ms
+  nrg (Warm) | === 443.5 ms
+  nrg (Cold) | ======== 1021.0 ms
                  Tauri | ====== 686.9 ms
                   egui | ============================== 1738.6 ms
                   iced | ==================================== 2011.2 ms
@@ -116,10 +116,10 @@ Data captured via `scripts/benchmarks/run_comparison.ps1` on identical hardware 
 
 ### 3.2 Phase-by-Phase Startup Lifecycle Decomposition
 
-To understand why `native-gui-rs` outperforms custom-rendered GUI toolkits by nearly 4× in startup latency, we analyze the execution timeline from kernel invocation to first rendered frame:
+To understand why `nrg` outperforms custom-rendered GUI toolkits by nearly 4× in startup latency, we analyze the execution timeline from kernel invocation to first rendered frame:
 
 ```
-[native-gui-rs Timeline]
+[nrg Timeline]
 0 ms                12 ms                  25 ms             440 ms
 |-------------------|----------------------|-----------------|---------------->
 OS Loader & Linker  Rust CRT & std::rt     CreateWindowExW   Event Loop Active
@@ -133,15 +133,15 @@ OS Loader    Rust CRT           GPU Adapter Discovery  Shader Pipeline Comp  Fon
 ```
 
 1. **Phase 1: Operating System Image Loading & Relocation (0 – 15 ms)**:
-   - `native-gui-rs` binaries are 0.67 MiB. The operating system kernel reads minimal page frames from disk into physical memory.
+   - `nrg` binaries are 0.67 MiB. The operating system kernel reads minimal page frames from disk into physical memory.
    - In contrast, Electron (216 MiB exe, 366 MiB runtime) and iced (8.88 MiB exe) require extensive page mapping, symbol relocation tables, and dependency loading.
 
 2. **Phase 2: Runtime Environment Bootstrap (15 – 35 ms)**:
-   - `native-gui-rs` initializes standard Rust runtime facilities (`std::rt`, memory allocator, thread-local storage) in microseconds.
+   - `nrg` initializes standard Rust runtime facilities (`std::rt`, memory allocator, thread-local storage) in microseconds.
    - Webview frameworks (Tauri / Electron) must spawn IPC broker threads, initialize COM apartments (`RoInitialize`), and negotiate inter-process communication channels.
 
 3. **Phase 3: Subsystem Initialization & Window Instantiation (35 – 80 ms)**:
-   - For `native-gui-rs`, window creation is an instantaneous direct system call: `CreateWindowExW` on Windows, `gtk_window_new` on Linux, or `[NSWindow alloc]` on macOS.
+   - For `nrg`, window creation is an instantaneous direct system call: `CreateWindowExW` on Windows, `gtk_window_new` on Linux, or `[NSWindow alloc]` on macOS.
    - For custom GPU toolkits (`egui`, `iced`), this phase incurs massive architectural penalties:
      - Enumerating GPU adapters and selecting physical devices.
      - Creating DXGI swap chains, Vulkan swapchains, or OpenGL contexts.
@@ -149,7 +149,7 @@ OS Loader    Rust CRT           GPU Adapter Discovery  Shader Pipeline Comp  Fon
      - Allocating texture memory and rasterizing glyph atlases for system fonts.
 
 4. **Phase 4: Layout & Initial Presentation (80 – 443 ms)**:
-   - `native-gui-rs` executes Taffy layout calculation on the widget tree in **1.2 microseconds** (for 2 nodes) to **7.3 microseconds** (for 100 nodes), sets native window bounds, and invokes `ShowWindow(SW_SHOW)`.
+   - `nrg` executes Taffy layout calculation on the widget tree in **1.2 microseconds** (for 2 nodes) to **7.3 microseconds** (for 100 nodes), sets native window bounds, and invokes `ShowWindow(SW_SHOW)`.
    - The visible window message is immediately pumped through the Win32 message queue (`WM_CREATE`, `WM_SHOWWINDOW`, `WM_PAINT`).
 
 ### 3.3 The Webview "Window Ready" Illusion
@@ -157,7 +157,7 @@ OS Loader    Rust CRT           GPU Adapter Discovery  Shader Pipeline Comp  Fon
 While Electron records an attractive **245.1 ms** time-to-window and Tauri records **686.9 ms**, these figures represent an architectural caveat that must be disclosed:
 - Both Electron and Tauri display their native outer container window (HWND) before the embedded Chromium or WebView2 browser engine has completed HTML parsing, CSS stylesheet application, JavaScript compilation, and DOM painting.
 - The webview window appears immediately as a blank white or dark surface, requiring an additional **300 ms to 1,200 ms** before application UI controls become interactive.
-- In contrast, when `native-gui-rs` displays its window at **443.5 ms**, every native control is fully instantiated, painted by the OS display manager, accessible to assistive technologies, and ready for immediate user input.
+- In contrast, when `nrg` displays its window at **443.5 ms**, every native control is fully instantiated, painted by the OS display manager, accessible to assistive technologies, and ready for immediate user input.
 
 ### 3.4 Perception Thresholds & Ergonomics
 Cognitive human-computer interaction research (Nielsen Norman Group, Card et al.) identifies critical responsiveness thresholds:
@@ -166,14 +166,14 @@ Cognitive human-computer interaction research (Nielsen Norman Group, Card et al.
 - **> 1,000 ms**: The user notices the delay and mental task-switching begins.
 - **> 2,000 ms (2.0 s)**: Significant user friction; feels unresponsive or sluggish.
 
-`native-gui-rs` operates comfortably inside the **1.0-second interactive threshold** even on cold starts (1021 ms), and achieves **sub-500 ms warm launches (443.5 ms)**. Meanwhile, GPU-based toolkits (`egui` at 1738 ms, `iced` at 2011 ms) cross into the perceptible delay zone on every launch.
+`nrg` operates comfortably inside the **1.0-second interactive threshold** even on cold starts (1021 ms), and achieves **sub-500 ms warm launches (443.5 ms)**. Meanwhile, GPU-based toolkits (`egui` at 1738 ms, `iced` at 2011 ms) cross into the perceptible delay zone on every launch.
 
 ---
 
 ## 4. Stripped Binary Size Across Backends & Artifact Anatomy
 
 ### 4.1 Native Backend Binary Sizing Matrix
-`native-gui-rs` achieves cross-platform parity by targeting native OS control toolkits rather than bundling a custom rendering engine. The resulting binary sizes across platforms reflect this lean architectural footprint:
+`nrg` achieves cross-platform parity by targeting native OS control toolkits rather than bundling a custom rendering engine. The resulting binary sizes across platforms reflect this lean architectural footprint:
 
 | Platform Backend | Implementation Architecture | Unstripped Binary | Stripped Binary (`strip = true`) | Static Library (`.rlib`) | PRD §8.3 Budget | Budget Margin |
 |---|---|:---:|:---:|:---:|:---:|:---:|
@@ -217,17 +217,17 @@ Inspection of the compiled Windows PE64 executable (`gui_widget_window.exe`, 703
 +--------------------------------------------------------------------------+
 ```
 
-### 4.3 Why `native-gui-rs` Stays Under 1 MiB
+### 4.3 Why `nrg` Stays Under 1 MiB
 
-Traditional desktop GUI applications often swell to tens or hundreds of megabytes. `native-gui-rs` maintains a sub-megabyte footprint through three strict architectural disciplines:
+Traditional desktop GUI applications often swell to tens or hundreds of megabytes. `nrg` maintains a sub-megabyte footprint through three strict architectural disciplines:
 
 1. **Zero Bundled Rendering Engine**:
    - Webview frameworks bundle a complete browser (Blink/Chromium: ~30 million lines of C++).
    - Custom GPU frameworks bundle software rasterizers (Skia, tiny-skia, freetype) and graphics abstraction layers (wgpu, spirv-reflect, naga).
-   - `native-gui-rs` bundles **zero rendering code**. The operating system already contains world-class, hardware-accelerated text layout (DirectWrite, Pango, CoreText) and control rendering engines (ComCtl32, GTK, AppKit). The application binary contains only safe orchestrating FFI calls.
+   - `nrg` bundles **zero rendering code**. The operating system already contains world-class, hardware-accelerated text layout (DirectWrite, Pango, CoreText) and control rendering engines (ComCtl32, GTK, AppKit). The application binary contains only safe orchestrating FFI calls.
 
 2. **Algorithmic Layout Engine (`Taffy`)**:
-   Instead of pulling in massive C++ layout dependencies (such as Chromium's layout engine or WebKit's WebCore), `native-gui-rs` uses `taffy` (v0.14.0)—a pure, zero-dependency Rust implementation of CSS Flexbox and CSS Grid. Taffy contributes approximately **165 KiB** of compiled machine code while delivering microsecond-level layout passes.
+   Instead of pulling in massive C++ layout dependencies (such as Chromium's layout engine or WebKit's WebCore), `nrg` uses `taffy` (v0.14.0)—a pure, zero-dependency Rust implementation of CSS Flexbox and CSS Grid. Taffy contributes approximately **165 KiB** of compiled machine code while delivering microsecond-level layout passes.
 
 3. **Lean Dependency Graph**:
    The core engine dependency graph is rigorously guarded. It depends only on `serde` / `serde_json` for serialization and the platform-specific OS API bindings (`windows-rs`, `gtk4-rs`, `cocoa`/`objc`). Transitive bloat is rejected at code review.
@@ -256,7 +256,7 @@ All comparators were compiled in release mode and evaluated under identical cond
 
 | Framework | Architecture Paradigm | Release Binary Size | Package / Installer Size | Cold Time-to-Window | Warm Time-to-Window | Working Set (Main Process) | Working Set (Process Tree) | Private Commit Memory |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`native-gui-rs`** | **Native Win32 OS Controls** | **0.67 MiB** | **~1.2 MiB (NSIS)** | **1021.0 ms** | **443.5 ms** | **16.34 MiB** | **16.34 MiB** | **2.44 MiB** |
+| **`nrg`** | **Native Win32 OS Controls** | **0.67 MiB** | **~1.2 MiB (NSIS)** | **1021.0 ms** | **443.5 ms** | **16.34 MiB** | **16.34 MiB** | **2.44 MiB** |
 | **`Tauri 2`** | Webview Shell (WebView2) | 6.70 MiB | 1.54 MiB (NSIS)* | 755.8 ms | 686.9 ms | 29.18 MiB | 29.18 MiB | ~14.2 MiB |
 | **`egui 0.32`** | Immediate GPU (Glow/GL) | 3.67 MiB | ~3.8 MiB | 2103.9 ms | 1738.6 ms | 65.08 MiB | 65.08 MiB | ~48.5 MiB |
 | **`iced 0.13`** | Retained GPU (wgpu/Skia) | 8.88 MiB | ~9.0 MiB | 1735.2 ms | 2011.2 ms | 129.00 MiB | 129.00 MiB | ~96.2 MiB |
@@ -270,7 +270,7 @@ Visualizing standalone executable sizes on disk:
 
 ```
                     Release Executable Size (MiB)
-  native-gui-rs | 0.67 MiB
+  nrg | 0.67 MiB
            egui | ===== 3.67 MiB
           Tauri | ========= 6.70 MiB
            iced | ============= 8.88 MiB
@@ -284,7 +284,7 @@ Visualizing steady-state idle memory consumption 3.0 seconds post-display:
 
 ```
                     Process Working Set Memory (MiB)
-  native-gui-rs | == 16.34 MiB  (Private commit: 2.44 MiB)
+  nrg | == 16.34 MiB  (Private commit: 2.44 MiB)
           Tauri | ==== 29.18 MiB
            egui | ======== 65.08 MiB
            iced | ================ 129.00 MiB
@@ -298,7 +298,7 @@ The empirical findings substantiate the critique articulated in [The Webview Tax
 
 1. **The Packaging Tax**:
    - Distributing a basic desktop utility using Electron forces the end user to download over **100 MB compressed** and extract **366.16 MiB** of runtime dependencies onto their local disk.
-   - `native-gui-rs` provides full desktop GUI capabilities in **0.67 MiB**—a **322× reduction in storage overhead**.
+   - `nrg` provides full desktop GUI capabilities in **0.67 MiB**—a **322× reduction in storage overhead**.
 
 2. **The Process Tree & Memory Tax**:
    - Because modern browser engines enforce process isolation for web security, Electron launches a minimum of four distinct operating system processes:
@@ -306,29 +306,29 @@ The empirical findings substantiate the critique articulated in [The Webview Tax
      - 1× GPU Acceleration Process (`82.40 MiB` working set)
      - 2× Sandboxed Renderer Utility Processes (`127.84 MiB` combined working set)
    - Total process tree resident memory: **315.36 MiB**.
-   - `native-gui-rs` executes inside a single monolithic operating system process consuming **16.34 MiB working set** (with only **2.44 MiB private commit**)—reducing RAM consumption by **94.8%**.
+   - `nrg` executes inside a single monolithic operating system process consuming **16.34 MiB working set** (with only **2.44 MiB private commit**)—reducing RAM consumption by **94.8%**.
 
 3. **The IPC Marshalling Tax**:
    - In webview architectures, UI events and data updates must be serialized into JSON strings, passed across named pipes or message loops, and parsed in JavaScript.
-   - In `native-gui-rs`, widget mutation (`set_text`, `set_background_color`) is a direct FFI call completing in **22.9 to 113.9 nanoseconds** (verified in `v1-performance-benchmarks.md`), avoiding all serialization overhead.
+   - In `nrg`, widget mutation (`set_text`, `set_background_color`) is a direct FFI call completing in **22.9 to 113.9 nanoseconds** (verified in `v1-performance-benchmarks.md`), avoiding all serialization overhead.
 
 ### 5.5 The Custom GPU Renderer Tax Audit: Canvas Compromises
 While `egui` and `iced` eliminate the webview runtime, their custom GPU rendering approach introduces alternative taxes:
 
 1. **Cold Initialization Delays**:
    - Setting up graphics device contexts, probing shader capabilities, and allocating surface textures introduces a **1.7 to 2.0-second cold launch latency floor**.
-   - `native-gui-rs` displays its first frame in **443.5 ms warm**—over 4× faster.
+   - `nrg` displays its first frame in **443.5 ms warm**—over 4× faster.
 
 2. **Driver Context Footprint**:
    - Acquiring a hardware graphics pipeline obligates the OS graphics driver to allocate backing command buffers, depth buffers, and staging pools. This inflates idle working sets to **65.08 MiB** (`egui`) and **129.00 MiB** (`iced`).
-   - `native-gui-rs` relies on OS standard window composition, maintaining an ultra-lean **16.34 MiB** resident footprint.
+   - `nrg` relies on OS standard window composition, maintaining an ultra-lean **16.34 MiB** resident footprint.
 
 ---
 
 ## 6. Distribution & Packaging Realities
 
 ### 6.1 Downstream Packaging Formats & Overhead
-Shipping production desktop applications requires packaging release binaries into OS-standard installation artifacts. Downstream packaging overhead for `native-gui-rs` is negligible due to its minimal base size:
+Shipping production desktop applications requires packaging release binaries into OS-standard installation artifacts. Downstream packaging overhead for `nrg` is negligible due to its minimal base size:
 
 | OS Platform | Distribution Format | Bundled Assets & Manifests | Typical Package Size |
 |---|---|---|:---:|
@@ -339,7 +339,7 @@ Shipping production desktop applications requires packaging release binaries int
 
 ### 6.2 Prerequisite Dependencies Across Platforms
 An essential metric for corporate deployment and user trust is external runtime dependencies:
-- **`native-gui-rs`**:
+- **`nrg`**:
   - Windows: **Zero prerequisites**. Runs out-of-the-box on Windows 10 and Windows 11 using built-in system libraries (`user32.dll`, `gdi32.dll`, `comctl32.dll`).
   - Linux: Dynamically links to system `libgtk-4.so`. Standard preinstalled component on modern GNOME and desktop distributions; easily fulfilled via package manager (`apt install libgtk-4-1`).
   - macOS: **Zero prerequisites**. Uses native `AppKit.framework` built into all versions of macOS.
@@ -357,7 +357,7 @@ In alignment with rigorous software benchmarking principles, this audit delineat
 
 1. **Deterministic Invariants**:
    - **Binary Sizes**: Standalone executable bytes (`703,488 B` unstripped, `552,960 B` stripped on Windows) are 100% deterministic for a given compiler toolchain, commit hash, and profile configuration.
-   - **Static Library Archives**: `libnative_gui_rs.rlib` size (`3,540,380 B`) is deterministic across builds.
+   - **Static Library Archives**: `libnrg.rlib` size (`3,540,380 B`) is deterministic across builds.
    - **Memory Allocation Baselines**: The counting allocator graph measurements documented in `benchmark-results.md` are invariant.
 
 2. **Environmental & Stochastic Variables**:
@@ -389,7 +389,7 @@ bash scripts/measure_memory.sh
 ## 8. Final Audit Sign-Off & Recommendations
 
 ### 8.1 Architectural Findings
-1. **Unrivaled Sizing Efficiency**: With stripped executable sizes between **0.53 MiB and 0.87 MiB** across all desktop platforms, `native-gui-rs` is undeniably one of the most compact GUI frameworks in existence, delivering **3× to 4× headroom** beneath its v1.0 distribution budget.
+1. **Unrivaled Sizing Efficiency**: With stripped executable sizes between **0.53 MiB and 0.87 MiB** across all desktop platforms, `nrg` is undeniably one of the most compact GUI frameworks in existence, delivering **3× to 4× headroom** beneath its v1.0 distribution budget.
 2. **Sub-Second Responsiveness**: Cold launches under 1.1 seconds and warm launches under 450 milliseconds provide an instantaneous user experience that completely bypasses the multi-second startup latency inherent in GPU shader compilation and browser runtime initialization.
 3. **True Native Advantage**: Utilizing the host operating system's native controls not only guarantees visual fidelity and accessibility compliance, but also delivers a **95% memory reduction** compared to webview wrappers.
 
@@ -400,7 +400,7 @@ bash scripts/measure_memory.sh
 
 ### 8.3 Formal Sign-Off Verdict
 
-The startup latency characteristics and release binary sizing profile of `native-gui-rs` are **OFFICIALLY APPROVED FOR v1.0 GENERAL AVAILABILITY**.
+The startup latency characteristics and release binary sizing profile of `nrg` are **OFFICIALLY APPROVED FOR v1.0 GENERAL AVAILABILITY**.
 
 *Audit completed: 2026-10-01*  
 *Auditor: Performance & Distribution Governance Guild (Lane L12)*  

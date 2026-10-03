@@ -36,7 +36,7 @@ In traditional wxWidgets desktop development, `wxStyledTextCtrl` exposed present
 - Lexing in wxWidgets depended on dynamic loading of C-library symbols with raw character pointer buffers (`char*`), leading to access violations when lexing multi-gigabyte or streaming files.
 - Event handlers received floods of raw `wxEVT_STC_MODIFIED` events containing overlapping bitmasks, requiring complex bitwise filtering in application logic.
 
-`native-gui-rs` replaces these error-prone patterns with clean Rust enums, typed bitflags, RAII styling guards, and a structured event stream that remains deterministic across Scintilla, GtkSourceView 5, and headless Mock.
+`nrg` replaces these error-prone patterns with clean Rust enums, typed bitflags, RAII styling guards, and a structured event stream that remains deterministic across Scintilla, GtkSourceView 5, and headless Mock.
 
 ---
 

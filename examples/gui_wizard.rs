@@ -10,8 +10,8 @@
 #[path = "common/wizard_core.rs"]
 mod wizard_core;
 
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{
+use nrg::app::{self, App, AppFlow};
+use nrg::{
     Backend, ContainerDirection, GuiResult, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId,
     WidgetKind,
 };

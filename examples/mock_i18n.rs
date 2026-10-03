@@ -6,9 +6,9 @@
 //! tracking — and shows one Mock `Ui` integration where a label is re-rendered
 //! after a locale change.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
-use native_gui_rs::{Ui, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
+use nrg::{Ui, WidgetKind};
 
 struct Harness {
     scenarios: usize,

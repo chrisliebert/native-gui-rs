@@ -4,8 +4,8 @@
 //! Proves the state machine and render sync without a display — this is
 //! what CI runs.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, UiEvent};
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, UiEvent};
 
 #[path = "common/todo_board.rs"]
 mod todo_board;

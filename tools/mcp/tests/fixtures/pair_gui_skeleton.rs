@@ -4,8 +4,8 @@
 //! sync. State and rules that grow beyond this demo move into
 //! `examples/common/pair_demo_core.rs` with the pair consuming it (AGENTS.md).
 
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use nrg::app::{self, App, AppFlow};
+use nrg::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 struct PairDemoApp {
     status: WidgetId,

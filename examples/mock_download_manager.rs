@@ -14,8 +14,8 @@ use download_manager_core::{
     stream_gate, CompletedEntry, CompletedLog, DemoServer, HttpTransport, RunConfig, RunOutcome,
     RunTargets, ScriptPlan, ScriptStep, ScriptedTransport,
 };
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{TaskEvent, Ui, UiEvent, UiProxy, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{TaskEvent, Ui, UiEvent, UiProxy, WidgetKind};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 

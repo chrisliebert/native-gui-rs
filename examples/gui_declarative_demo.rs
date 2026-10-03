@@ -3,7 +3,7 @@
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{
+use nrg::{
     declarative::{Button, Container, DeclarativeUi, Label, TextArea, Window},
     Color, Ui, UiEvent, WidgetId,
 };

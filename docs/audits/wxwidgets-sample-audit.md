@@ -1,7 +1,7 @@
 # wxWidgets Sample Audit
 
 This audit compares the upstream wxWidgets sample catalog with the portable
-surface and examples in `native-gui-rs`. It is a source of ideas, not a goal to
+surface and examples in `nrg`. It is a source of ideas, not a goal to
 copy wxWidgets class-for-class: an example is worth adding when it teaches a
 portable workflow, exposes a real API gap, or strengthens backend conformance.
 
@@ -25,7 +25,7 @@ the same backlog.
 
 Each family receives one disposition:
 
-- **Covered**: an existing native-gui-rs example already teaches the portable
+- **Covered**: an existing nrg example already teaches the portable
   lesson. The implementations need not be structurally identical.
 - **Add now**: a useful native/Mock example pair can be built from the current
   shared API, without platform code in the example.
@@ -114,7 +114,7 @@ disposition changes, or a new upstream sample family appears.
 
 ## Complete disposition matrix
 
-| wxWidgets family | What it demonstrates | Disposition | native-gui-rs coverage or next action |
+| wxWidgets family | What it demonstrates | Disposition | nrg coverage or next action |
 |---|---|---|---|
 | `access` | Accessible objects and actions | **API first** | M7 needs roles, names, focus, actions, and backend accessibility mappings before an example can make a credible claim. |
 | `animate` | Animated image control | **API first** | Needs animation/timer semantics and an animated-image resource contract; related to M12. |
@@ -126,7 +126,7 @@ disposition changes, or a new upstream sample family appears.
 | `collpane` | Collapsible pane | **Add now** | Compose a disclosure button with `show`/`hide` and relayout inside the preferences example. |
 | `combo` | Combo-box variants and owner-drawn choices | **Covered** | `gui_widget_combo_box` covers portable selection; owner drawing belongs to typed/custom rendering work. |
 | `config` | Platform-independent preferences persistence | **Add now** | Add versioned application settings using `app_data_dir`; keep persistence in a shared core. |
-| `console` | Non-GUI wx application plumbing | **Defer** | Outside the purpose of native-gui-rs examples. |
+| `console` | Non-GUI wx application plumbing | **Defer** | Outside the purpose of nrg examples. |
 | `dataview` | Model-backed tabular/tree data views | **Covered** | Interactive DataGrid and file-manager examples cover model projection, sorting, filtering, selection, and activation. |
 | `debugrpt` | Crash reports and upload | **API first** | Needs a diagnostics/crash-reporting service and explicit privacy/security policy, not backend-specific example code. |
 | `dialogs` | Common native dialogs and progress dialogs | **API first** | File chooser, alerts, and confirm dialogs exist; ColorDialog/FontDialog are tracked by B-091, and progress/cancel needs a modal task contract. |
@@ -203,7 +203,7 @@ disposition changes, or a new upstream sample family appears.
 | `widgets` | Interactive catalog of most controls | **Add now** | Individual pairs exist, but a unified controls lab would materially improve discovery and manual parity testing. |
 | `wizard` | Conditional multi-page workflow and validation | **Add now** | Compose pages with containers and lifecycle APIs; keep the state machine in a shared core. |
 | `wrapsizer` | Wrapping flow layout | **API first** | Expose a stable flex-wrap/alignment API and responsive tests before demonstrating it. |
-| `xrc` | Declarative UI resources and runtime loading | **Covered** | `gui_declarative_demo` and WYSIWYG versioned JSON cover native-gui-rs's typed/declarative direction. |
+| `xrc` | Declarative UI resources and runtime loading | **Covered** | `gui_declarative_demo` and WYSIWYG versioned JSON cover nrg's typed/declarative direction. |
 | `xti` | Extended runtime type information | **Defer** | Rust traits/serde and the WYSIWYG schema are the relevant mechanisms; a GUI sample would not teach a portable user workflow. |
 
 ## Recommended sequence

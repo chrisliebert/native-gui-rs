@@ -9,7 +9,7 @@ where a native bridge is still landing, the recipe says so.
 All recipes start from the prelude, introduced by the [tutorial](tutorial.md):
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 ```
 
 **Recipes**
@@ -202,7 +202,7 @@ never chain dependent writes from both callbacks of the same dialog.
 ### File and folder chooser
 
 ```rust
-use native_gui_rs::FileChooserMode;
+use nrg::FileChooserMode;
 
 let chooser = ui.create(WidgetKind::FileChooserDialog, Some("Choose a folder"))?;
 ui.set_file_chooser_mode(chooser, FileChooserMode::PickFolder)?;
@@ -339,7 +339,7 @@ through a `UiProxy`, and the UI thread applies them in FIFO order on its next
 event-loop turn.
 
 ```rust
-use native_gui_rs::TaskEvent;
+use nrg::TaskEvent;
 
 let proxy = ui.task_proxy();          // cloneable, Send
 let task = proxy.start_task();
@@ -397,7 +397,7 @@ child on a `CANCEL_POLL` cadence while output is quiet.
 ## Theming
 
 ```rust
-use native_gui_rs::{Theme, ThemeMode, ThemeOverride};
+use nrg::{Theme, ThemeMode, ThemeOverride};
 
 ui.set_theme_mode(ThemeMode::Dark)?;   // apply the built-in dark token set
 ui.set_theme(Theme::light())?;         // or provide tokens directly

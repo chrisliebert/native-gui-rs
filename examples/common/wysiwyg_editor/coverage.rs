@@ -8,7 +8,7 @@
 //! table, the palette helpers, the preview pipeline, and the checked-in
 //! `docs/design/wysiwyg-coverage.md` ledger in agreement.
 
-use native_gui_rs::WidgetKind;
+use nrg::WidgetKind;
 
 /// How the canvas scene presents a node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -456,7 +456,7 @@ mod tests {
     fn coverage_has_exactly_one_row_per_kind() {
         assert_eq!(
             COVERAGE.len(),
-            native_gui_rs::widgets::ALL_KINDS.len(),
+            nrg::widgets::ALL_KINDS.len(),
             "one row per WidgetKind"
         );
         let mut kinds: Vec<WidgetKind> = COVERAGE.iter().map(|row| row.kind).collect();

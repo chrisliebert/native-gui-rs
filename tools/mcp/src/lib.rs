@@ -1,4 +1,4 @@
-//! MCP (Model Context Protocol) stdio server core for native-gui-rs tooling.
+//! MCP (Model Context Protocol) stdio server core for nrg tooling.
 //!
 //! `ngrs-mcp` speaks newline-delimited JSON-RPC 2.0 over stdio — the MCP
 //! stdio transport — and exposes a small tool registry that lets agent
@@ -6,7 +6,7 @@
 //! backlog without shelling out:
 //!
 //! - `widget_catalog` — the portable widget kinds, read from the library's
-//!   own metadata (`native_gui_rs::abstractable_widget_types`).
+//!   own metadata (`nrg::abstractable_widget_types`).
 //! - `example_parity` — `gui_*` versus `mock_*` example pairs and the gaps
 //!   between them, read from the repository's `examples/` directory.
 //! - `backlog_query` — typed `docs/backlog.md` row queries by id, status,
@@ -463,7 +463,7 @@ impl Server {
     // -----------------------------------------------------------------------
 
     fn tool_widget_catalog(&self) -> ToolResult {
-        let kinds = native_gui_rs::abstractable_widget_types();
+        let kinds = nrg::abstractable_widget_types();
         let names: Vec<String> = kinds.iter().map(|kind| format!("{kind:?}")).collect();
         to_text(&json!({ "count": names.len(), "kinds": names }))
     }

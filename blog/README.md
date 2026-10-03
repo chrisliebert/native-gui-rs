@@ -1,6 +1,6 @@
 # nrg Blog
 
-Technical updates, architectural deep-dives, and project announcements from nrg (formerly native-gui-rs).
+Technical updates, architectural deep-dives, and project announcements from nrg (formerly nrg).
 
 The September 2026 posts below are historical snapshots. For current package,
 platform, and support status, use the [README](../README.md) and
@@ -11,7 +11,7 @@ platform, and support status, use the [README](../README.md) and
 | Date | Title | Tags |
 |---|---|---|
 | 2026-10-03 | [nrg Press Release](../docs/business/press-release.md) | announcement, native desktop, support |
-| 2026-09-17 | [Introducing native-gui-rs](posts/2026-09-17-introducing-native-gui-rs.md) | announcement, architecture |
+| 2026-09-17 | [Introducing nrg](posts/2026-09-17-introducing-nrg.md) | announcement, architecture |
 | 2026-09-17 | [The Backend Trait Seam: How One Trait Powers Three Platforms](posts/2026-09-17-the-backend-trait-seam.md) | architecture, deep-dive |
 | 2026-09-17 | [Mock-First Testing: A Headless Oracle for Native GUIs](posts/2026-09-17-mock-first-testing.md) | testing, deep-dive |
 | 2026-09-17 | [State of the Project: What Ships, What Doesn't, What's Next](posts/2026-09-17-state-of-the-project.md) | progress, roadmap |

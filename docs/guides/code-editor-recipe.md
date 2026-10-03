@@ -6,7 +6,7 @@
 
 Modern code editors—from lightweight script runners and config inspectors to full-fledged IDE text panes—demand architectural capabilities far beyond standard multi-line text boxes. A production-grade editor must deliver instant keystroke responsiveness on large files, preserve multi-step undo transactions, guarantee strict UTF-8 Unicode character boundary safety, render an interactive line numbering gutter, and colorize code syntax without stalling the UI thread.
 
-This recipe provides an end-to-end blueprint for engineering a high-performance native code editor in Rust using `native-gui-rs` (`nrg`). It explores the mathematical foundation of the **Piece Table** text buffer, details an **incremental syntax lexer** with line-level caching, demonstrates how to construct a synchronized **line numbering gutter and active line highlight**, and presents a **full runnable code editor application** with headless verification suites.
+This recipe provides an end-to-end blueprint for engineering a high-performance native code editor in Rust using `nrg` (`nrg`). It explores the mathematical foundation of the **Piece Table** text buffer, details an **incremental syntax lexer** with line-level caching, demonstrates how to construct a synchronized **line numbering gutter and active line highlight**, and presents a **full runnable code editor application** with headless verification suites.
 
 ---
 

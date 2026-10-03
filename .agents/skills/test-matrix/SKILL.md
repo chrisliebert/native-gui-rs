@@ -1,6 +1,6 @@
 ---
 name: test-matrix
-description: 'Figure out and run the native-gui-rs test matrix for the current platform, then decide the next testing action — all without asking the user. Use for "what should I test next", "run the test matrix", platform/backend detection, Mock/GTK/Win32/Cocoa coverage, test levels L0-L4, CI parity, or deciding the next course of action after a change.'
+description: 'Figure out and run the nrg test matrix for the current platform, then decide the next testing action — all without asking the user. Use for "what should I test next", "run the test matrix", platform/backend detection, Mock/GTK/Win32/Cocoa coverage, test levels L0-L4, CI parity, or deciding the next course of action after a change.'
 argument-hint: '(none — auto-detects platform)'
 ---
 

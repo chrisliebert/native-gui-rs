@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Visual regression checker for the native-gui-rs screenshot lanes.
+"""Visual regression checker for the nrg screenshot lanes.
 
 Compares the committed captures under ``docs/screenshots/<lane>/`` against
 blessed baselines stored under ``docs/screenshots/baselines/<lane>.json`` using

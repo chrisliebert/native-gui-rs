@@ -8,9 +8,9 @@ use batch_renamer::{
     preview, preview_targets, scan, scan_with_cancel, validate_name, Numbering, Rules, APPLY_GATE,
     MAX_ENTRIES,
 };
-use native_gui_rs::app::{App, AppFlow};
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{FileChooserMode, Ui, UiEvent, WidgetId};
+use nrg::app::{App, AppFlow};
+use nrg::backend::mock::MockBackend;
+use nrg::{FileChooserMode, Ui, UiEvent, WidgetId};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};

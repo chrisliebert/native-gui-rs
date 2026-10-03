@@ -33,7 +33,7 @@ Native desktop platforms provide dedicated, rich notification substrates:
 - **macOS:** AppKit / UserNotifications framework (`UNUserNotificationCenter`), presenting
   banners or alerts in the upper-right corner and archiving to the macOS Notification Center.
 
-While wxWidgets addresses this with `wxNotificationMessage` and `wxSound`, `native-gui-rs` requires
+While wxWidgets addresses this with `wxNotificationMessage` and `wxSound`, `nrg` requires
 a modern, memory-safe, and backend-agnostic abstraction that addresses:
 1. **Ephemeral vs Persistent Lifecycle:** Unlike windows or system tray icons, notifications are
    transient items managed by the OS shell. The library needs an identifier model (`NotificationId`)
@@ -51,7 +51,7 @@ a modern, memory-safe, and backend-agnostic abstraction that addresses:
 
 ## 2. Source audit — what exists today (verified symbols)
 
-An audit of the current `native-gui-rs` codebase reveals strong precedents for token-based
+An audit of the current `nrg` codebase reveals strong precedents for token-based
 asynchronous interactions and capability gating, but no notification or audio APIs:
 
 | Capability Area | Existing Symbols in `src/` | Location | Relevance to Notifications |
@@ -397,7 +397,7 @@ To prevent memory exhaustion, shell crashes, or string overflows across native F
   Calls `org.freedesktop.Notifications.Notify`:
   ```
   Notify(
-      app_name: "native-gui-rs-app",
+      app_name: "nrg-app",
       replaces_id: 0,
       app_icon: icon_path_or_empty,
       summary: spec.title,

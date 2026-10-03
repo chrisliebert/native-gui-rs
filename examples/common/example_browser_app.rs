@@ -10,11 +10,11 @@ use super::example_browser_core::{
     about_without_summary, clamp_lines, host_backend_feature, is_meaningful_diagnostic, wrap_text,
     Catalog, Category, Filter, LaunchPlan, Platform,
 };
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::declarative::{
+use nrg::app::{self, App, AppFlow};
+use nrg::declarative::{
     Button, Container, DeclarativeUi, Image, Label, ListView, TextInput, Window,
 };
-use native_gui_rs::{
+use nrg::{
     Backend, Color, ColumnSpec, GuiResult, ImageFit, TaskEvent, TaskId, Theme, ThemeMode,
     ThemeOverride, Ui, UiEvent, UiProxy, WidgetId,
 };

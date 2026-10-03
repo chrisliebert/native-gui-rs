@@ -42,7 +42,7 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{
+use nrg::{
     IconRole, RowSet, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec, ToolbarItem, TreeItem, Ui,
     UiEvent, UiProxy, WidgetId, WidgetKind,
 };
@@ -422,7 +422,7 @@ fn rebuild_tree(
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-fn refresh_places<B: native_gui_rs::Backend>(
+fn refresh_places<B: nrg::Backend>(
     ui: &mut Ui<B>,
     places: WidgetId,
     paths: &mut Vec<PathBuf>,
@@ -495,7 +495,7 @@ fn tab_bar_label(names: &[String], active: usize, index: usize) -> String {
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-fn rebuild_tab_bar<B: native_gui_rs::Backend>(
+fn rebuild_tab_bar<B: nrg::Backend>(
     ui: &mut Ui<B>,
     tab_bar: WidgetId,
     buttons: &mut Vec<WidgetId>,
@@ -541,7 +541,7 @@ fn rebuild_tab_bar<B: native_gui_rs::Backend>(
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-fn rebuild_breadcrumbs<B: native_gui_rs::Backend>(
+fn rebuild_breadcrumbs<B: nrg::Backend>(
     ui: &mut Ui<B>,
     crumb_bar: WidgetId,
     crumbs: &mut Vec<(WidgetId, PathBuf)>,
@@ -789,7 +789,7 @@ fn spawn_search_worker(
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[allow(clippy::too_many_arguments)] // mirrors move_selection_async (B-522)
-fn start_op<B: native_gui_rs::Backend>(
+fn start_op<B: nrg::Backend>(
     ui: &mut Ui<B>,
     running: &mut Option<RunningOp>,
     kind: OpKind,
@@ -830,7 +830,7 @@ fn start_op<B: native_gui_rs::Backend>(
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[allow(clippy::too_many_arguments)]
-fn move_selection_async<B: native_gui_rs::Backend>(
+fn move_selection_async<B: nrg::Backend>(
     ui: &mut Ui<B>,
     proxy: &UiProxy,
     running: &mut Option<RunningOp>,
@@ -922,7 +922,7 @@ fn main() {
     let mut path_input = WidgetId(0);
     let mut filter_input = WidgetId(0);
 
-    use native_gui_rs::declarative::{Container, DeclarativeUi, Node, Window};
+    use nrg::declarative::{Container, DeclarativeUi, Node, Window};
 
     let mut ui_node = Window::new("File Manager").bind_id(&mut window).child(
         Container::vertical()
@@ -1150,7 +1150,7 @@ fn main() {
     ui.set_row_drag(places, false, true)
         .expect("places drop target");
 
-    ui.set_container_direction(split, native_gui_rs::ContainerDirection::Horizontal)
+    ui.set_container_direction(split, nrg::ContainerDirection::Horizontal)
         .expect("split horizontal");
 
     ui.set_layout_root(window).expect("register layout root");
@@ -2033,7 +2033,7 @@ fn main() {
                     // Help->About was dead (FS-319): version and license now
                     // come from the crate metadata.
                     let message = format!(
-                        "Native file manager example\nnative-gui-rs {}",
+                        "Native file manager example\nnrg {}",
                         env!("CARGO_PKG_VERSION")
                     );
                     let _ = show_message(&mut ui, &dialog, "About", &message);
@@ -2529,7 +2529,7 @@ mod tests {
         use file_manager_ops::{
             basename_selection, build_dialog, hide_dialog, show_dialog_with_selection,
         };
-        use native_gui_rs::backend::mock::MockBackend;
+        use nrg::backend::mock::MockBackend;
 
         let mut ui = Ui::new(MockBackend::default());
         let dialog = build_dialog(&mut ui).expect("build dialog");

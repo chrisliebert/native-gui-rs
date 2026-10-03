@@ -19,7 +19,7 @@ However, neither P1/P2 nor P4/P5 specifies or implements **native inline editors
 - How assistive technologies access editor names, values, states, and validation errors;
 - How the editor set achieves parity across Mock, Win32, GTK4, and Cocoa without resorting to a bespoke, custom-drawn widget set.
 
-The core architectural mandate for native-gui-rs advanced controls is **platform-native composition**: PropertyGrid must compose genuine native platform controls (Win32 `EDIT`/`BUTTON`/`COMBOBOX`, GTK4 `GtkEntry`/`GtkCheckButton`/`GtkDropDown`, Cocoa `NSTextField`/`NSButton`/`NSPopUpButton`) inside its row presentation. It must never draw a faux canvas-based control set.
+The core architectural mandate for nrg advanced controls is **platform-native composition**: PropertyGrid must compose genuine native platform controls (Win32 `EDIT`/`BUTTON`/`COMBOBOX`, GTK4 `GtkEntry`/`GtkCheckButton`/`GtkDropDown`, Cocoa `NSTextField`/`NSButton`/`NSPopUpButton`) inside its row presentation. It must never draw a faux canvas-based control set.
 
 ---
 
@@ -66,7 +66,7 @@ Each `PropertyEditor` variant specifies an inline editing experience composed fr
 | 5. Slider                    | [===|======]  42                                    |
 | 6. Color                     | [ #3A86FF ] [Sw] [ ... ] (Native ColorDialog)       |
 | 7. Date                      | [ 2026-09-28                      | Cal ] (Picker)  |
-| 8. Path (File / Directory)   | [ /etc/native-gui-rs/config.toml  | ... ] (Browse)  |
+| 8. Path (File / Directory)   | [ /etc/nrg/config.toml  | ... ] (Browse)  |
 | 9. Composite (Aggregate)     | (v) [12, 48, 1024, 768] (Collapsible Sub-Tree / [...])|
 +------------------------------------------------------------------------------------+
 ```

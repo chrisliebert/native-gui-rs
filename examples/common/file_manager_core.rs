@@ -1,7 +1,7 @@
 //! Backend-agnostic core model for the file manager example pair.
 //!
 //! Both `gui_file_manager` (native) and `mock_file_manager` (headless) drive
-//! this module. It deliberately imports nothing from `native_gui_rs`: it is a
+//! this module. It deliberately imports nothing from `nrg`: it is a
 //! plain state machine over an [`Fs`] trait, so the complete file-management
 //! workflow is testable without a display (PRD story GH-033).
 //!

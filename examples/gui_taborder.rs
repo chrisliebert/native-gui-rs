@@ -30,7 +30,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Ui, UiEvent};
+use nrg::{Ui, UiEvent};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),

@@ -14,7 +14,7 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{TaskCommand, TaskSendError, TaskToken, UiProxy, WidgetId};
+use nrg::{TaskCommand, TaskSendError, TaskToken, UiProxy, WidgetId};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Command, Stdio};
@@ -509,8 +509,8 @@ impl RunningProcess {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::backend::mock::MockBackend;
-    use native_gui_rs::{TaskEvent, Ui, UiEvent, WidgetKind};
+    use nrg::backend::mock::MockBackend;
+    use nrg::{TaskEvent, Ui, UiEvent, WidgetKind};
     use std::time::Instant;
 
     struct Fixture {

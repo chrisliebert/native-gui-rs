@@ -1,7 +1,7 @@
 # v1.0 Security, SBOM, and Unsafe Code Audit
 
 > Document Version: 1.0.0  
-> Target: `native-gui-rs` (`nrg`) v1.0 GA  
+> Target: `nrg` (`nrg`) v1.0 GA  
 > Reference Tracking: `B-615`, `GH-008`, `RBE-001`, `RBE-004`  
 > Canonical Architecture Reference: [Architecture Invariants](../reference/architecture.md)  
 > Operational Safety Reference: [Safety Evidence](safety-evidence.md)  
@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary & Security Posture
 
-`native-gui-rs` (`nrg`) is a cross-platform native GUI library written in Rust, compiling to native platform widgets across Windows (Win32 / Common Controls), Linux (GTK4 / libadwaita), and macOS (Cocoa / AppKit), alongside a headless `Mock` backend for continuous integration and deterministic verification.
+`nrg` (`nrg`) is a cross-platform native GUI library written in Rust, compiling to native platform widgets across Windows (Win32 / Common Controls), Linux (GTK4 / libadwaita), and macOS (Cocoa / AppKit), alongside a headless `Mock` backend for continuous integration and deterministic verification.
 
 This document establishes the comprehensive **Security, Software Bill of Materials (SBOM), and Unsafe Code Audit** for the `v1.0` General Availability release. It evaluates:
 1. **Software Supply Chain & SBOM**: Complete dependency graph inventory, license hygiene, transitive footprint, and external attack surface.
@@ -108,7 +108,7 @@ Dev-dependencies are strictly scoped to developer examples, benchmark harnesses,
 
 ## 3. Zero-Unsafe Application Boundary
 
-A foundational architectural requirement of `native-gui-rs` (PRD `GH-008`, `RBE-001`) is that **downstream developers write 100% safe Rust**.
+A foundational architectural requirement of `nrg` (PRD `GH-008`, `RBE-001`) is that **downstream developers write 100% safe Rust**.
 
 ### 3.1 Public Surface Safety Guarantee
 
@@ -123,7 +123,7 @@ The application-facing API consists solely of safe abstractions:
 
 ### 3.2 Proof of Zero Unsafe in Downstream Code
 
-Every example application shipped with `native-gui-rs` has been systematically audited for unsafe code:
+Every example application shipped with `nrg` has been systematically audited for unsafe code:
 
 | Application / Example Category | Files Checked | `unsafe {` Blocks Required |
 |---|:---:|:---:|
@@ -148,7 +148,7 @@ Every example application shipped with `native-gui-rs` has been systematically a
 
 ## 4. Unsafe Code Audit & Justifications (Win32 & Cocoa FFI)
 
-All `unsafe` code in `native-gui-rs` is confined strictly to the backend implementations under `src/backend/`. The platform-agnostic core contains zero unsafe blocks.
+All `unsafe` code in `nrg` is confined strictly to the backend implementations under `src/backend/`. The platform-agnostic core contains zero unsafe blocks.
 
 ```mermaid
 flowchart TD
@@ -280,7 +280,7 @@ The GTK4 backend leverages `gtk4-rs`, which provides safe, idiomatic Rust wrappe
 
 ## 5. Sanitizer & Undefined Behavior (UB) Verification Strategy
 
-To guarantee memory safety and catch potential undefined behavior across all supported targets, `native-gui-rs` implements a multi-tiered dynamic analysis strategy:
+To guarantee memory safety and catch potential undefined behavior across all supported targets, `nrg` implements a multi-tiered dynamic analysis strategy:
 
 ```mermaid
 flowchart LR
@@ -508,4 +508,4 @@ Before tagging the final `v1.0.0` release commit, the following security checks 
 
 ## 8. Conclusion
 
-`native-gui-rs` satisfies all security, safety, and supply-chain requirements for the `v1.0` General Availability milestone. By pairing a **zero-unsafe public API** with **formally audited platform FFI boundaries**, the library delivers native desktop OS control fidelity without compromising Rust's memory safety guarantees.
+`nrg` satisfies all security, safety, and supply-chain requirements for the `v1.0` General Availability milestone. By pairing a **zero-unsafe public API** with **formally audited platform FFI boundaries**, the library delivers native desktop OS control fidelity without compromising Rust's memory safety guarantees.

@@ -1,16 +1,16 @@
-// filepath: /Users/chris/Documents/native-gui-rs/examples/common/platform_backend.rs
+// filepath: /Users/chris/Documents/nrg/examples/common/platform_backend.rs
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-use native_gui_rs::GuiError;
-use native_gui_rs::{GuiResult, Ui};
+use nrg::GuiError;
+use nrg::{GuiResult, Ui};
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use gtk4 as gtk;
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-use native_gui_rs::backend::linux_gtk::GtkBackend;
+use nrg::backend::linux_gtk::GtkBackend;
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-use native_gui_rs::backend::macos_cocoa::MacosBackend;
+use nrg::backend::macos_cocoa::MacosBackend;
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-use native_gui_rs::backend::windows_win32::Win32Backend;
+use nrg::backend::windows_win32::Win32Backend;
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 pub type NativeBackend = GtkBackend;
@@ -39,7 +39,7 @@ fn normalize_gtk_app_id(source: &str) -> String {
         .collect();
 
     let cleaned = suffix.trim_matches('-');
-    let fallback = "native-gui-rs-example";
+    let fallback = "nrg-example";
     let segment = if cleaned.is_empty() {
         fallback
     } else {

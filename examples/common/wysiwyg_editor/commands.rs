@@ -438,7 +438,7 @@ impl History {
 mod tests {
     use super::super::document::LayoutProps;
     use super::*;
-    use native_gui_rs::WidgetKind;
+    use nrg::WidgetKind;
 
     fn sample_doc() -> DesignDocument {
         let mut doc = DesignDocument::new("Commands");

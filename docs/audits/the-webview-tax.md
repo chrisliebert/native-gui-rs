@@ -1,4 +1,4 @@
-# The Webview Tax: Why We Built nrg (formerly native-gui-rs)
+# The Webview Tax: Why We Built nrg (formerly nrg)
 
 When building desktop applications in Rust, the ecosystem pushes you toward two extremes:
 1. **The Webview Wrapper (Tauri / Electron):** You write HTML/CSS/JS, and ship an embedded browser to render it.
@@ -6,7 +6,7 @@ When building desktop applications in Rust, the ecosystem pushes you toward two 
 
 Both approaches are incredible feats of engineering. Both approaches also require massive compromises.
 
-We built `nrg` (formerly `native-gui-rs`) because we were tired of paying the "Webview Tax" and falling into the "Uncanny Valley" of custom rendering.
+We built `nrg` (formerly `nrg`) because we were tired of paying the "Webview Tax" and falling into the "Uncanny Valley" of custom rendering.
 
 ## What is the Webview Tax?
 
@@ -21,7 +21,7 @@ Let's look at the memory profile of a simple "Hello World" application:
 | Tauri (WebKit) | ~50 MB | ~10 MB |
 | **nrg (Win32)** | **≈16 MB (≈2.5 MB private)** | **≈0.7 MB** |
 
-*nrg (formerly native-gui-rs) and Electron figures are measured (2026-09-13 / 2026-09-25; see [benchmark-results.md](../benchmarks/benchmark-results.md)). Tauri
+*nrg (formerly nrg) and Electron figures are measured (2026-09-13 / 2026-09-25; see [benchmark-results.md](../benchmarks/benchmark-results.md)). Tauri
 figures are vendor estimates for comparable minimal apps, and the working-set
 metric is used consistently across rows.*
 

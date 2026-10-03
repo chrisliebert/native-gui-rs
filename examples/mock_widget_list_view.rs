@@ -12,8 +12,8 @@
 //! Lane status: Cocoa renders `list_columns` when non-empty (compile-verified
 //! off-Mac, B-564); the GTK and Win32 mappings are B-563/B-562.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{ColumnSpec, Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{ColumnSpec, Ui, UiEvent, WidgetKind};
 
 struct Harness {
     scenarios: usize,

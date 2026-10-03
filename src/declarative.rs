@@ -422,12 +422,12 @@ impl DataGrid {
 /// depends on runtime data.
 ///
 /// ```
-/// use native_gui_rs::backend::mock::MockBackend;
-/// use native_gui_rs::{Color, Ui, WidgetKind};
+/// use nrg::backend::mock::MockBackend;
+/// use nrg::{Color, Ui, WidgetKind};
 ///
 /// let mut ui = Ui::new(MockBackend::default());
 ///
-/// native_gui_rs::ui! { ui =>
+/// nrg::ui! { ui =>
 ///     window root: "Demo" => {
 ///         label greeting: "Hello",
 ///         button go: "Click",
@@ -701,13 +701,13 @@ macro_rules! __ngrs_ui_attrs {
 ///   shortcut registers exactly like [`Ui::add_menu_item_with_shortcut`].
 ///
 /// ```
-/// use native_gui_rs::backend::mock::MockBackend;
-/// use native_gui_rs::Ui;
+/// use nrg::backend::mock::MockBackend;
+/// use nrg::Ui;
 ///
 /// let mut ui = Ui::new(MockBackend::default());
 ///
-/// native_gui_rs::ui! { ui => window root: "Menus" => { label body: "hi", } }
-/// native_gui_rs::menu! { ui => root:
+/// nrg::ui! { ui => window root: "Menus" => { label body: "hi", } }
+/// nrg::menu! { ui => root:
 ///     file "File" {
 ///         new "New" @ "Ctrl+N",
 ///         quit "Quit" @ "Ctrl+Q",

@@ -6,8 +6,8 @@
 //! the shared spec and backend record track scroll-policy updates, and the
 //! container-kind guard rejects non-containers.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{ContainerDirection, GuiError, Ui, WidgetId, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{ContainerDirection, GuiError, Ui, WidgetId, WidgetKind};
 
 struct Harness {
     scenarios: usize,

@@ -1,6 +1,6 @@
 # Adopters
 
-Production applications built with native-gui-rs. This file is the tracking artifact for PRD metric 7.2 (at least three production applications by one quarter after v1.0) and is maintained with each release per `docs/quality/release-checklist.md`.
+Production applications built with nrg. This file is the tracking artifact for PRD metric 7.2 (at least three production applications by one quarter after v1.0) and is maintained with each release per `docs/quality/release-checklist.md`.
 
 | Project | Description | Backends | Link | Since |
 |---|---|---|---|---|

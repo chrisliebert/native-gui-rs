@@ -1,11 +1,11 @@
 #![cfg(all(target_os = "linux", feature = "gtk-backend"))]
 
 use gtk4 as gtk;
-use native_gui_rs::backend::linux_gtk::GtkBackend;
-use native_gui_rs::declarative::{
+use nrg::backend::linux_gtk::GtkBackend;
+use nrg::declarative::{
     Button, Container, DeclarativeUi, Label, TextArea, Window as DeclarativeWindow,
 };
-use native_gui_rs::{AccessibleNotification, Backend, GuiError, Ui, WidgetId, WidgetKind};
+use nrg::{AccessibleNotification, Backend, GuiError, Ui, WidgetId, WidgetKind};
 
 fn flush_gtk_accessibility() {
     let main_loop = gtk::glib::MainLoop::new(None, false);
@@ -19,14 +19,14 @@ fn flush_gtk_accessibility() {
 #[cfg(feature = "e2e")]
 #[test]
 fn e2e_native_actions_use_signals_and_live_readback() {
-    use native_gui_rs::e2e::{Capability, Driver, InputMode, Locator, Operation, WaitOptions};
-    use native_gui_rs::LoopFlow;
+    use nrg::e2e::{Capability, Driver, InputMode, Locator, Operation, WaitOptions};
+    use nrg::LoopFlow;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Duration;
 
     gtk::init().expect("GTK display");
-    let mut ui = Ui::new(GtkBackend::new("com.native_gui_rs.tests.e2e"));
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.e2e"));
     let window = ui
         .create(WidgetKind::Window, Some("E2E native fixture"))
         .unwrap();
@@ -49,7 +49,7 @@ fn e2e_native_actions_use_signals_and_live_readback() {
     let observed = Rc::clone(&events);
     let mut driver = Driver::new(
         ui,
-        move |_ui: &mut Ui<GtkBackend>, event: native_gui_rs::UiEvent| {
+        move |_ui: &mut Ui<GtkBackend>, event: nrg::UiEvent| {
             observed.borrow_mut().push(event);
             Ok(LoopFlow::Continue)
         },
@@ -88,7 +88,7 @@ fn e2e_native_actions_use_signals_and_live_readback() {
         .wait_until(WaitOptions::new(Duration::from_secs(1)), |_| {
             Ok(events.borrow().iter().any(|event| {
                 matches!(event,
-                    native_gui_rs::UiEvent::TextChanged { widget_id, text }
+                    nrg::UiEvent::TextChanged { widget_id, text }
                     if *widget_id == entry && text == "a🙂z"
                 )
             }))
@@ -102,7 +102,7 @@ fn e2e_native_actions_use_signals_and_live_readback() {
             .borrow()
             .iter()
             .filter(|event| matches!(event,
-                native_gui_rs::UiEvent::Clicked { widget_id } if *widget_id == button
+                nrg::UiEvent::Clicked { widget_id } if *widget_id == button
             ))
             .count(),
         1
@@ -112,7 +112,7 @@ fn e2e_native_actions_use_signals_and_live_readback() {
             .borrow()
             .iter()
             .filter(|event| matches!(event,
-                native_gui_rs::UiEvent::Toggled { widget_id, checked: true } if *widget_id == check
+                nrg::UiEvent::Toggled { widget_id, checked: true } if *widget_id == check
             ))
             .count(),
         1
@@ -143,7 +143,7 @@ fn e2e_native_actions_use_signals_and_live_readback() {
 #[test]
 fn gtk_native_contract_invariants() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.native_gui_rs.tests.gtk_contracts"));
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_contracts"));
 
     let window = ui
         .create(WidgetKind::Window, Some("Native Contracts"))
@@ -337,7 +337,7 @@ fn gtk_native_contract_invariants() {
     let mut allocated_window_size = None;
     for _ in 0..20 {
         ui.dispatch_events(|event| {
-            if let native_gui_rs::UiEvent::WindowResized {
+            if let nrg::UiEvent::WindowResized {
                 widget_id,
                 width,
                 height,
@@ -433,7 +433,7 @@ fn gtk_window_size_caps_vertical_flex_natural_height() {
     let mut largest_height = 0;
     for _ in 0..20 {
         ui.dispatch_events(|event| {
-            if let native_gui_rs::UiEvent::WindowResized {
+            if let nrg::UiEvent::WindowResized {
                 widget_id, height, ..
             } = event
             {
@@ -493,7 +493,7 @@ fn gtk_vertical_container_positions_do_not_accumulate_into_window_minimum() {
     let mut largest_height = 0;
     for _ in 0..20 {
         ui.dispatch_events(|event| {
-            if let native_gui_rs::UiEvent::WindowResized {
+            if let nrg::UiEvent::WindowResized {
                 widget_id, height, ..
             } = event
             {
@@ -549,7 +549,7 @@ fn gtk_positioned_data_list_content_does_not_expand_window_minimum() {
     let mut largest_height = 0;
     for _ in 0..20 {
         ui.dispatch_events(|event| {
-            if let native_gui_rs::UiEvent::WindowResized {
+            if let nrg::UiEvent::WindowResized {
                 widget_id, height, ..
             } = event
             {

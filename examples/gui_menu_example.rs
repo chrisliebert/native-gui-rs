@@ -32,7 +32,7 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{
+use nrg::{
     declarative::{Container, DeclarativeUi, Label, TextArea, Window},
     Color, Ui, UiEvent, WidgetId,
 };
@@ -76,7 +76,7 @@ fn main() {
     ui.compute_layout(window, 540.0, 270.0)
         .expect("layout menu example window");
 
-    native_gui_rs::menu! { ui => window:
+    nrg::menu! { ui => window:
         _help "Help" {
             about "About" @ "Ctrl+A",
             topics "Help Topics" @ "Ctrl+Shift+H",

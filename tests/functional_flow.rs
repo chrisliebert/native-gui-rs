@@ -1,6 +1,6 @@
-use native_gui_rs::backend::mock::{MockBackend, ModalLoopOutcome};
-use native_gui_rs::widgets::{SimpleDataGridModel, ALL_KINDS};
-use native_gui_rs::{
+use nrg::backend::mock::{MockBackend, ModalLoopOutcome};
+use nrg::widgets::{SimpleDataGridModel, ALL_KINDS};
+use nrg::{
     AccessibilityState, AccessibleRole, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasScene, CanvasSurface, ColorDialogData, ColumnSpec,
     ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
@@ -1291,7 +1291,7 @@ fn functional_modal_loop_models_a_confirm_dialog_reentrantly() {
 
 #[test]
 fn functional_task_aborts_surface_after_widget_teardown() {
-    use native_gui_rs::async_ui::{TaskAbortReason, TaskCommandKind};
+    use nrg::async_ui::{TaskAbortReason, TaskCommandKind};
     use std::time::Duration;
 
     let backend = MockBackend::default();
@@ -1372,7 +1372,7 @@ fn functional_wait_event_and_run_until_closed() {
 
 #[test]
 fn functional_tree_items_populate_on_mock() {
-    use native_gui_rs::TreeItem;
+    use nrg::TreeItem;
 
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
@@ -1443,8 +1443,8 @@ fn functional_files_dropped_round_trips_on_mock() {
 )))]
 #[test]
 fn functional_app_runner_drives_to_window_closed() {
-    use native_gui_rs::app::{self, App, AppFlow};
-    use native_gui_rs::GuiResult;
+    use nrg::app::{self, App, AppFlow};
+    use nrg::GuiResult;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -1518,8 +1518,8 @@ fn functional_app_runner_drives_to_window_closed() {
 )))]
 #[test]
 fn functional_close_guard_confirms_before_closing_on_mock() {
-    use native_gui_rs::app::{self, App, AppFlow};
-    use native_gui_rs::GuiResult;
+    use nrg::app::{self, App, AppFlow};
+    use nrg::GuiResult;
     use std::cell::RefCell;
     use std::collections::VecDeque;
     use std::rc::Rc;
@@ -2107,10 +2107,10 @@ fn functional_toolbar_clicks_follow_the_shared_rules() {
     assert_eq!(seen, Vec::<UiEvent>::new(), "programmatic edits are silent");
 
     let spec = ui.widget(toolbar).unwrap();
-    let open = native_gui_rs::toolbar::find_tool(&spec.toolbar_items, ToolId(2)).unwrap();
+    let open = nrg::toolbar::find_tool(&spec.toolbar_items, ToolId(2)).unwrap();
     assert_eq!(open.label, "Open file");
     assert!(!open.enabled);
-    let new = native_gui_rs::toolbar::find_tool(&spec.toolbar_items, ToolId(1)).unwrap();
+    let new = nrg::toolbar::find_tool(&spec.toolbar_items, ToolId(1)).unwrap();
     assert_eq!(new.label, "New", "unpatched tools are untouched");
     assert_eq!(new.icon, Some(IconRole::New));
 
@@ -2225,7 +2225,7 @@ fn canvas_surface_presentation_is_monotonic_and_tear_free() {
 /// the identity so logical coordinates pass through untouched.
 #[test]
 fn functional_logical_pointer_projection_round_trips_on_mock() {
-    use native_gui_rs::{DisplayInfo, DisplayRect};
+    use nrg::{DisplayInfo, DisplayRect};
 
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
@@ -2747,7 +2747,7 @@ fn functional_async_proxy_task_drainage_and_wake_liveness() {
 ///    dropped messages under channel saturation and thread contention.
 #[test]
 fn functional_async_proxy_start_task_contention_and_token_completion() {
-    use native_gui_rs::async_ui::TaskId;
+    use nrg::async_ui::TaskId;
     use std::collections::HashSet;
     use std::sync::{Arc, Barrier};
     use std::thread;

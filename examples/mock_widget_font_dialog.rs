@@ -1,5 +1,5 @@
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{
+use nrg::backend::mock::MockBackend;
+use nrg::{
     FontDescriptor, FontDialogData, FontEffects, LoopFlow, Ui, UiEvent, WidgetKind,
 };
 

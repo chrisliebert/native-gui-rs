@@ -6,7 +6,7 @@
 //! - Widget Tree `DataList` (document node hierarchy)
 //! - Recents `DataList` (recent design files or placeholder notice)
 
-use native_gui_rs::{Backend, ContainerDirection, GuiError, GuiResult, Ui, WidgetId};
+use nrg::{Backend, ContainerDirection, GuiError, GuiResult, Ui, WidgetId};
 
 /// Proportional ratios for the left-column lists within available height.
 pub const PALETTE_HEIGHT_RATIO: f32 = 0.45;
@@ -284,7 +284,7 @@ pub fn compute_split_dimensions(window_width: i32, window_height: i32) -> (i32, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::{backend::mock::MockBackend, WidgetKind};
+    use nrg::{backend::mock::MockBackend, WidgetKind};
 
     fn editor() -> (Ui<MockBackend>, EditorWidgets) {
         let mut ui = Ui::new(MockBackend::default());

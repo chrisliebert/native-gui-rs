@@ -19,7 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use native_gui_rs::{Backend, Color, GuiResult, Ui, WidgetId, WidgetKind};
+use nrg::{Backend, Color, GuiResult, Ui, WidgetId, WidgetKind};
 
 use super::commands::{EditorCommand, PropField};
 use super::document::{DesignDocument, DesignNode, LayoutProps, NodeId};
@@ -213,7 +213,7 @@ fn apply_props<B: Backend>(
         ui.set_background_color(widget, Color::rgb(color.r, color.g, color.b))?;
     }
     if let Some(direction) = props.container_direction {
-        let direction: native_gui_rs::ContainerDirection = direction.into();
+        let direction: nrg::ContainerDirection = direction.into();
         ui.set_container_direction(widget, direction)?;
     }
     if props.container_scroll_vertical || props.container_scroll_horizontal {
@@ -691,7 +691,7 @@ fn apply_prop_op<B: Backend>(
         }
         PatchOp::SetContainerDirection { .. } => {
             if let Some(direction) = props.container_direction {
-                let direction: native_gui_rs::ContainerDirection = direction.into();
+                let direction: nrg::ContainerDirection = direction.into();
                 ui.set_container_direction(widget, direction)?;
             }
         }
@@ -766,8 +766,8 @@ impl PreviewSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::backend::mock::MockBackend;
-    use native_gui_rs::WidgetId;
+    use nrg::backend::mock::MockBackend;
+    use nrg::WidgetId;
 
     fn sign_in_doc() -> DesignDocument {
         let mut doc = DesignDocument::new("Sign in");

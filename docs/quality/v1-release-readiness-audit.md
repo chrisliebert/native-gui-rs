@@ -1,7 +1,7 @@
 # v1.0 Release Readiness Audit
 
 > Document Version: 1.0.0  
-> Evaluation Target: `native-gui-rs` (nrg) v1.0-RC  
+> Evaluation Target: `nrg` (nrg) v1.0-RC  
 > Reference Tracking: `B-604`  
 > Canonical Architecture Reference: [Architecture Invariants](../reference/architecture.md)
 
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Release Verdict
 
-This audit evaluates the architectural maturity, cross-platform control fidelity, API stability, and quality verification posture of `native-gui-rs` (`nrg`) in preparation for the **v1.0 General Availability (GA)** release.
+This audit evaluates the architectural maturity, cross-platform control fidelity, API stability, and quality verification posture of `nrg` (`nrg`) in preparation for the **v1.0 General Availability (GA)** release.
 
 ### Summary Verdict: **APPROVED FOR v1.0 RELEASE CANDIDATE (RC)**
 

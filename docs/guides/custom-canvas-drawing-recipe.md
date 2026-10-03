@@ -7,7 +7,7 @@
 
 While standard native widgets (buttons, text inputs, splitters, tree views) provide the chrome of desktop applications, specialized domains—such as data visualizers, CAD viewports, node graph editors, digital audio workstations, oscilloscope monitors, and vector illustration tools—require a dedicated, high-performance 2D drawing canvas.
 
-`native-gui-rs` (`nrg`) delivers 2D drawing through [`WidgetKind::Canvas`](../../src/widgets.rs). Unlike traditional GUI toolkits that invert control by executing immediate-mode paint callbacks during operating system expose loops, `nrg` employs an **atomic, retained display-list architecture**. The application records or mutates an immutable scene representation on the UI thread, and native platform engines (Direct2D/GDI on Windows, Cairo/Pango on Linux, Core Graphics/AppKit on macOS) replay that scene deterministically at native compositor refresh rates.
+`nrg` (`nrg`) delivers 2D drawing through [`WidgetKind::Canvas`](../../src/widgets.rs). Unlike traditional GUI toolkits that invert control by executing immediate-mode paint callbacks during operating system expose loops, `nrg` employs an **atomic, retained display-list architecture**. The application records or mutates an immutable scene representation on the UI thread, and native platform engines (Direct2D/GDI on Windows, Cairo/Pango on Linux, Core Graphics/AppKit on macOS) replay that scene deterministically at native compositor refresh rates.
 
 This recipe provides a comprehensive architectural guide and practical recipes for constructing retained display lists, lowering primitives across native platforms, managing device-independent coordinates, building interactive manipulation tools, and implementing rock-solid 60 FPS animation loops without memory leaks or frame drops.
 
@@ -110,7 +110,7 @@ The delivered `(x, y)` coordinates are **already transformed into the Canvas wid
 The portable display list is composed of [`CanvasPrimitive`](../../src/widgets.rs) variants:
 
 ```rust
-use native_gui_rs::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
+use nrg::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
 
 pub enum CanvasPrimitive {
     Rect {
@@ -159,8 +159,8 @@ The following table details how each native OS backend translates these portable
 This recipe shows how to create a `WidgetKind::Canvas`, build a retained `CanvasScene`, and composite vector annotations on top of an RGBA `CanvasSurface` underlay.
 
 ```rust
-use native_gui_rs::prelude::*;
-use native_gui_rs::{
+use nrg::prelude::*;
+use nrg::{
     CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
 };
 
@@ -241,7 +241,7 @@ Custom canvases typically allow users to select, place, or drag elements. Becaus
 Keep hit-testing algorithms as pure functions independent of GUI handles:
 
 ```rust
-use native_gui_rs::CanvasRect;
+use nrg::CanvasRect;
 
 #[derive(Debug, Clone, Copy)]
 pub struct CanvasNode {
@@ -271,8 +271,8 @@ impl CanvasNode {
 ### Drag-and-Drop Interaction State Machine
 
 ```rust
-use native_gui_rs::prelude::*;
-use native_gui_rs::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
+use nrg::prelude::*;
+use nrg::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
 
 pub enum DragMode {
     None,
@@ -407,8 +407,8 @@ Interactive charts, particle systems, audio visualizers, and simulated physics v
 Here is a production-tested pattern that runs an animated particle field with bouncing boundaries, dynamic velocity updates, connecting vector lines, and an active FPS counter:
 
 ```rust
-use native_gui_rs::prelude::*;
-use native_gui_rs::{
+use nrg::prelude::*;
+use nrg::{
     CanvasPrimitive, CanvasRect, CanvasScene, Color,
 };
 use std::time::{Duration, Instant};
@@ -615,8 +615,8 @@ Specified in [`docs/decisions/draw-009-canvas-damage-scheduling.md`](../decision
 The following complete, standalone example creates a native window containing an interactive Canvas drawing surface. Users can click to spawn particles and watch them animate at 60 FPS with real-time physics.
 
 ```rust
-use native_gui_rs::prelude::*;
-use native_gui_rs::{
+use nrg::prelude::*;
+use nrg::{
     CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, UiEvent,
 };
 use std::time::{Duration, Instant};
@@ -778,19 +778,19 @@ fn run_app<B: Backend>(mut ui: Ui<B>) -> GuiResult<()> {
 fn main() -> GuiResult<()> {
     #[cfg(all(target_os = "windows", feature = "windows-backend"))]
     {
-        let backend = native_gui_rs::backend::windows_win32::Win32Backend::new()?;
+        let backend = nrg::backend::windows_win32::Win32Backend::new()?;
         run_app(Ui::new(backend))
     }
 
     #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
     {
-        let backend = native_gui_rs::backend::linux_gtk::GtkBackend::new()?;
+        let backend = nrg::backend::linux_gtk::GtkBackend::new()?;
         run_app(Ui::new(backend))
     }
 
     #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
     {
-        let backend = native_gui_rs::backend::macos_cocoa::CocoaBackend::new()?;
+        let backend = nrg::backend::macos_cocoa::CocoaBackend::new()?;
         run_app(Ui::new(backend))
     }
 
@@ -800,7 +800,7 @@ fn main() -> GuiResult<()> {
         feature = "cocoa-backend"
     )))]
     {
-        let backend = native_gui_rs::backend::mock::MockBackend::default();
+        let backend = nrg::backend::mock::MockBackend::default();
         run_app(Ui::new(backend))
     }
 }

@@ -117,9 +117,9 @@ waits for a window that cannot appear — exactly what `first_app` does.
 
 The [`starter-template/`](../../starter-template) supplies the same app structure
 and scaffolding. Check its dependency name and imports before copying it: a
-template from before the `nrg` package rename may still use `native-gui-rs`.
+template from before the `nrg` package rename may still use `nrg`.
 When switching its dependency to `nrg`, also change the import from
-`native_gui_rs::prelude::*` to `nrg::prelude::*` and retarget the forwarded
+`nrg::prelude::*` to `nrg::prelude::*` and retarget the forwarded
 backend features as shown above.
 Within this checkout, `nrg = { path = "..", default-features = false }` replaces
 the Git dependency when the new crate is a direct child of the repository.

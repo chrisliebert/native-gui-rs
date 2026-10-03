@@ -6,7 +6,14 @@
 //! deliberately not approximated. Metadata snapshots are advisory, not stable
 //! identities or protection against concurrent pathname replacement.
 
+pub mod guarded;
 pub mod shell;
+
+#[allow(unused_imports)]
+pub use guarded::{
+    AnchoredDirectory, FileIdentity, GuardedRenameEngine, GuardedRenameError, ItemStatus,
+    JournalItem, JournalPhase, RecoveryReport, RenameJournal,
+};
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;

@@ -3,7 +3,7 @@
 mod platform_backend;
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-use native_gui_rs::{ColorDialogData, GuiResult, LoopFlow, Rgba, Ui, UiEvent, WidgetKind};
+use nrg::{ColorDialogData, GuiResult, LoopFlow, Rgba, Ui, UiEvent, WidgetKind};
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn main() {

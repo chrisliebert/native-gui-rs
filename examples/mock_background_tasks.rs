@@ -13,8 +13,8 @@ use background_jobs::{
     default_jobs, final_line, percent, post_step, run_job, spawn_job, spawn_job_with_history,
     status_line, HistoryList, JobSpec, JobTargets, RunningJob,
 };
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{
+use nrg::backend::mock::MockBackend;
+use nrg::{
     TaskDrainReport, TaskEvent, TaskSendError, Ui, UiEvent, UiProxy, WidgetKind,
     DEFAULT_TASK_QUEUE_CAPACITY,
 };

@@ -14,7 +14,7 @@
 //! through the JSON round-trip and the Mock preview so a schema or
 //! capability change cannot silently strand the gallery.
 
-use native_gui_rs::WidgetKind;
+use nrg::WidgetKind;
 
 use super::document::{DesignDocument, DesignNode, Direction, LayoutProps, NodeId};
 
@@ -465,7 +465,7 @@ fn multi_pane() -> DesignDocument {
 mod tests {
     use super::super::{coverage::coverage_for, json, preview};
     use super::*;
-    use native_gui_rs::{backend::mock::MockBackend, Ui};
+    use nrg::{backend::mock::MockBackend, Ui};
 
     #[test]
     fn gallery_and_tutorial_surface_is_stable() {

@@ -1,6 +1,6 @@
 //! Backend-agnostic notepad document model (defense review R-01, backlog
 //! B-039; polish pack APP-001, backlog B-274). Pure Rust — no
-//! `native_gui_rs` dependency — so the whole document workflow (open, save,
+//! `nrg` dependency — so the whole document workflow (open, save,
 //! dirty tracking, undo/redo, find & replace, recent files) is unit-testable
 //! headlessly.
 //!
@@ -819,7 +819,7 @@ mod tests {
         let file = RecentFiles::default_path(&dir);
         assert_eq!(
             file,
-            dir.join("native-gui-rs")
+            dir.join("nrg")
                 .join("notepad")
                 .join("recent.json")
         );

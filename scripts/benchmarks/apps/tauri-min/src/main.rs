@@ -2,7 +2,7 @@
 //!
 //! One window titled `Benchmark Comparator` rendering a blank static page, so
 //! release binary size, time-to-window, and post-show working set are
-//! comparable with the native-gui-rs `gui_widget_window` example. The WebView2
+//! comparable with the nrg `gui_widget_window` example. The WebView2
 //! runtime is a system prerequisite (documented in
 //! `scripts/benchmarks/README.md`); it is not part of this binary.
 

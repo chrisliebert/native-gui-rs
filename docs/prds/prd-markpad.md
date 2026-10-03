@@ -4,7 +4,7 @@
 
 ### 1.1 Document title and version
 
-- PRD: native-gui-rs MarkPad (live Markdown editor)
+- PRD: nrg MarkPad (live Markdown editor)
 - Version: 1.0
 - Date: 2026-10-03
 - Epic design for backlog rows `B-792` (epic) and `MD-001`–`MD-008` (`B-793`–`B-803`); see `docs/backlog.md`.

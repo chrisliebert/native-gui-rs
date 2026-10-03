@@ -6,9 +6,9 @@
 #[path = "common/spreadsheet_core.rs"]
 mod spreadsheet_core;
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::widgets::{DataGridModel, GridCellEditor};
-use native_gui_rs::{Backend, Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::widgets::{DataGridModel, GridCellEditor};
+use nrg::{Backend, Ui, UiEvent, WidgetKind};
 use spreadsheet_core::{
     EditOutcome, Sheet, COL_COUNT, COL_ITEM, COL_PRICE, COL_QTY, COL_TAXABLE, COL_TOTAL,
 };

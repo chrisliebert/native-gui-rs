@@ -18,7 +18,7 @@ visualization tools, video compositors, and custom shader visualizers—require 
 3D graphics pipelines directly alongside standard native desktop controls (toolbars, sidebars, property
 inspectors, and menus).
 
-Today in `native-gui-rs`:
+Today in `nrg`:
 1. **Ad-hoc and fragmented GPU integration.** The repository contains a single `WidgetKind::VulkanCanvas`
    primitive and an example `examples/gui_vulkan_paint.rs`. While functional on Windows, on macOS Cocoa it
    is completely rejected with `GuiError::UnsupportedWidget("vulkan_canvas")` (B-191). On Linux GTK4,
@@ -207,7 +207,7 @@ GPU swapchain presentation. This contract enforces the following order of operat
 
 ### 4.3 Raw-Window-Handle ecosystem interoperability
 
-To seamlessly support `wgpu`, `vulkano`, and `ash` without tying `native-gui-rs` to a specific rendering engine:
+To seamlessly support `wgpu`, `vulkano`, and `ash` without tying `nrg` to a specific rendering engine:
 - The library implements `raw_window_handle` (v0.5 and v0.6 interoperability traits) on `GpuNativeHandle`.
 - Application code calls `ui.gpu_surface_handle(widget_id) -> GuiResult<GpuNativeHandle>` to obtain the
   necessary display and window handles for device initialization.
@@ -234,7 +234,7 @@ To allow continuous integration testing of full applications using GPU viewports
 
 ## 6. Honesty rules and error contract
 
-1. **No fake swapchain initialization.** `native-gui-rs` is a GUI toolkit, not a graphics driver. The
+1. **No fake swapchain initialization.** `nrg` is a GUI toolkit, not a graphics driver. The
    library's responsibility ends at creating the properly-styled native child container and vending
    valid window/layer handles. It does NOT initialize `VkInstance`, `ID3D12Device`, or `MTLDevice`.
 2. **Honest handle disclosure.** If running under Wayland and X11 handles are requested, the backend must

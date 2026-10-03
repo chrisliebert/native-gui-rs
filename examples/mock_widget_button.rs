@@ -9,8 +9,8 @@
 //! lanes resolve the same roles through their own composition (GTK child
 //! image, Win32 `BM_SETIMAGE` icon, Cocoa `NSButton.setImage:`).
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{GuiError, IconRole, Ui, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{GuiError, IconRole, Ui, WidgetKind};
 
 struct Harness {
     scenarios: usize,

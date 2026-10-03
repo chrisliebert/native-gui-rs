@@ -37,16 +37,16 @@ This normative decision contract specifies the domain architecture, public API, 
 Historically, bindings to Scintilla such as `wxStyledTextCtrl` exposed low-level C-style abstractions directly to application code. Decades of production experience reveal severe recurring design traps:
 
 ### 2.1 The Raw Style Byte Trap & Bitmask Collisions
-In early Scintilla versions, each character cell was represented as a 16-bit pair: 8 bits of character byte and 8 bits of styling byte. The styling byte was further subdivided into 5 bits for style ID (`0..31`) and 3 bits for indicator masks. When developers defined more than 32 syntax styles, or when lexer styles overlapped with user indicators, styles silently corrupted one another. While modern Scintilla 5.x supports 16-bit styles, many wrappers still expose legacy integer messages. `native-gui-rs` completely eliminates numeric style slots from the public API, enforcing typed `StyleId` handles and separating indicator spans into an independent layer (S12).
+In early Scintilla versions, each character cell was represented as a 16-bit pair: 8 bits of character byte and 8 bits of styling byte. The styling byte was further subdivided into 5 bits for style ID (`0..31`) and 3 bits for indicator masks. When developers defined more than 32 syntax styles, or when lexer styles overlapped with user indicators, styles silently corrupted one another. While modern Scintilla 5.x supports 16-bit styles, many wrappers still expose legacy integer messages. `nrg` completely eliminates numeric style slots from the public API, enforcing typed `StyleId` handles and separating indicator spans into an independent layer (S12).
 
 ### 2.2 Synchronous Full-Document Restyling Stalls
-In naive `wxStyledTextCtrl` integrations, every document modification triggers an immediate synchronous call to recolor the entire document from line 0 to EOF. In files with $10,000+$ lines, a single keystroke can consume $300\text{--}800$ ms on the UI thread, causing severe typing stutter, dropped keystrokes, and OS "Application Not Responding" watchdog alerts. `native-gui-rs` specifies a strict incremental styling protocol with an enforced $p95 \le 100$ ms budget for 500-line blocks.
+In naive `wxStyledTextCtrl` integrations, every document modification triggers an immediate synchronous call to recolor the entire document from line 0 to EOF. In files with $10,000+$ lines, a single keystroke can consume $300\text{--}800$ ms on the UI thread, causing severe typing stutter, dropped keystrokes, and OS "Application Not Responding" watchdog alerts. `nrg` specifies a strict incremental styling protocol with an enforced $p95 \le 100$ ms budget for 500-line blocks.
 
 ### 2.3 Synchronous Paint Locks & Font Metric Invalidation
-When inline styles change font weights (e.g. bold keywords) or font families (e.g. monospace code spans inside Markdown prose), the horizontal character metrics diverge. If style application occurs during an active platform paint event, geometry recomputation can trigger recursive paint events, leading to redraw loops, window tearing, and platform crashes on Win32 and GTK. `native-gui-rs` separates styling invalidation from painting, guaranteeing that styling updates occur before rasterization passes.
+When inline styles change font weights (e.g. bold keywords) or font families (e.g. monospace code spans inside Markdown prose), the horizontal character metrics diverge. If style application occurs during an active platform paint event, geometry recomputation can trigger recursive paint events, leading to redraw loops, window tearing, and platform crashes on Win32 and GTK. `nrg` separates styling invalidation from painting, guaranteeing that styling updates occur before rasterization passes.
 
 ### 2.4 EOL Inconsistency & Buffer Corruption
-Pasting text containing Windows CRLF into a Linux LF document or vice-versa frequently produced mixed-EOL buffers in `wxStyledTextCtrl`. Searching with regular expressions or calculating byte offsets across mixed line breaks led to off-by-one errors and caret drifting. The `native-gui-rs` S6 contract enforces explicit EOL modes with automatic normalization on paste.
+Pasting text containing Windows CRLF into a Linux LF document or vice-versa frequently produced mixed-EOL buffers in `wxStyledTextCtrl`. Searching with regular expressions or calculating byte offsets across mixed line breaks led to off-by-one errors and caret drifting. The `nrg` S6 contract enforces explicit EOL modes with automatic normalization on paste.
 
 ### 2.5 Inverted Wrap & Reflow Performance Traps
 Enabling soft word-wrap on long documents without line-height caching causes Scintilla and GtkTextView to recompute soft-break layouts for millions of characters during window resize, locking the UI thread. The S7 contract defines configurable wrap modes and viewport-bounded reflow tracking.
@@ -55,7 +55,7 @@ Enabling soft word-wrap on long documents without line-height caching causes Sci
 
 ## 3. Core Domain Model & Public API Contract
 
-The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and are re-exported through `native_gui_rs::styled_text::*`.
+The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and are re-exported through `nrg::styled_text::*`.
 
 ### 3.1 Group S6: EOL, Tabs, Indentation, and Whitespace
 
@@ -562,7 +562,7 @@ If an application attempts to set `WrapVisualFlags` on a platform where wrap gly
 
 ## 6. Incremental Styling Protocol & Performance Budgets
 
-To achieve industrial responsiveness on large source files, `native-gui-rs` ratifies strict performance budgets:
+To achieve industrial responsiveness on large source files, `nrg` ratifies strict performance budgets:
 
 ### 6.1 Performance Ceilings
 - **Keystroke-to-Paint Latency ($p95$):** $\le 50$ ms on reference hardware.
@@ -677,4 +677,4 @@ The conformance suite defines **44 deterministic acceptance test scenarios** imp
 
 ## 9. Verification & Conclusion
 
-This decision contract establishes the authoritative specification for **B-080 (`ST-003`)**. By ratifying strongly typed domain models, viewport-first incremental styling, and rigorous performance budgets, `native-gui-rs` provides a modern text presentation foundation that avoids historical Scintilla traps while ensuring seamless cross-platform parity on Windows, Linux, and macOS.
+This decision contract establishes the authoritative specification for **B-080 (`ST-003`)**. By ratifying strongly typed domain models, viewport-first incremental styling, and rigorous performance budgets, `nrg` provides a modern text presentation foundation that avoids historical Scintilla traps while ensuring seamless cross-platform parity on Windows, Linux, and macOS.

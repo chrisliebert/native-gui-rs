@@ -933,7 +933,7 @@ impl RowDelta {
 /// the caller keeps its previous rows and selection.
 ///
 /// ```
-/// use native_gui_rs::widgets::{diff_rows, RowDelta, RowSet};
+/// use nrg::widgets::{diff_rows, RowDelta, RowSet};
 ///
 /// let old = [RowSet::new(1, &["a"]), RowSet::new(2, &["b"])];
 /// let new = [RowSet::new(2, &["b"]), RowSet::new(3, &["c"])];

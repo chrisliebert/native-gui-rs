@@ -11,8 +11,8 @@
 mod access_core;
 
 use access_core::AccessDemo;
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{AccessibilityState, Ui, UiEvent, WidgetId};
+use nrg::backend::mock::MockBackend;
+use nrg::{AccessibilityState, Ui, UiEvent, WidgetId};
 
 struct Harness {
     scenarios: usize,

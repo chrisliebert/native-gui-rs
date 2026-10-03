@@ -1,8 +1,8 @@
 #[path = "common/data_grid_demo.rs"]
 mod data_grid_demo;
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, UiEvent, WidgetKind};
 
 fn main() {
     let backend = MockBackend::default();

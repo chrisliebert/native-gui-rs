@@ -21,7 +21,7 @@ clipboard. Examples include rich formatted text (HTML / RTF from text editors), 
 (screenshots, diagrams, photo crops), and application-specific structured data (CAD models,
 WYSIWYG layout nodes, spreadsheet cell matrices).
 
-Today, `native-gui-rs` provides only a minimal, text-only clipboard API:
+Today, `nrg` provides only a minimal, text-only clipboard API:
 - `Backend::set_clipboard_text(&str)`
 - `Backend::clipboard_text() -> Option<String>`
 
@@ -365,7 +365,7 @@ When `Ui::clipboard_write(&ClipboardItem)` is called:
 
 1. **Multi-representation round-trip:** Writing a `ClipboardItem` containing both `Html` and `Text`
    allows reading either `text/html` or `text/plain` independently on Mock and native backends.
-2. **HTML header compliance:** On Win32, reading HTML written by native-gui-rs from external
+2. **HTML header compliance:** On Win32, reading HTML written by nrg from external
    browsers succeeds, and HTML copied from external browsers correctly parses out `<!--StartFragment-->`.
 3. **PNG image clipboard exchange:** PNG image data written via `ClipboardData::Png` can be pasted
    into standard image viewers (e.g. Paint, GIMP).

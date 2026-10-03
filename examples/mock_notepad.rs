@@ -9,8 +9,8 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, WidgetKind};
 
 #[path = "common/notepad_core.rs"]
 mod notepad_core;

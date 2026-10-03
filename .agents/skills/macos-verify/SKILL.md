@@ -1,6 +1,6 @@
 ---
 name: macos-verify
-description: 'Verify macOS/Cocoa changes in native-gui-rs from any host, including Windows and Linux without a Mac. Use for checking Cocoa backend work before CI: cross-compiling with `cargo check --target aarch64-apple-darwin` (lib, examples, and tests all run off-Mac since B-452), interpreting deprecation-warning noise, which cells are CI-only (MATRIX-006/MATRIX-007, mock-macos, cocoa-macos), or answering "does my macOS change compile / what can I not verify locally".'
+description: 'Verify macOS/Cocoa changes in nrg from any host, including Windows and Linux without a Mac. Use for checking Cocoa backend work before CI: cross-compiling with `cargo check --target aarch64-apple-darwin` (lib, examples, and tests all run off-Mac since B-452), interpreting deprecation-warning noise, which cells are CI-only (MATRIX-006/MATRIX-007, mock-macos, cocoa-macos), or answering "does my macOS change compile / what can I not verify locally".'
 argument-hint: '(none — runs the macOS verification lanes)'
 ---
 

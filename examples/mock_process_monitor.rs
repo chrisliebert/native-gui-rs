@@ -10,8 +10,8 @@
 #[path = "common/process_monitor.rs"]
 mod process_monitor;
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{TaskEvent, Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{TaskEvent, Ui, UiEvent, WidgetKind};
 use process_monitor::{
     demo_command, demo_command_line, err, final_line, out, run_process, sample_command,
     shell_command, spawn_run, CommandSpec, ProcessPlan, ProcessTargets, RunEnd, RunningProcess,
@@ -39,7 +39,7 @@ impl Harness {
 /// A minimal UI plus the proxy and worker targets used by the scenarios.
 struct Fixture {
     ui: Ui<MockBackend>,
-    proxy: native_gui_rs::UiProxy,
+    proxy: nrg::UiProxy,
     targets: ProcessTargets,
 }
 

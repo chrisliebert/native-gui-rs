@@ -2,7 +2,7 @@
 
 This roadmap translates strategic improvements into executable milestones with acceptance criteria.
 
-This roadmap is the execution plan for `prd.md` (PRD: native-gui-rs v1.0); each milestone maps to one or more PRD user stories. Multi-agent sequencing across this desktop roadmap and the long-range programs is maintained in the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md).
+This roadmap is the execution plan for `prd.md` (PRD: nrg v1.0); each milestone maps to one or more PRD user stories. Multi-agent sequencing across this desktop roadmap and the long-range programs is maintained in the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md).
 
 ## Program goals
 

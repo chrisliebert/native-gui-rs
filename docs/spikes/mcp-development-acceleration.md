@@ -11,7 +11,7 @@ Related: `docs/spikes/app-authoring-dx-research.md` (DX-001),
 
 ## 1. Executive summary
 
-**Question.** How can MCP (Model Context Protocol) tooling be built into `native-gui-rs` so
+**Question.** How can MCP (Model Context Protocol) tooling be built into `nrg` so
 that development — the project's own, and that of adopters building apps with the library — gets
 meaningfully faster?
 
@@ -39,7 +39,7 @@ all still navigated by reading files and grepping.
    snippets; scaffold example pairs with the runner/doc checklist attached.
 2. **Adopter tier (product acceleration).** The same core, packaged for app developers' agents:
    `widget_catalog`-style knowledge, design-document validation, and code generation on top of
-   the DX-002…DX-009 authoring APIs — making "build an app with native-gui-rs via your AI tool"
+   the DX-002…DX-009 authoring APIs — making "build an app with nrg via your AI tool"
    a first-class workflow. The WYSIWYG builder plan (B-279) and the DX program (B-256…B-263)
    make this cheaper: every ergonomic API added there is also a codegen target.
 
@@ -190,7 +190,7 @@ touching many files.
   tools/list → one tool call → assert).
 - Cross-link skills to tool names (skills stay the prose explanation; tools are the executable
   path), keeping the `agent-customization` conventions.
-- Adopter tier: document "use native-gui-rs from your agent" and decide distribution (cargo
+- Adopter tier: document "use nrg from your agent" and decide distribution (cargo
   install, GitHub releases, or the library repo's `tools/` directory) — gated on MCP-001..004
   proving useful internally first.
 
@@ -309,7 +309,7 @@ an example; `new_example_pair` output passes `example_parity` and the runner-che
 
 **Outcome.** Fix `.vscode/mcp.json` host portability; add AGENTS.md and skill cross-references;
 headless CI smoke for the server; security/consent documentation; publish the adopter-tier guide
-("use native-gui-rs from your agent") and decide distribution.
+("use nrg from your agent") and decide distribution.
 **Acceptance.** A fresh clone can start the server per platform docs; CI drives a scripted
 session; the adopter guide's example session works against a released build.
 
@@ -366,7 +366,7 @@ cargo run --quiet --example mcp_stdio_prototype -- --tool example_parity
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"native-gui-rs-mcp-prototype","version":"0.1.1"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"nrg-mcp-prototype","version":"0.1.1"}}}
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"backlog_query","arguments":{"status":"open","limit":3}}}
 {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{...rows...}"}],"isError":false}}
 ```

@@ -61,9 +61,10 @@
 // `doubleAction`, and implements the row drag/drop data-source methods over a
 // custom pasteboard type. The table-view bridge is selector-sensitive and
 // cannot be exercised from a non-macOS host, so the live macOS smoke is
-// tracked in `docs/backlog.md` B-200. Frozen panes and cell-range selection
-// have no plain `NSTableView` equivalent and fail with a typed
+// Frozen leading rows float as group rows; frozen columns fail with a typed
 // `GuiError::UnsupportedCapability` instead of silently doing nothing;
+// DataGrid cell-range selection has full parity through cell/column selection
+// delegates and cell highlighting (B-818);
 // `VulkanCanvas` reports the missing `vulkan_surface` capability.
 //
 // Coordinates: the shared model uses top-left coordinates, AppKit views use a
@@ -3414,6 +3415,8 @@ struct CollectionEntry {
     frozen_rows: usize,
     drag_source: bool,
     drag_target: bool,
+    selection: HashSet<(usize, usize)>,
+    selection_gesture: super::grid_selection::GridSelectionGesture,
 }
 
 impl CollectionEntry {
@@ -3427,6 +3430,8 @@ impl CollectionEntry {
             frozen_rows: 0,
             drag_source: false,
             drag_target: false,
+            selection: HashSet::new(),
+            selection_gesture: Default::default(),
         }
     }
 
@@ -3927,6 +3932,7 @@ unsafe extern "C-unwind" fn table_object_value(
 /// `NGRSTableBridge` delegate: the selection changed on a table or outline.
 /// Reports text + index like the GTK lane and follows with
 /// `MultiSelectionChanged` while multiple selection is enabled.
+/// For `DataGrid`, reports cell selection via `GridCellClicked` and `GridSelectionChanged`.
 unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, notification: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -3935,6 +3941,65 @@ unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, noti
         if table == nil {
             return;
         }
+        let is_grid = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .is_some_and(|entry| matches!(entry.rows, CollectionRows::Grid { .. }))
+        });
+        if is_grid {
+            let selected_row: i64 = msg_send![table, selectedRow];
+            if selected_row >= 0 {
+                let r = selected_row as usize;
+                let clicked_col: i64 = msg_send![table, clickedColumn];
+                let selected_col: i64 = msg_send![table, selectedColumn];
+                let c = if clicked_col >= 0 {
+                    clicked_col as usize
+                } else if selected_col >= 0 {
+                    selected_col as usize
+                } else {
+                    0
+                };
+                let (text, ordered, changed) = COLLECTIONS.with(|collections| {
+                    let mut collections = collections.borrow_mut();
+                    let Some(entry) = collections.get_mut(&widget_id) else {
+                        return (None, Vec::new(), false);
+                    };
+                    let text = entry.rows.cell(r, 0);
+                    if entry.selection.len() == 1 && entry.selection.contains(&(r, c)) {
+                        return (
+                            Some(text),
+                            super::grid_selection::ordered_cells(&entry.selection),
+                            false,
+                        );
+                    }
+                    entry.selection.clear();
+                    entry.selection.insert((r, c));
+                    entry.selection_gesture.reset(&entry.selection);
+                    let ordered = super::grid_selection::ordered_cells(&entry.selection);
+                    (Some(text), ordered, true)
+                });
+                if changed {
+                    push_bridged_event(UiEvent::SelectionChanged {
+                        widget_id: WidgetId(widget_id),
+                        selected: text,
+                        index: Some(r),
+                    });
+                    push_bridged_event(UiEvent::GridCellClicked {
+                        widget_id: WidgetId(widget_id),
+                        row: r,
+                        col: c,
+                    });
+                    push_bridged_event(UiEvent::GridSelectionChanged {
+                        widget_id: WidgetId(widget_id),
+                        selected_ranges: ordered,
+                    });
+                    let _: () = msg_send![table, setNeedsDisplay: YES];
+                }
+            }
+            return;
+        }
+
         let selected_row: i64 = msg_send![table, selectedRow];
         let index = (selected_row >= 0).then_some(selected_row as usize);
         let selected = index.and_then(|row| {
@@ -4013,6 +4078,167 @@ unsafe extern "C-unwind" fn table_handle_activation(this: id, _cmd: Sel, sender:
                 widget_id: WidgetId(widget_id),
                 index: Some(row as usize),
             });
+        }
+    }
+}
+
+/// `NGRSTableBridge` delegate: configure cell highlight before drawing.
+/// Provides native cell/range selection highlighting for `DataGrid`.
+unsafe extern "C-unwind" fn table_will_display_cell(
+    this: id,
+    _cmd: Sel,
+    _table: id,
+    cell: id,
+    column: id,
+    row: i64,
+) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if cell == nil || row < 0 {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let col = column_index(column);
+        let r = row as usize;
+        let is_grid_and_selected = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .map(|entry| {
+                    (
+                        matches!(entry.rows, CollectionRows::Grid { .. }),
+                        entry.selection.contains(&(r, col)),
+                    )
+                })
+        });
+        let Some((is_grid, is_selected)) = is_grid_and_selected else {
+            return;
+        };
+        if !is_grid {
+            return;
+        }
+        if is_selected {
+            let _: () = msg_send![cell, setHighlighted: YES];
+            let highlight_bg: id = msg_send![class!(NSColor), selectedControlColor];
+            let highlight_text: id = msg_send![class!(NSColor), selectedControlTextColor];
+            let _: () = msg_send![cell, setDrawsBackground: YES];
+            let _: () = msg_send![cell, setBackgroundColor: highlight_bg];
+            let _: () = msg_send![cell, setTextColor: highlight_text];
+        } else {
+            let _: () = msg_send![cell, setHighlighted: NO];
+            let normal_text: id = msg_send![class!(NSColor), controlTextColor];
+            let _: () = msg_send![cell, setDrawsBackground: NO];
+            let _: () = msg_send![cell, setTextColor: normal_text];
+        }
+    }
+}
+
+/// `NGRSTableBridge` delegate: whether a table column can be selected.
+/// For `DataGrid`, selecting a column selects all cells in that column.
+unsafe extern "C-unwind" fn table_should_select_column(
+    this: id,
+    _cmd: Sel,
+    table: id,
+    column: id,
+) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let col = column_index(column);
+        let (is_grid, ordered) = COLLECTIONS.with(|collections| {
+            let mut collections = collections.borrow_mut();
+            let Some(entry) = collections.get_mut(&widget_id) else {
+                return (false, Vec::new());
+            };
+            if !matches!(entry.rows, CollectionRows::Grid { .. }) {
+                return (false, Vec::new());
+            }
+            let row_count = entry.rows.row_count();
+            entry.selection.clear();
+            for r in 0..row_count {
+                entry.selection.insert((r, col));
+            }
+            entry.selection_gesture.reset(&entry.selection);
+            (true, super::grid_selection::ordered_cells(&entry.selection))
+        });
+        if is_grid {
+            push_bridged_event(UiEvent::GridSelectionChanged {
+                widget_id: WidgetId(widget_id),
+                selected_ranges: ordered,
+            });
+            if table != nil {
+                let _: () = msg_send![table, setNeedsDisplay: YES];
+            }
+        }
+        YES
+    }
+}
+
+/// `NGRSTableBridge` delegate: whether a table row can be selected.
+unsafe extern "C-unwind" fn table_should_select_row(
+    _this: id,
+    _cmd: Sel,
+    _table: id,
+    _row: i64,
+) -> BOOL {
+    YES
+}
+
+/// `NGRSTableBridge` action: click handler on the table view.
+/// Emits `GridCellClicked` and `GridSelectionChanged` for `DataGrid` cells.
+unsafe extern "C-unwind" fn table_handle_click(this: id, _cmd: Sel, sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if sender == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let row: i64 = msg_send![sender, clickedRow];
+        let col: i64 = msg_send![sender, clickedColumn];
+        if row < 0 || col < 0 {
+            return;
+        }
+        let r = row as usize;
+        let c = col as usize;
+
+        let app: id = msg_send![class!(NSApplication), sharedApplication];
+        let event: id = msg_send![app, currentEvent];
+        let (ctrl, shift, _alt) = if event != nil {
+            event_modifiers(event)
+        } else {
+            (false, false, false)
+        };
+
+        let result = COLLECTIONS.with(|collections| {
+            let mut collections = collections.borrow_mut();
+            let Some(entry) = collections.get_mut(&widget_id) else {
+                return None;
+            };
+            if !matches!(entry.rows, CollectionRows::Grid { .. }) {
+                return None;
+            }
+            let text = entry.rows.cell(r, 0);
+            entry.selection_gesture.begin(&mut entry.selection, (r, c), ctrl, shift);
+            let ordered = super::grid_selection::ordered_cells(&entry.selection);
+            Some((text, ordered))
+        });
+
+        if let Some((text, ordered)) = result {
+            push_bridged_event(UiEvent::SelectionChanged {
+                widget_id: WidgetId(widget_id),
+                selected: Some(text),
+                index: Some(r),
+            });
+            push_bridged_event(UiEvent::GridCellClicked {
+                widget_id: WidgetId(widget_id),
+                row: r,
+                col: c,
+            });
+            push_bridged_event(UiEvent::GridSelectionChanged {
+                widget_id: WidgetId(widget_id),
+                selected_ranges: ordered,
+            });
+            let _: () = msg_send![sender, setNeedsDisplay: YES];
         }
     }
 }
@@ -4402,6 +4628,22 @@ fn table_bridge_class() -> &'static Class {
             table_handle_activation as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
+            sel!(tableView:willDisplayCell:forTableColumn:row:),
+            table_will_display_cell as unsafe extern "C-unwind" fn(id, Sel, id, id, id, i64),
+        );
+        decl.add_method(
+            sel!(tableView:shouldSelectTableColumn:),
+            table_should_select_column as unsafe extern "C-unwind" fn(id, Sel, id, id) -> BOOL,
+        );
+        decl.add_method(
+            sel!(tableView:shouldSelectRow:),
+            table_should_select_row as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> BOOL,
+        );
+        decl.add_method(
+            sel!(nrgHandleClick:),
+            table_handle_click as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
             sel!(tableView:pasteboardWriterForRow:),
             table_pasteboard_writer as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> id,
         );
@@ -4553,6 +4795,8 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
         if spec.kind == WidgetKind::DataGrid {
             let _: () = msg_send![scroll, setHasHorizontalScroller: YES];
             let _: () = msg_send![table, setGridStyleMask: NS_TABLE_GRID_LINES];
+            let _: () = msg_send![table, setAllowsColumnSelection: YES];
+            let _: () = msg_send![table, setSelectionHighlightStyle: -1i64];
         }
         let _: () = msg_send![scroll, setDocumentView: table];
 
@@ -4734,6 +4978,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![table, setDataSource: bridge];
                 let _: () = msg_send![table, setDelegate: bridge];
                 let _: () = msg_send![table, setTarget: bridge];
+                let _: () = msg_send![table, setAction: sel!(nrgHandleClick:)];
                 let _: () = msg_send![table, setDoubleAction: sel!(nrgHandleActivation:)];
                 if spec.kind == WidgetKind::TreeView {
                     // Creation-time expansion ran before the data source existed;
@@ -7501,11 +7746,16 @@ impl Backend for MacosBackend {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::ClearSelection)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.selection.clear();
+            entry.selection_gesture.reset(&entry.selection);
+        });
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // AppKit clears programmatically through the action shape; the
             // delegate then reports the cleared selection like a user click.
             let _: () = msg_send![table, deselectAll: nil];
+            let _: () = msg_send![table, setNeedsDisplay: YES];
         }
         Ok(())
     }
@@ -7556,12 +7806,20 @@ impl Backend for MacosBackend {
                     }
                 };
                 *slot = rows.to_vec();
+                let row_count = slot.len();
+                let col_count = slot.first().map_or(0, |r| r.len());
+                entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
+                entry.selection_gesture.reset(&entry.selection);
                 update
             } else {
+                let row_count = rows.len();
+                let col_count = rows.first().map_or(0, |r| r.len());
                 entry.rows = CollectionRows::Grid {
                     rows: rows.to_vec(),
                     model: None,
                 };
+                entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
+                entry.selection_gesture.reset(&entry.selection);
                 FlatRowsUpdate::Reload
             }
         })
@@ -7591,10 +7849,14 @@ impl Backend for MacosBackend {
         ensure_property(kind, WidgetProperty::DataGridModel)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         with_collection(widget_id, |entry| {
+            let row_count = model.row_count();
+            let col_count = model.col_count();
             entry.rows = CollectionRows::Grid {
                 rows: Vec::new(),
                 model: Some(model),
             };
+            entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
+            entry.selection_gesture.reset(&entry.selection);
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -7684,16 +7946,25 @@ impl Backend for MacosBackend {
     fn set_data_grid_selection(
         &mut self,
         widget_id: WidgetId,
-        _selection: &[(usize, usize)],
+        selection: &[(usize, usize)],
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DataGridSelection)?;
-        // Cell-range selection has no plain `NSTableView` equivalent (the
-        // table selects whole rows), so report it instead of silently
-        // selecting rows the caller did not ask for.
-        Err(GuiError::UnsupportedCapability(
-            "set_data_grid_selection (NSTableView selects whole rows)".to_owned(),
-        ))
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.selection.clear();
+            for &(r, c) in selection {
+                entry.selection.insert((r, c));
+            }
+            entry.selection_gesture.reset(&entry.selection);
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![table, setNeedsDisplay: YES];
+            let _: () = msg_send![table, reloadData];
+        }
+        Ok(())
     }
 
     fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {

@@ -10,7 +10,7 @@
 
 ## 1. Context and Problem Statement
 
-The native-gui-rs Paint application (`examples/gui_paint.rs`, `examples/common/paint_core.rs`, `examples/common/paint_shell_core.rs`, per `docs/prds/prd-paint-app.md` GH-050…GH-060) delivers a faithful, pure-native recreation of classic desktop raster editors (such as Microsoft Paint). The v1.0 baseline provides freehand pencil, disc-brush eraser, straight line, unfilled/filled rectangle, midpoint ellipse, scanline flood fill, color picker eyedropper, and byte-capped undo/redo patches.
+The nrg Paint application (`examples/gui_paint.rs`, `examples/common/paint_core.rs`, `examples/common/paint_shell_core.rs`, per `docs/prds/prd-paint-app.md` GH-050…GH-060) delivers a faithful, pure-native recreation of classic desktop raster editors (such as Microsoft Paint). The v1.0 baseline provides freehand pencil, disc-brush eraser, straight line, unfilled/filled rectangle, midpoint ellipse, scanline flood fill, color picker eyedropper, and byte-capped undo/redo patches.
 
 However, workstation image authoring requires stretch capabilities (GH-061 / PA-103):
 1. **Marquee Selection & Canvas Crop**: Rectangular selection allowing region translation, deletion, and canvas cropping with full undo/redo.
@@ -24,7 +24,7 @@ This contract specifies the normative data structures, state machines, math rout
 
 ## 2. Architectural Overview
 
-All stretch functionality adheres to the core `native-gui-rs` architectural invariant (**AGENTS.md**):
+All stretch functionality adheres to the core `nrg` architectural invariant (**AGENTS.md**):
 - **Core Raster Logic in `paint_core.rs`**: Completely headless and platform-agnostic. All geometry math, pixel blending, rasterization, and history storage operate directly on `Rgba8Image` buffers.
 - **Command & Input Translation in `paint_shell_core.rs`**: Keyboard shortcuts, action mapping, zoom step arithmetic, and canvas anchor point translations are decoupled from OS events.
 - **Thin Native Presentation in `gui_paint.rs`**: Native Win32/GTK4/Cocoa window, toolbar buttons, canvas surface display, and status bar text.

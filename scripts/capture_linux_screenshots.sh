@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Automated Linux (GTK4) GUI Screenshot Capture Script for native-gui-rs.
+# Automated Linux (GTK4) GUI Screenshot Capture Script for nrg.
 # Captures native GTK4 screenshots for widgets, applications, and demos.
 #
 # Contamination guard (CAPTURE-001): captures are always taken from a headless
@@ -29,7 +29,7 @@ usage() {
   cat <<'EOF'
 Usage: scripts/capture_linux_screenshots.sh [options]
 
-Captures GTK4 native screenshots for native-gui-rs examples.
+Captures GTK4 native screenshots for nrg examples.
 
 Options:
   --category <all|apps|widgets|demos>  Example category to capture (default: all)
