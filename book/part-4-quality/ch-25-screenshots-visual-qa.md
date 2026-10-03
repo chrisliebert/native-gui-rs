@@ -222,6 +222,9 @@ or maintaining a second capture inventory. The gallery marks a
 missing capture (`Pending Capture`) separately from backend maturity
 (`In Development (Cocoa)`). Use `docs/quality/testing-matrix.md` for support claims, and
 use the gallery only to choose an example or inspect committed visual evidence.
+The Example Browser's summary, About, and widget-detail labels use the shared
+`LabelWrap::WordChar` API, letting each native backend wrap against its actual
+allocated width instead of an application-estimated character count.
 The blog-specific assets (`docs/screenshots/blog/`) and brand assets
 (`screenshots/brand/`) are *authored*, not generated; they are explicitly excluded
 from the widget capture system (the launch-material work `B-062`/`B-064` established

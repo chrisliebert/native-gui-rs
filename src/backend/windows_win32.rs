@@ -589,12 +589,11 @@ fn wrap_label_text(
         let mut tokens: Vec<(bool, String)> = Vec::new();
         for character in paragraph.chars() {
             let whitespace = character.is_whitespace();
-            if let Some((last_whitespace, token)) = tokens.last_mut()
-                && *last_whitespace == whitespace
-            {
-                token.push(character);
-            } else {
-                tokens.push((whitespace, character.to_string()));
+            match tokens.last_mut() {
+                Some((last_whitespace, token)) if *last_whitespace == whitespace => {
+                    token.push(character);
+                }
+                _ => tokens.push((whitespace, character.to_string())),
             }
         }
 

@@ -7623,10 +7623,26 @@ mod tests {
         let Some(NativeWidget::Label(label)) = backend.widgets.get(&id) else {
             panic!("native label should exist");
         };
-        assert!(label.wrap());
+        assert!(label.wraps());
         assert_eq!(label.wrap_mode(), gtk::pango::WrapMode::Char);
         assert_eq!(label.xalign(), 1.0);
         assert_eq!(label.halign(), gtk::Align::Fill);
+
+        let initial = WidgetSpec::new(WidgetId(902), WidgetKind::Label)
+            .with_label_alignment(LabelAlignment::Center)
+            .with_label_wrap(LabelWrap::Word);
+        backend
+            .create_widget(&initial)
+            .expect("initial label options");
+        backend
+            .set_size(initial.id, 120, 30)
+            .expect("initial mode survives size");
+        let Some(NativeWidget::Label(label)) = backend.widgets.get(&initial.id) else {
+            panic!("native label should exist");
+        };
+        assert!(label.wraps());
+        assert_eq!(label.wrap_mode(), gtk::pango::WrapMode::Word);
+        assert_eq!(label.xalign(), 0.5);
     }
 
     fn controllers_of<T: IsA<gtk::EventController>>(widget: &impl IsA<gtk::Widget>) -> usize {

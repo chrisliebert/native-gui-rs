@@ -79,9 +79,26 @@ The fields, by category:
 | Content | `text`, `data_list_items`, `data_grid_rows`, `tree_items`, `tab_items`, `image_source`, `date_value`, `link_url` |
 | Placement | `parent`, `position`, `size`, `container_direction`, `container_scroll_vertical`, `container_scroll_horizontal`, `split_ratio` |
 | State | `enabled`, `checked`, `selected_index`, `selected_indices`, `value`, `range`, `step`, `group_name`, `alert_level`, `file_chooser_mode` |
-| Presentation | `background_color`, `image_fit`, `tooltip`, `canvas_scene`, `canvas_surface` |
+| Presentation | `background_color`, `image_fit`, `label_alignment`, `label_wrap`, `tooltip`, `canvas_scene`, `canvas_surface` |
 | Behavior | `row_drag_source`, `row_drop_target`, `file_drop_target` |
 | Platform integration | `accessibility`, `focusable` |
+
+### Label alignment and wrapping
+
+Labels keep the same native control and add two portable presentation fields:
+`LabelAlignment::{Left, Center, Right}` (default `Left`) and
+`LabelWrap::{None, Word, Char, WordChar}` (default `None`). `WidgetSpec` builder
+methods set them at creation; `Ui::set_label_alignment` and `Ui::set_label_wrap`
+apply post-create changes. The `Ui` stores each value only after the backend
+accepts it, so a typed capability refusal leaves the shared model unchanged.
+
+`None` disables automatic wrapping but preserves explicit line breaks. The other
+modes wrap at word boundaries, character boundaries, or words with long-word
+fallback, respectively. GTK maps them to Pango. Win32 measures candidate lines
+with the control's current GDI font, retains the unmodified text, and recomputes
+line breaks after text, width, or mode changes. Mock records the same values;
+Cocoa currently returns a typed `UnsupportedCapability` until its native lane
+implements the mapping.
 
 Two construction idioms exist. The fluent builders shine in tests and descriptions:
 

@@ -57,6 +57,13 @@ The backend registers one custom class per instance. Members of it:
 - **`NgrsDataGrid`** — a dedicated class for the data grid, whose custom painting,
   in-place editors, and hit-testing justify the bespoke procedure.
 
+Labels remain `STATIC` controls. `LabelWrap::None` keeps the control to one
+automatic line while respecting authored line breaks; the other modes use
+measured GDI widths to insert word- or character-boundary line breaks. The
+backend retains each label's original text and recomputes the rendered breaks
+when text, width, or wrap mode changes, so generated CRLFs never become part
+of the next layout input.
+
 The window class name for app windows created through `app::run` is
 `NativeGuiRsApp` — deliberately stable, because platform tooling (this repository's
 screenshot capture) discovers app windows by class name.

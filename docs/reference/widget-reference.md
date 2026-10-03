@@ -390,8 +390,15 @@ does not imply every backend supports every option.
 
 - Kind: `WidgetKind::Label`
 - Purpose: display non-editable text.
-- Key options: `text`, `size`, `position`, `background_color`.
-- Common APIs: `Ui::set_text(...)`.
+- Key options: `text`, `size`, `position`, `background_color`,
+  `label_alignment` (`LabelAlignment::{Left, Center, Right}`, default `Left`),
+  and `label_wrap` (`LabelWrap::{None, Word, Char, WordChar}`, default `None`).
+- Common APIs: `Ui::set_text(...)`, `Ui::set_label_alignment(...)`, and
+  `Ui::set_label_wrap(...)`.
+- Wrapping: GTK4 uses Pango's word/character modes; Win32 retains the original
+  text and recomputes measured GDI line breaks when text or width changes.
+  Mock stores the requested values. Cocoa currently reports the typed
+  `UnsupportedCapability` error for these setters.
 - Events: none label-specific.
 - Example: [gui_widget_label.rs](../../examples/gui_widget_label.rs)
 

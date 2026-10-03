@@ -64,6 +64,15 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `AlertDialog` | `gtk::Button` opening `gtk::AlertDialog` | severity title becomes the dialog heading, the message its body |
 | `Toolbar` | `gtk::Box` of `ToggleButton`s + cross-axis `Separator`s, tool icons from the portable art provider (`gtk::Image` over the resolved raster, B-483) | clicks → `ToolActivated`/`ToolToggled` (radio exclusivity via the shared model), hover → `ToolHovered`, right-click → `ToolContext` (B-391); `ToolDisplay` picks icon, label, or both; an orientation switch re-lays the box (B-435) |
 
+### Label presentation
+
+`LabelAlignment` maps to `GtkLabel`'s horizontal alignment. `LabelWrap` maps
+directly to Pango's word, character, and word-character modes; `None` leaves
+automatic wrapping disabled and retains end ellipsizing for constrained
+labels. The backend records the selected mode when creating the label and
+reapplies it after `set_size`, so a later geometry update cannot replace a
+caller-selected mode with a backend default.
+
 ### Window allocation and flow layout
 
 GTK's `GtkWindow` allocation is sampled from its frame clock. The backend emits

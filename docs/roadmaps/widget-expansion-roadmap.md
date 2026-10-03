@@ -109,15 +109,16 @@ properties: `LabelAlignment::{Left, Center, Right}` (default `Left`) and
 that the target is a `Label`, update `WidgetSpec`, and apply the same choice to
 Mock, GTK4, and Win32. GTK4 maps the modes to `GtkLabel` alignment and Pango
 wrapping. Win32 keeps a `STATIC` control, applies its native text alignment, and
-uses measured line breaks for character and word-character wrapping; recompute
-those breaks when the label text or width changes. Cocoa may use the backend's
-typed `UnsupportedCapability` default while that lane remains in development.
+uses measured GDI line breaks for each active wrap mode; it retains source text
+and recomputes those breaks when text, mode, or width changes. Cocoa may use the
+backend's typed `UnsupportedCapability` default while that lane remains in
+development.
 
 The API must not silently approximate a requested wrap mode. Explicit sizing
-constrains the label to its assigned width; `None` keeps one line, while each
-wrapping mode follows its named boundary rule. Tests cover mode persistence
-across text and size updates and ensure an unsupported lane leaves the shared
-spec unchanged.
+constrains the label to its assigned width; `None` disables automatic wrapping
+but preserves explicit line breaks, while each wrapping mode follows its named
+boundary rule. Tests cover mode persistence across text and size updates and
+ensure an unsupported lane leaves the shared spec unchanged.
 
 ---
 
