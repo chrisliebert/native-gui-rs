@@ -10,7 +10,9 @@
 //! imports — for example [`Theme`](crate::Theme) and
 //! [`ThemeMode`](crate::ThemeMode) for theming, [`AccessibleRole`](crate::AccessibleRole)
 //! for accessibility metadata, [`ImageFit`](crate::ImageFit) for image
-//! scaling, and the `ui!` macro for static widget trees.
+//! scaling, [`LabelAlignment`](crate::LabelAlignment) and
+//! [`LabelWrap`](crate::LabelWrap) for label presentation, and the `ui!` macro
+//! for static widget trees.
 //!
 //! ```rust
 //! use nrg::prelude::*;
@@ -35,6 +37,6 @@ pub use crate::routes::Routes;
 pub use crate::state::Signal;
 pub use crate::ui::{Backend, LoopFlow, Ui};
 pub use crate::widgets::{
-    AlertLevel, Color, ContainerDirection, GpuDegradationPolicy, GpuSurfaceCapabilities, WidgetId,
-    WidgetKind,
+    AlertLevel, Color, ContainerDirection, GpuDegradationPolicy, GpuSurfaceCapabilities,
+    LabelAlignment, LabelWrap, WidgetId, WidgetKind,
 };

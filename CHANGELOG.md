@@ -19,6 +19,9 @@ The format is based on Keep a Changelog.
   README mark to a compact 96px display.
 
 ### Added
+- Portable Label alignment and wrapping setters now persist through Mock, map
+  to GTK/Pango, and use measured GDI line breaks on Win32. The Example Browser
+  delegates its detail-text wrapping to the shared label API (B-805).
 - `Ui::rows_end_visible` provides a portable follow-tail check for keyed row
   widgets. Mock, GTK, Win32, and Cocoa report whether the last row is in the
   viewport; keyed updates now return scroll-restoration errors rather than

@@ -148,9 +148,16 @@ impl MockBackend {
                 .created
                 .get_mut(&widget_id)
                 .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            spec.ensure_property(WidgetProperty::SelectedIndex)?;
             let old = spec.selected_index;
             spec.selected_index = Some(index);
-            let item_text = spec.items.as_ref().and_then(|items| items.get(index)).cloned();
+            let item_text = if !spec.data_list_items.is_empty() {
+                spec.data_list_items.get(index).cloned()
+            } else if !spec.tab_items.is_empty() {
+                spec.tab_items.get(index).cloned()
+            } else {
+                None
+            };
             (item_text, old != Some(index))
         };
         if changed {
@@ -191,14 +198,12 @@ impl MockBackend {
                 .get_mut(&widget_id)
                 .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
             spec.ensure_property(WidgetProperty::Value)?;
-            if let Some(min) = spec.min {
+            if let Some((min, max)) = spec.range {
                 if value < min {
                     return Err(GuiError::Backend(format!(
                         "e2e.invalid_argument: value {value} is below min {min}"
                     )));
                 }
-            }
-            if let Some(max) = spec.max {
                 if value > max {
                     return Err(GuiError::Backend(format!(
                         "e2e.invalid_argument: value {value} is above max {max}"
@@ -283,11 +288,11 @@ impl MockBackend {
         {
             return Err(GuiError::UnsupportedWidget("e2e.close"));
         }
-        if spec.close_guard == Some(true) {
+        if self.close_guards.get(&widget_id).copied().unwrap_or(false) {
             self.events.push_back(UiEvent::CloseRequested { widget_id });
         } else {
             self.events.push_back(UiEvent::WindowClosed { widget_id });
-            self.shown.remove(&widget_id);
+            self.shown.retain(|id| id != &widget_id);
         }
         Ok(())
     }
@@ -1010,6 +1015,58 @@ impl<B: E2eBackend, H> Driver<B, H> {
         }
         Ok(dispatched)
     }
+
+    fn is_enabled(&self, element: &Element) -> GuiResult<bool> {
+        let mut cursor = Some(element.widget_id);
+        let mut visited = HashSet::new();
+        while let Some(id) = cursor {
+            if !visited.insert(id) {
+                return Err(GuiError::Backend(
+                    "E2E widget graph contains a parent cycle".to_owned(),
+                ));
+            }
+            let spec = self.ui.widget(id).ok_or(GuiError::WidgetNotFound(id.0))?;
+            if spec.enabled == Some(false) {
+                return Ok(false);
+            }
+            cursor = spec.parent;
+        }
+        Ok(true)
+    }
+
+    fn is_visible(&self, element: &Element) -> GuiResult<bool> {
+        let mut cursor = Some(element.widget_id);
+        let mut visited = HashSet::new();
+        while let Some(id) = cursor {
+            if !visited.insert(id) {
+                return Err(GuiError::Backend(
+                    "E2E widget graph contains a parent cycle".to_owned(),
+                ));
+            }
+            if !self.ui.is_visible(id) {
+                return Ok(false);
+            }
+            cursor = self.ui.widget(id).and_then(|spec| spec.parent);
+        }
+        Ok(true)
+    }
+
+    fn value(&self, element: &Element) -> GuiResult<i32> {
+        let spec = self.validate_element(element)?;
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_backend: &dyn std::any::Any = self.ui.backend();
+            if let Some(mock) = any_backend.downcast_ref::<MockBackend>() {
+                return mock.e2e_mock_value(element.widget_id);
+            }
+        }
+        spec.value.ok_or_else(|| {
+            GuiError::Backend(format!(
+                "E2E widget {} has no numeric value",
+                element.widget_id.0
+            ))
+        })
+    }
 }
 
 impl<B: E2eBackend, H> Driver<B, H>
@@ -1094,58 +1151,6 @@ where
                 std::thread::sleep(slice);
             }
         }
-    }
-
-    fn is_enabled(&self, element: &Element) -> GuiResult<bool> {
-        let mut cursor = Some(element.widget_id);
-        let mut visited = HashSet::new();
-        while let Some(id) = cursor {
-            if !visited.insert(id) {
-                return Err(GuiError::Backend(
-                    "E2E widget graph contains a parent cycle".to_owned(),
-                ));
-            }
-            let spec = self.ui.widget(id).ok_or(GuiError::WidgetNotFound(id.0))?;
-            if spec.enabled == Some(false) {
-                return Ok(false);
-            }
-            cursor = spec.parent;
-        }
-        Ok(true)
-    }
-
-    fn is_visible(&self, element: &Element) -> GuiResult<bool> {
-        let mut cursor = Some(element.widget_id);
-        let mut visited = HashSet::new();
-        while let Some(id) = cursor {
-            if !visited.insert(id) {
-                return Err(GuiError::Backend(
-                    "E2E widget graph contains a parent cycle".to_owned(),
-                ));
-            }
-            if !self.ui.is_visible(id) {
-                return Ok(false);
-            }
-            cursor = self.ui.widget(id).and_then(|spec| spec.parent);
-        }
-        Ok(true)
-    }
-
-    fn value(&self, element: &Element) -> GuiResult<i32> {
-        let spec = self.validate_element(element)?;
-        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
-        if is_mock {
-            let any_backend: &dyn std::any::Any = self.ui.backend();
-            if let Some(mock) = any_backend.downcast_ref::<MockBackend>() {
-                return mock.e2e_mock_value(element.widget_id);
-            }
-        }
-        spec.value.ok_or_else(|| {
-            GuiError::Backend(format!(
-                "E2E widget {} has no numeric value",
-                element.widget_id.0
-            ))
-        })
     }
 
     fn click(&mut self, element: &Element) -> GuiResult<()> {
