@@ -2086,4 +2086,297 @@ mod tests {
         }
         assert!(driver.ui().backend().events.is_empty());
     }
+
+    #[test]
+    fn press_dispatches_key_events_in_order() {
+        let mut ui = Ui::new(MockBackend::default());
+        let input = ui.create(WidgetKind::TextInput, Some("test")).unwrap();
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&events);
+        let mut driver = Driver::new(ui, move |_ui: &mut Ui<MockBackend>, event: UiEvent| {
+            seen.borrow_mut().push(event);
+            Ok(LoopFlow::Continue)
+        });
+        let element = driver.expect_one(&Locator::id(input)).unwrap();
+
+        element.press(&mut driver, "Ctrl+S").expect("press chord");
+        assert_eq!(
+            *events.borrow(),
+            vec![
+                UiEvent::KeyDown {
+                    widget_id: input,
+                    key: "S".into(),
+                    ctrl: true,
+                    shift: false,
+                    alt: false,
+                },
+                UiEvent::KeyUp {
+                    widget_id: input,
+                    key: "S".into(),
+                    ctrl: true,
+                    shift: false,
+                    alt: false,
+                },
+            ]
+        );
+
+        events.borrow_mut().clear();
+        element.press(&mut driver, "x").expect("press char");
+        assert_eq!(
+            *events.borrow(),
+            vec![
+                UiEvent::KeyDown {
+                    widget_id: input,
+                    key: "x".into(),
+                    ctrl: false,
+                    shift: false,
+                    alt: false,
+                },
+                UiEvent::Char {
+                    widget_id: input,
+                    text: "x".into(),
+                },
+                UiEvent::KeyUp {
+                    widget_id: input,
+                    key: "x".into(),
+                    ctrl: false,
+                    shift: false,
+                    alt: false,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn select_and_select_text_update_model_and_dispatch_selection_event() {
+        let mut ui = Ui::new(MockBackend::default());
+        let combo = ui.create(WidgetKind::ComboBox, None).unwrap();
+        ui.set_combo_items(
+            combo,
+            &["first".into(), "second".into(), "third".into()],
+        )
+        .unwrap();
+        let input = ui.create(WidgetKind::TextInput, Some("hello world")).unwrap();
+
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&events);
+        let mut driver = Driver::new(ui, move |_ui: &mut Ui<MockBackend>, event: UiEvent| {
+            seen.borrow_mut().push(event);
+            Ok(LoopFlow::Continue)
+        });
+
+        let combo_elem = driver.expect_one(&Locator::id(combo)).unwrap();
+        combo_elem.select(&mut driver, 1).expect("select combo item");
+        assert_eq!(
+            *events.borrow(),
+            vec![UiEvent::SelectionChanged {
+                widget_id: combo,
+                selected: Some("second".into()),
+                index: Some(1),
+            }]
+        );
+
+        let input_elem = driver.expect_one(&Locator::id(input)).unwrap();
+        input_elem.select_text(&mut driver, 0, 5).expect("select text");
+        assert_eq!(
+            driver.ui().widget(input).unwrap().text_selection,
+            Some((0, 5))
+        );
+    }
+
+    #[test]
+    fn numeric_value_validates_range_and_emits_value_changed() {
+        let mut ui = Ui::new(MockBackend::default());
+        let slider = ui.create(WidgetKind::Slider, None).unwrap();
+        ui.set_range(slider, 0, 100).unwrap();
+        ui.set_value(slider, 10).unwrap();
+
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&events);
+        let mut driver = Driver::new(ui, move |_ui: &mut Ui<MockBackend>, event: UiEvent| {
+            seen.borrow_mut().push(event);
+            Ok(LoopFlow::Continue)
+        });
+        let elem = driver.expect_one(&Locator::id(slider)).unwrap();
+
+        assert_eq!(elem.value(&driver).unwrap(), 10);
+        elem.set_value(&mut driver, 50).expect("set valid value");
+        assert_eq!(elem.value(&driver).unwrap(), 50);
+        assert_eq!(
+            *events.borrow(),
+            vec![UiEvent::ValueChanged {
+                widget_id: slider,
+                value: 50,
+            }]
+        );
+
+        assert!(elem.set_value(&mut driver, 150).is_err());
+        assert!(elem.set_value(&mut driver, -10).is_err());
+    }
+
+    #[test]
+    fn scroll_updates_scroll_target() {
+        let mut ui = Ui::new(MockBackend::default());
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        let mut driver = Driver::new(ui, |_ui: &mut Ui<MockBackend>, _event| {
+            Ok(LoopFlow::Continue)
+        });
+        let elem = driver.expect_one(&Locator::id(container)).unwrap();
+
+        elem.scroll(&mut driver, 0.0, 20.0).expect("scroll container");
+        assert_eq!(
+            driver.ui().backend().scroll_anchors.get(&container),
+            Some(&20)
+        );
+    }
+
+    #[test]
+    fn drag_to_emits_drag_and_drop_events() {
+        let mut ui = Ui::new(MockBackend::default());
+        let list1 = ui.create(WidgetKind::ListView, None).unwrap();
+        let list2 = ui.create(WidgetKind::ListView, None).unwrap();
+
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&events);
+        let mut driver = Driver::new(ui, move |_ui: &mut Ui<MockBackend>, event: UiEvent| {
+            seen.borrow_mut().push(event);
+            Ok(LoopFlow::Continue)
+        });
+
+        let source = driver.expect_one(&Locator::id(list1)).unwrap();
+        let target = driver.expect_one(&Locator::id(list2)).unwrap();
+        source.drag_to(&mut driver, &target).expect("drag to target");
+
+        assert_eq!(
+            *events.borrow(),
+            vec![
+                UiEvent::DragStarted {
+                    widget_id: list1,
+                    indices: vec![0],
+                },
+                UiEvent::Dropped {
+                    widget_id: list2,
+                    target_index: 0,
+                    source_indices: vec![0],
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn close_respects_close_guard_and_window_lifecycle() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("guarded")).unwrap();
+        ui.show(window).unwrap();
+        ui.set_close_guard(window, true).unwrap();
+
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&events);
+        let mut driver = Driver::new(ui, move |_ui: &mut Ui<MockBackend>, event: UiEvent| {
+            seen.borrow_mut().push(event);
+            Ok(LoopFlow::Continue)
+        });
+
+        let elem = driver.expect_one(&Locator::id(window)).unwrap();
+        elem.close(&mut driver).expect("close guarded window");
+        assert_eq!(
+            *events.borrow(),
+            vec![UiEvent::CloseRequested { widget_id: window }]
+        );
+        assert!(driver.ui().backend().shown.contains(&window));
+
+        events.borrow_mut().clear();
+        driver.ui_mut().set_close_guard(window, false).unwrap();
+        elem.close(&mut driver).expect("close unguarded window");
+        assert_eq!(
+            *events.borrow(),
+            vec![UiEvent::WindowClosed { widget_id: window }]
+        );
+        assert!(!driver.ui().backend().shown.contains(&window));
+    }
+
+    #[test]
+    fn readiness_auto_wait_waits_for_disabled_control_to_become_enabled() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("main")).unwrap();
+        let button = ui.create(WidgetKind::Button, Some("Submit")).unwrap();
+        ui.attach(window, button).unwrap();
+        ui.show(window).unwrap();
+        ui.set_enabled(button, false).unwrap();
+
+        let button_clone = button;
+        let clicked = Rc::new(RefCell::new(false));
+        let clicked_seen = Rc::clone(&clicked);
+        ui.backend_mut().push_event(UiEvent::FocusChanged {
+            widget_id: button,
+            focused: true,
+        });
+
+        let mut driver = Driver::new(ui, move |ui: &mut Ui<MockBackend>, event: UiEvent| {
+            if matches!(event, UiEvent::FocusChanged { .. }) {
+                ui.set_enabled(button_clone, true).unwrap();
+            } else if matches!(event, UiEvent::Clicked { widget_id } if widget_id == button_clone) {
+                *clicked_seen.borrow_mut() = true;
+            }
+            Ok(LoopFlow::Continue)
+        });
+        driver = driver.with_action_timeout(Duration::from_millis(500));
+
+        let element = driver.expect_one(&Locator::id(button)).unwrap();
+        element
+            .click(&mut driver)
+            .expect("auto-wait succeeds when control becomes enabled");
+        assert!(*clicked.borrow());
+    }
+
+    #[test]
+    fn modal_eligibility_blocks_non_modal_widgets_and_auto_waits_until_modal_closes() {
+        let mut ui = Ui::new(MockBackend::default());
+        let main_win = ui.create(WidgetKind::Window, Some("main")).unwrap();
+        let main_btn = ui.create(WidgetKind::Button, Some("MainBtn")).unwrap();
+        ui.attach(main_win, main_btn).unwrap();
+        ui.show(main_win).unwrap();
+
+        let modal_win = ui.create(WidgetKind::Window, Some("modal")).unwrap();
+        let modal_btn = ui.create(WidgetKind::Button, Some("ModalBtn")).unwrap();
+        ui.attach(modal_win, modal_btn).unwrap();
+        ui.show(modal_win).unwrap();
+
+        let mut driver = Driver::new(ui, |_ui: &mut Ui<MockBackend>, _event| {
+            Ok(LoopFlow::Continue)
+        });
+        driver.set_active_modal(Some(modal_win));
+
+        let modal_elem = driver.expect_one(&Locator::id(modal_btn)).unwrap();
+        let main_elem = driver.expect_one(&Locator::id(main_btn)).unwrap();
+
+        assert!(modal_elem.is_modal_eligible(&driver).unwrap());
+        assert!(!main_elem.is_modal_eligible(&driver).unwrap());
+
+        modal_elem.click(&mut driver).expect("modal element click succeeds");
+
+        driver = driver.with_action_timeout(Duration::from_millis(50));
+        assert!(main_elem.click(&mut driver).is_err());
+
+        driver.set_active_modal(None);
+        assert!(main_elem.is_modal_eligible(&driver).unwrap());
+        main_elem
+            .click(&mut driver)
+            .expect("click succeeds after modal dismissed");
+    }
+
+    #[test]
+    fn element_status_readbacks() {
+        let (mut driver, _win, button) = driver();
+        let elem = driver.expect_one(&Locator::id(button)).unwrap();
+
+        assert!(elem.is_enabled(&driver).unwrap());
+        assert!(elem.is_visible(&driver).unwrap());
+
+        driver.ui_mut().set_enabled(button, false).unwrap();
+        assert!(!elem.is_enabled(&driver).unwrap());
+
+        driver.ui_mut().set_visible(button, false).unwrap();
+        assert!(!elem.is_visible(&driver).unwrap());
+    }
 }
