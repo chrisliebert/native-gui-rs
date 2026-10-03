@@ -1,8 +1,8 @@
 //! In-process end-to-end test driver.
 //!
 //! This first implementation is gated by the `e2e` feature and currently
-//! supports Mock-only actions. Native input, capture, dialogs, and additional
-//! backend implementations remain separate, evidence-gated work.
+//! supports simulated Mock actions and capability-gated native actions.
+//! Capture, dialogs, hardware input, and backend parity remain separate gates.
 
 use std::collections::{HashMap, HashSet};
 use std::marker::PhantomData;
@@ -16,25 +16,14 @@ use crate::events::UiEvent;
 use crate::ui::{Backend, LoopFlow, Ui};
 use crate::widgets::{WidgetId, WidgetKind, WidgetProperty, WidgetSpec};
 
-/// Backend operations available to this E2E implementation.
-///
-/// This trait is sealed and implemented only for Mock in this delivery. The
-/// native lanes must add explicit action evidence before they implement it.
+/// Compatibility bound for the driver; capabilities are supplied by `Backend`.
 #[doc(hidden)]
-pub trait E2eBackend: Backend + e2e_backend_sealed::Sealed {
-    fn e2e_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<(String, usize)>;
-    fn e2e_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()>;
-}
+pub trait E2eBackend: Backend {}
+impl<B: Backend> E2eBackend for B {}
 
-mod e2e_backend_sealed {
-    pub trait Sealed {}
-}
-
-impl e2e_backend_sealed::Sealed for MockBackend {}
-
-impl E2eBackend for MockBackend {
-    fn e2e_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<(String, usize)> {
-        let (new_text, caret) = {
+impl MockBackend {
+    pub(crate) fn e2e_mock_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let new_text = {
             let spec = self
                 .created
                 .get_mut(&widget_id)
@@ -59,23 +48,23 @@ impl E2eBackend for MockBackend {
             let new_text: String = updated.into_iter().collect();
             spec.text = Some(new_text.clone());
             spec.text_selection = Some((caret, caret));
-            (new_text, caret)
+            new_text
         };
         self.events.push_back(UiEvent::TextChanged {
             widget_id,
             text: new_text.clone(),
         });
-        Ok((new_text, caret))
+        Ok(())
     }
 
-    fn e2e_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+    pub(crate) fn e2e_mock_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
         let changed = {
             let spec = self
                 .created
                 .get_mut(&widget_id)
                 .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
             spec.ensure_property(WidgetProperty::Checked)?;
-            let changed = spec.checked != Some(checked);
+            let changed = spec.checked.unwrap_or(false) != checked;
             spec.checked = Some(checked);
             changed
         };
@@ -84,6 +73,56 @@ impl E2eBackend for MockBackend {
                 .push_back(UiEvent::Toggled { widget_id, checked });
         }
         Ok(())
+    }
+}
+
+/// The input path actually exercised by an operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputMode {
+    Simulated,
+    SemanticNative,
+    HardwareNative,
+}
+
+/// Per-widget support for an E2E operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Capability {
+    Supported { mode: InputMode },
+    Unsupported { reason: String },
+}
+
+/// Independently queried actions and observations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Operation {
+    Click,
+    TypeText,
+    Check,
+    Text,
+    Checked,
+    Press,
+    Select,
+    SetValue,
+    Scroll,
+    DragTo,
+    Close,
+}
+
+impl Operation {
+    /// Stable identifier used by unsupported-operation errors.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Click => "e2e.click",
+            Self::TypeText => "e2e.type_text",
+            Self::Check => "e2e.check",
+            Self::Text => "e2e.text",
+            Self::Checked => "e2e.checked",
+            Self::Press => "e2e.press",
+            Self::Select => "e2e.select",
+            Self::SetValue => "e2e.set_value",
+            Self::Scroll => "e2e.scroll",
+            Self::DragTo => "e2e.drag_to",
+            Self::Close => "e2e.close",
+        }
     }
 }
 
@@ -114,7 +153,7 @@ impl WaitOptions {
 
 impl Default for WaitOptions {
     fn default() -> Self {
-        Self::new(Duration::from_secs(1))
+        Self::new(Duration::from_secs(5))
     }
 }
 
@@ -203,25 +242,69 @@ enum Relation {
 /// An owned driver for one UI and its application event handler.
 ///
 /// Elements are session-bound, non-thread-safe handles. This first driver
-/// supports Mock actions only; native backend actions are added by later
-/// capability gates.
+/// queries each backend's action and readback capabilities independently.
 pub struct Driver<B: E2eBackend, H> {
     ui: Ui<B>,
     handler: H,
     names: HashMap<String, WidgetId>,
     test_ids: HashMap<String, WidgetId>,
     session: Rc<()>,
+    requested_mode: Option<InputMode>,
+    exited: bool,
 }
 
 impl<B: E2eBackend, H> Driver<B, H> {
     /// Creates a driver that owns `ui` and the application's event handler.
-    pub fn new(ui: Ui<B>, handler: H) -> Self {
+    pub fn new(ui: Ui<B>, handler: H) -> Self
+    where
+        H: FnMut(&mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
         Self {
             ui,
             handler,
             names: HashMap::new(),
             test_ids: HashMap::new(),
             session: Rc::new(()),
+            requested_mode: None,
+            exited: false,
+        }
+    }
+
+    /// Requires an exact input fidelity for subsequent actions; never downgrades.
+    pub fn with_input_mode(mut self, mode: InputMode) -> Self {
+        self.requested_mode = Some(mode);
+        self
+    }
+
+    /// Queries support without performing input or changing widget state.
+    pub fn capability(&self, element: &Element, operation: Operation) -> GuiResult<Capability> {
+        self.validate_element(element)?;
+        self.ui
+            .backend()
+            .e2e_capability(element.widget_id, operation)
+    }
+
+    fn require_operation(&self, element: &Element, operation: Operation) -> GuiResult<()> {
+        self.ensure_running()?;
+        match self.capability(element, operation)? {
+            Capability::Supported { mode }
+                if self
+                    .requested_mode
+                    .is_none_or(|requested| requested == mode) =>
+            {
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget(operation.name())),
+        }
+    }
+
+    fn ensure_running(&self) -> GuiResult<()> {
+        if self.exited {
+            Err(GuiError::Backend(
+                "e2e.session: application handler exited".into(),
+            ))
+        } else {
+            Ok(())
         }
     }
 
@@ -291,15 +374,19 @@ impl<B: E2eBackend, H> Driver<B, H> {
     where
         H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
     {
+        self.ensure_running()?;
         let deadline = self.deadline(options)?;
         loop {
             if let Some(element) = self.find(locator)? {
                 return Ok(element);
             }
             if Instant::now() >= deadline {
-                return Err(GuiError::Backend("E2E wait timed out".to_owned()));
+                return Err(GuiError::Backend(
+                    "e2e.timeout: locator wait timed out".to_owned(),
+                ));
             }
             self.pump()?;
+            self.ensure_running()?;
             self.pause_until(deadline, options)?;
         }
     }
@@ -310,15 +397,19 @@ impl<B: E2eBackend, H> Driver<B, H> {
         H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
         F: FnMut(&mut Self) -> GuiResult<bool>,
     {
+        self.ensure_running()?;
         let deadline = self.deadline(options)?;
         loop {
             if predicate(self)? {
                 return Ok(());
             }
             if Instant::now() >= deadline {
-                return Err(GuiError::Backend("E2E wait timed out".to_owned()));
+                return Err(GuiError::Backend(
+                    "e2e.timeout: predicate wait timed out".to_owned(),
+                ));
             }
             self.pump()?;
+            self.ensure_running()?;
             self.pause_until(deadline, options)?;
         }
     }
@@ -489,9 +580,20 @@ impl<B: E2eBackend, H> Driver<B, H> {
     where
         H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
     {
-        let ui = &mut self.ui;
-        let handler = &mut self.handler;
-        ui.dispatch_events_with(|ui, event| handler(ui, event))
+        self.ensure_running()?;
+        let start = Instant::now();
+        let mut dispatched = 0;
+        while dispatched < 64 && start.elapsed() < Duration::from_millis(5) {
+            let Some(flow) = self.ui.e2e_dispatch_one(&mut self.handler)? else {
+                break;
+            };
+            dispatched += 1;
+            if flow == LoopFlow::Exit {
+                self.exited = true;
+                break;
+            }
+        }
+        Ok(dispatched)
     }
 }
 
@@ -499,6 +601,20 @@ impl<B: E2eBackend, H> Driver<B, H>
 where
     H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
 {
+    fn complete_action(&mut self, started: Instant) -> GuiResult<()> {
+        loop {
+            if started.elapsed() >= Duration::from_secs(5) {
+                return Err(GuiError::Backend(
+                    "e2e.timeout: action dispatch did not finish; input will not be replayed"
+                        .into(),
+                ));
+            }
+            if self.pump()? == 0 || self.exited {
+                return Ok(());
+            }
+        }
+    }
+
     fn ensure_actionable(&self, widget_id: WidgetId) -> GuiResult<&WidgetSpec> {
         let mut cursor = Some(widget_id);
         let mut visited = HashSet::new();
@@ -525,45 +641,31 @@ where
     }
 
     fn click(&mut self, element: &Element) -> GuiResult<()> {
-        let spec = self.ensure_actionable(element.widget_id)?;
-        if !matches!(spec.kind, WidgetKind::Button | WidgetKind::LinkLabel) {
-            return Err(GuiError::UnsupportedWidget("e2e.click"));
-        }
-        self.validate_element(element)?;
-        crate::ui::Backend::activate(self.ui.backend_mut(), element.widget_id)?;
-        self.pump()?;
-        Ok(())
+        let started = Instant::now();
+        self.require_operation(element, Operation::Click)?;
+        self.ensure_actionable(element.widget_id)?;
+        self.ui.backend_mut().e2e_click(element.widget_id)?;
+        self.complete_action(started)
     }
 
     fn type_text(&mut self, element: &Element, text: &str) -> GuiResult<()> {
-        let spec = self.ensure_actionable(element.widget_id)?;
-        if !matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
-            return Err(GuiError::UnsupportedWidget("e2e.type_text"));
-        }
-        self.validate_element(element)?;
-        let (updated, caret) = self
-            .ui
+        let started = Instant::now();
+        self.require_operation(element, Operation::TypeText)?;
+        self.ensure_actionable(element.widget_id)?;
+        self.ui
             .backend_mut()
             .e2e_type_text(element.widget_id, text)?;
-        self.ui.set_text(element.widget_id, &updated)?;
-        self.ui
-            .set_text_selection(element.widget_id, caret, caret)?;
-        self.pump()?;
-        Ok(())
+        self.complete_action(started)
     }
 
     fn check(&mut self, element: &Element, checked: bool) -> GuiResult<()> {
-        let spec = self.ensure_actionable(element.widget_id)?;
-        if spec.kind != WidgetKind::Checkbox {
-            return Err(GuiError::UnsupportedWidget("e2e.check"));
-        }
-        self.validate_element(element)?;
+        let started = Instant::now();
+        self.require_operation(element, Operation::Check)?;
+        self.ensure_actionable(element.widget_id)?;
         self.ui
             .backend_mut()
             .e2e_check(element.widget_id, checked)?;
-        self.ui.set_checked(element.widget_id, checked)?;
-        self.pump()?;
-        Ok(())
+        self.complete_action(started)
     }
 }
 
@@ -581,18 +683,16 @@ impl Element {
         self.widget_id
     }
 
-    /// Returns the shared model's text projection.
+    /// Reads current backend text; unavailable readback is an explicit error.
     pub fn text<B: E2eBackend, H>(&self, driver: &Driver<B, H>) -> GuiResult<String> {
-        Ok(driver
-            .validate_element(self)?
-            .text
-            .clone()
-            .unwrap_or_default())
+        driver.require_operation(self, Operation::Text)?;
+        driver.ui.backend().e2e_text(self.widget_id)
     }
 
-    /// Returns the shared model's checked state.
+    /// Reads current backend checked state.
     pub fn is_checked<B: E2eBackend, H>(&self, driver: &Driver<B, H>) -> GuiResult<bool> {
-        Ok(driver.validate_element(self)?.checked.unwrap_or(false))
+        driver.require_operation(self, Operation::Checked)?;
+        driver.ui.backend().e2e_checked(self.widget_id)
     }
 
     /// Activates a supported clickable widget.
@@ -623,7 +723,7 @@ impl Element {
         driver.check(self, checked)
     }
 
-    /// Waits until the shared text projection equals `expected`.
+    /// Waits until live backend text equals `expected`.
     pub fn expect_text<B: E2eBackend, H>(
         &self,
         driver: &mut Driver<B, H>,
@@ -869,5 +969,93 @@ mod tests {
         driver.ui_mut().set_enabled(button, true).expect("enable");
         driver.ui_mut().set_visible(button, false).expect("hide");
         assert!(element.click(&mut driver).is_err());
+    }
+
+    #[test]
+    fn fidelity_refusal_has_no_side_effect_and_unknown_queries_error() {
+        let (driver, _, button) = driver();
+        let element = driver.expect_one(&Locator::id(button)).unwrap();
+        let mut driver = driver.with_input_mode(InputMode::HardwareNative);
+        assert_eq!(
+            element.click(&mut driver),
+            Err(GuiError::UnsupportedWidget("e2e.click"))
+        );
+        assert!(driver.ui().backend().events.is_empty());
+        assert_eq!(
+            driver
+                .ui()
+                .backend()
+                .e2e_capability(WidgetId(u64::MAX), Operation::Click),
+            Err(GuiError::WidgetNotFound(u64::MAX))
+        );
+        assert!(matches!(
+            driver.capability(&element, Operation::Press).unwrap(),
+            Capability::Unsupported { .. }
+        ));
+    }
+
+    #[test]
+    fn wait_pump_is_bounded_when_handler_continually_enqueues_work() {
+        let mut ui = Ui::new(MockBackend::default());
+        let button = ui.create(WidgetKind::Button, Some("again")).unwrap();
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: button });
+        let mut driver = Driver::new(ui, move |ui: &mut Ui<MockBackend>, _event| {
+            ui.backend_mut()
+                .push_event(UiEvent::Clicked { widget_id: button });
+            Ok(LoopFlow::Continue)
+        });
+        let start = Instant::now();
+        assert!(driver
+            .wait_until(WaitOptions::new(Duration::from_millis(10)), |_| Ok(false))
+            .is_err());
+        assert!(start.elapsed() < Duration::from_secs(1));
+        assert!(!driver.ui().backend().events.is_empty());
+    }
+
+    #[test]
+    fn handler_exit_stops_future_input_and_observation() {
+        let mut ui = Ui::new(MockBackend::default());
+        let button = ui.create(WidgetKind::Button, Some("Exit")).unwrap();
+        let mut driver = Driver::new(ui, |_ui: &mut Ui<MockBackend>, _event| Ok(LoopFlow::Exit));
+        let element = driver.expect_one(&Locator::id(button)).unwrap();
+        element.click(&mut driver).unwrap();
+        assert!(matches!(
+            element.click(&mut driver),
+            Err(GuiError::Backend(_))
+        ));
+        assert!(matches!(element.text(&driver), Err(GuiError::Backend(_))));
+    }
+
+    #[test]
+    fn action_drains_multiple_bounded_slices_in_fifo_order() {
+        let mut ui = Ui::new(MockBackend::default());
+        let button = ui.create(WidgetKind::Button, Some("Run")).unwrap();
+        for index in 0..130 {
+            ui.backend_mut().push_event(UiEvent::ValueChanged {
+                widget_id: button,
+                value: index,
+            });
+        }
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&events);
+        let mut driver = Driver::new(ui, move |_ui, event| {
+            seen.borrow_mut().push(event);
+            Ok(LoopFlow::Continue)
+        });
+        let element = driver.expect_one(&Locator::id(button)).unwrap();
+        element.click(&mut driver).unwrap();
+        assert_eq!(events.borrow().len(), 131);
+        assert_eq!(events.borrow()[130], UiEvent::Clicked { widget_id: button });
+        for index in 0..130 {
+            assert_eq!(
+                events.borrow()[index],
+                UiEvent::ValueChanged {
+                    widget_id: button,
+                    value: index as i32
+                }
+            );
+        }
+        assert!(driver.ui().backend().events.is_empty());
     }
 }

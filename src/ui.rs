@@ -567,6 +567,53 @@ pub trait Backend: TextMeasure {
     fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()>;
     /// Programmatically activates a clickable widget, as if it were clicked.
     fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()>;
+    /// Queries the native or simulated E2E path for one live target.
+    #[cfg(feature = "e2e")]
+    fn e2e_capability(
+        &self,
+        _widget_id: WidgetId,
+        _operation: crate::e2e::Operation,
+    ) -> GuiResult<crate::e2e::Capability> {
+        Ok(crate::e2e::Capability::Unsupported {
+            reason: "This backend has no E2E adapter".into(),
+        })
+    }
+
+    /// Performs an E2E activation without a setter or injected-event fallback.
+    #[cfg(feature = "e2e")]
+    fn e2e_click(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("e2e.click"))
+    }
+
+    /// Inserts committed text through the target control's editing path.
+    #[cfg(feature = "e2e")]
+    fn e2e_type_text(&mut self, _widget_id: WidgetId, _text: &str) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("e2e.type_text"))
+    }
+
+    /// Idempotently changes a checkbox through its control semantics.
+    #[cfg(feature = "e2e")]
+    fn e2e_check(&mut self, _widget_id: WidgetId, _checked: bool) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("e2e.check"))
+    }
+
+    /// Reads the backend's live text rather than shared creation metadata.
+    #[cfg(feature = "e2e")]
+    fn e2e_text(&self, _widget_id: WidgetId) -> GuiResult<String> {
+        Err(GuiError::UnsupportedWidget("e2e.text"))
+    }
+
+    /// Reads the backend's live checkbox state.
+    #[cfg(feature = "e2e")]
+    fn e2e_checked(&self, _widget_id: WidgetId) -> GuiResult<bool> {
+        Err(GuiError::UnsupportedWidget("e2e.checked"))
+    }
+
+    /// Services a bounded native-work slice; adapters with draining polls override it.
+    #[cfg(feature = "e2e")]
+    fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        self.poll_event()
+    }
     /// Writes text to the platform clipboard.
     ///
     /// Default: no-op — the `Ui` layer keeps an in-memory mirror so paste
@@ -4058,6 +4105,39 @@ impl<B: Backend> Ui<B> {
         self.widgets.values()
     }
 
+    #[cfg(feature = "e2e")]
+    pub(crate) fn e2e_dispatch_one<F>(&mut self, handler: &mut F) -> GuiResult<Option<LoopFlow>>
+    where
+        F: FnMut(&mut Self, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        self.drain_task_commands();
+        let event = match self.pending_events.pop_front() {
+            Some(event) => Some(event),
+            None => self.backend.e2e_poll_event()?,
+        };
+        let Some(event) = event else {
+            return Ok(None);
+        };
+        if matches!(event, UiEvent::TasksPending) {
+            return Ok(Some(LoopFlow::Continue));
+        }
+        match &event {
+            UiEvent::TextChanged { widget_id, text } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    spec.text = Some(text.clone());
+                }
+            }
+            UiEvent::Toggled { widget_id, checked } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    spec.checked = Some(*checked);
+                }
+            }
+            _ => {}
+        }
+        self.pre_dispatch(&event);
+        handler(self, event).map(Some)
+    }
+
     /// Returns the number of known widgets.
     pub fn widget_count(&self) -> usize {
         self.widgets.len()
@@ -4759,8 +4839,12 @@ mod tests {
         ui.set_size(content, 400, 100).expect("content size");
         ui.set_layout_root(window).expect("layout root");
 
-        ui.compute_layout(window, 600.0, 400.0).expect("initial layout");
-        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((400, 100)));
+        ui.compute_layout(window, 600.0, 400.0)
+            .expect("initial layout");
+        assert_eq!(
+            ui.widget(content).and_then(|spec| spec.size),
+            Some((400, 100))
+        );
 
         // Without grow the pinned pane ignores the extra window width.
         ui.backend_mut().push_event(UiEvent::WindowResized {
@@ -4769,7 +4853,10 @@ mod tests {
             height: 400,
         });
         ui.dispatch_events(|_| {}).expect("dispatch");
-        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((400, 100)));
+        assert_eq!(
+            ui.widget(content).and_then(|spec| spec.size),
+            Some((400, 100))
+        );
 
         ui.set_flex_grow(content, 1.0).expect("grow");
         assert_eq!(ui.flex_grow(content), Ok(1.0));
@@ -4779,9 +4866,18 @@ mod tests {
             height: 400,
         });
         ui.dispatch_events(|_| {}).expect("dispatch");
-        assert_eq!(ui.widget(sidebar).and_then(|spec| spec.size), Some((200, 100)));
-        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((1000, 100)));
-        assert_eq!(ui.widget(content).and_then(|spec| spec.position), Some((200, 0)));
+        assert_eq!(
+            ui.widget(sidebar).and_then(|spec| spec.size),
+            Some((200, 100))
+        );
+        assert_eq!(
+            ui.widget(content).and_then(|spec| spec.size),
+            Some((1000, 100))
+        );
+        assert_eq!(
+            ui.widget(content).and_then(|spec| spec.position),
+            Some((200, 0))
+        );
 
         assert!(ui.set_flex_grow(content, -1.0).is_err());
         assert!(ui.set_flex_grow(content, f32::NAN).is_err());
@@ -4815,8 +4911,14 @@ mod tests {
         // No pin: the row stretches across the column and the content pane
         // takes the width the sidebar's floor leaves.
         ui.compute_layout(window, 900.0, 500.0).expect("layout");
-        assert_eq!(ui.widget(sidebar).and_then(|spec| spec.size), Some((180, 500)));
-        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((720, 500)));
+        assert_eq!(
+            ui.widget(sidebar).and_then(|spec| spec.size),
+            Some((180, 500))
+        );
+        assert_eq!(
+            ui.widget(content).and_then(|spec| spec.size),
+            Some((720, 500))
+        );
 
         ui.backend_mut().push_event(UiEvent::WindowResized {
             widget_id: window,
@@ -4824,12 +4926,21 @@ mod tests {
             height: 800,
         });
         ui.dispatch_events(|_| {}).expect("dispatch");
-        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((1220, 800)));
+        assert_eq!(
+            ui.widget(content).and_then(|spec| spec.size),
+            Some((1220, 800))
+        );
 
         // Shrinking below the floors keeps them instead of collapsing panes.
         ui.compute_layout(window, 300.0, 100.0).expect("shrunk");
-        assert_eq!(ui.widget(sidebar).and_then(|spec| spec.size.map(|s| s.0)), Some(180));
-        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((300, 200)));
+        assert_eq!(
+            ui.widget(sidebar).and_then(|spec| spec.size.map(|s| s.0)),
+            Some(180)
+        );
+        assert_eq!(
+            ui.widget(content).and_then(|spec| spec.size),
+            Some((300, 200))
+        );
 
         ui.set_min_size(sidebar, 0, 0).expect("clear");
         assert_eq!(ui.min_size(sidebar), Ok((0, 0)));
@@ -4863,13 +4974,19 @@ mod tests {
         // next pump runs at the root's last size - no resize needed.
         ui.show(panel).expect("show panel");
         ui.dispatch_events(|_| {}).expect("dispatch");
-        assert_eq!(ui.widget(panel).and_then(|spec| spec.size), Some((500, 300)));
+        assert_eq!(
+            ui.widget(panel).and_then(|spec| spec.size),
+            Some((500, 300))
+        );
 
         // A window that is not a layout root keeps the opt-in behavior.
         ui.remove_layout_root(window);
         ui.hide(panel).expect("hide again");
         ui.dispatch_events(|_| {}).expect("dispatch");
-        assert_eq!(ui.widget(panel).and_then(|spec| spec.size), Some((500, 300)));
+        assert_eq!(
+            ui.widget(panel).and_then(|spec| spec.size),
+            Some((500, 300))
+        );
     }
 
     #[test]

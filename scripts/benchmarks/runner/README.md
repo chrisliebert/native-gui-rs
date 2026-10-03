@@ -1,7 +1,7 @@
 # BENCH-002 runner
 
 This standalone Python runner consumes the frozen
-[`BENCH-001/1.0.0` contract](../../../../docs/prds/competitive-task-benchmarks/contract-v1.md)
+[`BENCH-001/1.0.0` contract](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)
 as read-only input. It does not build adapters, clear shared caches, start GUI
 examples, or perform a benchmark campaign.
 
@@ -10,7 +10,7 @@ examples, or perform a benchmark campaign.
 The runner launches one explicitly named argv command per adapter/block, sends
 the frozen task identity and seeded block order as a JSON start request on
 stdin, and accepts JSON-lines markers on stdout. `ready`, `input`,
-`presentation`, and `complete` markers require positive host
+`first_action_ack`, `presentation`, and `complete` markers require positive host
 `CLOCK_MONOTONIC_RAW` timestamps. Input events must name a supported input
 path; presentation requires a compositor-confirmed or external
 changed-region observer and a hashed evidence artifact; completion requires

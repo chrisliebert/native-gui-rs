@@ -149,6 +149,11 @@ def validate_attribution(evidence: dict[str, Any], framework: str,
         return reasons
     if evidence.get("provider") != "linux-cgroup-v2":
         reasons.append("resource attribution requires a dedicated Linux cgroup v2 scope")
+    scope = evidence.get("scope_path")
+    if not isinstance(scope, str) or not Path(scope).is_absolute() \
+            or Path(scope).resolve() == Path("/sys/fs/cgroup").resolve() \
+            or not Path(scope).resolve().is_relative_to(Path("/sys/fs/cgroup").resolve()):
+        reasons.append("resource attribution has no valid dedicated cgroup path")
     if evidence.get("inventory_complete") is not True:
         reasons.append("owned process inventory is incomplete")
     if evidence.get("unattributed_services") != []:
@@ -272,6 +277,10 @@ def validate_clock_calibrations(calibrations: Any, framework: str) -> list[str]:
             continue
         if not _valid_sha(evidence.get("evidence_sha256")):
             reasons.append(f"{name} clock calibration evidence hash is invalid")
+        if type(evidence.get("offset_ns")) is not int \
+                or not isinstance(evidence.get("clock_domain"), str) \
+                or not isinstance(evidence.get("method"), str) or not evidence["method"]:
+            reasons.append(f"{name} clock mapping is incomplete")
         errors = evidence.get("error_samples_ms")
         if not isinstance(errors, list) or not errors \
                 or any(type(value) not in (int, float) or value < 0 or not _finite(value)
@@ -372,6 +381,9 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
     elif workload.get("cache_mode") == "dedicated-host-cold-cache" \
             and cache_evidence.get("exclusive_host") is not True:
         reasons.append("cold-cache mode requires explicit dedicated-host isolation")
+    elif workload.get("cache_mode") == "dedicated-host-cold-cache" \
+            and not _valid_sha(cache_evidence.get("isolation_evidence_sha256")):
+        reasons.append("cold-cache mode requires hashed host-isolation evidence")
     elif workload.get("cache_mode") == "offscreen-diagnostic" \
             and raw.get("status") == "measured":
         reasons.append("offscreen evidence cannot be admitted as a presentation ranking")
@@ -393,7 +405,7 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
     if raw.get("status") == "measured":
         reasons.extend(validate_clock_calibrations(raw.get("clock_calibrations"), framework))
     markers = raw.get("markers")
-    required_markers = ("ready", "input", "presentation", "complete")
+    required_markers = ("ready", "input", "ack", "presentation", "complete")
     if not isinstance(markers, dict):
         reasons.append("marker record is missing")
         markers = {}
@@ -467,7 +479,15 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
             reasons.append("measured process did not exit cleanly")
         if process.get("cleanup_verified") is not True:
             reasons.append("owned-process cleanup was not verified")
-        if any(not (isinstance(marker, dict) and isinstance(marker.get("timestamp_ns"), int)
+        if not isinstance(process.get("command"), list) or not process.get("command") \
+                or not isinstance(process.get("cwd"), str) \
+                or not Path(process["cwd"]).is_absolute():
+            reasons.append("measured process command/working-directory provenance is missing")
+        if any(type(process.get(key)) is not int for key in (
+            "process_create_lower_ns", "process_create_upper_ns", "process_create_uncertainty_ns",
+        )) or process.get("process_create_uncertainty_ns", -1) < 0:
+            reasons.append("measured process creation timestamp bounds are missing")
+        if any(not (isinstance(marker, dict) and type(marker.get("timestamp_ns")) is int
                     and marker.get("clock_domain") == CLOCK_DOMAIN)
                for key in required_markers for marker in markers.get(key, [])):
             reasons.append("measured result contains an invalid marker clock")
@@ -480,9 +500,17 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
                 ):
                     reasons.append(f"{key} marker clock conversion is missing or exceeds 1 ms")
         if all(markers.get(key) for key in required_markers):
-            endpoints = [markers[key][0]["timestamp_ns"] for key in required_markers]
-            if endpoints != sorted(endpoints):
-                reasons.append("input/ready/presentation/completion markers are out of order")
+            ready_ns = markers["ready"][0]["timestamp_ns"]
+            input_ns = markers["input"][0]["timestamp_ns"]
+            ack_ns = markers["ack"][0]["timestamp_ns"]
+            presentation_ns = markers["presentation"][0]["timestamp_ns"]
+            complete_ns = markers["complete"][0]["timestamp_ns"]
+            if not (
+                ready_ns <= input_ns <= ack_ns
+                and input_ns <= presentation_ns
+                and max(ack_ns, presentation_ns) <= complete_ns
+            ):
+                reasons.append("ready/input/ack/presentation/completion markers are out of order")
     elif raw.get("complete") is True:
         reasons.append("non-measured result cannot be complete")
     if not isinstance(raw.get("status"), str) or raw.get("status") not in contract["statuses"]:
@@ -580,7 +608,7 @@ def owned_identities(root_pid: int, process_table: dict[int, ProcIdentity]) -> l
         changed = False
         for identity in process_table.values():
             if identity.pid not in owned and (
-                identity.ppid in owned or identity.pgrp == root.pgrp
+                identity.ppid in owned or identity.pgrp == root_pid
             ):
                 owned.add(identity.pid)
                 changed = True
@@ -618,10 +646,42 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
             except RunnerError as exc:
                 errors.append(f"cannot verify owned cgroup pid {pid}: {exc}")
                 continue
-            if identity is not None:
-                known[pid] = identity.start_ticks
+            if identity is None:
+                continue
+            if known.get(pid) != identity.start_ticks:
+                message = f"cgroup pid {pid} has no matching owned process identity"
+                if message not in errors:
+                    errors.append(message)
 
-    refresh_cgroup_identities()
+    def refresh_tree_identities(table: dict[int, ProcIdentity]) -> None:
+        root = table.get(process.pid)
+        if root is not None and root.start_ticks == root_start_ticks:
+            current = owned_identities(process.pid, table)
+        else:
+            owned = {
+                pid for pid, start_ticks in known.items()
+                if pid in table and table[pid].start_ticks == start_ticks
+            }
+            untracked = [
+                identity for identity in table.values()
+                if identity.pgrp == process.pid
+                and known.get(identity.pid) != identity.start_ticks
+            ]
+            if untracked:
+                message = "untracked process-group members found after root exit"
+                if message not in errors:
+                    errors.append(message)
+            changed = True
+            while changed:
+                changed = False
+                for identity in table.values():
+                    if identity.pid not in owned and identity.ppid in owned:
+                        owned.add(identity.pid)
+                        changed = True
+            current = [table[pid] for pid in owned]
+        for identity in current:
+            known[identity.pid] = identity.start_ticks
+
     try:
         root_now = read_proc_identity(process.pid)
     except RunnerError as exc:
@@ -630,17 +690,11 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
         return False, errors
     if root_now is not None and root_now.start_ticks != root_start_ticks:
         return False, ["root PID identity changed; refusing to signal a reused PID"]
-    try:
-        if root_now is not None:
-            os.killpg(process.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
-    except OSError as exc:
-        errors.append(f"cannot terminate owned process group: {exc}")
     deadline = time.monotonic() + grace_s
     while time.monotonic() < deadline:
-        refresh_cgroup_identities()
         table = safe_scan()
+        refresh_tree_identities(table)
+        refresh_cgroup_identities()
         live = [item for item in owned_identities(process.pid, table) if item.state != "Z"]
         live.extend(
             table[pid] for pid, start_ticks in known.items()
@@ -662,6 +716,8 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
                     errors.append(f"cannot terminate owned pid {identity.pid}: {exc}")
         time.sleep(0.02)
     table = safe_scan()
+    refresh_tree_identities(table)
+    refresh_cgroup_identities()
     live = [item for item in owned_identities(process.pid, table) if item.state != "Z"]
     live.extend(
         table[pid] for pid, start_ticks in known.items()
@@ -680,6 +736,8 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
             errors.append(f"cannot kill owned pid {identity.pid}: {exc}")
     time.sleep(0.05)
     table = safe_scan()
+    refresh_tree_identities(table)
+    refresh_cgroup_identities()
     remaining = [item for item in owned_identities(process.pid, table) if item.state != "Z"]
     remaining.extend(
         table[pid] for pid, start_ticks in known.items()
@@ -754,10 +812,18 @@ def preflight_cgroup(path_value: str, artifact_dir: Path) -> Path:
             raise RunnerError("dedicated per-run cgroup must be empty before launch")
         memory_max = (path / "memory.max").read_text().strip()
         max_memory = int(memory_max)
+        memory_current = int((path / "memory.current").read_text().strip())
+        memory_peak = int((path / "memory.peak").read_text().strip())
+        cpu_stat = dict(
+            (key, int(value)) for key, value in
+            (line.split() for line in (path / "cpu.stat").read_text().splitlines())
+        )
     except (OSError, ValueError) as exc:
         raise RunnerError(f"cannot verify dedicated cgroup limits: {exc}") from exc
     if max_memory <= 0 or max_memory > contract["limits"]["memory_bytes"]:
         raise RunnerError("cgroup memory.max must enforce the frozen 4 GiB ceiling")
+    if memory_current != 0 or memory_peak != 0 or cpu_stat.get("usage_usec") != 0:
+        raise RunnerError("per-run cgroup counters must start at zero")
     available_ram = os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
     if available_ram < contract["limits"]["host_free_ram_bytes"]:
         raise RunnerError("host free RAM is below the frozen minimum headroom")
@@ -817,7 +883,7 @@ def _new_raw(manifest: dict[str, Any], synthetic: bool) -> dict[str, Any]:
         },
         "cache_evidence": manifest.get("cache_evidence"),
         "clock_calibrations": manifest.get("clock_calibrations"),
-        "markers": {"ready": [], "input": [], "presentation": [], "complete": []},
+        "markers": {"ready": [], "input": [], "ack": [], "presentation": [], "complete": []},
         "observer": manifest.get("observer", {
             "status": "unavailable",
             "reason": "no calibrated compositor or external changed-region observer configured",
@@ -831,6 +897,8 @@ def _new_raw(manifest: dict[str, Any], synthetic: bool) -> dict[str, Any]:
             "root_pid": None, "root_start_ticks": None, "exit_code": None,
             "timed_out": False, "cleanup_verified": False,
             "completion_marker_seen": False,
+            "command": manifest.get("command"),
+            "cwd": manifest.get("cwd"),
         },
         "samples": [],
         "reasons": [],
@@ -843,6 +911,10 @@ def _marker_valid(event: dict[str, Any]) -> tuple[str | None, str | None]:
     name = event.get("event")
     if name == "ready":
         return "ready", None
+    if name == "first_action_ack":
+        if event.get("acknowledged") is not True:
+            return None, "first-action acknowledgement is not confirmed"
+        return "ack", None
     if name in {"input", "input_injected"}:
         if event.get("source") not in {"native-input", "supported-ui-api"}:
             return None, "input marker does not attest a supported UI input path"
@@ -876,10 +948,16 @@ def run_manifest(manifest: dict[str, Any], output: Path,
     raw = _new_raw(manifest, synthetic)
     reasons = raw["reasons"]
     command = manifest.get("command")
+    cwd = manifest.get("cwd")
     framework = manifest.get("framework")
     if not isinstance(command, list) or not command or any(not isinstance(arg, str) for arg in command):
         reasons.append("command must be a non-empty argv array")
         raw["status"] = "invalid"
+        write_immutable(output, raw)
+        return raw
+    if not isinstance(cwd, str) or not Path(cwd).is_absolute() or not Path(cwd).is_dir():
+        reasons.append("an existing absolute working directory is required")
+        raw["reasons"] = reasons
         write_immutable(output, raw)
         return raw
     initial_validation = validate_raw({
@@ -958,14 +1036,25 @@ def run_manifest(manifest: dict[str, Any], output: Path,
             raw["status"] = "not-run"
             write_immutable(output, raw)
             return raw
+    contract, _ = load_contract()
+    run_started = time.monotonic()
+    deadline = run_started + timeout_s
+    startup_deadline = run_started + contract["limits"]["startup_s"]
     try:
+        raw["process"]["process_create_lower_ns"] = monotonic_raw_ns()
         process = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
             bufsize=1, start_new_session=True,
             preexec_fn=_cgroup_preexec(cgroup_target) if cgroup_target else None,
+            cwd=cwd,
         )
         root_pid = process.pid
+        raw["process"]["process_create_upper_ns"] = monotonic_raw_ns()
+        raw["process"]["process_create_uncertainty_ns"] = (
+            raw["process"]["process_create_upper_ns"]
+            - raw["process"]["process_create_lower_ns"]
+        )
         root_identity = read_proc_identity(root_pid)
         if root_identity is None:
             raise RunnerError("owned process disappeared before identity capture")
@@ -998,8 +1087,11 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         process.stdin.write(json.dumps(request, separators=(",", ":")) + "\n")
         process.stdin.flush()
         process.stdin.close()
-        deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
+            if not raw["markers"]["ready"] and time.monotonic() >= startup_deadline:
+                timed_out = True
+                reasons.append("owned task exceeded the frozen 120-second startup timeout")
+                break
             if process.poll() is not None and stream_done:
                 break
             now_ns = monotonic_raw_ns()
@@ -1014,8 +1106,6 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                 try:
                     sample = sample_cgroup(cgroup_path, root_pid)
                     raw["samples"].append(sample)
-                    for item in sample["processes"]:
-                        known[item["pid"]] = item["start_ticks"]
                 except RunnerError as exc:
                     reasons.append(str(exc))
                     raw["attribution"] = {
@@ -1052,6 +1142,27 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                         "role": event.get("role"), "pid": event.get("pid"),
                         "start_ticks": event.get("start_ticks"),
                     })
+                    expected_roles = manifest.get("expected_service_roles", [])
+                    if framework != "tauri" or not isinstance(expected_roles, list) \
+                            or event.get("role") not in expected_roles \
+                            or type(event.get("pid")) is not int \
+                            or type(event.get("start_ticks")) is not int \
+                            or not cgroup_path:
+                        reasons.append("service registration is unexpected or lacks owned scope provenance")
+                        continue
+                    try:
+                        identity = read_proc_identity(event["pid"])
+                        in_scope = event["pid"] in {
+                            int(value) for value in
+                            (Path(cgroup_path) / "cgroup.procs").read_text().split()
+                        }
+                    except (OSError, ValueError, RunnerError) as exc:
+                        reasons.append(f"cannot verify registered Tauri service identity: {exc}")
+                        continue
+                    if identity is None or identity.start_ticks != event["start_ticks"] or not in_scope:
+                        reasons.append("registered Tauri service is not in the owned cgroup identity inventory")
+                        continue
+                    known[identity.pid] = identity.start_ticks
                     continue
                 group, problem = _marker_valid(event)
                 if problem:
@@ -1067,7 +1178,8 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                         continue
                     recorded = {key: event[key] for key in (
                         "timestamp_ns", "clock_domain", "source", "count",
-                        "observer_kind", "evidence_sha256", "oracle_pass", "durable_output",
+                        "observer_kind", "evidence_sha256", "acknowledged",
+                        "oracle_pass", "durable_output",
                         "expanded_trace_sha256", "dataset_sha256", "oracle_sha256",
                         "counts", "exact_work",
                         "source_clock_domain", "clock_conversion_sha256", "clock_error_ms",
@@ -1085,7 +1197,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                         break
             if stream_done and process.poll() is not None:
                 break
-        if process.poll() is None and not task_complete_seen:
+        if process.poll() is None and not task_complete_seen and not timed_out:
             timed_out = True
             reasons.append("owned task timed out")
         else:
@@ -1176,8 +1288,9 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         calibration = observer.get("calibration")
         if not isinstance(calibration, dict) or calibration.get("status") != "calibrated":
             reasons.append("observer calibration evidence is invalid")
-    if any(not raw["markers"][name] for name in ("ready", "input", "presentation", "complete")):
-        reasons.append("one or more required input/ready/presentation/completion markers are missing")
+    if any(not raw["markers"][name] for name in
+           ("ready", "input", "ack", "presentation", "complete")):
+        reasons.append("one or more required input/ready/ack/presentation/completion markers are missing")
     if raw["process"]["cleanup_verified"] is not True:
         reasons.append("owned-process cleanup was not verified")
     if timed_out or early_exit or (
@@ -1218,6 +1331,8 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(paired_order(args.task, args.block, args.session)))
             return 0
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict):
+            raise RunnerError("run manifest must be a JSON object")
         raw = run_manifest(manifest, args.output)
         print(json.dumps({
             "status": raw["status"], "complete": raw["complete"],

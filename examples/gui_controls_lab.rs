@@ -181,9 +181,11 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.set_min_size(status, 860, 20).expect("size status");
 
     let log_label = ui
-        .create(WidgetKind::TextArea, Some("Events: (none yet)"))
+        .create(WidgetKind::DataList, None)
         .expect("log label should be created");
     ui.attach(window, log_label).expect("attach log label");
+    ui.set_data_list_items(log_label, &["Events: (none yet)".to_owned()])
+        .expect("seed log label");
     ui.set_position(log_label, 20, 500)
         .expect("position log label");
     ui.set_min_size(log_label, 860, 80).expect("size log label");
@@ -409,7 +411,7 @@ fn log_event<B: Backend>(ui: &mut Ui<B>, log_label: WidgetId, lab: &mut LabState
     } else {
         format!("Events: {}", lab.log().join("  |  "))
     };
-    if let Err(err) = ui.set_text(log_label, &summary) {
+    if let Err(err) = ui.set_data_list_items(log_label, &[summary]) {
         eprintln!("log update failed: {err}");
     }
 }

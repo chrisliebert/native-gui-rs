@@ -3,6 +3,58 @@
 use native_gui_rs::backend::windows_win32::Win32Backend;
 use native_gui_rs::{GuiError, Ui, WidgetKind};
 
+#[cfg(feature = "e2e")]
+#[test]
+fn e2e_win32_button_uses_native_click_and_refuses_unmapped_actions() {
+    use native_gui_rs::e2e::{Capability, Driver, InputMode, Locator, Operation, WaitOptions};
+    use native_gui_rs::{Backend, LoopFlow, UiEvent};
+    use std::cell::Cell;
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    let mut ui = Ui::new(Win32Backend::new("nrg.e2e.win32").unwrap());
+    let window = ui.create(WidgetKind::Window, Some("Native E2E")).unwrap();
+    let button = ui.create(WidgetKind::Button, Some("Click")).unwrap();
+    ui.attach(window, button).unwrap();
+    ui.set_size(button, 100, 40).unwrap();
+    ui.show(window).unwrap();
+    let clicks = Rc::new(Cell::new(0));
+    let seen = Rc::clone(&clicks);
+    let mut driver = Driver::new(ui, move |_ui: &mut Ui<Win32Backend>, event| {
+        if matches!(event, UiEvent::Clicked { widget_id } if widget_id == button) {
+            seen.set(seen.get() + 1);
+        }
+        Ok(LoopFlow::Continue)
+    });
+    let element = driver.expect_one(&Locator::id(button)).unwrap();
+    assert_eq!(
+        driver.capability(&element, Operation::Click).unwrap(),
+        Capability::Supported {
+            mode: InputMode::SemanticNative
+        }
+    );
+    assert_eq!(
+        driver
+            .ui_mut()
+            .backend_mut()
+            .e2e_type_text(button, "not inserted"),
+        Err(GuiError::UnsupportedWidget("e2e.type_text"))
+    );
+    element.click(&mut driver).unwrap();
+    driver
+        .wait_until(WaitOptions::new(Duration::from_secs(1)), |_| {
+            Ok(clicks.get() == 1)
+        })
+        .unwrap();
+    driver = driver.with_input_mode(InputMode::HardwareNative);
+    assert_eq!(
+        element.click(&mut driver),
+        Err(GuiError::UnsupportedWidget("e2e.click"))
+    );
+    assert_eq!(clicks.get(), 1);
+    driver.ui_mut().remove(window).unwrap();
+}
+
 /// THEOREM-001b (B-529): Win32 native contract verification.
 ///
 /// Asserts that the Win32 backend honors the refusal taxonomy and tree invariants
