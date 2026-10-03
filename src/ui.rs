@@ -233,6 +233,22 @@ pub trait Backend: TextMeasure {
     }
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
+    /// Applies computed layout dimensions and GTK-style expansion semantics.
+    ///
+    /// Backends with native flow layouts can use the expansion flags while
+    /// retaining `set_size`'s explicit-size behavior. The default preserves
+    /// existing backend behavior.
+    fn set_layout_size(
+        &mut self,
+        widget_id: WidgetId,
+        width: i32,
+        height: i32,
+        expand_width: bool,
+        expand_height: bool,
+    ) -> GuiResult<()> {
+        let _ = (expand_width, expand_height);
+        self.set_size(widget_id, width, height)
+    }
     /// Natural (preferred) size of a leaf widget, when the backend can
     /// measure it. `Ui::compute_layout` seeds taffy leaf styles with this so
     /// auto-sized rows and labels get real heights instead of measuring
@@ -348,6 +364,14 @@ pub trait Backend: TextMeasure {
     fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()>;
     /// Sets preferred position for widgets.
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()>;
+    /// Applies a computed layout position.
+    ///
+    /// Backends with native flow containers may let those containers place
+    /// children instead of translating the position into manual offsets.
+    /// The default preserves existing backend behavior.
+    fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        self.set_position(widget_id, x, y)
+    }
     /// Sets background color for a widget.
     fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()>;
     /// Sets alert severity for an alert dialog widget.
@@ -2401,10 +2425,11 @@ impl<B: Backend> Ui<B> {
             }
             for (id, size, position) in widget_updates {
                 if let Some((w, h)) = size {
-                    self.apply_computed_size(id, w, h);
+                    let (expand_width, expand_height) = self.computed_layout_expansion(id);
+                    self.apply_computed_size(id, w, h, expand_width, expand_height);
                 }
                 if let Some((x, y)) = position {
-                    let _ = self.set_position(id, x, y);
+                    self.apply_computed_position(id, x, y);
                 }
             }
         } else {
@@ -2467,12 +2492,67 @@ impl<B: Backend> Ui<B> {
     /// Computed geometry is pass output, not an app request: routing it
     /// through [`Self::set_size`] would pin it into the taffy style and stop
     /// auto axes from being re-seeded with natural sizes on later passes.
-    fn apply_computed_size(&mut self, widget_id: WidgetId, width: i32, height: i32) {
+    fn apply_computed_size(
+        &mut self,
+        widget_id: WidgetId,
+        width: i32,
+        height: i32,
+        expand_width: bool,
+        expand_height: bool,
+    ) {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return;
         };
         spec.size = Some((width, height));
-        let _ = self.backend.set_size(widget_id, width, height);
+        let _ = self
+            .backend
+            .set_layout_size(widget_id, width, height, expand_width, expand_height);
+    }
+
+    fn apply_computed_position(&mut self, widget_id: WidgetId, x: i32, y: i32) {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return;
+        };
+        spec.position = Some((x, y));
+        let _ = self.backend.set_layout_position(widget_id, x, y);
+    }
+
+    fn computed_layout_expansion(&self, widget_id: WidgetId) -> (bool, bool) {
+        let Some(&node) = self.taffy_nodes.get(&widget_id) else {
+            return (false, false);
+        };
+        let Ok(style) = self.taffy.style(node) else {
+            return (false, false);
+        };
+        let Some(parent) = self.taffy.parent(node) else {
+            return (false, false);
+        };
+        let Ok(parent_style) = self.taffy.style(parent) else {
+            return (false, false);
+        };
+        let horizontal_main_axis = matches!(
+            parent_style.flex_direction,
+            taffy::style::FlexDirection::Row | taffy::style::FlexDirection::RowReverse
+        );
+        let cross_axis_stretches = style
+            .align_self
+            .or(parent_style.align_items)
+            .unwrap_or(taffy::style::AlignItems::STRETCH)
+            == taffy::style::AlignItems::STRETCH;
+        let width_auto = style.size.width == taffy::style::Dimension::auto();
+        let height_auto = style.size.height == taffy::style::Dimension::auto();
+        let grow = style.flex_grow > 0.0;
+        let expand_width = matches!(
+            style.size.width.expand(),
+            taffy::style::ExpandedDimension::Percent(_)
+        ) || (horizontal_main_axis && grow)
+            || (!horizontal_main_axis && width_auto && cross_axis_stretches);
+        let expand_height = matches!(
+            style.size.height.expand(),
+            taffy::style::ExpandedDimension::Percent(_)
+        ) || (!horizontal_main_axis && grow)
+            || (horizontal_main_axis && height_auto && cross_axis_stretches);
+        (expand_width, expand_height)
     }
 
     /// Whether `widget_id` lies inside the subtree of `root_id` (following
@@ -4269,6 +4349,57 @@ mod tests {
         let count = ui.dispatch_events(|_| {}).expect("dispatch");
         assert_eq!(count, 1);
         assert_eq!(ui.widget(button).and_then(|spec| spec.size), Some((40, 20)));
+    }
+
+    #[test]
+    fn computed_layout_expansion_tracks_percent_flex_and_stretch() {
+        use taffy::style::Dimension;
+
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Notepad layout"))
+            .expect("window created");
+        let root = ui
+            .create(WidgetKind::Container, None)
+            .expect("root container created");
+        let editor = ui
+            .create(WidgetKind::TextArea, None)
+            .expect("editor created");
+        let status = ui.create(WidgetKind::Label, None).expect("status created");
+        ui.attach(window, root).expect("attach root");
+        ui.attach(root, editor).expect("attach editor");
+        ui.attach(root, status).expect("attach status");
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .expect("set vertical flow");
+
+        let root_node = ui.taffy_nodes[&root];
+        let mut root_style = ui.taffy.style(root_node).unwrap().clone();
+        root_style.size = taffy::geometry::Size {
+            width: Dimension::percent(1.0),
+            height: Dimension::percent(1.0),
+        };
+        ui.taffy.set_style(root_node, root_style).unwrap();
+
+        let editor_node = ui.taffy_nodes[&editor];
+        let mut editor_style = ui.taffy.style(editor_node).unwrap().clone();
+        editor_style.flex_grow = 1.0;
+        ui.taffy.set_style(editor_node, editor_style).unwrap();
+
+        ui.compute_layout(window, 740.0, 850.0)
+            .expect("compute Notepad layout");
+
+        assert_eq!(ui.computed_layout_expansion(root), (true, true));
+        assert_eq!(
+            ui.computed_layout_expansion(editor),
+            (true, true),
+            "the editor stretches across the column and grows vertically"
+        );
+        assert_eq!(
+            ui.computed_layout_expansion(status),
+            (true, false),
+            "a status label stretches across the column without taking spare height"
+        );
+        assert_eq!(ui.widget(root).and_then(|spec| spec.size), Some((740, 850)));
     }
 
     #[test]

@@ -1,6 +1,55 @@
 # Polish Log
 
 ## Maintenance updates
+### GTK DataGrid clipping capture (2026-10-03 UTC)
+
+- Trigger: B-733; verify the B-670 per-cell clipping fix in a fresh canonical
+  GTK `gui_widget_data_grid` capture.
+- Refreshed the single Linux DataGrid PNG and generated screenshot manifests and
+  gallery; documented the full-resolution visual evidence in Chapter 25 and
+  updated its source map and page count.
+- Verification: the focused B-670 renderer regression and GTK contract suite
+  passed under Xvfb. The 860-by-520 capture shows long Task values ellipsized
+  within their cells and adjacent Owner values intact. The main gallery verifier
+  and legacy GTK screenshot manifest verifier passed. B-670 remains done;
+  per-column width support remains unavailable on GTK.
+
+### GTK accessibility notifications (2026-10-03 UTC)
+
+- Trigger: B-720; GTK needed a native bridge for dynamic accessible text/value
+  updates, announcements, and focus transitions.
+- Updated Chapters 20, 24, and 37, their source mappings and page accounting,
+  the testing matrix, contributor GTK requirements, claim evidence, and changelog.
+- Verification: the GTK contract test passed under Xvfb; `cargo check
+  --features gtk-backend --lib`, `cargo check --examples
+  --features gtk-backend`, `cargo test`, and `cargo check --examples` passed.
+  A live PyAT-SPI listener observed accessible text/value, focus-state, and
+  announcement events. Orca speech was not tested.
+- Hygiene: book, claim, backlog, mojibake, and example-coverage checks passed;
+  `git diff --check` passed. Chapter 20 is 8.1 pages, Chapter 24 is 15.7,
+  Chapter 37 is 9.6; the book is 109,554 words / 365.2 pages.
+
+### GTK Notepad layout (2026-10-03 UTC)
+
+- Trigger: B-727; GTK's mapped window allocation was not driving the layout root,
+  leaving the Notepad editor at its initial 600-by-420 rectangle.
+- Added GTK frame-allocation resize events and separate computed-layout hooks
+  that preserve explicit sizing while applying expansion and native flow
+  placement correctly. Added backend and GTK contract regressions; updated the
+  Notepad, backend, test-matrix, and visual-QA chapters and source map.
+- Verification: `xvfb-run -a cargo test --no-default-features --features
+  gtk-backend --test gtk_contracts`, the focused GTK Notepad allocation test,
+  GTK library/example checks, `cargo test` (309 library tests plus integration
+  and doc tests), and the default example check passed.
+- Visual evidence: refreshed the canonical Linux `gui_notepad` capture under
+  Xvfb with Xfwm4 available for `wmctrl` window discovery. The 600-by-988 crop
+  shows the editor filling the client area with no old top-left rectangle or
+  surrounding gutters; it was compared with the 750-by-663 Windows and
+  1200-by-1024 macOS captures. This is layout evidence, not pixel-parity proof.
+- Hygiene: book, claim, backlog, mojibake, example-coverage, gallery, screenshot
+  manifest, and `git diff --check` validations passed. The book is 109,973 words
+  / 366.6 pages.
+
 ### Linux capture profile isolation (2026-10-03 UTC)
 
 - Trigger: B-731; app captures must not load operator files or persisted boards.

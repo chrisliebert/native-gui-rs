@@ -34,7 +34,7 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 
 | `WidgetKind` | GTK4 widget | Event wiring |
 |---|---|---|
-| `Window` | `gtk::ApplicationWindow` | `close-request` → `WindowClosed`; size notify → `WindowResized` |
+| `Window` | `gtk::ApplicationWindow` | `close-request` → `WindowClosed`; frame-clock allocation changes → `WindowResized` |
 | `Container` | `gtk::Box` in a `gtk::ScrolledWindow` | — (scroll flags applied to the scrolled window) |
 | `GroupBox` | `gtk::Frame` wrapping a `gtk::Box` | — |
 | `SplitPane` | `gtk::Paned` | — |
@@ -63,6 +63,21 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `FileChooserDialog` | `gtk::Button` opening `gtk::FileDialog` (`open`/`select_folder`) | selection → `SelectionChanged` |
 | `AlertDialog` | `gtk::Button` opening `gtk::AlertDialog` | severity title becomes the dialog heading, the message its body |
 | `Toolbar` | `gtk::Box` of `ToggleButton`s + cross-axis `Separator`s, tool icons from the portable art provider (`gtk::Image` over the resolved raster, B-483) | clicks → `ToolActivated`/`ToolToggled` (radio exclusivity via the shared model), hover → `ToolHovered`, right-click → `ToolContext` (B-391); `ToolDisplay` picks icon, label, or both; an orientation switch re-lays the box (B-435) |
+
+### Window allocation and flow layout
+
+GTK's `GtkWindow` allocation is sampled from its frame clock. The backend emits
+`WindowResized` when the mapped allocation first becomes available and when it
+later changes; `notify::width` and `notify::height` are not reliable allocation
+notifications. Registering the window with `Ui::set_layout_root` therefore
+replaces the construction-time size seed with the actual client dimensions.
+
+Taffy layout output is distinct from an app's explicit size/position requests.
+The GTK backend applies computed expansion flags to native widgets, and leaves
+child ordering/placement to GTK flow containers rather than translating each
+computed offset into another margin. Explicit `set_size` and `set_position`
+calls retain their existing manual behavior. The focused Notepad regression
+checks the mapped root and editor allocations under Xvfb.
 
 A few mappings deserve a note because they reveal design decisions:
 
@@ -155,9 +170,18 @@ and repeats the same operation when `Ui::set_accessible_name` or
 `Ui::set_accessible_description` is called. GTK supplies the role from the native
 control class, so the shared role table does not replace GTK's native semantics.
 
-> **Platform note.** The property mapping is compile-verified on the GTK lane, but
-> the repository still requires an AT-SPI tree artifact for the canvas and button
-> example before CAP-001 is marked complete. Track that runtime evidence in B-205.
+For dynamic updates, `ValueChanged` maps to GTK's `ValueNow` and `ValueText`
+properties, and `TextChanged` refreshes the accessible text value for editable
+controls. Both changes also send a medium-priority `GtkAccessible` announcement
+from the top-level window. GTK focus remains native: `grab_focus` changes the
+focused control and GTK reports that transition through AT-SPI. Announcements
+use the GTK 4.14 API, so the GTK backend now requires GTK 4.14 or newer.
+
+> **Platform note.** An Xvfb run with a registered PyAT-SPI listener queried the
+> updated text and numeric values and observed `text-changed`, `accessible-value`,
+> focused-state, and announcement events. This verifies protocol-level delivery,
+> not Orca speech. The separate AT-SPI tree artifact for the canvas and button
+> example remains tracked under B-205.
 
 ## Focus, clipboard, dialogs
 
@@ -257,10 +281,12 @@ Two habits keep this table accurate as the lane grows:
    in another GTK app. Then read the async-read implementation and explain the
    bounded-iteration guard to a colleague.
 
-*Sources:* `src/backend/linux_gtk.rs`, `src/events.rs`,
+*Sources:* `src/backend/linux_gtk.rs`, `src/events.rs`, `src/ui.rs` (computed
+layout hooks), `Cargo.toml`,
 `tests/gtk_contracts.rs`, `examples/gui_widget_calendar.rs`,
 `docs/guides/backend-development.md`,
 `.github/skills/add-widget/SKILL.md` (mapping table),
-`scripts/run_widget_examples_headless.sh`.
+`scripts/run_widget_examples_headless.sh`, `docs/backlog.md` (`B-205`,
+`B-720`, `B-727`).
 
 **Next:** [Chapter 21 — Cocoa: The Road to macOS](ch-21-cocoa-backend.md) →

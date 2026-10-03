@@ -255,6 +255,14 @@ ui.show(window_id)?;
 ui.set_layout_root(window_id)?;
 ```
 
+The `600×480` pass is an initial layout seed, not a permanent GTK viewport.
+GTK reports the mapped client allocation and subsequent size changes as
+`WindowResized`; `dispatch_events` recomputes the registered root before the
+application handler. Computed flex sizes are translated into GTK expansion,
+while GTK boxes keep responsibility for placing their own flow children. This
+avoids pinning the editor to its initial `600×420` size or applying a second
+margin on top of the box's layout.
+
 The comment is a small monument to a repeated lesson in this codebase's history:
 before `set_layout_root` existed (`B-010`, `B-013`, `B-037`), every example
 hand-rolled a `WindowResized` arm plus a manual `compute_layout` call. The pattern
@@ -495,6 +503,8 @@ cargo run --features gtk-backend --example gui_notepad   # or windows-backend
 
 *Sources:* `examples/common/notepad_core.rs`, `examples/gui_notepad.rs`,
 `examples/mock_notepad.rs`, `src/declarative.rs` (introduction),
+`src/ui.rs` (`compute_layout`), `src/backend/linux_gtk.rs`,
+`tests/gtk_contracts.rs`, `docs/backlog.md` (`B-727`),
 `docs/defense/notepad-calculator-defense-analysis.md`.
 
 **Next:** [Chapter 7 — App Bootstrap and Typed Routing](ch-07-app-bootstrap-and-routing.md) →

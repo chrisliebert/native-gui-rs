@@ -121,6 +121,13 @@ fn set_row_drag(&mut self, id: WidgetId, source: bool, target: bool) -> GuiResul
 fn set_file_drop_target(&mut self, id: WidgetId, enabled: bool) -> GuiResult<()>; // default: Ok(()) — storing-only lanes may opt out
 ```
 
+Computed geometry has separate optional hooks:
+`set_layout_size(id, width, height, expand_width, expand_height)` and
+`set_layout_position(id, x, y)`. Their defaults delegate to the explicit
+`set_size`/`set_position` methods, preserving existing backends; GTK overrides
+them so native expansion follows Taffy's flex result and flow containers do not
+receive duplicate positional margins.
+
 Every method repeats the kind guard `Ui` already applied (defense in depth) and
 returns `GuiError::UnsupportedWidget("<op>")` for kinds that cannot honor it. That
 repeated guard is a lookup in the shared `WidgetProperty` applicability table

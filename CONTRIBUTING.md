@@ -46,8 +46,8 @@ sudo apt-get install -y build-essential pkg-config libgtk-4-dev \
   libx11-dev libxtst-dev xvfb xauth xdotool imagemagick
 ```
 
-Other distributions need the equivalent packages. GTK4 development headers and
-`pkg-config` are needed to compile `gtk-backend`. Xvfb supplies an isolated X11
+Other distributions need the equivalent packages. GTK 4.14+ development headers
+and `pkg-config` are needed to compile `gtk-backend`. Xvfb supplies an isolated X11
 display, `xauth` supports `xvfb-run`, `xdotool` locates the app's window by PID
 and drives interaction probes, and ImageMagick supplies the `import` screenshot
 command. Prefer `xdotool` over the `wmctrl` fallback: `wmctrl` depends on a window

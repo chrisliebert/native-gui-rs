@@ -61,9 +61,9 @@ When using native operating system controls, you inherit significant accessibili
 3. **State reflection.** When you toggle a checkbox via `ui.set_checked(id, true)` or disable a control via `ui.set_enabled(id, false)`, the native control updates its own native state flags (`STATE_SYSTEM_CHECKED` / `UIA_ToggleToggleStateOn`, `STATE_SYSTEM_UNAVAILABLE`). The screen reader detects this change and announces:
    > *"Accept terms, checkbox, checked"*
 4. **Tab order navigation.** By default, focusable controls participate in logical tab navigation. Screen readers follow the keyboard focus, reading controls in the visual reading order configured in layout.
-5. **Dynamic change notifications (B-690).** When `Ui::set_text`, `Ui::set_value` or `Ui::set_focus` succeeds, `Ui` forwards an `AccessibleNotification` (`TextChanged`, `ValueChanged`, `FocusChanged`) to `Backend::post_accessible_notification`. Shown alert and confirm dialogs are posted as `Announcement(String)`. Assistive technology therefore learns about programmatic updates, not just user edits.
+5. **Dynamic change notifications (B-690).** When `Ui::set_text`, `Ui::set_value` or `Ui::set_focus` succeeds, `Ui` forwards an `AccessibleNotification` (`TextChanged`, `ValueChanged`, `FocusChanged`) to `Backend::post_accessible_notification`. Shown alert and confirm dialogs are posted as `Announcement(String)`. GTK synchronizes the current text/value properties and sends medium-priority announcements through `GtkAccessible`; native focus transitions produce AT-SPI focus-state events.
 
-> **Honesty.** `post_accessible_notification` is deliberately best-effort. The trait default returns `Ok(())`, because many native controls already announce programmatic changes themselves, and delivery is not a portable capability result. Mock records every request so tests can assert on it. Cocoa posts the matching AppKit `NSAccessibility…Notification`. GTK4 and Win32 still rely on the default until B-720 and B-721 land. VoiceOver speech itself cannot be verified headlessly.
+> **Honesty.** `post_accessible_notification` is deliberately best-effort. The trait default returns `Ok(())`, because many native controls already announce programmatic changes themselves, and delivery is not a portable capability result. Mock records every request so tests can assert on it. Cocoa posts the matching AppKit `NSAccessibility…Notification`. GTK4 updates and announcements were observed through a PyAT-SPI listener under Xvfb, including accessible text/value queries and focus/announcement events; this does not verify Orca speech or phrasing. Win32 still relies on the default until B-721 lands. GTK announcements require GTK 4.14 or newer.
 
 ---
 
@@ -260,8 +260,8 @@ The following table documents the verified accessibility status across all suppo
 | **Custom descriptions (`set_accessible_description`)** | Verified in memory | Supported (HelpText) | Supported (Description) | Supported (`accessibilityHelp`, B-663) |
 | **State projection (enabled, checked, selected)** | Verified via unit tests | Native control state | Native control state | Native AppKit control state |
 | **Tab order traversal** | Logical tree order | Supported (`WS_TABSTOP`) | Supported (`gtk_widget_set_focusable`) | Native AppKit loop |
-| **Dynamic change notifications (`post_accessible_notification`, B-690)** | Recorded for assertions | Trait default; native bridge pending (B-721) | Trait default; native bridge pending (B-720) | AppKit value/focus/announcement notifications |
-| **Screen reader announcements** | N/A (headless) | Verified (NVDA / Narrator) | Verified (Orca) | Verified via AppKit contracts (VoiceOver, B-663) |
+| **Dynamic change notifications (`post_accessible_notification`, B-690)** | Recorded for assertions | Trait default; native bridge pending (B-721) | AT-SPI text/value and focus/announcement events observed; Orca speech not verified | AppKit value/focus/announcement notifications |
+| **Screen reader announcements** | N/A (headless) | Verified (NVDA / Narrator) | AT-SPI announcement events observed; spoken output not verified | Verified via AppKit contracts (VoiceOver, B-663) |
 | **Virtualized item provider (`DataGrid` B-507)** | Viewport-only | Viewport-only | Viewport-only | Viewport-only |
 | **Custom canvas scene accessibility** | Primitives tracked | Unsupported (B-129) | Unsupported (B-129) | Supported via `AXImage` element (B-663) |
 
@@ -309,7 +309,7 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 - **Accessibility is a core semantic contract.** *native-gui-rs* maps every `WidgetKind` to an `AccessibleRole` and projects dynamic states (`enabled`, `checked`, `selected`) at query time.
 - **Native controls provide baseline semantics.** Operating systems automatically announce standard buttons, checkboxes, and text inputs that carry visible text.
 - **Icon-only controls require explicit names.** When using art-provider icons without caption text, you must explicitly call `Ui::set_accessible_name` and `Ui::set_accessible_description`.
-- **Backend bridges reflect OS idioms.** Windows bridges through UIA and `WM_GETOBJECT`, Linux bridges through GTK4 and AT-SPI2, and macOS bridges through `NSAccessibility` with verified live attribute propagation (`NSAccessibilityLabel`, `NSAccessibilityHelp`, `NSAccessibilityTitle`, `NSAccessibilityRole`).
+- **Backend bridges reflect OS idioms.** Windows bridges through UIA and `WM_GETOBJECT`, Linux bridges through GTK4 and AT-SPI2 with protocol-level dynamic property and announcement evidence (not verified Orca speech), and macOS bridges through `NSAccessibility` with verified live attribute propagation (`NSAccessibilityLabel`, `NSAccessibilityHelp`, `NSAccessibilityTitle`, `NSAccessibilityRole`).
 - **Virtualized collections face viewport boundaries.** Offscreen rows in large `DataGrid` instances are not instantiated as physical native accessibility nodes, leaving assistive inspection bounded by the visible window until B-507 lands.
 - **Mock tests provide automated accessibility auditing.** Because accessibility metadata lives in the shared model, you can assert that all interactive widgets have accessible names in headless CI tests.
 
@@ -319,9 +319,9 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 
 1. **Verify accessible name projection in the Mock backend.** Write a test using `MockBackend` that creates an icon-only button, attaches `IconRole::Save`, sets an accessible name `"Save Project"`, and asserts that `spec.accessibility.name == Some("Save Project".to_string())`.
 2. **Inspect Win32 controls with Accessibility Insights.** On Windows, download the free *Accessibility Insights for Windows* tool. Launch `cargo run --example gui_notepad --features windows-backend`. Hover over the Open and Save buttons to verify that the UIA Name and ControlType properties match their visual representations.
-3. **Verify Orca screen reader output on Linux.** On a Linux desktop with Orca enabled (`Super+Alt+S`), run `cargo run --example gui_widget_button --features gtk-backend`. Press Tab to cycle focus and confirm Orca speaks the button label and state cleanly.
+3. **Inspect GTK dynamic accessibility through AT-SPI.** Run `xvfb-run -a cargo test --no-default-features --features gtk-backend --test gtk_contracts` on Linux with GTK 4.14+. With a PyAT-SPI listener registered, inspect the text/value queries and focus/announcement events. This verifies the AT-SPI bridge, not Orca's spoken output.
 4. **Verify live AppKit accessibility contracts on macOS.** On macOS, run `cargo test --test cocoa_contracts --features cocoa-backend`. Inspect `accessibility_attribute_propagation_contract` in `tests/cocoa_contracts.rs` to observe how `LiveAccessibilitySnapshot` queries live `accessibilityLabel`, `accessibilityHelp`, and `accessibilityRole` directly through the Objective-C runtime.
 
 ---
 
-*Sources:* `src/access.rs`, `src/widgets.rs`, `src/ui.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`, `tests/cocoa_contracts.rs`, `book/meta/defense-critical-review-2026-09-24.md`, `docs/backlog.md` (`B-507`, `B-663`).
+*Sources:* `src/access.rs`, `src/events.rs`, `src/widgets.rs`, `src/ui.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`, `tests/gtk_contracts.rs`, `tests/cocoa_contracts.rs`, `Cargo.toml`, `book/meta/defense-critical-review-2026-09-24.md`, `docs/backlog.md` (`B-507`, `B-663`, `B-720`, `B-721`).

@@ -62,12 +62,18 @@ The repository maps platform targets and backends to canonical cell identifiers 
 | Cell ID | Platform OS | Backend | Feature Flag | Level Span | Primary Verification Commands | Generated Artifacts | Operational Status |
 |---|---|---|---|---|---|---|---|
 | `MATRIX-001` | Ubuntu 24.04 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
-| `MATRIX-002` | Ubuntu 24.04 | GTK4 (X11) | `gtk-backend` | `L0`–`L4` | `cargo check --examples --features gtk-backend`<br/>`cargo nextest run --profile ci --no-default-features --features gtk-backend`<br/>`bash scripts/run_widget_examples_headless.sh`<br/>`bash scripts/capture_gui_widget_screenshots.sh`<br/>`bash scripts/verify_screenshot_manifest.sh` | JUnit XML<br/>`docs/screenshots/linux/widgets/*.png`<br/>`docs/screenshots/widgets/manifest.json` | **Live** (Every push + Nightly) |
+| `MATRIX-002` | Ubuntu 24.04 | GTK4 4.14+ (X11) | `gtk-backend` | `L0`–`L4` | `cargo check --examples --features gtk-backend`<br/>`cargo nextest run --profile ci --no-default-features --features gtk-backend`<br/>`xvfb-run -a cargo test --no-default-features --features gtk-backend --test gtk_contracts`<br/>`bash scripts/run_widget_examples_headless.sh`<br/>`bash scripts/capture_gui_widget_screenshots.sh`<br/>`bash scripts/verify_screenshot_manifest.sh` | JUnit XML<br/>`docs/screenshots/linux/widgets/*.png`<br/>`docs/screenshots/widgets/manifest.json` | **Live** (Every push + Nightly) |
 | `MATRIX-003` | Ubuntu 24.04 | GTK4 (Wayland) | `gtk-backend` | `L0`–`L3` | `weston --headless` execution of `gui_*` | JUnit XML | **Out of Scope** (CI standardizes on X11 Xvfb) |
 | `MATRIX-004` | Windows 2022 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
 | `MATRIX-005` | Windows 2022 | Win32 | `windows-backend` | `L0`–`L3` | `cargo check --examples --features windows-backend`<br/>`cargo nextest run --profile ci --no-default-features --features windows-backend`<br/>`powershell -File .\scripts\run_windows_widget_examples.ps1` | JUnit XML<br/>Windows smoke logs | **Live** (Every push) |
 | `MATRIX-006` | macOS 14 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
 | `MATRIX-007` | macOS 14 / Apple Silicon | Cocoa | `cocoa-backend` | `L0`–`L4` | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`<br/>`cargo test --features cocoa-backend --test cocoa_contracts`<br/>`cargo check --examples --features cocoa-backend`<br/>`bash scripts/capture_macos_screenshots.sh`<br/>`python scripts/update_screenshot_gallery.py --verify` | JUnit XML<br/>`docs/screenshots/macos/**/*.png`<br/>`docs/screenshots/manifest.json` | **Live** (`L0` compile, `L1` unit, `L2` functional, `L3` live AppKit contracts & window smoke, `L4` 56/61 captures; two unsupported and three pending) |
+
+The GTK contract suite also covers the Notepad resize path: its mapped client
+allocation becomes the layout root size, the editor expands to fill the remaining
+space, and flow children are not offset twice. The backend unit regression checks
+those native allocations under Xvfb; these tests establish layout behavior, not
+accessibility speech output.
 
 ### Scope Decisions and Honesty Callouts
 
@@ -484,6 +490,6 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, `docs/quality/test-plan.md`, `tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`.
+*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, `docs/quality/test-plan.md`, `tests/gtk_contracts.rs`, `tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →
