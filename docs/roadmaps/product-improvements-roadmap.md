@@ -34,6 +34,7 @@ The desktop roadmap provides the architectural foundation: M4 establishes the UI
 | M16 | WYSIWYG visual designer | Local desktop editor with palette, drag-and-drop canvas, property inspector, and live preview | P2 | XL | Shipped (v1) |
 | M17 | Embedded GPU & Canvas degradation | GPU surface capability discovery, degradation contract, and Metal bridge (CAP-022, CAP-026) | P3 | M | Planned |
 | M18 | Competitive task benchmarks | Equivalent forms, data-table and live-log jobs versus Rust GUI alternatives; reproducible KPI deltas and evidence-gated reports | P1 | L | Planned |
+| M19 | Native end-to-end automation | Owned in-process driver, locators, native actions, bounded waits and window/widget/dialog captures behind proposed `e2e` feature | P1 | XL | Planned (design contract only) |
 
 **M18 scope:** the [Competitive Task Benchmark Epic](../prds/competitive-task-benchmarks/epic.md)
 defines Linux-first comparisons against egui, iced, Slint, fltk-rs and required
@@ -273,6 +274,61 @@ Acceptance criteria:
 - Implementation must allow querying GPU capability before widget creation.
 - Implementation must define whether non-Vulkan platforms (including clean macOS Cocoa) return typed `UnsupportedCapability` or render non-collapsing diagnostic placeholders.
 - Mock backend tests verify all degradation states without hardware GPU dependencies.
+
+## M19: Native end-to-end automation
+
+**Design reviewed 2026-10-03; runtime/API implementation not delivered.**
+Epic B-753 and gate B-754 define nrg-e2e. The
+[design contract](../design/e2e-testing-framework.md) and
+[E2E-001 ADR](../decisions/e2e-001-in-process-driver-contract.md) specify Driver,
+Locator, Element and Capture, owned surface boundaries, per-operation
+capabilities and explicit GuiError refusals. Feature name `e2e` is proposed,
+not an existing Cargo feature. M10 snapshot tooling is not this automation API.
+
+### Delivery order and acceptance gates
+
+Every B-753 child waits for B-754; the following additional dependencies
+preserve Mock-first implementation and host-specific evidence:
+
+| Stage / rows | Additional dependencies | Exit evidence |
+|---|---|---|
+| Contract, B-754 | None | Design/ADR/roadmap; book, mojibake, local links and diff checks |
+| In-process Mock core, B-755 | Contract | All locator strategies, session/stale identity, application event handling, bounded waits and action fixtures |
+| Native action contract, B-756 | B-755 | Unsupported defaults plus demonstrated native event paths; distinguish semantic from hardware fidelity |
+| Capture core, B-757 | Contract | Owned Window/Widget/Dialog/Region, deterministic Mock wireframes, RGBA/scale validation; reconcile CAP-026 proposed types |
+| GTK capture, B-758; Win32 capture, B-759 | B-757; action contract where exercised | Native target/bounds/HiDPI and error fixtures on Linux/Windows respectively |
+| Cocoa parity, B-760 | B-756 and B-757 | Main-thread native input/capture fixtures and live Mac evidence |
+| Dialogs/secondary windows, B-761 | B-755 and B-757; native adapters before native acceptance | Owned discovery, pre-armed blocking-modal handling, accept/cancel/capture, exactly one terminal result |
+| Harness, B-762 | B-755 | Main-thread-safe scenario execution, bounded pumping, isolated process watchdog and explicit artifact policy |
+| Visual assertions, B-763 | B-757 and B-762 | Per-backend baselines, explicit tolerance/masks and reviewed updates |
+| Gallery migration, B-764 | B-758, B-761 and B-762 | Proven owned dialog/window capture replaces eligible external workflows; preserve capture serialization |
+| Remote driver, B-765 | B-762 | Separate proposed `e2e-remote` opt-in, authenticated confined transport and security review |
+| Reference suites/CI, B-766 | B-762; B-761 for dialog flows; relevant native adapters | Same app scenarios, Mock everywhere and native host evidence; unsupported/skip is not pass |
+| Adoption/publication, B-767 | Incremental evidence from landed children | Guide/book/starter/README/changelog/claim ledger reflect actual per-backend results |
+
+### Boundaries
+
+One shared test scenario must not equate model setters, semantic native
+activation and hardware input. Unsupported actions return explicit errors,
+never fabricated success or panics. Widget metadata enables discovery but
+does not prove live native readback or OS accessibility behavior.
+
+GTK/Cocoa scenarios remain on the process main thread; UiProxy does not make
+Driver sendable. Win32 MessageBox/common dialogs and Cocoa runModal require
+servicing armed before activation; ordinary activate-then-wait is insufficient.
+Timeouts require bounded native/event pumping and a harness watchdog for
+blocking callbacks. Secondary-window close must not terminate the main scenario.
+
+Capture is confined to owned client/widget/dialog surfaces and surface-relative
+regions, with RGBA8, physical size, scale and synthetic/native provenance.
+Whole-desktop capture and arbitrary foreign-process automation are excluded.
+No remote listener, automatic artifact writes or permission bypass belongs to
+base `e2e`. Native implementation mechanisms and capture permission behavior
+remain evidence-gated child work, not completed capabilities.
+
+The [live backlog](../backlog.md) remains authoritative for row state.
+M19 advances beyond Planned only when implementation starts; completing B-754
+unblocks child claims but establishes no native runtime/API parity claim.
 
 ## Execution order
 

@@ -198,6 +198,12 @@ Windows:
 cargo run --features windows-backend --example gui_widget_background_colors
 ```
 
+Or browse them all at once: the **Example Browser** lists every native example with its description, documentation, and gallery screenshot, and launches any of them with one click (swap in your platform's backend feature):
+
+```bash
+cargo run --features gtk-backend --example gui_example_browser
+```
+
 ### 4) Use the visual GUI builder tool
 
 You can run the WYSIWYG builder directly from the repo, or install it globally to use anywhere.
@@ -393,6 +399,7 @@ flowchart TB
 ## Visual gallery and examples
 
 - **[Screenshot Gallery](docs/screenshot-gallery.md)** — The single screenshot gallery: every application, demo, and widget, showing Windows (Win32), Linux (GTK4), and macOS (Cocoa) captures where they exist with pending cells marked. Captures are visual evidence, not a guarantee of behavior or parity.
+- **Example Browser** (`gui_example_browser`) — a branded, in-app launcher for the whole catalog: filter by Apps/Demos/Widgets or search, read each example's summary and docs, preview its screenshot, then launch it, copy its `cargo run` line, or open its source. Headless twin: `mock_example_browser`.
 - **[Examples Index](docs/examples-index.md)** — Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them.
 - **[Documentation Map](docs/README.md)** — Central index of all architectural specifications, developer guides, and PRDs.
 
@@ -549,6 +556,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_file_manager` | Cross-platform file manager (shared core, native menus, OS trash) | GTK, Win32 (+ Mock twin) |
 | `gui_notepad` | Minimal notepad app template (shared core, menus, open/save) | GTK, Win32 (+ Mock twin) |
 | `gui_wysiwyg_editor` | WYSIWYG designer shell (Canvas placement/selection, widget tree, inspector, JSON design docs) | GTK, Win32 (+ Mock twin) |
+| `gui_example_browser` | Branded launcher: browse, read about, preview, and launch every example | GTK (+ Mock twin); Win32/Cocoa not yet verified |
 | `gui_controls_lab` | Controls lab (searchable catalog, live preview, inspector, event log) | GTK, Win32 (+ Mock twin) |
 | `gui_preferences` | Preferences dialog (tabbed settings, collapsible advanced, validation, persistence) | GTK, Win32 (+ Mock twin) |
 | `gui_wizard` | Setup wizard: per-page validation, blocked navigation, conditional routing, review/commit with masked summary (composition only) | GTK, Win32 (+ Mock twin) |

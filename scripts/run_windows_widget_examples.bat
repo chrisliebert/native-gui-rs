@@ -46,6 +46,7 @@ for %%E in (
   gui_access
   gui_artprov
   gui_photo_gallery
+  gui_example_browser
   gui_paint
 ) do (
   echo Running: cargo run --features windows-backend --example %%E

@@ -996,6 +996,9 @@ fn wire_list_box_selection(
             .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
     });
 
+    // Win32/Cocoa parity: a single click selects, a double click (or Enter)
+    // activates. GtkListBox would otherwise activate on every single click.
+    list.set_activate_on_single_click(false);
     let activated_events = Rc::clone(events);
     list.connect_row_activated(move |_, row| {
         let index = row.index();
@@ -1141,14 +1144,27 @@ fn css_class_for_widget(widget_id: WidgetId) -> String {
 }
 
 fn apply_widget_background_color(
-    widget: &gtk::Widget,
+    native: &NativeWidget,
     widget_id: WidgetId,
     color: Color,
     css_providers: &mut Vec<gtk::CssProvider>,
 ) -> GuiResult<()> {
+    let widget = native.widget();
     let class = css_class_for_widget(widget_id);
+    // Leaf controls paint their direct children too (a button's inner label
+    // box, an entry's text node). Containers must not: once a positioned
+    // child exists, their content box is stacked as an overlay *above* the
+    // positioned layer, and an opaque fill there hides every nested child.
+    let selector = if matches!(
+        native,
+        NativeWidget::Container(_) | NativeWidget::GroupBox(_)
+    ) {
+        format!(".{class}")
+    } else {
+        format!(".{class}, .{class} > *")
+    };
     let css = format!(
-        ".{class}, .{class} > * {{ background-color: rgb({r}, {g}, {b}); background-image: none; }}",
+        "{selector} {{ background-color: rgb({r}, {g}, {b}); background-image: none; }}",
         r = color.r,
         g = color.g,
         b = color.b,
@@ -4187,7 +4203,7 @@ impl Backend for GtkBackend {
 
         if let Some(color) = spec.background_color {
             apply_widget_background_color(
-                native.widget(),
+                &native,
                 spec.id,
                 color,
                 &mut self.css_providers,
@@ -5672,7 +5688,7 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        apply_widget_background_color(widget.widget(), widget_id, color, &mut self.css_providers)
+        apply_widget_background_color(widget, widget_id, color, &mut self.css_providers)
     }
 
     fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {

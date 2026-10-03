@@ -201,6 +201,9 @@ image = { version = "0.25", default-features = false, features = [
   "bmp",
   "webp",
 ] }
+# MarkPad Markdown engine (MD-002, B-794): example-level parser only; the
+# library stays parser-free. See docs/prds/prd-markpad.md.
+pulldown-cmark = { version = "0.13.4", default-features = false }
 # `criterion` is deliberately NOT a dev-dependency here: dev-dependencies are
 # compiled for every example/test target, which dragged `alloca` (cc) into the
 # cross-target lanes. It is an optional host dependency behind the `bench`
