@@ -4320,6 +4320,29 @@ mod tests {
     }
 
     #[test]
+    fn unsupported_label_presentation_setters_are_transactional() {
+        let mut ui = Ui::new(CustomMeasuringBackend::default());
+        let label = ui
+            .create(WidgetKind::Label, Some("status"))
+            .expect("label should be created");
+        let before = ui.widget(label).cloned().expect("label spec");
+
+        assert_eq!(
+            ui.set_label_alignment(label, LabelAlignment::Center),
+            Err(GuiError::UnsupportedCapability(
+                "label_alignment".to_owned()
+            ))
+        );
+        assert_eq!(
+            ui.set_label_wrap(label, LabelWrap::Word),
+            Err(GuiError::UnsupportedCapability("label_wrap".to_owned()))
+        );
+
+        assert_eq!(ui.widget(label), Some(&before));
+        assert_eq!(ui.backend().created.get(&label), Some(&before));
+    }
+
+    #[test]
     fn canvas_surface_round_trips_and_rejects_other_kinds() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
