@@ -63,6 +63,12 @@ INDEX_SECTIONS = {
 
 EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
     # Application Examples
+    "gui_batch_renamer": {
+        "title": "Batch Renamer Preview",
+        "category": "application",
+        "description": "Bounded, non-mutating rename preview with conflict feedback; Apply and recovery remain gated on guarded filesystem operations.",
+        "widget_doc": "examples-index.md#app-style-applications",
+    },
     "gui_todo_board": {
         "title": "TODO Board",
         "category": "application",

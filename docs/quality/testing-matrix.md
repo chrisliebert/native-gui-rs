@@ -90,13 +90,20 @@ Reproduce the runnable cells on this machine in order:
 cargo nextest run --profile ci                          # L1+L2 Mock
 cargo check --examples                                  # L0 (default)
 cargo check --examples --features gtk-backend           # L0 GTK
-cargo nextest run --profile ci --no-default-features --features gtk-backend  # L2 under the GTK feature
+xvfb-run -a cargo nextest run --profile ci --no-default-features --features gtk-backend -j 1  # L2 GTK
 bash scripts/run_widget_examples_headless.sh            # L3 (needs xvfb)
 bash scripts/capture_gui_widget_screenshots.sh          # L4 (needs xvfb + ImageMagick + xdotool/wmctrl)
 bash scripts/verify_screenshot_manifest.sh              # L4 verify
 ```
 
-Windows/macOS cells are CI-only on this machine; run their equivalents on the native OS.
+GTK tests require **process isolation**, not merely `cargo test
+-- --test-threads=1`: GTK initialization and widget access must stay on one
+thread per test process. Nextest provides that isolation; `-j 1` also keeps
+display-sensitive native interactions serialized.
+
+Windows/macOS runtime cells require their native hosts. Installed Rust
+cross-targets can check libraries, examples and tests on Linux; compilation
+does not establish native event, rendering or screenshot evidence.
 
 ### Stale example processes (LNK1104 class)
 
@@ -418,3 +425,18 @@ Rules:
 3. Add a new `MATRIX-xxx` row to the matrix table above with its test levels.
 4. If the backend is a capture lane, add its capture script and output directory under `docs/screenshots/<platform>/`; the generator picks captured files up automatically.
 5. Link the new job as a required status check in the repository settings.
+
+## 2026-10-03 continuation evidence
+
+Wave 15 and Wave 16 passed default tests/examples and process-isolated GTK
+nextest (final591/591). Focused CSV parser24/24 and designer export75/75 cover
+real-file and generated-project workflows, not complete CSV/log/rename apps.
+Both Linux capture scripts ran serially; gallery and legacy manifest verify.
+Win32 strict unsafe-operation and Cocoa lib/examples/tests cross-checks plus
+Cocoa all-target clippy passed at the Wave15 gate; these are not native runtime
+evidence. New CSV dev dependencies have not had a final cross-target rerun.
+
+Further compilation is resource-gated by B-752: only about1.3GiB remains free
+on this shared filesystem. Preserve source changes and existing caches until
+dedicated capacity or a named cleanup scope is approved. Huge CSV stress
+fixtures remain separately consent/capacity-gated by B-707/B-708.

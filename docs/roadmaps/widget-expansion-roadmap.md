@@ -13,6 +13,17 @@ Use this as the source of truth before implementing each new widget.
 
 ## Priority tiers
 
+GTK bounded-layout remediation (B-744, 2026-10-03) reuses existing container
+scroll and DataList size contracts: computed viewports do not propagate
+positioned minima into a window's requested bounds, and list wrapping
+preserves native parent placement and selection. This adds no shared widget,
+property or event; WindowResized reports menu-excluded content allocation.
+Native runtime tests cover the named GTK compositions, not desktop parity.
+
+GTK shell chrome measurement (B-746) reuses `Backend::natural_size` for Tabs
+and Toolbar. Adaptive shells budget their actual native preferred height;
+scrolling rows and containers retain their existing unmeasured behavior.
+
 ### Tier 1 (recommended next)
 
 - `RadioButton` / option groups

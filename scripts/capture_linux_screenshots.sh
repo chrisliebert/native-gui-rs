@@ -183,9 +183,9 @@ PREVIEW_ITEM_OFFSET_Y=43
 PREVIEW_FILE_MENU_OFFSET_X=16
 PREVIEW_FILE_MENU_OFFSET_Y=15
 PREVIEW_TEMPLATE_OFFSET_X=80
-PREVIEW_TEMPLATE_OFFSET_Y=165
+PREVIEW_TEMPLATE_OFFSET_Y=225
 PREVIEW_TEMPLATE_ITEM_OFFSET_X=253
-PREVIEW_TEMPLATE_ITEM_OFFSET_Y=170
+PREVIEW_TEMPLATE_ITEM_OFFSET_Y=230
 PREVIEW_EXAMPLES="gui_wysiwyg_editor"
 
 declare -a examples=()
@@ -206,7 +206,7 @@ else
     while IFS= read -r f; do examples+=("$f"); done < <(find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' ! -name 'gui_widget_color_dialog.rs' ! -name 'gui_widget_font_dialog.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
-    for app in gui_todo_board gui_file_manager gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery; do
+    for app in gui_todo_board gui_file_manager gui_batch_renamer gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery; do
       if [[ -f "${ROOT_DIR}/examples/${app}.rs" ]]; then
         examples+=("${app}")
       fi
@@ -380,25 +380,13 @@ capture_preview() {
   esac
 
   if [[ "${WINDOW_TOOL}" != "xdotool" ]]; then
-    echo "[note] ${example}: preview capture needs xdotool for coordinate clicks; skipping"
-    return 0
+    echo "[fail] ${example}: requested preview capture needs xdotool"
+    return 1
   fi
 
-  local geometry wx wy
-  if ! geometry="$(xdotool getwindowgeometry --shell "${main_wid}" 2>/dev/null)"; then
-    echo "[note] ${example}: could not read the editor window geometry; skipping preview"
-    return 0
-  fi
-  wx="$(printf '%s\n' "${geometry}" | sed -n 's/^X=//p')"
-  wy="$(printf '%s\n' "${geometry}" | sed -n 's/^Y=//p')"
-  if [[ ! "${wx}" =~ ^-?[0-9]+$ || ! "${wy}" =~ ^-?[0-9]+$ ]]; then
-    echo "[note] ${example}: editor window geometry was not numeric; skipping preview"
-    return 0
-  fi
-
-  xdotool mousemove $((wx + PREVIEW_MENU_OFFSET_X)) $((wy + PREVIEW_MENU_OFFSET_Y)); sleep 0.4
+  xdotool mousemove --window "${main_wid}" "${PREVIEW_MENU_OFFSET_X}" "${PREVIEW_MENU_OFFSET_Y}"; sleep 0.4
   xdotool click 1; sleep 1.2
-  xdotool mousemove $((wx + PREVIEW_ITEM_OFFSET_X)) $((wy + PREVIEW_ITEM_OFFSET_Y)); sleep 0.4
+  xdotool mousemove --window "${main_wid}" "${PREVIEW_ITEM_OFFSET_X}" "${PREVIEW_ITEM_OFFSET_Y}"; sleep 0.4
   xdotool click 1
 
   local preview_wid="" deadline=$((SECONDS + 10))
@@ -410,8 +398,8 @@ capture_preview() {
   done
 
   if [[ -z "${preview_wid}" ]]; then
-    echo "[note] ${example}: the preview command opened no second window within 10 s"
-    return 0
+    echo "[fail] ${example}: the preview command opened no second window within 10 s"
+    return 1
   fi
 
   # The preview opens at (0,0) on top of the editor, so the editor's menus
@@ -420,11 +408,11 @@ capture_preview() {
   # is recreated as a new window carrying the design content.
   xdotool windowraise "${main_wid}" >/dev/null 2>&1 || true
   sleep 0.5
-  xdotool mousemove $((wx + PREVIEW_FILE_MENU_OFFSET_X)) $((wy + PREVIEW_FILE_MENU_OFFSET_Y)); sleep 0.4
+  xdotool mousemove --window "${main_wid}" "${PREVIEW_FILE_MENU_OFFSET_X}" "${PREVIEW_FILE_MENU_OFFSET_Y}"; sleep 0.4
   xdotool click 1; sleep 1.0
-  xdotool mousemove $((wx + PREVIEW_TEMPLATE_OFFSET_X)) $((wy + PREVIEW_TEMPLATE_OFFSET_Y)); sleep 1.0
+  xdotool mousemove --window "${main_wid}" "${PREVIEW_TEMPLATE_OFFSET_X}" "${PREVIEW_TEMPLATE_OFFSET_Y}"; sleep 1.0
   xdotool click 1; sleep 0.8
-  xdotool mousemove $((wx + PREVIEW_TEMPLATE_ITEM_OFFSET_X)) $((wy + PREVIEW_TEMPLATE_ITEM_OFFSET_Y)); sleep 0.4
+  xdotool mousemove --window "${main_wid}" "${PREVIEW_TEMPLATE_ITEM_OFFSET_X}" "${PREVIEW_TEMPLATE_ITEM_OFFSET_Y}"; sleep 0.4
   xdotool click 1
 
   # Wait for the recreated preview window (largest visible window other than
@@ -444,7 +432,8 @@ capture_preview() {
   if capture_window "${seeded_wid}" "${preview_file}"; then
     echo "[ok] ${preview_file} (window ${seeded_wid})"
   else
-    echo "[note] ${example}: capture of the preview window failed"
+    echo "[fail] ${example}: capture of the preview window failed"
+    return 1
   fi
 }
 
@@ -511,6 +500,15 @@ prepare_file_manager_fixture() {
   find "${fixture}" -exec touch -t 202401010000.00 {} +
 }
 
+prepare_batch_renamer_fixture() {
+  local fixture="${profile_dir}/rename-fixture"
+  mkdir -p "${fixture}"
+  printf 'Synthetic invoice fixture.\n' >"${fixture}/invoice.txt"
+  printf 'Synthetic photo fixture.\n' >"${fixture}/photo.txt"
+  printf 'Synthetic report fixture.\n' >"${fixture}/report.txt"
+  touch -t 202401010000.00 "${fixture}" "${fixture}"/*.txt
+}
+
 # GALLERY-021/B-450: `gui_photo_gallery` scans a folder pinned through
 # `NGRS_GALLERY_FOLDER`; seed the same deterministic sample set the Windows
 # lane uses (B-363) so the Linux cell shows the gallery instead of the
@@ -527,7 +525,7 @@ prepare_gallery_fixture() {
 }
 
 for example in "${examples[@]}"; do
-  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery)$ ]]; then
+  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_batch_renamer|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery)$ ]]; then
     dest_file="${OUTPUT_DIR}/apps/${example}.png"
   else
     dest_file="${OUTPUT_DIR}/widgets/${example}.png"
@@ -558,6 +556,9 @@ for example in "${examples[@]}"; do
   if [[ "${example}" == "gui_file_manager" ]]; then
     prepare_file_manager_fixture
     fixture_env+=("NGRS_FILE_MANAGER_FOLDER=${profile_dir}/home")
+  elif [[ "${example}" == "gui_batch_renamer" ]]; then
+    prepare_batch_renamer_fixture
+    fixture_env+=("NGRS_BATCH_RENAMER_FOLDER=${profile_dir}/rename-fixture")
   elif [[ "${example}" == "gui_photo_gallery" ]]; then
     prepare_gallery_fixture
     fixture_env+=("NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}")
@@ -591,7 +592,9 @@ for example in "${examples[@]}"; do
   fi
 
   if [[ "${PREVIEW}" -eq 1 ]]; then
-    capture_preview "${example}" "${app_pid}" "${wid}" "${dest_file}"
+    if ! capture_preview "${example}" "${app_pid}" "${wid}" "${dest_file}"; then
+      failures=$((failures + 1))
+    fi
   fi
 
   cleanup_run

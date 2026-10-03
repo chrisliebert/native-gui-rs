@@ -12,6 +12,7 @@ export XDG_CONFIG_HOME="${HOME}/config" XDG_DATA_HOME="${HOME}/data"
 export XDG_CACHE_HOME="${HOME}/cache" XDG_STATE_HOME="${HOME}/state"
 export NGRS_SCREENSHOT_UNDER_XVFB=1 DISPLAY=:999
 export NGRS_FILE_MANAGER_FOLDER="${HOME}" NGRS_GALLERY_FOLDER="${HOME}"
+export NGRS_BATCH_RENAMER_FOLDER="${HOME}"
 printf 'operator data must not be used\n' >"${HOME}/private.txt"
 
 cat >"${test_dir}/bin/cargo" <<'EOF'
@@ -66,15 +67,27 @@ case "$(basename "$0")" in
   gui_todo_board)
     [[ ! -e "${XDG_DATA_HOME}/nrg/todo-board/kanban_tasks.json" ]]
     ;;
+  gui_batch_renamer)
+    [[ "${NGRS_BATCH_RENAMER_FOLDER}" == "${profile}/rename-fixture" ]]
+    [[ -f "${NGRS_BATCH_RENAMER_FOLDER}/invoice.txt" ]]
+    [[ -f "${NGRS_BATCH_RENAMER_FOLDER}/photo.txt" ]]
+    [[ -f "${NGRS_BATCH_RENAMER_FOLDER}/report.txt" ]]
+    [[ ! -e "${NGRS_BATCH_RENAMER_FOLDER}/private.txt" ]]
+    ;;
 esac
 printf '%s\n' "${profile}" >>"${CAPTURE_TEST_DIR}/profiles"
 if [[ "${CAPTURE_TEST_MODE:-}" == failure ]]; then exit 1; fi
+if [[ "${CAPTURE_TEST_MODE:-}" == preview_missing ]]; then exec /bin/sleep 1; fi
 exec /bin/sleep 30
 EOF
 cp "${test_dir}/target/debug/examples/gui_file_manager" \
   "${test_dir}/target/debug/examples/gui_todo_board"
 cp "${test_dir}/target/debug/examples/gui_file_manager" \
   "${test_dir}/target/debug/examples/gui_event_dispatch"
+cp "${test_dir}/target/debug/examples/gui_file_manager" \
+  "${test_dir}/target/debug/examples/gui_batch_renamer"
+cp "${test_dir}/target/debug/examples/gui_file_manager" \
+  "${test_dir}/target/debug/examples/gui_wysiwyg_editor"
 chmod +x "${test_dir}/bin/"* "${test_dir}/target/debug/examples/"*
 export PATH="${test_dir}/bin:${PATH}"
 
@@ -85,12 +98,23 @@ assert_cleaned() {
 }
 
 bash "${ROOT_DIR}/scripts/capture_linux_screenshots.sh" \
-  --example gui_file_manager gui_todo_board gui_event_dispatch --delay 0 --output-dir "${test_dir}/success"
-[[ "$(sort -u "${test_dir}/profiles" | wc -l)" == 3 ]]
+  --example gui_file_manager gui_todo_board gui_event_dispatch gui_batch_renamer --delay 0 --output-dir "${test_dir}/success"
+[[ "$(sort -u "${test_dir}/profiles" | wc -l)" == 4 ]]
 [[ -f "${test_dir}/success/apps/gui_file_manager.png" ]]
 [[ -f "${test_dir}/success/apps/gui_todo_board.png" ]]
 [[ -f "${test_dir}/success/logs/gui_todo_board.log" ]]
 [[ -f "${test_dir}/success/widgets/gui_event_dispatch.png" ]]
+[[ -f "${test_dir}/success/apps/gui_batch_renamer.png" ]]
+assert_cleaned
+
+export CAPTURE_TEST_MODE=preview_missing
+if bash "${ROOT_DIR}/scripts/capture_linux_screenshots.sh" \
+  --example gui_wysiwyg_editor --preview --delay 0 --output-dir "${test_dir}/preview-missing"; then
+  echo "Expected requested preview failure to fail the capture batch" >&2
+  exit 1
+fi
+[[ -f "${test_dir}/preview-missing/apps/gui_wysiwyg_editor.png" ]]
+[[ ! -f "${test_dir}/preview-missing/apps/gui_wysiwyg_editor_preview.png" ]]
 assert_cleaned
 
 export CAPTURE_TEST_MODE=failure

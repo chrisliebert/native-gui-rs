@@ -81,7 +81,9 @@ struct LiveAccessibilitySnapshot {
 }
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-unsafe fn read_accessibility_snapshot(view: *mut objc2::runtime::AnyObject) -> LiveAccessibilitySnapshot {
+unsafe fn read_accessibility_snapshot(
+    view: *mut objc2::runtime::AnyObject,
+) -> LiveAccessibilitySnapshot {
     use objc2::sel;
 
     let label = nsstring_to_string(msg_send![view, accessibilityLabel]);
@@ -151,9 +153,7 @@ fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
     let label = ui
         .create(WidgetKind::Label, Some("Status message"))
         .expect("create label");
-    let canvas = ui
-        .create(WidgetKind::Canvas, None)
-        .expect("create canvas");
+    let canvas = ui.create(WidgetKind::Canvas, None).expect("create canvas");
     let container = ui
         .create(WidgetKind::Container, None)
         .expect("create container");
@@ -238,17 +238,26 @@ fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
         let content_view: *mut AnyObject = msg_send![target_window, contentView];
         let subviews: *mut AnyObject = msg_send![content_view, subviews];
         let sub_count: usize = msg_send![subviews, count];
-        assert_eq!(sub_count, 7, "expected 7 child views in window content view");
+        assert_eq!(
+            sub_count, 7,
+            "expected 7 child views in window content view"
+        );
 
         // Inspect Button
         let btn_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 0usize];
         let btn_snap = read_accessibility_snapshot(btn_view);
         let btn_spec = ui.widget(button).expect("button spec");
-        assert_eq!(btn_snap.label, btn_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(
+            btn_snap.label,
+            btn_spec.accessibility.name.as_deref().unwrap()
+        );
         assert_eq!(btn_snap.label, "Submit Document");
         assert_eq!(btn_snap.title, btn_spec.text.as_deref().unwrap());
         assert_eq!(btn_snap.title, "Submit Form");
-        assert_eq!(btn_snap.help, btn_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(
+            btn_snap.help,
+            btn_spec.accessibility.description.as_deref().unwrap()
+        );
         assert_eq!(btn_snap.help, "Uploads and saves the current form data");
         assert_eq!(btn_snap.role, "AXButton");
 
@@ -256,9 +265,15 @@ fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
         let input_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 1usize];
         let input_snap = read_accessibility_snapshot(input_view);
         let input_spec = ui.widget(text_input).expect("input spec");
-        assert_eq!(input_snap.label, input_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(
+            input_snap.label,
+            input_spec.accessibility.name.as_deref().unwrap()
+        );
         assert_eq!(input_snap.label, "User Name");
-        assert_eq!(input_snap.help, input_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(
+            input_snap.help,
+            input_spec.accessibility.description.as_deref().unwrap()
+        );
         assert_eq!(input_snap.help, "Enter your full legal name");
         assert_eq!(input_snap.role, "AXTextField");
 
@@ -266,9 +281,15 @@ fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
         let lbl_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 2usize];
         let lbl_snap = read_accessibility_snapshot(lbl_view);
         let lbl_spec = ui.widget(label).expect("label spec");
-        assert_eq!(lbl_snap.label, lbl_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(
+            lbl_snap.label,
+            lbl_spec.accessibility.name.as_deref().unwrap()
+        );
         assert_eq!(lbl_snap.label, "Summary Header");
-        assert_eq!(lbl_snap.help, lbl_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(
+            lbl_snap.help,
+            lbl_spec.accessibility.description.as_deref().unwrap()
+        );
         assert_eq!(lbl_snap.help, "Displays overall status of operations");
         assert_eq!(lbl_snap.role, "AXStaticText");
 
@@ -276,20 +297,38 @@ fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
         let canvas_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 3usize];
         let canvas_snap = read_accessibility_snapshot(canvas_view);
         let canvas_spec = ui.widget(canvas).expect("canvas spec");
-        assert_eq!(canvas_snap.label, canvas_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(
+            canvas_snap.label,
+            canvas_spec.accessibility.name.as_deref().unwrap()
+        );
         assert_eq!(canvas_snap.label, "Live Telemetry");
-        assert_eq!(canvas_snap.help, canvas_spec.accessibility.description.as_deref().unwrap());
-        assert_eq!(canvas_snap.help, "Real-time rendering of memory and CPU graphs");
+        assert_eq!(
+            canvas_snap.help,
+            canvas_spec.accessibility.description.as_deref().unwrap()
+        );
+        assert_eq!(
+            canvas_snap.help,
+            "Real-time rendering of memory and CPU graphs"
+        );
         assert_eq!(canvas_snap.role, "AXImage");
-        assert!(canvas_snap.is_element, "Canvas must explicitly opt in to isAccessibilityElement");
+        assert!(
+            canvas_snap.is_element,
+            "Canvas must explicitly opt in to isAccessibilityElement"
+        );
 
         // Inspect Container
         let container_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 4usize];
         let container_snap = read_accessibility_snapshot(container_view);
         let container_spec = ui.widget(container).expect("container spec");
-        assert_eq!(container_snap.label, container_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(
+            container_snap.label,
+            container_spec.accessibility.name.as_deref().unwrap()
+        );
         assert_eq!(container_snap.label, "Form Section");
-        assert_eq!(container_snap.help, container_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(
+            container_snap.help,
+            container_spec.accessibility.description.as_deref().unwrap()
+        );
         assert_eq!(container_snap.help, "Group containing credentials inputs");
         assert_eq!(container_snap.role, "AXGroup");
 
@@ -297,24 +336,42 @@ fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
         let link_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 5usize];
         let link_snap = read_accessibility_snapshot(link_view);
         let link_spec = ui.widget(link).expect("link spec");
-        assert_eq!(link_snap.label, link_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(
+            link_snap.label,
+            link_spec.accessibility.name.as_deref().unwrap()
+        );
         assert_eq!(link_snap.label, "User Guide Link");
         assert_eq!(link_snap.title, link_spec.text.as_deref().unwrap());
         assert_eq!(link_snap.title, "Documentation");
-        assert_eq!(link_snap.help, link_spec.accessibility.description.as_deref().unwrap());
-        assert_eq!(link_snap.help, "Opens developer handbook in default browser");
+        assert_eq!(
+            link_snap.help,
+            link_spec.accessibility.description.as_deref().unwrap()
+        );
+        assert_eq!(
+            link_snap.help,
+            "Opens developer handbook in default browser"
+        );
         assert_eq!(link_snap.role, "AXLink");
 
         // Inspect Creation-time Button
         let cbtn_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 6usize];
         let cbtn_snap = read_accessibility_snapshot(cbtn_view);
         let cbtn_spec = ui.widget(creation_button).expect("creation_button spec");
-        assert_eq!(cbtn_snap.label, cbtn_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(
+            cbtn_snap.label,
+            cbtn_spec.accessibility.name.as_deref().unwrap()
+        );
         assert_eq!(cbtn_snap.label, "Cancel Button");
         assert_eq!(cbtn_snap.title, cbtn_spec.text.as_deref().unwrap());
         assert_eq!(cbtn_snap.title, "Cancel Action");
-        assert_eq!(cbtn_snap.help, cbtn_spec.accessibility.description.as_deref().unwrap());
-        assert_eq!(cbtn_snap.help, "Aborts and rolls back the current transaction");
+        assert_eq!(
+            cbtn_snap.help,
+            cbtn_spec.accessibility.description.as_deref().unwrap()
+        );
+        assert_eq!(
+            cbtn_snap.help,
+            "Aborts and rolls back the current transaction"
+        );
         assert_eq!(cbtn_snap.role, "AXButton");
     }
 
@@ -345,9 +402,15 @@ fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
         let updated_spec = ui.widget(creation_button).expect("updated spec");
 
         assert_eq!(updated_snap.label, "Dismiss Modal");
-        assert_eq!(updated_snap.label, updated_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(
+            updated_snap.label,
+            updated_spec.accessibility.name.as_deref().unwrap()
+        );
         assert_eq!(updated_snap.help, "Dismisses the active modal sheet");
-        assert_eq!(updated_snap.help, updated_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(
+            updated_snap.help,
+            updated_spec.accessibility.description.as_deref().unwrap()
+        );
         assert_eq!(updated_snap.role, "AXButton");
     }
 
