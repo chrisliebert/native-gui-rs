@@ -18,8 +18,50 @@ use crate::widgets::{WidgetId, WidgetKind, WidgetProperty, WidgetSpec};
 
 /// Compatibility bound for the driver; capabilities are supplied by `Backend`.
 #[doc(hidden)]
-pub trait E2eBackend: Backend {}
-impl<B: Backend> E2eBackend for B {}
+pub trait E2eBackend: Backend + 'static {}
+impl<B: Backend + 'static> E2eBackend for B {}
+
+fn parse_key_chord(chord: &str) -> GuiResult<(String, bool, bool, bool)> {
+    if chord.is_empty() {
+        return Err(GuiError::Backend(
+            "e2e.invalid_argument: key chord must not be empty".into(),
+        ));
+    }
+    let parts: Vec<&str> = chord.split('+').map(str::trim).collect();
+    let mut ctrl = false;
+    let mut shift = false;
+    let mut alt = false;
+    let mut key = String::new();
+
+    for (i, part) in parts.iter().enumerate() {
+        if i == parts.len() - 1 && !part.is_empty() {
+            key = (*part).to_owned();
+        } else {
+            match part.to_ascii_lowercase().as_str() {
+                "ctrl" | "control" => ctrl = true,
+                "shift" => shift = true,
+                "alt" => alt = true,
+                _ => {
+                    if i == parts.len() - 1 {
+                        key = (*part).to_owned();
+                    } else {
+                        return Err(GuiError::Backend(format!(
+                            "e2e.invalid_argument: unknown modifier in key chord: {part}"
+                        )));
+                    }
+                }
+            }
+        }
+    }
+
+    if key.is_empty() {
+        return Err(GuiError::Backend(
+            "e2e.invalid_argument: key chord has no main key".into(),
+        ));
+    }
+
+    Ok((key, ctrl, shift, alt))
+}
 
 impl MockBackend {
     pub(crate) fn e2e_mock_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
@@ -73,6 +115,191 @@ impl MockBackend {
                 .push_back(UiEvent::Toggled { widget_id, checked });
         }
         Ok(())
+    }
+
+    pub(crate) fn e2e_mock_press(&mut self, widget_id: WidgetId, chord: &str) -> GuiResult<()> {
+        let (key, ctrl, shift, alt) = parse_key_chord(chord)?;
+        self.events.push_back(UiEvent::KeyDown {
+            widget_id,
+            key: key.clone(),
+            ctrl,
+            shift,
+            alt,
+        });
+        if !ctrl && !alt && key.chars().count() == 1 {
+            self.events.push_back(UiEvent::Char {
+                widget_id,
+                text: key.clone(),
+            });
+        }
+        self.events.push_back(UiEvent::KeyUp {
+            widget_id,
+            key,
+            ctrl,
+            shift,
+            alt,
+        });
+        Ok(())
+    }
+
+    pub(crate) fn e2e_mock_select(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let (selected_text, changed) = {
+            let spec = self
+                .created
+                .get_mut(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            let old = spec.selected_index;
+            spec.selected_index = Some(index);
+            let item_text = spec.items.as_ref().and_then(|items| items.get(index)).cloned();
+            (item_text, old != Some(index))
+        };
+        if changed {
+            self.events.push_back(UiEvent::SelectionChanged {
+                widget_id,
+                selected: selected_text,
+                index: Some(index),
+            });
+        }
+        Ok(())
+    }
+
+    pub(crate) fn e2e_mock_select_text(
+        &mut self,
+        widget_id: WidgetId,
+        start: usize,
+        end: usize,
+    ) -> GuiResult<()> {
+        let spec = self
+            .created
+            .get_mut(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        spec.ensure_property(WidgetProperty::TextSelection)?;
+        let len = spec.text.as_deref().unwrap_or_default().chars().count();
+        if start > end || end > len {
+            return Err(GuiError::Backend(
+                "e2e.invalid_argument: text selection is out of bounds".into(),
+            ));
+        }
+        spec.text_selection = Some((start, end));
+        Ok(())
+    }
+
+    pub(crate) fn e2e_mock_set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        let changed = {
+            let spec = self
+                .created
+                .get_mut(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            spec.ensure_property(WidgetProperty::Value)?;
+            if let Some(min) = spec.min {
+                if value < min {
+                    return Err(GuiError::Backend(format!(
+                        "e2e.invalid_argument: value {value} is below min {min}"
+                    )));
+                }
+            }
+            if let Some(max) = spec.max {
+                if value > max {
+                    return Err(GuiError::Backend(format!(
+                        "e2e.invalid_argument: value {value} is above max {max}"
+                    )));
+                }
+            }
+            let changed = spec.value != Some(value);
+            spec.value = Some(value);
+            changed
+        };
+        if changed {
+            self.events.push_back(UiEvent::ValueChanged {
+                widget_id,
+                value,
+            });
+        }
+        Ok(())
+    }
+
+    pub(crate) fn e2e_mock_scroll(
+        &mut self,
+        widget_id: WidgetId,
+        _delta_x: f64,
+        delta_y: f64,
+    ) -> GuiResult<()> {
+        let spec = self
+            .created
+            .get_mut(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if matches!(
+            spec.kind,
+            WidgetKind::Container
+                | WidgetKind::ListView
+                | WidgetKind::TreeView
+                | WidgetKind::TextArea
+                | WidgetKind::DataGrid
+        ) {
+            let row_offset = (delta_y.round() as i32).max(0) as usize;
+            self.scroll_anchors.insert(widget_id, row_offset);
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget("e2e.scroll"))
+        }
+    }
+
+    pub(crate) fn e2e_mock_drag_to(
+        &mut self,
+        source_id: WidgetId,
+        target_id: WidgetId,
+    ) -> GuiResult<()> {
+        if !self.created.contains_key(&source_id) {
+            return Err(GuiError::WidgetNotFound(source_id.0));
+        }
+        if !self.created.contains_key(&target_id) {
+            return Err(GuiError::WidgetNotFound(target_id.0));
+        }
+        self.events.push_back(UiEvent::DragStarted {
+            widget_id: source_id,
+            indices: vec![0],
+        });
+        self.events.push_back(UiEvent::Dropped {
+            widget_id: target_id,
+            target_index: 0,
+            source_indices: vec![0],
+        });
+        Ok(())
+    }
+
+    pub(crate) fn e2e_mock_close(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let spec = self
+            .created
+            .get_mut(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window
+            && !matches!(
+                spec.kind,
+                WidgetKind::AlertDialog
+                    | WidgetKind::FileChooserDialog
+                    | WidgetKind::ColorDialog
+                    | WidgetKind::FontDialog
+            )
+        {
+            return Err(GuiError::UnsupportedWidget("e2e.close"));
+        }
+        if spec.close_guard == Some(true) {
+            self.events.push_back(UiEvent::CloseRequested { widget_id });
+        } else {
+            self.events.push_back(UiEvent::WindowClosed { widget_id });
+            self.shown.remove(&widget_id);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn e2e_mock_value(&self, widget_id: WidgetId) -> GuiResult<i32> {
+        let spec = self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        spec.value.ok_or_else(|| {
+            GuiError::Backend(format!("widget {} has no value", widget_id.0))
+        })
     }
 }
 
