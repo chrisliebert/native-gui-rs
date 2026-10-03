@@ -1615,6 +1615,8 @@ type Setter = fn(&mut Ui<MockBackend>, WidgetId) -> GuiResult<()>;
 
 fn setter_for(property: WidgetProperty) -> Setter {
     match property {
+        WidgetProperty::LabelAlignment => |ui, id| ui.set_label_alignment(id, LabelAlignment::Center),
+        WidgetProperty::LabelWrap => |ui, id| ui.set_label_wrap(id, LabelWrap::WordChar),
         WidgetProperty::Checked => |ui, id| ui.set_checked(id, true),
         WidgetProperty::Value => |ui, id| ui.set_value(id, 7),
         WidgetProperty::Range => |ui, id| ui.set_range(id, 0, 10),
