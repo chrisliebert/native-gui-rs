@@ -33,8 +33,8 @@ use std::time::Duration;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    declarative::{Container, DeclarativeUi, Label, Window},
-    Ui, UiEvent, WidgetId,
+    declarative::{Container, DeclarativeUi, Label, TextArea, Window},
+    Color, Ui, UiEvent, WidgetId,
 };
 
 #[cfg(any(
@@ -49,14 +49,21 @@ fn main() {
     let mut last_activated_label = WidgetId(0);
     let mut app = Window::new("Native menu example").size(540.0, 270.0).child(
         Container::vertical()
+            .percent_size(1.0, 1.0)
             .padding(16.0)
             .gap(0.0, 6.0)
-            .child(Label::new("Menu structure").size(490.0, 24.0))
-            .child(Label::new("Help").size(490.0, 22.0))
-            .child(Label::new("  About  (Ctrl+A)").size(490.0, 22.0))
-            .child(Label::new("  Help Topics  (Ctrl+Shift+H)").size(490.0, 22.0))
-            .child(Label::new("File").size(490.0, 22.0))
-            .child(Label::new("  Quit  (Ctrl+Q)").size(490.0, 22.0))
+            .child(
+                TextArea::new(
+                    "Menu structure\n\n\
+                     Help\n\
+                       About  (Ctrl+A)\n\
+                       Help Topics  (Ctrl+Shift+H)\n\n\
+                     File\n\
+                       Quit  (Ctrl+Q)",
+                )
+                .bg_color(Color::rgb(245, 248, 252))
+                .flex_grow(1.0),
+            )
             .child(
                 Label::new("Last activated: none yet")
                     .size(490.0, 24.0)

@@ -76,6 +76,10 @@ def manifest(command: list[str]) -> dict:
                 "claimed_effect_ns": 2_000_000,
             },
         },
+        "clock_calibrations": {
+            name: {"evidence_sha256": "6" * 64, "error_samples_ms": [1.0]}
+            for name in ("host", "observer")
+        },
     }
 
 

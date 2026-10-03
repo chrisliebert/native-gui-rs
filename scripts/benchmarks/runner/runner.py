@@ -234,7 +234,7 @@ def _required_provenance(provenance: Any, framework: str) -> list[str]:
         tauri_fields = (
             "frontend_assets_sha256", "cli_version", "plugins_lock_sha256",
             "package_manager_lock_sha256", "webview_engine", "webview_runtime",
-            "official_docs", "license",
+            "official_docs", "license", "frontend_clock_calibration_sha256",
         )
         tauri = provenance.get("tauri")
         if not isinstance(tauri, dict):
@@ -249,12 +249,58 @@ def _required_provenance(provenance: Any, framework: str) -> list[str]:
     return reasons
 
 
+def validate_clock_calibrations(calibrations: Any, framework: str) -> list[str]:
+    reasons: list[str] = []
+    if not isinstance(calibrations, dict):
+        return ["host/observer clock calibration provenance is missing"]
+    required = {"host", "observer"}
+    if framework == "tauri":
+        required.add("frontend")
+    for name in sorted(required):
+        evidence = calibrations.get(name)
+        if not isinstance(evidence, dict):
+            reasons.append(f"{name} clock calibration is missing")
+            continue
+        if not _valid_sha(evidence.get("evidence_sha256")):
+            reasons.append(f"{name} clock calibration evidence hash is invalid")
+        errors = evidence.get("error_samples_ms")
+        if not isinstance(errors, list) or not errors \
+                or any(not isinstance(value, (int, float)) or value < 0 or not _finite(value)
+                       for value in errors):
+            reasons.append(f"{name} clock calibration samples are invalid")
+        elif max(errors) > 1:
+            reasons.append(f"{name} clock calibration error exceeds 1 ms")
+    return reasons
+
+
+def validate_observer(observer: Any) -> list[str]:
+    if not isinstance(observer, dict) or observer.get("status") != "calibrated":
+        return ["presentation observer is unavailable or uncalibrated"]
+    reasons: list[str] = []
+    if observer.get("kind") not in PRESENTATION_SOURCES:
+        reasons.append("observer kind is not compositor/external changed-region evidence")
+    if not _valid_sha(observer.get("calibration_evidence_sha256")):
+        reasons.append("observer calibration evidence hash is missing or invalid")
+    calibration = observer.get("calibration")
+    if not isinstance(calibration, dict):
+        return reasons + ["observer calibration evidence is missing"]
+    checked = calibrate_observer(
+        error_samples_ms=calibration.get("error_samples_ms", []),
+        observer_cost_ns=calibration.get("observer_cost_ns", -1),
+        task_duration_ns=calibration.get("task_duration_ns", 0),
+        resolution_ns=calibration.get("resolution_ns", 0),
+        claimed_effect_ns=calibration.get("claimed_effect_ns", 0),
+    )
+    return reasons + checked["reasons"]
+
+
 def validate_raw(raw: dict[str, Any]) -> list[str]:
     reasons: list[str] = []
     allowed = {
         "schema", "synthetic", "contract", "run_id", "workload",
         "expected_service_roles", "provenance", "sampling", "cache_evidence",
-        "markers", "observer", "attribution", "process", "samples", "reasons",
+        "clock_calibrations", "markers", "observer", "attribution", "process",
+        "samples", "reasons",
         "status", "complete",
     }
     extra = set(raw) - allowed
@@ -306,6 +352,8 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
         if sampling["order"] != expected or framework not in expected:
             reasons.append("paired block order does not match the frozen seeded shuffle")
     reasons.extend(_required_provenance(raw.get("provenance"), framework))
+    if raw.get("status") == "measured":
+        reasons.extend(validate_clock_calibrations(raw.get("clock_calibrations"), framework))
     markers = raw.get("markers")
     required_markers = ("ready", "input", "presentation", "complete")
     if not isinstance(markers, dict):
@@ -322,23 +370,7 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
         if raw.get("status") == "measured":
             reasons.append("presentation observer is unavailable or uncalibrated")
     elif raw.get("status") == "measured":
-        if observer.get("kind") not in PRESENTATION_SOURCES:
-            reasons.append("observer kind is not compositor/external changed-region evidence")
-        if not _valid_sha(observer.get("calibration_evidence_sha256")):
-            reasons.append("observer calibration evidence hash is missing or invalid")
-        calibration = observer.get("calibration")
-        if not isinstance(calibration, dict):
-            reasons.append("observer calibration evidence is missing")
-        else:
-            checked = calibrate_observer(
-                error_samples_ms=calibration.get("error_samples_ms", []),
-                observer_cost_ns=calibration.get("observer_cost_ns", -1),
-                task_duration_ns=calibration.get("task_duration_ns", 0),
-                resolution_ns=calibration.get("resolution_ns", 0),
-                claimed_effect_ns=calibration.get("claimed_effect_ns", 0),
-            )
-            if checked["status"] != "calibrated":
-                reasons.extend(checked["reasons"])
+        reasons.extend(validate_observer(observer))
     attribution = raw.get("attribution")
     if isinstance(attribution, dict):
         reasons.extend(validate_attribution(
@@ -368,6 +400,14 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
                     and marker.get("clock_domain") == CLOCK_DOMAIN)
                for key in required_markers for marker in markers.get(key, [])):
             reasons.append("measured result contains an invalid marker clock")
+        for key in required_markers:
+            for marker in markers.get(key, []):
+                if marker.get("source_clock_domain", CLOCK_DOMAIN) != CLOCK_DOMAIN and (
+                    not _valid_sha(marker.get("clock_conversion_sha256"))
+                    or not isinstance(marker.get("clock_error_ms"), (int, float))
+                    or marker["clock_error_ms"] > 1
+                ):
+                    reasons.append(f"{key} marker clock conversion is missing or exceeds 1 ms")
         if all(markers.get(key) for key in required_markers):
             endpoints = [markers[key][0]["timestamp_ns"] for key in required_markers]
             if endpoints != sorted(endpoints):
@@ -513,10 +553,11 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
                     errors.append(f"cannot terminate owned pid {identity.pid}: {exc}")
         time.sleep(0.02)
     table = scan_proc()
-    live = owned_identities(process.pid, table)
+    live = [item for item in owned_identities(process.pid, table) if item.state != "Z"]
     live.extend(
         table[pid] for pid, start_ticks in known.items()
         if pid in table and table[pid].start_ticks == start_ticks
+        and table[pid].state != "Z"
         and all(item.pid != pid for item in live)
     )
     for identity in live:
@@ -611,6 +652,7 @@ def _new_raw(manifest: dict[str, Any], synthetic: bool) -> dict[str, Any]:
             "order": manifest.get("paired_order"),
         },
         "cache_evidence": manifest.get("cache_evidence"),
+        "clock_calibrations": manifest.get("clock_calibrations"),
         "markers": {"ready": [], "input": [], "presentation": [], "complete": []},
         "observer": manifest.get("observer", {
             "status": "unavailable",
@@ -683,7 +725,11 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         "workload task" in reason or "framework is outside" in reason or
         "paired block" in reason or "seeded paired" in reason
     )]
+    blocking.extend(validate_clock_calibrations(manifest.get("clock_calibrations"), framework))
+    blocking.extend(validate_observer(raw["observer"]))
     if blocking:
+        reasons.extend(blocking)
+        raw["reasons"] = list(dict.fromkeys(reasons))
         raw["status"] = "invalid"
         write_immutable(output, raw)
         return raw
@@ -825,6 +871,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                     recorded = {key: event[key] for key in (
                         "timestamp_ns", "clock_domain", "source", "count",
                         "observer_kind", "evidence_sha256", "oracle_pass", "durable_output",
+                        "source_clock_domain", "clock_conversion_sha256", "clock_error_ms",
                     ) if key in event}
                     raw["markers"][group].append(recorded)
                     if group == "complete":
@@ -872,21 +919,38 @@ def run_manifest(manifest: dict[str, Any], output: Path,
     if process is not None and process.poll() is not None:
         raw["process"]["exit_code"] = process.returncode
     if raw["samples"] and cgroup_path:
-        sample_pids = sorted({pid for sample in raw["samples"] for pid in sample["pids"]})
-        identities_by_pid: dict[int, dict[str, Any]] = {}
+        sampled: dict[tuple[int, int], dict[str, Any]] = {}
         for sample in raw["samples"]:
             for item in sample["processes"]:
-                identities_by_pid[item["pid"]] = item
+                sampled[(item["pid"], item["start_ticks"])] = item
         registrations = raw["attribution"].get("service_registrations", [])
+        registered_pairs = {
+            (item.get("pid"), item.get("start_ticks"))
+            for item in registrations if isinstance(item, dict)
+        }
+        known_pairs = set(known.items())
+        unowned = sorted(pair for pair in sampled
+                         if pair not in known_pairs and pair not in registered_pairs)
+        service_roles = {
+            (item.get("pid"), item.get("start_ticks")): item.get("role")
+            for item in registrations if isinstance(item, dict)
+        }
+        identities = []
+        for pair, item in sorted(sampled.items()):
+            identity = dict(item)
+            if pair in service_roles:
+                identity["role"] = service_roles[pair]
+            identities.append(identity)
         raw["attribution"] = {
-            "status": "complete",
+            "status": "complete" if not unowned else "incomplete",
             "provider": "linux-cgroup-v2",
             "scope_path": cgroup_path,
-            "inventory_complete": True,
-            "unattributed_services": [],
-            "processes": [identities_by_pid[pid] for pid in sample_pids
-                          if pid in identities_by_pid],
-            "cgroup_pids": sample_pids,
+            "inventory_complete": not unowned,
+            "unattributed_services": [f"{pid}:{start}" for pid, start in unowned],
+            "processes": identities,
+            "cgroup_pids": [
+                {"pid": pid, "start_ticks": start} for pid, start in sorted(sampled)
+            ],
             "service_registrations": registrations,
         }
     elif raw["attribution"].get("status") == "unavailable":

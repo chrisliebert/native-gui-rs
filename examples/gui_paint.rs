@@ -446,13 +446,16 @@ fn native_main() {
         .expect("scroll container");
     ui.set_container_scroll(scroll, true, true)
         .expect("scroll policy");
+    ui.set_background_color(scroll, Color::rgb(0xEE, 0xEE, 0xEE))
+        .expect("scroll background");
     ui.set_min_size(scroll, 800, 500).expect("scroll minimum");
     ui.set_flex_grow(scroll, 1.0).expect("scroll grows");
     ui.attach(root, scroll).expect("attach scroll");
     let canvas = ui
         .create(WidgetKind::Canvas, None)
         .expect("canvas should be created");
-    ui.set_size(canvas, 800, 600).expect("canvas size");
+    ui.set_min_size(canvas, 800, 600).expect("canvas minimum");
+    ui.set_flex_grow(canvas, 1.0).expect("canvas grows");
     ui.attach(scroll, canvas).expect("attach canvas");
     let _ = ui.set_accessible_name(canvas, "Drawing canvas");
 
@@ -488,7 +491,7 @@ fn native_main() {
         match PaintDocument::open(Path::new(&path)) {
             Ok(loaded) => {
                 doc = loaded;
-                let _ = ui.set_size(canvas, doc.width() as i32, doc.height() as i32);
+                let _ = ui.set_min_size(canvas, doc.width() as i32, doc.height() as i32);
             }
             Err(error) => eprintln!("[gui_paint] self-demo open failed: {error}"),
         }
@@ -708,8 +711,11 @@ fn native_main() {
                         match PaintDocument::open(Path::new(&path)) {
                             Ok(loaded) => {
                                 doc = loaded;
-                                let _ =
-                                    ui.set_size(canvas, doc.width() as i32, doc.height() as i32);
+                                let _ = ui.set_min_size(
+                                    canvas,
+                                    doc.width() as i32,
+                                    doc.height() as i32,
+                                );
                                 let _ = apply_surface(&mut ui, canvas, &doc);
                             }
                             Err(error) => {
@@ -820,7 +826,7 @@ fn handle_menu(
     if item_id == item_new {
         if let Ok(fresh) = PaintDocument::new(800, 600) {
             *doc = fresh;
-            let _ = ui.set_size(canvas, 800, 600);
+            let _ = ui.set_min_size(canvas, 800, 600);
             let _ = apply_surface(ui, canvas, doc);
         }
     } else if item_id == item_undo {

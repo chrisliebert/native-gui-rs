@@ -249,6 +249,17 @@ class StatisticsTests(unittest.TestCase):
         with self.assertRaises(report.ValidationError):
             report.nearest_rank([], 0.95)
 
+    def test_relative_only_gate_and_lifecycle_curve(self) -> None:
+        kpi = next(k for k in CONTRACT["kpis"] if k["id"] == "throughput")
+        result = report.paired_statistics([(120, 100)] * 30, kpi, CONTRACT["sampling"])
+        self.assertEqual(report.practical(result, kpi), "win")
+        result["intervals"]["relative_benefit"] = [-0.06, 0.02]
+        self.assertEqual(report.practical(result, kpi), "inconclusive")
+        self.assertEqual(report.lifecycle_slope([1000 + 3 * i for i in range(100)]), 3)
+        self.assertEqual(report.lifecycle_slope([1000 - 3 * i for i in range(100)]), -3)
+        with self.assertRaises(report.ValidationError):
+            report.lifecycle_slope([1000] * 99)
+
 
 class ReportingTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -278,14 +289,20 @@ class ReportingTests(unittest.TestCase):
         for status in ("failed", "invalid", "unsupported", "not-run", "not-implemented"):
             with self.subTest(status=status):
                 original = copy.deepcopy(attempts[0])
+                raw_original = report.parse_json(
+                    (self.fixture.root / attempts[0]["raw"]).read_bytes())
                 attempts[0].update(status=status, reason="synthetic explicit gap", value=None)
                 if status == "failed":
                     attempts[0].update(censored=True, censor_boundary=300000)
+                self.fixture.put(attempts[0]["raw"], {name: attempts[0][name] for name in
+                    ("run_id", "session", "block", "status", "reason",
+                     "censored", "censor_boundary")})
                 result = self.fixture.result()
                 self.assertEqual(result["cells"][1]["counts"].get(status, 0), 1)
                 self.assertTrue(any("non-measured" in reason for reason in self.fixture.rows()[0]["reasons"]))
                 self.assertIsNone(self.fixture.rows()[0]["statistics"])
                 attempts[0] = original
+                self.fixture.put(original["raw"], raw_original)
         attempts.pop()
         result = self.fixture.result()
         self.assertEqual(result["cells"][1]["missing_count"], 1)
@@ -317,8 +334,9 @@ class ReportingTests(unittest.TestCase):
 
     def test_checksum_missing_provenance_and_nonfinite_samples(self) -> None:
         (self.fixture.root / "source").write_bytes(b"tampered")
-        with self.assertRaisesRegex(report.ValidationError, "SHA-256 mismatch"):
-            self.fixture.result()
+        result = self.fixture.result()
+        self.assertTrue(any("SHA-256 mismatch" in issue for issue in result["global_issues"]))
+        self.assertTrue(all(row["statistics"] is None for row in result["comparisons"]))
         self.fixture.put("source", {"synthetic": True, "name": "source"})
         cell = self.fixture.bundle["cells"][0]
         del cell["provenance"]["framework_version"]
@@ -414,6 +432,91 @@ class ReportingTests(unittest.TestCase):
         self.assertEqual(report.main(args), 2)
         self.assertEqual(report.main(["--input", str(input_path),
                                       "--json", str(input_path), "--markdown", str(md_path)]), 2)
+
+    def test_frozen_fixture_specification_and_w1_trace(self) -> None:
+        self.assertEqual(report.digest((Path(__file__).parent / "fixture-v1.json").read_bytes()),
+                         "265dd96e62affaf853b600f7aa0a13bb752d65d9f40a6e0d6451cbec3206a208")
+        data = report.w1_trace()
+        self.assertEqual(len(data.splitlines()), 1065)
+        fingerprint = 14695981039346656037
+        for byte in data:
+            fingerprint = ((fingerprint ^ byte) * 1099511628211) & ((1 << 64) - 1)
+        self.assertEqual(f"{fingerprint:016x}", "742fc84974d9cfeb")
+        self.fixture.put("trace", [["invalid trace"]])
+        self.assertTrue(any("trace" in reason for reason in self.fixture.rows()[0]["reasons"]))
+
+    def test_generated_negative_tie_and_zero_reports(self) -> None:
+        for left, right, expected in ((120, 100, "loss"), (100, 100, "practical-equivalence"),
+                                      (10, 0, "inconclusive"), (0, 100, "win")):
+            with self.subTest(left=left, right=right):
+                with tempfile.TemporaryDirectory() as directory:
+                    fixture = SyntheticBundle(Path(directory), left, right)
+                    rows = fixture.rows()
+                    self.assertTrue(all(row["verdict"] == expected for row in rows))
+                    if right == 0:
+                        self.assertIsNone(rows[0]["statistics"]["signed_percent_delta"])
+                        self.assertIsNone(rows[0]["statistics"]["intervals"]["signed_percent_delta"])
+                    if left == 0:
+                        self.assertIsNone(rows[0]["statistics"]["speedup"])
+
+    def test_repeat_session_conflict_suppresses_win(self) -> None:
+        cell = self.fixture.bundle["cells"][0]
+        for attempt in cell["attempts"][30:]:
+            raw = report.parse_json((self.fixture.root / attempt["raw"]).read_bytes())
+            raw.update(samples=[120], summary=120)
+            self.fixture.put(attempt["raw"], raw)
+            attempt["value"] = 120
+        rows = self.fixture.rows()
+        self.assertEqual([row["practical"] for row in rows], ["win", "loss"])
+        self.assertTrue(all(row["verdict"] == "inconclusive" for row in rows))
+
+    def test_operation_tracks_never_enter_headline_family_retrospectively(self) -> None:
+        for cell in self.fixture.bundle["cells"]:
+            cell["config"]["operation"] = "partial-trace"
+        rows = self.fixture.rows()
+        self.assertTrue(all(row["family"] == "exploratory" for row in rows))
+        self.assertTrue(all(row["verdict"] == "inconclusive" for row in rows))
+        self.assertTrue(all("holm" not in row for row in rows))
+
+    def test_failed_unknown_session_and_extra_attempt_cannot_disappear(self) -> None:
+        extra = copy.deepcopy(self.fixture.bundle["cells"][0]["attempts"][0])
+        extra.update(session="undeclared-session", run_id="extra", status="failed",
+                     reason="synthetic failure", value=None)
+        self.fixture.put("extra-raw", {name: extra[name] for name in (
+            "run_id", "session", "block", "status", "reason", "censored", "censor_boundary")})
+        extra["raw"] = "extra-raw"
+        self.fixture.bundle["cells"][0]["attempts"].append(extra)
+        result = self.fixture.result()
+        self.assertTrue(all(row["statistics"] is None for row in self.fixture.rows()))
+        self.assertEqual(result["cells"][1]["counts"]["failed"], 1)
+        self.assertEqual(len(result["cells"][1]["attempts"]), 61)
+
+    def test_shipping_is_exact_and_has_no_significance_claim(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = SyntheticBundle(Path(directory), 1000, 1200, "shipping",
+                                      statistic="exact")
+            rows = fixture.rows()
+            self.assertTrue(all(row["verdict"] == "descriptive" for row in rows))
+            self.assertTrue(all(row["statistics"]["p_value"] is None for row in rows))
+            self.assertTrue(all(row["statistics"]["speedup"] is None for row in rows))
+
+    def test_tauri_and_negative_lifecycle_curve_remain_exploratory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = SyntheticBundle(Path(directory), -3, 2, "lifecycle_slope",
+                                      "W6", "slope")
+            rows = fixture.rows()
+            self.assertTrue(all(row["statistics"]["absolute_delta"] == -5 for row in rows))
+            self.assertTrue(all(row["verdict"] == "exploratory" for row in rows))
+            fixture.bundle["cells"][1]["provenance"]["tauri"]["webview"] = ""
+            self.assertTrue(any("tauri.webview" in reason for reason in fixture.rows()[0]["reasons"]))
+
+    def test_artifact_escape_and_missing_hash_remain_visible(self) -> None:
+        self.fixture.bundle["artifacts"]["../escape"] = "0" * 64
+        result = self.fixture.result()
+        self.assertTrue(any("escapes bundle" in reason for reason in result["global_issues"]))
+        del self.fixture.bundle["artifacts"]["../escape"]
+        del self.fixture.bundle["artifacts"]["fixture"]
+        self.assertTrue(any("immutable manifest" in reason for reason in self.fixture.rows()[0]["reasons"]))
 
 
 if __name__ == "__main__":
