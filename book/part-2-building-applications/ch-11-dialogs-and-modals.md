@@ -150,12 +150,13 @@ windows").
 The File Manager uses the same window for prompt, confirm, and message modes, but
 the content changes between presentations. Its shared helper wraps long and
 multiline messages into separate labels, reserves the lower row for distinct action
-buttons, and computes the initial geometry before showing the window. It registers
-the dialog as an additional layout root and reflows its current content after a
-`WindowResized` event; this is useful when a secondary window must resize without
-replacing the main window's layout root. Prompt focus remains in the input; confirm
-and message focus remains on OK. The shell retains Enter submission, Escape
-cancellation, and the existing Cancel action. See the concrete flow in
+buttons, computes the root layout, then reapplies explicit geometry to the message
+lines and controls before showing the window. It registers the dialog as an
+additional layout root and reflows its current content after a `WindowResized`
+event; this is useful when a secondary window must resize without replacing the
+main window's layout root. Prompt focus remains in the input; confirm and message
+focus remains on OK. The shell retains Enter submission, Escape cancellation, and
+the existing Cancel action. See the concrete flow in
 [Chapter 29](../part-5-case-studies/ch-29-file-manager.md).
 
 > **Honesty.** The dialog geometry and message-wrapping regressions run on Mock;

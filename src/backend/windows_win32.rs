@@ -7122,6 +7122,76 @@ impl Backend for Win32Backend {
         }
     }
 
+    fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        match widget.kind {
+            WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
+                const LVM_GETITEMCOUNT: u32 = 0x1004;
+                const LVM_GETTOPINDEX: u32 = 0x1027;
+                const LVM_GETCOUNTPERPAGE: u32 = 0x1028;
+                let hwnd = widget.hwnd;
+                // SAFETY: The live report-view HWND is owned by this backend; these synchronous messages use scalar arguments and return scalar counts.
+                unsafe {
+                    let count =
+                        SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                    if count <= 0 {
+                        return Ok(false);
+                    }
+                    let top =
+                        SendMessageW(hwnd, LVM_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                    let page =
+                        SendMessageW(hwnd, LVM_GETCOUNTPERPAGE, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                    Ok(top >= 0 && page > 0 && top.saturating_add(page) >= count)
+                }
+            }
+            WidgetKind::DataList | WidgetKind::ListView => {
+                const LB_GETCOUNT: u32 = 0x018B;
+                const LB_GETITEMRECT: u32 = 0x0198;
+                let hwnd = widget.hwnd;
+                // SAFETY: The list HWND is live on the UI thread; the output RECT remains valid through the synchronous message call.
+                unsafe {
+                    let count = SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                    if count <= 0 {
+                        return Ok(false);
+                    }
+                    let mut row = RECT::default();
+                    let result = SendMessageW(
+                        hwnd,
+                        LB_GETITEMRECT,
+                        Some(WPARAM((count - 1) as usize)),
+                        Some(LPARAM(&mut row as *mut RECT as isize)),
+                    )
+                    .0;
+                    if result < 0 {
+                        return Err(GuiError::Backend(
+                            "LB_GETITEMRECT failed while checking the last visible row".to_owned(),
+                        ));
+                    }
+                    let mut client = RECT::default();
+                    GetClientRect(hwnd, &mut client)
+                        .map_err(|error| GuiError::Backend(error.to_string()))?;
+                    Ok(row.bottom > client.top && row.top < client.bottom)
+                }
+            }
+            WidgetKind::DataGrid => {
+                let row_count = unsafe {
+                    let Some(state) = grid_state_ptr(widget.hwnd) else {
+                        return Ok(false);
+                    };
+                    (*state).model.row_count()
+                };
+                if row_count == 0 {
+                    return Ok(false);
+                }
+                // SAFETY: The grid HWND and its model are backend-owned; the helper clips the final row to the live client viewport.
+                unsafe { Ok(grid_row_screen_rect(widget.hwnd, row_count - 1).is_some()) }
+            }
+            _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
+        }
+    }
+
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));

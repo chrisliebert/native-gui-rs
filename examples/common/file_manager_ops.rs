@@ -391,12 +391,10 @@ fn layout_dialog<B: Backend>(ui: &mut Ui<B>, dialog: &DialogWidgets) -> GuiResul
         ui.remove(line_id)?;
     }
 
-    for (index, line) in lines.iter().enumerate() {
+    for line in &lines {
         let line_id = ui.create(WidgetKind::Label, Some(line))?;
         ui.attach(dialog.message, line_id)?;
         dialog.message_lines.borrow_mut().push(line_id);
-        ui.set_size(line_id, content_width, 20)?;
-        ui.set_position(line_id, 0, index as i32 * 20)?;
     }
 
     let message_height = lines.len() as i32 * 20;
@@ -426,6 +424,10 @@ fn layout_dialog<B: Backend>(ui: &mut Ui<B>, dialog: &DialogWidgets) -> GuiResul
         ui.set_size(dialog.cancel, 84, 32)?;
         ui.set_position(dialog.cancel, content_width - 84, 0)?;
         ui.set_position(dialog.ok, content_width - 178, 0)?;
+    }
+    for (index, line_id) in dialog.message_lines.borrow().iter().copied().enumerate() {
+        ui.set_size(line_id, content_width, 20)?;
+        ui.set_position(line_id, 0, index as i32 * 20)?;
     }
     dialog.size.set((width, height));
     Ok(())

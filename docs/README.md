@@ -16,8 +16,7 @@ From the repository root, launch the Browser to search the example catalog,
 read each example's description and docs, preview available screenshots, and
 start an example with one click. Run the command for your desktop:
 
-- **Linux** (requires GTK4 development libraries and a desktop display):
-  `cargo run --features gtk-backend --example gui_example_browser`
+- **Linux:** `cargo run --features gtk-backend --example gui_example_browser`
 - **Windows:** `cargo run --features windows-backend --example gui_example_browser`
 - **macOS:** `cargo run --features cocoa-backend --example gui_example_browser`
 

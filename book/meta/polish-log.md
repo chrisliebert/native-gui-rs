@@ -2,6 +2,16 @@
 
 ## Maintenance updates
 
+### File Manager dialog geometry after layout (2026-10-03 UTC)
+
+- Trigger: `cargo test --examples` found message lines collapsing to zero size
+  after the dialog's root layout pass.
+- Reapplied each wrapped message line's explicit size and position after layout
+  computation; fixed Paint text gesture tracking and monospace family matching
+  exposed by the same example-suite run; clarified Chapter 11 and Chapter 30.
+- Verification: focused file-manager and Paint tests, GTK toolbar regression,
+  and book hygiene checks pass.
+
 ### Getting started with the Example Browser (2026-10-03 UTC)
 
 - Trigger: make the existing Example Browser easy to find and run from the

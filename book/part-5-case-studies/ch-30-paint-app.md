@@ -151,6 +151,11 @@ free of GUI toolkit dependencies: it can be compiled into a headless test binary
 driven by a command-line script, or connected to an alternative renderer without
 altering a single line of paint logic.
 
+The Text tool is a floating insertion state rather than a raster stroke, but the
+engine still tracks its pointer gesture as active. Pointer-up can then report the
+text bounds for redraw, and Escape reaches the text-cancel path; committing the
+buffer remains a separate operation from ending the pointer gesture.
+
 ---
 
 ## 2. Two Pixel Paths: Committed Raster vs. In-Progress Scene
