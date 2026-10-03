@@ -29,11 +29,10 @@ use nrg::artprov::IconRole;
 use nrg::theme::{Theme, ThemeMode};
 use nrg::toolbar::{ToolDisplay, ToolId, ToolSpec, ToolbarItem};
 use nrg::widgets::{Color, ContainerDirection, TextRun, TextStyle};
-use nrg::{Backend, GuiError, GuiResult, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind};
+use nrg::{Backend, GuiResult, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind};
 
 use markdown_core::{
     is_markdown_file, Document, DropPayload, InlineFormat, LinePrefix, Role, Span, Stats,
-    APP_NAME,
 };
 
 // ---------------------------------------------------------------------------
@@ -636,9 +635,8 @@ impl MarkPad {
             }
             Err(e) => {
                 let err_msg = format!("Failed to open {}: {e}", path.display());
-                self.status_message = Some(err_msg.clone());
-                let _ = self.sync_chrome(ui);
-                ui.show_alert("Open Error", &err_msg)
+                self.status_message = Some(err_msg);
+                self.sync_chrome(ui)
             }
         }
     }
@@ -661,9 +659,8 @@ impl MarkPad {
             }
             Err(e) => {
                 let err_msg = format!("Save failed: {e}");
-                self.status_message = Some(err_msg.clone());
-                let _ = self.sync_chrome(ui);
-                ui.show_alert("Save Error", &err_msg)
+                self.status_message = Some(err_msg);
+                self.sync_chrome(ui)
             }
         }
     }
@@ -680,9 +677,8 @@ impl MarkPad {
             }
             Err(e) => {
                 let err_msg = format!("Save As failed: {e}");
-                self.status_message = Some(err_msg.clone());
-                let _ = self.sync_chrome(ui);
-                ui.show_alert("Save As Error", &err_msg)
+                self.status_message = Some(err_msg);
+                self.sync_chrome(ui)
             }
         }
     }
@@ -1102,10 +1098,8 @@ impl<B: Backend> App<B> for MarkPad {
                         self.toggle_word_wrap();
                         self.sync_chrome(ui)?;
                     } else if item_id == menus.item_about {
-                        ui.show_alert(
-                            "About MarkPad",
-                            "MarkPad v1.0 — Live Markdown Word Processor\nBuilt with nrg native controls.",
-                        )?;
+                        self.status_message = Some("MarkPad v1.0 — Live Markdown Word Processor".to_owned());
+                        self.sync_chrome(ui)?;
                     }
                 }
             }
