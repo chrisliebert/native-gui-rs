@@ -147,14 +147,26 @@ fn main() {
     ui.set_min_size(output_label, 0, 24)
         .expect("output label minimum");
 
+    let log_panel = ui
+        .create(WidgetKind::Container, None)
+        .expect("log panel should be created");
+    ui.set_container_direction(log_panel, ContainerDirection::Vertical)
+        .expect("log panel direction");
+    ui.attach(root, log_panel).expect("attach log panel");
+    ui.set_min_size(log_panel, 648, 300)
+        .expect("log panel minimum");
+    ui.set_flex_grow(log_panel, 1.0).expect("log panel grow");
+    ui.set_background_color(log_panel, Color::rgb(0xFF, 0xFF, 0xFF))
+        .expect("log panel background");
+
     let log_widget = ui
         .create(
             WidgetKind::TextArea,
             Some("Press Start to run the command; its output tail appears here."),
         )
         .expect("log should be created");
-    ui.attach(root, log_widget).expect("attach log");
-    ui.set_min_size(log_widget, 648, 300).expect("log minimum");
+    ui.attach(log_panel, log_widget).expect("attach log");
+    ui.set_min_size(log_widget, 0, 0).expect("log minimum");
     ui.set_flex_grow(log_widget, 1.0).expect("log grow");
     ui.set_background_color(log_widget, Color::rgb(0xFF, 0xFF, 0xFF))
         .expect("log background");
