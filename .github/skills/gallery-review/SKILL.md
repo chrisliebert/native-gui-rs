@@ -20,7 +20,7 @@ Reviews the shared screenshot matrix for defects, separates stale assets from cu
 | `scripts/update_screenshot_gallery.py` | Generator/verifier (`--verify`, `--stats`) |
 | `scripts/capture_windows_screenshots.ps1` | Win32 lane capture (window-scoped, never desktop) |
 | `scripts/capture_linux_screenshots.sh`, `scripts/capture_gui_widget_screenshots.sh` | GTK lane (Xvfb) |
-| `scripts/capture_macos_screenshots.sh`, `scripts/capture_mobile_screenshots.sh` | macOS/mobile lanes (host-dependent); the macOS script validates window-scoped PNGs (B-448) |
+| `scripts/capture_macos_screenshots.sh` | macOS lane (host-dependent); the script validates window-scoped PNGs (B-448) |
 | `scripts/crop_macos_screenshots.py` | macOS crop/audit utility for legacy full-desktop PNGs (dry-run, then `--write`) |
 
 Never hand-edit a generated file — run the generator.
@@ -50,7 +50,6 @@ Read the manifest `summary` (or run `--stats`). Lane rules:
 - **windows (Win32)** — fully verifiable on a Windows host (build + capture + visual).
 - **linux (GTK4)** — needs a Linux host with Xvfb; from Windows, compare content/consistency only and mark runtime findings lane-pending.
 - **macos (Cocoa)** — captured (49 assets): 31 frames were re-cropped in place (B-446) and 18 are known defective pending an on-Mac re-capture (B-447/B-448). `scripts/capture_macos_screenshots.sh` is window-scoped and size-validated (a desktop grab now fails loudly); legacy assets are repaired with `scripts/crop_macos_screenshots.py` (needs `pillow`+`numpy`). Compile/test claims belong to the `macos-verify` skill.
-- **android / ios** — `planned`; no captures expected. Do not file defects against empty lanes.
 
 ## Step 3 — Visual sweep
 
@@ -128,7 +127,7 @@ Classification:
 | Fresh is healthy | **Stale asset** — file a re-capture row (asset predates a fix) |
 | Fresh differs but both imperfect | Note drift; file the current-state defect and list the asset for re-capture |
 
-GTK lane equivalent (needs a Linux host): `bash scripts/capture_linux_screenshots.sh` (Xvfb), then `--verify`. Mobile/macOS captures are host-gated; do not fake them.
+GTK lane equivalent (needs a Linux host): `bash scripts/capture_linux_screenshots.sh` (Xvfb), then `--verify`. macOS captures are host-gated; do not fake them.
 
 ## Step 5 — File findings in the shared backlog
 

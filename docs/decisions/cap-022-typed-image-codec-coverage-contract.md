@@ -361,7 +361,7 @@ row should be filed by the scheduling owner (the B-161/B-573 precedent) and must
 - **Art-provider adoption** (artprov `to_bmp`/raster hand-off): artprov already produces RGBA;
   switching its consumers to typed resources is a follow-up outside this contract.
 - Color management/ICC, CMYK, RAW/HEIC/AVIF, print lifecycle (B-170), Vulkan texture upload,
-  and mobile `ResourceHandle` (its own contract, `docs/mobile-design/006`) are all untouched.
+  and `ResourceHandle` are all untouched.
 
 ## 10. Open questions and risks
 

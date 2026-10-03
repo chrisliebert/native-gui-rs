@@ -85,7 +85,6 @@ The matrix records three deliberate architectural scope boundaries:
   2. `L1` unit semantics and `L2` functional flows across 339 library tests;
   3. `L3` live AppKit contract testing in `tests/cocoa_contracts.rs`, which validates runtime invariants on live `NSView` instances without mocking: transactional refusal taxonomy (`UnsupportedWidget` on buttons, `Backend` error on inverted slider ranges), tree cycle rejection, cascading window destruction, automatic container flow frames (`plan_flow`), link styling and SF Symbols toolbar mapping, separator aspect filling, split pane ratios (`plan_split`), and surface boundary persistence (`NSBezelBorder` and `NSShadow`);
   4. `L4` visual ground truth: 56 of 58 native examples captured as window-scoped Retina PNGs in `docs/screenshots/macos/`, with only Vulkan-dependent examples (`gui_widget_vulkan_canvas`, `gui_vulkan_paint`) cleanly returning `UnsupportedWidget` (CAP-026).
-- **Permanent Exclusion of Mobile Platforms**: Mobile targets (Android, iOS) are permanently excluded from the library scope. The former `MOBILE-001` and `MOBILE-002` cells were formally retired in September 2026. The project concentrates exclusively on workstation desktop OS control fidelity (Windows, Linux, macOS).
 
 ---
 

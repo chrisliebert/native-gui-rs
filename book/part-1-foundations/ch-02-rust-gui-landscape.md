@@ -122,9 +122,6 @@ need. The audits are the project doing that work for the ecosystems it came from
 A landscape chapter must end with fences, because "framework that does a bit of
 everything" is how projects lose their identity.
 
-- **Not a mobile toolkit.** Android and iOS are permanently excluded from the project
-  to preserve desktop ergonomic fidelity, information density, and OS control depth
-  (see Chapter 35). Desktop code written against this library will not become a mobile app.
 - **Not a web toolkit.** There is no HTML story and no browser target. If the web is
   your primary surface, a webview shell is the right choice.
 - **Not a drawing framework.** `Canvas` and `CanvasSurface` (Chapter 14) give you a
@@ -166,7 +163,7 @@ choice less intimidating than it used to be — not to claim it is always correc
   distinctive architectural bet.
 - The project audits itself against wxWidgets, Qt, and GTK sample suites and records
   what it does *not* cover.
-- Non-goals — mobile, web, drawing framework, CSS-like styling — are stated so you
+- Non-goals — web, drawing framework, CSS-like styling — are stated so you
   can rule the library in or out quickly.
 
 ## Try it
@@ -182,6 +179,6 @@ choice less intimidating than it used to be — not to claim it is always correc
 
 *Sources:* `docs/benchmarks/comparison.md`, `docs/audits/wxwidgets-sample-audit.md`,
 `docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`, `docs/examples-index.md`,
-`docs/platforms/mobile-platform-five-year-plan.md`, `Cargo.toml`.
+`Cargo.toml`.
 
 **Next:** [Chapter 3 — Hello, Window](ch-03-hello-window.md) →

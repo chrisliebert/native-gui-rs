@@ -32,7 +32,7 @@ This Agreement governs the separate **Premium Software** distributed under paid 
 **"Core Library"** means the open-source native-gui-rs crate distributed under the MIT License, including the Win32, GTK4, Cocoa, and Mock backends, all standard widget kinds (`WidgetKind` variants shipped in the MIT crate), the `Ui`/`Backend` API, declarative layout, events, menus, and all examples and documentation in the public repository.
 
 **"Premium Software"** means proprietary software components, tools, and libraries distributed exclusively to paying Subscribers, including but not limited to:
-- (a) **Premium Backend Extensions** — macOS Cocoa enhancements, mobile profiles (Android, iOS), and platform-specific optimizations beyond the Core Library;
+- (a) **Premium Backend Extensions** — macOS Cocoa enhancements and platform-specific optimizations beyond the Core Library;
 - (b) **Advanced Controls** — PropertyGrid, StyledText (Scintilla integration), SuperGrid (virtualized DataGrid), Scientific Charting, Docking Manager, and any future controls designated as Premium;
 - (c) **Visual Tooling** — WYSIWYG Builder Pro/Enterprise editions, Figma-to-Native plugin;
 - (d) **Infrastructure Services** — OTA Update Cloud, Cloud Code Signing, Crash Reporting, Analytics SDKs;

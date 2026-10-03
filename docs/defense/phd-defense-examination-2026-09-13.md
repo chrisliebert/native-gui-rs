@@ -478,7 +478,6 @@ Memory idle < 5 MB         ???      None (claimed in README)
 | **Win32 COM `IAccessible` in Rust** | High — First known Rust implementation of custom `IAccessible_Impl` with subclassed standard control bridging | Acceptable — 21 Win32 unit tests, but no screen reader audit | High — Demonstrates that Win32 accessibility is achievable in safe(ish) Rust without C/C++ glue | **4/5** |
 | **51,800-line cross-platform implementation** | Medium — Implementation scale is impressive but is not a scholarly contribution per se | Strong — 6-target CI matrix, automated screenshot capture, Python hygiene scripts | Medium — Validates the architecture through real applications (calculator, notepad, file manager, paint, photo gallery, WYSIWYG editor) | **3/5** |
 | **Comparative toolkit audits** | Medium — Systematic audits of wxWidgets, Qt, and GTK4 sample suites benchmarking widget/sample parity | Strong — Formal documents with cross-references | Low-Medium — Primarily informational; does not produce new abstractions | **3/5** |
-| **5-year mobile roadmap** | High — The lifecycle/semantic-profile/restoration analysis for Android/iOS is deeply thoughtful | N/A — Entirely prospective; no code exists | Low — No validated artifact; purely a research design document | **2/5** |
 
 ---
 
@@ -595,7 +594,7 @@ The following **mandatory revisions** are required before the degree is conferre
 
 ### Committee Chair's Closing Remarks
 
-> *Prof. Richter:* "This is an ambitious and admirably executed systems project. The architecture is clean, the documentation is exceptional — 42 documents, formal product requirements, comparative toolkit audits, and a five-year mobile roadmap represent a level of rigor rarely seen in open-source systems work.
+> *Prof. Richter:* "This is an ambitious and admirably executed systems project. The architecture is clean, the documentation is exceptional — 42 documents, formal product requirements, comparative toolkit audits, and a five-year execution plan represent a level of rigor rarely seen in open-source systems work.
 >
 > The core intellectual contribution — that Rust's type system and trait-based polymorphism can cleanly separate widget semantics from platform-specific native control management, enabling both compile-time backend selection and headless CI verification — is original and significant. The three-backend implementation (Win32, GTK4, Cocoa) validates this thesis convincingly.
 >

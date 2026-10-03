@@ -1,10 +1,10 @@
-# PRD: native-gui-rs v1.0
+# PRD: nrg v1.0
 
 ## 1. Product overview
 
 ### 1.1 Document title and version
 
-- PRD: native-gui-rs v1.0
+- PRD: nrg v1.0
 - Version: 1.1
 - Date: 2026-09-07
 - Review: `docs/defense/prd-critical-analysis.md` (defense review with remediation plan)
@@ -12,7 +12,7 @@
 
 ### 1.2 Product summary
 
-`native-gui-rs` is a cross-platform native GUI library for Rust desktop applications. A developer defines a widget graph once through a shared API (`WidgetKind`, `WidgetSpec`, and `Ui<B: Backend>`), and the library compiles it down to genuine controls: Win32 on Windows, GTK4 on Linux, and AppKit/Cocoa on macOS as the Cocoa backend reaches parity. There is no webview shell and no software-drawn widget set in the v1 desktop product.
+`nrg` is a cross-platform native GUI library for Rust desktop applications. A developer defines a widget graph once through a shared API (`WidgetKind`, `WidgetSpec`, and `Ui<B: Backend>`), and the library compiles it down to genuine controls: Win32 on Windows, GTK4 on Linux, and AppKit/Cocoa on macOS as the Cocoa backend reaches parity. There is no webview shell and no software-drawn widget set in the v1 desktop product.
 
 The library ships with a headless `Mock` backend that models the full widget graph, so unit tests, functional tests, and CI run on any machine without a display. Events flow through one `UiEvent` model, and dialogs, menus, data grids, clipboard, and a Vulkan surface host are all available through the same backend-agnostic API.
 
@@ -22,7 +22,7 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 
 ### 2.1 Business goals
 
-- Make native-gui-rs the default choice for small-to-medium native Rust desktop apps by reaching practical parity across Windows, Linux, and macOS.
+- Make nrg the default choice for small-to-medium native Rust desktop apps by reaching practical parity across Windows, Linux, and macOS.
 - Publish a stable 1.0 crate on crates.io under the MIT license with a semver-stable, backend-agnostic API.
 - Grow adoption to at least three production applications and show quarter-over-quarter growth in downloads and contributors.
 - Keep the project maintainable by a small team through a fully headless test strategy and an automated CI matrix.
@@ -37,7 +37,7 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 ### 2.3 Non-goals
 
 - No webview or HTML/CSS rendering engine and no custom software-drawn widget set.
-- No mobile, embedded, or browser targets (iOS, Android, tvOS, watchOS, WASM). Mobile platforms are permanently excluded; native-gui-rs is dedicated exclusively to native desktop operating systems.
+- No embedded or browser targets; nrg is dedicated to native desktop operating systems.
 - No non-Rust language bindings (C FFI or JavaScript) in v1.0.
 - No cloud or web-hosted editor; the WYSIWYG designer ships as a local desktop application built on the library itself.
 - No per-backend public APIs; every capability must be expressible through the shared model in `src/`. The single reviewed exception is typed native-handle wrappers such as `VulkanCanvasHandle`; new exceptions require a PRD revision.
@@ -103,7 +103,7 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 - **Declarative authoring and state binding** (Priority: P1)
   - A macro-based declarative DSL, an observable state store with widget bindings, and JSON import/export round-trip (M5, M8, M9).
 - **WYSIWYG visual designer** (Priority: P1)
-  - A local desktop editor built on native-gui-rs itself, with a widget palette, drag-and-drop canvas, property inspector, live preview, and round-trip with the core JSON format (M16, GH-035).
+  - A local desktop editor built on nrg itself, with a widget palette, drag-and-drop canvas, property inspector, live preview, and round-trip with the core JSON format (M16, GH-035).
 - **Theming and system theme** (Priority: P1)
   - A `Theme` structure with palette and spacing primitives, light/dark detection, and runtime theme updates without restart (M2, M3).
 - **Async bridge** (Priority: P1)
@@ -122,7 +122,7 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 
 ### 5.1 Entry points & first-time user flow
 
-- Install with `cargo add native-gui-rs`; the crate has no default backend features, so the Mock backend is always available.
+- Install with `cargo add nrg`; the crate has no default backend features, so the Mock backend is always available.
 - Follow `docs/guides/tutorial.md` to create a window with a button in minutes.
 - Run `cargo run --example mock_demo` for an immediate headless demo, then browse `examples/` for per-widget native and mock pairs.
 
@@ -152,13 +152,13 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 
 ## 6. Narrative
 
-A Rust developer picks native-gui-rs for a small desktop tool. She defines one window with a menu bar, a split-pane layout, and a data grid in a few dozen lines of code, then runs the same program in CI through the Mock backend to test every interaction. Her Linux users get GTK4 controls, her Windows users get Win32 controls, and once the v1.0 macOS backend lands, her Apple users get AppKit controls, all from the same widget graph. File dialogs, alerts, clipboard, and Vulkan rendering work through one event API with no platform-specific code. As the library matures, she adopts declarative bindings, theming, and the async bridge without rewriting her core UI, and ships a fast, native-feeling application on three platforms from one codebase.
+A Rust developer picks nrg for a small desktop tool. She defines one window with a menu bar, a split-pane layout, and a data grid in a few dozen lines of code, then runs the same program in CI through the Mock backend to test every interaction. Her Linux users get GTK4 controls, her Windows users get Win32 controls, and once the v1.0 macOS backend lands, her Apple users get AppKit controls, all from the same widget graph. File dialogs, alerts, clipboard, and Vulkan rendering work through one event API with no platform-specific code. As the library matures, she adopts declarative bindings, theming, and the async bridge without rewriting her core UI, and ships a fast, native-feeling application on three platforms from one codebase.
 
 ## 7. Success metrics
 
 ### 7.1 User-centric metrics
 
-- Time from `cargo add native-gui-rs` to a first native window under five minutes on Linux, Windows, and macOS, measured by a scripted, timed run of `docs/guides/tutorial.md` on a clean machine per OS.
+- Time from `cargo add nrg` to a first native window under five minutes on Linux, Windows, and macOS, measured by a scripted, timed run of `docs/guides/tutorial.md` on a clean machine per OS.
 - All 26 widgets available through the same API on every shipped backend.
 - Every `gui_widget_*` widget example has a matching `mock_widget_*` twin, and every app-style example pair listed in `docs/quality/testing-matrix.md` ships a headless walkthrough that CI executes (B-432); `scripts/check_example_coverage.py` enforces the twin/runner wiring, and single-feature demo binaries (`gui_declarative_demo`, `gui_event_dispatch`, `gui_menu_example`, `gui_multi_widget`, `gui_spin_control`, `gui_vulkan_paint`) are labeled demo-only rather than claimed as pairs.
 
@@ -457,7 +457,7 @@ GH-020–GH-034 live in `docs/prds/prd-file-manager.md`. The story map assigns m
 - **ID**: GH-035
 - **Description**: As a developer, I want a WYSIWYG visual designer so I can build widget layouts by dragging and dropping instead of writing code.
 - **Acceptance criteria**:
-  - A local desktop editor app, built on native-gui-rs itself, opens on each supported OS.
+  - A local desktop editor app, built on nrg itself, opens on each supported OS.
   - Widgets drag onto a canvas from a palette and snap into containers.
   - A property inspector edits widget metadata (`WidgetSpec` fields) with live preview.
   - Designs save and load as the same JSON format the core library round-trips, and import into app code without changes.

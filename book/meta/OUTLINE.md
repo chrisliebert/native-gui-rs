@@ -22,8 +22,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.6 | polished* |
-| 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.2 | polished* |
+| 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.5 | polished* |
+| 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.1 | polished* |
 | 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 5.8 | polished* |
 | 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 6.9 | polished* |
 | 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 10.5 | polished* |
@@ -33,7 +33,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 12.2 | polished* |
-| 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.8 | polished* |
+| 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.7 | polished* |
 | 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 15.4 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 9.4 | polished* |
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 7.4 | polished* |
@@ -41,7 +41,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 14.2 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 8.3 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 5.4 | polished* |
-| 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.8 | polished* |
+| 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.7 | polished* |
 | 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 6.1 | polished* |
 | 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 8.6 | draft |
 | 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 9.6 | draft |
@@ -63,9 +63,9 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 15.9 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 8.8 | polished* |
-| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 6.3 | polished* |
+| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 15.7 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 8.7 | polished* |
+| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 7.6 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
 | 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 6.5 | draft |
@@ -86,7 +86,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 6.3 | current |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.2 | current |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.5 | current |
 
 ## Appendices
 
@@ -94,7 +94,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 4.5 | polished* |
 | B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 9.4 | polished* |
-| C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 2.9 | polished* |
+| C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 2.8 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
@@ -113,9 +113,12 @@ convergence, B-666 wake hooks, dynamic tab height, CAP-026 GPU contract (B-678),
 and Linux GTK gallery re-triage (B-667/B-696/B-732) plus sizing/contrast
 closeout corrections (B-734/B-735), Wave 15 tested app foundations,
 designer export/adaptive shell and GTK native chrome measurement (B-713/B-746),
-Wave 16 CSV parser/export cleanup/keypad/slider/split remediation:
+Wave 16 CSV parser/export cleanup/keypad/slider/split remediation,
+and the planned competitive task benchmark epic with required Tauri and
+large-grid proof-point scope
+(B-769/B-779/B-782; B-770-B-778, B-780/B-781, B-783-B-785):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-111,567 words ≈ **371.9 pages** (`python scripts/check_book.py --pages` is
+111,839 words ≈ **372.8 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -125,14 +128,14 @@ above.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.7 |
-| Part I | 68 | 36.8 |
-| Part II | 138 | 121.0 |
+| Part I | 68 | 36.6 |
+| Part II | 138 | 120.8 |
 | Part III | 104 | 68.5 |
-| Part IV | 68 | 58.5 |
+| Part IV | 68 | 59.7 |
 | Part V | 74 | 42.0 |
-| Part VI | 26 | 14.2 |
+| Part VI | 26 | 14.5 |
 | Appendices | 35 | 23.1 |
-| **Total** | **523** | **371.9** |
+| **Total** | **523** | **372.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

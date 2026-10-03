@@ -145,7 +145,6 @@ evidence of what changed when.
 | `blog` | exempt | Marketing composites assembled out of captures (B-344), not lane output | Not planned; re-bless manually if it ever becomes automated |
 | `brand` | exempt | Brand art, not application captures | Not planned |
 | `logs` | n/a | Capture logs, not images | Not applicable |
-| `android`, `ios` | n/a | Planned lanes with no captures yet | Covered automatically once a capture lane lands a baseline |
 | `docs/screenshots/baselines/**` | never compared | Holds the baselines themselves | Not applicable |
 
 Each exemption is named here deliberately: `--self-test` fails if an exempt

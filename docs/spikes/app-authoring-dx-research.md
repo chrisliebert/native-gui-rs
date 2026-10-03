@@ -153,8 +153,7 @@ require repetitive destructuring at every call site.
 **Fix class.** `DX-003`: an additive method giving handlers `&mut Ui` (e.g.
 `run_until_closed_with(|ui, event| ...)`). `DX-004`: a `Routes<M>`/message-step layer (prototype
 proven) so app code answers `Msg` values, not events. Both are library-local and testable on
-Mock; coordinate the runner shape with the mobile `Application` contract (B-103/B-134) so the two
-do not diverge.
+Mock; keep the runner shape consistent with the desktop `Application` contract.
 
 ### F4 — No state→widget binding (S2)
 
@@ -238,7 +237,7 @@ roadmap status sync. Also update `docs/example-gallery.md` with a DX before/afte
 | **A. Extend `ui!` (macro_rules)** | Attributes, menu macro, optional blocks | S–M, no deps | Immediate ergonomics; stays in-crate; Mock-testable | macro_rules cannot type-check attributes or give good errors; grammar can become cryptic | **Do** (DX-006) for attributes + `menu!`; do not stretch it into a general DSL |
 | **B. Route table (`Routes<M>`)** | Id → message mapping, consumed by a step function | S, no deps | Removes event matching entirely; ignore-by-default; payload mappers stay typed | Two lookup maps + closures per app; needs a documented ownership story for dynamic widgets | **Do** (DX-004), prototype proven |
 | **C. Retained bindings + `Signal` bridge** | Change-only writers; signal → queue | S, no deps | Zero-write idle frames; model-driven rendering; kills the dirty-flag reinvention | Two-way text binding needs IME echo policy; naive subscription closures cannot touch `Ui` | **Do** (DX-005) for one-way writes; defer two-way |
-| **D. Thin app runner (`Application`)** | `build`/`update`/`sync` + backend bootstrap | M | Single entry point; hands `&mut Ui` to app code; hides cfg boilerplate | Must not conflict with mobile `Application` (B-103/B-134); over-abstraction if it grows a scheduler | **Do a thin version** (DX-002 + DX-003); design deliberately shared with B-134 |
+| **D. Thin app runner (`Application`)** | `build`/`update`/`sync` + backend bootstrap | M | Single entry point; hands `&mut Ui` to app code; hides cfg boilerplate | Must not grow into a scheduler; over-abstraction obscures backend behavior | **Do a thin version** (DX-002 + DX-003) |
 | **E. Proc-macro DSL (`view!`)** | Typed handles, checked attributes, real span errors, loop syntax | L (new crate, syn/quote, MSRV, CI lanes) | Highest DX ceiling; compile-time widget-kind safety | Toolchain/dep cost; "small public API" principle; maintenance burden across backends | **Defer** (DX-007 RFC with kill criteria); revisit after DX-002…006 land |
 
 Design constraints that apply to all options (from `AGENTS.md`): additive API only, backend-agnostic
@@ -312,7 +311,7 @@ public signature (e.g., `App<B: Backend>` leaks), ship bootstrap helpers per bac
 with documented reentrancy rules (handlers may call any `Ui` API; registered callbacks run
 before the handler, exactly as today).
 **Evidence plan.** Mock test: handler calls `set_text` during dispatch; ordering assertions;
-cross-check with B-134's `DesktopEventSource` design so the mobile split adopts the same shape.
+cross-check with the desktop `DesktopEventSource` design.
 **Kill criterion.** If reentrancy proves unsound (an event produced by a handler drops output),
 restrict to a `Ctx` newtype that hides event-source methods.
 
@@ -429,8 +428,7 @@ headless Mock banner. Metric 3 stays owned by the Mock walkthroughs
 ## 11. Open questions
 
 1. **Runner ownership.** Should the routed step live on `Ui` (`Ui::run_routed`) or in an `app`
-   module (`App::run`)? DX-003 should decide with B-134 (desktop runner split) so mobile and
-   desktop share one story.
+   module (`App::run`)? DX-003 should follow the desktop runner contract.
 2. **Routing vs callbacks.** Registered `Ui::on_*` callbacks and `Routes` overlap; do we keep both
    (callbacks for immediate no-state actions, routes for the update loop) or deprecate one
    pattern? Recommend: keep both, document the precedence contract.

@@ -149,7 +149,7 @@ report the blocker, workaround options, and proposed change order.
 
 - 24/7 incident coverage, guaranteed bug-fix deadlines, or guaranteed uptime.
 - Full application QA, certification, regulatory approval, or legal clearance.
-- Mobile platforms, unsupported OS versions, and unimplemented capabilities.
+- Unsupported host platforms, OS versions, and unimplemented capabilities.
 - Arbitrary third-party integrations or maintaining customer forks indefinitely.
 - Code signing credentials, store accounts, or distribution approvals.
 - New feature development hidden inside a support ticket.

@@ -26,7 +26,7 @@ not automatically shipped, and no support commitment arises from campaign copy.
 
 Core statement:
 
-nrg (canonical crate `nrg` 1.0, formerly native-gui-rs) lets Rust developers write one widget API and build genuine native desktop UIs on Windows and Linux, with macOS Cocoa in development and a headless Mock backend for fast tests and CI. Mobile targets (Android and iOS) are permanently excluded to maintain absolute dedication to desktop workstation perfection.
+nrg (canonical crate `nrg` 1.0, formerly native-gui-rs) lets Rust developers write one widget API and build genuine native desktop UIs on Windows and Linux, with macOS Cocoa in development and a headless Mock backend for fast tests and CI.
 
 Differentiators:
 
@@ -113,7 +113,7 @@ Read the docs on GitHub and try the desktop core today:
 
 nrg (canonical crate `nrg` 1.0, formerly native-gui-rs) is a Rust GUI library focused on genuine native desktop UX.
 
-Instead of shipping a webview shell or a custom GPU renderer that breaks platform conventions, it maps a shared widget API to platform-native controls on Windows (Win32) and Linux (GTK4), with macOS Cocoa in development and a headless Mock backend for fast CI. Mobile targets are permanently excluded to preserve workstation perfection.
+Instead of shipping a webview shell or a custom GPU renderer that breaks platform conventions, it maps a shared widget API to platform-native controls on Windows (Win32) and Linux (GTK4), with macOS Cocoa in development and a headless Mock backend for fast CI.
 
 If your team builds Rust desktop software and wants native behavior, lower overhead (0.67 MiB binary, 2.44 MiB private commit), and testable UI architecture, this project is worth evaluating (`cargo add nrg`). We are opening slots for Consortium Sponsors and design partners to help steer the Advanced Controls roadmap.
 

@@ -24,7 +24,7 @@ Related material is grouped into subfolders: `guides/` (tutorial, cookbook, back
 
 Commands on these pages assume the repository root unless stated otherwise.
 Select the backend feature for your desktop host; no native backend is enabled
-by default. Android and iOS are outside the project scope.
+by default.
 
 ## 🖼️ Screenshots & Example Index (Start Here)
 
@@ -100,6 +100,7 @@ python scripts/update_screenshot_gallery.py
 
 ## 📋 Product Requirements Documents (PRDs)
 
+- [Competitive Task Benchmark Epic](prds/competitive-task-benchmarks/epic.md) — Planned equivalent-task comparisons against egui, iced, Slint, fltk-rs and required Tauri, including loaded responsiveness, data delivery, idle cost and lifecycle growth (B-769/B-779; implementation B-770-B-778, B-780/B-781).
 - [File Manager PRD](prds/prd-file-manager.md) — Dual-pane file manager application specifications and acceptance criteria (`GH-020`–`GH-034`).
 - [Paint App PRD](prds/prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
 - [Photo Gallery PRD](prds/prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
@@ -117,6 +118,8 @@ python scripts/update_screenshot_gallery.py
 
 - [Benchmark Results](benchmarks/benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
 - [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `nrg` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
+- [Task Benchmark Plan](prds/competitive-task-benchmarks/epic.md) — Forms, data browsing, live logs, worker-to-visible delivery, lifecycle resource curves and an optional canvas extension; includes the Tauri webview, not just its Rust host. Planned, not measured.
+- [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Planned 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles (B-782-B-785). No large-grid advantage claimed yet.
 - [The Webview Tax](audits/the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
 - [wxWidgets Sample Audit](audits/wxwidgets-sample-audit.md) — Complete upstream sample family comparison, API coverage audit, and recommended example additions.
 - [Qt Sample Audit](audits/qt-sample-audit.md) — Qt widget and application example comparison, coverage mapping, and example parity audit.
@@ -281,8 +284,7 @@ python scripts/update_screenshot_gallery.py
 3. CI cells, capture status, and release evidence live in `docs/quality/testing-matrix.md`.
 4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.
 5. Runnable examples and their headless twins are indexed in `examples-index.md` (generated tables, no images).
-6. Mobile targets (Android, iOS) are permanently excluded to preserve native desktop workstation perfection; the library focuses exclusively on Windows, Linux, and macOS.
-7. Product scope lives in `prd.md` and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
-8. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
+6. Product scope lives in `prd.md` and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
+7. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
 
 When two documents disagree, update the narrower derived page to match the applicable source of truth and record a follow-up in `backlog.md` when the disagreement affects implementation or release criteria.

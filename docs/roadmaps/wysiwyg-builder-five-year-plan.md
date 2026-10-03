@@ -4,9 +4,9 @@
 >
 > **Scope note:** This is a long-range improvement strategy for the WYSIWYG visual designer (GH-035 / M16), not a commitment that overrides current v1 priorities. The v1 design in [WYSIWYG Editor Design](../design/wysiwyg-editor-design.md) (rev r5) remains the implementation baseline for M16.2-M16.4; this plan starts where that design hands off and covers feature ingestion, UI/UX quality, and productization across five years.
 >
-> **Execution note:** Use the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) for agent lanes and file ownership (builder work runs in the W4 adopter lane plus W10 example/docs lanes). The [Advanced Controls five-year plan](advanced-controls-five-year-plan.md) owns PropertyGrid/ StyledText engineering and schedules the inspector migration; the [Mobile Platform five-year plan](../platforms/mobile-platform-five-year-plan.md) is explicitly out of scope here.
+> **Execution note:** Use the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) for agent lanes and file ownership (builder work runs in the W4 adopter lane plus W10 example/docs lanes). The [Advanced Controls five-year plan](advanced-controls-five-year-plan.md) owns PropertyGrid/ StyledText engineering and schedules the inspector migration.
 >
-> **Capacity note:** Engineering owned by other programs (PropertyGrid, StyledText, shared Canvas platform work, native accessibility/theming mappings, mobile) is **not counted** in this plan's investment totals. Only builder-side integration, UX, quality, and release work is counted.
+> **Capacity note:** Engineering owned by other programs (PropertyGrid, StyledText, shared Canvas platform work, native accessibility/theming mappings) is **not counted** in this plan's investment totals. Only builder-side integration, UX, quality, and release work is counted.
 
 ---
 
@@ -37,7 +37,7 @@ The original five-bet estimate is **6.5 planned engineer-years**, delivered by a
 | Problem defined | Pass | GH-035 promises palette, drag-and-drop canvas, inspector, live preview, and JSON round-trip; the shipped v1 shell delivers these in first-cut form, with builder-specific reparenting, PropertyGrid migration, and export remaining strategic work |
 | Product baseline known | Pass | `docs/design/wysiwyg-editor-design.md` r5; the B-054-B-060 delivery split is complete, including B-056 (archived as done); Mock walkthrough with 11 scenarios and gallery captures on Win32/Linux |
 | Market/customer evidence | Partial | Internal adopters only: file manager, batch apps, and the PRDs reuse the same core patterns; no external design-tool user research exists (T6). Treat demand for code generation and components as unvalidated until the Year 2 disconfirming check |
-| Resource constraints known | Pass | PRD records one engineer plus part-time review; the reference team for this plan is 2.0 FTE plus reviewers, additive to the advanced-controls/mobile reference teams |
+| Resource constraints known | Pass | PRD records one engineer plus part-time review; the reference team for this plan is 2.0 FTE plus reviewers, additive to the advanced-controls reference team |
 | Company strategy alignment | Partial | GH-035 is P1 in `prd.md`, but the editor is a local example app, not a commercial product; quality investment must pay back through library dogfooding, app-team adoption, and marketing credibility |
 
 ### Current-state evidence
@@ -386,7 +386,7 @@ Row totals (1.7 + 1.5 + 1.5 + 1.2 + 0.6) and column totals (1.6 + 1.5 + 1.7 + 0.
 
 **Ownership:** one builder owner (core + pipeline), one quality/design-system owner (metrics, a11y, reviews, evidence), with the release/integration owner from W0 absorbing governance. Without a named quality owner, Bet 3 silently degrades into taste-based fixes.
 
-**Non-double-count rule:** PropertyGrid, StyledText, Canvas drawing-engine, native accessibility/theming mappings, and mobile work are costed in their own programs. This plan costs only builder-side adoption (palette/scene/inspector/preview scenarios, chrome, UX, evidence). Any row that would appear in both plans must be assigned to exactly one at the quarterly gate.
+**Non-double-count rule:** PropertyGrid, StyledText, Canvas drawing-engine, and native accessibility/theming mappings are costed in their own programs. This plan costs only builder-side adoption (palette/scene/inspector/preview scenarios, chrome, UX, evidence). Any row that would appear in both plans must be assigned to exactly one at the quarterly gate.
 
 ---
 
@@ -399,7 +399,6 @@ Row totals (1.7 + 1.5 + 1.5 + 1.2 + 0.6) and column totals (1.6 + 1.5 + 1.7 + 0.
 | 3 | Code generation before the disconfirming check | Deferred | Exporting abstractions before adopters exist risks publishing the wrong contract | Earlier positioning as a "low-code" tool | Y2 Q2 check passes and Y3 gates hold |
 | 4 | Component/symbol system without an adopter | Deferred | Schema and UX cost is high; no evidence of demand yet | Faster reuse for large designs | A funded adopter commits to using it and the schema migration plan is approved |
 | 5 | Raw StyledText engine access for a code pane | Declined | The advanced-controls plan forbids exposing raw Scintilla surface; the pane will consume the bounded API only | Engine-level editor tricks | Never through the portable API; native extension tier only |
-| 6 | Mobile document profiles in this horizon | Deferred | Mobile is a separate v2+ program; its plans explicitly forbid mixing into desktop v1 | Design targets for Android/iOS | The mobile program reaches its profile-1.0 decision and requests a builder profile |
 | 7 | Telemetry for usability measurement | Declined | Zero-telemetry positioning (EULA draft, brand guidelines); measurement stays local and study-based | Passive funnel data | An explicit opt-in model with adopters is designed and approved |
 | 8 | Per-backend workarounds inside the editor example | Declined | `AGENTS.md` forbids platform code in examples; all platform behavior lives in the library with parity | Shortcut fixes | Never - file a library gap instead |
 

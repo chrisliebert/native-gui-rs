@@ -179,4 +179,3 @@ P0 removes the things that *actively suppress* adoption (wrong crate, inconsiste
 
 - No architecture changes. The wedge is sound; the gaps are in *trust, DX, and delivery sequencing*, not design.
 - No pricing changes. The four-tier model and WTP evidence remain valid; the plan only makes the *gates* explicit.
-- No mobile work. Mobile targets remain permanently excluded per the 2026-09-26 cancellation.

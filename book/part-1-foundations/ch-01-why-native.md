@@ -175,7 +175,6 @@ An honest comparison needs the other column.
 | Rich text layout with complex styling is the core of the UI | The web platform's text engine is superb; a webview may earn its cost |
 | Your UI is a canvas: charts, games, node editors, timelines | Custom rendering (egui/iced) is designed for this |
 | You need pixel-identical rendering across all platforms, by contract | A custom renderer guarantees it; native controls intentionally differ |
-| You need mobile, web, and desktop from one codebase tomorrow | `native-gui-rs` is desktop-only; mobile targets (Android, iOS) are permanently excluded from the project (Chapter 35) |
 | You need a shipped, battle-tested ecosystem with a decade of examples | Established frameworks, native or not, remain the conservative choice |
 
 None of those rows is a flaw in this project. They are the boundary of its claim, and
@@ -227,8 +226,8 @@ Chapters 4 and 17 take it apart in detail.
 - Measured on the reference host: 0.67 MiB binary and 16.34 MiB working set for a
   bare Win32 window, versus 6.70 MiB / 29.18 MiB for Tauri, 216.08 MiB / 105.12 MiB (315.36 MiB tree)
   for Electron, and larger numbers for egui and iced; regeneration instructions ship with the numbers.
-- The promise has boundaries — mobile permanently excluded, deliberately different (native)
-  looks across platforms, and a younger ecosystem — and the book states them.
+- The promise has boundaries — deliberately different native looks across platforms
+  and a younger ecosystem — and the book states them.
 - The Mock lane plus the capability system are what make the native promise
   verifiable rather than aspirational.
 

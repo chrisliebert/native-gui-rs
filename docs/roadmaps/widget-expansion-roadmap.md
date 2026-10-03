@@ -1,6 +1,6 @@
 # Widget Expansion Roadmap (Doc-First)
 
-This document defines proposed shared widget abstractions for native desktop platforms (Win32, GTK4, Cocoa), with implementation constraints, API/event expectations, and required example/test coverage. Mobile targets (Android and iOS) are permanently excluded to preserve native desktop workstation perfection.
+This document defines proposed shared widget abstractions for native desktop platforms (Win32, GTK4, Cocoa), with implementation constraints, API/event expectations, and required example/test coverage.
 
 Use this as the source of truth before implementing each new widget.
 

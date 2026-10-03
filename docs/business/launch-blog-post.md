@@ -23,7 +23,7 @@ That feeling is what `native-gui-rs` is built around.
 
 The application describes a widget graph. It creates windows, containers, buttons, text inputs, lists, data grids, dialogs, menus, canvases, and more. The backend owns the platform details. That boundary is the whole point: application code stays portable while the controls remain native.
 
-The product is dedicated 100% to the desktop: Windows and Linux are the active native targets, macOS Cocoa is in development, and Mock makes the shared model testable without a display. Mobile targets (Android and iOS) are permanently excluded from the project so that all focus and engineering capacity remain committed to desktop workstation control perfection.
+The product targets desktop applications: Windows and Linux are the active native targets, macOS Cocoa is in development, and Mock makes the shared model testable without a display.
 
 This is not a browser shell pretending to be a desktop application, and it is not a software renderer trying to imitate every operating system at once. It is a compact Rust abstraction over the controls the operating system already knows how to render and operate.
 
@@ -114,7 +114,7 @@ Support goes toward concrete work on the public roadmap:
 - **Release confidence:** keep Mock tests, native compile checks, headless smoke runs, and screenshot coverage working as the widget surface grows.
 - **More complete desktop building blocks:** deepen data widgets, dialogs, drag-and-drop, clipboard behavior, accessibility-sensitive interactions, and layout behavior.
 - **Tools that make the library easier to adopt:** improve the WYSIWYG designer, examples, tutorials, and starter workflows.
-- **Long-range platform work:** fund the shared contracts, Canvas evidence, advanced controls, and mobile host prototypes that let multiple contributors work in parallel without weakening the desktop core.
+- **Long-range platform work:** fund the shared contracts, Canvas evidence, and advanced controls that let multiple contributors work in parallel while strengthening the desktop core.
 - **Sponsored milestones:** let production teams fund the parity or platform work that matters most to their users while the improvements remain part of the open project.
 
 For individuals, a recurring contribution keeps the work moving between releases. For teams, a larger sponsorship can buy down a real roadmap risk: a backend gap, a missing widget family, or the engineering time needed to make a feature production-ready.
@@ -125,7 +125,7 @@ The ask is simple: if native Rust desktop software matters to you, help make it 
 
 ## What is next
 
-There is plenty left to build. The Cocoa backend needs to mature. More widgets need deeper parity across platforms. The editor needs more property controls and richer drag/resize workflows. The Canvas needs stronger native paint evidence, and the long-range roadmap separates advanced desktop controls from a future host-driven mobile program. Those are tractable problems: the core is concrete, the examples are executable, and the test story is already part of the architecture.
+There is plenty left to build. The Cocoa backend needs to mature. More widgets need deeper parity across platforms. The editor needs more property controls and richer drag/resize workflows. The Canvas needs stronger native paint evidence. Those are tractable problems: the core is concrete, the examples are executable, and the test story is already part of the architecture.
 
 `native-gui-rs` is MIT-licensed and built in the open. If you care about Rust desktop software that feels at home on the operating system, this is a project worth watching, using, and improving.
 

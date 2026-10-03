@@ -42,7 +42,7 @@ This Epic delivers comprehensive, structured visual grounding across the entire 
 
 - **No Synthetic Mock Ups for Shipped Controls**: Avoid artificial UI drawings when genuine captured screenshots of running examples exist.
 - **No In-Book Video / Animated GIF Bloat**: Keep book assets strictly to optimized static PNG/SVG images to maintain fast page loads and printability.
-- **No Fictional Backend Claims**: If Cocoa or Mobile captures are in development, they must be labeled as *In Development* or *Planned* in accordance with `book/meta/STYLE.md` honesty guidelines.
+- **No Fictional Backend Claims**: If Cocoa captures are in development, they must be labeled as *In Development* or *Planned* in accordance with `book/meta/STYLE.md` honesty guidelines.
 
 ---
 
@@ -108,7 +108,7 @@ The book consists of 50 Markdown files across 6 Parts and Appendices. The table 
 | **Ch 32: WYSIWYG Builder** | Case Study 4 | `docs/screenshots/windows/apps/gui_wysiwyg_editor.png` | Visual designer: palette, drag-and-drop canvas, property editor |
 | **Ch 33: Migrating from Webviews**| Case Study 5 | Comparison diagram: webview architecture vs native-gui-rs | Memory and binary size reduction case study |
 | **Ch 34: Working in the Repo** | Contributor Workflows | Contributor tooling flow diagram | PR checklist, automated checkers, and testing loop |
-| **Ch 35: The Road Ahead** | 5-Year Roadmap | Five-year milestone roadmap diagram | Mobile lanes (Android/iOS), canvas expansion, ecosystem growth |
+| **Ch 35: The Road Ahead** | 5-Year Roadmap | Five-year milestone roadmap diagram | Desktop milestones, canvas expansion, ecosystem growth |
 | **Appendix A: Quick Reference** | Widget Reference Atlas | Thumbnail gallery of all 20+ core widgets (`docs/screenshots/windows/widgets/gui_widget_*.png`) | Visual index mapping each `WidgetKind` to its rendered control |
 | **Appendix C: Platform Matrix** | Feature Matrix | Visual capability matrix grid | Platform capability visual reference |
 | **Appendix F: Book Maintenance** | Hygiene Pipeline | Book checker pipeline diagram | `check_book.py` integrity validation pipeline |
@@ -152,7 +152,7 @@ The book consists of 50 Markdown files across 6 Parts and Appendices. The table 
 **Acceptance Criteria**:
 - Chapters 19 and 20 showcase native Win32 and GTK4 controls.
 - Chapter 22 includes side-by-side comparative figures demonstrating button, text input, checkbox, and container styling on Windows and Linux.
-- Captures honestly represent current backend status without overstating Cocoa/Mobile readiness.
+- Captures honestly represent current backend status without overstating Cocoa readiness.
 
 ### 5.7 GH-068 — Part IV Quality, Visual QA & Operations Visual Grounding (P1)
 **Description**: As a QA lead, I want Chapters 24–28 to illustrate the visual QA pipeline, Controls Lab inspector, performance benchmark profiles, and common layout pitfalls.  

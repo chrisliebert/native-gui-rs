@@ -2,7 +2,7 @@
 
 > **Date:** 2026-09-12 | **Time horizon:** 2026 Q4 through 2031 Q3 | **Confidence band:** M | **Next review:** 2026-12-15
 >
-> **Scope note:** This is a long-range companion to the v1 product roadmap, not a commitment that overrides current v1 priorities. Delivery dates assume the funded capacity in section 7. The current team does not have that capacity. Android and iOS are a separate v2+ program in [Mobile Platform Five-Year Plan](../platforms/mobile-platform-five-year-plan.md); the two plans must not double-count staff or claim shared backend completion.
+> **Scope note:** This is a long-range companion to the v1 product roadmap, not a commitment that overrides current v1 priorities. Delivery dates assume the funded capacity in section 7. The current team does not have that capacity.
 >
 > **Execution note:** Use the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) for shared agent lanes, sprint packaging, file ownership, quarterly concurrency, and cross-program capacity decisions.
 
@@ -43,7 +43,6 @@ The repository records one Rust engineer plus a part-time reviewer. At the stand
 - The event model handles value, selection, pointer, keyboard, dialog, and drag events, but has no general asynchronous operation result, capability report, or cancellable policy-decision protocol ([events.rs](../../src/events.rs)).
 - The WYSIWYG example already has a typed document model, validation rules, command history, and an inspector assembled from primitive widgets. It is the first credible PropertyGrid adopter ([wysiwyg-editor-design.md](../design/wysiwyg-editor-design.md)).
 - macOS parity remains a prerequisite. No advanced control is portable until its Cocoa path passes the same conformance suite as Mock, GTK, and Win32 ([product-improvements-roadmap.md](product-improvements-roadmap.md)).
-- Mobile lifecycle and packaging are not prerequisites for the desktop advanced-control GA gates. If an advanced control later targets mobile, it must pass the mobile capability profile and host-driven lifecycle gates separately.
 
 ### Local hypothesis and disconfirming check
 
@@ -267,7 +266,7 @@ Three portable controls added beyond the original portfolio — `ColorDialog`, `
 |---|---|---|---|---|---|
 | "No webview" positioning vs embedded web content | Native platform identity | WebView | Strategic | Keep application UI native by default; make WebView opt-in and change public shorthand to "no webview shell" only when the control ships. | The simpler absolute claim disappears, and messaging needs more nuance. |
 | Small shared API vs wx feature breadth | Substrate | StyledText/WebView | Platform | Stabilize portable capability groups; move raw engine access to backend extensions. | Some wx migrations require adaptation instead of mechanical renaming. |
-| Current staffing vs three desktop platform engines | All | Current v1 commitments | Resource | Require four engineering FTE equivalents and preserve 30% non-roadmap capacity. If funding fails, defer WebView first. Mobile staffing is additive and tracked by the separate mobile plan. | A one-person team cannot credibly promise the five-year full set. |
+| Current staffing vs three desktop platform engines | All | Current v1 commitments | Resource | Require four engineering FTE equivalents and preserve 30% non-roadmap capacity. If funding fails, defer WebView first. | A one-person team cannot credibly promise the five-year full set. |
 | Fast PropertyGrid adoption vs reusable internals | PropertyGrid | Substrate | Timing | Time-box the first reusable extension pattern to two quarters, then dogfood it in WYSIWYG. | The WYSIWYG inspector remains duplicated for up to one year. |
 | Dependency leverage vs supply-chain ownership | StyledText/WebView | Small core | Platform | Pin providers, keep adapters internal, maintain SBOM/licence notices, and require an exit spike before GA. | More build engineering and slower upgrades than a direct dependency call-through. |
 | Strict parity vs native engine differences | WebView | Portable promise | Strategic | Use capability discovery and define a smaller required tier. Never emulate a security-sensitive browser feature in application code. | Some backend-specific wxWebView operations remain optional. |
