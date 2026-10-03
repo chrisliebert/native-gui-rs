@@ -912,6 +912,22 @@ unsafe extern "C-unwind" fn handle_window_will_close(this: id, _cmd: Sel, _notif
     }
 }
 
+unsafe extern "C-unwind" fn handle_window_should_close(this: id, _cmd: Sel, _window: id) -> BOOL {
+    // SAFETY: AppKit invokes this delegate on the main thread; the delegate's widget and guard ivars remain live for the callback.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let guarded: u64 = *this.get_ivar("nrgCloseGuard");
+        if guarded != 0 {
+            push_bridged_event(UiEvent::CloseRequested {
+                widget_id: WidgetId(widget_id),
+            });
+            NO
+        } else {
+            YES
+        }
+    }
+}
+
 unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notification: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -1342,11 +1358,16 @@ fn window_delegate_class() -> &'static Class {
     let mut decl = ClassDecl::new("NRGWindowDelegate", class!(NSObject))
         .expect("NRGWindowDelegate class registration");
     decl.add_ivar::<u64>("nrgWidgetId");
+    decl.add_ivar::<u64>("nrgCloseGuard");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(windowWillClose:),
             handle_window_will_close as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(windowShouldClose:),
+            handle_window_should_close as unsafe extern "C-unwind" fn(id, Sel, id) -> BOOL,
         );
         decl.add_method(
             sel!(windowDidResize:),
@@ -1426,6 +1447,7 @@ unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
     unsafe {
         let delegate: id = msg_send![window_delegate_class(), new];
         (*delegate).set_ivar("nrgWidgetId", widget_id.0);
+        (*delegate).set_ivar("nrgCloseGuard", 0u64);
         delegate
     }
 }
@@ -1771,11 +1793,46 @@ unsafe fn draw_canvas_scene(scene: &crate::CanvasScene, paint_background: bool) 
     }
 }
 
+/// Runs an `NSSavePanel`; returns the chosen path (`None` on cancel).
+unsafe fn run_save_panel() -> Option<String> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let panel: id = msg_send![class!(NSSavePanel), alloc];
+        let panel: id = msg_send![panel, init];
+        if panel == nil {
+            return None;
+        }
+        let response: i64 = msg_send![panel, runModal];
+        let mut selected = None;
+        if response == NS_MODAL_RESPONSE_OK {
+            let url: id = msg_send![panel, URL];
+            if url != nil {
+                let path: id = msg_send![url, path];
+                if path != nil {
+                    let utf8: *const std::os::raw::c_char = msg_send![path, UTF8String];
+                    if !utf8.is_null() {
+                        selected = Some(
+                            std::ffi::CStr::from_ptr(utf8)
+                                .to_string_lossy()
+                                .into_owned(),
+                        );
+                    }
+                }
+            }
+        }
+        let _: () = msg_send![panel, release];
+        selected
+    }
+}
+
 /// Runs an `NSOpenPanel` for the widget's mode (PG-103); returns the chosen
 /// path (`None` on cancel).
 unsafe fn run_open_panel(mode: FileChooserMode) -> Option<String> {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
+        if mode == FileChooserMode::SaveFile {
+            return run_save_panel();
+        }
         let panel: id = msg_send![class!(NSOpenPanel), alloc];
         let panel: id = msg_send![panel, init];
         if panel == nil {
@@ -1783,7 +1840,7 @@ unsafe fn run_open_panel(mode: FileChooserMode) -> Option<String> {
         }
         let (choose_files, choose_directories) = match mode {
             FileChooserMode::OpenFile => (YES, NO),
-            FileChooserMode::PickFolder => (NO, YES),
+            FileChooserMode::PickFolder | FileChooserMode::SaveFile => (NO, YES),
         };
         let _: () = msg_send![panel, setCanChooseFiles: choose_files];
         let _: () = msg_send![panel, setCanChooseDirectories: choose_directories];
@@ -8798,6 +8855,25 @@ impl Backend for MacosBackend {
         }
     }
 
+    fn set_close_guard(&mut self, widget_id: WidgetId, guarded: bool) -> GuiResult<()> {
+        let Some(entry) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if entry.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_close_guard"));
+        }
+        let Some(delegate) = entry.event_object else {
+            return Err(GuiError::Backend(
+                "macOS backend: window close delegate is unavailable".to_owned(),
+            ));
+        };
+        // SAFETY: The retained window delegate belongs to this live window and AppKit callbacks run on the main thread.
+        unsafe {
+            (*delegate).set_ivar("nrgCloseGuard", u64::from(guarded));
+        }
+        Ok(())
+    }
+
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
@@ -10008,14 +10084,29 @@ mod tests {
         assert_eq!(utf16_units_for_chars("abc", 99), 3);
     }
 
-    /// Window delegate callbacks translate close notifications into
-    /// `WindowClosed` and ignore resize notifications that carry no window.
+    /// Guarded close requests stay open; unguarded close and resize
+    /// notifications preserve their existing event translations.
     #[test]
     fn window_delegate_callbacks_translate_close_and_guard_resize() {
         let _guard = class_registration_guard();
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let delegate = make_window_delegate(WidgetId(31));
+            (*delegate).set_ivar("nrgCloseGuard", 1u64);
+            let should_close: BOOL = msg_send![delegate, windowShouldClose: nil];
+            assert_eq!(should_close, NO);
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::CloseRequested {
+                    widget_id: WidgetId(31),
+                }],
+            );
+
+            (*delegate).set_ivar("nrgCloseGuard", 0u64);
+            let should_close: BOOL = msg_send![delegate, windowShouldClose: nil];
+            assert_eq!(should_close, YES);
+            assert!(drain_bridged_events().is_empty());
+
             let _: () = msg_send![delegate, windowWillClose: nil];
             assert_eq!(
                 drain_bridged_events(),

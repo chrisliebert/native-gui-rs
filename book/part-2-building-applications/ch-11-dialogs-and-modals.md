@@ -261,6 +261,12 @@ the close — typically by lifting the guard and removing the window. The capabi
 follows the same rule: `set_close_guard` defaults to `UnsupportedCapability` on
 lanes without interception, so a guard you rely on cannot silently fail.
 
+GTK4, Win32, and Cocoa implement the shared guard. GTK stops the native
+`close-request` signal while guarded; Win32 intercepts `WM_CLOSE`; Cocoa's
+`windowShouldClose:` delegate returns `NO`. Mock tests the same event/token
+workflow. Type-checks and bridge tests do not replace a live host check of the
+native close button or keyboard shortcut.
+
 Approve-close mechanics: the guarded window remains under the platform's ownership
 until you lift the guard (`set_close_guard(window, false)`) and then close the window
 through the normal path (removing it, or letting the platform close now proceed).

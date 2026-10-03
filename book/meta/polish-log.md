@@ -2,6 +2,30 @@
 
 ## Maintenance updates
 
+### Native close-guard parity for CSV editor flows (2026-10-03 UTC)
+
+- Trigger: B-704 exposed that the GTK and Cocoa lanes could not protect dirty
+  editor state on window close.
+- Implemented GTK `close-request` interception and Cocoa
+  `windowShouldClose:`/`CloseRequested` translation; updated the Cocoa platform
+  mapping and Chapters 11/13 to distinguish shared close behavior from
+  unverified native runtime evidence.
+- Verification: GTK close-guard selector test under Xvfb and CSV Workbench GTK
+  smoke launch passed; Cocoa cross-target checks remain to be rerun after the
+  delegate change.
+
+### GTK Task Board layout and entry echo (2026-10-03 UTC)
+
+- Trigger: B-809, a user-reported broken GTK4 Task Board where typed text
+  arrived reversed.
+- No chapter prose changed. The fixes are inside the GTK/Win32 backends:
+  unchanged-text `set_text` guard, leaf `natural_size`, and `NON_UNIQUE`
+  application flags. They also add a default-no-op `Backend::apply_flow_padding`
+  hook. The layout chapters' description of taffy-driven sizing stays accurate.
+- Verification: GTK nextest under Xvfb (607/608; one pre-existing toolbar icon
+  failure), Mock nextest 531/531, `cargo check --examples` with and without
+  `gtk-backend`.
+
 ### CSV editor shell and example pair (2026-10-03 UTC)
 
 - Trigger: B-704, the keyboard-first CSV editor shell.

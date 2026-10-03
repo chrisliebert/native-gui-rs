@@ -644,6 +644,8 @@ pub enum FileChooserMode {
     OpenFile,
     /// Pick a folder ("Open Folder…").
     PickFolder,
+    /// Choose a (possibly new) file to write ("Save As…").
+    SaveFile,
 }
 
 impl FileChooserMode {
@@ -652,6 +654,7 @@ impl FileChooserMode {
         match self {
             Self::OpenFile => "open-file",
             Self::PickFolder => "pick-folder",
+            Self::SaveFile => "save-file",
         }
     }
 }

@@ -22,8 +22,8 @@ pub mod state;
 pub mod thumbs;
 
 pub use layout::{
-    clamp_page, columns_for, content_size, grid_shape, page_count, page_window, rows_for,
-    tile_position, GridShape,
+    clamp_page, columns_for, content_size, fit_tile_grid, grid_shape, page_count, page_window,
+    rows_for, tile_position, GridShape, TileGridFit,
 };
 pub use library::{
     is_supported_image, Album, MockPhotoSource, Photo, PhotoId, PhotoSource, RealPhotoSource,

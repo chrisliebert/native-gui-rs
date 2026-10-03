@@ -79,6 +79,113 @@ fn main() {
         DrainThumbnails,
         Search(String),
         About,
+        /// The main window was resized (B-810): re-fit the tile grid.
+        Resized(i32, i32),
+    }
+
+    /// The responsive tile grid (B-810): a `MAX_GRID_ROWS` x
+    /// `MAX_GRID_COLUMNS` pool of row containers and `Image` tiles created
+    /// once, of which the slice that fits the live grid viewport is active.
+    struct TileGrid {
+        rows: Vec<WidgetId>,
+        pool: Vec<Vec<WidgetId>>,
+        fit: photo_gallery::layout::TileGridFit,
+        /// Row-major active tiles; index `i` shows page slot `i`.
+        active: Vec<WidgetId>,
+    }
+
+    impl TileGrid {
+        /// Activates `fit`: shows its rows, resizes every tile to the fitted
+        /// tile size, and hides the pool tiles outside the fitted shape.
+        fn apply<B: Backend>(&mut self, ui: &mut Ui<B>, fit: photo_gallery::layout::TileGridFit) {
+            let resize = fit.tile != self.fit.tile;
+            let (width, height) = (fit.tile.0 as i32, fit.tile.1 as i32);
+            self.active.clear();
+            for (row_index, row) in self.rows.iter().enumerate() {
+                let _ = if row_index < fit.rows {
+                    ui.show(*row)
+                } else {
+                    ui.hide(*row)
+                };
+                for (column, tile) in self.pool[row_index].iter().enumerate() {
+                    if resize {
+                        let _ = ui.set_size(*tile, width, height);
+                    }
+                    if row_index < fit.rows && column < fit.columns {
+                        self.active.push(*tile);
+                    } else {
+                        let _ = ui.hide(*tile);
+                    }
+                }
+            }
+            self.fit = fit;
+        }
+    }
+
+    /// Runs the window's layout and re-fits the tile grid and viewer image
+    /// to the space it computed (B-810). Tile sizes feed back into the
+    /// layout, so the fit is iterated to a fixed point (two or three passes
+    /// in practice). Returns true when the grid shape changed and the page
+    /// must be re-rendered.
+    #[allow(clippy::too_many_arguments)]
+    fn relayout<B: Backend>(
+        ui: &mut Ui<B>,
+        window: WidgetId,
+        size: (i32, i32),
+        grid: WidgetId,
+        tile_grid: &mut TileGrid,
+        viewer_pane: WidgetId,
+        viewer_image: WidgetId,
+        (content_row, inspector): (WidgetId, WidgetId),
+        state: &mut ShellState,
+        ratings: &dyn RatingLookup,
+    ) -> bool {
+        let mut shape_changed = false;
+        for _ in 0..4 {
+            let _ = ui.compute_layout(window, size.0 as f32, size.1 as f32);
+            let mut stable = true;
+            let computed = |ui: &Ui<B>, id: WidgetId| {
+                ui.widget(id)
+                    .and_then(|spec| spec.size)
+                    .filter(|(width, height)| *width > 0 && *height > 0)
+            };
+            if let Some((width, height)) = computed(ui, grid) {
+                let fit = photo_gallery::layout::fit_tile_grid(
+                    (width as u32, height as u32),
+                    shell::TILE_SIZE,
+                    shell::TILE_GAP,
+                    (shell::MAX_GRID_COLUMNS, shell::MAX_GRID_ROWS),
+                );
+                if fit != tile_grid.fit {
+                    tile_grid.apply(ui, fit);
+                    state.set_grid_shape(ratings, fit.columns, fit.tiles_per_page());
+                    shape_changed = true;
+                    stable = false;
+                }
+            }
+            if let (Some((pane_width, _)), Some((image_width, image_height))) =
+                (computed(ui, viewer_pane), computed(ui, viewer_image))
+            {
+                if pane_width != image_width {
+                    let _ = ui.set_size(viewer_image, pane_width, image_height);
+                    stable = false;
+                }
+            }
+            // The inspector keeps its budgeted width but follows the content
+            // row's height, so its bottom controls stay visible.
+            if let (Some((_, row_height)), Some((inspector_width, inspector_height))) =
+                (computed(ui, content_row), computed(ui, inspector))
+            {
+                if row_height != inspector_height {
+                    let _ = ui.set_size(inspector, inspector_width, row_height);
+                    stable = false;
+                }
+            }
+            if stable {
+                break;
+            }
+        }
+        shape_changed
     }
 
     /// Tile colors: every tile gets the neutral cell color and the selection
@@ -366,6 +473,10 @@ fn main() {
     ui.set_container_direction(main_row, ContainerDirection::Horizontal)
         .expect("main row direction");
     ui.set_container_gap(main_row, 10).expect("main row gap");
+    // Resizable panes (B-810): the main row, the content row and the grid
+    // column absorb every pixel the window gains; the fixed sizes below are
+    // only their starting basis at the default 1100 x 740 window.
+    ui.set_flex_grow(main_row, 1.0).expect("main row grows");
 
     let left = ui
         .create(WidgetKind::Container, None)
@@ -373,7 +484,6 @@ fn main() {
     ui.set_container_direction(left, ContainerDirection::Vertical)
         .expect("left direction");
     ui.set_container_gap(left, 8).expect("left gap");
-    ui.set_size(left, 210, 620).expect("sidebar size");
 
     let places_list = ui
         .create(WidgetKind::DataList, None)
@@ -388,6 +498,8 @@ fn main() {
     ui.set_size(places_list, 210, 170).expect("places size");
     ui.set_size(collections, 210, 330)
         .expect("collections size");
+    ui.set_flex_grow(collections, 1.0)
+        .expect("collections fill the sidebar height");
 
     let content_row = ui
         .create(WidgetKind::Container, None)
@@ -396,6 +508,8 @@ fn main() {
         .expect("content row direction");
     ui.set_container_gap(content_row, 12)
         .expect("content row gap");
+    ui.set_flex_grow(content_row, 1.0)
+        .expect("content row grows");
 
     let right = ui
         .create(WidgetKind::Container, None)
@@ -403,6 +517,7 @@ fn main() {
     ui.set_container_direction(right, ContainerDirection::Vertical)
         .expect("right direction");
     ui.set_container_gap(right, 10).expect("right gap");
+    ui.set_flex_grow(right, 1.0).expect("grid column grows");
 
     let inspector = ui
         .create(WidgetKind::Container, None)
@@ -414,7 +529,9 @@ fn main() {
     // window is sidebar 210 + gap + grid 640 + gap + inspector 226, so the
     // column and its controls stay inside the client area instead of spilling
     // past the right window edge (the pre-fix layout clipped the rating
-    // buttons and the counts line there).
+    // buttons and the counts line there). Its height is re-pinned to the
+    // content row by `relayout` (B-810) so the slideshow controls at the
+    // bottom are not clipped when the window grows.
     ui.set_size(inspector, 226, 620).expect("inspector size");
 
     let toolbar = ui
@@ -423,6 +540,9 @@ fn main() {
     ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
         .expect("toolbar direction");
     ui.set_container_gap(toolbar, 8).expect("toolbar gap");
+    // The toolbar and control rows keep a fixed size: their content is
+    // left-aligned, and the explicit height stops the native entries and
+    // combos from clipping.
     ui.set_size(toolbar, 640, 36).expect("toolbar size");
 
     let controls = ui
@@ -447,37 +567,65 @@ fn main() {
     ui.set_size(controls_sort, 640, 32)
         .expect("sort controls size");
 
+    // The grid stretches across the column and grows into its height; the
+    // tile pool is sized to the computed viewport by `relayout` (B-810).
     let grid = ui.create(WidgetKind::Container, None).expect("create grid");
     ui.set_container_direction(grid, ContainerDirection::Vertical)
         .expect("grid direction");
     ui.set_container_scroll(grid, false, true)
         .expect("grid scrolls vertically");
-    ui.set_container_gap(grid, 6).expect("grid gap");
-    ui.set_size(grid, 640, 480).expect("grid size");
+    ui.set_container_gap(grid, shell::TILE_GAP as i32)
+        .expect("grid gap");
+    ui.set_flex_grow(grid, 1.0).expect("grid grows");
 
-    let mut tiles: Vec<WidgetId> = Vec::with_capacity(shell::DEFAULT_TILES_PER_PAGE);
-    for _ in 0..shell::GRID_ROWS {
+    let mut tile_rows: Vec<WidgetId> = Vec::with_capacity(shell::MAX_GRID_ROWS);
+    let mut tile_pool: Vec<Vec<WidgetId>> = Vec::with_capacity(shell::MAX_GRID_ROWS);
+    for row_index in 0..shell::MAX_GRID_ROWS {
         let row = ui
             .create(WidgetKind::Container, None)
             .expect("create tile row");
         ui.set_container_direction(row, ContainerDirection::Horizontal)
             .expect("tile row direction");
-        ui.set_container_gap(row, 6).expect("tile row gap");
-        ui.set_size(row, 640, 120).expect("tile row size");
+        ui.set_container_gap(row, shell::TILE_GAP as i32)
+            .expect("tile row gap");
         ui.attach(grid, row).expect("attach tile row");
-        for _ in 0..shell::GRID_COLUMNS {
+        if row_index >= shell::GRID_ROWS {
+            ui.hide(row).expect("spare rows start hidden");
+        }
+        let mut row_tiles = Vec::with_capacity(shell::MAX_GRID_COLUMNS);
+        for _ in 0..shell::MAX_GRID_COLUMNS {
             let tile = ui.create(WidgetKind::Image, None).expect("create tile");
-            ui.set_size(tile, 160, 120).expect("tile size");
+            ui.set_size(
+                tile,
+                shell::TILE_SIZE.0 as i32,
+                shell::TILE_SIZE.1 as i32,
+            )
+            .expect("tile size");
             ui.set_focusable(tile, true).expect("tiles opt into focus");
             ui.attach(row, tile).expect("attach tile");
             ui.hide(tile).expect("tiles start hidden");
-            tiles.push(tile);
+            row_tiles.push(tile);
         }
+        tile_rows.push(row);
+        tile_pool.push(row_tiles);
     }
+    let mut tile_grid = TileGrid {
+        rows: tile_rows,
+        active: tile_pool
+            .iter()
+            .take(shell::GRID_ROWS)
+            .flat_map(|row| row.iter().take(shell::GRID_COLUMNS).copied())
+            .collect(),
+        pool: tile_pool,
+        fit: photo_gallery::layout::TileGridFit {
+            columns: shell::GRID_COLUMNS,
+            rows: shell::GRID_ROWS,
+            tile: shell::TILE_SIZE,
+        },
+    };
     let status = ui
         .create(WidgetKind::Label, Some("Ready"))
         .expect("create status");
-    ui.set_size(status, 1080, 24).expect("status size");
 
     // --- Inspector pane (B-316) ------------------------------------------
     let inspector_title = ui
@@ -582,6 +730,8 @@ fn main() {
         .expect("create viewer pane");
     ui.set_container_direction(viewer_pane, ContainerDirection::Vertical)
         .expect("viewer direction");
+    ui.set_flex_grow(viewer_pane, 1.0)
+        .expect("viewer pane grows");
     let viewer_controls = ui
         .create(WidgetKind::Container, None)
         .expect("create viewer controls");
@@ -615,6 +765,8 @@ fn main() {
         .expect("create viewer image");
     ui.set_size(viewer_image, 720, 420)
         .expect("viewer image size");
+    ui.set_flex_grow(viewer_image, 1.0)
+        .expect("viewer image grows");
     ui.set_background_color(viewer_image, VIEWER_BACKDROP)
         .expect("viewer backdrop");
     ui.set_image_fit(viewer_image, ImageFit::Contain)
@@ -873,7 +1025,7 @@ fn main() {
     // being discarded as stale - `fresh_results` drops older generations and
     // the grid would stay hidden while the status line counted the photos.
     pool.set_generation(generation);
-    let mut tile_ids: Vec<Option<PhotoId>> = vec![None; tiles.len()];
+    let mut tile_ids: Vec<Option<PhotoId>> = vec![None; tile_grid.active.len()];
     let mut inspector_preview_id: Option<PhotoId> = None;
     let mut viewed_photo: Option<PhotoId> = None;
     let mut viewer_error: Option<String> = None;
@@ -953,6 +1105,30 @@ fn main() {
         }
         _ => {}
     }
+    // Fit the tile grid to the default window before the first render
+    // (B-810), so the first page already uses the whole grid viewport.
+    let mut window_size = (1100, 740);
+    render_viewer(
+        &mut ui,
+        &state,
+        &store,
+        &viewer_pane_ids,
+        &mut viewed_photo,
+        &mut viewer_error,
+    );
+    relayout(
+        &mut ui,
+        window,
+        window_size,
+        grid,
+        &mut tile_grid,
+        viewer_pane,
+        viewer_image,
+        (content_row, inspector),
+        &mut state,
+        &store,
+    );
+    tile_ids = vec![None; tile_grid.active.len()];
     refresh_shell(
         &mut ui,
         &state,
@@ -966,7 +1142,7 @@ fn main() {
         &mut ui,
         &state,
         &store,
-        &tiles,
+        &tile_grid.active,
         &mut tile_ids,
         &cache,
         &pool,
@@ -988,14 +1164,6 @@ fn main() {
         &pool,
         generation,
     );
-    render_viewer(
-        &mut ui,
-        &state,
-        &store,
-        &viewer_pane_ids,
-        &mut viewed_photo,
-        &mut viewer_error,
-    );
 
     // --- Event loop -----------------------------------------------------
     let should_exit = Rc::new(std::cell::Cell::new(false));
@@ -1012,13 +1180,13 @@ fn main() {
     // just scanned. Steering focus to the search input first keeps the
     // pinned capture folder (and every `NGRS_GALLERY_FOLDER` run) stable.
     let _ = ui.focus(search);
-    let _ = ui.compute_layout(window, 1100.0, 740.0);
+    let _ = ui.compute_layout(window, window_size.0 as f32, window_size.1 as f32);
     ui.show(window).expect("show window");
 
     while !should_exit.get() {
         let pending_loop = Rc::clone(&pending);
         let places_snapshot = places.clone();
-        let tiles_snapshot = tiles.clone();
+        let tiles_snapshot = tile_grid.active.clone();
         let rate_buttons_snapshot = rate_buttons.clone();
         ui.dispatch_events(|event| {
             let mut actions = pending_loop.borrow_mut();
@@ -1210,6 +1378,13 @@ fn main() {
                 UiEvent::WindowClosed { widget_id } if widget_id == window => {
                     should_exit.set(true);
                 }
+                UiEvent::WindowResized {
+                    widget_id,
+                    width,
+                    height,
+                } if widget_id == window && width > 0 && height > 0 => {
+                    actions.push(Action::Resized(width, height));
+                }
                 _ => {}
             }
         })
@@ -1221,8 +1396,14 @@ fn main() {
         let mut inspector_dirty = false;
         let mut viewer_dirty = false;
         let mut sync_controls = false;
+        let mut relayout_pending = false;
+        let mut reveal_pending = false;
         for action in actions {
             match action {
+                Action::Resized(width, height) => {
+                    window_size = (width, height);
+                    relayout_pending = true;
+                }
                 Action::OpenRequested => {
                     let _ = ui.activate(open_chooser);
                 }
@@ -1382,6 +1563,7 @@ fn main() {
                     }
                 }
                 Action::DrainThumbnails => {
+                    reveal_pending = true;
                     for result in pool.fresh_results() {
                         match result.outcome {
                             ThumbOutcome::Ready(path) => {
@@ -1389,11 +1571,12 @@ fn main() {
                                     .iter()
                                     .position(|id| id.as_ref() == Some(&result.id))
                                 {
+                                    let tile = tile_grid.active[index];
                                     let _ = ui.set_image_source(
-                                        tiles[index],
+                                        tile,
                                         &path.display().to_string(),
                                     );
-                                    let _ = ui.show(tiles[index]);
+                                    let _ = ui.show(tile);
                                 }
                                 if state.model.selection.as_ref() == Some(&result.id) {
                                     let _ = ui.set_image_source(
@@ -1467,12 +1650,46 @@ fn main() {
             slideshow_deadline = None;
         }
 
+        let mut unsupported_fit = false;
+        if dirty || viewer_dirty {
+            unsupported_fit = render_viewer(
+                &mut ui,
+                &state,
+                &store,
+                &viewer_pane_ids,
+                &mut viewed_photo,
+                &mut viewer_error,
+            );
+            if unsupported_fit {
+                state.toggle_viewer_fit();
+                notice = Some("1:1 is not supported on this backend; showing fit".to_owned());
+            }
+        }
+        // A resize, or the grid/viewer swap, changes the space the grid and
+        // the viewer image get (B-810).
+        if relayout_pending || viewer_dirty {
+            if relayout(
+                &mut ui,
+                window,
+                window_size,
+                grid,
+                &mut tile_grid,
+                viewer_pane,
+                viewer_image,
+                (content_row, inspector),
+                &mut state,
+                &store,
+            ) {
+                tile_ids = vec![None; tile_grid.active.len()];
+                dirty = true;
+            }
+        }
         if dirty {
             render_grid(
                 &mut ui,
                 &state,
                 &store,
-                &tiles,
+                &tile_grid.active,
                 &mut tile_ids,
                 &cache,
                 &pool,
@@ -1497,21 +1714,6 @@ fn main() {
                 generation,
             );
         }
-        let mut unsupported_fit = false;
-        if dirty || viewer_dirty {
-            unsupported_fit = render_viewer(
-                &mut ui,
-                &state,
-                &store,
-                &viewer_pane_ids,
-                &mut viewed_photo,
-                &mut viewer_error,
-            );
-            if unsupported_fit {
-                state.toggle_viewer_fit();
-                notice = Some("1:1 is not supported on this backend; showing fit".to_owned());
-            }
-        }
         if dirty || shell_dirty || viewer_dirty || unsupported_fit {
             refresh_shell(
                 &mut ui,
@@ -1522,6 +1724,12 @@ fn main() {
                 status,
                 page_label,
             );
+        }
+        // Tiles and the preview appear (`show`) once their thumbnails land;
+        // a hidden widget is laid out at 0 x 0, so run an incremental pass to
+        // hand the revealed widgets their fitted size again (B-810).
+        if dirty || reveal_pending || inspector_dirty || viewer_dirty {
+            let _ = ui.compute_layout(window, window_size.0 as f32, window_size.1 as f32);
         }
     }
 
