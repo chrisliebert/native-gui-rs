@@ -123,7 +123,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let value_slider = ui
         .create(WidgetKind::Slider, None)
         .expect("value slider should be created");
-    ui.attach(window, value_slider).expect("attach value slider");
+    ui.attach(window, value_slider)
+        .expect("attach value slider");
     ui.set_position(value_slider, 660, 100)
         .expect("position value slider");
     ui.set_min_size(value_slider, 220, 24)
@@ -162,7 +163,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let reset_button = ui
         .create(WidgetKind::Button, Some("Reset preview"))
         .expect("reset button should be created");
-    ui.attach(window, reset_button).expect("attach reset button");
+    ui.attach(window, reset_button)
+        .expect("attach reset button");
     ui.set_position(reset_button, 660, 210)
         .expect("position reset button");
     ui.set_min_size(reset_button, 220, 32)

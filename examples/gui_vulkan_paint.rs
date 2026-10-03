@@ -93,11 +93,6 @@ mod vulkan_cube {
         },
     ];
 
-    const BASE_CUBE_INDICES: [u32; 36] = [
-        0, 3, 2, 2, 1, 0, 4, 5, 6, 6, 7, 4, 0, 4, 7, 7, 3, 0, 1, 2, 6, 6, 5, 1, 3, 7, 6, 6, 2, 3,
-        0, 1, 5, 5, 4, 0,
-    ];
-
     pub struct VulkanCubeRenderer {
         _entry: Entry,
         instance: ash::Instance,
@@ -126,9 +121,13 @@ mod vulkan_cube {
         render_finished_semaphore: vk::Semaphore,
         in_flight_fence: vk::Fence,
         vertex_buffer: vk::Buffer,
-        pub vertex_buffer_memory: vk::DeviceMemory,
-        pub points: Vec<Vertex>,
-        pub was_mouse_down: bool,
+        vertex_buffer_memory: vk::DeviceMemory,
+        points: Vec<Vertex>,
+        #[cfg_attr(
+            not(all(target_os = "windows", feature = "windows-backend")),
+            allow(dead_code)
+        )]
+        was_mouse_down: bool,
         canvas_handle: VulkanCanvasHandle,
         spin_phase_seconds: f32,
         spin_speed: f32,
@@ -743,6 +742,7 @@ mod vulkan_cube {
         ))
     }
 
+    #[allow(clippy::type_complexity)]
     fn create_swapchain_resources(
         device: &ash::Device,
         physical_device: vk::PhysicalDevice,
@@ -853,10 +853,7 @@ mod vulkan_cube {
     }
 
     fn choose_present_mode(present_modes: &[vk::PresentModeKHR]) -> vk::PresentModeKHR {
-        if present_modes
-            .iter()
-            .any(|mode| *mode == vk::PresentModeKHR::MAILBOX)
-        {
+        if present_modes.contains(&vk::PresentModeKHR::MAILBOX) {
             return vk::PresentModeKHR::MAILBOX;
         }
         vk::PresentModeKHR::FIFO
@@ -1131,6 +1128,7 @@ mod vulkan_cube {
             .map_err(|e| GuiError::Backend(format!("allocate_command_buffers failed: {e}")))
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn record_command_buffer(
         device: &ash::Device,
         command_buffer: vk::CommandBuffer,
@@ -1282,28 +1280,6 @@ mod vulkan_cube {
                 })?;
             std::ptr::copy_nonoverlapping(
                 vertices.as_ptr() as *const u8,
-                mapped_ptr as *mut u8,
-                byte_len as usize,
-            );
-            device.unmap_memory(memory);
-        }
-        Ok(())
-    }
-
-    fn upload_indices(
-        device: &ash::Device,
-        memory: vk::DeviceMemory,
-        indices: &[u32],
-    ) -> GuiResult<()> {
-        let byte_len = std::mem::size_of_val(indices) as vk::DeviceSize;
-        unsafe {
-            let mapped_ptr = device
-                .map_memory(memory, 0, byte_len, vk::MemoryMapFlags::empty())
-                .map_err(|e| {
-                    GuiError::Backend(format!("map_memory for index buffer failed: {e}"))
-                })?;
-            std::ptr::copy_nonoverlapping(
-                indices.as_ptr() as *const u8,
                 mapped_ptr as *mut u8,
                 byte_len as usize,
             );
