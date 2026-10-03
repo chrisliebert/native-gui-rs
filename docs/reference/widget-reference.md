@@ -545,7 +545,7 @@ does not imply every backend supports every option.
   and option support must be verified per lane, not inferred from these variants.
 - Status: the shared model and Mock setters exist. GTK/Cocoa have creation
   mappings, but the native calendar setters still use the backend's default
-  `UnsupportedCapability` responses; this is not a complete native calendar
+  `UnsupportedWidget("calendar")` responses; this is not a complete native calendar
   contract.
 - Sources: [calendar model](../../src/widgets.rs),
   [shared setters](../../src/ui.rs), [event definitions](../../src/events.rs).

@@ -932,7 +932,10 @@ impl<B: Backend> Ui<B> {
             let min_tabs_h = self.min_tabs_height(id);
             style.min_size.height = taffy::style::LengthPercentageAuto::length(min_tabs_h);
         }
-        let node = self.taffy.new_leaf(style).unwrap();
+        let node = self
+            .taffy
+            .new_leaf(style)
+            .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
         self.taffy_nodes.insert(id, node);
 
         // A creation-time size request (`WidgetSpec::with_size` and friends)

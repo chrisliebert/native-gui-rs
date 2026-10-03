@@ -7,6 +7,20 @@ edition = "2021"
 rust-version = "1.88"
 description = "High-energy, cross-platform native GUI library for Windows, Linux, and macOS."
 license = "MIT"
+include = [
+  "/src/**",
+  "/Cargo.toml",
+  "/build.rs",
+  "/README.md",
+  "/LICENSE*",
+  "/CHANGELOG.md",
+  "/benches/**",
+  "/tests/**",
+  "/examples/**/*.rs",
+  "/examples/shaders/*.spv",
+  "/examples/assets/image.png",
+  "/docs/design/wysiwyg-coverage.md",
+]
 
 [lib]
 name = "nrg"
