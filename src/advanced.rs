@@ -5,7 +5,7 @@
 //! capability records with engine reporting, per-`Ui` [`OperationId`]
 //! correlation, one-shot default-deny [`DecisionToken`]s with diagnostics
 //! counters, and the feature-gated `property-grid` family (extension trait
-//! plus typed facade and a coalescing [`BatchScope`](crate::advanced::BatchScope)).
+//! plus typed facade and a coalescing `BatchScope`).
 //!
 //! The spike proves the pattern in Mock and on the Win32 lane; the GTK arm is
 //! a typed default for the Linux CI lane, and Cocoa adopts the shapes in its
