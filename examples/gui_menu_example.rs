@@ -104,6 +104,7 @@ fn main() {
     .expect("register close callback");
 
     ui.show(window).expect("show window");
+    ui.set_layout_root(window).expect("register layout root");
 
     while !should_exit.get() {
         ui.dispatch_events(|event| {

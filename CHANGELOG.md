@@ -7,6 +7,11 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Opt-in `e2e` feature with the first Mock-only in-process driver core:
+  shared-graph locators, session-bound elements, bounded waits, and simulated
+  click, text-insertion, and checkbox actions routed through the normal app
+  event handler. Native input, capture, dialogs, and cross-backend parity are
+  still open (B-755 onward).
 - Resize guidelines (`docs/guides/resize-guidelines.md`, B-819): rules R1–R6
   that every `gui_*` example now follows. Each window is a layout root, the
   primary content flex-grows, chrome keeps its natural height, designed sizes

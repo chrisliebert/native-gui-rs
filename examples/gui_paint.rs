@@ -382,7 +382,7 @@ fn native_main() {
         .expect("toolbar should be created");
     ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
         .expect("toolbar direction");
-    ui.set_size(toolbar, 1100, 40).expect("toolbar size");
+    ui.set_min_size(toolbar, 0, 40).expect("toolbar size");
     ui.attach(root, toolbar).expect("attach toolbar");
 
     // The palette gets its own row: 16 swatches plus the tool buttons, size
@@ -393,7 +393,7 @@ fn native_main() {
         .expect("palette row should be created");
     ui.set_container_direction(palette_row, ContainerDirection::Horizontal)
         .expect("palette row direction");
-    ui.set_size(palette_row, 1100, 32)
+    ui.set_min_size(palette_row, 0, 32)
         .expect("palette row size");
     ui.attach(root, palette_row).expect("attach palette row");
 
@@ -446,7 +446,8 @@ fn native_main() {
         .expect("scroll container");
     ui.set_container_scroll(scroll, true, true)
         .expect("scroll policy");
-    ui.set_size(scroll, 1100, 670).expect("scroll size");
+    ui.set_min_size(scroll, 800, 500).expect("scroll minimum");
+    ui.set_flex_grow(scroll, 1.0).expect("scroll grows");
     ui.attach(root, scroll).expect("attach scroll");
     let canvas = ui
         .create(WidgetKind::Canvas, None)
@@ -458,7 +459,7 @@ fn native_main() {
     let status = ui
         .create(WidgetKind::Label, Some(""))
         .expect("status label");
-    ui.set_size(status, 1100, 24).expect("status size");
+    ui.set_min_size(status, 0, 24).expect("status size");
     ui.attach(root, status).expect("attach status");
 
     // Save As prompt (GH-056): created once, shown by Ctrl+Shift+S / the

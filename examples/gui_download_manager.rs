@@ -19,7 +19,8 @@ use download_manager_core::{
 };
 use native_gui_rs::app::{self, App, AppFlow};
 use native_gui_rs::{
-    Backend, GuiError, GuiResult, IconRole, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, TaskEvent, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 use std::path::PathBuf;
 
@@ -98,47 +99,51 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         let window = ui.create(WidgetKind::Window, Some("Download manager"))?;
         ui.set_size(window, 780, 640)?;
 
+        let root = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.attach(window, root)?;
+        ui.set_flex_grow(root, 1.0)?;
+
+        let url_row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(url_row, ContainerDirection::Horizontal)?;
+        ui.attach(root, url_row)?;
+
         let url_label = ui.create(WidgetKind::Label, Some("URL:"))?;
-        ui.attach(window, url_label)?;
-        ui.set_position(url_label, 16, 12)?;
+        ui.attach(url_row, url_label)?;
         ui.set_size(url_label, 60, 22)?;
 
         let url_input = ui.create(WidgetKind::TextInput, Some(""))?;
-        ui.attach(window, url_input)?;
-        ui.set_position(url_input, 16, 36)?;
-        ui.set_size(url_input, 640, 28)?;
+        ui.attach(url_row, url_input)?;
+        ui.set_min_size(url_input, 320, 28)?;
+        ui.set_flex_grow(url_input, 1.0)?;
 
         let start = ui.create(WidgetKind::Button, Some("Download"))?;
-        ui.attach(window, start)?;
-        ui.set_position(start, 664, 36)?;
+        ui.attach(url_row, start)?;
         ui.set_size(start, 100, 28)?;
 
         let hint = ui.create(
             WidgetKind::Label,
             Some(download_manager_core::DOWNLOAD_HINT),
         )?;
-        ui.attach(window, hint)?;
-        ui.set_position(hint, 16, 72)?;
-        ui.set_size(hint, 748, 22)?;
+        ui.attach(root, hint)?;
 
         let progress = ui.create(WidgetKind::ProgressBar, None)?;
-        ui.attach(window, progress)?;
-        ui.set_position(progress, 16, 100)?;
-        ui.set_size(progress, 748, 22)?;
+        ui.attach(root, progress)?;
+        ui.set_min_size(progress, 0, 22)?;
 
         let status = ui.create(WidgetKind::Label, Some("Idle — press Download to start."))?;
-        ui.attach(window, status)?;
-        ui.set_position(status, 16, 130)?;
-        ui.set_size(status, 748, 22)?;
+        ui.attach(root, status)?;
+
+        let button_row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(button_row, ContainerDirection::Horizontal)?;
+        ui.attach(root, button_row)?;
 
         let cancel = ui.create(WidgetKind::Button, Some("Cancel"))?;
-        ui.attach(window, cancel)?;
-        ui.set_position(cancel, 16, 160)?;
+        ui.attach(button_row, cancel)?;
         ui.set_size(cancel, 100, 28)?;
 
         let retry = ui.create(WidgetKind::Button, Some("Retry last"))?;
-        ui.attach(window, retry)?;
-        ui.set_position(retry, 126, 160)?;
+        ui.attach(button_row, retry)?;
         ui.set_size(retry, 110, 28)?;
         // ARTPROV-UI-005 (B-586): the retry action carries the stock
         // refresh art; Download/Cancel have no shipped role describing them.
@@ -148,14 +153,12 @@ impl<B: Backend> App<B> for DownloadManagerApp {
             WidgetKind::Label,
             Some("Completed downloads (persisted under the app data directory):"),
         )?;
-        ui.attach(window, history_label)?;
-        ui.set_position(history_label, 16, 200)?;
-        ui.set_size(history_label, 748, 22)?;
+        ui.attach(root, history_label)?;
 
         let completed = ui.create(WidgetKind::DataList, None)?;
-        ui.attach(window, completed)?;
-        ui.set_position(completed, 16, 226)?;
-        ui.set_size(completed, 748, 396)?;
+        ui.attach(root, completed)?;
+        ui.set_min_size(completed, 480, 300)?;
+        ui.set_flex_grow(completed, 1.0)?;
 
         // The local demo server gives the window something real to fetch.
         let server = DemoServer::start()
@@ -170,6 +173,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
 
         ui.set_enabled(cancel, false)?;
         ui.set_enabled(retry, false)?;
+        ui.set_layout_root(window)?;
         self.ids = Some(Ids {
             url_input,
             start,

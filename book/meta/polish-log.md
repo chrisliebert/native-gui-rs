@@ -2,6 +2,14 @@
 
 ## Maintenance updates
 
+### Initial Mock-only E2E driver core (2026-10-03 UTC)
+
+- Trigger: B-755, the first implementation child of the nrg-e2e epic.
+- Updated Chapters 4 and 24 and their source map for the opt-in `e2e` feature,
+  Mock-only locators/actions, and the limits on native evidence.
+- Verification: focused E2E tests and feature-enabled example compilation
+  passed; broader test-matrix checks recorded with B-755.
+
 ### Spreadsheet selection and tabular clipboard copy (2026-10-03 UTC)
 
 - Trigger: B-814, user-requested cell/range selection status and table-format copy.

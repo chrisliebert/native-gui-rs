@@ -61,6 +61,7 @@ fn main() {
     })
     .expect("register close callback");
 
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
 
     while !closed.get() {

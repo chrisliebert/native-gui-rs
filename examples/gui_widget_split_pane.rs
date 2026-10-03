@@ -37,10 +37,17 @@ fn main() {
         .expect("right pane label should be created");
 
     ui.attach(window, split).expect("attach split pane");
+    ui.set_min_size(split, 480, 240)
+        .expect("split pane minimum size");
+    ui.set_flex_grow(split, 1.0)
+        .expect("split pane should grow");
     ui.set_container_direction(split, ContainerDirection::Horizontal)
         .expect("set split direction");
     ui.attach(split, left).expect("attach left pane");
     ui.attach(split, right).expect("attach right pane");
+    ui.set_flex_grow(left, 1.0).expect("left pane should grow");
+    ui.set_flex_grow(right, 1.0).expect("right pane should grow");
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

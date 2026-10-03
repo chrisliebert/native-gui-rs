@@ -36,8 +36,13 @@ fn main() {
     ui.attach(window, container).expect("attach container");
     ui.attach(container, date_picker)
         .expect("attach date picker");
+    ui.set_min_size(date_picker, 240, 32)
+        .expect("date picker minimum size");
+    ui.set_flex_grow(date_picker, 1.0)
+        .expect("date picker should grow");
     ui.set_date_value(date_picker, "2026-03-06")
         .expect("set date value");
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

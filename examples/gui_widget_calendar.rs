@@ -48,6 +48,10 @@ fn main() {
         .expect("calendar should be created");
 
     ui.attach(window, calendar).expect("attach calendar");
+    ui.set_min_size(calendar, 320, 260)
+        .expect("calendar minimum size");
+    ui.set_flex_grow(calendar, 1.0)
+        .expect("calendar should grow");
     ui.set_calendar_selected_dates(calendar, &[CalendarDate::new(2026, 10, 3)])
         .expect("set selected date");
     report_optional_calendar_setting(
@@ -62,6 +66,7 @@ fn main() {
         "first day of week",
         ui.set_calendar_first_day_of_week(calendar, CalendarFirstDayOfWeek::Monday),
     );
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

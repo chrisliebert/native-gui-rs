@@ -6,7 +6,9 @@
 pub mod spreadsheet_core;
 
 use native_gui_rs::app::{App, AppFlow};
-use native_gui_rs::{Backend, GuiError, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{
+    Backend, ContainerDirection, GuiError, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
+};
 use spreadsheet_core::{Sheet, COL_ITEM, COL_PRICE, COL_QTY, COL_TAXABLE, COL_TOTAL};
 
 #[derive(Clone, Copy)]
@@ -61,22 +63,31 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         let window = ui.create(WidgetKind::Window, Some("Spreadsheet"))?;
         ui.set_size(window, 720, 420)?;
 
+        let root = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.set_container_padding(root, 16)?;
+        ui.set_container_gap(root, 10)?;
+        ui.attach(window, root)?;
+
+        let toolbar = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(toolbar, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(toolbar, 12)?;
+        ui.attach(root, toolbar)?;
+
         let copy = ui.create(WidgetKind::Button, Some("Copy cells"))?;
-        ui.attach(window, copy)?;
-        ui.set_position(copy, 16, 12)?;
+        ui.attach(toolbar, copy)?;
         ui.set_size(copy, 120, 30)?;
         let hint = ui.create(
             WidgetKind::Label,
             Some("Drag or Shift-click to select; Ctrl-click toggles; Ctrl+C copies"),
         )?;
-        ui.attach(window, hint)?;
-        ui.set_position(hint, 148, 12)?;
-        ui.set_size(hint, 556, 30)?;
+        ui.attach(toolbar, hint)?;
+        ui.set_min_size(hint, 0, 30)?;
 
         let grid = ui.create(WidgetKind::DataGrid, None)?;
-        ui.attach(window, grid)?;
-        ui.set_position(grid, 16, 52)?;
-        ui.set_size(grid, 688, 286)?;
+        ui.attach(root, grid)?;
+        ui.set_min_size(grid, 688, 286)?;
+        ui.set_flex_grow(grid, 1.0)?;
         // The backend owns the rendering copy so the inline editors and the
         // `GridCellAttr` formatting apply; the app keeps its own copy for the
         // derived totals and the status line (see spreadsheet_core).
@@ -120,13 +131,12 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         let status_text = self.status_text();
         let selection_status =
             ui.create(WidgetKind::Label, Some(&self.sheet.selection_status()))?;
-        ui.attach(window, selection_status)?;
-        ui.set_position(selection_status, 16, 348)?;
-        ui.set_size(selection_status, 688, 24)?;
+        ui.attach(root, selection_status)?;
+        ui.set_min_size(selection_status, 0, 24)?;
         let status = ui.create(WidgetKind::Label, Some(status_text.as_str()))?;
-        ui.attach(window, status)?;
-        ui.set_position(status, 16, 380)?;
-        ui.set_size(status, 688, 24)?;
+        ui.attach(root, status)?;
+        ui.set_min_size(status, 0, 24)?;
+        ui.set_layout_root(window)?;
 
         self.ids = Some(Ids {
             grid,

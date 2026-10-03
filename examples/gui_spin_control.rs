@@ -79,6 +79,7 @@ fn main() {
     ui.attach(container, spin_speed)
         .expect("attach speed combo");
 
+    ui.set_layout_root(window).expect("register layout root");
     ui.show(window).expect("show window");
 
     let mut spinning = true;

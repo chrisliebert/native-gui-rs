@@ -137,6 +137,7 @@ class SyntheticBundle:
                                   "block": block, "framework": framework,
                                   "scenario": scenario, "kpi": kpi,
                                   "unit": definition["unit"], "endpoint": definition["endpoint"],
+                                  "order_position": session["orders"][block].index(framework),
                                   "sample_ids": list(range(sample_count)),
                                   "samples": [value] * sample_count,
                                   "summary": value, "peak_memory_bytes": 1024,
@@ -318,6 +319,9 @@ class ReportingTests(unittest.TestCase):
     def test_inadequate_blocks_duplicates_and_session_order(self) -> None:
         cell = self.fixture.bundle["cells"][0]
         cell["attempts"][1]["block"] = 0
+        raw = report.parse_json((self.fixture.root / cell["attempts"][1]["raw"]).read_bytes())
+        raw["block"] = 0
+        self.fixture.put(cell["attempts"][1]["raw"], raw)
         self.assertTrue(any("duplicate" in reason for reason in self.fixture.rows()[0]["reasons"]))
         self.fixture.bundle["sessions"][0]["orders"][0].reverse()
         self.assertTrue(any("orders mismatch" in reason for reason in self.fixture.rows()[0]["reasons"]))

@@ -41,11 +41,12 @@ fn main() {
         .size(620.0, 280.0)
         .child(
             Container::vertical()
+                .percent_size(1.0, 1.0)
                 .padding(18.0)
                 .gap(0.0, 12.0)
                 .child(
                     TextArea::new("type here\nsecond line")
-                        .size(560.0, 150.0)
+                        .flex_grow(1.0)
                         .bind_id(&mut input),
                 )
                 .child(
