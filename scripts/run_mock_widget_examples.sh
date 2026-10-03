@@ -62,6 +62,7 @@ examples=(
   mock_wizard
   mock_calendar_planner
   mock_spreadsheet
+  mock_csv_editor
   mock_folder_watcher
   mock_background_tasks
   mock_process_monitor

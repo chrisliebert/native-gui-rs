@@ -25,9 +25,9 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 53 / 63 | 84.1% |
-| **macOS** | Cocoa | In Development | 56 / 63 | 88.9% |
-| **Linux** | GTK4 | Live Reference | 61 / 63 | 96.8% |
+| **Windows** | Win32 | Live / In-Progress | 53 / 64 | 82.8% |
+| **macOS** | Cocoa | In Development | 56 / 64 | 87.5% |
+| **Linux** | GTK4 | Live Reference | 61 / 64 | 95.3% |
 
 ## Application Examples Matrix
 
@@ -58,6 +58,7 @@ Targeted demonstration applications showcasing architectural capabilities such a
 | [Stock Art Provider](reference/widget-reference.md#stock-art-and-icon-provider-cap-004d)<br/>`gui_artprov` | Role-based stock icons resolved per DPI variant (small/large) and theme mode (light/dark), plus the lane's native system-art tier with typed `UnsupportedCapability` gaps. | [![Stock Art Provider Windows](screenshots/windows/widgets/gui_artprov.png)](screenshots/windows/widgets/gui_artprov.png) | [![Stock Art Provider macOS](screenshots/macos/widgets/gui_artprov.png)](screenshots/macos/widgets/gui_artprov.png) | [![Stock Art Provider Linux](screenshots/linux/widgets/gui_artprov.png)](screenshots/linux/widgets/gui_artprov.png) |
 | [Background Tasks](examples-index.md#application-and-api-demonstrations)<br/>`gui_background_tasks` | Worker-thread jobs reporting typed progress through a `UiProxy`, drained by the UI thread's event loop with cooperative cancellation. | [![Background Tasks Windows](screenshots/windows/widgets/gui_background_tasks.png)](screenshots/windows/widgets/gui_background_tasks.png) | [![Background Tasks macOS](screenshots/macos/widgets/gui_background_tasks.png)](screenshots/macos/widgets/gui_background_tasks.png) | [![Background Tasks Linux](screenshots/linux/widgets/gui_background_tasks.png)](screenshots/linux/widgets/gui_background_tasks.png) |
 | [Calendar Planner](reference/widget-reference.md#datepicker)<br/>`gui_calendar_planner` | Date-driven appointment planner combining DatePicker and collection controls with persistent local storage. | *Pending Capture (Win32)* | [![Calendar Planner macOS](screenshots/macos/widgets/gui_calendar_planner.png)](screenshots/macos/widgets/gui_calendar_planner.png) | [![Calendar Planner Linux](screenshots/linux/widgets/gui_calendar_planner.png)](screenshots/linux/widgets/gui_calendar_planner.png) |
+| [Csv Editor](reference/widget-reference.md)<br/>`gui_csv_editor` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
 | [Declarative UI Demo](examples-index.md#application-and-api-demonstrations)<br/>`gui_declarative_demo` | Declarative macro and tree construction syntax showcasing reactive state bindings and clean UI hierarchies. | [![Declarative UI Demo Windows](screenshots/windows/widgets/gui_declarative_demo.png)](screenshots/windows/widgets/gui_declarative_demo.png) | [![Declarative UI Demo macOS](screenshots/macos/widgets/gui_declarative_demo.png)](screenshots/macos/widgets/gui_declarative_demo.png) | [![Declarative UI Demo Linux](screenshots/linux/widgets/gui_declarative_demo.png)](screenshots/linux/widgets/gui_declarative_demo.png) |
 | [Download Manager](examples-index.md#application-and-api-demonstrations)<br/>`gui_download_manager` | Worker-thread download manager streaming byte and percent progress through `UiProxy` with cancellation and retry flows. | *Pending Capture (Win32)* | [![Download Manager macOS](screenshots/macos/widgets/gui_download_manager.png)](screenshots/macos/widgets/gui_download_manager.png) | [![Download Manager Linux](screenshots/linux/widgets/gui_download_manager.png)](screenshots/linux/widgets/gui_download_manager.png) |
 | [Event Dispatch & Layout](examples-index.md#application-and-api-demonstrations)<br/>`gui_event_dispatch` | Demonstration of manual event loop polling, custom event emission, resize notifications, and layout recomputation. | [![Event Dispatch & Layout Windows](screenshots/windows/widgets/gui_event_dispatch.png)](screenshots/windows/widgets/gui_event_dispatch.png) | [![Event Dispatch & Layout macOS](screenshots/macos/widgets/gui_event_dispatch.png)](screenshots/macos/widgets/gui_event_dispatch.png) | [![Event Dispatch & Layout Linux](screenshots/linux/widgets/gui_event_dispatch.png)](screenshots/linux/widgets/gui_event_dispatch.png) |
@@ -154,4 +155,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-03T18:33:03.282096+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-03T18:58:20.555955+00:00 UTC.*

@@ -154,6 +154,24 @@ The headless twin (`mock_spreadsheet`) walks ten scenarios over the same rules.
 walkthrough drives the app-side copy directly — the same copy the native twin keeps
 beside the backend's rendering model.
 
+The CSV workbench example pair (`gui_csv_editor` and `mock_csv_editor`) uses a
+disk-backed document core in `examples/common/csv_editor/`. It previews a
+bounded import before confirmation, pages a bounded number of records into the
+grid, and provides a cell inspector, edit history, and explicit copy/paste
+actions. The interaction layer keeps a rectangular selection by stable record
+ID, clamps keyboard navigation, maps conventional undo/redo/copy/paste/select-all
+shortcuts, and caps quoted TSV operations at 1 MiB and 16,384 cells. Paste is
+parsed with CSV quoting rules and applied as one transaction; it refuses to add
+rows or columns.
+
+This is an early editor shell, not a finished spreadsheet or a large-file
+responsiveness claim. Indexing the next page is synchronous, import choices
+currently accept the detected recommendation, and edits cannot yet be saved.
+Filtering, validation, safe persistence, asynchronous indexing, and measured
+large-file budgets remain open in B-705–B-708. The GTK and Mock lanes compile
+and the Mock walkthrough exercises the shared workflow; Win32/Cocoa runtime
+editing and native capture evidence are not yet established.
+
 ## Selection, activation, identity
 
 Selection events and their contracts (all from Chapter 9, restated with the data
@@ -360,6 +378,7 @@ all, and the shell's half is three lines that cannot go wrong quietly.
 
 *Sources:* `src/widgets.rs` (`TreeItem`, `DataGridModel`, `GridCell*`),
 `src/ui.rs` (content/selection/drag APIs), `examples/common/data_grid_demo.rs`,
-`examples/common/file_manager_core.rs`, `examples/gui_widget_data_grid.rs`.
+`examples/common/file_manager_core.rs`, `examples/gui_widget_data_grid.rs`,
+`examples/common/csv_editor/**`, `tests/csv_interaction.rs`.
 
 **Next:** [Chapter 14 — Canvas, Surfaces, and Custom Painting](ch-14-canvas-and-painting.md) →

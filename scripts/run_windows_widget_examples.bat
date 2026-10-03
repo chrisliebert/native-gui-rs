@@ -40,6 +40,7 @@ for %%E in (
   gui_preferences
   gui_wizard
   gui_calendar_planner
+  gui_csv_editor
   gui_background_tasks
   gui_taborder
   gui_keyboard

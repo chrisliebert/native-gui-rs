@@ -4,7 +4,9 @@ use std::collections::{btree_map::Entry, BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
-use super::parser::{CsvDocument, CsvRecord, IndexStatus, ParseError, RecordTotal};
+use super::parser::{
+    CsvDocument, CsvRecord, HeaderMode, IndexStatus, ParseError, RecordTotal, WidthStats,
+};
 use super::storage::{CancellationToken, RecordId};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -150,6 +152,28 @@ impl CsvEditorDocument {
 
     pub fn total(&self) -> RecordTotal {
         self.source.total()
+    }
+
+    pub fn header_mode(&self) -> HeaderMode {
+        self.source.import().header
+    }
+
+    pub fn width_stats(&self) -> WidthStats {
+        self.source.width_stats()
+    }
+
+    pub fn indexed_records(&self) -> u64 {
+        self.source.indexed_records()
+    }
+
+    pub fn source_index_step(
+        &mut self,
+        max_records: u64,
+        cancellation: &CancellationToken,
+    ) -> Result<IndexStatus, DocumentError> {
+        self.source
+            .index_step(max_records, cancellation)
+            .map_err(DocumentError::from)
     }
 
     pub fn is_complete(&self) -> bool {

@@ -1,14 +1,14 @@
-#[path = "../examples/common/csv_editor/mod.rs"]
-mod csv_editor;
+#[path = "../examples/common/csv_editor/storage.rs"]
+mod storage;
 
-use csv_editor::storage::{
-    record_index_byte_offset, CancellationToken, DiskOffsetIndex, RecordId, ScratchSpace,
-    SourceOffset, SourceReader, SourceSnapshot, StorageConfig, StorageError,
-};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use storage::{
+    record_index_byte_offset, CancellationToken, DiskOffsetIndex, RecordId, ScratchSpace,
+    SourceOffset, SourceReader, SourceSnapshot, StorageConfig, StorageError,
+};
 
 static NEXT_TEST_DIR: AtomicU64 = AtomicU64::new(1);
 

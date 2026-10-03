@@ -2,6 +2,29 @@
 
 ## Maintenance updates
 
+### CSV editor shell and example pair (2026-10-03 UTC)
+
+- Trigger: B-704, the keyboard-first CSV editor shell.
+- Updated Chapter 13 and its source mapping for the new GUI/Mock workbench,
+  bounded import preview and paging, cell editing/history, and TSV clipboard
+  actions. The chapter records that synchronous indexing, missing save/query
+  workflows, and native runtime evidence remain open.
+- Verification: focused CSV tests, `cargo check --examples`,
+  `cargo check --examples --features gtk-backend`, the Mock walkthrough,
+  `check_example_coverage.py`, backlog validation, and `check_book.py --pages`
+  passed. A whole-workspace format check still reports unrelated concurrent
+  formatting differences; the CSV storage file is formatted separately.
+
+### CSV editor interaction core (2026-10-03 UTC)
+
+- Trigger: B-704, the keyboard-first CSV grid/editor phase.
+- Updated `part-2-building-applications/ch-13-data-widgets.md` with the bounded
+  keyboard-navigation and TSV clipboard core, explicitly noting that the native
+  editor shell and asynchronous large-file grid access remain unfinished.
+- Verification: `cargo test --test csv_interaction --test csv_document` and
+  `cargo test` passed; `cargo check --examples`, focused strict Clippy, and
+  `python scripts/check_book.py --pages` passed (0 issues).
+
 ### Example Browser and GTK list/background fixes (2026-10-03 UTC)
 
 - Trigger: new `gui_example_browser`/`mock_example_browser` pair plus two GTK
