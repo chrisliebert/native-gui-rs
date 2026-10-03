@@ -165,6 +165,11 @@ will observe:
   the widget's Taffy style, so a later `compute_layout` pass keeps it — computed
   geometry is pass output and never overwrites an app request, and imperative,
   creation-time, and declarative sizing all lay out alike (`B-552`).
+- **Native layout receives computed intent, not duplicated commands.** Backends
+  may map Taffy's computed size and expansion separately from imperative
+  `set_size`/`set_position`; GTK applies expansion to native controls and lets
+  flow containers place their children. Its window allocation events also replace
+  the construction-time seed with the mapped client size before layout runs.
 
 ### The declarative builder
 

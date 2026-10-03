@@ -32,9 +32,9 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 11.9 | polished* |
+| 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 12.2 | polished* |
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.8 | polished* |
-| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 15.3 | polished* |
+| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 15.4 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 9.4 | polished* |
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 7.4 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.8 | polished* |
@@ -44,16 +44,16 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.4 | polished* |
 | 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 5.4 | polished* |
 | 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 8.6 | draft |
-| 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 9.4 | draft |
+| 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 9.6 | draft |
 
 ## Part III — The Backends
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 10.3 | polished* |
+| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 10.5 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.2 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.0 | polished* |
-| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 7.8 | polished* |
+| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 8.5 | polished* |
 | 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 16.1 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.3 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.9 | polished* |
@@ -63,8 +63,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 15.7 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 7.6 | polished* |
+| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 15.9 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 8.0 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 6.3 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
@@ -99,7 +99,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-10-03 after Linux capture profile isolation (B-731),
+Measured 2026-10-03 after GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
 platform-specific contributor setup guidance,
 GTK Calendar documentation (B-722/B-725), GTK worker-task wake behavior (B-686),
 Cocoa unsafe-site checker documentation (B-687), the CAP-026 implementation-status reconciliation,
@@ -111,7 +111,7 @@ WYSIWYG and accessibility synchronization (B-671), ten-pass documentation
 polish (B-673), and the Road Ahead / Platform Matrix synchronization with Cocoa
 convergence, B-666 wake hooks, dynamic tab height, and CAP-026 GPU contract (B-678):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-109,401 words ≈ **364.7 pages** (`python scripts/check_book.py --pages` is
+110,027 words ≈ **366.8 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -122,13 +122,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 36.8 |
-| Part II | 138 | 119.3 |
-| Part III | 104 | 65.4 |
-| Part IV | 68 | 57.1 |
+| Part II | 138 | 119.9 |
+| Part III | 104 | 66.3 |
+| Part IV | 68 | 57.7 |
 | Part V | 74 | 41.1 |
 | Part VI | 26 | 14.2 |
 | Appendices | 35 | 23.1 |
-| **Total** | **523** | **364.7** |
+| **Total** | **523** | **366.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

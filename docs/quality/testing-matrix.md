@@ -269,11 +269,16 @@ The accessibility pair covers the CAP-001 metadata contract: portable role
 mapping for every control, accessible name/description round trips, the
 derived `enabled`/`checked`/`selected` state, the role action vocabulary, the
 live inspector readout, and the state flip when the Disable-Delete checkbox
-drives `set_enabled`. The focused checks are:
+drives `set_enabled`. GTK4 dynamic accessibility is covered separately in
+`tests/gtk_contracts.rs`: under GTK 4.14+ and Xvfb, PyAT-SPI queried the updated
+text and values and observed text-change, accessible-value, focused-state, and
+announcement events. This is protocol-level evidence, not verification of
+spoken output from Orca. The focused checks are:
 
 ```bash
 cargo check --example gui_access --features gtk-backend
 cargo run --example mock_access
+xvfb-run -a cargo test --no-default-features --features gtk-backend --test gtk_contracts
 ```
 
 The notepad pair covers the document lifecycle on the shared API: New/Open/
@@ -288,7 +293,18 @@ schema rejection). The focused checks are:
 cargo check --example gui_notepad --features gtk-backend
 cargo run --example mock_notepad
 cargo test --example mock_notepad -- notepad_core
+xvfb-run -a cargo test --no-default-features --features gtk-backend --lib computed_notepad_layout_expands_editor_without_flow_offset
 ```
+
+The GTK contract test also covers the mapped Notepad allocation: the first
+frame's actual client size replaces the seed layout, and the text editor grows
+with that allocation without receiving a duplicate flow-position margin.
+`WindowResized` is emitted for the initial mapped size and later allocation
+changes; it is not evidence of Orca speech.
+After these regressions passed, the canonical Linux Notepad capture was
+refreshed and visually compared with the Windows and macOS captures. The editor
+fills the GTK client area; platform-specific capture dimensions are not a
+pixel-parity claim.
 
 The photo gallery pair covers the PG-113/PG-114 flow on the shipped shell:
 folder scan with asynchronous thumbnails, paged grid navigation and tile

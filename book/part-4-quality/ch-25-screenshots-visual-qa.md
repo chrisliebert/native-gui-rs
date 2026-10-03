@@ -89,6 +89,21 @@ every column fits the virtual display. In the B-731 scratch review, a larger
 two captures had zero differing pixels. Canonical replacement and gallery
 verification remain pending the B-730 coordinator gate.
 
+The B-727 canonical Linux `gui_notepad` recapture was made after the GTK
+allocation and layout regressions passed. Visual inspection confirmed that the
+editor now fills the client area below the toolbar, without the former
+600-by-420 top-left rectangle and surrounding gutters. The refreshed 600-by-988
+Linux crop was compared with the 750-by-663 Windows and 1200-by-1024 macOS
+captures; those platform-specific frames are visual references, not a claim of
+pixel parity.
+
+The B-733 canonical Linux GTK `gui_widget_data_grid` recapture follows B-670's
+per-cell clipping and ellipsizing fix. At full resolution, long Task values end
+inside their cells and adjacent Owner values remain readable; GTK still uses
+uniform grid metrics, so this capture does not claim custom column-width support.
+The full-resolution evidence is
+[the Linux GTK DataGrid capture](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png).
+
 The verifying script then enforces the manifest's invariants in both directions:
 
 - exactly one manifest entry per `gui_widget_*` example (no gaps, no orphans);
@@ -311,6 +326,7 @@ let a stale image speak for current code.
 `scripts/verify_screenshot_manifest.sh`, `scripts/update_screenshot_gallery.py`,
 `scripts/capture_*.{ps1,sh}`, `docs/screenshot-gallery.md`,
 `docs/examples-index.md`, `docs/quality/testing-matrix.md`,
+`docs/screenshots/linux/apps/gui_notepad.png`, `docs/screenshots/manifest.json`,
 `.github/skills/gallery-review/SKILL.md`.
 
 **Next:** [Chapter 26 — Performance and Benchmarks](ch-26-performance.md) →
