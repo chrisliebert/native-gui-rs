@@ -70,10 +70,12 @@ Every manifest entry is checked, including entries not used by a scored cell.
   Counts must equal the expanded trace count; losses and unresolved service
   attribution are never scored.
 - **Measured raw file:** same run/session/block/framework/scenario/KPI/unit/
-  endpoint, actual order position and observed runtime/renderer/webview,
+  endpoint, host ID, configuration SHA-256, actual order position and observed runtime/renderer/webview,
   contiguous sample IDs and samples, summary, memory peak and disk bytes.
   The reporter recomputes summaries. Single-sample startup/task/reopen/build
   duration must also agree with endpoint timestamps.
+  A measured completion past its frozen timeout is rejected; it must be recorded
+  as a failed/censored attempt rather than a slow success.
 - **Non-measured raw file:** run/session/block/status/reason/censored/
   censor-boundary, exactly matching the attempt. A failed, unsupported, invalid,
   not-run or not-implemented KPI must be null. A right-censored attempt must be

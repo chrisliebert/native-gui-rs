@@ -38,6 +38,13 @@ use native_gui_rs::{Ui, UiEvent};
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
+use std::time::Duration;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
 fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsKeyboard").expect("create backend");
     let mut ui = Ui::new(backend);
@@ -54,25 +61,32 @@ fn main() {
         eprintln!("warning: initial focus request failed: {err}");
     }
 
-    loop {
-        let event = match ui.wait_event() {
-            Ok(event) => event,
-            Err(err) => {
-                eprintln!("event loop error: {err}");
-                break;
-            }
-        };
-
-        match event {
-            UiEvent::WindowClosed { .. } => break,
+    let mut closed = false;
+    while !closed {
+        let mut needs_render = false;
+        if let Err(err) = ui.dispatch_events(|event| match event {
+            UiEvent::WindowClosed { .. } => closed = true,
             UiEvent::Clicked { widget_id } if widget_id == demo.widgets.clear_button => {
                 demo.clear();
+                needs_render = true;
             }
-            event => demo.on_event(&event),
+            event => {
+                demo.on_event(&event);
+                needs_render = true;
+            }
+        }) {
+            eprintln!("event loop error: {err}");
+            break;
         }
 
-        if let Err(err) = demo.render(&mut ui) {
-            eprintln!("render failed: {err}");
+        if needs_render {
+            if let Err(err) = demo.render(&mut ui) {
+                eprintln!("render failed: {err}");
+            }
+        }
+
+        if !closed {
+            std::thread::sleep(Duration::from_millis(16));
         }
     }
 }

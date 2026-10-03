@@ -20,12 +20,15 @@ presentation.
 
 An observer must supply calibration samples satisfying the frozen 1 ms
 maximum error, 1% maximum overhead, and finer-than-effect resolution gates.
-Resource samples are accepted only from a dedicated Linux cgroup v2 scope
-with `memory.current`, `cpu.stat`, and a complete process/service identity
-inventory. Tauri must register every declared webview/service role, and each
-registration must match a process identity in the cgroup inventory. PID
-ancestry alone is not sufficient. No process-wide or whole-system fallback is
-used. Where a host cannot supply those inputs, the raw result remains
+Host and observer clocks require hashed calibration records; Tauri additionally
+requires frontend-clock calibration. Resource samples are accepted only from
+a dedicated, empty-at-start Linux cgroup v2 scope with a contract-bounded
+`memory.max`, `memory.current`, `memory.peak`, `cpu.stat`, and a complete
+process/service identity inventory. The child is moved into that scope before
+exec; descendants inherit ownership. Tauri must register every declared
+webview/service role, and each registration must match a process identity in
+the cgroup inventory. PID ancestry alone is not sufficient. No process-wide
+or whole-system fallback is used. Where a host cannot supply those inputs, the raw result remains
 `invalid`/`unsupported` with reasons and is never a zero-valued measurement.
 
 Cache mode is mandatory and explicit: process-cold/warm-filesystem-cache is
@@ -42,12 +45,14 @@ python3 scripts/benchmarks/runner/runner.py run --manifest adapter-run.json --ou
 
 The manifest supplies task/framework/backend/renderer, explicit cache evidence,
 block/session and the exact `paired-order` result, argv command and contract-
-bounded timeout, complete host/build/adapter provenance, observer calibration,
-and (for resource totals) the dedicated cgroup path plus expected Tauri
-service roles. The child reads one compact JSON request from stdin, then emits
-one JSON object per line. Unknown protocol noise, missing markers, wrong marker
-clocks, early exit, timeout, incomplete attribution, or failed cleanup prevent
-a complete artifact.
+bounded timeout, complete host/build/adapter provenance, observer and host
+clock calibrations (plus frontend calibration for Tauri), and the dedicated
+cgroup path plus expected Tauri service roles for resource totals. The child
+reads one compact JSON request from stdin, then emits one JSON object per line.
+Its completion record includes frozen trace/dataset/oracle hashes, exact-work
+and event counts, correctness, and durable-output evidence. Unknown protocol
+noise, missing markers, wrong marker clocks, early exit, timeout, incomplete
+attribution, or failed cleanup prevent a complete artifact.
 
 Raw files are published by an atomic no-replace link, fsynced, and made
 read-only. `.pending` files are never considered complete artifacts. A result

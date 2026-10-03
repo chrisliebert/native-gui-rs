@@ -157,6 +157,8 @@ class SyntheticBundle:
             for block in range(30):
                 run_id = f"{cell['id']}-{session['id']}-{block}"
                 self.put(run_id, {"run_id": run_id, "session": session["id"],
+                                  "host_id": self.bundle["host"]["id"],
+                                  "config_sha256": report.digest(report.canonical(cell["config"])),
                                   "block": block, "framework": framework,
                                   "scenario": scenario, "kpi": kpi,
                                   "unit": definition["unit"], "endpoint": definition["endpoint"],
@@ -173,7 +175,9 @@ class SyntheticBundle:
                                   "sample_ids": list(range(sample_count)),
                                   "samples": ([10000 + index * value for index in range(100)]
                                               if statistic == "slope" else [value] * sample_count),
-                                  "summary": value, "peak_memory_bytes": 1024,
+                                  "summary": value, "peak_memory_bytes":
+                                  max(1024, 10000 + max(0, 99 * value))
+                                  if statistic == "slope" else max(1024, value) if kpi == "memory" else 1024,
                                   "disk_bytes": 1024})
                 cell["attempts"].append({
                     "session": session["id"], "block": block, "run_id": run_id,
@@ -497,6 +501,10 @@ class ReportingTests(unittest.TestCase):
     def test_operation_tracks_never_enter_headline_family_retrospectively(self) -> None:
         for cell in self.fixture.bundle["cells"]:
             cell["config"]["operation"] = "partial-trace"
+            for attempt in cell["attempts"]:
+                raw = report.parse_json((self.fixture.root / attempt["raw"]).read_bytes())
+                raw["config_sha256"] = report.digest(report.canonical(cell["config"]))
+                self.fixture.put(attempt["raw"], raw)
         rows = self.fixture.rows()
         self.assertTrue(all(row["family"] == "exploratory" for row in rows))
         self.assertTrue(all(row["verdict"] == "inconclusive" for row in rows))
@@ -541,6 +549,40 @@ class ReportingTests(unittest.TestCase):
         del self.fixture.bundle["artifacts"]["../escape"]
         del self.fixture.bundle["artifacts"]["fixture"]
         self.assertTrue(any("immutable manifest" in reason for reason in self.fixture.rows()[0]["reasons"]))
+
+    def test_host_runtime_order_and_configuration_mismatches(self) -> None:
+        attempt = self.fixture.bundle["cells"][0]["attempts"][0]
+        original = report.parse_json((self.fixture.root / attempt["raw"]).read_bytes())
+        for key, value, message in (
+                ("host_id", "other-host", "host identity"),
+                ("runtime", {}, "runtime/renderer"),
+                ("order_position", -1, "launch order"),
+                ("config_sha256", "0" * 64, "configuration/fixture")):
+            with self.subTest(key=key):
+                raw = copy.deepcopy(original)
+                raw[key] = value
+                self.fixture.put(attempt["raw"], raw)
+                self.assertTrue(any(message in reason for reason in self.fixture.rows()[0]["reasons"]))
+        self.fixture.put(attempt["raw"], original)
+        cell = self.fixture.bundle["cells"][0]
+        cell["provenance"]["framework_version"] = "unadmitted"
+        self.assertTrue(any("versions differ" in reason for reason in self.fixture.rows()[0]["reasons"]))
+
+    def test_limits_incomplete_counts_and_censor_boundary_rejection(self) -> None:
+        attempt = self.fixture.bundle["cells"][0]["attempts"][0]
+        attempt["value"] = 300001
+        self.assertTrue(any("frozen ceiling" in reason for reason in self.fixture.rows()[0]["reasons"]))
+        attempt.update(value=80)
+        attempt["counts"]["expected"] = 1000
+        self.assertTrue(any("incomplete" in reason for reason in self.fixture.rows()[0]["reasons"]))
+        for name in attempt["counts"]:
+            attempt["counts"][name] = 1000
+        self.assertTrue(any("expanded trace" in reason for reason in self.fixture.rows()[0]["reasons"]))
+        for name in attempt["counts"]:
+            attempt["counts"][name] = 1065
+        attempt.update(status="failed", reason="timeout", value=None, censored=True,
+                       censor_boundary=-1)
+        self.assertTrue(any("censor boundary" in reason for reason in self.fixture.rows()[0]["reasons"]))
 
 
 if __name__ == "__main__":

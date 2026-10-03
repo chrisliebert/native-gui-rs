@@ -180,6 +180,28 @@ fn main() {
     let mut running: Option<RunningJob> = None;
     let mut selected = 0usize;
     let mut log_lines = vec!["Select a job and press Start.".to_owned()];
+    let apply_layout = |ui: &mut AppUi, width: i32, height: i32| {
+        let content_width = (width - 32).max(580);
+        let left_width = ((content_width - 16) / 2).max(260);
+        let right_x = 16 + left_width + 16;
+        let right_width = (content_width - left_width - 16).max(260);
+        let middle_height = (height - 210).max(180);
+        let log_y = 48 + middle_height + 16;
+        let log_height = (height - log_y - 24).max(100);
+        let _ = ui.set_size(intro, content_width, 24);
+        let _ = ui.set_size(jobs_list, left_width, middle_height);
+        let _ = ui.set_size(status, right_width, 24);
+        let _ = ui.set_size(progress, right_width, 24);
+        let _ = ui.set_position(status, right_x, 48);
+        let _ = ui.set_position(progress, right_x, 80);
+        let _ = ui.set_position(start_button, right_x, 120);
+        let _ = ui.set_position(cancel_button, right_x + 164, 120);
+        let _ = ui.set_position(history_list, right_x, 164);
+        let _ = ui.set_size(history_list, right_width, (middle_height - 116).max(120));
+        let _ = ui.set_position(log_widget, 16, log_y);
+        let _ = ui.set_size(log_widget, content_width, log_height);
+    };
+    apply_layout(&mut ui, 660, 470);
 
     ui.set_layout_root(window)
         .expect("register resize layout root");
@@ -252,6 +274,9 @@ fn main() {
                 // Widgets are already updated by the worker's own commands;
                 // the lifecycle event is informational for apps that want to
                 // keep their own progress state.
+            }
+            UiEvent::WindowResized { width, height, .. } if width > 0 && height > 0 => {
+                apply_layout(&mut ui, width, height);
             }
             UiEvent::Task(TaskEvent::Finished { task }) => {
                 if let Some(job) = running.take() {

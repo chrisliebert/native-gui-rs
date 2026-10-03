@@ -109,6 +109,20 @@ fn refresh<B: Backend>(ui: &mut Ui<B>, ids: Ids, planner: &CalendarPlanner) {
     let _ = ui.set_text(ids.status, &planner.message);
 }
 
+fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
+    let content_width = (width - 40).max(420);
+    let rows_height = (height - 220).max(160);
+    let _ = ui.set_size(ids.title, (content_width - 180).max(240), 28);
+    let _ = ui.set_size(ids.notes, content_width, 28);
+    let _ = ui.set_size(ids.rows, content_width, rows_height);
+    let button_y = 105 + rows_height + 20;
+    let _ = ui.set_position(ids.add, 20, button_y);
+    let _ = ui.set_position(ids.delete, 170, button_y);
+    let _ = ui.set_position(ids.save, 320, button_y);
+    let _ = ui.set_position(ids.status, 20, button_y + 50);
+    let _ = ui.set_size(ids.status, content_width, 32);
+}
+
 impl<B: Backend> App<B> for PlannerApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         self.path = CalendarPlanner::default_path(
@@ -118,6 +132,7 @@ impl<B: Backend> App<B> for PlannerApp {
             self.planner.message = format!("Could not load planner: {error}");
         }
         let ids = build(ui, &self.planner)?;
+        relayout(ui, ids, 640, 460);
         refresh(ui, ids, &self.planner);
         self.ids = Some(ids);
         Ok(ids.window)
@@ -177,6 +192,9 @@ impl<B: Backend> App<B> for PlannerApp {
                 if let Err(error) = self.planner.save_to(&self.path) {
                     self.planner.message = format!("Save failed: {error}");
                 }
+            }
+            UiEvent::WindowResized { width, height, .. } if width > 0 && height > 0 => {
+                relayout(ui, ids, width, height);
             }
             _ => handled = false,
         }
