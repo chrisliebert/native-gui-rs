@@ -93,7 +93,7 @@ Prepare the backlog so `dispatch-wave` can partition it cleanly:
 
 While the dispatchable set is non-empty and no stop condition fires:
 
-1. Load `dispatch-wave` and run one wave over the current dispatchable set (its preconditions, disjoint-scope lane design, per-lane briefs, claim-verified dispatch, and operation rules apply unchanged). Route rows to the specialist skill inside each lane brief:
+1. Load `dispatch-wave` with explicit **`single-batch` mode** and run one bounded wave over the current dispatchable set. Standalone `dispatch-wave` defaults to a rolling drain; this caller deliberately retains its wave cap, stall accounting, and repo-wide gate between batches. Its preconditions, disjoint-scope lane design, per-lane briefs, and claim-verified dispatch still apply. Route rows to the specialist skill inside each lane brief:
    - new widget or widget parity → `add-widget`
    - Cocoa/AppKit backend → `cocoa-backend` (+ `macos-verify` for checks)
    - book or user-visible doc change → `book-update`
@@ -102,7 +102,7 @@ While the dispatchable set is non-empty and no stop condition fires:
 3. Run the **between-wave gate** (Phase 6) before computing the next dispatchable set.
 4. Append the wave's result to the cycle section: rows closed, rows released, new rows split off, gate result.
 
-**Cross-cutting rows** (multiple lane scopes) are excluded from a wave by `dispatch-wave`; give them a dedicated single-lane wave once their siblings land, so they do not starve.
+**Cross-cutting rows** (multiple lane scopes) need their union of scopes free; give them a dedicated single-lane wave once their siblings land, so they do not starve. Rows discovered during a `single-batch` wave are recorded for triage after Phase 6, not silently pulled past the gate.
 
 ### Time discipline (while lanes run)
 
@@ -116,7 +116,7 @@ The coordinator's wall-clock time is the scarcest resource in a cycle. Idle bloc
   - stage `CHANGELOG.md` and book notes for closed rows;
   - triage rows filed mid-cycle.
 - **Prefer notifications to polling.** If the harness delivers completion notifications for sessions or background shells, start long commands (tests, captures) as background/async and continue working. Re-check the backlog only when you run out of independent work.
-- **Bounded patience.** For claim confirmation, check at about 2 min and about 4 min. Re-dispatch silent lanes with a reworded prompt. Do not wait out a lane's whole runtime in one call.
+- **Bounded patience.** For claim confirmation, check at about 2 min and about 4 min. Follow up with silent lanes using a reworded prompt; launch a replacement only after the old owner confirms it has stopped, as required by `dispatch-wave`. Do not wait out a lane's whole runtime in one call.
 - **If truly nothing is left to do,** use short waits of 60 s or less. Report progress to the user between them so they can redirect.
 
 ## Phase 6 — Between-wave gate

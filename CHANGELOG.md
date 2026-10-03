@@ -7,6 +7,11 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- `/dispatch-wave` now defaults to a rolling backlog drain: verified completions
+  free slots for newly added or unblocked work while unrelated lanes continue.
+  Full file-scope reservations prevent overlapping writers; final gates and a
+  fresh backlog scan are required for success. `/dev-cycle` explicitly uses
+  `single-batch` mode to preserve its between-wave gates and limits.
 - GTK4 menu bars now use the actual `menubar` CSS node, keeping the strip's
   background and labels consistent with the application theme.
 - Standardized the root logo and mark, brand SVG variants, and Example Browser

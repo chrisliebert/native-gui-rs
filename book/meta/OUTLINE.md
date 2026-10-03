@@ -85,7 +85,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 6.3 | current |
+| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 6.9 | current |
 | 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.5 | current |
 
 ## Appendices
@@ -133,7 +133,7 @@ above.
 | Part III | 104 | 68.5 |
 | Part IV | 68 | 59.7 |
 | Part V | 74 | 42.0 |
-| Part VI | 26 | 14.5 |
+| Part VI | 26 | 15.1 |
 | Appendices | 35 | 23.1 |
 | **Total** | **523** | **372.8** |
 

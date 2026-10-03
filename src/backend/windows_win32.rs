@@ -737,6 +737,39 @@ fn render_label_text(hwnd: HWND, text: &str, width: i32, wrap: LabelWrap) -> Gui
     })
 }
 
+#[cfg(test)]
+mod label_wrap_tests {
+    use super::*;
+
+    fn character_width(text: &str) -> GuiResult<i32> {
+        Ok(text.chars().count() as i32)
+    }
+
+    #[test]
+    fn measured_wrap_modes_preserve_their_boundary_rules() {
+        assert_eq!(
+            wrap_label_text("ab cdef", 3, LabelWrap::None, character_width).unwrap(),
+            "ab cdef"
+        );
+        assert_eq!(
+            wrap_label_text("ab cdef", 3, LabelWrap::Word, character_width).unwrap(),
+            "ab\r\ncdef"
+        );
+        assert_eq!(
+            wrap_label_text("abcdef", 3, LabelWrap::Char, character_width).unwrap(),
+            "abc\r\ndef"
+        );
+        assert_eq!(
+            wrap_label_text("ab cdef", 3, LabelWrap::WordChar, character_width).unwrap(),
+            "ab\r\ncde\r\nf"
+        );
+        assert_eq!(
+            wrap_label_text("first\nsecond", 8, LabelWrap::Word, character_width).unwrap(),
+            "first\r\nsecond"
+        );
+    }
+}
+
 fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
     rows.iter()
         .map(|row| row.join("\t"))

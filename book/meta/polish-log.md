@@ -2,6 +2,18 @@
 
 ## Maintenance updates
 
+### Rolling backlog dispatch (2026-10-03 UTC)
+
+- Trigger: make `/dispatch-wave` refill freed lanes with newly added and unblocked
+  backlog rows until no host-dispatchable work remains.
+- Updated both host skill variants and lane briefs, preserved `/dev-cycle`'s
+  between-wave gates through explicit `single-batch` mode, and documented scope
+  reservations and final-rescan completion in Chapter 34 and the maintainer guide.
+  Refreshed Chapter 34's source map and page estimate in the outline.
+- Verification: book hygiene and page measurement, documentation encoding,
+  mirrored scheduler/brief consistency, and working-tree/staged whitespace checks.
+  No live agents were dispatched for this documentation-only workflow change.
+
 ### GTK4 menu bar theme selector (2026-10-03 UTC)
 
 - Trigger: File Manager screenshot showed the GTK menu strip using the desktop
