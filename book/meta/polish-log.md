@@ -10,8 +10,9 @@
   selector detail in Chapter 20.
 - Verification: GTK example check, focused menu-theme test, File Manager Xvfb
   smoke, book hygiene, and `git diff --check` pass. The broader GTK test suite
-  still crashes during display initialization in this environment; the
-  all-target test run also hits pre-existing non-exhaustive property fixtures.
+  fails in this host's test harness because GTK initialization is attempted
+  from multiple test threads; the all-target test run also fails to compile an
+  unrelated fixture that does not cover `LabelAlignment` and `LabelWrap`.
 
 ### Keyed-row viewport end detection (2026-10-03 UTC)
 

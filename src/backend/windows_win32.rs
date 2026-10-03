@@ -6750,6 +6750,8 @@ impl Backend for Win32Backend {
             self.apply_tab_selection(widget_id, index);
             let _ = self.layout_tab_pages(widget_id);
         }
+        notify_win_event(EVENT_OBJECT_SELECTION, widget.hwnd, OBJID_CLIENT.0, (index + 1) as i32);
+        uia_notify_selection_changed(widget.hwnd);
         Ok(())
     }
 
@@ -6810,6 +6812,9 @@ impl Backend for Win32Backend {
                 }
                 list_view_select_indices(widget.hwnd, indices);
             }
+            let child_id = indices.first().map(|&i| (i + 1) as i32).unwrap_or(0);
+            notify_win_event(EVENT_OBJECT_SELECTION, widget.hwnd, OBJID_CLIENT.0, child_id);
+            uia_notify_selection_changed(widget.hwnd);
             return Ok(());
         }
 
@@ -6834,6 +6839,9 @@ impl Backend for Win32Backend {
                 );
             }
         }
+        let child_id = indices.first().map(|&i| (i + 1) as i32).unwrap_or(0);
+        notify_win_event(EVENT_OBJECT_SELECTION, widget.hwnd, OBJID_CLIENT.0, child_id);
+        uia_notify_selection_changed(widget.hwnd);
         Ok(())
     }
 
