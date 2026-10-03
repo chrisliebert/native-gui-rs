@@ -68,7 +68,7 @@ with the repo, and the crates.io name is currently unclaimed.
 | **Primary tagline** | **Write once. Ship native. Test anywhere.** |
 | Alternate tagline | Real controls. Real tests. |
 | One-liner (25 words) | One shared Rust API for genuine Windows and Linux controls, with a headless Mock backend that makes desktop UI flows testable in CI. |
-| Elevator (50 words) | native-gui-rs is a shared Rust UI API for real OS widgets — not a webview shell and not a custom replacement toolkit. Define a Button, DataGrid, or VulkanCanvas once and use native Windows/Linux backends with a headless Mock test backend. macOS is in development; mobile is a future host program. |
+| Elevator (50 words) | native-gui-rs is a shared Rust UI API for real OS widgets — not a webview shell and not a custom replacement toolkit. Define a Button, DataGrid, or VulkanCanvas once and use native Windows/Linux backends with a headless Mock test backend. macOS is in development. |
 
 ### The three pillars (use everywhere, in this order)
 

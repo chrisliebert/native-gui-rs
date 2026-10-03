@@ -64,7 +64,6 @@ Full CI matrix: `.github/workflows/ci.yml`.
 
 - `prd.md` — canonical v1.0 product requirements (`GH-001`–`GH-019` user stories); source of truth for scope decisions.
 - `docs/roadmaps/widget-expansion-roadmap.md` — source of truth for new widget design.
-- Mobile targets (Android, iOS) are permanently excluded from nrg; the library focuses exclusively on desktop OS control perfection.
 - `docs/platforms/macos.md` — the single macOS/Cocoa document: requirements, detailed design + AppKit mapping, test plan, contributor runbook (session checklist, capture/re-capture loop), and bounty. Pair it with the `cocoa-backend` and `macos-verify` skills before any macOS session.
 - `docs/reference/widget-reference.md` — per-widget API reference.
 - `docs/quality/test-plan.md` — test conventions.

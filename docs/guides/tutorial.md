@@ -10,7 +10,7 @@ expands each layer of the shared API:
 - native file chooser and alert dialogs
 - window and menu callbacks
 
-The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development. Mobile targets (Android and iOS) are permanently excluded from nrg; the library focuses exclusively on desktop workstation controls.
+The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development.
 
 For the full documentation map and source-of-truth rules, see
 [docs/README.md](../README.md).

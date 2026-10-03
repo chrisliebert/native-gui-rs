@@ -33,7 +33,6 @@ the Mock lane. Application crates mirror the starter template's feature block
 | GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots; `glib::MainContext::wakeup` event-loop wake handle (B-666, B-686) |
 | Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots; `WM_NRG_WAKE` event-loop wake handle (B-149) |
 | Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (native) | Core shipped and runtime-verified (M1; B-632, B-645); 56/61 screenshot examples captured, two Vulkan cells unsupported and three pending (B-696); `VulkanCanvas` reports `UnsupportedCapability("vulkan_surface")`; native fallback and Metal remain planned |
-| Android / iOS | mobile | None (excluded) | Permanently excluded; desktop OS focus only (Chapter 35) |
 
 **Test levels (evidence tiers):** `L0` compile-check · `L1` headless unit ·
 `L2` headless functional/walkthroughs · `L3` native smoke · `L4` captured

@@ -117,9 +117,8 @@ UiEvent::Task(TaskEvent::Failed { task, message })    => { /* show status */ }
 Design notes from the source that shape how you use it:
 
 - **`TaskId`s are allocated by the proxy** (unique per proxy, starting at 1) and are
-  stable for the operation's lifetime — matching the operation-id contract shared
-  with the mobile UI-thread proxy design (`B-138`). Storing the id with task state
-  is the supported pattern.
+  stable for the operation's lifetime. Storing the id with task state is the supported
+  pattern.
 - **`Finished` means "the worker says it is done"** — completed or cancelled is an
   application distinction ("the app decides which," says the docs). Your core
   tracks the difference; the library does not guess.
@@ -267,8 +266,7 @@ the design:
 
 > **Honesty.** The wake hook, proxy, and task events are implemented across Mock,
 > GTK, and Win32; a lane without the hook applies commands at the next event, as
-> described. Mobile hosts are permanently excluded from the project (Chapter 35); the
-> operation-id and wake-hook contract is dedicated to desktop operating system event loops.
+> described. The operation-id and wake-hook contract targets desktop event loops.
 
 ## Summary
 

@@ -1,6 +1,6 @@
 # Testing Matrix
 
-Canonical current platform/backend test matrix for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture across the desktop lanes lives in the single [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The detailed plan behind the matrix is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Mobile targets (Android, iOS) are permanently excluded from native-gui-rs to preserve desktop workstation control fidelity and perfection. Wayland headless execution (MATRIX-003) is out of scope as desktop CI explicitly targets X11 via Xvfb for deterministic display and capture harness support.
+Canonical current platform/backend test matrix for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture across the desktop lanes lives in the single [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The detailed plan behind the matrix is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Wayland headless execution (MATRIX-003) is out of scope as desktop CI explicitly targets X11 via Xvfb for deterministic display and capture harness support.
 
 ## Test levels
 
@@ -77,10 +77,6 @@ Owned by PA-101c (B-303): builds `gui_paint` with `gtk-backend` and launches und
 2. Diagonal-free 120x40 canvas region matching `examples/assets/image.png` pixel-for-pixel (catches injected editor grid, scaling, or stale surface).
 3. X11 `xdotool` click at image (250,60) paints dab at exactly that pixel (pointer-to-pixel mapping). The post-click frame is saved beside the base capture (`gui_paint_surface_post_click.png`). Run by the `gtk-ubuntu` CI cell with `xdotool`.
 </details>
-
-### Retired mobile matrix
-
-Mobile targets (Android, iOS) are permanently excluded from `native-gui-rs`; the former MOBILE-001/MOBILE-002 cells and B-101–B-117 rows were cancelled (see [Five-Year Concurrent Execution Plan](../roadmaps/five-year-concurrent-execution-plan.md), 2026-09-26 update, and archived [Mobile Platform Five-Year Plan](../platforms/mobile-platform-five-year-plan.md)). Mobile host work historically entailed Android View and UIKit scene embedding, emulator/simulator harness automation, and physical touch device verification, but is now retired from active scope.
 
 ### Local parity
 

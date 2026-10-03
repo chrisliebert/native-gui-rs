@@ -85,10 +85,8 @@ fixed ordering you can rely on:
 Nothing in that list mentions a platform. The same four steps run on every lane;
 only step 1 differs, and it is compiled once per build.
 
-> **Honesty.** `run` drives a *blocking* desktop event loop. Mobile targets (Android, iOS)
-> are permanently excluded from the project (see Chapter 35); `App` is designed
-> exclusively for workstation operating systems and does not accommodate mobile lifecycle
-> suspensions or backgrounding.
+> **Honesty.** `run` drives a *blocking* desktop event loop. Application lifecycle and
+> backgrounding remain the responsibility of the host application.
 
 ## Typed routing with `Routes<M>`
 

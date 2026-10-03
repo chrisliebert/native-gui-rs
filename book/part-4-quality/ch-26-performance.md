@@ -133,6 +133,54 @@ powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1 -SkipBuild -Ru
 
 ## Budgets and verdicts
 
+### Planned task comparisons
+
+The [Competitive Task Benchmark Epic](../../docs/prds/competitive-task-benchmarks/epic.md)
+(B-769/B-779; implementation B-770-B-778, B-780/B-781) adds a planned measurement layer, not new
+results. You compare completed settings-form actions, table filtering/editing,
+and live-log search/append work against egui, iced, Slint, fltk-rs and Tauri. A canvas
+extension follows the core jobs.
+
+Each adapter must pass the same state/output oracle and visible checkpoints
+before a result can rank. You measure process-to-ready startup and input-to-visible
+response rather than substituting first-window appearance or internal dispatch.
+Memory includes the owned process tree; build and shipping costs have separate
+boundaries. A capability gap stays in the report as an explicit non-ranked cell.
+
+For Tauri, you include the production frontend and attributable webview renderer,
+GPU and utility services, not just the Rust host. The controlled adapter shares
+Rust computation with nrg and uses bounded batched transfers of visible rows.
+IPC stage timings explain cost; compare complete worker-to-visible work rather
+than calling nrg's absent webview seam a zero-cost IPC implementation.
+
+Beyond launch, you measure input response during live log ingestion, idle CPU
+and wakeups in focused/unfocused/minimized states, payload-delivery throughput
+and latency, and memory curves across 100 view create/use/close cycles. A growing
+resident set alone is not proof of a leak; CPU use is not battery life.
+Frontend bundling belongs in Tauri build cost, while installer, installed
+payload and system runtime prerequisite sizes stay separate. These are planned
+measurements with the same correctness and repeat-session gates as other jobs.
+
+The large-grid track (B-782-B-785) extends W2 to 10k/100k/1m rows at 8/32
+columns across six frameworks. You keep resident-data and bounded lazy/file-backed
+profiles separate, exercise last-row access, scroll, filter, stable sort, edits
+and live updates, and check full output digests alongside visible checkpoints.
+A model's logical row count is not proof of rendering or memory performance.
+Each published improvement needs a generated proof manifest linking scoped
+claims to original launch samples, calibration, dataset/source hashes, replay
+commands and independent reproduction. Screenshots establish visible correctness,
+not speed. These measurements and proof bundles are planned, not available results.
+
+The planned protocol uses randomized paired launches, two independent sessions,
+and generated signed deltas with confidence intervals and practical-effect
+thresholds. Correlated actions inside one launch are not independent samples.
+Linux native-display measurements come first; Windows and macOS evidence remains
+separate. Mock and Xvfb correctness checks cannot prove display presentation latency.
+
+> **Honesty.** This suite is planned. The existing bare-window comparison and
+> Mock benchmarks do not establish any completed-task advantage over another
+> framework. A successful epic can publish nrg losses or inconclusive results.
+
 The performance documents grade results against **budgets**, not vibes: a bench
 suite has an expected envelope, and a run outside it is a verdict ("within/over
 budget") recorded with the evidence — not silently absorbed. Two budget shapes are
@@ -230,6 +278,7 @@ lane. A number without provenance is an anecdote, however precise it looks.
    — and the test that would enforce it.
 
 *Sources:* `benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
+`docs/ways-of-work/plan/competitive-task-benchmarks/epic.md`,
 `docs/benchmarks/comparison.md`, `scripts/measure_memory.sh`,
 `scripts/measure_binary_size.sh`, `scripts/benchmarks/run_comparison.ps1`,
 `Cargo.toml` (bench registrations). Tracker rows behind this chapter:

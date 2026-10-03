@@ -27,7 +27,7 @@ paginate: true
 - **Subscriptions** — Pro and Enterprise add supported platform and productivity capabilities as they reach their own release gates.
 - **Premium components** — Enterprise DataGrid and PropertyGrid are planned commercial commitments (delivery gated in Q4 2026); StyledText is separately gated; WebView remains optional embedded content, never the application shell.
 - **Services and sponsorship** — migration work, support, and consortium-funded milestones finance validated demand.
-- **Long-horizon investments** — cloud, compliance, and visual tooling remain conditional on capacity and adopter evidence; mobile targets are permanently excluded.
+- **Long-horizon investments** — cloud, compliance, and visual tooling remain conditional on capacity and adopter evidence.
 
 The wedge no competitor occupies:
 *egui's README: "If you want a GUI that looks native, egui is not for you."*

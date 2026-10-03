@@ -44,9 +44,9 @@ The score is deliberately lower than the prior re-examination score because this
 
 ### IND-001: Claim-to-evidence drift in public-facing docs
 
-The README is careful in many places: it labels macOS as "Cocoa backend in active development" and explicitly says Android and iOS are not supported today. The testing matrix is also honest that Cocoa is `MATRIX-007` L0 compile-only.
+The README is careful in many places: it labels macOS as "Cocoa backend in active development." The testing matrix is also honest that Cocoa is `MATRIX-007` L0 compile-only.
 
-The problem is that the wider documentation set now contains multiple high-level artifacts whose titles or summaries can be read as stronger claims than the evidence supports. The cross-platform screenshot matrix advertises a 5-platform visual comparison, while Android and iOS are planned rather than current support lanes. Advanced-control plans repeatedly describe Mock, GTK4, Win32, and Cocoa conformance as the target, but Cocoa remains compile-only for existing CI and not runtime-equivalent.
+The problem is that the wider documentation set now contains multiple high-level artifacts whose titles or summaries can be read as stronger claims than the evidence supports. The cross-platform screenshot matrix describes lanes inconsistently with captured evidence. Advanced-control plans repeatedly describe Mock, GTK4, Win32, and Cocoa conformance as the target, but Cocoa remains compile-only for existing CI and not runtime-equivalent.
 
 **Board analysis:** This is not a marketing typo. It is a release governance issue. A project whose central promise is "native fidelity" must maintain a mechanical link between public claims and evidence level: Mock, compile-only native, native smoke, screenshot evidence, assistive-technology evidence, or production-ready parity.
 

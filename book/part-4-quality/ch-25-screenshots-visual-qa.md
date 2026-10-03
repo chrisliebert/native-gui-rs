@@ -247,8 +247,6 @@ Each lane has its own capture script because each OS has its own automation real
   `screencapture -l` cannot use and which once made it silently save the whole
   display), grabs that window, and validates every saved PNG against the
   window's size before keeping it — a mismatch is deleted and reported.
-- **Mobile**: Mobile targets (Android, iOS) are permanently excluded from the library
-  (Chapter 35); no mobile capture lanes or screenshot directories are maintained.
 
 ## The human review loop
 
@@ -323,7 +321,7 @@ let a stale image speak for current code.
 
 - Capture is scripted per lane; Linux/GTK is the reference pipeline (Xvfb +
   imagemagick + manifest), Windows and macOS have their own scripts into the same
-  schema. Android and iOS are outside project scope.
+  schema.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄
   capture ⇄ gallery consistency and distinguishes missing, blank, and drifted
   assets.

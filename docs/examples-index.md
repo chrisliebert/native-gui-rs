@@ -12,8 +12,7 @@ The examples are executable reference applications for the shared `Ui` and
 `UiEvent` APIs. Native examples use GTK4 on Linux, Win32 on Windows, or Cocoa
 on macOS when the matching feature is enabled. Mock twins exercise application
 flows without opening a window; they do not verify native rendering or OS events.
-Cocoa remains in development. Mobile targets (Android, iOS) are permanently excluded to preserve
-native desktop workstation control fidelity.
+Cocoa remains in development.
 
 ## Reading this index
 

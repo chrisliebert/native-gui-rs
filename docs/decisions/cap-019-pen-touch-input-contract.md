@@ -13,10 +13,7 @@
   `src/backend/macos_cocoa.rs` (`NGRSCanvasView` has `drawRect:`/`acceptsFirstResponder` only -
   no mouse bridge), `src/backend/mock.rs` (event queue, B-520 modal loops),
   `docs/design/canvas-api-rfc.md` (pointer geometry contract, `CanvasMetrics`),
-  `docs/platforms/mobile-platform-five-year-plan.md` (MOB-C11), `docs/mobile-design/004`
-  (D8/D9 logical units), `docs/mobile-design/005` (`mob.c11.touch_input`,
-  `DeviceProfile::{touch, multi_touch}`), `docs/mobile-design/009` (§8.3 touch fixtures),
-  `docs/mobile-design/012` (MOB-S-C11-01, MOB-S-C08-03), `docs/backlog.md`
+  `docs/backlog.md`
   (B-058, B-120, B-105/B-106, B-108/B-109, B-113/B-114, B-110/B-115, B-121-B-131).
 
 ## 1. Problem statement
@@ -30,16 +27,13 @@ button }`, emitted by `WidgetKind::Canvas` only. It cannot express:
   `stylus` sample's whole feature set;
 - **multi-contact touch** - contact IDs and per-contact streams: the wxWidgets `touchtest`
   sample's whole feature set;
-- **gestures** - tap/long-press/pan/pinch/rotate with a phase machine, which the mobile
-  program (MOB-C11 "Touch/pointer normalization, gestures needed by portable controls") and
-  the mobile conformance manifest already reference: MOB-S-C08-03 (long-press context action)
-  is parked as `Unsupported` *"until the shared event vocabulary lands"*, and MOB-S-C11-01
-  pins `PointerDown/Move/Up` order for touch drags;
+- **gestures** - tap/long-press/pan/pinch/rotate with a phase machine, which have no
+  normalized events or capability reporting today;
 - **capability reporting** - no way to ask what a lane's pointer stack can actually do.
 
 The row's acceptance criteria are explicit: hover, pen pressure/tilt/rotation metadata,
-multi-contact touch, and gesture events on pointer-capable widgets, **with capability
-reporting**, sharing vocabulary with the mobile touch profiles.
+multi-contact touch, and gesture events on pointer-capable widgets, with per-backend
+capability reporting.
 
 ## 2. Source audit - what exists today (verified symbols)
 
@@ -51,14 +45,12 @@ reporting**, sharing vocabulary with the mobile touch profiles.
 | Cocoa canvas input | **Missing.** `NGRSCanvasView` implements `drawRect:` and `acceptsFirstResponder` only - no `mouseDown:`/`mouseMoved:` bridge at all (honesty finding, section 6) | `src/backend/macos_cocoa.rs` |
 | Canvas scene/surface | `CanvasScene` retained primitives; `CanvasSurface` RGBA overlay (PA-101a); `CanvasMetrics`/`CanvasDamage` are RFC-level (B-122/B-124) | `src/widgets.rs`, `src/ui.rs`, `docs/design/canvas-api-rfc.md` |
 | Keyboard modifiers | `KeyDown`/`KeyUp` carry `ctrl`/`shift`/`alt` booleans; pointer events carry none | `src/events.rs` |
-| Mobile touch vocabulary | `CapabilityId::TOUCH_INPUT = "mob.c11.touch_input"`; `DeviceProfile { touch, multi_touch, .. }`; logical-unit rule (D8: pointer coordinates stay f32 logical, widget-local, top-left); touch fixtures (`touch_tap`, `touch_tap_canvas`, `touch_press_move` -> `PointerDown/Move/Up`); MOB-S-C11-01 (touch drag order), MOB-S-C08-03 (long-press vocabulary pending) | `docs/mobile-design/004`, `005`, `009`, `012` |
 | Toolbar hover (separate surface) | `UiEvent::ToolHovered` for toolbar buttons (GTK motion controller, Win32 hot-item) - not a general pointer-hover surface and unchanged by this contract | `src/events.rs`, `src/backend/*` |
 | Nested-pump model | Mock `run_modal_loop`/`ModalLoopOutcome` (B-520); pointer sessions inside modal loops must keep FIFO event order | `src/backend/mock.rs` |
 
 **Gap summary:** no hover enter/leave, no pointer source identity, no pen metadata, no contact
 IDs or multi-contact stream, no gesture vocabulary, no pointer capability report, and the
-Cocoa canvas has no pointer bridge at all. The mobile conformance manifest is already waiting
-on this vocabulary (MOB-S-C08-03).
+Cocoa canvas has no pointer bridge at all.
 
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
@@ -99,7 +91,7 @@ Normative semantics:
    remain the **primary-contact projection**: emitted for the primary contact of every source
    (mouse, pen, touch), so mouse-only apps continue to see one pointer and get pen/touch
    input for free - the same "pen/touch acts as a mouse" convention every desktop toolkit
-   uses, and the behaviour MOB-S-C11-01 pins for primary-contact touch drags.
+   uses.
 2. **`PointerInput` is the complete stream for non-mouse sources**: every pen/touch/trackpad
    contact (primary included) emits `PointerInput`; mouse-class input stays legacy-only (no
    duplicate events for the common case).
@@ -121,7 +113,7 @@ Normative semantics:
    The capability note must state the normalization source (for example Win32 pen pressure is
    RAW 0..1023 normalized by the lane; GTK stylus reports 0..1 natively).
 6. **Coordinates are unchanged**: f32 logical units, widget-local, top-left, converted in the
-   backend (`docs/mobile-design/004` D8) - no new geometry space.
+   backend, using logical coordinates in widget-local top-left space.
 
 ### 3.2 Gesture layer (bounded)
 
@@ -149,8 +141,7 @@ Setters and gates:
 ```rust
 // Ui::set_canvas_gestures(widget_id, &[GestureKind]) -> GuiResult<()>
 //   enables exactly the listed recognizers on a Canvas; default: none enabled
-//   (no surprise long-press/context-menu conflicts - apps opt in; the mobile
-//   host opts in to LongPress where MOB-S-C08-03 needs it).
+//   (no surprise long-press/context-menu conflicts - apps opt in).
 // Ui::pointer_capabilities() -> PointerCapabilities
 ```
 
@@ -223,7 +214,7 @@ at set time where a setter exists:
 - Every touch contact has a stable `ContactId` until its `Up`/`Cancel`; ids are unique within
   a `Ui` session and never reused (monotonic counter).
 - The primary contact additionally projects to `PointerDown/Move/Up` (3.1 rule 1), keeping
-  the mobile conformance page MOB-S-C11-01 and existing mouse-shaped canvas apps valid.
+  existing mouse-shaped canvas apps valid.
 - Lanes without a raw multi-contact stream report `multi_touch: false` and refuse no setter
   (there is none) - the capability note documents that only the primary projection exists;
   the implementation must **not** synthesize second contacts from two-finger gestures
@@ -234,8 +225,8 @@ at set time where a setter exists:
 - The five kinds are the bounded v0 vocabulary: Tap, LongPress, Pan, Pinch, Rotate. A richer
   recognizer set (swipe, two-finger tap, fling, press-and-hold variants) is out of scope; the
   raw contact stream is the escape hatch for apps with custom recognition.
-- LongPress is the vocabulary MOB-S-C08-03 waits for; this contract defines it as a
-  `GestureEvent`, and the mobile host decides its context-action mapping.
+- LongPress is defined as a `GestureEvent`; the host application decides its context-action
+  mapping.
 - Pinch/Rotate are capability-gated because trackpad/OS recognizers do not exist everywhere
   (desktop Win32 touch: `WM_GESTURE` verify; Cocoa: `NSEvent` magnify/rotate verify).
 
@@ -248,7 +239,7 @@ at set time where a setter exists:
 |---|---|---|---|---|
 | hover enter/leave | T | T | T | T (compile lane; runtime Mac-gated) |
 | legacy primary projection | T | T | T | **missing today** - add the canvas mouse bridge or keep the recorded gap (section 6) |
-| pen source + pressure | T | T (`WM_POINTER` + `GetPointerPenInfo`; **verify**) | T (`GtkGestureStylus`; **verify**) | T (tablet events; **verify**; runtime Mac-gated) |
+| pen source + pressure | T | T (`WM_POINTER` + `GetPointerPenInfo`; **verify**) | T (`GtkGestureStylus`; **verify**) | T (stylus events; **verify**; runtime Mac-gated) |
 | pen tilt / rotation | T | T **verify** | T **verify** | T **verify** |
 | pen eraser | T | T **verify** | G (verify first) | G (verify first) |
 | touch (primary) | T | T (`WM_POINTER`; **verify**) | T (verify) | - (no direct screen touch on macOS) |
@@ -268,21 +259,13 @@ features; `Win32_UI_Input_Pointer` (and `Win32_UI_Input_Touch` if needed) will h
 added by the implementation row. `Cargo.toml` is owned by the Win32 lane in the current
 wave - the implementation row must claim that edit explicitly.
 
-## 5. Mobile vocabulary alignment (B-110/B-115 profile)
+## 5. Host profile alignment
 
-- The shared vocabulary here is what the mobile design set already assumes:
-  `CapabilityId::TOUCH_INPUT` (`mob.c11.touch_input`) is the mobile-side id for this
-  surface; `DeviceProfile { touch, multi_touch }` maps 1:1 to `PointerCapabilities
-  { touch, multi_touch }`; the logical-unit/coordinate rule is unchanged (004 D8).
-- MOB-S-C11-01 (touch drag preserves `PointerDown/Move/Up` order and logical coordinates)
-  holds by construction: primary-contact projection plus the new stream never reorders the
-  legacy sequence (single FIFO queue, section 4.3).
-- MOB-S-C08-03 (long-press context action `Unsupported` until the shared event vocabulary
-  lands) is unblocked in vocabulary terms by `GestureKind::LongPress`; the mobile lane owns
-  updating its manifest entry when the implementation lands (not this design row).
-- The Mock mobile host fixtures (`touch_tap`, `touch_tap_canvas`, `touch_press_move`) keep
-  working unchanged against the projection; new fixtures for `PointerInput` metadata are an
-  implementation-phase addition.
+- `PointerCapabilities { touch, multi_touch }` reports the input surface each backend
+  can verify; unsupported contact streams remain typed capability gaps.
+- The primary-contact projection preserves the existing pointer event sequence for
+  applications that only consume `PointerDown/Move/Up`.
+- New `PointerInput` metadata and gesture fixtures are part of the implementation phase.
 
 ## 6. Honesty rules and error contract
 
@@ -323,7 +306,7 @@ wave - the implementation row must claim that edit explicitly.
   `GetPointerPenInfo`, enter/leave via `WM_POINTERENTER`/`LEAVE`/mouse tracking, gestures via
   synthesis or `WM_GESTURE`; Cargo feature additions; Windows runtime evidence (real pen
   device for the pen flags).
-- **Phase 4 - Cocoa:** fix the missing canvas pointer bridge (section 6), add tablet-event
+- **Phase 4 - Cocoa:** fix the missing canvas pointer bridge (section 6), add stylus
   pen mapping (`NSEventTypeTabletPoint`/proximity), trackpad gestures (`NSEvent` magnify/
   rotate), hover tracking areas; compile-verified on the cross lane, runtime evidence queued
   for the Mac lanes.
@@ -344,17 +327,16 @@ filed by the scheduling owner (the B-161/B-573 precedent).
    native lane proves pressure + tilt with runtime device evidence, or the flags stay false
    and the gap is documented.
 3. **Multi-contact touch:** stable unique `ContactId`s per contact; per-contact complete
-   sequences; primary projection keeps MOB-S-C11-01 valid; `multi_touch: false` lanes never
+   sequences; primary projection preserves the legacy event order; `multi_touch: false` lanes never
    emit second contacts.
 4. **Gestures:** the five kinds with the Began/Changed/Ended/Cancelled machine; opt-in per
    canvas; per-kind typed refusals; Pinch/Rotate cumulative semantics; long-press vocabulary
-   available for the mobile context-action page (MOB-S-C08-03).
+   available for application-defined context actions.
 5. **Capability reporting:** `PointerCapabilities` queryable per backend; every identifier in
    section 3.3 has a Mock refusal test; the section 4.5 matrix is updated to evidence
    statuses as lanes land; the Cocoa pointer-bridge finding is either fixed or recorded.
-6. **Shared mobile vocabulary:** field/flag names align with `DeviceProfile::{touch,
-   multi_touch}` and `mob.c11.touch_input`; the mobile manifest's C11 expectations remain
-   satisfied by the primary projection.
+6. **Shared vocabulary:** field and flag names use the same `PointerCapabilities`
+   contract across the supported desktop backends.
 
 ## 9. Boundaries (explicitly out of scope)
 
@@ -367,8 +349,6 @@ filed by the scheduling owner (the B-161/B-573 precedent).
   interpretation; the library transports samples.
 - Force-touch/3D-touch pressure on touch devices (macOS trackpad `pressureChange` events are
   indirect input) and haptics.
-- Mobile backend implementation (B-108/B-109/B-113/B-114 and the B-105/B-106 gates own it);
-  this contract only fixes the shared vocabulary they consume.
 - Changes to keyboard focus/IME events; `PointerInput` inherits the existing ctrl/shift/alt
   modifier triple as booleans.
 

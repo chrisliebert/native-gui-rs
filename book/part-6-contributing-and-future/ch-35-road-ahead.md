@@ -8,8 +8,8 @@ merely imagined. Read it as an adoption brief.
 
 **In this chapter:**
 
-- The roadmap stack: PRD, product milestones, and the four five-year plans.
-- Desktop perfection: why mobile targets are permanently excluded.
+- The roadmap stack: PRD, product milestones, and the three five-year plans.
+- Desktop priorities: workstation ergonomics and native OS control fidelity.
 - The advanced-controls and builder programs, in maturity order.
 - Capacity: the real constraint, in engineer-years.
 - The proposed nrg Assurance service model and its MIT boundary.
@@ -18,7 +18,7 @@ merely imagined. Read it as an adoption brief.
 
 ## The roadmap stack
 
-Four planning documents, each owning a different horizon:
+The planning documents each own a different horizon:
 
 | Document | Owns | Horizon |
 |---|---|---|
@@ -63,20 +63,29 @@ carries quarterly gates and kill criteria in the source document. The Cocoa desk
 baseline and widget parity track converged ahead of the multi-year schedule and
 shipped in milestone M1 (B-632, B-645).*
 
-## Desktop perfection: why mobile is permanently excluded
+## Desktop priorities
 
-Cross-platform toolkits that pursue mobile targets (Android and iOS) inevitably
-compromise their desktop ergonomics. Touch-first sizing inflates padding and
-destroys information density; mobile navigation stacks break windowing concepts
-such as menu bars, dialogs, and dockable panels; lifecycle churn infects the event
-loop; and keyboard navigation becomes an afterthought.
-
-`native-gui-rs` rejects this compromise. Mobile targets are permanently out of
-scope. By dedicating all engineering capacity exclusively to desktop platforms
-(Windows, Linux, macOS), the library protects dense workstation layouts, true OS
-control hierarchies, keyboard accelerators, and desktop windowing semantics.
+`nrg` is designed for native desktop applications. Its engineering plan prioritizes
+workstation ergonomics: dense layouts, native control hierarchies, keyboard
+accelerators, and desktop windowing semantics across Windows, Linux, and macOS.
 
 ## Maturity by program
+
+**Planned measurement program (M18).** The
+[Competitive Task Benchmark Epic](../../docs/prds/competitive-task-benchmarks/epic.md)
+(B-769/B-779; B-770-B-778, B-780/B-781) defines equivalent forms, data-table and live-log tasks
+against egui, iced, Slint, fltk-rs and required Tauri, with a later canvas extension. You need
+correctness oracles, calibrated native observations, repeated same-host sessions
+and generated KPI deltas before publishing a task-performance claim. Linux is
+the first evidence lane; Win32 and Cocoa need their own runtime hosts. This plan
+does not change current benchmark results or establish a competitive advantage.
+The required Tauri track includes the production webview's resource cost,
+loaded response, worker data delivery, idle/background activity and repeated
+view memory curves. Startup alone cannot satisfy its pilot acceptance.
+The large-grid extension (B-782-B-785) requires million-row resident/lazy
+profiles, real interaction and update traces, and generated independently
+reproduced proof bundles before a large-grid improvement claim. The base
+pilot can finish first, without establishing million-row grid performance.
 
 An honest three-tier ledger at the tracked version:
 
@@ -240,8 +249,8 @@ know exactly what that contract is, what it covers, and what it does not.
 - The roadmap stack: PRD (current scope), product roadmap (near term), the five-year
   execution and program plans (horizons) — each with gates, and the programs with
   kill criteria.
-- Desktop focus: mobile targets (Android, iOS) are permanently excluded to protect
-  dense workstation ergonomics and true OS control fidelity.
+- Desktop focus: engineering is directed toward workstation ergonomics and native
+  operating-system control fidelity.
 - Maturity ledger: shipped (desktop core across Mock, GTK4, Win32, and Cocoa;
   window state M14, async threading M15 with B-666 UI-thread wake hooks, and
   native accessibility bridges), in progress (proposed CAP-026 GPU surface
@@ -268,6 +277,7 @@ know exactly what that contract is, what it covers, and what it does not.
    matrix. Anything that moved tiers without evidence is a finding worth filing.
 
 *Sources:* `docs/roadmaps/product-improvements-roadmap.md`,
+`docs/ways-of-work/plan/competitive-task-benchmarks/epic.md`,
 `docs/roadmaps/five-year-concurrent-execution-plan.md`,
 `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,

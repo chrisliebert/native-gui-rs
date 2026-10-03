@@ -40,9 +40,7 @@ The dedicated [advanced-controls test plan](advanced-controls-test-plan.md) exte
 
 The [drawing API migration spike](../spikes/architecture-drawing-api-wxwidgets-migration-spike.md) extends the same taxonomy with retained-scene lifecycle, deterministic reference pixels, native damage/DPI evidence, resource ownership, robustness, performance, and accessibility gates for `WidgetKind::Canvas`. Backlog epic B-118 tracks delivery.
 
-The test plan covers desktop hosts only: Windows, Linux, macOS, and the headless
-Mock backend. Android and iOS are outside project scope; historical mobile
-planning documents do not add release gates or active matrix cells.
+The test plan covers Windows, Linux, macOS, and the headless Mock backend.
 
 ### 1) Unit tests (`src/**/*.rs`)
 
