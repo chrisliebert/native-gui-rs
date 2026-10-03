@@ -146,7 +146,12 @@ fi
 
 WINDOW_TIMEOUT="15"
 
-mapfile -t examples < <(echo "gui_widget_text_input")
+mapfile -t examples < <(
+  find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' \
+    ! -name 'gui_widget_color_dialog.rs' \
+    ! -name 'gui_widget_font_dialog.rs' \
+    -printf '%f\n' | sed 's/\.rs$//' | sort
+)
 
 if [[ "${#examples[@]}" -eq 0 ]]; then
   echo "No gui_widget_* examples found in examples/." >&2
@@ -183,7 +188,7 @@ largest_window_for_pid() {
       fi
     done < <(xdotool search --onlyvisible --pid "${pid}" 2>/dev/null || true)
   else
-    # wmctrl -lG columns: id desktop pid x y width height client title
+    # wmctrl -lpG columns: id desktop pid x y width height client title
     while read -r wid _desktop wpid _x _y width height _rest; do
       [[ "${wpid}" == "${pid}" ]] || continue
       if [[ ! "${width}" =~ ^[0-9]+$ || ! "${height}" =~ ^[0-9]+$ ]]; then
@@ -197,7 +202,7 @@ largest_window_for_pid() {
         best_area="${area}"
         best=$((wid))
       fi
-    done < <(wmctrl -lG 2>/dev/null || true)
+    done < <(wmctrl -lpG 2>/dev/null || true)
   fi
 
   printf '%s' "${best}"
@@ -236,7 +241,7 @@ capture_window() {
       if [[ "${WINDOW_TOOL}" == "xdotool" ]]; then
         geometry="$(xdotool getwindowgeometry --shell "${wid}")"
       else
-        geometry="$(wmctrl -lG 2>/dev/null | awk -v id="${hex_wid}" '$1 == id { print "X=" $4 "\nY=" $5 "\nWIDTH=" $6 "\nHEIGHT=" $7 }')"
+        geometry="$(wmctrl -lpG 2>/dev/null | awk -v id="${hex_wid}" '$1 == id { print "X=" $4 "\nY=" $5 "\nWIDTH=" $6 "\nHEIGHT=" $7 }')"
       fi
       x="$(printf '%s\n' "${geometry}" | sed -n 's/^X=//p')"
       y="$(printf '%s\n' "${geometry}" | sed -n 's/^Y=//p')"
