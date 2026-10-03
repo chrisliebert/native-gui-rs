@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Crates.io](https://img.shields.io/crates/v/nrg.svg)](https://crates.io/crates/nrg)
+[![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/native-gui-rs)
 
 **Write once. Ship native. Test anywhere.**
 
@@ -33,10 +33,13 @@ implemented APIs, native runtime evidence, and remaining capability gaps.
 - **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
-cargo add nrg
+cargo add nrg --git https://github.com/chrisliebert/native-gui-rs --no-default-features
 ```
 
-*(Note: formerly published as `native-gui-rs`; `nrg` is the canonical package)*
+`nrg` is the canonical package name (formerly `native-gui-rs`), but it is
+not yet published on crates.io. Install from GitHub as shown above; Cargo.lock
+records the resolved Git revision for reproducible builds. Enable the matching
+native backend feature when you are ready to open a window.
 
 ## What you get
 
