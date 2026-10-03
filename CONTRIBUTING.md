@@ -20,6 +20,111 @@ These are typically:
 
 Leave a comment on the issue saying you'd like to work on it, and the maintainers will help guide you!
 
+## Developer environment setup
+
+Install Git, a stable Rust toolchain through [rustup](https://rustup.rs/), and
+Python 3 for the repository's documentation and capture scripts. Include Rust's
+`rustfmt` and `clippy` components; `cargo-nextest` is optional for local testing:
+
+```bash
+rustup component add rustfmt clippy
+cargo install cargo-nextest --locked
+```
+
+Default features compile only Mock. Native builds need the matching host
+prerequisites below; installing screenshot tools is recommended for backend
+development, but not required for Mock tests.
+
+### Linux / GTK4
+
+On Ubuntu/Debian, install the native build dependencies and the headless
+review tools together:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential pkg-config libgtk-4-dev \
+  libx11-dev libxtst-dev xvfb xauth xdotool imagemagick
+```
+
+Other distributions need the equivalent packages. GTK4 development headers and
+`pkg-config` are needed to compile `gtk-backend`. Xvfb supplies an isolated X11
+display, `xauth` supports `xvfb-run`, `xdotool` locates the app's window by PID
+and drives interaction probes, and ImageMagick supplies the `import` screenshot
+command. Prefer `xdotool` over the `wmctrl` fallback: `wmctrl` depends on a window
+manager's client list, which a bare Xvfb session does not provide.
+
+Check the commands, not just the package names:
+
+```bash
+pkg-config --modversion gtk4
+command -v xvfb-run xauth xdotool import
+cargo check --examples --features gtk-backend
+```
+
+If only `import-im6.q16` is available, repair the distribution's ImageMagick
+alternatives/package configuration so `import` is on `PATH`. ImageMagick 7's
+`magick` command alone does not satisfy the current scripts' `import` check.
+The capture script also accepts `scrot`, but ImageMagick remains useful for
+pixel probes and image comparisons.
+
+Review one example without replacing the stored gallery image:
+
+```bash
+bash scripts/capture_linux_screenshots.sh --example gui_notepad \
+  --output-dir target/screenshot-review
+```
+
+The script always uses Xvfb, even from a graphical desktop, and captures the
+example window rather than the desktop. Its Xvfb re-execution invokes the script
+directly; if a checkout has lost its executable bit, restore it with
+`chmod +x scripts/capture_linux_screenshots.sh` before running. This command
+captures one example but also regenerates shared gallery metadata; coordinate
+ownership before running it and remove only your own timestamp-only churn.
+
+### Windows / Win32
+
+Install Visual Studio or Visual Studio Build Tools with the **Desktop development
+with C++** workload and a Windows SDK. Use Rust's MSVC host toolchain (normally
+`x86_64-pc-windows-msvc`, or the MSVC target matching your machine). No GTK or
+ImageMagick installation is required for the Win32 lane.
+
+From a PowerShell session with Cargo available:
+
+```powershell
+cargo check --examples --features windows-backend
+powershell -ExecutionPolicy Bypass -File scripts/capture_windows_screenshots.ps1 -Example gui_notepad -OutputDir target\screenshot-review
+```
+
+The capture script uses Windows Forms/System.Drawing and native window discovery.
+Run it in a logged-in, unlocked desktop session; a cross-compile or a service
+session is not native screenshot evidence. Keep `-OutputDir` repository-relative,
+and close example windows before rebuilding their executables.
+
+### macOS / Cocoa
+
+Install Xcode Command Line Tools and use Rust's native macOS host toolchain:
+`aarch64-apple-darwin` on Apple Silicon or `x86_64-apple-darwin` on Intel.
+
+```bash
+xcode-select --install
+xcrun --show-sdk-path
+cargo check --examples --features cocoa-backend
+bash scripts/capture_macos_screenshots.sh --example gui_notepad \
+  --output-dir target/screenshot-review
+```
+
+Native capture requires a logged-in graphical session and macOS's built-in
+`screencapture` and `osascript` tools. Grant Screen Recording permission to the
+terminal/editor running capture when prompted; the System Events fallback may
+also require Accessibility permission. ImageMagick and Xvfb are not required
+for Cocoa captures. Follow the [macOS host setup and runbook](docs/platforms/macos.md#contributor-runbook)
+for lane-specific verification and permissions.
+
+For all three platforms, serialize screenshot runs with other contributors and
+sessions. See the [testing matrix](docs/quality/testing-matrix.md) for the
+verification lanes and the [screenshot gallery](docs/screenshot-gallery.md) for
+stored evidence.
+
 ## Development workflow
 
 1. Open or reference an issue describing scope and expected behavior.

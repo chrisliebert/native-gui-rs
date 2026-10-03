@@ -7,6 +7,11 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Platform-specific contributor setup guidance: Linux GTK4 build dependencies
+  plus Xvfb, xauth, xdotool, and ImageMagick for headless review; Windows MSVC/SDK
+  prerequisites; macOS Xcode and capture permissions. Added capture-tool
+  troubleshooting, single-example scratch commands, and shared-metadata warnings;
+  linked the quick start and synchronized the contributor chapter.
 - Founder-led Assurance business/operating plan and donation/sponsorship runbook:
   Chris Liebert's public commercial contact, capacity-based quote planning,
   business setup, sales operations, Ko-fi/GitHub Sponsors onboarding, supporter

@@ -159,6 +159,11 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 
 ### 1) Validate your environment
 
+Install the [platform-specific developer prerequisites](CONTRIBUTING.md#developer-environment-setup)
+before native builds or screenshot reviews: GTK4 headers plus Xvfb, xdotool, and
+ImageMagick on Linux; MSVC Build Tools and the Windows SDK on Windows; Xcode
+Command Line Tools on macOS. Mock tests do not need GUI or capture tools.
+
 ```bash
 cargo test
 ```
