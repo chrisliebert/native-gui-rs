@@ -2,6 +2,22 @@
 
 ## Maintenance updates
 
+### Reconcile CAP-026 design claims with shipped GPU behavior (2026-10-03 UTC)
+
+- Trigger: B-715 / CAP-026 implementation-status reconciliation.
+- Scope: README, testing matrix, claim ledger, CAP-026 decision record, product
+  roadmap, defense record, widget reference, Chapters 14, 21, and 35, Appendices
+  A and C, and book source/page ledgers.
+- Changes: marked capability discovery, typed GPU-surface errors, automatic
+  diagnostic placeholders, and automatic 2D fallback as proposed and not
+  implemented. Corrected Cocoa `VulkanCanvas` status to its current
+  `UnsupportedWidget` result and linked the design record. Updated the source
+  map and measured page ledger (55 files, 108,266 words, 360.9 pages; Chapter
+  14: 5.3 pp, Chapter 21: 15.7 pp, Chapter 35: 7.1 pp).
+- Verification: `python3 scripts/check_book.py --pages`,
+  `python3 scripts/check_claims.py`, `python3 scripts/check_mojibake.py`,
+  `python3 scripts/check_backlog.py`, and `git diff --check`.
+
 ### Founder-led Assurance and voluntary project funding (2026-10-03 UTC)
 
 - Trigger: requested founder contact, additional business documents, README
@@ -1629,6 +1645,10 @@ change), the files updated, and the verification done.
   methods. The reference also gained composition, lifecycle, and event-flow
   diagrams, example links, and per-host run commands; no new support claim was
   inferred from a screenshot.
+  Follow-up: every preview is now a Windows Win32 / Linux GTK4 / macOS Cocoa
+  table (83 manifest-backed images); VulkanCanvas states the Cocoa
+  `UnsupportedWidget` refusal instead of an image, and the GTK DataGrid caption
+  names the B-670 overlap.
 - Verification: book hygiene and four checker fixtures pass; documentation
   encoding guard is clean. Reference checks cover all 31 widget entries,
   local links/anchors, manifest-backed images, and gallery-generator output

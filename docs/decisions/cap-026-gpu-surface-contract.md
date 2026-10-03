@@ -1,7 +1,7 @@
 # CAP-026: Cross-Platform GPU Surface Degradation and Capability Discovery Contract
 
 - **Backlog row:** B-664 (Doctoral Review Board Examination 2026-10-02, Work Order 4)
-- **Status:** Normative Architectural Decision Contract
+- **Status:** Proposed architectural contract; not implemented
 - **Date:** 2026-10-02
 - **Author:** Antigravity (dispatch L4 gpu-bridge-contract)
 - **Scope:** `src/widgets.rs`, `src/ui.rs`, `src/backend/macos_cocoa.rs`, `src/backend/mock.rs`, `src/backend/linux_gtk.rs`, `src/backend/windows_win32.rs`, `src/error.rs`
@@ -15,24 +15,33 @@
 
 ---
 
+> **Implementation status.** CAP-026 is a design proposal, not a description of
+> shipped behavior. `Ui::supports_capability`,
+> `Ui::gpu_surface_capabilities`, `Ui::set_gpu_degradation_policy`,
+> `GuiError::UnsupportedCapability` handling for `VulkanCanvas`, and automatic
+> diagnostic-placeholder or 2D fallback behavior are not implemented. Cocoa
+> currently returns `GuiError::UnsupportedWidget("vulkan_canvas")`. See the
+> [testing matrix](../quality/testing-matrix.md#gpu-surface-capability-status)
+> and [claim-to-evidence ledger](../quality/claim-evidence-ledger.md#ledger).
+
 ## 1. Executive Summary
 
-This normative decision contract formalizes the **Cross-Platform GPU Surface Degradation and Capability Discovery Contract** (`CAP-026`).
+This proposal specifies the target **Cross-Platform GPU Surface Degradation and Capability Discovery Contract** (`CAP-026`).
 
-In `native-gui-rs`, high-performance graphics viewports (3D CAD, simulation, custom shader visualization) are modeled through the shared widget taxonomy. While `WidgetKind::VulkanCanvas` operates on Windows Win32 (via child `HWND` swapchains) and Linux GTK4 (via native `Window` / `wl_surface` handles), on macOS Cocoa (AppKit) it historically terminated with an immediate, fatal `GuiError::UnsupportedWidget("vulkan_canvas")`.
+In `native-gui-rs`, high-performance graphics viewports (3D CAD, simulation, custom shader visualization) are modeled through the shared widget taxonomy. While `WidgetKind::VulkanCanvas` has native Vulkan surface paths on Windows Win32 and Linux GTK4, macOS Cocoa (AppKit) currently returns `GuiError::UnsupportedWidget("vulkan_canvas")`.
 
 As cross-examined by Dr. Sarah Chen during the Doctoral Defense Examination on 2026-10-02, this behavior violates three foundational architectural principles of `native-gui-rs`:
 1. **Conflation of Widget Identity with Runtime Capability:** `UnsupportedWidget` signals an unknown or un-modeled widget type, whereas Vulkan unavailability on Apple hardware is an environmental/driver capability boundary.
 2. **Absence of Pre-flight Discovery:** Application code has no mechanism to query whether Vulkan (or any GPU backend) is supported before calling `Ui::create`, forcing applications into uncatchable or abrupt error paths.
 3. **Absence of Graceful Visual Degradation:** On systems lacking Vulkan (e.g. standard macOS installations without MoltenVK), applications either abort completely or leave an unmanaged, collapsing void in the layout tree.
 
-**Key Decisions of CAP-026:**
-1. **Dynamic Capability Discovery Protocol:** Introduce `Ui::supports_capability("vulkan_surface")` and `Ui::gpu_surface_capabilities()` to allow applications to inspect hardware acceleration boundaries prior to UI instantiation.
-2. **Honest Error Taxonomy:** Replace `GuiError::UnsupportedWidget("vulkan_canvas")` with `GuiError::UnsupportedCapability("vulkan_surface")` across all backends when host driver bridges are absent.
-3. **Structured Degradation Policies:** Introduce configurable degradation policies (`StrictFail`, `DiagnosticPlaceholder`, `Canvas2DFallback`) allowing production applications to preserve window layout integrity and present actionable diagnostics when GPU hardware acceleration is unavailable.
-4. **Diagnostic Placeholder Specification:** Define a normative fallback rendering contract where unavailable GPU viewports render a theme-aware, non-collapsing diagnostic canvas detailing the platform identity, driver status, and remediation instructions.
-5. **Native Apple Silicon & Metal Architecture:** Formalize the forward-looking roadmap for direct Metal bridging (`CAMetalLayer` / `MetalCanvas`) on macOS AppKit, decoupling macOS GPU performance from third-party translation layers while maintaining seamless `raw-window-handle` interoperability.
-6. **Bisimulation & Mock Determinism:** Specify Mock backend simulation hooks enabling headless CI verification of degradation paths without real graphics hardware.
+**Proposed CAP-026 decisions (not implemented):**
+1. **Dynamic Capability Discovery Protocol:** Add `Ui::supports_capability("vulkan_surface")` and `Ui::gpu_surface_capabilities()` so applications can inspect hardware acceleration boundaries before UI instantiation.
+2. **Error Taxonomy:** Replace `GuiError::UnsupportedWidget("vulkan_canvas")` with `GuiError::UnsupportedCapability("vulkan_surface")` when host driver bridges are absent.
+3. **Structured Degradation Policies:** Add configurable policies (`StrictFail`, `DiagnosticPlaceholder`, `Canvas2DFallback`) to preserve layout and present diagnostics when GPU hardware acceleration is unavailable.
+4. **Diagnostic Placeholder Specification:** Define a proposed fallback rendering contract where unavailable GPU viewports render a theme-aware, non-collapsing diagnostic canvas detailing platform identity, driver status, and remediation instructions.
+5. **Native Apple Silicon & Metal Architecture:** Specify a forward-looking path for direct Metal bridging (`CAMetalLayer` / `MetalCanvas`) on macOS AppKit and `raw-window-handle` interoperability.
+6. **Bisimulation & Mock Determinism:** Specify proposed Mock backend simulation hooks for headless verification of degradation paths without real graphics hardware.
 
 ---
 
@@ -96,13 +105,13 @@ Prior to CAP-026:
 
 ---
 
-## 3. Capability Discovery Protocol
+## 3. Proposed Capability Discovery Protocol (not implemented)
 
-To provide applications with complete foresight over platform acceleration capabilities, `native-gui-rs` establishes the **Capability Discovery Protocol**.
+To provide applications with foresight over platform acceleration capabilities, CAP-026 proposes a **Capability Discovery Protocol**; the current `Ui` and `Backend` APIs do not provide it.
 
-### 3.1 String-Based and Typed Capability Queries
+### 3.1 Proposed String-Based and Typed Capability Queries
 
-`Ui` exposes both ergonomic string-based capability probing (`supports_capability`) and strongly-typed capability inspection (`gpu_surface_capabilities`):
+The proposal defines ergonomic string-based capability probing (`supports_capability`) and strongly typed inspection (`gpu_surface_capabilities`); these are not callable APIs today:
 
 ```rust
 impl<B: Backend> Ui<B> {
@@ -209,7 +218,8 @@ pub enum GuiError {
 
 ### 4.2 Degradation Policy Configuration
 
-Applications specify how `Ui` should react when an embedded GPU surface cannot be initialized:
+Under the proposed, not-yet-implemented CAP-026 API, applications would specify
+how `Ui` should react when an embedded GPU surface cannot be initialized:
 
 ```rust
 /// Policy governing behavior when an embedded GPU surface widget cannot be hosted.
@@ -228,7 +238,7 @@ pub enum GpuDegradationPolicy {
 }
 ```
 
-Configuration is set on the `Ui` instance:
+Proposed configuration call (not currently available on `Ui`):
 ```rust
 ui.set_gpu_degradation_policy(GpuDegradationPolicy::DiagnosticPlaceholder);
 ```

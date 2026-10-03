@@ -1,0 +1,61 @@
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+use native_gui_rs::{FontDescriptor, FontDialogData, GuiResult, LoopFlow, Ui, UiEvent, WidgetKind};
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn main() {
+    let backend = platform_backend::make_backend("NativeGuiRsFontDialog").expect("create backend");
+    let mut ui = Ui::new(backend);
+
+    let window = ui
+        .create(WidgetKind::Window, Some("FontDialog widget example"))
+        .expect("window should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    let font_dialog = ui
+        .create(WidgetKind::FontDialog, Some("Choose a font..."))
+        .expect("font dialog should be created");
+    let status = ui
+        .create(WidgetKind::Label, Some("Selected font: Helvetica 16 pt"))
+        .expect("status label should be created");
+
+    ui.set_font_dialog_data(
+        font_dialog,
+        FontDialogData::new(FontDescriptor::new("Helvetica", 16.0)),
+    )
+    .expect("font dialog preferences should be set");
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, font_dialog)
+        .expect("attach font dialog button");
+    ui.attach(container, status).expect("attach status label");
+    ui.show(window).expect("show window");
+
+    println!("Click the button to open the system font panel.");
+    ui.run_until_closed_with(|ui, event| -> GuiResult<LoopFlow> {
+        if let UiEvent::FontSelected {
+            widget_id,
+            selection: Some((descriptor, _effects)),
+        } = event
+        {
+            if widget_id == font_dialog {
+                let text = format!(
+                    "Selected font: {} {:.0} pt",
+                    descriptor.family, descriptor.size_pt
+                );
+                ui.set_text(status, &text)?;
+                println!("{text}");
+            }
+        }
+        Ok(LoopFlow::Continue)
+    })
+    .expect("event loop should run");
+}
+
+#[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
+fn main() {
+    eprintln!("This example requires macOS with --features cocoa-backend.");
+}

@@ -33,6 +33,11 @@ The format is based on Keep a Changelog.
   Mock lane (B-694).
 - 2026-10-03 adopter-contract defense record
   (`docs/defense/phd-defense-examination-2026-10-03.md`).
+- Cocoa `ColorDialog` and `FontDialog`:
+  - they create as push buttons that open the shared `NSColorPanel` and
+    `NSFontPanel`;
+  - live `ColorChanged`/`FontChanged` events;
+  - exactly one `ColorSelected`/`FontSelected` when the panel closes (B-691).
 
 ### Fixed
 - Cocoa `set_clipboard_text` no longer aborts. `clearContents` returns
@@ -48,10 +53,21 @@ The format is based on Keep a Changelog.
   allowlisting shipped files and excluding the screenshot galleries (B-693).
 - `gui_artprov` fits the screen-constrained Cocoa window, and its dimensions
   are labeled consistently in px (B-699).
+- Legacy demos no longer render flush and mostly empty:
+  - `gui_event_dispatch` and `gui_declarative_demo` use padded, content-sized
+    containers;
+  - the counter label reflects clicks;
+  - `gui_menu_example` lists its menu commands and shows the last-activated
+    command (B-700).
+- The `gui_download_manager` hint is no longer truncated (B-698).
+- Public docs and the book no longer present the proposed CAP-026 GPU capability
+  APIs as shipped. Implementation is tracked as B-719 (B-715).
+- Cocoa Color and Font dialogs gained dedicated `gui_widget_color_dialog` and
+  `gui_widget_font_dialog` examples with Mock twins (B-718).
 
 ### Changed
 - Polished the widget reference into a visual guide with a task-oriented chooser,
-  native screenshot previews, a three-platform button comparison, composition,
+  side-by-side Windows/Linux/macOS screenshot tables for every preview, composition,
   lifecycle, and event-flow diagrams, linked examples, and host-specific run
   commands. Added the missing Calendar entry and distinguished proposed CAP-026
   GPU APIs from shipped behavior; corrected selection-setter event notes and

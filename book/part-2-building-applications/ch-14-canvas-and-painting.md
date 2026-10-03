@@ -135,7 +135,12 @@ unit tests (the editor's `hit_test` and 3 px drag threshold live in
 ## The GPU boundary: `VulkanCanvas`
 
 For genuinely GPU-rendered content, `VulkanCanvas` is a native *host surface* beside
-ordinary controls — not a custom renderer for the whole app:
+ordinary controls on the Win32 and GTK4 lanes that provide Vulkan surfaces — not a
+custom renderer for the whole app. Cocoa currently rejects it with
+`UnsupportedWidget("vulkan_canvas")`. The proposed CAP-026 capability discovery and
+degradation APIs are **not implemented**; see the
+[decision record](../../docs/decisions/cap-026-gpu-surface-contract.md) and
+[current testing matrix](../../docs/quality/testing-matrix.md#gpu-surface-capability-status).
 
 ```rust
 let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;
@@ -174,7 +179,7 @@ resizes and window redraws.
 |---|---|---|
 | Charts, diagrams, wireframes, selection UI | `CanvasScene` | Retained data; consistent across lanes; cheap updates |
 | Bitmap underlays, rendered buffers, photo content | `CanvasSurface` (+ scene overlays) | Raw pixels with vector on top |
-| Animated GPU content, 3D, video-ish pipelines | `VulkanCanvas` | Native surface, your renderer |
+| Animated GPU content, 3D, video-ish pipelines | `VulkanCanvas` (Win32/GTK4 only) | Native surface where provided; Cocoa currently returns `UnsupportedWidget` |
 | Everything else | Native widgets | That is the whole point of the library |
 
 A pragmatic ordering for most apps: start with native widgets; add a scene when you
@@ -190,8 +195,9 @@ designed so you never pay one before you need it.
   without support refuse loudly.
 - Pointer (`Down/Move/Up` with capture) and keyboard events make canvases
   interactive; event ordering is contract-tested.
-- `VulkanCanvas` exposes per-platform native handles as a data enum — including a
-  Mock token — keeping GPU code `#[cfg]`-free at the application layer.
+- `VulkanCanvas` exposes Win32/GTK4 native handles and a Mock token; Cocoa currently
+  rejects it. CAP-026 proposes capability discovery and graceful degradation but is
+  not implemented.
 - Lane gaps (like Win32 scene images) are typed rejections, not silent drops; check
   the matrix for your feature set.
 
@@ -209,6 +215,8 @@ designed so you never pay one before you need it.
 *Sources:* `src/widgets.rs` (`CanvasScene`, `CanvasPrimitive`, `CanvasSurface`),
 `src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`, `vulkan_canvas_handle`),
 `examples/gui_paint.rs`, `examples/canvas_api_prototype.rs`,
-`docs/design/canvas-api-rfc.md`, `docs/prds/prd-paint-app.md`, `README.md` (ash sketch).
+`docs/design/canvas-api-rfc.md`, `docs/prds/prd-paint-app.md`,
+`docs/decisions/cap-026-gpu-surface-contract.md`, `docs/quality/testing-matrix.md`,
+`README.md` (ash sketch).
 
 **Next:** [Chapter 15 — Background Work and Async UI](ch-15-background-work.md) →

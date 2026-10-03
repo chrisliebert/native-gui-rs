@@ -5,7 +5,7 @@
 ))]
 use native_gui_rs::{
     declarative::{Button, Container, DeclarativeUi, Label, Window},
-    Ui, UiEvent,
+    Ui, UiEvent, WidgetId,
 };
 
 #[cfg(any(
@@ -25,21 +25,36 @@ fn main() {
     let backend = platform_backend::make_backend("Declarative Demo").unwrap();
     let mut ui = Ui::new(backend);
 
-    // Declaratively build the UI
-    let mut app = Window::new("Declarative Native UI").child(
-        Container::vertical()
-            .child(Label::new("Welcome to the 10x declarative rewrite!"))
-            .child(Button::new("Increment Counter"))
-            .child(Label::new("Counter: 0")),
-    );
+    let mut button_id = WidgetId(0);
+    let mut counter_label = WidgetId(0);
+    let mut app = Window::new("Declarative Native UI")
+        .size(520.0, 160.0)
+        .child(
+            Container::vertical()
+                .padding(18.0)
+                .gap(0.0, 10.0)
+                .child(Label::new("Welcome to the 10x declarative rewrite!").size(484.0, 26.0))
+                .child(
+                    Button::new("Increment Counter")
+                        .size(200.0, 36.0)
+                        .bind_id(&mut button_id),
+                )
+                .child(
+                    Label::new("Counter: 0")
+                        .size(484.0, 26.0)
+                        .bind_id(&mut counter_label),
+                ),
+        );
 
     // Render the declarative tree into raw native WidgetIds
     let root_id = ui
         .render(&mut app)
         .expect("Failed to render declarative UI");
 
-    // Compute layout using Taffy (Flexbox) and apply bounds natively!
-    ui.compute_layout(root_id, 400.0, 300.0)
+    // Compute a padded, spaced layout using Taffy and apply bounds natively.
+    ui.set_size(root_id, 520, 160)
+        .expect("size declarative window");
+    ui.compute_layout(root_id, 520.0, 160.0)
         .expect("Failed to compute layout");
 
     ui.show(root_id).unwrap();
@@ -52,23 +67,26 @@ fn main() {
 
     let mut closed = false;
     while !closed {
-        ui.dispatch_events(|event| {
-            match event {
-                UiEvent::WindowClosed { widget_id } => {
-                    if widget_id == root_id {
-                        closed = true;
-                    }
+        let mut clicked = false;
+        ui.dispatch_events(|event| match event {
+            UiEvent::WindowClosed { widget_id } => {
+                if widget_id == root_id {
+                    closed = true;
                 }
-                UiEvent::Clicked { widget_id: _ } => {
-                    counter += 1;
-                    println!("Counter updated to {}", counter);
-                    // In a fully reactive MVP, this would be updated via Signal automatically.
-                    // For this demo, we just print to console to show the event fired.
-                }
-                _ => {}
             }
+            UiEvent::Clicked { widget_id } if widget_id == button_id => {
+                counter += 1;
+                clicked = true;
+                println!("Counter updated to {}", counter);
+            }
+            _ => {}
         })
         .unwrap();
+
+        if clicked {
+            ui.set_text(counter_label, &format!("Counter: {counter}"))
+                .expect("update counter label");
+        }
     }
 }
 

@@ -32,7 +32,10 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Ui, UiEvent};
+use native_gui_rs::{
+    declarative::{Container, DeclarativeUi, Label, Window},
+    Ui, UiEvent, WidgetId,
+};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -43,15 +46,28 @@ fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsMenuExample").expect("create backend");
     let mut ui = Ui::new(backend);
 
-    // DX-006: the window tree and the menu bar both come from the declarative
-    // macros; the ids they bind are ordinary `WidgetId` / `MenuItemId` values.
-    native_gui_rs::ui! { ui =>
-        window window: "Native menu example" => {
-            container _content: {
-                label _hint: "Use menu items to trigger events",
-            },
-        }
-    }
+    let mut last_activated_label = WidgetId(0);
+    let mut app = Window::new("Native menu example").size(540.0, 270.0).child(
+        Container::vertical()
+            .padding(16.0)
+            .gap(0.0, 6.0)
+            .child(Label::new("Menu structure").size(490.0, 24.0))
+            .child(Label::new("Help").size(490.0, 22.0))
+            .child(Label::new("  About  (Ctrl+A)").size(490.0, 22.0))
+            .child(Label::new("  Help Topics  (Ctrl+Shift+H)").size(490.0, 22.0))
+            .child(Label::new("File").size(490.0, 22.0))
+            .child(Label::new("  Quit  (Ctrl+Q)").size(490.0, 22.0))
+            .child(
+                Label::new("Last activated: none yet")
+                    .size(490.0, 24.0)
+                    .bind_id(&mut last_activated_label),
+            ),
+    );
+    let window = ui.render(&mut app).expect("render menu example window");
+    ui.set_size(window, 540, 270)
+        .expect("size menu example window");
+    ui.compute_layout(window, 540.0, 270.0)
+        .expect("layout menu example window");
 
     native_gui_rs::menu! { ui => window:
         _help "Help" {
@@ -65,6 +81,8 @@ fn main() {
 
     let should_exit = Rc::new(Cell::new(false));
     let should_exit_for_cb = Rc::clone(&should_exit);
+    let last_activated = Rc::new(Cell::new(None::<&'static str>));
+    let last_activated_for_events = Rc::clone(&last_activated);
     ui.on_menu_item_selected(about, || {
         println!("About selected");
     })
@@ -91,10 +109,28 @@ fn main() {
         ui.dispatch_events(|event| {
             if let UiEvent::MenuItemSelected { menu_id, item_id } = event {
                 println!("Menu event: menu={}, item={}", menu_id.0, item_id.0);
+                let label = if item_id == about {
+                    Some("Help / About")
+                } else if item_id == topics {
+                    Some("Help / Help Topics")
+                } else if item_id == quit {
+                    Some("File / Quit")
+                } else {
+                    None
+                };
+                if let Some(label) = label {
+                    last_activated_for_events.set(Some(label));
+                }
             }
         })
         .expect("dispatch should succeed");
-        std::thread::sleep(Duration::from_millis(16));
+        if let Some(label) = last_activated.take() {
+            ui.set_text(last_activated_label, &format!("Last activated: {label}"))
+                .expect("update last activated menu item");
+        }
+        if !should_exit.get() {
+            std::thread::sleep(Duration::from_millis(16));
+        }
     }
 }
 
