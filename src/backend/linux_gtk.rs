@@ -5704,10 +5704,14 @@ impl Backend for GtkBackend {
         }
 
         let native = widget.widget();
-        // A flexible control may be shrunk below its authored request by the
-        // computed layout; keeping the request as a minimum would make the
-        // native box wider than its computed bounds and clip trailing keys.
-        let width_request = if expand_width {
+        let in_vertical_box = matches!(widget, NativeWidget::Button(_))
+            && native
+                .parent()
+                .and_then(|p| p.downcast::<gtk::Box>().ok())
+                .is_some_and(|b| b.orientation() == gtk::Orientation::Vertical);
+        let width_request = if in_vertical_box && !expand_width {
+            -1
+        } else if expand_width {
             match native.width_request() {
                 request if request > width && width > 0 => width,
                 request => request,
@@ -5721,7 +5725,8 @@ impl Backend for GtkBackend {
             height
         };
         native.set_size_request(width_request, height_request);
-        let fit_button = matches!(widget, NativeWidget::Button(_)) && width > 0;
+        let fit_button =
+            matches!(widget, NativeWidget::Button(_)) && width > 0 && !in_vertical_box;
         let native = native.clone();
         if fit_button {
             let minimum = native.measure(gtk::Orientation::Horizontal, -1).0;
@@ -7058,6 +7063,12 @@ impl Backend for GtkBackend {
             }
             Attach::Split(paned) => {
                 if paned.start_child().is_none() {
+                    child_native.add_css_class("navigation-sidebar");
+                    if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) =
+                        &child_widget
+                    {
+                        container.content.add_css_class("navigation-sidebar");
+                    }
                     paned.set_start_child(Some(&child_native));
                 } else {
                     paned.set_end_child(Some(&child_native));
@@ -11517,6 +11528,79 @@ mod tests {
 
         backend.set_text(id, "").expect("clear the input");
         assert_eq!(entry.text(), "", "a changed write still replaces the text");
+    }
+
+    /// B-791: GTK4 WYSIWYG shell polish contracts:
+    /// - DataList has `boxed-list` and `frame` classes, `has_frame`, and non-overlay visible scrollbars.
+    /// - Tabs have `show_border == false` so the tab strip does not draw a heavy bar.
+    /// - Label defaults to `xalign == 0.0` and `halign == Start`.
+    /// - Non-expanding buttons in a vertical box do not stretch to the full container width.
+    /// - SplitPane start child receives `navigation-sidebar` styling.
+    #[test]
+    fn wysiwyg_shell_polish_contracts_b791() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+
+        // 1. DataList has boxed-list and frame classes, has_frame, and non-overlay scrollbars.
+        let list_id = create(&mut backend, 401, WidgetKind::DataList, Some("Alpha\nBeta"));
+        let NativeWidget::DataList(data_list) = &backend.widgets[&list_id] else {
+            panic!("expected DataList");
+        };
+        assert!(data_list.list.has_css_class("boxed-list"));
+        assert!(data_list.list.has_css_class("frame"));
+        assert!(data_list.scroller.has_frame());
+        assert!(data_list.scroller.has_css_class("frame"));
+        assert!(!data_list.scroller.is_overlay_scrolling());
+
+        // 2. Tabs have show_border == false.
+        let tabs_id = create(&mut backend, 402, WidgetKind::Tabs, None);
+        let NativeWidget::Tabs(notebook) = &backend.widgets[&tabs_id] else {
+            panic!("expected Tabs");
+        };
+        assert!(!notebook.shows_border());
+
+        // 3. Label defaults to xalign == 0.0 and halign == Start.
+        let label_id = create(&mut backend, 403, WidgetKind::Label, Some("Inspect"));
+        let NativeWidget::Label(label) = &backend.widgets[&label_id] else {
+            panic!("expected Label");
+        };
+        assert_eq!(label.xalign(), 0.0);
+        assert_eq!(label.halign(), gtk::Align::Start);
+
+        // 4. SplitPane start child gets navigation-sidebar styling.
+        let split_id = create(&mut backend, 404, WidgetKind::SplitPane, None);
+        let left_col = create(&mut backend, 405, WidgetKind::Container, None);
+        let right_col = create(&mut backend, 406, WidgetKind::Container, None);
+        backend.add_child(split_id, left_col).expect("attach left");
+        backend.add_child(split_id, right_col).expect("attach right");
+        let NativeWidget::Container(left_container) = &backend.widgets[&left_col] else {
+            panic!("expected Container");
+        };
+        assert!(left_container.scroller.has_css_class("navigation-sidebar"));
+        assert!(left_container.content.has_css_class("navigation-sidebar"));
+
+        // 5. Button in vertical container keeps natural width and does not stretch full width.
+        let form_box = create(&mut backend, 407, WidgetKind::Container, None);
+        backend
+            .set_container_direction(form_box, ContainerDirection::Vertical)
+            .expect("vertical");
+        let btn = create(&mut backend, 408, WidgetKind::Button, Some("Apply"));
+        backend.add_child(form_box, btn).expect("attach btn");
+        backend.set_size(btn, 500, 36).expect("set_size 500x36");
+        let NativeWidget::Button(button_widget) = &backend.widgets[&btn] else {
+            panic!("expected Button");
+        };
+        assert_eq!(button_widget.width_request(), -1);
+        assert_eq!(button_widget.height_request(), 36);
+        assert_eq!(button_widget.halign(), gtk::Align::Start);
+
+        backend
+            .set_layout_size(btn, 500, 36, false, false)
+            .expect("set_layout_size");
+        assert_eq!(button_widget.width_request(), -1);
+        assert_eq!(button_widget.height_request(), 36);
+        assert_eq!(button_widget.halign(), gtk::Align::Start);
     }
 }
 

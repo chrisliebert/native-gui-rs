@@ -101,6 +101,24 @@ Prefer incremental additions per widget family, not all at once.
 
 Define only APIs needed by the widget being implemented in the current milestone.
 
+### Label alignment and wrapping (B-805)
+
+`WidgetKind::Label` keeps its existing native control and gains two post-create
+properties: `LabelAlignment::{Left, Center, Right}` (default `Left`) and
+`LabelWrap::{None, Word, Char, WordChar}` (default `None`). `Ui` setters validate
+that the target is a `Label`, update `WidgetSpec`, and apply the same choice to
+Mock, GTK4, and Win32. GTK4 maps the modes to `GtkLabel` alignment and Pango
+wrapping. Win32 keeps a `STATIC` control, applies its native text alignment, and
+uses measured line breaks for character and word-character wrapping; recompute
+those breaks when the label text or width changes. Cocoa may use the backend's
+typed `UnsupportedCapability` default while that lane remains in development.
+
+The API must not silently approximate a requested wrap mode. Explicit sizing
+constrains the label to its assigned width; `None` keeps one line, while each
+wrapping mode follows its named boundary rule. Tests cover mode persistence
+across text and size updates and ensure an unsupported lane leaves the shared
+spec unchanged.
+
 ---
 
 ## Event model candidates (`UiEvent`)
