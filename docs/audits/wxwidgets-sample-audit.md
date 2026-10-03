@@ -102,7 +102,7 @@ traceable to an existing backlog item, or traceable to a new capability item.
 | Diagnostics and crash reporting | `debugrpt` | B-169 | Privacy/security review; opt-in only |
 | Document printing and preview | `printing` | B-170 | Rendering substrate from B-128; platform support matrix |
 | Modal progress/cancel contract | `dialogs` remainder | B-171 | Integrates with B-149 without blocking the event loop |
-| Pen/stylus and touch/gesture input | `stylus`, `touchtest` | B-172 | Extends Canvas pointer events; shares vocabulary with mobile |
+| Pen/stylus and touch/gesture input | `stylus`, `touchtest` | B-172 | Extends Canvas pointer events with a shared desktop input vocabulary |
 | Optional media playback provider | `mediaplayer` | B-173 | Evaluation with kill criteria; no baseline codecs |
 | Secret store and credential access | `secretstore` | B-174 | Threat model and zeroization rules first |
 | Typed image codec coverage (SVG decode and more) | `svg` remainder | B-175 | Extends B-125; raster fallback rules defined |
@@ -191,7 +191,7 @@ disposition changes, or a new upstream sample family appears.
 | `text` | Text variants, key events, clipboard, and tooltips | **Covered** | TextInput, TextArea, Notepad, clipboard, submit events, and tooltips cover the main portable workflow; password/read-only modes remain gaps. |
 | `thread` | Worker threads communicating with the UI thread | **API first** | Highest-priority prerequisite: implement M4's sendable UI command proxy, cancellation, teardown, and ordering contract. |
 | `toolbar` | Stateful tools, embedded controls, and updates | **API first** | Toolbar is tracked by B-091/B-098/B-099. |
-| `touchtest` | Multitouch gestures and touch events | **API first** | Canvas pointer input lacks contact IDs and gesture semantics; design this with stylus and mobile input work. |
+| `touchtest` | Multitouch gestures and touch events | **API first** | Canvas pointer input lacks contact IDs and gesture semantics; design this with stylus input work. |
 | `treectrl` | Dynamic tree mutation, sorting, expansion, and events | **Covered** | TreeView and file manager cover hierarchy/selection, but native expansion and incremental mutation should deepen the widget before a full workbench port. |
 | `treelist` | Hierarchical multi-column data | **API first** | Needs a tree-grid model or explicit composition contract; neither indented TreeView rows nor a flat DataGrid is equivalent. |
 | `typetest` | wxWidgets type diagnostics | **Defer** | Upstream itself identifies this as test-like; Rust type behavior belongs in unit tests. |

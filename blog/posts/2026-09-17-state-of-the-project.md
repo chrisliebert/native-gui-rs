@@ -6,7 +6,7 @@ tags: [progress, roadmap]
 summary: "An honest accounting of where native-gui-rs stands — measured in tests, benchmarks, and gaps."
 ---
 
-Most cross-platform GUI libraries begin with an audacious promise: *"write once, run anywhere."* They claim a single abstraction will render identical, native, fast interfaces across every desktop and mobile platform without compromise.
+Most cross-platform GUI libraries begin with an audacious promise: *"write once, run anywhere."* They claim a single abstraction will render identical, native, fast interfaces across desktop platforms without compromise.
 
 `native-gui-rs` was founded on a different premise: **a smaller, verifiable promise.**
 
@@ -137,19 +137,16 @@ An honest accounting requires stating where the library falls short of a general
 ### 1. Cocoa Backend Maturity (B-150, B-152)
 While the macOS Cocoa backend (`src/backend/cocoa_macos.rs`, 4,243 lines) compiles and passes Level 0 CI checks, **it is not at functional parity with Win32 and GTK4.** The implementation currently relies on legacy `objc` and `cocoa` crates. Migrating to modern `objc2` and `objc2-app-kit` (tracked in B-150 and B-152) is the prerequisite for complete native event handling, menus, and controls on macOS. Cocoa remains explicitly marked *"in development."*
 
-### 2. Mobile Platforms (Explicitly Post-Desktop v2+)
-We frequently receive questions about iOS and Android. Our position is clear: **mobile is a v2+ concern.** Mobile platforms have fundamentally different lifecycles, touch models, soft keyboards, and permission systems. Attempting to support mobile before desktop parity is complete would dilute engineering focus. Desktop Windows, Linux, and macOS come first.
-
-### 3. Visual Regression Golden-Image Diffing (B-329)
+### 2. Visual Regression Golden-Image Diffing (B-329)
 Our screenshot capture pipeline (`scripts/capture_gui_widget_screenshots.sh`) reliably captures automated screenshots under Xvfb and Win32, verified via `scripts/verify_screenshot_manifest.sh`. However, **automated pixel-diff comparison against blessed golden baselines has not yet shipped.** The capture pipeline exists, but the diff pipeline is tracked under B-329 and IRB-003. Screenshot verification currently remains a semi-automated review process.
 
-### 4. Assistive Technology Runtime Verification (B-332, B-333)
+### 3. Assistive Technology Runtime Verification (B-332, B-333)
 Compile-time accessibility mapping is complete: all 30 `WidgetKind` variants map to an `AccessibleRole` in `src/access.rs`, bridged to Win32 COM `IAccessible` and GTK AT-SPI. However, **runtime testing with live screen readers (NVDA on Windows, Orca on Linux, VoiceOver on macOS) has not been performed.** Real assistive technology verification remains tracked under B-332 and B-333.
 
-### 5. PropertyGrid Native Inline Editors (B-074–B-076)
+### 4. PropertyGrid Native Inline Editors (B-074–B-076)
 Our advanced-controls program introduced `src/properties.rs` (2,764 lines), providing a typed property arena, two-phase transactional editing, validation rules, and a Win32 hosting substrate spike. However, the complete suite of **in-place native editing controls** (embedded text inputs, color pickers, dropdowns, and modal triggers inside cells) is still under active development under B-074 through B-076.
 
-### 6. Book Target Page Deficit
+### 5. Book Target Page Deficit
 While *The Native Contract* spans 240 pages across 35 complete chapters, our long-term plan targets a 523-page comprehensive reference manual. The current 46% completion rate represents a **gap in depth, not coverage**—the remaining pages will provide deeper platform FFI internals, profiler traces, and migration case studies.
 
 ---

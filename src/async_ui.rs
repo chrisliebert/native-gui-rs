@@ -97,7 +97,7 @@ const LOSSLESS_RETRY_BACKOFF_MAX: Duration = Duration::from_millis(2);
 ///
 /// IDs are allocated by the proxy (unique per proxy, starting at 1) and are
 /// stable for the whole operation, matching the "operation IDs" contract
-/// shared with the mobile UI-thread proxy design (B-138).
+/// shared across async operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TaskId(pub u64);
 

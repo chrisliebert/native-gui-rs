@@ -707,7 +707,6 @@ The implementation must pass these 15 normative conformance scenarios:
 ### Explicitly Out of Scope (Non-Goals)
 - **General Spreadsheet Engine:** PropertyGrid is an inspector for named object properties, not an infinite tabular spreadsheet calculation engine (no formula evaluation, no arbitrary multi-column matrices beyond label/value).
 - **Direct Database ORM Binding:** PropertyGrid binds to Rust data models in memory; direct SQL/GraphQL fetching is the responsibility of application layers.
-- **Mobile Touch-Centric Redesign:** In accordance with repository architecture rules, mobile targets (Android, iOS) are permanently excluded from `native-gui-rs`. PropertyGrid focuses exclusively on desktop OS control perfection.
 
 ---
 

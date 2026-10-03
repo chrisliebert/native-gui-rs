@@ -142,7 +142,7 @@ resizable-chart and zoom/pan acceptance scenarios named in B-131.
 | Qt Essentials: QtConcurrent Progress | Background work + progress dialog | **Covered** / **API first** | B-149 (done) plus modal progress/cancel B-171. |
 | Qt Essentials: Qt SQL (Books, Query Model) | Database-backed views | **Defer** | Database drivers are application/domain concerns, not a GUI abstraction. |
 | Qt Essentials: Qt SVG Viewer | SVG rendering | **API first** | Typed image codec coverage B-175. |
-| Qt Essentials: Virtual Keyboard | On-screen keyboard/IME | **API first** | IME contract B-225 and touch profiles B-172; mobile vocabulary in B-135. |
+| Qt Essentials: Virtual Keyboard | On-screen keyboard/IME | **API first** | IME contract B-225 and pointer input profiles in B-172. |
 | Qt Essentials: WebSockets Echo Client/Server | Event-driven sockets in the UI | **Add now** | ASYNC-005 (consumes B-149). |
 | Qt Essentials: Serial Port Terminal | Device I/O | **Defer** | Use a Rust serial crate in application code; no portable GUI value. |
 | State Machine examples (Traffic Light, Ping Pong, Rogue) | Qt state-machine framework | **Defer** | Rust enums/FSMs in app cores (WYSIWYG interaction, wizard) are the mechanism. |

@@ -7,9 +7,8 @@ concrete; it sanctions **no implementation**. If promoted, it feeds the CAP-019 
 and touch program (B-172), which owns delivery.
 
 **Related:** B-172 (pen/touch capability, P2), B-058/B-120 (canvas pointer events
-and API), B-110/B-115 (mobile touch profiles and vocabulary), B-135 (viewport and
-units), B-103 (mobile lifecycle). The paint PRD currently defers pressure input to
-B-172 explicitly (`docs/prds/prd-paint-app.md`).
+and API), B-135 (viewport and units). The paint PRD currently defers pressure input
+to B-172 explicitly (`docs/prds/prd-paint-app.md`).
 
 ## Problem statement
 
@@ -63,8 +62,8 @@ $\pi$, not just its image.
   silent approximation).
 - **No lane-specific gesture engines in the base model.** Recognition that cannot be
   proven equivalent stays a derived, optional layer.
-- **Vocabulary shared with mobile profiles** (B-110/B-115) so desktop touch and the
-  v2+ mobile lanes describe contacts identically.
+- **Shared desktop vocabulary** so contact streams have consistent semantics across
+  the supported backends.
 - **Bounded frames.** Input must not allocate per event on the hot path.
 
 ## Options
@@ -171,9 +170,9 @@ evidence, not as a single big-bang change; the Win32 lane is the critical path.
 3. **Projection fidelity.** If implementing frames changes observed ordering or
    count of the legacy `Pointer*` events in any lane, the compatibility story is
    false and the design must be reworked before merge.
-4. **Capacity.** If the mobile profile program (B-110/B-115) redefines contact
-   vocabulary differently, a desktop-first `InputFrame` would need a breaking
-   revision; the vocabulary must be agreed with the mobile RFC *before* promotion.
+4. **Capacity.** If the shared pointer profile changes contact vocabulary, an
+   `InputFrame` would need a breaking revision; settle the vocabulary before
+   promotion.
 5. **Mock oracle check.** If any proposed semantic cannot be stated as a Mock
    property over frame sequences, the design is not yet an algebra — fix the design,
    not the tests.
@@ -182,13 +181,11 @@ evidence, not as a single big-bang change; the Win32 lane is the critical path.
 
 - No gesture-recognition engine, no pressure-sensitive rendering, no accessibility
   mapping changes.
-- No mobile-lane work: v2+ only, per the mobile plan; this RFC merely keeps the
-  vocabulary compatible.
 - No implementation without a promoted row and a delivery program (B-172).
 
 ## Promotion plan (if raised above P3)
 
-1. Agree contact/device vocabulary with the mobile input profiles (B-110/B-115).
+1. Agree contact/device vocabulary with the CAP-019 input contract.
 2. Land Option A in `src/events.rs` + Mock injection, with the projection contract
    tested (frames ⇒ identical legacy events for mouse input).
 3. Per-lane capability rows: GTK stylus/multi-touch, then Win32 pointer stack, each

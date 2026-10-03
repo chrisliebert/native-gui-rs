@@ -1,5 +1,7 @@
 # nrg
 
+![nrg logo](docs/screenshots/brand/mark.svg)
+
 [![CI](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/native-gui-rs)
@@ -14,8 +16,6 @@ It provides one shared desktop widget API backed by each platform's native contr
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
 - 🍎 **macOS** — Cocoa core shipped with live Apple Silicon runtime evidence; 56/61 screenshot examples captured (two Vulkan examples unsupported, three captures pending); `VulkanCanvas` still returns `UnsupportedWidget`; proposed CAP-026 degradation APIs are not implemented; [decision](docs/decisions/cap-026-gpu-surface-contract.md); B-632, B-645, B-650..B-656
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server
-
-Android, iOS, and mobile targets are permanently out of scope. `nrg` focuses exclusively on desktop workstation controls, fidelity, and native OS integration.
 
 📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, and macOS lanes, with pending or in-progress cells marked as such.
 
@@ -293,7 +293,6 @@ Key types:
 
 - `Ui<B: Backend>` is the cross-platform UI builder/manager.
 - `Backend` defines native widget operations, while the current desktop backends also provide event polling and blocking `wait_event` for `Ui::run_until_closed`.
-- Android and iOS hosts are outside the project scope; the event lifecycle here is desktop-only.
 - Native backends:
   - `backend::linux_gtk::GtkBackend` (Linux + `gtk-backend` feature)
   - `backend::windows_win32::Win32Backend` (Windows + `windows-backend` feature)
@@ -389,7 +388,7 @@ flowchart TB
 - **Authentic native controls:** Your buttons, text inputs, file dialogs, menus, and scrollbars are genuine OS controls rendered and managed by the operating system, with automatic platform keyboard shortcuts, IME text input, high-DPI scaling, and native accessibility (MSAA/UI Automation on Windows, AT-SPI2 on Linux, NSAccessibility on macOS).
 - **Deterministic headless CI testing:** Unlike browser-based frameworks that require heavy headless browser binaries, WebDriver harnesses, or virtual X11 servers (`Xvfb`), `nrg` applications can run their entire UI suite headlessly via the built-in `MockBackend` in pure Rust `cargo test` runs on standard CI runners in milliseconds.
 
-**The one-liner:** `nrg` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are outside its scope.
+**The one-liner:** `nrg` is a shared Rust API for native desktop controls with a headless test backend.
 
 ## Visual gallery and examples
 

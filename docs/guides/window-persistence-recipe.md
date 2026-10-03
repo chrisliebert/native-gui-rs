@@ -6,7 +6,7 @@
 
 A polished desktop application remembers where the user put it. When launched, it should return to its previous position, size, and maximized state. Crucially, it must handle external display topology shifts gracefully: if the user disconnects an external monitor while the application is closed, the window must **never open off-screen in an unreachable void**.
 
-This guide demonstrates how to persist window geometry on exit and restore it on launch using `nrg`'s built-in, platform-agnostic [`WindowGeometry`](../../src/window_state.rs) engine and [`DisplayInfo`](../../src/display.rs) query APIs.
+This guide demonstrates how to persist window geometry on exit and restore it on launch using `nrg`'s built-in, platform-agnostic [`WindowGeometry`](../../src/window_state.rs) engine and [`DisplayInfo`](../../src/displays.rs) query APIs.
 
 ---
 
