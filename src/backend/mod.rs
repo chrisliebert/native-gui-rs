@@ -1,4 +1,5 @@
 pub mod mock;
+pub(crate) mod label_wrap;
 
 #[cfg(any(
     test,

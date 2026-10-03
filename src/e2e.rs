@@ -2155,13 +2155,14 @@ mod tests {
     #[test]
     fn select_and_select_text_update_model_and_dispatch_selection_event() {
         let mut ui = Ui::new(MockBackend::default());
-        let combo = ui.create(WidgetKind::ComboBox, None).unwrap();
-        ui.set_combo_items(
+        let combo = ui.create(WidgetKind::DataList, None).unwrap();
+        ui.set_data_list_items(
             combo,
             &["first".into(), "second".into(), "third".into()],
         )
         .unwrap();
         let input = ui.create(WidgetKind::TextInput, Some("hello world")).unwrap();
+
 
         let events = Rc::new(RefCell::new(Vec::new()));
         let seen = Rc::clone(&events);
