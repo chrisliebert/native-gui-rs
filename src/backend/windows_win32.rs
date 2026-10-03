@@ -650,8 +650,6 @@ fn wrap_label_text(
                     &mut measure_width,
                 )?;
                 pending_space.clear();
-            } else if wrap == LabelWrap::Char {
-                unreachable!("character wrapping handled the paragraph");
             } else {
                 line = candidate;
                 pending_space.clear();
@@ -5603,7 +5601,12 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::Label => (
                     w!("STATIC"),
-                    WS_CHILD | WS_VISIBLE,
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WINDOW_STYLE(label_static_style_bits(
+                            spec.label_alignment,
+                            spec.label_wrap,
+                        )),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -5926,6 +5929,22 @@ impl Backend for Win32Backend {
                     kind: spec.kind,
                 },
             );
+
+            if spec.kind == WidgetKind::Label {
+                let label_text = spec.text.as_deref().unwrap_or_default();
+                let label_state = NativeLabelState {
+                    text: label_text.to_owned(),
+                    width: 640,
+                    alignment: spec.label_alignment,
+                    wrap: spec.label_wrap,
+                };
+                let rendered =
+                    render_label_text(hwnd, label_text, label_state.width, label_state.wrap)?;
+                let rendered_w = to_wide(&rendered);
+                SetWindowTextW(hwnd, PCWSTR(rendered_w.as_ptr()))
+                    .map_err(|error| GuiError::Backend(error.to_string()))?;
+                self.label_states.insert(spec.id, label_state);
+            }
 
             // Every widget carries the shared CAP-001 snapshot. Backend-owned
             // window classes answer `WM_GETOBJECT` from `window_proc` /
