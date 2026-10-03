@@ -575,8 +575,10 @@ does not imply every backend supports every option.
   and option support must be verified per lane, not inferred from these variants.
 - Status: the shared model, Mock behavior, and GTK mapping support the calendar
   contract. Cocoa maps the graphical `NSDatePicker` and supports a single
-  selected date, selectable bounds, and weekday convention; range/multiple and
-  empty selection are explicit capability refusals. Win32 parity is pending.
+  selected date, selectable bounds, and weekday convention; range/multiple,
+  empty selection, and selection-mode changes that would clear the selection
+  are explicit capability refusals. AppKit date-value actions report a month
+  change only when a selected date crosses a month. Win32 parity is pending.
 - Sources: [calendar model](../../src/widgets.rs),
   [shared setters](../../src/ui.rs), [event definitions](../../src/events.rs).
 - Example: [Calendar widget example](../../examples/gui_widget_calendar.rs)

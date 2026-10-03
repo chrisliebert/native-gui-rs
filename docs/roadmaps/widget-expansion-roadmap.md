@@ -299,7 +299,7 @@ bounds, the first weekday, and `Single`/`Range`/`Multiple` selection mode.
 |---|---|
 | GTK4 | `GtkCalendar`; selected dates, bounds, first weekday, and all three selection modes; date-selection and visible-month events. |
 | Win32 | Not implemented; track the native calendar control and event/setter port separately. |
-| Cocoa | Graphical `NSDatePicker`; one selected date, min/max dates, first weekday, and date-selection events. AppKit's standard action reports date-value changes, not month-navigation-only changes; range/multiple and empty selection remain typed capability refusals. |
+| Cocoa | Graphical `NSDatePicker`; one selected date, min/max dates, first weekday, and date-selection events. AppKit's standard action reports date-value changes, not month-navigation-only changes; a month-change event is emitted only when a selected date crosses a month. Range/multiple, empty selection, and selection-mode changes that clear the selection remain typed capability refusals. |
 
 **Example and tests**
 - `examples/gui_widget_calendar.rs` demonstrates the Calendar-specific API; the

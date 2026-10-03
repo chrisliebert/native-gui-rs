@@ -227,8 +227,9 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
 use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
-    AlertLevel, CanvasPrimitive, CanvasRect, Color, ColumnSpec, ContainerDirection,
-    FileChooserMode, ImageFit, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, CanvasPrimitive,
+    CanvasRect, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, TreeItem,
+    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// `NSButtonType` values used by checkbox/radio buttons.
@@ -243,6 +244,7 @@ const ACTION_KIND_MENU_ITEM: u64 = 1;
 const ACTION_KIND_LINK: u64 = 2;
 const ACTION_KIND_FILE_CHOOSER: u64 = 3;
 const ACTION_KIND_ALERT: u64 = 4;
+const ACTION_KIND_CALENDAR: u64 = 8;
 /// Colour and font chooser buttons open the shared `NSColorPanel` /
 /// `NSFontPanel` (NPC-004 / NPC-006).
 const ACTION_KIND_COLOR_DIALOG: u64 = 6;
@@ -778,6 +780,13 @@ thread_local! {
 }
 
 thread_local! {
+    /// Latest date-value month observed for each graphical Calendar picker.
+    /// NSDatePicker exposes date changes but no month-navigation-only action.
+    static CALENDAR_VISIBLE_MONTHS: RefCell<HashMap<u64, (i32, u32)>> =
+        RefCell::new(HashMap::new());
+}
+
+thread_local! {
     /// Picker mode per `FileChooserDialog` widget id (PG-103); the action
     /// bridge reads it when the button is activated.
     static FILE_CHOOSER_MODES: RefCell<HashMap<u64, FileChooserMode>> =
@@ -836,6 +845,10 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
                 show_alert_dialog_for(WidgetId(first));
                 // Modal, matching the Win32 alert-button behaviour: the
                 // activation itself produces no `UiEvent`.
+                return;
+            }
+            ACTION_KIND_CALENDAR => {
+                handle_calendar_action(WidgetId(first), sender);
                 return;
             }
             ACTION_KIND_TOOLBAR_TOOL => {
@@ -4403,6 +4416,19 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
             Ok(Some(target))
         }
+        WidgetKind::Calendar => {
+            if let Some(date) = calendar_date_from_picker(view) {
+                CALENDAR_VISIBLE_MONTHS.with(|months| {
+                    months
+                        .borrow_mut()
+                        .insert(spec.id.0, (date.year, date.month))
+                });
+            }
+            let target = make_action_target(ACTION_KIND_CALENDAR, spec.id.0, 0);
+            let _: () = msg_send![view, setTarget: target];
+            let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+            Ok(Some(target))
+        }
         WidgetKind::Image => {
             // Pointer: single and double clicks arrive through AppKit click
             // gesture recognizers (PG-101). Both recognizers share the
@@ -4511,10 +4537,10 @@ unsafe fn apply_image_source(image_view: id, source: &str) {
 }
 
 /// Applies an ISO `YYYY-MM-DD` date to an `NSDatePicker`.
-unsafe fn apply_date_value(picker: id, iso_date: &str) {
+unsafe fn ns_date_from_iso(iso_date: &str) -> id {
     let formatter: id = msg_send![class!(NSDateFormatter), new];
     if formatter == nil {
-        return;
+        return nil;
     }
     let format = make_nsstring("yyyy-MM-dd");
     let _: () = msg_send![formatter, setDateFormat: format];
@@ -4523,9 +4549,116 @@ unsafe fn apply_date_value(picker: id, iso_date: &str) {
     let date: id = msg_send![formatter, dateFromString: source];
     release_object(source);
     release_object(formatter);
+    date
+}
+
+unsafe fn apply_date_value(picker: id, iso_date: &str) {
+    let date = ns_date_from_iso(iso_date);
     if date != nil {
         let _: () = msg_send![picker, setDateValue: date];
     }
+}
+
+fn calendar_date_to_iso(date: CalendarDate) -> String {
+    format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
+}
+
+unsafe fn calendar_date_from_picker(picker: id) -> Option<CalendarDate> {
+    let date: id = msg_send![picker, dateValue];
+    if date == nil {
+        return None;
+    }
+    let formatter: id = msg_send![class!(NSDateFormatter), new];
+    if formatter == nil {
+        return None;
+    }
+    let format = make_nsstring("yyyy-MM-dd");
+    let _: () = msg_send![formatter, setDateFormat: format];
+    release_object(format);
+    let value: id = msg_send![formatter, stringFromDate: date];
+    let value = nsstring_to_string(value);
+    release_object(formatter);
+
+    let mut parts = value.split('-');
+    let date = CalendarDate::new(
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    );
+    (parts.next().is_none() && date.is_valid()).then_some(date)
+}
+
+unsafe fn appkit_calendar_date(date: CalendarDate) -> GuiResult<id> {
+    if !date.is_valid() {
+        return Err(GuiError::Backend(format!(
+            "invalid calendar date: {}-{}-{}",
+            date.year, date.month, date.day
+        )));
+    }
+    let iso_date = calendar_date_to_iso(date);
+    let native = ns_date_from_iso(&iso_date);
+    if native == nil {
+        return Err(GuiError::Backend(format!(
+            "AppKit could not parse calendar date {iso_date}"
+        )));
+    }
+    Ok(native)
+}
+
+unsafe fn apply_calendar_first_day(picker: id, first_day: CalendarFirstDayOfWeek) -> GuiResult<()> {
+    let current: id = msg_send![class!(NSCalendar), currentCalendar];
+    if current == nil {
+        return Err(GuiError::Backend(
+            "AppKit did not provide a current calendar".to_owned(),
+        ));
+    }
+    let calendar = match first_day {
+        CalendarFirstDayOfWeek::LocaleDefault => current,
+        CalendarFirstDayOfWeek::Sunday | CalendarFirstDayOfWeek::Monday => {
+            let calendar: id = msg_send![current, copy];
+            if calendar == nil {
+                return Err(GuiError::Backend(
+                    "AppKit could not copy the current calendar".to_owned(),
+                ));
+            }
+            let weekday = if first_day == CalendarFirstDayOfWeek::Sunday {
+                1u64
+            } else {
+                2u64
+            };
+            let _: () = msg_send![calendar, setFirstWeekday: weekday];
+            calendar
+        }
+    };
+    let _: () = msg_send![picker, setCalendar: calendar];
+    if first_day != CalendarFirstDayOfWeek::LocaleDefault {
+        release_object(calendar);
+    }
+    Ok(())
+}
+
+unsafe fn handle_calendar_action(widget_id: WidgetId, picker: id) {
+    let Some(date) = calendar_date_from_picker(picker) else {
+        return;
+    };
+    let month_changed = CALENDAR_VISIBLE_MONTHS.with(|months| {
+        months
+            .borrow_mut()
+            .insert(widget_id.0, (date.year, date.month))
+            .is_some_and(|previous| previous != (date.year, date.month))
+    });
+    if month_changed {
+        push_bridged_event(UiEvent::CalendarMonthChanged {
+            widget_id,
+            year: date.year,
+            month: date.month,
+        });
+    }
+    push_bridged_event(UiEvent::CalendarDateSelected {
+        widget_id,
+        date,
+        selected_dates: vec![date],
+    });
 }
 
 /// Splits a shared-menu shortcut (`"Ctrl+Shift+H"`) into `(key, modifiers)`.
@@ -6183,10 +6316,49 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
         }
         WidgetKind::Calendar => {
+            if spec.calendar_selection_mode != CalendarSelectionMode::Single {
+                return Err(GuiError::UnsupportedCapability(
+                    "calendar_selection_mode".to_owned(),
+                ));
+            }
+            if spec.calendar_selected_dates.len() > 1 {
+                return Err(GuiError::UnsupportedCapability(
+                    "calendar_multiple_selection".to_owned(),
+                ));
+            }
+            let Some(selected_date) = spec.calendar_selected_dates.first().copied() else {
+                return Err(GuiError::UnsupportedCapability(
+                    "calendar_empty_selection".to_owned(),
+                ));
+            };
+            if let (Some(min), Some(max)) = (spec.calendar_min_date, spec.calendar_max_date) {
+                if min > max {
+                    return Err(GuiError::Backend(
+                        "Minimum calendar date must not exceed maximum date".to_owned(),
+                    ));
+                }
+            }
+            let min_date = spec
+                .calendar_min_date
+                .map(|date| appkit_calendar_date(date))
+                .transpose()?;
+            let max_date = spec
+                .calendar_max_date
+                .map(|date| appkit_calendar_date(date))
+                .transpose()?;
+            let selected_date = appkit_calendar_date(selected_date)?;
             let picker: id = msg_send![class!(NSDatePicker), alloc];
             let picker: id = msg_send![picker, initWithFrame: rect];
             let _: () = msg_send![picker, setDatePickerStyle: 1u64];
             let _: () = msg_send![picker, setDatePickerElements: 0x000eu64];
+            if let Some(date) = min_date {
+                let _: () = msg_send![picker, setMinDate: date];
+            }
+            if let Some(date) = max_date {
+                let _: () = msg_send![picker, setMaxDate: date];
+            }
+            apply_calendar_first_day(picker, spec.calendar_first_day_of_week)?;
+            let _: () = msg_send![picker, setDateValue: selected_date];
             picker
         }
         WidgetKind::Toolbar => {
@@ -7408,6 +7580,104 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_calendar_selected_dates(
+        &mut self,
+        widget_id: WidgetId,
+        dates: &[CalendarDate],
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::CalendarDates)?;
+        if dates.is_empty() {
+            return Err(GuiError::UnsupportedCapability(
+                "calendar_empty_selection".to_owned(),
+            ));
+        }
+        if dates.len() > 1 {
+            return Err(GuiError::UnsupportedCapability(
+                "calendar_multiple_selection".to_owned(),
+            ));
+        }
+        let native_date = unsafe { appkit_calendar_date(dates[0])? };
+        unsafe {
+            let _: () = msg_send![view, setDateValue: native_date];
+        }
+        CALENDAR_VISIBLE_MONTHS.with(|months| {
+            months
+                .borrow_mut()
+                .insert(widget_id.0, (dates[0].year, dates[0].month));
+        });
+        Ok(())
+    }
+
+    fn set_calendar_bounds(
+        &mut self,
+        widget_id: WidgetId,
+        min_date: Option<CalendarDate>,
+        max_date: Option<CalendarDate>,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::CalendarBounds)?;
+        if let (Some(min), Some(max)) = (min_date, max_date) {
+            if min > max {
+                return Err(GuiError::Backend(
+                    "Minimum calendar date must not exceed maximum date".to_owned(),
+                ));
+            }
+        }
+        let min_date: id = match min_date {
+            Some(date) => unsafe { appkit_calendar_date(date)? },
+            None => unsafe { msg_send![class!(NSDate), distantPast] },
+        };
+        let max_date: id = match max_date {
+            Some(date) => unsafe { appkit_calendar_date(date)? },
+            None => unsafe { msg_send![class!(NSDate), distantFuture] },
+        };
+        unsafe {
+            let _: () = msg_send![view, setMinDate: min_date];
+            let _: () = msg_send![view, setMaxDate: max_date];
+        }
+        Ok(())
+    }
+
+    fn set_calendar_first_day_of_week(
+        &mut self,
+        widget_id: WidgetId,
+        first_day: CalendarFirstDayOfWeek,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::CalendarFirstDayOfWeek)?;
+        unsafe { apply_calendar_first_day(view, first_day) }
+    }
+
+    fn set_calendar_selection_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: CalendarSelectionMode,
+    ) -> GuiResult<()> {
+        let (_, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::CalendarSelectionMode)?;
+        if mode != CalendarSelectionMode::Single {
+            return Err(GuiError::UnsupportedCapability(
+                "calendar_selection_mode".to_owned(),
+            ));
+        }
+        Err(GuiError::UnsupportedCapability(
+            "calendar_empty_selection".to_owned(),
+        ))
+    }
+
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
         let (view, kind) = {
             let entry = self.native(widget_id)?;
@@ -7736,6 +8006,7 @@ impl Backend for MacosBackend {
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
         CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().remove(&widget_id.0));
         ALERT_INFO.with(|map| map.borrow_mut().remove(&widget_id.0));
+        CALENDAR_VISIBLE_MONTHS.with(|months| months.borrow_mut().remove(&widget_id.0));
         COLOR_DIALOG_DATA.with(|map| map.borrow_mut().remove(&widget_id.0));
         FONT_DIALOG_DATA.with(|map| map.borrow_mut().remove(&widget_id.0));
         picker_widget_removed(widget_id);

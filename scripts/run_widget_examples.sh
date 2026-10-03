@@ -104,6 +104,12 @@ else
   exit 1
 fi
 
+# Cocoa and GTK have a Calendar mapping; leave it out of the default Win32
+# sweep until the native control lands in B-723.
+if (( $# == 0 )) && [[ "$feature" != "windows-backend" ]]; then
+  examples+=(gui_widget_calendar)
+fi
+
 exe_suffix=""
 case "${OSTYPE:-}" in
   msys* | cygwin* | win32*) exe_suffix=".exe" ;;
