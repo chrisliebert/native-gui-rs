@@ -1,6 +1,6 @@
 # Lean Integration Release Plan
 
-**Status:** Plan, revision 3 (2026-10-03). It supersedes the earlier git-submodule proposal: everything stays in **one GitHub repository**. No code changes have landed yet. The work is tracked as backlog rows B-823 to B-827 and B-829 to B-831 (section 8).
+**Status:** Plan, revision 3 (2026-10-03). It supersedes the earlier git-submodule proposal: everything stays in **one GitHub repository**. No code changes have landed yet. The work is tracked as backlog rows B-823 to B-827 and B-829 to B-830 (section 8).
 
 **Goal:** An application that embeds nrg ships only the code it can actually reach, built with the best available size/speed settings. Contributors keep a single repository with every example, tool, and document.
 
@@ -216,12 +216,12 @@ The facade maps `gtk`, `win32`, and `cocoa` to optional dependencies on the back
 ## 5. Sequencing (all before the first crates.io publish unless noted)
 
 1. **B-825: taffy flexbox-only and optional serde.** About −210 KB and a tiny diff, so it lands first.
-2. **B-831: `#[non_exhaustive]`** on `UiEvent`, `WidgetKind`, and `GuiError`.
-3. **B-830: workspace split** (section 4). One serialized change while no dispatch wave is running.
+2. **B-830: `#[non_exhaustive]`** on `UiEvent`, `WidgetKind`, and `GuiError`.
+3. **B-829: workspace split** (section 4). One serialized change while no dispatch wave is running.
 4. **B-823: `full`/`developer` feature sets, module features, then widget-family features** (section 3). These go family by family, each with Mock + GTK + Win32 parity and a size-lane measurement.
 5. **B-824: packaging gates.** `cargo package --list` allowlist per published crate, `cargo publish --dry-run` across the workspace, and deletion of the shim crates (decision D3).
 6. **B-826 and B-827:** size lane with committed budgets, then the embedding guide.
-7. **B-829: `theme_listener.rs` cleanup.** Independent; any time.
+7. **B-831: `theme_listener.rs` cleanup.** Independent; any time.
 
 Budget targets, to be re-baselined after each step and committed in B-826:
 
@@ -269,10 +269,10 @@ Budget targets, to be re-baselined after each step and committed in B-826:
 | Row | Pri | Scope |
 |---|---|---|
 | B-825 | P1 | taffy flexbox-only + optional serde (−210 KB measured) |
-| B-831 | P1 | `#[non_exhaustive]` on `UiEvent`/`WidgetKind`/`GuiError` |
-| B-830 | P1 | Single-repo multi-crate workspace split (section 4); replaces the submodule migration |
+| B-830 | P1 | `#[non_exhaustive]` on `UiEvent`/`WidgetKind`/`GuiError` |
+| B-829 | P1 | Single-repo multi-crate workspace split (section 4); replaces the submodule migration |
 | B-823 | P2 | `full`/`developer` sets, module features, widget-family features with parity and size-lane evidence |
 | B-824 | P1 | Per-crate packaging allowlists, workspace `publish --dry-run`, shim deletion |
 | B-826 | P2 | Size/speed lanes, feature matrix, dependency snapshot, budgets |
 | B-827 | P2 | Embedding guide (profiles, ultra recipe, feature table, per-OS Cargo snippets), README, book, claim-ledger row |
-| B-829 | P2 | `theme_listener.rs` cleanup and high-contrast salvage (pending D4 confirmation) |
+| B-831 | P2 | `theme_listener.rs` cleanup and high-contrast salvage (pending D4 confirmation) |
