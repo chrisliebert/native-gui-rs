@@ -176,6 +176,7 @@ short document an agent or human follows:
 | `macos-verify` | Cross-target verification from any host (Chapter 21) |
 | `gallery-review` | The screenshot review loop (Chapter 25) |
 | `book-update` | Maintaining this book (Appendix F) |
+| `dispatch-wave` | Rolling backlog drain: verify finished lanes and refill free slots while unrelated agents continue |
 | `dev-cycle` | The composite loop: review, capture, gallery triage, then backlog waves until only host-gated rows remain |
 
 The pattern is worth copying wholesale: when a workflow has more than three steps and
@@ -194,6 +195,26 @@ context:
 - **Same-session book updates** keep prose near the change that invalidated it.
 - **Explicit evidence tiers** let a session that cannot run a lane hand off cleanly
   ("compile-verified here; needs the Windows CI cell") instead of leaving a mystery.
+
+With [`dispatch-wave`](../../.github/skills/dispatch-wave/SKILL.md), you set a
+concurrency ceiling, not a fixed total number of batches. The coordinator rescans
+the live backlog as lanes finish, verifies each completed batch, and fills free
+slots with conflict-free work while unrelated agents continue. Newly filed rows
+and newly satisfied dependencies participate in the same run. Ten slots with five
+verified completions can accept five replacement batches without a whole-wave
+barrier.
+
+Row claims and file ownership solve different problems. A lane reserves every
+file it needs, including tests and book updates, until its owner stops and its
+verification passes. Two agents with different row claims still cannot edit the
+same file. Cross-cutting work waits for its combined scopes to become free; the
+coordinator stops refilling those scopes so it gets a turn. Final gates and a fresh
+backlog scan must find no dispatchable work before the drain reports success.
+Host-gated rows and unresolved blockers are listed explicitly, not called done.
+
+The [`dev-cycle` guide](../../docs/guides/dev-cycle.md) describes the deliberate
+exception: that composite workflow requests `dispatch-wave single-batch` and
+keeps its own repo-wide gate, cap, and stall accounting between waves.
 
 If you contribute alongside an agent session: follow the same protocol, claim rows
 the same way, and expect your PR review to ask for the same evidence. The protocol
@@ -225,6 +246,7 @@ does not care who (or what) holds the claim — only that one holder owns one ro
    the gap.
 
 *Sources:* `AGENTS.md`, `CONTRIBUTING.md`, `docs/backlog.md`,
+`docs/guides/dev-cycle.md`,
 `scripts/check_backlog.py`, `scripts/check_example_coverage.py`,
 `scripts/check_dx_metrics.py`, `.github/skills/*`, `.github/workflows/ci.yml`.
 
