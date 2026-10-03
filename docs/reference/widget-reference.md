@@ -1,17 +1,105 @@
 # Widget Reference
 
-This document is a detailed reference for every shared `WidgetKind` in `native-gui-rs`.
+Choose a native control, see what it looks like, and find the options and events
+you need. This reference covers all 30 shared `WidgetKind` variants in
+`native-gui-rs`, from a push button to a retained drawing surface.
 
-It covers:
-- Purpose and common usage.
-- Supported options (metadata and `Ui` setter APIs).
-- Emitted events (`UiEvent`).
-- Example source file.
+**Start here:** [Choose a widget](#category-index) ·
+[Native appearance](#one-api-native-appearance) ·
+[Composition](#compose-a-widget-tree) ·
+[Shared APIs](#shared-option-model) ·
+[Widget details](#widget-details) ·
+[Run an example](#try-a-widget)
 
-Screenshots are not embedded here: every widget capture, with per-lane status,
-lives in the single [Screenshot Gallery](../screenshot-gallery.md#core-widget-matrix),
-produced by `scripts/capture_gui_widget_screenshots.sh` and the per-platform
-capture scripts.
+> **Reading the previews.** Images are existing repository captures, not mockups.
+> Each caption names the platform and example; click an image to inspect it at
+> full resolution. A screenshot demonstrates appearance at capture time, not
+> every interaction or feature. The generated
+> [Screenshot Gallery](../screenshot-gallery.md#core-widget-matrix) remains the
+> complete three-lane inventory; the [Testing Matrix](../quality/testing-matrix.md)
+> owns support status. Cocoa remains labeled in development there.
+
+## Category index
+
+Start with the job your interface needs to do. Each link leads to the widget's
+purpose, metadata, setter APIs, events, example source, and a native preview
+where a capture exists.
+
+| You want to… | Choose from |
+|---|---|
+| Structure a window | [Window](#window), [Container](#container), [GroupBox](#groupbox), [Tabs](#tabs), [SplitPane](#splitpane), [Separator](#separator) |
+| Show text or trigger a command | [Label](#label), [Button](#button), [LinkLabel](#linklabel), [Toolbar](#toolbar) |
+| Edit text | [TextInput](#textinput) for one line; [TextArea](#textarea) for a document |
+| Make a choice | [Checkbox](#checkbox) for a boolean, [RadioButton](#radiobutton) for grouped options, [ComboBox](#combobox) for a drop-down |
+| Set a number or date | [Slider](#slider), [SpinBox](#spinbox), [DatePicker](#datepicker) |
+| Report task progress | [ProgressBar](#progressbar) |
+| Browse records | [DataList](#datalist) for simple rows, [ListView](#listview) for optional columns, [TreeView](#treeview) for hierarchy, [DataGrid](#datagrid) for cell-oriented tables |
+| Display or draw media | [Image](#image), [Canvas](#canvas), [VulkanCanvas](#vulkancanvas) (GPU/lane-dependent) |
+| Ask for a file or show an alert | [FileChooserDialog](#filechooserdialog), [AlertDialog](#alertdialog) |
+| Model a color or font picker | [ColorDialog](#colordialog), [FontDialog](#fontdialog) (Mock contracts; native mappings pending) |
+
+**Often confused:** `Container` organizes children; `GroupBox` adds a titled
+frame. `Tabs` switches pages; `SplitPane` keeps two panes visible. `Image`
+displays a source; `Canvas` paints an application-owned scene or raster layer.
+
+## One API, native appearance
+
+The same `WidgetKind::Button` and `UiEvent::Clicked` contract produces a control
+with the host platform's styling. Native appearance is not pixel-identical
+appearance: window decorations, spacing, fonts, and control geometry can differ.
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_button.png" alt="Win32 window with a native Press button" width="240">](../screenshots/windows/widgets/gui_widget_button.png) | [<img src="../screenshots/linux/widgets/gui_widget_button.png" alt="GTK4 window with a native Press button" width="240">](../screenshots/linux/widgets/gui_widget_button.png) | [<img src="../screenshots/macos/widgets/gui_widget_button.png" alt="Cocoa window with a native Press button" width="240">](../screenshots/macos/widgets/gui_widget_button.png) |
+
+*Figure 1: The same button example on Windows Win32, Linux GTK4, and macOS Cocoa
+(`gui_widget_button`; Cocoa lane labeled in development in the matrix).*
+
+Most previews below use Linux GTK4; the DataGrid preview uses Windows Win32
+to show readable column widths. Follow the gallery for the other lanes.
+
+## Compose a widget tree
+
+Controls become an interface when you attach them to parents. This schematic
+shows a possible settings window, not a new layout API: each arrow represents
+`Ui::attach(parent, child)`, and the tab pages follow attachment order.
+
+```mermaid
+flowchart TD
+    W["Window · Settings"] --> C["Container · vertical flow"]
+    C --> T["Tabs · General / Advanced"]
+    T --> G["GroupBox · General page"]
+    T --> A["Container · Advanced page"]
+    G --> L["Label · Display name"]
+    G --> I["TextInput"]
+    G --> K["Checkbox · Enable notifications"]
+    A --> S["SpinBox · Retry count"]
+    C --> B["Button · Save"]
+```
+
+*Figure 2: Parent-child composition using the shared widget vocabulary.*
+
+For spacing, use `set_container_gap` between flow children and
+`set_container_padding` around the container's content. For a titled group,
+use `GroupBox`; for two simultaneously visible work areas, use `SplitPane`.
+See [Container](#container), [Tabs](#tabs), and [SplitPane](#splitpane) for their
+specific rules.
+
+### Lifecycle at a glance
+
+```mermaid
+flowchart LR
+    C["create / create_with"] --> A["attach to parent"]
+    A --> S["show window"]
+    S --> H["hide widget"]
+    H --> S
+    A --> R["remove widget + descendants"]
+    S --> R
+    H --> R
+```
+
+*Figure 3: The common create-attach-show path. Hiding preserves identity;
+removing destroys the widget subtree. This is a usage guide, not a formal state machine.*
 
 ## Shared option model
 
@@ -54,6 +142,39 @@ Event surface (`UiEvent`) relevant to widgets:
 - `KeyDown`, `KeyUp` — raw keyboard input on any backend-owned widget with key name and modifier state (CAP-002c; was Canvas-only from B-058).
 - `Char` — committed text (direct typing or IME result), one event per commit. Standard text controls report IME commits too: Win32 reads the composition result string (B-228) and GTK observes the control's own input-method context instead of installing a second one.
 - `CompositionChanged` — IME preedit lifecycle: `Some(preedit)` while composing, one `None` when the composition ends.
+
+### From interaction to application state
+
+```mermaid
+flowchart LR
+    N["Native interaction"] --> E["UiEvent"]
+    E --> C["Registered Ui callbacks"]
+    C --> R["Routes · optional translation"]
+    R --> H["Application handler"]
+    H --> M["Update application model"]
+    M --> B["Bindings / Ui setters"]
+    B --> W["Native widget state"]
+```
+
+*Figure 4: The handler-context runner delivers callbacks before the handler;
+optional routing translates events into application messages.*
+
+**Choose the right signal:**
+
+| Interaction | Typical event | Use it for |
+|---|---|---|
+| Press a button | `Clicked` | Execute a command |
+| Change a checkbox or radio option | `Toggled` | Store boolean/choice state |
+| Edit a text control | `TextChanged` | Read the settled control value |
+| Press Enter in a text input | `TextSubmitted` | Submit a field |
+| Select or activate a row | `SelectionChanged` / `Activated` | Track selection / open the record |
+| Adjust a slider or stepper | `ValueChanged` | Update a numeric setting |
+| Type text, including an IME commit | `Char` | Observe committed text, not raw key names |
+
+> **Avoid event echoes.** Programmatic check/selection setters are silent;
+> they do not simulate user input. Text updates have their own coalescing rules.
+> Use the widget-specific event notes below rather than assuming every setter
+> either emits an event or stays silent.
 
 Blocking dispatch: `Ui::wait_event()` blocks inside the platform event system
 (GTK main context / Win32 `GetMessageW`) until the next event, then returns it
@@ -188,19 +309,12 @@ Role-based icon lookup with DPI variants and theme-aware resolution:
 
 Example pair: `gui_artprov` / `mock_artprov` show ten roles in both DPI variants at 2x, Light/Dark buttons that re-resolve every preview, and ten native-tier probes (the shell-backed object/action roles plus the severities) that render the system icon where one exists and the typed capability message otherwise; the Mock walkthrough runs 21 scenarios over role/size/mode coverage, determinism, the BMP bridge, idle-render no-ops, and the capability error contract.
 
-## Category index
-
-Use this quick index to jump directly to a widget section.
-
-| Category | Widgets |
-|---|---|
-| Core layout | [Window](#window), [Container](#container), [GroupBox](#groupbox), [Tabs](#tabs), [SplitPane](#splitpane), [Separator](#separator), [Toolbar](#toolbar) |
-| Text and actions | [Label](#label), [Button](#button), [LinkLabel](#linklabel), [TextInput](#textinput), [TextArea](#textarea) |
-| Choice and value controls | [Checkbox](#checkbox), [RadioButton](#radiobutton), [ComboBox](#combobox), [Slider](#slider), [SpinBox](#spinbox), [ProgressBar](#progressbar), [DatePicker](#datepicker) |
-| Data and views | [DataList](#datalist), [DataGrid](#datagrid), [ListView](#listview), [TreeView](#treeview), [Image](#image), [Canvas](#canvas) |
-| Dialogs and graphics | [FileChooserDialog](#filechooserdialog), [AlertDialog](#alertdialog), [ColorDialog](#colordialog), [FontDialog](#fontdialog), [VulkanCanvas](#vulkancanvas) |
-
 ## Widget details
+
+Each entry keeps the same lookup pattern: **purpose → options → APIs → events
+→ source**. Previews reuse canonical assets without creating a second capture
+inventory. Options are metadata fields on `WidgetSpec`; an API being listed
+does not imply every backend supports every option.
 
 ### Window
 
@@ -225,7 +339,11 @@ Use this quick index to jump directly to a widget section.
   - `UiEvent::WindowClosed`
   - `UiEvent::WindowResized`
   - `UiEvent::FilesDropped { widget_id, paths }`
-- Example: `examples/gui_widget_window.rs`
+- Example: [gui_widget_window.rs](../../examples/gui_widget_window.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_window.png" alt="GTK4 top-level window example" width="480">](../screenshots/linux/widgets/gui_widget_window.png)
+
+*Preview: A top-level window (Linux GTK4; `gui_widget_window`).*
 
 ### Container
 
@@ -243,7 +361,11 @@ Use this quick index to jump directly to a widget section.
   - `Ui::attach(parent, child)`
 - Events: none container-specific.
 - Layout mapping (DX-006b): the model keeps the taffy tree in sync on both axes; GTK maps the gap to the container box's `spacing` and the padding to a per-widget CSS rule, the Win32 planner replaces its default 8 px flow gap and insets the content box, and position-driven lanes honour the computed layout. `SplitPane` keeps its ratio semantics and refuses both setters with the typed `UnsupportedWidget` guard.
-- Example: `examples/gui_widget_container.rs`
+- Example: [gui_widget_container.rs](../../examples/gui_widget_container.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_container.png" alt="GTK4 container grouping child controls" width="480">](../screenshots/linux/widgets/gui_widget_container.png)
+
+*Preview: Parent-child layout (Linux GTK4; `gui_widget_container`).*
 
 ### Label
 
@@ -252,7 +374,11 @@ Use this quick index to jump directly to a widget section.
 - Key options: `text`, `size`, `position`, `background_color`.
 - Common APIs: `Ui::set_text(...)`.
 - Events: none label-specific.
-- Example: `examples/gui_widget_label.rs`
+- Example: [gui_widget_label.rs](../../examples/gui_widget_label.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_label.png" alt="GTK4 static text label example" width="480">](../screenshots/linux/widgets/gui_widget_label.png)
+
+*Preview: Non-editable text (Linux GTK4; `gui_widget_label`).*
 
 ### Button
 
@@ -262,7 +388,8 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_text(...)`, `Ui::set_icon(...)`.
 - Events: `UiEvent::Clicked`.
 - Icon (ARTPROV-UI-005, B-586): `Ui::set_icon(widget_id, Some(IconRole))` renders the portable art provider's raster beside the label on every lane (GTK child composition, Win32 `Button_SetImageList` image list, Cocoa `NSButton.setImage:`), theme-resolved when set like the toolbar tools; `None` clears it. The icon is additive to the text (no icon-only mode), and non-button kinds reject the call with `UnsupportedWidget("set_icon")`.
-- Example: `examples/gui_widget_button.rs`
+- Example: [gui_widget_button.rs](../../examples/gui_widget_button.rs)
+- Preview: [compare the same button across three native platforms](#one-api-native-appearance).
 
 ### RadioButton
 
@@ -274,7 +401,11 @@ Use this quick index to jump directly to a widget section.
   - optional metadata `group_name` (for grouping semantics).
 - Common APIs: `Ui::set_checked(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::Toggled`.
-- Example: `examples/gui_widget_radio_button.rs`
+- Example: [gui_widget_radio_button.rs](../../examples/gui_widget_radio_button.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_radio_button.png" alt="GTK4 radio-style option control" width="480">](../screenshots/linux/widgets/gui_widget_radio_button.png)
+
+*Preview: Radio-style selection (Linux GTK4; `gui_widget_radio_button`).*
 
 ### Slider
 
@@ -289,7 +420,11 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_range(...)`
   - `Ui::set_step(...)`
 - Events: `UiEvent::ValueChanged`.
-- Example: `examples/gui_widget_slider.rs`
+- Example: [gui_widget_slider.rs](../../examples/gui_widget_slider.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_slider.png" alt="GTK4 numeric slider with a draggable thumb" width="480">](../screenshots/linux/widgets/gui_widget_slider.png)
+
+*Preview: A numeric range control (Linux GTK4; `gui_widget_slider`).*
 
 ### SpinBox
 
@@ -298,7 +433,11 @@ Use this quick index to jump directly to a widget section.
 - Key options: `value`, `range`, `step`.
 - Common APIs: `Ui::set_value(...)`, `Ui::set_range(...)`, `Ui::set_step(...)`.
 - Events: `UiEvent::ValueChanged`.
-- Example: `examples/gui_widget_spin_box.rs`
+- Example: [gui_widget_spin_box.rs](../../examples/gui_widget_spin_box.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_spin_box.png" alt="GTK4 numeric entry with increment and decrement controls" width="480">](../screenshots/linux/widgets/gui_widget_spin_box.png)
+
+*Preview: Numeric entry and stepping (Linux GTK4; `gui_widget_spin_box`).*
 
 ### Separator
 
@@ -307,7 +446,11 @@ Use this quick index to jump directly to a widget section.
 - Key options: `size`, `position`, `background_color`.
 - Common APIs: standard sizing/positioning.
 - Events: none separator-specific.
-- Example: `examples/gui_widget_separator.rs`
+- Example: [gui_widget_separator.rs](../../examples/gui_widget_separator.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_separator.png" alt="GTK4 separator dividing two sections" width="480">](../screenshots/linux/widgets/gui_widget_separator.png)
+
+*Preview: A visual dividing rule (Linux GTK4; `gui_widget_separator`).*
 
 ### GroupBox
 
@@ -325,7 +468,11 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_container_padding(...)`
   - `Ui::attach(group_box, child)`
 - Events: none group-box-specific.
-- Example: `examples/gui_widget_group_box.rs`
+- Example: [gui_widget_group_box.rs](../../examples/gui_widget_group_box.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_group_box.png" alt="GTK4 titled frame around grouped controls" width="480">](../screenshots/linux/widgets/gui_widget_group_box.png)
+
+*Preview: A titled group (Linux GTK4; `gui_widget_group_box`).*
 
 ### Tabs
 
@@ -343,7 +490,11 @@ Use this quick index to jump directly to a widget section.
   - Dynamic DPI/typography-aware natural height resolution (B-662): `min_tabs_height` queries the active backend via `backend.natural_size(id)`, dynamically honoring platform typography metrics, font scaling, and display density for native tab bars (e.g. GTK header bars, Win32 tab controls, Cocoa segmented controls).
   - Fallback floor: When the backend reports no natural measurement or returns zero (e.g. childless tabs or headless Mock), the tab strip enforces a 30.0pt minimum height floor (`MIN_TABS_HEIGHT`) preventing empty tab pages from collapsing the tab bar to zero height or distorting downstream Taffy layout. Updating tab labels via `Ui::set_tab_items` triggers layout invalidation to re-evaluate dynamic tab strip bounds.
 - Events: `UiEvent::SelectionChanged`.
-- Example: `examples/gui_widget_tabs.rs`
+- Example: [gui_widget_tabs.rs](../../examples/gui_widget_tabs.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_tabs.png" alt="GTK4 two-tab window showing the first page" width="480">](../screenshots/linux/widgets/gui_widget_tabs.png)
+
+*Preview: A tab strip and its selected page (Linux GTK4; `gui_widget_tabs`).*
 
 ### Image
 
@@ -354,8 +505,12 @@ Use this quick index to jump directly to a widget section.
 - Events: `UiEvent::Clicked` on single click and `UiEvent::Activated { index: None }` on double click; `Enter`/`Space` activates a focused image (PG-101).
 - Fit: `Contain`/`Cover`/`Fill` map natively (GTK `ContentFit`, Win32 owner-draw geometry, Cocoa `NSImageScaling`); `None` returns a typed `UnsupportedCapability("image_fit_none")` on GTK and `Cover` returns `image_fit_cover` on Cocoa until their documented lane upgrades land (PG-102).
 - Focus: not focusable by default; a tile opts in with `Ui::set_focusable(...)` so grids are keyboard-reachable while decorative images stay out of the tab order.
-- Example: `examples/gui_widget_image.rs`
-- Design: `docs/roadmaps/widget-expansion-roadmap.md` section 10.1; `ImageFit` and folder-pick mode are PG-102/PG-103.
+- Example: [gui_widget_image.rs](../../examples/gui_widget_image.rs)
+- Design: [widget expansion roadmap](../roadmaps/widget-expansion-roadmap.md) section 10.1; `ImageFit` and folder-pick mode are PG-102/PG-103.
+
+[<img src="../screenshots/linux/widgets/gui_widget_image.png" alt="GTK4 image display example" width="480">](../screenshots/linux/widgets/gui_widget_image.png)
+
+*Preview: An image source rendered in a native widget (Linux GTK4; `gui_widget_image`).*
 
 ### DatePicker
 
@@ -364,7 +519,11 @@ Use this quick index to jump directly to a widget section.
 - Key options: `date_value` (`YYYY-MM-DD`).
 - Common APIs: `Ui::set_date_value(...)`.
 - Events: `UiEvent::DateChanged`.
-- Example: `examples/gui_widget_date_picker.rs`
+- Example: [gui_widget_date_picker.rs](../../examples/gui_widget_date_picker.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_date_picker.png" alt="GTK4 date-entry example" width="480">](../screenshots/linux/widgets/gui_widget_date_picker.png)
+
+*Preview: Date entry (Linux GTK4; `gui_widget_date_picker`).*
 
 ### LinkLabel
 
@@ -375,7 +534,11 @@ Use this quick index to jump directly to a widget section.
   - `link_url` (target URL)
 - Common APIs: `Ui::set_link_url(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::LinkActivated`.
-- Example: `examples/gui_widget_link_label.rs`
+- Example: [gui_widget_link_label.rs](../../examples/gui_widget_link_label.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_link_label.png" alt="GTK4 clickable hyperlink label" width="480">](../screenshots/linux/widgets/gui_widget_link_label.png)
+
+*Preview: A link affordance (Linux GTK4; `gui_widget_link_label`).*
 
 ### ListView
 
@@ -398,9 +561,17 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_list_columns(...)`, `Ui::set_list_rows(...)`
   - `Ui::set_selected_index(...)`, `Ui::set_selected_indices(...)`, `Ui::clear_selection(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
-- Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
+- Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (user selection; programmatic selection setters are silent), `UiEvent::Activated` (double-click).
 - Backend coverage: Mock/GTK/Win32 render the rows natively (Win32 `LISTBOX`, GTK `gtk::ListBox`); Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending). Cocoa lane note (WINWIDGET-012c, B-564, 2026-09-25): when `list_columns` is non-empty the same `NSTableView` renders the shared column model — one `NSTableColumn` per `ColumnSpec` (identifier `colN`, title through the header view, `ColumnSpec::width` honoured), cell text from `list_rows`, selection/multi-select/`Activated` unchanged — compile-verified off-Mac, runtime Mac-gated; an empty column list keeps the shipped single-column look. GTK lane note (WINWIDGET-012b, B-563, 2026-09-25): the columned contract is composed inside the shipped `gtk::ListBox` - one row per record (so row indexes stay data-row indexes for selection, keyed applies, and the scroll anchor), one cell label per column joined to per-column `GtkSizeGroup`s, and a header strip above the first row; an empty column list returns the widget to the single-column label contract. Win32 lane note (WINWIDGET-012a, B-562, 2026-09-25): a non-empty column list swaps the control to a report-mode `SysListView32` - one header per `ColumnSpec` at its DPI-scaled width (a `None` width takes the lane's 120-logical default), one `LVM_SETITEMTEXTW` cell per row/column, `LVS_EX_FULLROWSELECT`, item-state selection with `WM_NOTIFY` selection/activation translated onto the same `UiEvent` shapes, and the control class swapped back to the shipped `LISTBOX` when the column list empties. Win32 lane note (DX-009a, B-568, 2026-09-25): the keyed capabilities (`clear_selection`, `visible_anchor`/`scroll_to_row`, and in-place row patches on same-length applies) are native on both `ListView` control modes - the shared `LISTBOX` mapping and the report-mode view. GTK lane note (DX-009b, B-569, 2026-09-25): the keyed capabilities are native too - population splices the rendered rows (prefix/suffix runs, in-place middle rewrite) instead of rebuilding, `clear_selection` clears through `ListBox::unselect_all`, and `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the topmost visible row and re-anchor through it (no scroller, no anchor).
-- Examples: `examples/gui_widget_list_view.rs`; `examples/mock_widget_list_view.rs` (headless walkthrough of the column model, ragged rows, and selection); `examples/gui_file_manager.rs` (file listing grid adopts `set_rows_keyed`, B-571)
+- Examples: [gui_widget_list_view.rs](../../examples/gui_widget_list_view.rs);
+  [mock_widget_list_view.rs](../../examples/mock_widget_list_view.rs) (headless
+  column model, ragged rows, and selection);
+  [gui_file_manager.rs](../../examples/gui_file_manager.rs) (keyed file listing, B-571).
+
+[<img src="../screenshots/linux/widgets/gui_widget_list_view.png" alt="GTK4 selectable list-view example" width="480">](../screenshots/linux/widgets/gui_widget_list_view.png)
+
+*Preview: A selectable list (Linux GTK4; `gui_widget_list_view`).
+The capture illustrates the example's state, not every column mode.*
 
 ### TreeView
 
@@ -410,9 +581,14 @@ Use this quick index to jump directly to a widget section.
   - `tree_items` (`TreeItem { label, children }`)
 - Common APIs:
   - `Ui::set_tree_items(...)`
-- Events: `UiEvent::SelectionChanged` with `index` (row position) and `selected` (row text); `UiEvent::MultiSelectionChanged` after `Ui::set_selected_indices(...)`; `UiEvent::Activated` (double-click).
+- Events: `UiEvent::SelectionChanged` with `index` (row position) and `selected` (row text); `UiEvent::MultiSelectionChanged` for user multi-selection (programmatic selection setters are silent); `UiEvent::Activated` (double-click).
 - Backend coverage: Mock/GTK/Win32 render the tree as indented rows; Cocoa maps it to an `NSOutlineView` (real hierarchy, expanded on load, `NGRSTableBridge` data source/delegate — B-200; live macOS smoke pending). Expansion events are not part of the shared contract yet. Cocoa lane note (B-654): The enclosing `NSScrollView` configures native `NSBezelBorder` border framing, giving the hierarchical outline view a defined native recessed boundary that prevents white-on-white boundary clipping against current macOS window backgrounds.
-- Example: `examples/gui_widget_tree_view.rs`
+- Example: [gui_widget_tree_view.rs](../../examples/gui_widget_tree_view.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_tree_view.png" alt="GTK4 tree rendered as indented Root, Child A, and Child B rows" width="480">](../screenshots/linux/widgets/gui_widget_tree_view.png)
+
+*Preview: The indented-row tree contract (Linux GTK4; `gui_widget_tree_view`).
+Native expand/collapse affordances differ by backend.*
 
 ### SplitPane
 
@@ -431,7 +607,11 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_container_direction(...)`
   - `Ui::attach(split_pane, child)` (first attached child becomes one pane, second child becomes other pane).
 - Events: none split-pane-specific.
-- Example: `examples/gui_widget_split_pane.rs`
+- Example: [gui_widget_split_pane.rs](../../examples/gui_widget_split_pane.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_split_pane.png" alt="GTK4 split-pane layout with two visible panes" width="480">](../screenshots/linux/widgets/gui_widget_split_pane.png)
+
+*Preview: Two panes in one container (Linux GTK4; `gui_widget_split_pane`).*
 
 ### FileChooserDialog
 
@@ -441,7 +621,12 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_text(...)`, `Ui::set_file_chooser_mode(...)`, `Ui::set_icon(...)` (ARTPROV-UI-005, B-586; same contract as `Button`).
 - Events: `UiEvent::SelectionChanged` (`Some(path)` on choose, `None` on cancel).
 - Mode: `PickFolder` maps to GTK `FileDialog::select_folder` (with `open` for `OpenFile`), Win32 `SHBrowseForFolderW` (classic-dialog fallback when COM initialization fails), and Cocoa `NSOpenPanel.canChooseDirectories`; a backend without a folder picker returns the typed `UnsupportedCapability("file_chooser_pick_folder")` (PG-103).
-- Example: `examples/gui_widget_file_chooser_dialog.rs`
+- Example: [gui_widget_file_chooser_dialog.rs](../../examples/gui_widget_file_chooser_dialog.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_file_chooser_dialog.png" alt="GTK4 file-chooser example capture" width="480">](../screenshots/linux/widgets/gui_widget_file_chooser_dialog.png)
+
+*Preview: The file-chooser example (Linux GTK4; `gui_widget_file_chooser_dialog`).
+Trigger-widget captures do not necessarily show the open modal picker.*
 
 ### AlertDialog
 
@@ -453,7 +638,12 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_alert_level(...)`, `Ui::set_text(...)`.
 - Events: no dedicated alert event; click triggers native dialog.
 - GTK renders the severity level as the dialog heading (`Information`/`Warning`/`Error`) and the message as its body; Win32 keeps the native `MessageBoxW` icon.
-- Example: `examples/gui_widget_alert_dialog.rs`
+- Example: [gui_widget_alert_dialog.rs](../../examples/gui_widget_alert_dialog.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_alert_dialog.png" alt="GTK4 alert-dialog example capture" width="480">](../screenshots/linux/widgets/gui_widget_alert_dialog.png)
+
+*Preview: The alert example (Linux GTK4; `gui_widget_alert_dialog`).
+The captured frame is not evidence of every severity or modal state.*
 
 ### ColorDialog
 
@@ -463,7 +653,9 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_color_dialog_data(...)` (kind-guarded; the shared 16-entry `MAX_CUSTOM_COLORS` cap is enforced and a rejected update leaves the stored preferences untouched).
 - Events: `UiEvent::ColorChanged { color }` — live preview while the dialog is open, capability-gated, so callers must restore their previous state if the final selection is a cancel; `UiEvent::ColorSelected { color: Option<Rgba> }` — exactly one per activation, `None` meaning cancelled. An accepted colour refreshes the stored `initial` so reopening starts where the user finished.
 - Status: the shared model, events, and deterministic Mock behaviour (including `MockBackend::inject_color_dialog_result`) are landed (NPC-003, B-094); the native mappings — GTK `gtk::ColorDialog`, Win32 `ChooseColorW`, Cocoa `NSColorPanel` sheet — are tracked as NPC-004 (B-095), so those lanes currently answer `UnsupportedWidget("color_dialog")` instead of faking a chooser.
-- Example: pending with the native mappings (B-095)
+- Example: pending with the native mappings (B-095).
+- Preview: no native capture is presented here; the shared Mock contract is
+  not a screenshot of a shipped native picker.
 
 ### FontDialog
 
@@ -474,7 +666,9 @@ Use this quick index to jump directly to a widget section.
 - Events: `UiEvent::FontChanged { descriptor }` — live preview with the size already clamped to the configured range, capability-gated so callers restore their previous state on a cancel; `UiEvent::FontSelected { selection: Option<(FontDescriptor, FontEffects)> }` — exactly one per activation, `None` meaning cancelled; `UiEvent::HelpRequested { widget_id }` for lanes that offer a help affordance (capability `font_dialog_help`).
 - Range and cancel rules: the accepted descriptor is clamped through `FontDialogData::clamp_size` where the answer is produced (Mock clamps before emitting and the stored `initial` is clamped again on refresh), and a cancel preserves the previously stored descriptor and effects.
 - Status: shared model, events, and deterministic Mock behaviour (`MockBackend::inject_font_dialog_result`) are landed (NPC-005, B-096); the native mappings — GTK `gtk::FontDialog`, Win32 `ChooseFontW`, Cocoa `NSFontPanel` — are tracked as NPC-006 (B-097), so those lanes currently answer `UnsupportedWidget("font_dialog")` instead of faking a chooser.
-- Example: pending with the native mappings (B-097)
+- Example: pending with the native mappings (B-097).
+- Preview: no native capture is presented here; the shared Mock contract is
+  not a screenshot of a shipped native picker.
 
 ### Toolbar
 
@@ -488,6 +682,12 @@ Use this quick index to jump directly to a widget section.
 - Status: the shared model, rules, events, and deterministic Mock behaviour (`MockBackend::click_tool`/`hover_tool`/`context_tool`) are landed (NPC-007, B-098), and Win32 now composes the real control (NPC-008a, B-390): a `TOOLBARCLASSNAME` in list mode with one auto-sized button per row (icon, text, or both per `ToolDisplay`; `ILC_COLOR32` image lists for the art-provider rasters), separators, `BTNS_CHECK`/`BTNS_GROUP` check and radio state, `BTNS_DROPDOWN` menu requests, native hot-item and `WM_CONTEXTMENU` reporting, per-tool tooltips, and state applied from the shared model (including `pre_dispatch`-mirrored user toggles). Win32 orientation is applied at creation (`CCS_VERT` for a vertical spec) because the control cannot be restyled afterwards — a later switch reports the typed `UnsupportedCapability("toolbar_vertical")`. GTK composes a `gtk::Box` strip of native buttons and separators (NPC-008b, B-435) with icon/label children per `ToolDisplay`, click, hover (`ToolHovered`), and right-click (`ToolContext`) reporting plus live orientation switching (B-391); Cocoa (`NSToolbar`, B-392) still answers `UnsupportedWidget("toolbar")` instead of faking a tool strip.
 - Example: `gui_widget_toolbar` (native) + `mock_widget_toolbar` (headless) — the pair rebuilds a toolbar from the same `ToolbarItem` list (art-provider icons with `IconAndText`/`IconOnly`/`TextOnly` rows), drives clicks/hover/context, and asserts the silent radio-exclusive `set_tool_state` and icon patches; the native twin also reports the lane's answer for a runtime `Vertical` switch (B-393).
 
+[<img src="../screenshots/linux/widgets/gui_widget_toolbar.png" alt="GTK4 toolbar example with command tools" width="480">](../screenshots/linux/widgets/gui_widget_toolbar.png)
+
+*Preview: A composed native tool strip (Linux GTK4; `gui_widget_toolbar`).
+Sources: [native example](../../examples/gui_widget_toolbar.rs) /
+[Mock walkthrough](../../examples/mock_widget_toolbar.rs).*
+
 ### TextInput
 
 - Kind: `WidgetKind::TextInput`
@@ -498,7 +698,12 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_text_selection(input, start, end)` — selects a character range (start inclusive, end exclusive) in the control's current text (FS-312, B-486); offsets count characters, so non-BMP text stays aligned with the shared contract (the Win32 lane converts to UTF-16 units internally). A `start > end` range is rejected, and non-text kinds report the typed `UnsupportedWidget("set_text_selection")`. Win32/GTK apply the range natively (`EM_SETSEL`, `select_region`); GTK/Win32/Mock are covered by runtime tests, while the Cocoa lane returns the typed `UnsupportedWidget` until its mapping lands.
   - `Ui::set_text_completion_items(input, items)` — sets the static completion/suggestion list (INPUT-001, B-267). The shared model stores the full list; the lane filters it for the current text (case-insensitive prefix by default) and owns its popup, so keystroke latency stays in the native control. An empty list turns completion off. Only `TextInput` accepts the call (other kinds report the typed `UnsupportedWidget("set_text_completion_items")`), and the setter is transactional: a lane without a completion mapping reports `UnsupportedCapability("text_completion")` and the model keeps its previous list. Win32 is live (INPUT-001b, B-533): the edit binds a shell `IAutoComplete` (`CLSID_AutoComplete`, `ACO_AUTOSUGGEST`) over an `IEnumString` of the stored list, so the popup, filtering, and Up/Down/Enter/Escape handling belong to the shell; since that control reports neither a commit nor a dismissal, the lane derives exactly one event per popup session from `IAutoCompleteDropDown::GetDropDownStatus` plus the edit text — the edit holding the shell's reported item counts as `SuggestionSelected`, anything else as `SuggestionDismissed` — and never double-reports the keys the shell consumes. A dismissal that leaves the edit equal to the reported item (the text was typed out in full before clicking away) reports `SuggestionSelected`; the accepted text is identical, so the app's `Ui::set_text` writes nothing. While an IME composition is active the bridge stays silent (the popup is frozen with the composition). GTK is live (INPUT-001a, B-532): the entry carries a `GtkEntryCompletion` over a one-column `GtkListStore` with inline completion off (the popup is the only surface), the lane filters the stored list with the shared rule (case-insensitive prefix on the trimmed query), a commit suppresses GTK's own text replacement and reports `SuggestionSelected` so the application applies the text, and Escape, a focus leave, or a text change that empties the match set report `SuggestionDismissed` exactly once per session; while an IME preedit is active the popup is switched off (`popup-completion` false) so no completion key handling competes with the composition. Cocoa stays the per-lane follow-up (B-534).
 - Events: `UiEvent::TextChanged`, `UiEvent::TextSubmitted { text }` (Enter commits the field; GTK reports it through the entry's `activate`), plus the completion pair `UiEvent::SuggestionSelected { text }` (the user committed a suggestion — at most once per popup session; the app applies the accepted text with `Ui::set_text`) and `UiEvent::SuggestionDismissed` (the popup closed without acceptance; never follows a selection for the same session). Mock fixtures `inject_suggestion_selected` / `inject_suggestion_dismissed` script both events.
-- Example: `examples/gui_widget_text_input.rs`
+- Example: [gui_widget_text_input.rs](../../examples/gui_widget_text_input.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_text_input.png" alt="GTK4 text entry with completion instructions and event log" width="480">](../screenshots/linux/widgets/gui_widget_text_input.png)
+
+*Preview: The text-input and completion demo at rest (Linux GTK4;
+`gui_widget_text_input`). The suggestion popup is not open in this frame.*
 
 ### TextArea
 
@@ -508,7 +713,11 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_text(...)`, `Ui::set_text_selection(area, start, end)` (see TextInput; offsets apply to the control's text).
 - Backend coverage: Mock stores text and tracks selections; Win32 hosts a multiline `EDIT` control; GTK wraps a `GtkTextView` in a `GtkScrolledWindow`; Cocoa hosts an `NSTextView` inside an `NSScrollView` configured with native `NSBezelBorder` border framing (B-654), ensuring multiline editor surfaces maintain distinct visual edges and do not bleed or clip invisibly into the white macOS window background.
 - Events: `UiEvent::TextChanged`.
-- Example: `examples/gui_widget_text_area.rs`
+- Example: [gui_widget_text_area.rs](../../examples/gui_widget_text_area.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_text_area.png" alt="GTK4 multiline text-area example" width="480">](../screenshots/linux/widgets/gui_widget_text_area.png)
+
+*Preview: Multiline text editing (Linux GTK4; `gui_widget_text_area`).*
 
 ### VulkanCanvas
 
@@ -530,7 +739,12 @@ Use this quick index to jump directly to a widget section.
     - `Canvas2DFallback`: transparently instantiates a software 2D Canvas (`WidgetKind::Canvas`) allowing alternative 2D rendering paths.
   - Metal architecture roadmap: CAP-026 establishes the architectural blueprint for native Apple Silicon Metal surface bridging (`MetalCanvas` / `CAMetalLayer` / `raw-window-handle` v0.6) on macOS AppKit under milestone M17.
 - Events: none canvas-specific.
-- Example: `examples/gui_widget_vulkan_canvas.rs`
+- Example: [gui_widget_vulkan_canvas.rs](../../examples/gui_widget_vulkan_canvas.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_vulkan_canvas.png" alt="GTK4 VulkanCanvas demo showing a colored cube" width="480">](../screenshots/linux/widgets/gui_widget_vulkan_canvas.png)
+
+*Preview: The cube demonstration (Linux GTK4; `gui_widget_vulkan_canvas`).
+A captured demo frame is not proof of GPU availability on another host.*
 
 ### Checkbox
 
@@ -539,7 +753,11 @@ Use this quick index to jump directly to a widget section.
 - Key options: `text`, `checked`.
 - Common APIs: `Ui::set_checked(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::Toggled`.
-- Example: `examples/gui_widget_checkbox.rs`
+- Example: [gui_widget_checkbox.rs](../../examples/gui_widget_checkbox.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_checkbox.png" alt="GTK4 boolean checkbox example" width="480">](../screenshots/linux/widgets/gui_widget_checkbox.png)
+
+*Preview: A boolean toggle (Linux GTK4; `gui_widget_checkbox`).*
 
 ### ComboBox
 
@@ -550,7 +768,11 @@ Use this quick index to jump directly to a widget section.
   - `selected_index`.
 - Common APIs: `Ui::set_selected_index(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::SelectionChanged`.
-- Example: `examples/gui_widget_combo_box.rs`
+- Example: [gui_widget_combo_box.rs](../../examples/gui_widget_combo_box.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_combo_box.png" alt="GTK4 drop-down choice control" width="480">](../screenshots/linux/widgets/gui_widget_combo_box.png)
+
+*Preview: A compact single-choice control (Linux GTK4; `gui_widget_combo_box`).*
 
 ### ProgressBar
 
@@ -561,7 +783,11 @@ Use this quick index to jump directly to a widget section.
   - `text` parsing is backend-dependent in examples (`"35%"` pattern used in builder/mappings).
 - Common APIs: `Ui::set_value(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::ProgressChanged` may be emitted by backend when supported.
-- Example: `examples/gui_widget_progress_bar.rs`
+- Example: [gui_widget_progress_bar.rs](../../examples/gui_widget_progress_bar.rs)
+
+[<img src="../screenshots/linux/widgets/gui_widget_progress_bar.png" alt="GTK4 task-progress indicator" width="480">](../screenshots/linux/widgets/gui_widget_progress_bar.png)
+
+*Preview: Task progress (Linux GTK4; `gui_widget_progress_bar`).*
 
 ### DataList
 
@@ -573,9 +799,15 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_rows_keyed(...)` (DX-009 keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
-- Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
+- Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (user selection; programmatic selection setters are silent), `UiEvent::Activated` (double-click).
 - Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending). Cocoa lane note (B-654): The enclosing `NSScrollView` applies native `NSBezelBorder` border framing, ensuring empty lists and list backgrounds maintain distinct, recessed boundaries against the default white macOS window background instead of clipping or bleeding invisibly into surrounding window chrome. Win32 lane note (DX-009a, B-568, 2026-09-25): the keyed capabilities are native - a same-length `set_data_list_items` patches changed rows in place (`LB_DELETESTRING` + `LB_INSERTSTRING`, keeping selection and scroll), `clear_selection` clears through `LB_SETCURSEL`, and `visible_anchor`/`scroll_to_row` read and move `LB_GETTOPINDEX`/`LB_SETTOPINDEX`. GTK lane note (DX-009b, B-569, 2026-09-25): `clear_selection` clears through `ListBox::unselect_all`, population splices the rendered rows (changed middle rewritten in place) instead of rebuilding, and `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the topmost visible row and re-anchor through it.
-- Example: `examples/gui_widget_data_list.rs`; `examples/gui_file_manager.rs` (places sidebar adopts `set_rows_keyed`, B-571); `examples/gui_photo_gallery.rs` (places list adopts `set_rows_keyed`, B-571)
+- Examples: [gui_widget_data_list.rs](../../examples/gui_widget_data_list.rs);
+  [File Manager](../../examples/gui_file_manager.rs) and
+  [Photo Gallery](../../examples/gui_photo_gallery.rs) (keyed sidebars, B-571).
+
+[<img src="../screenshots/linux/widgets/gui_widget_data_list.png" alt="GTK4 simple data-list example" width="480">](../screenshots/linux/widgets/gui_widget_data_list.png)
+
+*Preview: Simple selectable records (Linux GTK4; `gui_widget_data_list`).*
 
 ### DataGrid
 
@@ -588,7 +820,12 @@ Use this quick index to jump directly to a widget section.
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged` (click a line — `index` = row position, `selected` = first column) and `UiEvent::Activated` (double-click a line).
 - Backend coverage: Mock stores the rows; GTK/Win32 draw a custom 2D grid (frozen panes, cell selection; Win32 cells render in the system message font - theme typography when a theme is set - and per-cell attribute fonts derive from that family at DPI-scaled sizes, B-500); Cocoa maps the grid to a multi-column `NSTableView` (`NGRSTableBridge` data source/delegate) where frozen leading rows float as group rows — frozen columns and cell-range `set_data_grid_selection` return a typed `GuiError::UnsupportedCapability` because `NSTableView` selects whole rows (B-200; live macOS smoke pending). Win32 lane note (DX-009a, B-568, 2026-09-25): `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the vertical scroll offset to the row band at the effective (override-aware) row heights; a changed rows apply preserves the scroll position. GTK lane note (DX-009b, B-569, 2026-09-25): `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the 24-pixel row band and re-anchor through it.
-- Example: `examples/gui_widget_data_grid.rs`
+- Example: [gui_widget_data_grid.rs](../../examples/gui_widget_data_grid.rs)
+
+[<img src="../screenshots/windows/widgets/gui_widget_data_grid.png" alt="Win32 task grid with ID, Task, Owner, Status, and Priority columns" width="640">](../screenshots/windows/widgets/gui_widget_data_grid.png)
+
+*Preview: A five-column task grid with sort controls (Windows Win32;
+`gui_widget_data_grid`). Cell-level capabilities vary by lane.*
 
 ### Canvas
 
@@ -598,17 +835,45 @@ Use this quick index to jump directly to a widget section.
 - Primitive types: `Rect`, `Line`, `Text`, and `Image` placeholders.
 - Common APIs: `Ui::set_canvas_scene(...)`, `Ui::set_canvas_surface(...)` (RGBA8 surface painted beneath the scene; transparent pixels show the canvas background).
 - Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, `KeyUp`, `Char` (IME commit and direct typing), and `CompositionChanged` (IME preedit lifecycle).
-- Example consumer: `examples/gui_wysiwyg_editor.rs`.
+- Example consumers: [WYSIWYG Designer](../../examples/gui_wysiwyg_editor.rs)
+  (editor overlays) and [Paint](../../examples/gui_paint.rs) (raster surface).
 - Backend coverage: Mock stores the scene; GTK draws it through Cairo (a backend-injected white background and grid are scheduled for removal in B-202); Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NGRSCanvasView` `drawRect:` override (B-191). A `CanvasSurface` raster layer (PA-101a, B-272) composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present; Linux CI lane pending) and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
+
+![Paint application with a canvas and drawing controls on Linux GTK4](../screenshots/linux/apps/gui_paint.png)
+
+*Preview: Canvas in an application, with drawing controls around the surface
+(Linux GTK4; `gui_paint`). This is a composite application, not an isolated widget.*
+
+## Try a widget
+
+Run a preview on its matching desktop host from the repository root:
+
+| Host | Button example |
+|---|---|
+| Linux with GTK4 libraries and a display | `cargo run --features gtk-backend --example gui_widget_button` |
+| Windows | `cargo run --features windows-backend --example gui_widget_button` |
+| macOS | `cargo run --features cocoa-backend --example gui_widget_button` |
+
+Replace `gui_widget_button` with the linked example's filename stem.
+Enable only the backend for your host; empty default features do not open a
+native window. Vulkan demonstrations have additional graphics requirements:
+see their source and the [Testing Matrix](../quality/testing-matrix.md).
+
+For an interactive catalog rather than one widget at a time, run
+`gui_controls_lab` with the same host feature. Its preview, property controls,
+and event log help you connect the options above to actual interactions.
 
 ## Related examples and docs
 
-- Composite baseline: `examples/gui_multi_widget.rs`
-- Styling showcase: `examples/gui_widget_background_colors.rs`
-- Menu flow: `examples/gui_menu_example.rs`
-- Event polling flow: `examples/gui_event_dispatch.rs`
-- App template (kanban board): `examples/gui_todo_board.rs` (+ `examples/mock_todo_board.rs`)
-- Tutorial: `docs/guides/tutorial.md`
-- Screenshot gallery: `docs/screenshot-gallery.md`
-- Screenshot automation script: `scripts/capture_gui_widget_screenshots.sh`
-- Documentation map: `docs/README.md`
+- [Controls Lab](../../examples/gui_controls_lab.rs): browse widgets interactively.
+- [Composite baseline](../../examples/gui_multi_widget.rs): combine several controls.
+- [Styling showcase](../../examples/gui_widget_background_colors.rs): compare native backgrounds.
+- [Menu flow](../../examples/gui_menu_example.rs) and [event dispatch](../../examples/gui_event_dispatch.rs): wire interactions.
+- [TODO Board](../../examples/gui_todo_board.rs) / [Mock twin](../../examples/mock_todo_board.rs): application state, routing, and bindings.
+- [Tutorial](../guides/tutorial.md): build your first interface.
+- [Screenshot Gallery](../screenshot-gallery.md): compare all captured desktop lanes.
+- [Testing Matrix](../quality/testing-matrix.md): check capability and evidence status.
+- [Capture script](../../scripts/capture_gui_widget_screenshots.sh): reproduce GTK widget previews.
+- [Documentation hub](../README.md): find the rest of the guides and references.
+
+[Back to widget chooser](#category-index)
