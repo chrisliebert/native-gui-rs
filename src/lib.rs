@@ -55,6 +55,8 @@ pub mod declarative;
 pub mod displays;
 pub mod error;
 pub mod events;
+#[cfg(feature = "e2e")]
+pub mod e2e;
 pub mod focus;
 pub mod i18n;
 pub mod menus;

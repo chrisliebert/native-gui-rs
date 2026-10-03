@@ -34,6 +34,7 @@ members = ["tools/mcp", "crates/nrg_shim"]
 
 [features]
 default = []
+e2e = []
 gtk-backend = ["dep:gtk4", "dep:gdk4-wayland", "dep:gdk4-x11"]
 windows-backend = ["dep:windows", "dep:windows-core"]
 vulkan-demo = ["dep:ash"]

@@ -36,10 +36,14 @@ fn main() {
         )
         .expect("text area should be created");
 
-    ui.set_size(text_area, 480, 220)
-        .expect("size should be set");
+    // Resize handling (B-819): the text area is the window's primary
+    // content, so it keeps a designed minimum but grows with the window.
+    ui.set_min_size(text_area, 480, 220)
+        .expect("minimum size should be set");
+    ui.set_flex_grow(text_area, 1.0).expect("text area grows");
     ui.attach(window, container).expect("attach container");
     ui.attach(container, text_area).expect("attach text area");
+    ui.set_layout_root(window).expect("register layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

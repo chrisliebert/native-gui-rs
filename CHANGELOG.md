@@ -7,6 +7,19 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Resize guidelines (`docs/guides/resize-guidelines.md`, B-819): rules R1–R6
+  that every `gui_*` example now follows. Each window is a layout root, the
+  primary content flex-grows, chrome keeps its natural height, designed sizes
+  become minimums, content re-flows, and shrinking does not clip. New
+  `Ui::set_min_size`/`Ui::min_size` record a layout floor without pinning
+  either axis. Layout roots now re-run layout at their last size before the
+  next event poll when `show`/`hide`/`set_size`/`attach` invalidate them, so
+  revealed panels no longer wait for a resize (the first half of B-817).
+  `platform_backend::run_event_loop` now drives the loop through `Ui` on
+  every backend, so layout roots and `Ui::on_*` callbacks run in the 28
+  examples that use it. `scripts/audit_example_resize.py` captures each GTK
+  example at default, enlarged and shrunk sizes and scores how much of the
+  gained space it uses.
 - Spreadsheet: persistent selected-cell addresses/ranges and count below the
   grid; **Copy cells** and Ctrl+C export current selected values as quoted TSV.
   GTK4/Win32 grids now report click, Shift-click, Ctrl-click and drag selection;

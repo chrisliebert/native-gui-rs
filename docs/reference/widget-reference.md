@@ -107,6 +107,7 @@ removing destroys the widget subtree. This is a usage guide, not a formal state 
 Most widgets can use these shared APIs:
 - `Ui::set_size(widget_id, width, height)`
 - `Ui::set_flex_grow(widget_id, grow)` — share of the parent container's spare main-axis space on each layout pass (imperative twin of `Node::flex_grow`, B-810); a `set_size` request becomes the basis, so pinned panes still grow when a layout-root window is enlarged
+- `Ui::set_min_size(widget_id, width, height)` / `Ui::min_size(widget_id)` — a layout minimum that, unlike `set_size`, pins neither axis: the pane keeps at least this footprint when the window shrinks and still stretches when it grows; `(0, 0)` clears it (B-819, see `docs/guides/resize-guidelines.md`). Layout roots also re-run their layout pass at the last window size before the next event poll after `show`/`hide`/`set_size`/`attach` invalidations
 - `Ui::set_position(widget_id, x, y)`
 - `Ui::set_background_color(widget_id, Color::rgb(r, g, b))` — GTK paints via CSS, Win32 paints child controls via `WM_CTLCOLOR*` brush props (B-011) and flips push buttons to owner-draw so the face actually paints (B-360), Mock records the color.
 - `Ui::set_text(widget_id, text)`

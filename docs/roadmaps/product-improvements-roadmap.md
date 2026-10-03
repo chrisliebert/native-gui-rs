@@ -277,13 +277,18 @@ Acceptance criteria:
 
 ## M19: Native end-to-end automation
 
-**Design reviewed 2026-10-03; runtime/API implementation not delivered.**
+**In progress (2026-10-03; B-754/B-755).** The initial `e2e`-feature core
+provides Mock-only driver ownership, shared-graph locators, session-bound
+elements, bounded waits, and click/type/check event simulations. Native action
+fidelity, captures, dialogs, harness isolation, and cross-backend parity remain
+open; this is not a complete E2E framework.
 Epic B-753 and gate B-754 define nrg-e2e. The
 [design contract](../design/e2e-testing-framework.md) and
 [E2E-001 ADR](../decisions/e2e-001-in-process-driver-contract.md) specify Driver,
 Locator, Element and Capture, owned surface boundaries, per-operation
 capabilities and explicit GuiError refusals. Feature name `e2e` is proposed,
-not an existing Cargo feature. M10 snapshot tooling is not this automation API.
+and now exists as an opt-in Cargo feature. M10 snapshot tooling is not this
+automation API.
 
 ### Delivery order and acceptance gates
 
@@ -293,7 +298,7 @@ preserve Mock-first implementation and host-specific evidence:
 | Stage / rows | Additional dependencies | Exit evidence |
 |---|---|---|
 | Contract, B-754 | None | Design/ADR/roadmap; book, mojibake, local links and diff checks |
-| In-process Mock core, B-755 | Contract | All locator strategies, session/stale identity, application event handling, bounded waits and action fixtures |
+| In-process Mock core, B-755 | Contract | Landed initial core: locators, session/stale identity, application event handling, bounded waits, click/type/check fixtures. Remaining action/assertion breadth stays in child gates. |
 | Native action contract, B-756 | B-755 | Unsupported defaults plus demonstrated native event paths; distinguish semantic from hardware fidelity |
 | Capture core, B-757 | Contract | Owned Window/Widget/Dialog/Region, deterministic Mock wireframes, RGBA/scale validation; reconcile CAP-026 proposed types |
 | GTK capture, B-758; Win32 capture, B-759 | B-757; action contract where exercised | Native target/bounds/HiDPI and error fixtures on Linux/Windows respectively |
