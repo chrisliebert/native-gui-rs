@@ -15,6 +15,38 @@ is binding here.
 - Skills as encoded process (including the one that maintains this book).
 - Concurrency: how multiple sessions work one repository.
 
+## Prepare your host
+
+Start with the [developer environment setup](../../CONTRIBUTING.md#developer-environment-setup).
+Every host needs Git, Rust, and Python 3 for the repository scripts. Default
+features use Mock, so native toolkit and screenshot dependencies are unnecessary
+for the first `cargo test`.
+
+For GTK4 development on Ubuntu/Debian, install the recommended build and capture
+packages:
+
+```bash
+sudo apt-get install -y build-essential pkg-config libgtk-4-dev \
+  libx11-dev libxtst-dev xvfb xauth xdotool imagemagick
+```
+
+Xvfb gives you an isolated X11 display; `xdotool` finds the app window by PID
+without a window manager; ImageMagick provides `import` for window-scoped images.
+Check `command -v xvfb-run xauth xdotool import` before capture: a package being
+installed does not guarantee the command alias exists. Prefer `xdotool` to the
+`wmctrl` fallback in bare Xvfb, where no window manager publishes a client list.
+
+On Windows, install MSVC Build Tools with the Desktop development with C++
+workload and a Windows SDK. On macOS, install Xcode Command Line Tools and use
+your architecture's native Rust target. The Cocoa capture lane uses built-in
+`screencapture` and `osascript`; it needs a graphical session and the appropriate
+Screen Recording permissions, not Xvfb.
+
+> **Platform note.** A native build, a native runtime check, and a screenshot are
+> different evidence. Win32 and Cocoa capture require logged-in desktops; GTK
+> capture uses isolated Xvfb. Serialize capture runs across shared sessions.
+> Even a scratch capture can regenerate shared manifest/gallery metadata.
+
 ## The conventions
 
 `AGENTS.md` and `CONTRIBUTING.md` are the authorities; here they are, each with the
