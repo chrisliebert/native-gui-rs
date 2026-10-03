@@ -260,6 +260,7 @@ unrelated native builds; validate any changed commands or examples separately.
 - [ ] Scope is documented and linked to an issue.
 - [ ] Tests added or updated.
 - [ ] Native and Mock examples updated when relevant.
+- [ ] New or changed `gui_*` windows follow the [resize guidelines](docs/guides/resize-guidelines.md) (layout root, flex-grow content, no clipping when shrunk).
 - [ ] New kinds/properties follow the closed widget model (`ALL_KINDS`, `WidgetSpec`,
       applicability rows) with the Mock sweep green.
 - [ ] Documentation updated.

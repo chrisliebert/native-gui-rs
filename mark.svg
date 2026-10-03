@@ -1,61 +1,69 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <defs>
-    <!-- Pearlescent Platform Tints (Pure, Bright, Uplifting) -->
-    
-    <!-- Windows Pearl (Ethereal Azure) -->
-    <linearGradient id="winPearl" x1="0%" y1="0%" x2="100%" y2="100%">
+    <!-- Pure Angelic Pearlescent Tints -->
+    <linearGradient id="winPearl" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#E0F2FE" />
       <stop offset="100%" stop-color="#7DD3FC" />
     </linearGradient>
 
-    <!-- Linux Pearl (Ethereal Mint) -->
-    <linearGradient id="linuxPearl" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="linuxPearl" x1="100%" y1="100%" x2="0%" y2="0%">
       <stop offset="0%" stop-color="#D1FAE5" />
       <stop offset="100%" stop-color="#6EE7B7" />
     </linearGradient>
 
-    <!-- Mac Pearl (Ethereal Silver) -->
-    <linearGradient id="macPearl" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="macPearl" x1="0%" y1="100%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#F8FAFC" />
       <stop offset="100%" stop-color="#CBD5E1" />
     </linearGradient>
 
-    <!-- Luminous Rust Core (Warm, positive energy) -->
+    <!-- Luminous Rust Core (Friendly, Warm Energy) -->
     <linearGradient id="rustCore" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#FDE047" />
-      <stop offset="100%" stop-color="#EA580C" />
+      <stop offset="30%" stop-color="#F97316" />
+      <stop offset="100%" stop-color="#B45309" />
     </linearGradient>
 
-    <!-- Angelic, soft glowing shadows -->
-    <filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#475569" flood-opacity="0.15" />
+    <!-- Elegant Global Drop Shadows -->
+    <filter id="floatShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#334155" flood-opacity="0.15" />
     </filter>
 
     <filter id="coreGlow" x="-50%" y="-50%" width="200%" height="200%">
-      <feDropShadow dx="0" dy="4" stdDeviation="12" flood-color="#F97316" flood-opacity="0.25" />
+      <feDropShadow dx="0" dy="4" stdDeviation="12" flood-color="#F97316" flood-opacity="0.3" />
     </filter>
   </defs>
 
-  <!-- The Unified Shield (3 Interlocking Ethereal Prisms) -->
-  <g filter="url(#softShadow)">
+  <!-- The Radial Pillars (The 3 Native Platforms forming a protective ring) -->
+  <g filter="url(#floatShadow)" fill="none" stroke-linecap="round">
     
-    <!-- Top Segment (Windows Azure Pearl) -->
-    <polygon points="128,32 211,80 180,98 128,68 76,98 45,80" fill="url(#winPearl)" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round" />
-    
-    <!-- Bottom Right Segment (Linux Mint Pearl) -->
-    <polygon points="211,80 211,176 128,224 128,188 180,158 180,98" fill="url(#linuxPearl)" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round" />
-    
-    <!-- Bottom Left Segment (Mac Silver Pearl) -->
-    <polygon points="128,224 45,176 45,80 76,98 76,158 128,188" fill="url(#macPearl)" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round" />
+    <!-- Windows Azure Pillar (Top) -->
+    <path d="M 81.74 67.71 A 76 76 0 0 1 174.26 67.71" stroke="url(#winPearl)" stroke-width="32" />
+    <path d="M 81.74 67.71 A 76 76 0 0 1 174.26 67.71" stroke="#FFFFFF" stroke-width="20" opacity="0.4" />
+    <path d="M 81.74 67.71 A 76 76 0 0 1 174.26 67.71" stroke="#FFFFFF" stroke-width="8" opacity="0.8" />
+    <!-- Windows Square Chip (Abstract OS Essence) -->
+    <rect x="124" y="48" width="8" height="8" rx="1.5" fill="#FFFFFF" stroke="none" opacity="0.9" />
+
+    <!-- Linux Mint Pillar (Bottom Right) -->
+    <path d="M 203.35 118.08 A 76 76 0 0 1 157.08 198.21" stroke="url(#linuxPearl)" stroke-width="32" />
+    <path d="M 203.35 118.08 A 76 76 0 0 1 157.08 198.21" stroke="#FFFFFF" stroke-width="20" opacity="0.4" />
+    <path d="M 203.35 118.08 A 76 76 0 0 1 157.08 198.21" stroke="#FFFFFF" stroke-width="8" opacity="0.8" />
+    <!-- Linux Hexagon Chip (Abstract OS Essence) -->
+    <polygon points="193.8,161 198.1,163.5 198.1,168.5 193.8,171 189.5,168.5 189.5,163.5" fill="#FFFFFF" stroke="none" opacity="0.9" />
+
+    <!-- Mac Silver Pillar (Bottom Left) -->
+    <path d="M 98.92 198.21 A 76 76 0 0 1 52.65 118.08" stroke="url(#macPearl)" stroke-width="32" />
+    <path d="M 98.92 198.21 A 76 76 0 0 1 52.65 118.08" stroke="#FFFFFF" stroke-width="20" opacity="0.4" />
+    <path d="M 98.92 198.21 A 76 76 0 0 1 52.65 118.08" stroke="#FFFFFF" stroke-width="8" opacity="0.8" />
+    <!-- Mac Circle Chip (Abstract OS Essence) -->
+    <circle cx="62.2" cy="166" r="4.5" fill="#FFFFFF" stroke="none" opacity="0.9" />
     
   </g>
 
-  <!-- The Central NRG Core (Pure Energy) -->
+  <!-- The Central NRG Core (Rust) -->
   <g filter="url(#coreGlow)">
     <circle cx="128" cy="128" r="40" fill="url(#rustCore)" />
-    <!-- Protective white halo -->
     <circle cx="128" cy="128" r="40" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.9" />
-    <!-- Pure glass reflection -->
-    <path d="M 104 104 A 24 24 0 0 1 152 104 A 24 20 0 0 0 104 104 Z" fill="#FFFFFF" opacity="0.8" />
+    <!-- Perfect spherical lens reflection -->
+    <path d="M 100 100 A 28 28 0 0 1 156 100 A 28 24 0 0 0 100 100 Z" fill="#FFFFFF" opacity="0.75" />
   </g>
 </svg>

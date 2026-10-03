@@ -1,0 +1,946 @@
+#!/usr/bin/env python3
+"""Linux-first, fail-closed execution and provenance support for BENCH-001."""
+
+from __future__ import annotations
+
+import argparse
+from collections import deque
+import hashlib
+import json
+import os
+import queue
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterable
+
+
+ROOT = Path(__file__).resolve().parents[3]
+CONTRACT_MD = ROOT / "docs/prds/competitive-task-benchmarks/contract-v1.md"
+CONTRACT_JSON = ROOT / "docs/prds/competitive-task-benchmarks/contract-v1.json"
+RUNNER_SCHEMA = "nrg-bench-runner/1.0.0"
+CLOCK_DOMAIN = "CLOCK_MONOTONIC_RAW"
+CACHE_MODES = {
+    "process-cold/warm-filesystem-cache",
+    "dedicated-host-cold-cache",
+    "offscreen-diagnostic",
+}
+PRESENTATION_SOURCES = {"compositor-confirmed", "external-changed-region"}
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+SERVICE_EVENT = "service_started"
+
+
+class RunnerError(ValueError):
+    pass
+
+
+def monotonic_raw_ns() -> int:
+    if not hasattr(time, "CLOCK_MONOTONIC_RAW"):
+        raise RunnerError("CLOCK_MONOTONIC_RAW is unavailable on this host")
+    return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
+
+
+def load_contract() -> tuple[dict[str, Any], dict[str, str]]:
+    raw_json = CONTRACT_JSON.read_bytes()
+    raw_md = CONTRACT_MD.read_bytes()
+    try:
+        contract = json.loads(raw_json)
+    except json.JSONDecodeError as exc:
+        raise RunnerError(f"frozen contract JSON is invalid: {exc}") from exc
+    if contract.get("contract_id") != "BENCH-001/1.0.0":
+        raise RunnerError("unexpected frozen contract identity")
+    return contract, {
+        "json_sha256": hashlib.sha256(raw_json).hexdigest(),
+        "document_sha256": hashlib.sha256(raw_md).hexdigest(),
+    }
+
+
+def mix64(seed: int, row: int, col: int) -> int:
+    mask = (1 << 64) - 1
+    return ((seed ^ ((row * 6364136223846793005) & mask)) +
+            ((col * 1442695040888963407) & mask)) & mask
+
+
+def paired_order(task: str, block: int, session: int,
+                 frameworks: Iterable[str] | None = None) -> list[str]:
+    contract, _ = load_contract()
+    if task not in contract["workloads"] or task == "W4":
+        raise RunnerError(f"task is not a scored BENCH-001 workload: {task}")
+    if frameworks is None:
+        frameworks = ("nrg", "tauri") if task in {"W5", "W6"} else contract["frameworks"]
+    order = list(frameworks)
+    if not order or len(order) != len(set(order)):
+        raise RunnerError("paired block framework list must be non-empty and unique")
+    if any(item not in contract["frameworks"] for item in order):
+        raise RunnerError("paired block contains a framework outside the frozen contract")
+    state = mix64(770, block, session) & 0xFFFFFFFF
+    for index in range(len(order) - 1, 0, -1):
+        state = (1664525 * state + 1013904223) & 0xFFFFFFFF
+        other = state % (index + 1)
+        order[index], order[other] = order[other], order[index]
+    return order
+
+
+def calibrate_observer(*, error_samples_ms: list[float], observer_cost_ns: int,
+                       task_duration_ns: int, resolution_ns: int,
+                       claimed_effect_ns: int) -> dict[str, Any]:
+    contract, _ = load_contract()
+    limits = contract["sampling"]
+    reasons: list[str] = []
+    if not error_samples_ms or any(
+        not isinstance(value, (int, float)) or value < 0 or not _finite(value)
+        for value in error_samples_ms
+    ):
+        reasons.append("observer calibration has no valid clock-error samples")
+        max_error_ms = None
+    else:
+        max_error_ms = max(error_samples_ms)
+        if max_error_ms > limits["observer_max_error_ms"]:
+            reasons.append("observer clock/observation error exceeds contract limit")
+    if task_duration_ns <= 0 or observer_cost_ns < 0:
+        overhead = None
+        reasons.append("observer overhead calibration has invalid durations")
+    else:
+        overhead = observer_cost_ns / task_duration_ns
+        if overhead > limits["observer_max_overhead_fraction"]:
+            reasons.append("observer overhead exceeds contract limit")
+    if resolution_ns <= 0 or claimed_effect_ns <= 0:
+        reasons.append("observer resolution or claimed effect is not positive")
+    elif resolution_ns >= claimed_effect_ns:
+        reasons.append("observer resolution is not finer than the claimed effect")
+    return {
+        "status": "calibrated" if not reasons else "invalid",
+        "max_error_ms": max_error_ms,
+        "overhead_fraction": overhead,
+        "resolution_ns": resolution_ns,
+        "claimed_effect_ns": claimed_effect_ns,
+        "reasons": reasons,
+    }
+
+
+def _finite(value: float) -> bool:
+    return value == value and value not in (float("inf"), float("-inf"))
+
+
+def _valid_sha(value: Any) -> bool:
+    return isinstance(value, str) and SHA256.fullmatch(value) is not None
+
+
+def validate_attribution(evidence: dict[str, Any], framework: str,
+                         expected_service_roles: Iterable[str] = ()) -> list[str]:
+    reasons: list[str] = []
+    required = set(expected_service_roles)
+    if evidence.get("status") != "complete":
+        reasons.append(evidence.get("reason") or "OS process attribution is unavailable")
+        return reasons
+    if evidence.get("provider") != "linux-cgroup-v2":
+        reasons.append("resource attribution requires a dedicated Linux cgroup v2 scope")
+    if evidence.get("inventory_complete") is not True:
+        reasons.append("owned process inventory is incomplete")
+    if evidence.get("unattributed_services") != []:
+        reasons.append("one or more owned services are unattributed")
+    identities = evidence.get("processes")
+    if not isinstance(identities, list) or not identities:
+        reasons.append("attribution has no process identity inventory")
+        identities = []
+    pids: set[int] = set()
+    start_ticks_by_pid: dict[int, int] = {}
+    for item in identities:
+        if not isinstance(item, dict) or not isinstance(item.get("pid"), int) \
+                or not isinstance(item.get("start_ticks"), int) \
+                or not isinstance(item.get("role"), str) or not item["role"]:
+            reasons.append("attribution contains an incomplete process identity")
+            continue
+        pids.add(item["pid"])
+        start_ticks_by_pid[item["pid"]] = item["start_ticks"]
+    if len(pids) != len(identities):
+        reasons.append("attribution contains duplicate or invalid process identities")
+    cgroup_pids = evidence.get("cgroup_pids")
+    if not isinstance(cgroup_pids, list) or set(cgroup_pids) != pids:
+        reasons.append("cgroup inventory does not exactly match recorded process identities")
+    if framework == "tauri":
+        registrations = evidence.get("service_registrations")
+        if not isinstance(registrations, list):
+            registrations = []
+        registered: set[str] = set()
+        for item in registrations:
+            if isinstance(item, dict) and isinstance(item.get("role"), str) \
+                    and item.get("pid") in pids \
+                    and start_ticks_by_pid.get(item.get("pid")) == item.get("start_ticks"):
+                registered.add(item["role"])
+            else:
+                reasons.append("Tauri service registration has no verified process identity")
+        if not required or required != registered:
+            reasons.append("Tauri webview/service role inventory is incomplete or unexpected")
+    elif required:
+        reasons.append("service role requirements are only supported for Tauri attribution")
+    return reasons
+
+
+def _required_provenance(provenance: Any, framework: str) -> list[str]:
+    reasons: list[str] = []
+    fields = (
+        "repo_commit", "tree_state", "tree_sha256", "adapter_source_sha256",
+        "dependency_lock_sha256", "toolchain", "build_flags", "jobs",
+        "framework_version", "backend_version", "renderer_version", "host",
+    )
+    if not isinstance(provenance, dict):
+        return ["provenance object is missing"]
+    for field in fields:
+        if field not in provenance or provenance[field] in (None, "", []):
+            reasons.append(f"provenance is missing {field}")
+    for field in ("tree_sha256", "adapter_source_sha256", "dependency_lock_sha256"):
+        if field in provenance and not _valid_sha(provenance[field]):
+            reasons.append(f"provenance {field} is not a SHA-256 digest")
+    if provenance.get("tree_state") not in {"clean", "dirty"}:
+        reasons.append("provenance tree_state must be clean or dirty")
+    if not isinstance(provenance.get("repo_commit"), str) \
+            or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", provenance["repo_commit"]):
+        reasons.append("provenance repo_commit is not a full commit hash")
+    if provenance.get("tree_state") == "dirty" and not _valid_sha(provenance.get("tree_sha256")):
+        reasons.append("dirty tree requires a content hash")
+    host = provenance.get("host")
+    host_fields = (
+        "cpu", "gpu", "ram_bytes", "architecture", "os", "kernel", "driver",
+        "power_profile", "display_refresh_hz", "display_scale", "font_sha256",
+    )
+    if isinstance(host, dict):
+        for field in host_fields:
+            value = host.get(field)
+            if value in (None, "", []):
+                reasons.append(f"host provenance is missing {field}")
+            elif isinstance(value, dict) and (
+                value.get("status") != "unavailable" or not value.get("reason")
+            ):
+                reasons.append(f"host {field} unavailable status needs a reason")
+        if host.get("font_sha256") and isinstance(host.get("font_sha256"), str) \
+                and not _valid_sha(host["font_sha256"]):
+            reasons.append("host font_sha256 is not a SHA-256 digest")
+        if isinstance(host.get("os"), str) and "linux" not in host["os"].lower():
+            reasons.append("this runner only supports Linux host instrumentation")
+    else:
+        reasons.append("host provenance must be an object")
+    if framework == "tauri":
+        tauri_fields = (
+            "frontend_assets_sha256", "cli_version", "plugins_lock_sha256",
+            "package_manager_lock_sha256", "webview_engine", "webview_runtime",
+            "official_docs", "license",
+        )
+        tauri = provenance.get("tauri")
+        if not isinstance(tauri, dict):
+            reasons.append("Tauri frontend/runtime provenance is missing")
+        else:
+            for field in tauri_fields:
+                if tauri.get(field) in (None, "", []):
+                    reasons.append(f"Tauri provenance is missing {field}")
+                elif field.endswith("_sha256") or field.endswith("_lock_sha256"):
+                    if not _valid_sha(tauri[field]):
+                        reasons.append(f"Tauri provenance {field} is not a SHA-256 digest")
+    return reasons
+
+
+def validate_raw(raw: dict[str, Any]) -> list[str]:
+    reasons: list[str] = []
+    allowed = {
+        "schema", "synthetic", "contract", "run_id", "workload",
+        "expected_service_roles", "provenance", "sampling", "cache_evidence",
+        "markers", "observer", "attribution", "process", "samples", "reasons",
+        "status", "complete",
+    }
+    extra = set(raw) - allowed
+    if extra:
+        reasons.append(f"raw artifact contains unknown keys: {', '.join(sorted(extra))}")
+    if raw.get("schema") != RUNNER_SCHEMA:
+        reasons.append("unknown runner raw-artifact schema")
+    contract, hashes = load_contract()
+    if raw.get("contract") != {
+        "id": contract["contract_id"],
+        "json_sha256": hashes["json_sha256"],
+        "document_sha256": hashes["document_sha256"],
+    }:
+        reasons.append("frozen contract identity/hash mismatch")
+    workload = raw.get("workload")
+    if not isinstance(workload, dict):
+        reasons.append("workload identity is missing")
+        workload = {}
+    task = workload.get("task")
+    framework = workload.get("framework")
+    if task not in contract["workloads"] or task == "W4":
+        reasons.append("workload task is not scored by the frozen contract")
+    if framework not in contract["frameworks"]:
+        reasons.append("framework is outside the frozen contract")
+    if not all(isinstance(workload.get(key), str) and workload[key]
+               for key in ("backend", "renderer")):
+        reasons.append("backend and renderer must be explicit")
+    if workload.get("cache_mode") not in CACHE_MODES:
+        reasons.append("cache mode is missing or not an explicit contract track")
+    cache_evidence = raw.get("cache_evidence")
+    if not isinstance(cache_evidence, dict) \
+            or cache_evidence.get("mode") != workload.get("cache_mode") \
+            or not cache_evidence.get("method") or not cache_evidence.get("reason"):
+        reasons.append("cache mode needs explicit method and evidence/reason")
+    elif workload.get("cache_mode") == "dedicated-host-cold-cache" \
+            and cache_evidence.get("exclusive_host") is not True:
+        reasons.append("cold-cache mode requires explicit dedicated-host isolation")
+    elif workload.get("cache_mode") == "offscreen-diagnostic" \
+            and raw.get("status") == "measured":
+        reasons.append("offscreen evidence cannot be admitted as a presentation ranking")
+    sampling = raw.get("sampling")
+    if not isinstance(sampling, dict) or not isinstance(sampling.get("block"), int) \
+            or sampling["block"] < 0 or not isinstance(sampling.get("session"), int) \
+            or sampling["session"] < 0 or not isinstance(sampling.get("order"), list):
+        reasons.append("seeded paired block/session/order provenance is missing")
+    elif task in contract["workloads"] and task != "W4" \
+            and isinstance(framework, str):
+        expected = paired_order(task, sampling["block"], sampling["session"])
+        if sampling["order"] != expected or framework not in expected:
+            reasons.append("paired block order does not match the frozen seeded shuffle")
+    reasons.extend(_required_provenance(raw.get("provenance"), framework))
+    markers = raw.get("markers")
+    required_markers = ("ready", "input", "presentation", "complete")
+    if not isinstance(markers, dict):
+        reasons.append("marker record is missing")
+        markers = {}
+    for marker in required_markers:
+        if not isinstance(markers.get(marker), list) or not markers[marker]:
+            if raw.get("status") == "measured":
+                reasons.append(f"required {marker} marker is missing")
+    if raw.get("synthetic") is True and raw.get("status") == "measured":
+        reasons.append("synthetic fixture artifacts cannot be measured results")
+    observer = raw.get("observer")
+    if not isinstance(observer, dict) or observer.get("status") != "calibrated":
+        if raw.get("status") == "measured":
+            reasons.append("presentation observer is unavailable or uncalibrated")
+    elif raw.get("status") == "measured":
+        if observer.get("kind") not in PRESENTATION_SOURCES:
+            reasons.append("observer kind is not compositor/external changed-region evidence")
+        if not _valid_sha(observer.get("calibration_evidence_sha256")):
+            reasons.append("observer calibration evidence hash is missing or invalid")
+        calibration = observer.get("calibration")
+        if not isinstance(calibration, dict):
+            reasons.append("observer calibration evidence is missing")
+        else:
+            checked = calibrate_observer(
+                error_samples_ms=calibration.get("error_samples_ms", []),
+                observer_cost_ns=calibration.get("observer_cost_ns", -1),
+                task_duration_ns=calibration.get("task_duration_ns", 0),
+                resolution_ns=calibration.get("resolution_ns", 0),
+                claimed_effect_ns=calibration.get("claimed_effect_ns", 0),
+            )
+            if checked["status"] != "calibrated":
+                reasons.extend(checked["reasons"])
+    attribution = raw.get("attribution")
+    if isinstance(attribution, dict):
+        reasons.extend(validate_attribution(
+            attribution, framework if isinstance(framework, str) else "",
+            raw.get("expected_service_roles", []),
+        ))
+    else:
+        reasons.append("OS attribution record is missing")
+    process = raw.get("process")
+    if not isinstance(process, dict):
+        reasons.append("owned-process lifecycle record is missing")
+        process = {}
+    if raw.get("status") == "measured":
+        if raw.get("complete") is not True:
+            reasons.append("measured result is not marked complete")
+        if raw.get("reasons") != []:
+            reasons.append("measured result contains failure reasons")
+        permitted_exit = process.get("exit_code") == 0 or (
+            process.get("exit_code") == -signal.SIGTERM
+            and process.get("completion_marker_seen") is True
+        )
+        if not permitted_exit or process.get("timed_out") is not False:
+            reasons.append("measured process did not exit cleanly")
+        if process.get("cleanup_verified") is not True:
+            reasons.append("owned-process cleanup was not verified")
+        if any(not (isinstance(marker, dict) and isinstance(marker.get("timestamp_ns"), int)
+                    and marker.get("clock_domain") == CLOCK_DOMAIN)
+               for key in required_markers for marker in markers.get(key, [])):
+            reasons.append("measured result contains an invalid marker clock")
+        if all(markers.get(key) for key in required_markers):
+            endpoints = [markers[key][0]["timestamp_ns"] for key in required_markers]
+            if endpoints != sorted(endpoints):
+                reasons.append("input/ready/presentation/completion markers are out of order")
+    elif raw.get("complete") is True:
+        reasons.append("non-measured result cannot be complete")
+    if raw.get("status") not in set(contract["statuses"]):
+        reasons.append("result status is not in the frozen contract vocabulary")
+    if not isinstance(raw.get("reasons"), list):
+        reasons.append("result reasons must be an explicit list")
+    return list(dict.fromkeys(reasons))
+
+
+def write_immutable(path: Path, raw: dict[str, Any]) -> None:
+    """Publish atomically without replacing an existing artifact."""
+    path = path.resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = (json.dumps(raw, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+               + "\n").encode("utf-8")
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".pending",
+                                     dir=path.parent)
+    temp = Path(temp_name)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            os.link(temp, path)
+        except FileExistsError as exc:
+            raise RunnerError(f"raw artifact already exists and is immutable: {path}") from exc
+        path.chmod(0o444)
+        directory_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        try:
+            temp.unlink()
+        except FileNotFoundError:
+            pass
+
+
+@dataclass(frozen=True)
+class ProcIdentity:
+    pid: int
+    ppid: int
+    pgrp: int
+    start_ticks: int
+
+
+def read_proc_identity(pid: int, proc_root: Path = Path("/proc")) -> ProcIdentity | None:
+    try:
+        data = (proc_root / str(pid) / "stat").read_text()
+    except (FileNotFoundError, ProcessLookupError):
+        return None
+    except OSError as exc:
+        raise RunnerError(f"cannot read /proc/{pid}/stat: {exc}") from exc
+    close = data.rfind(")")
+    if close < 0:
+        raise RunnerError(f"malformed /proc/{pid}/stat")
+    fields = data[close + 2:].split()
+    try:
+        return ProcIdentity(
+            pid=pid,
+            ppid=int(fields[1]),
+            pgrp=int(fields[2]),
+            start_ticks=int(fields[19]),
+        )
+    except (IndexError, ValueError) as exc:
+        raise RunnerError(f"malformed process identity for pid {pid}") from exc
+
+
+def scan_proc(proc_root: Path = Path("/proc")) -> dict[int, ProcIdentity]:
+    result: dict[int, ProcIdentity] = {}
+    try:
+        entries = list(proc_root.iterdir())
+    except OSError as exc:
+        raise RunnerError(f"cannot enumerate process table: {exc}") from exc
+    for entry in entries:
+        if not entry.name.isdecimal():
+            continue
+        identity = read_proc_identity(int(entry.name), proc_root)
+        if identity is not None:
+            result[identity.pid] = identity
+    return result
+
+
+def owned_identities(root_pid: int, process_table: dict[int, ProcIdentity]) -> list[ProcIdentity]:
+    root = process_table.get(root_pid)
+    if root is None:
+        return []
+    owned = {root_pid}
+    changed = True
+    while changed:
+        changed = False
+        for identity in process_table.values():
+            if identity.pid not in owned and (
+                identity.ppid in owned or identity.pgrp == root.pgrp
+            ):
+                owned.add(identity.pid)
+                changed = True
+    return [process_table[pid] for pid in sorted(owned) if pid in process_table]
+
+
+def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
+                    known: dict[int, int], grace_s: float = 0.5) -> tuple[bool, list[str]]:
+    errors: list[str] = []
+    root_now = read_proc_identity(process.pid)
+    if root_now is not None and root_now.start_ticks != root_start_ticks:
+        return False, ["root PID identity changed; refusing to signal a reused PID"]
+    try:
+        if root_now is not None:
+            os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    except OSError as exc:
+        errors.append(f"cannot terminate owned process group: {exc}")
+    deadline = time.monotonic() + grace_s
+    while time.monotonic() < deadline:
+        table = scan_proc()
+        live = owned_identities(process.pid, table)
+        live.extend(
+            table[pid] for pid, start_ticks in known.items()
+            if pid in table and table[pid].start_ticks == start_ticks
+            and all(item.pid != pid for item in live)
+        )
+        if not live:
+            break
+        for identity in sorted(live, key=lambda item: item.pid, reverse=True):
+            if identity.pid == process.pid or identity.pid in known:
+                try:
+                    current = read_proc_identity(identity.pid)
+                    if current is not None and current.start_ticks == identity.start_ticks:
+                        os.kill(identity.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                except OSError as exc:
+                    errors.append(f"cannot terminate owned pid {identity.pid}: {exc}")
+        time.sleep(0.02)
+    table = scan_proc()
+    live = owned_identities(process.pid, table)
+    live.extend(
+        table[pid] for pid, start_ticks in known.items()
+        if pid in table and table[pid].start_ticks == start_ticks
+        and all(item.pid != pid for item in live)
+    )
+    for identity in live:
+        try:
+            current = read_proc_identity(identity.pid)
+            if current is not None and current.start_ticks == identity.start_ticks:
+                os.kill(identity.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except OSError as exc:
+            errors.append(f"cannot kill owned pid {identity.pid}: {exc}")
+    time.sleep(0.05)
+    table = scan_proc()
+    remaining = owned_identities(process.pid, table)
+    remaining.extend(
+        table[pid] for pid, start_ticks in known.items()
+        if pid in table and table[pid].start_ticks == start_ticks
+        and all(item.pid != pid for item in remaining)
+    )
+    if remaining:
+        errors.append("owned process identities remain after termination")
+    return not errors and not remaining, errors
+
+
+def sample_cgroup(path_value: str, expected_root_pid: int) -> dict[str, Any]:
+    path = Path(path_value).resolve()
+    root = Path("/sys/fs/cgroup").resolve()
+    if not path.is_relative_to(root) or path == root:
+        raise RunnerError("cgroup path must be a dedicated non-root cgroup v2 directory")
+    try:
+        procs = sorted({int(value) for value in (path / "cgroup.procs").read_text().split()})
+        memory = int((path / "memory.current").read_text().strip())
+        cpu_fields = dict(
+            (key, int(value)) for key, value in
+            (line.split() for line in (path / "cpu.stat").read_text().splitlines())
+        )
+    except (OSError, ValueError) as exc:
+        raise RunnerError(f"cgroup v2 resource counters unavailable: {exc}") from exc
+    table: dict[int, ProcIdentity] = {}
+    for pid in procs:
+        identity = read_proc_identity(pid)
+        if identity is None:
+            raise RunnerError(f"cgroup process {pid} disappeared during inventory")
+        table[pid] = identity
+    if expected_root_pid not in table:
+        raise RunnerError("launched root process is outside the declared cgroup")
+    if "usage_usec" not in cpu_fields:
+        raise RunnerError("cgroup cpu.stat has no usage_usec counter")
+    return {
+        "timestamp_ns": monotonic_raw_ns(),
+        "pids": procs,
+        "processes": [
+            {"pid": item.pid, "start_ticks": item.start_ticks, "role": "owned"}
+            for item in table.values()
+        ],
+        "memory_current_bytes": memory,
+        "cpu_usage_usec": cpu_fields["usage_usec"],
+    }
+
+
+def _reader(stream: Any, messages: queue.Queue[Any]) -> None:
+    try:
+        for line in stream:
+            messages.put(line)
+    finally:
+        messages.put(None)
+
+
+def _new_raw(manifest: dict[str, Any], synthetic: bool) -> dict[str, Any]:
+    contract, hashes = load_contract()
+    workload = {
+        key: manifest.get(key) for key in
+        ("task", "framework", "backend", "renderer", "cache_mode")
+    }
+    workload["contract_workload"] = contract["workloads"].get(manifest.get("task"))
+    return {
+        "schema": RUNNER_SCHEMA,
+        "synthetic": synthetic,
+        "contract": {
+            "id": contract["contract_id"],
+            "json_sha256": hashes["json_sha256"],
+            "document_sha256": hashes["document_sha256"],
+        },
+        "run_id": str(uuid.uuid4()),
+        "workload": workload,
+        "expected_service_roles": manifest.get("expected_service_roles", []),
+        "provenance": manifest.get("provenance"),
+        "sampling": {
+            "block": manifest.get("block"),
+            "session": manifest.get("session"),
+            "order": manifest.get("paired_order"),
+        },
+        "cache_evidence": manifest.get("cache_evidence"),
+        "markers": {"ready": [], "input": [], "presentation": [], "complete": []},
+        "observer": manifest.get("observer", {
+            "status": "unavailable",
+            "reason": "no calibrated compositor or external changed-region observer configured",
+        }),
+        "attribution": {
+            "status": "unavailable",
+            "reason": "no complete dedicated cgroup v2 process inventory configured",
+        },
+        "process": {
+            "root_pid": None, "root_start_ticks": None, "exit_code": None,
+            "timed_out": False, "cleanup_verified": False,
+            "completion_marker_seen": False,
+        },
+        "samples": [],
+        "reasons": [],
+        "status": "invalid",
+        "complete": False,
+    }
+
+
+def _marker_valid(event: dict[str, Any]) -> tuple[str | None, str | None]:
+    name = event.get("event")
+    if name == "ready":
+        return "ready", None
+    if name in {"input", "input_injected"}:
+        if event.get("source") not in {"native-input", "supported-ui-api"}:
+            return None, "input marker does not attest a supported UI input path"
+        if not isinstance(event.get("count"), int) or event["count"] < 1:
+            return None, "input marker has no positive physical input count"
+        return "input", None
+    if name == "presentation":
+        if event.get("observer_kind") not in PRESENTATION_SOURCES:
+            return None, "presentation marker is not compositor/external-observer evidence"
+        if not _valid_sha(event.get("evidence_sha256")):
+            return None, "presentation marker has no evidence artifact hash"
+        return "presentation", None
+    if name == "complete":
+        if event.get("oracle_pass") is not True or event.get("durable_output") is not True:
+            return None, "completion marker lacks correctness or durable-output evidence"
+        return "complete", None
+    return None, None
+
+
+def run_manifest(manifest: dict[str, Any], output: Path,
+                 *, synthetic: bool = False) -> dict[str, Any]:
+    raw = _new_raw(manifest, synthetic)
+    reasons = raw["reasons"]
+    command = manifest.get("command")
+    framework = manifest.get("framework")
+    if not isinstance(command, list) or not command or any(not isinstance(arg, str) for arg in command):
+        reasons.append("command must be a non-empty argv array")
+        raw["status"] = "invalid"
+        write_immutable(output, raw)
+        return raw
+    reasons.extend(validate_raw({
+        **raw,
+        "status": "failed",
+        "reasons": [],
+        "process": {
+            "exit_code": None, "timed_out": False, "cleanup_verified": False,
+        },
+    }))
+    # Missing markers/observation/attribution are expected before launch; only
+    # manifest/provenance errors prevent safely starting the owned process.
+    blocking = [reason for reason in reasons if (
+        reason.startswith("provenance") or reason.startswith("host ")
+        or reason.startswith("Tauri provenance") or
+        "cache mode" in reason or "backend and renderer" in reason or
+        "workload task" in reason or "framework is outside" in reason or
+        "paired block" in reason or "seeded paired" in reason
+    )]
+    if blocking:
+        raw["status"] = "invalid"
+        write_immutable(output, raw)
+        return raw
+    timeout_s = manifest.get("timeout_s")
+    if not isinstance(timeout_s, (int, float)) or timeout_s <= 0 or not _finite(timeout_s):
+        reasons.append("positive finite per-run timeout is required")
+        write_immutable(output, raw)
+        return raw
+    if not sys.platform.startswith("linux"):
+        reasons.append("this runner currently has no validated non-Linux OS instrumentation")
+        raw["status"] = "unsupported"
+        write_immutable(output, raw)
+        return raw
+    task_timeouts = {"W1": 300, "W2": 300, "W2-L": 300, "W3": 70, "W5": 70, "W6": 1800}
+    contract_timeout = task_timeouts.get(manifest.get("task"))
+    if contract_timeout is None or timeout_s > contract_timeout:
+        reasons.append("per-run timeout exceeds or is not defined by the frozen contract")
+        write_immutable(output, raw)
+        return raw
+    root_pid: int | None = None
+    root_start_ticks: int | None = None
+    known: dict[int, int] = {}
+    process: subprocess.Popen[str] | None = None
+    timed_out = False
+    stream_done = False
+    task_complete_seen = False
+    messages: queue.Queue[Any] = queue.Queue()
+    stderr_lines: deque[str] = deque(maxlen=100)
+    last_sample = 0
+    last_process_scan = 0
+    cgroup_path = manifest.get("cgroup_path")
+    early_exit = False
+    try:
+        process = subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+            bufsize=1, start_new_session=True,
+        )
+        root_pid = process.pid
+        root_identity = read_proc_identity(root_pid)
+        if root_identity is None:
+            raise RunnerError("owned process disappeared before identity capture")
+        root_start_ticks = root_identity.start_ticks
+        known[root_pid] = root_start_ticks
+        raw["process"].update({"root_pid": root_pid, "root_start_ticks": root_start_ticks})
+        assert process.stdin is not None and process.stdout is not None
+        thread = threading.Thread(target=_reader, args=(process.stdout, messages), daemon=True)
+        thread.start()
+        assert process.stderr is not None
+        stderr_thread = threading.Thread(
+            target=lambda: stderr_lines.extend(process.stderr), daemon=True
+        )
+        stderr_thread.start()
+        request = {
+            "event": "start",
+            "run_id": raw["run_id"],
+            "contract_id": raw["contract"]["id"],
+            "task": manifest["task"],
+            "workload": raw["workload"]["contract_workload"],
+            "backend": manifest["backend"],
+            "renderer": manifest["renderer"],
+            "cache_mode": manifest["cache_mode"],
+            "block": manifest["block"],
+            "session": manifest["session"],
+            "paired_order": manifest["paired_order"],
+        }
+        raw["process"]["request_timestamp_ns"] = monotonic_raw_ns()
+        process.stdin.write(json.dumps(request, separators=(",", ":")) + "\n")
+        process.stdin.flush()
+        process.stdin.close()
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if process.poll() is not None and stream_done:
+                break
+            now_ns = monotonic_raw_ns()
+            if now_ns - last_process_scan >= 50_000_000:
+                try:
+                    for identity in owned_identities(root_pid, scan_proc()):
+                        known[identity.pid] = identity.start_ticks
+                except RunnerError as exc:
+                    reasons.append(str(exc))
+                last_process_scan = now_ns
+            if cgroup_path and now_ns - last_sample >= 50_000_000:
+                try:
+                    sample = sample_cgroup(cgroup_path, root_pid)
+                    raw["samples"].append(sample)
+                    for item in sample["processes"]:
+                        known[item["pid"]] = item["start_ticks"]
+                except RunnerError as exc:
+                    reasons.append(str(exc))
+                    raw["attribution"] = {
+                        "status": "incomplete",
+                        "provider": "linux-cgroup-v2",
+                        "reason": str(exc),
+                        "inventory_complete": False,
+                        "unattributed_services": [],
+                        "processes": [],
+                        "cgroup_pids": [],
+                        "service_registrations": [],
+                    }
+                    cgroup_path = None
+                last_sample = now_ns
+            try:
+                line = messages.get(timeout=0.02)
+            except queue.Empty:
+                line = ...
+            if line is None:
+                stream_done = True
+            elif line is not ...:
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    reasons.append("child stdout contained a non-JSON protocol line")
+                    continue
+                if not isinstance(event, dict):
+                    reasons.append("child protocol event must be a JSON object")
+                    continue
+                if event.get("event") == SERVICE_EVENT:
+                    services = raw["attribution"].setdefault("service_registrations", [])
+                    services.append({
+                        "role": event.get("role"), "pid": event.get("pid"),
+                        "start_ticks": event.get("start_ticks"),
+                    })
+                    continue
+                group, problem = _marker_valid(event)
+                if problem:
+                    reasons.append(problem)
+                if group:
+                    timestamp = event.get("timestamp_ns")
+                    clock = event.get("clock_domain")
+                    if not isinstance(timestamp, int) or timestamp <= 0 or clock != CLOCK_DOMAIN:
+                        reasons.append(f"{group} marker has invalid or uncalibrated clock provenance")
+                        continue
+                    if group == "presentation" and event.get("observer_kind") != raw["observer"].get("kind"):
+                        reasons.append("presentation marker and calibrated observer identity differ")
+                        continue
+                    recorded = {key: event[key] for key in (
+                        "timestamp_ns", "clock_domain", "source", "count",
+                        "observer_kind", "evidence_sha256", "oracle_pass", "durable_output",
+                    ) if key in event}
+                    raw["markers"][group].append(recorded)
+                    if group == "complete":
+                        task_complete_seen = True
+                        raw["process"]["completion_marker_seen"] = True
+                        break
+            if stream_done and process.poll() is not None:
+                break
+        if process.poll() is None and not task_complete_seen:
+            timed_out = True
+            reasons.append("owned task timed out")
+        else:
+            raw["process"]["exit_code"] = process.returncode
+            if process.returncode not in (0, None) and not (
+                task_complete_seen and process.returncode == -signal.SIGTERM
+            ):
+                reasons.append(f"owned task exited with status {process.returncode}")
+        if timed_out:
+            raw["process"]["timed_out"] = True
+        if process.poll() is not None and not task_complete_seen:
+            early_exit = True
+            reasons.append("owned task exited before its completion marker")
+    except (OSError, RunnerError, BrokenPipeError) as exc:
+        reasons.append(f"launch/protocol failure: {exc}")
+    finally:
+        if process is not None and root_start_ticks is not None:
+            cleanup, cleanup_reasons = terminate_owned(process, root_start_ticks, known)
+            raw["process"]["cleanup_verified"] = cleanup
+            reasons.extend(cleanup_reasons)
+            try:
+                raw["process"]["exit_code"] = process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                reasons.append("owned root process did not reap after cleanup")
+        elif process is not None:
+            reasons.append("owned process identity unavailable; cleanup could not be verified")
+    raw["process"]["timed_out"] = timed_out
+    raw["process"]["stderr_tail"] = list(stderr_lines)
+    if process is not None and process.poll() is not None:
+        raw["process"]["exit_code"] = process.returncode
+    if raw["samples"] and cgroup_path:
+        sample_pids = sorted({pid for sample in raw["samples"] for pid in sample["pids"]})
+        identities_by_pid: dict[int, dict[str, Any]] = {}
+        for sample in raw["samples"]:
+            for item in sample["processes"]:
+                identities_by_pid[item["pid"]] = item
+        registrations = raw["attribution"].get("service_registrations", [])
+        raw["attribution"] = {
+            "status": "complete",
+            "provider": "linux-cgroup-v2",
+            "scope_path": cgroup_path,
+            "inventory_complete": True,
+            "unattributed_services": [],
+            "processes": [identities_by_pid[pid] for pid in sample_pids
+                          if pid in identities_by_pid],
+            "cgroup_pids": sample_pids,
+            "service_registrations": registrations,
+        }
+    elif raw["attribution"].get("status") == "unavailable":
+        reasons.append(raw["attribution"].get("reason", "OS process attribution is unavailable"))
+    if framework == "tauri" and not raw["attribution"].get("service_registrations"):
+        reasons.append("Tauri webview/service registrations are unavailable")
+    attribution_reasons = validate_attribution(
+        raw["attribution"], framework if isinstance(framework, str) else "",
+        manifest.get("expected_service_roles", []),
+    )
+    reasons.extend(attribution_reasons)
+    observer = raw["observer"]
+    if not isinstance(observer, dict) or observer.get("status") != "calibrated":
+        reasons.append("presentation observer is unavailable or uncalibrated")
+    else:
+        calibration = observer.get("calibration")
+        if not isinstance(calibration, dict) or calibration.get("status") != "calibrated":
+            reasons.append("observer calibration evidence is invalid")
+    if any(not raw["markers"][name] for name in ("ready", "input", "presentation", "complete")):
+        reasons.append("one or more required input/ready/presentation/completion markers are missing")
+    if raw["process"]["cleanup_verified"] is not True:
+        reasons.append("owned-process cleanup was not verified")
+    if timed_out:
+        raw["status"] = "failed"
+    elif early_exit:
+        raw["status"] = "failed"
+    elif raw["process"]["exit_code"] not in (0, None, -signal.SIGTERM) \
+            or (raw["process"]["exit_code"] == -signal.SIGTERM and not task_complete_seen):
+        raw["status"] = "failed"
+    elif reasons:
+        raw["status"] = "invalid"
+    else:
+        raw["status"] = "measured"
+    raw["reasons"] = list(dict.fromkeys(reasons))
+    raw["complete"] = raw["status"] == "measured" and not synthetic
+    validation = validate_raw(raw)
+    if validation:
+        raw["reasons"] = list(dict.fromkeys(raw["reasons"] + validation))
+        raw["status"] = "invalid"
+        raw["complete"] = False
+    write_immutable(output, raw)
+    return raw
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    order_parser = subparsers.add_parser("paired-order")
+    order_parser.add_argument("--task", required=True)
+    order_parser.add_argument("--block", type=int, required=True)
+    order_parser.add_argument("--session", type=int, required=True)
+    run_parser = subparsers.add_parser("run")
+    run_parser.add_argument("--manifest", required=True, type=Path)
+    run_parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "paired-order":
+            print(json.dumps(paired_order(args.task, args.block, args.session)))
+            return 0
+        manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+        raw = run_manifest(manifest, args.output)
+        print(json.dumps({
+            "status": raw["status"], "complete": raw["complete"],
+            "artifact": str(args.output), "reasons": raw["reasons"],
+        }, sort_keys=True))
+        return 0 if raw["status"] == "measured" else 2
+    except (OSError, json.JSONDecodeError, RunnerError) as exc:
+        print(f"runner: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

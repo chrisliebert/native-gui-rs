@@ -109,6 +109,7 @@ Everything above the seam lives in `src/`. The modules you will actually import:
 | `src/artprov.rs` | Stock icon roles and the portable/native art providers |
 | `src/async_ui.rs` | `UiProxy`, `TaskEvent`, bounded cross-thread commands |
 | `src/app.rs` | `App`, `AppFlow`, `run` — the application bootstrap |
+| `src/e2e.rs` | Feature-gated in-process test driver; currently Mock-only |
 | `src/properties.rs` | Typed property model for the advanced-controls program |
 | `src/advanced*.rs` | Feature-gated advanced families (PropertyGrid, et al.) |
 | `src/i18n.rs` | Portable message catalog support |
@@ -249,6 +250,10 @@ enforced through `[target.'cfg(...)'.dependencies]` gates in `Cargo.toml`. Enabl
 two native features in one build is never valid. The Mock backend and the shared
 model are always compiled, which is why the default build (`default = []`) still
 produces a working library — one that runs headlessly.
+
+The separate `e2e` feature adds no native dependencies. Its initial driver is
+deliberately limited to Mock: native input, capture, and dialog automation have
+not passed their backend gates.
 
 **Backends are optional dependencies, not vendored code.** `gtk4`, `windows`,
 `objc2`/`objc2-foundation`/`objc2-app-kit`, and `ash` (for the Vulkan demo) are

@@ -46,6 +46,26 @@ flowchart TD
 | **`L3`** | Native Backend Smoke | Validates real OS control creation (`CreateWindowExW`, `gtk_box_new`, `NSView`), window messaging, event loop spin, clean teardown. | `bash scripts/run_widget_examples_headless.sh`<br/>`powershell .\scripts\run_windows_widget_examples.ps1` | Linux with Xvfb or native Windows desktop | Process exit codes (124=timeout pass) |
 | **`L4`** | Visual Ground Truth | Validates actual rasterized display: font metrics, layout reflow, color blending, high-DPI scaling, screenshot manifest integrity. | `bash scripts/capture_gui_widget_screenshots.sh`<br/>`python scripts/update_screenshot_gallery.py --verify` | Linux with Xvfb + ImageMagick or native desktop | PNG screenshots, `manifest.json`, visual gallery |
 
+## The initial in-process E2E driver
+
+The opt-in `e2e` feature adds a driver that owns a `Ui` and its application
+event handler. Its first implementation queries the shared widget graph,
+supports bound names and test ids, and returns session-bound elements. Mock
+actions currently include click, committed text insertion, and idempotent
+checkbox state changes; each action uses the normal event-dispatch path.
+
+Run the focused suite with:
+
+```bash
+cargo test --features e2e e2e::tests
+```
+
+This evidence is Mock-only. It does not establish native input fidelity,
+readback, screenshots, dialog ownership, visual assertions, or watchdog
+isolation; those remain implementation gates in `docs/backlog.md` (B-756–
+B-767). Keep this evidence separate from native cells and do not report a
+native E2E pass from a Mock run.
+
 ### Level Boundaries and Disciplinary Rules
 
 Two fundamental rules govern this evidence scale:
