@@ -101,6 +101,14 @@ class SyntheticBundle:
                 "resource_ownership": "synthetic-ownership",
                 "independent_equivalence": "synthetic-independent",
             },
+            "versions": {
+                "repo_commit": "0" * 40, "framework_version": "synthetic-1.0.0",
+                "backend_version": "synthetic-1", "renderer_version": "synthetic-1",
+                "component": "minimal", "release_date": "2026-10-03",
+                "official_docs": "https://example.invalid/docs",
+                "license": "https://example.invalid/license",
+            },
+            "tauri": None,
         })
         cell = {
             "id": f"{framework}-{scenario.replace('/', '-')}-{kpi}", "framework": framework,
@@ -139,6 +147,9 @@ class SyntheticBundle:
                 "cli": "synthetic-2", "webview": "synthetic-webview",
                 "package_manager": "synthetic-npm-1",
             }
+            admission = report.parse_json((self.root / f"admission-{framework}").read_bytes())
+            admission["tauri"] = cell["provenance"]["tauri"]
+            self.put(f"admission-{framework}", admission)
         sample_count = (240 if base == "W3" else 1000) if statistic.startswith("p") else 1
         if statistic == "slope":
             sample_count = 100
@@ -152,6 +163,13 @@ class SyntheticBundle:
                                   "order_position": session[
                                       "pair_orders" if base in {"W5", "W6"} else "orders"
                                   ][block].index(framework),
+                                  "runtime": {
+                                      **{name: cell["provenance"][name] for name in (
+                                          "framework_version", "backend_version", "renderer_version")},
+                                      "renderer": cell["renderer"],
+                                      "webview": cell["provenance"]["tauri"]["webview"]
+                                      if framework == "tauri" else None,
+                                  },
                                   "sample_ids": list(range(sample_count)),
                                   "samples": ([10000 + index * value for index in range(100)]
                                               if statistic == "slope" else [value] * sample_count),
@@ -166,7 +184,9 @@ class SyntheticBundle:
                     "complete": True, "oracle_pass": True, "visible_pass": True,
                     "censored": False, "censor_boundary": None,
                     "started_utc": session["started_utc"],
-                    "timestamps": {"start_ns": 1, "end_ns": 100},
+                    "timestamps": {"start_ns": 1, "end_ns": 1 + round(
+                        value * (1e9 if definition["unit"] == "s" else 1e6))
+                        if value >= 0 else 100},
                     "raw": run_id, "oracle": "oracle-check", "checkpoint": "checkpoint",
                     "calibration": "calibration", "ownership": "ownership",
                     "loss": 0, "queue_peak": 0,
@@ -182,7 +202,10 @@ class SyntheticBundle:
                 if row["comparator"] == self.bundle["cells"][1]["framework"]
                 and row["scenario"] == self.bundle["cells"][0]["scenario"]
                 and row["kpi"] == self.bundle["cells"][0]["kpi"]
-                and row["statistic"] == self.bundle["cells"][0]["statistic"]]
+                and row["statistic"] == self.bundle["cells"][0]["statistic"]
+                and row["operation"] == self.bundle["cells"][0]["config"]["operation"]
+                and row["profile"] == self.bundle["cells"][0]["config"]["profile"]
+                and row["cache"] == self.bundle["cells"][0]["config"]["cache"]]
 
 
 class StatisticsTests(unittest.TestCase):
@@ -466,6 +489,7 @@ class ReportingTests(unittest.TestCase):
             raw.update(samples=[120], summary=120)
             self.fixture.put(attempt["raw"], raw)
             attempt["value"] = 120
+            attempt["timestamps"]["end_ns"] = 120000001
         rows = self.fixture.rows()
         self.assertEqual([row["practical"] for row in rows], ["win", "loss"])
         self.assertTrue(all(row["verdict"] == "inconclusive" for row in rows))
@@ -508,7 +532,7 @@ class ReportingTests(unittest.TestCase):
             self.assertTrue(all(row["statistics"]["absolute_delta"] == -5 for row in rows))
             self.assertTrue(all(row["verdict"] == "exploratory" for row in rows))
             fixture.bundle["cells"][1]["provenance"]["tauri"]["webview"] = ""
-            self.assertTrue(any("tauri.webview" in reason for reason in fixture.rows()[0]["reasons"]))
+            self.assertTrue(any("webview" in reason for reason in fixture.rows()[0]["reasons"]))
 
     def test_artifact_escape_and_missing_hash_remain_visible(self) -> None:
         self.fixture.bundle["artifacts"]["../escape"] = "0" * 64

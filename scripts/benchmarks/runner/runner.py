@@ -11,6 +11,7 @@ import os
 import queue
 import re
 import signal
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -591,6 +592,7 @@ def sample_cgroup(path_value: str, expected_root_pid: int) -> dict[str, Any]:
     try:
         procs = sorted({int(value) for value in (path / "cgroup.procs").read_text().split()})
         memory = int((path / "memory.current").read_text().strip())
+        memory_peak = int((path / "memory.peak").read_text().strip())
         cpu_fields = dict(
             (key, int(value)) for key, value in
             (line.split() for line in (path / "cpu.stat").read_text().splitlines())
@@ -615,8 +617,49 @@ def sample_cgroup(path_value: str, expected_root_pid: int) -> dict[str, Any]:
             for item in table.values()
         ],
         "memory_current_bytes": memory,
+        "memory_peak_bytes": memory_peak,
         "cpu_usage_usec": cpu_fields["usage_usec"],
     }
+
+
+def preflight_cgroup(path_value: str, artifact_dir: Path) -> Path:
+    contract, _ = load_contract()
+    path = Path(path_value).resolve()
+    root = Path("/sys/fs/cgroup").resolve()
+    if not path.is_relative_to(root) or path == root or not path.is_dir():
+        raise RunnerError("resource attribution requires a dedicated cgroup v2 directory")
+    required_files = ("cgroup.procs", "memory.current", "memory.peak", "memory.max", "cpu.stat")
+    if any(not (path / name).is_file() for name in required_files):
+        raise RunnerError("dedicated cgroup lacks required memory/CPU accounting controls")
+    try:
+        if (path / "cgroup.procs").read_text().strip():
+            raise RunnerError("dedicated per-run cgroup must be empty before launch")
+        memory_max = (path / "memory.max").read_text().strip()
+        max_memory = int(memory_max)
+    except (OSError, ValueError) as exc:
+        raise RunnerError(f"cannot verify dedicated cgroup limits: {exc}") from exc
+    if max_memory <= 0 or max_memory > contract["limits"]["memory_bytes"]:
+        raise RunnerError("cgroup memory.max must enforce the frozen 4 GiB ceiling")
+    available_ram = os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    if available_ram < contract["limits"]["host_free_ram_bytes"]:
+        raise RunnerError("host free RAM is below the frozen minimum headroom")
+    disk = shutil.disk_usage(artifact_dir.resolve())
+    if disk.free < contract["limits"]["host_free_disk_bytes"]:
+        raise RunnerError("artifact volume free disk is below the frozen minimum headroom")
+    return path
+
+
+def _cgroup_preexec(cgroup_path: Path):
+    procs_file = str(cgroup_path / "cgroup.procs")
+
+    def attach() -> None:
+        descriptor = os.open(procs_file, os.O_WRONLY)
+        try:
+            os.write(descriptor, f"{os.getpid()}\n".encode("ascii"))
+        finally:
+            os.close(descriptor)
+
+    return attach
 
 
 def _reader(stream: Any, messages: queue.Queue[Any]) -> None:
@@ -708,14 +751,16 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         raw["status"] = "invalid"
         write_immutable(output, raw)
         return raw
-    reasons.extend(validate_raw({
+    initial_validation = validate_raw({
         **raw,
         "status": "failed",
         "reasons": [],
         "process": {
             "exit_code": None, "timed_out": False, "cleanup_verified": False,
         },
-    }))
+    })
+    reasons.extend(reason for reason in initial_validation
+                   if not reason.startswith("process attribution unavailable"))
     # Missing markers/observation/attribution are expected before launch; only
     # manifest/provenance errors prevent safely starting the owned process.
     blocking = [reason for reason in reasons if (
@@ -764,11 +809,27 @@ def run_manifest(manifest: dict[str, Any], output: Path,
     last_process_scan = 0
     cgroup_path = manifest.get("cgroup_path")
     early_exit = False
+    if not synthetic and not cgroup_path:
+        reasons.append("real task launch requires a dedicated cgroup v2 resource scope")
+        raw["reasons"] = list(dict.fromkeys(reasons))
+        write_immutable(output, raw)
+        return raw
+    cgroup_target: Path | None = None
+    if cgroup_path:
+        try:
+            cgroup_target = preflight_cgroup(cgroup_path, output.parent)
+        except RunnerError as exc:
+            reasons.append(str(exc))
+            raw["reasons"] = list(dict.fromkeys(reasons))
+            raw["status"] = "not-run"
+            write_immutable(output, raw)
+            return raw
     try:
         process = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
             bufsize=1, start_new_session=True,
+            preexec_fn=_cgroup_preexec(cgroup_target) if cgroup_target else None,
         )
         root_pid = process.pid
         root_identity = read_proc_identity(root_pid)

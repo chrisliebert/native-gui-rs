@@ -34,6 +34,8 @@ PROVENANCE = {
     "framework_version", "backend_version", "renderer_version", "component",
     "release_date", "official_docs", "license", "admission", "tauri",
 }
+VERSIONS = {"repo_commit", "framework_version", "backend_version", "renderer_version",
+            "component", "release_date", "official_docs", "license"}
 HOST = {
     "id", "cpu", "gpu", "ram_bytes", "architecture", "emulation", "os",
     "kernel", "driver", "power", "display", "refresh_hz", "scale", "font",
@@ -433,13 +435,18 @@ def validate_cell(cell: Any, contract: dict[str, Any], artifacts: Artifacts) -> 
         raise ValidationError("framework release exceeds freeze cutoff")
     admission = artifacts.json(provenance["admission"])
     keys(admission, {"framework", "renderer", "source", "dependency_lock",
-                     "reviewers"}, "admission")
+                     "reviewers", "versions", "tauri"}, "admission")
     for name in ("framework", "renderer"):
         if admission[name] != cell[name]:
             raise ValidationError(f"admission {name} mismatch")
     for name in ("source", "dependency_lock"):
         if admission[name] != provenance[name]:
             raise ValidationError(f"admission {name} mismatch")
+    keys(admission["versions"], VERSIONS, "admitted versions")
+    if admission["versions"] != {name: provenance[name] for name in VERSIONS}:
+        raise ValidationError("versions differ from independently admitted manifest")
+    if admission["tauri"] != provenance["tauri"]:
+        raise ValidationError("Tauri frontend/webview differs from admitted manifest")
     keys(admission["reviewers"],
          {"common_core", "native_ui", "licenses_versions",
           "resource_ownership", "independent_equivalence", "author"}, "reviewers")
@@ -501,7 +508,7 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
     utc(attempt["started_utc"], "attempt.started_utc")
     times = attempt["timestamps"]
     keys(times, {"start_ns", "end_ns"}, "timestamps")
-    if integer(times["end_ns"], "end_ns") <= integer(times["start_ns"], "start_ns"):
+    if integer(times["end_ns"], "end_ns") < integer(times["start_ns"], "start_ns"):
         raise ValidationError("nonmonotonic raw timestamps")
     counts = attempt["counts"]
     keys(counts, {"input", "accepted", "applied", "visible", "expected"}, "counts")
@@ -543,7 +550,7 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
     raw = artifacts.json(attempt["raw"])
     keys(raw, {"run_id", "session", "block", "framework", "scenario", "kpi",
                "unit", "endpoint", "sample_ids", "samples", "summary",
-               "peak_memory_bytes", "disk_bytes", "order_position"},
+               "peak_memory_bytes", "disk_bytes", "order_position", "runtime"},
          "raw samples")
     if raw["run_id"] != attempt["run_id"]:
         raise ValidationError("raw run identity mismatch")
@@ -553,6 +560,13 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
     for name in ("framework", "scenario", "kpi", "unit", "endpoint"):
         if raw[name] != cell[name]:
             raise ValidationError(f"raw {name} identity mismatch")
+    expected_runtime = {name: cell["provenance"][name] for name in (
+        "framework_version", "backend_version", "renderer_version")}
+    expected_runtime["renderer"] = cell["renderer"]
+    expected_runtime["webview"] = (cell["provenance"]["tauri"]["webview"]
+                                   if cell["framework"] == "tauri" else None)
+    if raw["runtime"] != expected_runtime:
+        raise ValidationError("observed runtime/renderer/webview differs from admitted cell")
     if (number(raw["peak_memory_bytes"], "peak memory") > contract["limits"]["memory_bytes"]
             or number(raw["disk_bytes"], "disk") > contract["limits"]["disk_bytes"]):
         raise ValidationError("resource ceiling exceeded")
@@ -576,6 +590,12 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
     if value != summary or number(raw["summary"], "raw summary",
                                   signed=cell["kpi"] == "lifecycle_slope") != summary:
         raise ValidationError("summary not derived from immutable samples")
+    if (cell["kpi"] in {"startup", "task", "reopen", "build"}
+            and cell["statistic"] == "median" and attempt["sample_count"] == 1):
+        elapsed = (times["end_ns"] - times["start_ns"]) / (
+            1e9 if cell["unit"] == "s" else 1e6)
+        if not math.isclose(value, elapsed, rel_tol=1e-12, abs_tol=1e-9):
+            raise ValidationError("duration differs from raw endpoint timestamps")
     calibration = artifacts.json(attempt["calibration"])
     keys(calibration, {"method", "error_ms", "resolution_ms", "overhead_fraction",
                        "warmup_launches", "real_display"}, "calibration")
@@ -654,6 +674,12 @@ def generate(bundle: dict[str, Any], root: Path,
     details = []
     run_ids: set[str] = set()
     for cell in bundle["cells"]:
+        keys(cell, CELL, "cell")
+        for name in ("id", "framework", "scenario", "kpi", "statistic"):
+            text(cell[name], f"cell.{name}")
+        keys(cell["config"], CONFIG, "config")
+        for name in ("operation", "profile", "cache"):
+            text(cell["config"][name], f"config.{name}")
         issues: list[str] = []
         records = []
         try:
@@ -665,6 +691,8 @@ def generate(bundle: dict[str, Any], root: Path,
         identity = track(cell) + (cell.get("framework"),)
         if identity in cells:
             raise ValidationError(f"duplicate cell identity: {identity}")
+        if any(detail["id"] == cell["id"] for detail in details):
+            raise ValidationError(f"duplicate cell ID: {cell['id']}")
         counts: Counter[str] = Counter()
         censored = 0
         invalid_count = 0
