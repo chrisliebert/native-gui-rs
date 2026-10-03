@@ -8,17 +8,28 @@ The format is based on Keep a Changelog.
 
 ### Documentation
 - Added the lean integration release plan
-  (`docs/roadmaps/lean-integration-release-plan.md`) with the release
-  decisions recorded. There are two feature sets. The minimal set is
-  `default-features = false` plus one backend, or a plain `git clone`. The
-  developer set is `features = ["developer"]`, or `git clone --recursive`.
-  `default` stays the full library. `UiEvent`, `WidgetKind`, and `GuiError`
-  become `#[non_exhaustive]` before publish. The `native-gui-rs` shim is
-  retired. The visual builder becomes its own `nrg-builder` crate. Developer
-  material (builder, app examples, MCP tooling, book, screenshots) moves into
-  git submodules at the same paths. The plan records a measured GTK
-  hello-button baseline (1.41 MB release+strip, 0.90 MB size profile). The
-  work is filed as B-823–B-827 and B-829–B-831.
+  (`docs/roadmaps/lean-integration-release-plan.md`, revision 3). Everything
+  stays in one repository as a multi-crate Cargo workspace: an `nrg` facade,
+  `nrg-core`, per-backend crates, `nrg-mock`, and the `apps/` and `tools/`
+  folders, which are never published. Git submodules are no longer planned.
+  `default` stays the full library; the minimal set is
+  `default-features = false` plus one backend.
+  Measurements on a GTK hello-button app show that crate boundaries alone do
+  not shrink binaries; compile-time features and build profiles do. The
+  measured stripped sizes are:
+  - default release: 1,072 KB
+  - `release-small` profile: 900 KB
+  - `release-small` plus the flexbox-only `taffy` trim: 690 KB
+  - opt-in nightly `build-std` + `panic=immediate-abort` recipe: 352 KB
+
+  Widget-family features cfg-gate unused widget code, which runtime
+  `WidgetKind` dispatch otherwise keeps linked. The plan records these
+  decisions:
+  - `UiEvent`, `WidgetKind`, and `GuiError` become `#[non_exhaustive]`.
+  - The `native-gui-rs` shim is retired.
+  - The visual builder becomes the `nrg-builder` crate.
+
+  The work is filed as B-823–B-827 and B-829–B-831.
 
 ### Changed
 - `/dispatch-wave` now defaults to a rolling backlog drain: verified completions
