@@ -1,0 +1,1348 @@
+//! Backend-agnostic job runner & build dashboard core model, queue, and UI.
+//!
+//! Provides:
+//! - Job model with typed status pills, elapsed timers, and log buffers.
+//! - Runner queue with bounded concurrency limit.
+//! - ANSI escape code parsing (`parse_ansi`, `ansi_to_text_runs`) and clean stripping (`strip_ansi`).
+//! - Subprocess execution supporting both real processes and deterministic simulated scripts.
+//! - Reusable UI layout definition for native and mock backends.
+
+#![allow(dead_code)]
+
+use nrg::{
+    Color, ContainerDirection, GuiResult, TaskToken, TextStyle, TextRun, Ui, UiProxy, WidgetId,
+    WidgetKind,
+};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::Arc;
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+/// Which stream an output line was produced on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StreamKind {
+    Stdout,
+    Stderr,
+    System,
+}
+
+impl StreamKind {
+    /// Short tag used when formatting log lines.
+    pub fn tag(self) -> &'static str {
+        match self {
+            StreamKind::Stdout => "out",
+            StreamKind::Stderr => "err",
+            StreamKind::System => "sys",
+        }
+    }
+}
+
+/// One captured output line in a job's log buffer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogEntry {
+    /// Source stream.
+    pub stream: StreamKind,
+    /// Clean line text with ANSI escapes stripped.
+    pub text: String,
+    /// Original raw line with ANSI escape sequences preserved.
+    pub raw: String,
+    /// Elapsed duration from the job's start time when this line arrived.
+    pub offset: Duration,
+}
+
+impl LogEntry {
+    /// Creates a log entry, automatically stripping ANSI escapes for `text`.
+    pub fn new(stream: StreamKind, raw: &str, offset: Duration) -> Self {
+        let text = strip_ansi(raw);
+        Self {
+            stream,
+            text,
+            raw: raw.to_owned(),
+            offset,
+        }
+    }
+
+    /// Formats the log entry as `"[stream] text"`.
+    pub fn formatted(&self) -> String {
+        format!("[{}] {}", self.stream.tag(), self.text)
+    }
+}
+
+/// Strips all ANSI CSI and OSC escape sequences from `input`.
+pub fn strip_ansi(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' {
+            if let Some(&next) = chars.peek() {
+                if next == '[' {
+                    chars.next(); // consume '['
+                    // CSI sequence ends on a byte in 0x40..=0x7E
+                    for c in chars.by_ref() {
+                        if (0x40..=0x7e).contains(&(c as u32)) {
+                            break;
+                        }
+                    }
+                } else if next == ']' {
+                    chars.next(); // consume ']'
+                    // OSC sequence ends on BEL (0x07) or ST (ESC \)
+                    while let Some(c) = chars.next() {
+                        if c == '\x07' {
+                            break;
+                        }
+                        if c == '\x1b' && chars.peek() == Some(&'\\') {
+                            chars.next();
+                            break;
+                        }
+                    }
+                } else {
+                    chars.next();
+                }
+            }
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+/// A parsed span of text with associated ANSI styling attributes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnsiSpan {
+    pub text: String,
+    pub fg: Option<Color>,
+    pub bg: Option<Color>,
+    pub bold: bool,
+    pub dim: bool,
+    pub italic: bool,
+    pub underline: bool,
+}
+
+/// Converts an ANSI 256-color index to a RGB [`Color`].
+pub fn ansi_256_to_color(code: u8) -> Color {
+    match code {
+        0 => Color::rgb(0, 0, 0),
+        1 => Color::rgb(205, 49, 49),
+        2 => Color::rgb(13, 188, 121),
+        3 => Color::rgb(229, 229, 16),
+        4 => Color::rgb(36, 114, 200),
+        5 => Color::rgb(188, 63, 188),
+        6 => Color::rgb(17, 168, 205),
+        7 => Color::rgb(229, 229, 229),
+        8 => Color::rgb(102, 102, 102),
+        9 => Color::rgb(241, 76, 76),
+        10 => Color::rgb(35, 209, 139),
+        11 => Color::rgb(245, 245, 67),
+        12 => Color::rgb(59, 142, 234),
+        13 => Color::rgb(214, 112, 214),
+        14 => Color::rgb(41, 184, 219),
+        15 => Color::rgb(255, 255, 255),
+        16..=231 => {
+            let n = code - 16;
+            let r_idx = n / 36;
+            let g_idx = (n % 36) / 6;
+            let b_idx = n % 6;
+            let to_val = |idx| if idx == 0 { 0 } else { 55 + idx * 40 };
+            Color::rgb(to_val(r_idx), to_val(g_idx), to_val(b_idx))
+        }
+        232..=255 => {
+            let gray = 8 + (code - 232) * 10;
+            Color::rgb(gray, gray, gray)
+        }
+    }
+}
+
+/// Parses text containing ANSI escape sequences into styled [`AnsiSpan`]s.
+pub fn parse_ansi(input: &str) -> Vec<AnsiSpan> {
+    let mut spans = Vec::new();
+    let mut current_text = String::new();
+
+    let mut fg: Option<Color> = None;
+    let mut bg: Option<Color> = None;
+    let mut bold = false;
+    let mut dim = false;
+    let mut italic = false;
+    let mut underline = false;
+
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' && chars.peek() == Some(&'[') {
+            chars.next(); // consume '['
+            let mut params_str = String::new();
+            let mut final_char = 'm';
+            for c in chars.by_ref() {
+                if (0x40..=0x7e).contains(&(c as u32)) {
+                    final_char = c;
+                    break;
+                }
+                params_str.push(c);
+            }
+
+            if final_char == 'm' {
+                // Flush text before style changes
+                if !current_text.is_empty() {
+                    spans.push(AnsiSpan {
+                        text: std::mem::take(&mut current_text),
+                        fg,
+                        bg,
+                        bold,
+                        dim,
+                        italic,
+                        underline,
+                    });
+                }
+
+                let params: Vec<u32> = if params_str.is_empty() {
+                    vec![0]
+                } else {
+                    params_str
+                        .split(';')
+                        .filter_map(|s| s.parse::<u32>().ok())
+                        .collect()
+                };
+
+                let mut idx = 0;
+                while idx < params.len() {
+                    let code = params[idx];
+                    match code {
+                        0 => {
+                            fg = None;
+                            bg = None;
+                            bold = false;
+                            dim = false;
+                            italic = false;
+                            underline = false;
+                        }
+                        1 => bold = true,
+                        2 => dim = true,
+                        3 => italic = true,
+                        4 => underline = true,
+                        22 => {
+                            bold = false;
+                            dim = false;
+                        }
+                        23 => italic = false,
+                        24 => underline = false,
+                        30 => fg = Some(Color::rgb(0, 0, 0)),
+                        31 => fg = Some(Color::rgb(205, 49, 49)),
+                        32 => fg = Some(Color::rgb(13, 188, 121)),
+                        33 => fg = Some(Color::rgb(229, 229, 16)),
+                        34 => fg = Some(Color::rgb(36, 114, 200)),
+                        35 => fg = Some(Color::rgb(188, 63, 188)),
+                        36 => fg = Some(Color::rgb(17, 168, 205)),
+                        37 => fg = Some(Color::rgb(229, 229, 229)),
+                        38 => {
+                            if idx + 4 < params.len() && params[idx + 1] == 2 {
+                                fg = Some(Color::rgb(
+                                    params[idx + 2] as u8,
+                                    params[idx + 3] as u8,
+                                    params[idx + 4] as u8,
+                                ));
+                                idx += 4;
+                            } else if idx + 2 < params.len() && params[idx + 1] == 5 {
+                                fg = Some(ansi_256_to_color(params[idx + 2] as u8));
+                                idx += 2;
+                            }
+                        }
+                        39 => fg = None,
+                        40 => bg = Some(Color::rgb(0, 0, 0)),
+                        41 => bg = Some(Color::rgb(205, 49, 49)),
+                        42 => bg = Some(Color::rgb(13, 188, 121)),
+                        43 => bg = Some(Color::rgb(229, 229, 16)),
+                        44 => bg = Some(Color::rgb(36, 114, 200)),
+                        45 => bg = Some(Color::rgb(188, 63, 188)),
+                        46 => bg = Some(Color::rgb(17, 168, 205)),
+                        47 => bg = Some(Color::rgb(229, 229, 229)),
+                        48 => {
+                            if idx + 4 < params.len() && params[idx + 1] == 2 {
+                                bg = Some(Color::rgb(
+                                    params[idx + 2] as u8,
+                                    params[idx + 3] as u8,
+                                    params[idx + 4] as u8,
+                                ));
+                                idx += 4;
+                            } else if idx + 2 < params.len() && params[idx + 1] == 5 {
+                                bg = Some(ansi_256_to_color(params[idx + 2] as u8));
+                                idx += 2;
+                            }
+                        }
+                        49 => bg = None,
+                        90 => fg = Some(Color::rgb(102, 102, 102)),
+                        91 => fg = Some(Color::rgb(241, 76, 76)),
+                        92 => fg = Some(Color::rgb(35, 209, 139)),
+                        93 => fg = Some(Color::rgb(245, 245, 67)),
+                        94 => fg = Some(Color::rgb(59, 142, 234)),
+                        95 => fg = Some(Color::rgb(214, 112, 214)),
+                        96 => fg = Some(Color::rgb(41, 184, 219)),
+                        97 => fg = Some(Color::rgb(255, 255, 255)),
+                        100 => bg = Some(Color::rgb(102, 102, 102)),
+                        101 => bg = Some(Color::rgb(241, 76, 76)),
+                        102 => bg = Some(Color::rgb(35, 209, 139)),
+                        103 => bg = Some(Color::rgb(245, 245, 67)),
+                        104 => bg = Some(Color::rgb(59, 142, 234)),
+                        105 => bg = Some(Color::rgb(214, 112, 214)),
+                        106 => bg = Some(Color::rgb(41, 184, 219)),
+                        107 => bg = Some(Color::rgb(255, 255, 255)),
+                        _ => {}
+                    }
+                    idx += 1;
+                }
+            }
+        } else if ch == '\x1b' && chars.peek() == Some(&']') {
+            chars.next();
+            while let Some(c) = chars.next() {
+                if c == '\x07' {
+                    break;
+                }
+                if c == '\x1b' && chars.peek() == Some(&'\\') {
+                    chars.next();
+                    break;
+                }
+            }
+        } else if ch == '\x1b' {
+            chars.next();
+        } else {
+            current_text.push(ch);
+        }
+    }
+
+    if !current_text.is_empty() {
+        spans.push(AnsiSpan {
+            text: current_text,
+            fg,
+            bg,
+            bold,
+            dim,
+            italic,
+            underline,
+        });
+    }
+
+    spans
+}
+
+/// Converts an ANSI string into clean text plus styled [`TextRun`]s.
+pub fn ansi_to_text_runs(input: &str) -> (String, Vec<TextRun>) {
+    let spans = parse_ansi(input);
+    let mut full_text = String::new();
+    let mut runs = Vec::new();
+
+    for span in spans {
+        let start = full_text.len();
+        full_text.push_str(&span.text);
+        let end = full_text.len();
+
+        if span.fg.is_some()
+            || span.bg.is_some()
+            || span.bold
+            || span.dim
+            || span.italic
+            || span.underline
+        {
+            let mut style = TextStyle::new();
+            style.bold = span.bold;
+            style.dimmed = span.dim;
+            style.italic = span.italic;
+            style.underline = span.underline;
+            style.monospace = true;
+            style.fg_color = span.fg;
+            style.bg_color = span.bg;
+            runs.push(TextRun::new(start..end, style));
+        }
+    }
+
+    (full_text, runs)
+}
+
+/// Formats a [`Duration`] as a readable elapsed timer string.
+pub fn format_duration(d: Duration) -> String {
+    let total_secs = d.as_secs_f64();
+    if total_secs < 60.0 {
+        format!("{:.1}s", total_secs)
+    } else {
+        let mins = (total_secs / 60.0).floor() as u64;
+        let secs = total_secs % 60.0;
+        format!("{}m {:04.1}s", mins, secs)
+    }
+}
+
+/// Lifecycle status for a configured job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum JobStatus {
+    Pending,
+    Running,
+    Succeeded,
+    Failed,
+    Cancelled,
+}
+
+impl JobStatus {
+    /// Visual status pill string.
+    pub fn pill(self) -> &'static str {
+        match self {
+            JobStatus::Pending => "[⏳ PENDING]",
+            JobStatus::Running => "[▶ RUNNING]",
+            JobStatus::Succeeded => "[✔ PASS]",
+            JobStatus::Failed => "[✖ FAIL]",
+            JobStatus::Cancelled => "[⊘ CANCEL]",
+        }
+    }
+
+    /// Whether this job has reached a terminal outcome.
+    pub fn is_terminal(self) -> bool {
+        matches!(
+            self,
+            JobStatus::Succeeded | JobStatus::Failed | JobStatus::Cancelled
+        )
+    }
+
+    /// Whether this job is currently running.
+    pub fn is_running(self) -> bool {
+        matches!(self, JobStatus::Running)
+    }
+
+    /// Whether this job is queued pending execution.
+    pub fn is_pending(self) -> bool {
+        matches!(self, JobStatus::Pending)
+    }
+}
+
+/// Unique numerical identifier for a job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct JobId(pub usize);
+
+/// Configured job specification and execution state.
+#[derive(Debug, Clone)]
+pub struct Job {
+    pub id: JobId,
+    pub name: String,
+    pub command: String,
+    pub args: Vec<String>,
+    pub status: JobStatus,
+    pub start_time: Option<Instant>,
+    pub duration: Duration,
+    pub exit_code: Option<i32>,
+    pub log_buffer: Vec<LogEntry>,
+    pub max_log_lines: usize,
+}
+
+impl Job {
+    /// Creates a new job with `Pending` status.
+    pub fn new(id: JobId, name: &str, command: &str, args: &[&str]) -> Self {
+        Self {
+            id,
+            name: name.to_owned(),
+            command: command.to_owned(),
+            args: args.iter().map(|s| s.to_string()).collect(),
+            status: JobStatus::Pending,
+            start_time: None,
+            duration: Duration::ZERO,
+            exit_code: None,
+            log_buffer: Vec::new(),
+            max_log_lines: 1000,
+        }
+    }
+
+    /// Current elapsed execution duration. Freezes once the job reaches a terminal state.
+    pub fn elapsed(&self) -> Duration {
+        match self.status {
+            JobStatus::Pending => Duration::ZERO,
+            JobStatus::Running => self.start_time.map_or(Duration::ZERO, |t| t.elapsed()),
+            JobStatus::Succeeded | JobStatus::Failed | JobStatus::Cancelled => self.duration,
+        }
+    }
+
+    /// Formatted elapsed timer string.
+    pub fn formatted_elapsed(&self) -> String {
+        format_duration(self.elapsed())
+    }
+
+    /// Table row representation for display in `DataList`.
+    pub fn display_row(&self) -> String {
+        let cmd_display = if self.args.is_empty() {
+            self.command.clone()
+        } else {
+            format!("{} {}", self.command, self.args.join(" "))
+        };
+        format!(
+            "#{:<2} {:<16} {:<12} {:>6}  {}",
+            self.id.0,
+            self.name,
+            self.status.pill(),
+            self.formatted_elapsed(),
+            cmd_display
+        )
+    }
+
+    /// Appends a line to the job's log buffer.
+    pub fn append_log(&mut self, stream: StreamKind, raw: &str) {
+        let offset = self.elapsed();
+        let entry = LogEntry::new(stream, raw, offset);
+        self.log_buffer.push(entry);
+        if self.log_buffer.len() > self.max_log_lines {
+            let overflow = self.log_buffer.len() - self.max_log_lines;
+            self.log_buffer.drain(0..overflow);
+        }
+    }
+
+    /// Formatted text of all accumulated log lines.
+    pub fn full_log_text(&self) -> String {
+        if self.log_buffer.is_empty() {
+            return String::new();
+        }
+        self.log_buffer
+            .iter()
+            .map(|e| e.formatted())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Resets the job to `Pending` state, clearing logs and timers.
+    pub fn reset(&mut self) {
+        self.status = JobStatus::Pending;
+        self.start_time = None;
+        self.duration = Duration::ZERO;
+        self.exit_code = None;
+        self.log_buffer.clear();
+    }
+}
+
+/// One step in a scripted/simulated run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScriptStep {
+    pub delay: Duration,
+    pub stream: StreamKind,
+    pub line: String,
+}
+
+impl ScriptStep {
+    pub fn new(delay_ms: u64, stream: StreamKind, line: &str) -> Self {
+        Self {
+            delay: Duration::from_millis(delay_ms),
+            stream,
+            line: line.to_owned(),
+        }
+    }
+}
+
+/// Messages emitted from background workers to the runner coordinator.
+#[derive(Debug, Clone)]
+pub enum JobMessage {
+    Started { job_id: JobId },
+    Output { job_id: JobId, stream: StreamKind, line: String },
+    Completed { job_id: JobId, exit_code: i32, duration: Duration },
+    Failed { job_id: JobId, error: String, duration: Duration },
+    Cancelled { job_id: JobId, duration: Duration },
+}
+
+/// Handle to an active worker thread.
+pub struct WorkerHandle {
+    pub job_id: JobId,
+    pub cancel_flag: Arc<AtomicBool>,
+    pub join_handle: Option<JoinHandle<()>>,
+}
+
+impl WorkerHandle {
+    /// Requests cancellation for this worker.
+    pub fn cancel(&self) {
+        self.cancel_flag.store(true, Ordering::SeqCst);
+    }
+
+    /// Joins the worker thread.
+    pub fn join(mut self) {
+        if let Some(h) = self.join_handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+/// Spawns a real subprocess job with piped output.
+pub fn spawn_real_job(
+    job_id: JobId,
+    command: String,
+    args: Vec<String>,
+    sender: Sender<JobMessage>,
+    cancel_flag: Arc<AtomicBool>,
+    proxy: Option<(UiProxy, TaskToken)>,
+) -> JoinHandle<()> {
+    thread::spawn(move || {
+        let start = Instant::now();
+        let _ = sender.send(JobMessage::Started { job_id });
+        if let Some((ref p, ref t)) = proxy {
+            let _ = p.progress(t, 0.0);
+        }
+
+        let child_res = Command::new(&command)
+            .args(&args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn();
+
+        let mut child: Child = match child_res {
+            Ok(c) => c,
+            Err(err) => {
+                let _ = sender.send(JobMessage::Failed {
+                    job_id,
+                    error: err.to_string(),
+                    duration: start.elapsed(),
+                });
+                if let Some((ref p, ref t)) = proxy {
+                    let _ = p.fail(t, err.to_string());
+                }
+                return;
+            }
+        };
+
+        let stdout = child.stdout.take();
+        let stderr = child.stderr.take();
+
+        let (stream_tx, stream_rx) = mpsc::channel::<(StreamKind, String)>();
+
+        let mut reader_handles = Vec::new();
+        if let Some(out) = stdout {
+            let tx = stream_tx.clone();
+            reader_handles.push(thread::spawn(move || {
+                let reader = BufReader::new(out);
+                for line in reader.lines().flatten() {
+                    if tx.send((StreamKind::Stdout, line)).is_err() {
+                        break;
+                    }
+                }
+            }));
+        }
+        if let Some(err) = stderr {
+            let tx = stream_tx.clone();
+            reader_handles.push(thread::spawn(move || {
+                let reader = BufReader::new(err);
+                for line in reader.lines().flatten() {
+                    if tx.send((StreamKind::Stderr, line)).is_err() {
+                        break;
+                    }
+                }
+            }));
+        }
+        drop(stream_tx);
+
+        let mut was_cancelled = false;
+        loop {
+            if cancel_flag.load(Ordering::SeqCst) {
+                was_cancelled = true;
+                let _ = child.kill();
+                break;
+            }
+
+            match stream_rx.recv_timeout(Duration::from_millis(30)) {
+                Ok((stream, line)) => {
+                    let _ = sender.send(JobMessage::Output {
+                        job_id,
+                        stream,
+                        line,
+                    });
+                    if let Some((ref p, ref t)) = proxy {
+                        let _ = p.progress(t, 0.0);
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    // Check child status
+                    if let Ok(Some(_)) = child.try_wait() {
+                        break;
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    break;
+                }
+            }
+        }
+
+        // Drain any remaining output
+        while let Ok((stream, line)) = stream_rx.try_recv() {
+            let _ = sender.send(JobMessage::Output {
+                job_id,
+                stream,
+                line,
+            });
+        }
+
+        for h in reader_handles {
+            let _ = h.join();
+        }
+
+        let exit_code = child.wait().ok().and_then(|s| s.code()).unwrap_or(0);
+        let duration = start.elapsed();
+
+        if was_cancelled {
+            let _ = sender.send(JobMessage::Cancelled { job_id, duration });
+        } else {
+            let _ = sender.send(JobMessage::Completed {
+                job_id,
+                exit_code,
+                duration,
+            });
+        }
+        if let Some((ref p, ref t)) = proxy {
+            let _ = p.finish(t);
+        }
+    })
+}
+
+/// Spawns a deterministic simulated job replaying scripted steps.
+pub fn spawn_simulated_job(
+    job_id: JobId,
+    steps: Vec<ScriptStep>,
+    final_exit_code: i32,
+    sender: Sender<JobMessage>,
+    cancel_flag: Arc<AtomicBool>,
+    proxy: Option<(UiProxy, TaskToken)>,
+) -> JoinHandle<()> {
+    thread::spawn(move || {
+        let start = Instant::now();
+        let _ = sender.send(JobMessage::Started { job_id });
+        if let Some((ref p, ref t)) = proxy {
+            let _ = p.progress(t, 0.0);
+        }
+
+        for step in steps {
+            if cancel_flag.load(Ordering::SeqCst) {
+                let duration = start.elapsed();
+                let _ = sender.send(JobMessage::Cancelled { job_id, duration });
+                if let Some((ref p, ref t)) = proxy {
+                    let _ = p.finish(t);
+                }
+                return;
+            }
+
+            if step.delay > Duration::ZERO {
+                let chunks = (step.delay.as_millis() / 15).max(1);
+                let chunk_dur = Duration::from_millis(15);
+                for _ in 0..chunks {
+                    if cancel_flag.load(Ordering::SeqCst) {
+                        let duration = start.elapsed();
+                        let _ = sender.send(JobMessage::Cancelled { job_id, duration });
+                        if let Some((ref p, ref t)) = proxy {
+                            let _ = p.finish(t);
+                        }
+                        return;
+                    }
+                    thread::sleep(chunk_dur);
+                }
+            }
+
+            let _ = sender.send(JobMessage::Output {
+                job_id,
+                stream: step.stream,
+                line: step.line,
+            });
+            if let Some((ref p, ref t)) = proxy {
+                let _ = p.progress(t, 0.0);
+            }
+        }
+
+        let duration = start.elapsed();
+        let _ = sender.send(JobMessage::Completed {
+            job_id,
+            exit_code: final_exit_code,
+            duration,
+        });
+        if let Some((ref p, ref t)) = proxy {
+            let _ = p.finish(t);
+        }
+    })
+}
+
+/// Runner queue coordinating jobs with bounded concurrency.
+pub struct JobRunner {
+    pub jobs: Vec<Job>,
+    pub concurrency_limit: usize,
+    pub selected_index: usize,
+    pub is_running: bool,
+    sender: Sender<JobMessage>,
+    receiver: Receiver<JobMessage>,
+    workers: HashMap<JobId, WorkerHandle>,
+    simulated_scripts: HashMap<JobId, (Vec<ScriptStep>, i32)>,
+    use_simulated: bool,
+}
+
+impl JobRunner {
+    /// Creates a new job runner with a bounded concurrency limit.
+    pub fn new(jobs: Vec<Job>, concurrency_limit: usize) -> Self {
+        let (sender, receiver) = mpsc::channel();
+        Self {
+            jobs,
+            concurrency_limit: concurrency_limit.clamp(1, 16),
+            selected_index: 0,
+            is_running: false,
+            sender,
+            receiver,
+            workers: HashMap::new(),
+            simulated_scripts: HashMap::new(),
+            use_simulated: false,
+        }
+    }
+
+    /// Sets whether to use simulated execution for all jobs.
+    pub fn set_use_simulated(&mut self, simulated: bool) {
+        self.use_simulated = simulated;
+    }
+
+    /// Sets a scripted execution sequence for a specific job.
+    pub fn set_script(&mut self, job_id: JobId, steps: Vec<ScriptStep>, exit_code: i32) {
+        self.simulated_scripts.insert(job_id, (steps, exit_code));
+    }
+
+    /// Updates the concurrency limit (clamped to 1..=16).
+    pub fn set_concurrency_limit(&mut self, limit: usize) {
+        self.concurrency_limit = limit.clamp(1, 16);
+    }
+
+    /// Currently selected job, if any.
+    pub fn selected_job(&self) -> Option<&Job> {
+        self.jobs.get(self.selected_index)
+    }
+
+    /// Currently selected job mutably, if any.
+    pub fn selected_job_mut(&mut self) -> Option<&mut Job> {
+        self.jobs.get_mut(self.selected_index)
+    }
+
+    /// Selects a job by its index in the jobs list.
+    pub fn select(&mut self, index: usize) {
+        if index < self.jobs.len() {
+            self.selected_index = index;
+        }
+    }
+
+    /// Finds a job by its [`JobId`].
+    pub fn find_job(&self, id: JobId) -> Option<&Job> {
+        self.jobs.iter().find(|j| j.id == id)
+    }
+
+    /// Finds a job mutably by its [`JobId`].
+    pub fn find_job_mut(&mut self, id: JobId) -> Option<&mut Job> {
+        self.jobs.iter_mut().find(|j| j.id == id)
+    }
+
+    /// Starts all pending jobs subject to the bounded concurrency limit.
+    pub fn start_all(&mut self, proxy: Option<UiProxy>) {
+        self.is_running = true;
+        self.schedule_pending(proxy);
+    }
+
+    /// Cancels all running jobs and sets pending jobs to Cancelled.
+    pub fn stop_all(&mut self) {
+        for worker in self.workers.values() {
+            worker.cancel();
+        }
+        for job in &mut self.jobs {
+            if job.status == JobStatus::Pending || job.status == JobStatus::Running {
+                job.status = JobStatus::Cancelled;
+                job.duration = job.elapsed();
+            }
+        }
+        self.is_running = false;
+    }
+
+    /// Resets all jobs to `Pending` and clears all logs.
+    pub fn reset_all(&mut self) {
+        self.stop_all();
+        for job in &mut self.jobs {
+            job.reset();
+        }
+    }
+
+    /// Spawns pending jobs while active workers are below `concurrency_limit`.
+    pub fn schedule_pending(&mut self, proxy: Option<UiProxy>) {
+        if !self.is_running {
+            return;
+        }
+
+        while self.workers.len() < self.concurrency_limit {
+            let next_pending = self
+                .jobs
+                .iter_mut()
+                .find(|j| j.status == JobStatus::Pending);
+
+            let Some(job) = next_pending else {
+                break;
+            };
+
+            let id = job.id;
+            job.status = JobStatus::Running;
+            job.start_time = Some(Instant::now());
+
+            let cancel_flag = Arc::new(AtomicBool::new(false));
+            let token_opt = proxy.as_ref().map(|p| (p.clone(), p.start_task()));
+
+            let join_handle = if self.use_simulated
+                || self.simulated_scripts.contains_key(&id)
+            {
+                let (steps, code) = self
+                    .simulated_scripts
+                    .get(&id)
+                    .cloned()
+                    .unwrap_or_else(|| {
+                        (
+                            vec![
+                                ScriptStep::new(20, StreamKind::Stdout, "Simulated run start"),
+                                ScriptStep::new(30, StreamKind::Stdout, "Working..."),
+                                ScriptStep::new(20, StreamKind::Stdout, "Done."),
+                            ],
+                            0,
+                        )
+                    });
+                spawn_simulated_job(
+                    id,
+                    steps,
+                    code,
+                    self.sender.clone(),
+                    Arc::clone(&cancel_flag),
+                    token_opt,
+                )
+            } else {
+                spawn_real_job(
+                    id,
+                    job.command.clone(),
+                    job.args.clone(),
+                    self.sender.clone(),
+                    Arc::clone(&cancel_flag),
+                    token_opt,
+                )
+            };
+
+            self.workers.insert(
+                id,
+                WorkerHandle {
+                    job_id: id,
+                    cancel_flag,
+                    join_handle: Some(join_handle),
+                },
+            );
+        }
+
+        if self.workers.is_empty() && self.pending_count() == 0 {
+            self.is_running = false;
+        }
+    }
+
+    /// Drains all pending messages from background workers and applies them.
+    pub fn drain_messages(&mut self, proxy: Option<UiProxy>) {
+        let mut completed_any = false;
+        while let Ok(msg) = self.receiver.try_recv() {
+            match msg {
+                JobMessage::Started { job_id } => {
+                    if let Some(job) = self.find_job_mut(job_id) {
+                        job.status = JobStatus::Running;
+                        if job.start_time.is_none() {
+                            job.start_time = Some(Instant::now());
+                        }
+                    }
+                }
+                JobMessage::Output {
+                    job_id,
+                    stream,
+                    line,
+                } => {
+                    if let Some(job) = self.find_job_mut(job_id) {
+                        job.append_log(stream, &line);
+                    }
+                }
+                JobMessage::Completed {
+                    job_id,
+                    exit_code,
+                    duration,
+                } => {
+                    if let Some(worker) = self.workers.remove(&job_id) {
+                        worker.join();
+                    }
+                    if let Some(job) = self.find_job_mut(job_id) {
+                        job.status = if exit_code == 0 {
+                            JobStatus::Succeeded
+                        } else {
+                            JobStatus::Failed
+                        };
+                        job.duration = duration;
+                        job.exit_code = Some(exit_code);
+                    }
+                    completed_any = true;
+                }
+                JobMessage::Failed {
+                    job_id,
+                    error,
+                    duration,
+                } => {
+                    if let Some(worker) = self.workers.remove(&job_id) {
+                        worker.join();
+                    }
+                    if let Some(job) = self.find_job_mut(job_id) {
+                        job.status = JobStatus::Failed;
+                        job.duration = duration;
+                        job.append_log(StreamKind::System, &format!("Spawn failed: {error}"));
+                    }
+                    completed_any = true;
+                }
+                JobMessage::Cancelled { job_id, duration } => {
+                    if let Some(worker) = self.workers.remove(&job_id) {
+                        worker.join();
+                    }
+                    if let Some(job) = self.find_job_mut(job_id) {
+                        job.status = JobStatus::Cancelled;
+                        job.duration = duration;
+                    }
+                    completed_any = true;
+                }
+            }
+        }
+
+        if completed_any && self.is_running {
+            self.schedule_pending(proxy);
+        }
+    }
+
+    /// Number of currently running jobs.
+    pub fn active_count(&self) -> usize {
+        self.workers.len()
+    }
+
+    /// Number of pending jobs.
+    pub fn pending_count(&self) -> usize {
+        self.jobs.iter().filter(|j| j.status.is_pending()).count()
+    }
+
+    /// Number of succeeded jobs.
+    pub fn succeeded_count(&self) -> usize {
+        self.jobs
+            .iter()
+            .filter(|j| j.status == JobStatus::Succeeded)
+            .count()
+    }
+
+    /// Number of failed jobs.
+    pub fn failed_count(&self) -> usize {
+        self.jobs
+            .iter()
+            .filter(|j| j.status == JobStatus::Failed)
+            .count()
+    }
+
+    /// Number of cancelled jobs.
+    pub fn cancelled_count(&self) -> usize {
+        self.jobs
+            .iter()
+            .filter(|j| j.status == JobStatus::Cancelled)
+            .count()
+    }
+
+    /// Summary stats text.
+    pub fn summary_text(&self) -> String {
+        format!(
+            "Total: {} | Active: {}/{} | Done: {} | Failed: {} | Pending: {}",
+            self.jobs.len(),
+            self.active_count(),
+            self.concurrency_limit,
+            self.succeeded_count(),
+            self.failed_count(),
+            self.pending_count()
+        )
+    }
+
+    /// Table rows for all jobs formatted for `DataList`.
+    pub fn display_rows(&self) -> Vec<String> {
+        self.jobs.iter().map(|j| j.display_row()).collect()
+    }
+}
+
+/// Default set of demo jobs for the dashboard.
+pub fn default_demo_jobs() -> Vec<Job> {
+    vec![
+        Job::new(JobId(1), "cargo-check", "cargo", &["check", "--lib"]),
+        Job::new(JobId(2), "cargo-test", "cargo", &["test", "--lib", "--", "widget"]),
+        Job::new(JobId(3), "clippy-lint", "cargo", &["clippy", "--lib"]),
+        Job::new(JobId(4), "code-format", "cargo", &["fmt", "--", "--check"]),
+        Job::new(JobId(5), "doc-build", "cargo", &["doc", "--no-deps"]),
+        Job::new(JobId(6), "backlog-check", "python3", &["scripts/check_backlog.py"]),
+    ]
+}
+
+/// Simulated demo scripts with rich ANSI color sequences.
+pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
+    let mut map = HashMap::new();
+    map.insert(
+        JobId(1),
+        (
+            vec![
+                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32m    Checking\x1b[0m nrg v1.0.0 (/home/chris/nrg)"),
+                ScriptStep::new(30, StreamKind::Stdout, "\x1b[32m    Finished\x1b[0m `dev` profile [unoptimized + debuginfo] in 0.35s"),
+            ],
+            0,
+        ),
+    );
+    map.insert(
+        JobId(2),
+        (
+            vec![
+                ScriptStep::new(20, StreamKind::Stdout, "\x1b[1;34m    Running\x1b[0m unittests src/lib.rs"),
+                ScriptStep::new(25, StreamKind::Stdout, "test widgets::tests::abstractable_widget_types ... \x1b[32mok\x1b[0m"),
+                ScriptStep::new(25, StreamKind::Stdout, "test widgets::tests::rich_text_runs_and_style ... \x1b[32mok\x1b[0m"),
+                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32mtest result: ok\x1b[0m. 2 passed; 0 failed; finished in 0.04s"),
+            ],
+            0,
+        ),
+    );
+    map.insert(
+        JobId(3),
+        (
+            vec![
+                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32m    Checking\x1b[0m clippy checks"),
+                ScriptStep::new(30, StreamKind::Stderr, "\x1b[33mwarning\x1b[0m: item `unused_var` is never read"),
+                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32m    Finished\x1b[0m clippy passed with 1 warning"),
+            ],
+            0,
+        ),
+    );
+    map.insert(
+        JobId(4),
+        (
+            vec![
+                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32m    Checking\x1b[0m formatting conventions"),
+                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32m    Formatting\x1b[0m 100% clean"),
+            ],
+            0,
+        ),
+    );
+    map.insert(
+        JobId(5),
+        (
+            vec![
+                ScriptStep::new(25, StreamKind::Stdout, "\x1b[32m Documenting\x1b[0m nrg v1.0.0"),
+                ScriptStep::new(30, StreamKind::Stdout, "\x1b[32m    Finished\x1b[0m dev [unoptimized] target(s) in 0.62s"),
+            ],
+            0,
+        ),
+    );
+    map.insert(
+        JobId(6),
+        (
+            vec![
+                ScriptStep::new(20, StreamKind::Stdout, "backlog hygiene: 200 rows checked, \x1b[32m0 issue(s)\x1b[0m, 0 warning(s)"),
+            ],
+            0,
+        ),
+    );
+    map
+}
+
+/// Widget IDs for the job runner view.
+#[derive(Debug, Clone, Copy)]
+pub struct JobRunnerWidgetIds {
+    pub window: WidgetId,
+    pub title_label: WidgetId,
+    pub stats_label: WidgetId,
+    pub run_btn: WidgetId,
+    pub stop_btn: WidgetId,
+    pub clear_btn: WidgetId,
+    pub dec_concurrency_btn: WidgetId,
+    pub concurrency_label: WidgetId,
+    pub inc_concurrency_btn: WidgetId,
+    pub jobs_header_label: WidgetId,
+    pub jobs_list: WidgetId,
+    pub log_header_label: WidgetId,
+    pub selected_status_label: WidgetId,
+    pub log_text_area: WidgetId,
+    pub status_label: WidgetId,
+}
+
+/// Builds the dashboard UI layout on any [`Backend`].
+pub fn build_job_runner_ui<B: nrg::Backend>(
+    ui: &mut Ui<B>,
+    runner: &JobRunner,
+) -> GuiResult<JobRunnerWidgetIds> {
+    let window = ui.create(WidgetKind::Window, Some("Job Runner & Build Dashboard"))?;
+    ui.set_size(window, 880, 600)?;
+
+    let root = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(root, ContainerDirection::Vertical)?;
+    ui.set_container_padding(root, 12)?;
+    ui.set_container_gap(root, 8)?;
+    ui.set_flex_grow(root, 1.0)?;
+    ui.attach(window, root)?;
+
+    // Header row
+    let header_row = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(header_row, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(header_row, 12)?;
+    ui.attach(root, header_row)?;
+
+    let title_label = ui.create(
+        WidgetKind::Label,
+        Some("nrg Job Runner & Build Dashboard"),
+    )?;
+    ui.attach(header_row, title_label)?;
+    ui.set_size(title_label, 280, 24)?;
+
+    let stats_label = ui.create(WidgetKind::Label, Some(&runner.summary_text()))?;
+    ui.attach(header_row, stats_label)?;
+    ui.set_flex_grow(stats_label, 1.0)?;
+
+    // Toolbar row
+    let toolbar_row = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(toolbar_row, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(toolbar_row, 8)?;
+    ui.attach(root, toolbar_row)?;
+
+    let run_btn = ui.create(WidgetKind::Button, Some("▶ Run All"))?;
+    ui.attach(toolbar_row, run_btn)?;
+    ui.set_size(run_btn, 100, 28)?;
+
+    let stop_btn = ui.create(WidgetKind::Button, Some("⏹ Stop All"))?;
+    ui.attach(toolbar_row, stop_btn)?;
+    ui.set_size(stop_btn, 100, 28)?;
+
+    let clear_btn = ui.create(WidgetKind::Button, Some("🗑 Clear / Reset"))?;
+    ui.attach(toolbar_row, clear_btn)?;
+    ui.set_size(clear_btn, 120, 28)?;
+
+    let dec_concurrency_btn = ui.create(WidgetKind::Button, Some("[-]"))?;
+    ui.attach(toolbar_row, dec_concurrency_btn)?;
+    ui.set_size(dec_concurrency_btn, 36, 28)?;
+
+    let conc_text = format!("Concurrency: {}", runner.concurrency_limit);
+    let concurrency_label = ui.create(WidgetKind::Label, Some(&conc_text))?;
+    ui.attach(toolbar_row, concurrency_label)?;
+    ui.set_size(concurrency_label, 130, 28)?;
+
+    let inc_concurrency_btn = ui.create(WidgetKind::Button, Some("[+]"))?;
+    ui.attach(toolbar_row, inc_concurrency_btn)?;
+    ui.set_size(inc_concurrency_btn, 36, 28)?;
+
+    // Split layout (Left: Jobs List, Right: Log Output)
+    let split_row = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(split_row, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(split_row, 12)?;
+    ui.set_flex_grow(split_row, 1.0)?;
+    ui.attach(root, split_row)?;
+
+    // Left Column
+    let left_col = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(left_col, ContainerDirection::Vertical)?;
+    ui.set_container_gap(left_col, 4)?;
+    ui.set_flex_grow(left_col, 1.0)?;
+    ui.attach(split_row, left_col)?;
+
+    let jobs_header_label = ui.create(WidgetKind::Label, Some("Configured Jobs:"))?;
+    ui.attach(left_col, jobs_header_label)?;
+    ui.set_size(jobs_header_label, 200, 20)?;
+
+    let jobs_list = ui.create(WidgetKind::DataList, None)?;
+    ui.attach(left_col, jobs_list)?;
+    ui.set_min_size(jobs_list, 380, 400)?;
+    ui.set_flex_grow(jobs_list, 1.0)?;
+    ui.set_data_list_items(jobs_list, &runner.display_rows())?;
+
+    // Right Column
+    let right_col = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(right_col, ContainerDirection::Vertical)?;
+    ui.set_container_gap(right_col, 4)?;
+    ui.set_flex_grow(right_col, 1.0)?;
+    ui.attach(split_row, right_col)?;
+
+    let log_header_label = ui.create(WidgetKind::Label, Some("Log Output:"))?;
+    ui.attach(right_col, log_header_label)?;
+    ui.set_size(log_header_label, 300, 20)?;
+
+    let selected_status_label = ui.create(
+        WidgetKind::Label,
+        Some("Status: [⏳ PENDING] | Elapsed: 0.0s"),
+    )?;
+    ui.attach(right_col, selected_status_label)?;
+    ui.set_size(selected_status_label, 300, 20)?;
+
+    let log_text_area = ui.create(WidgetKind::TextArea, Some(""))?;
+    ui.attach(right_col, log_text_area)?;
+    ui.set_min_size(log_text_area, 380, 370)?;
+    ui.set_flex_grow(log_text_area, 1.0)?;
+
+    // Bottom Status Bar
+    let status_label = ui.create(WidgetKind::Label, Some("Ready."))?;
+    ui.attach(root, status_label)?;
+    ui.set_min_size(status_label, 0, 22)?;
+
+    let ids = JobRunnerWidgetIds {
+        window,
+        title_label,
+        stats_label,
+        run_btn,
+        stop_btn,
+        clear_btn,
+        dec_concurrency_btn,
+        concurrency_label,
+        inc_concurrency_btn,
+        jobs_header_label,
+        jobs_list,
+        log_header_label,
+        selected_status_label,
+        log_text_area,
+        status_label,
+    };
+
+    ui.set_layout_root(window)?;
+    refresh_job_runner_ui(ui, &ids, runner)?;
+    Ok(ids)
+}
+
+/// Refreshes all widgets in the job runner UI according to current runner state.
+pub fn refresh_job_runner_ui<B: nrg::Backend>(
+    ui: &mut Ui<B>,
+    ids: &JobRunnerWidgetIds,
+    runner: &JobRunner,
+) -> GuiResult<()> {
+    ui.set_data_list_items(ids.jobs_list, &runner.display_rows())?;
+    ui.set_text(ids.stats_label, &runner.summary_text())?;
+    ui.set_text(
+        ids.concurrency_label,
+        &format!("Concurrency: {}", runner.concurrency_limit),
+    )?;
+
+    ui.set_enabled(ids.run_btn, !runner.is_running && runner.pending_count() > 0)?;
+    ui.set_enabled(ids.stop_btn, runner.is_running || runner.active_count() > 0)?;
+    ui.set_enabled(ids.clear_btn, !runner.is_running)?;
+
+    if let Some(job) = runner.selected_job() {
+        let header = format!("Log: #{} {} {}", job.id.0, job.name, job.status.pill());
+        ui.set_text(ids.log_header_label, &header)?;
+        let status_desc = format!(
+            "Status: {} | Elapsed: {} | Exit: {}",
+            job.status.pill(),
+            job.formatted_elapsed(),
+            job.exit_code.map_or("-".to_string(), |c| c.to_string())
+        );
+        ui.set_text(ids.selected_status_label, &status_desc)?;
+        ui.set_text(ids.log_text_area, &job.full_log_text())?;
+    } else {
+        ui.set_text(ids.log_header_label, "Log Output (No job selected)")?;
+        ui.set_text(ids.selected_status_label, "Select a job to view output")?;
+        ui.set_text(ids.log_text_area, "")?;
+    }
+
+    let status_bar_msg = if runner.is_running {
+        format!(
+            "Running {} active jobs ({} pending)...",
+            runner.active_count(),
+            runner.pending_count()
+        )
+    } else if runner.succeeded_count() + runner.failed_count() > 0 {
+        format!(
+            "Completed: {} succeeded, {} failed.",
+            runner.succeeded_count(),
+            runner.failed_count()
+        )
+    } else {
+        "Ready.".to_string()
+    };
+    ui.set_text(ids.status_label, &status_bar_msg)?;
+
+    Ok(())
+}

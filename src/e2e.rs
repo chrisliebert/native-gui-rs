@@ -337,6 +337,7 @@ pub enum Operation {
     Scroll,
     DragTo,
     Close,
+    Screenshot,
 }
 
 impl Operation {
@@ -354,6 +355,7 @@ impl Operation {
             Self::Scroll => "e2e.scroll",
             Self::DragTo => "e2e.drag_to",
             Self::Close => "e2e.close",
+            Self::Screenshot => "e2e.screenshot",
         }
     }
 }
@@ -469,6 +471,300 @@ enum Relation {
     ChildOf(Box<Locator>),
     DescendantOf(Box<Locator>),
     InWindow(Box<Locator>),
+}
+
+/// Target surface for an in-process E2E screenshot capture.
+#[derive(Debug, Clone)]
+pub enum CaptureTarget {
+    /// A specific top-level window or dialog by widget ID.
+    Window(WidgetId),
+    /// A specific element resolved by locator query.
+    Element(Locator),
+    /// The overall application viewport / active window canvas.
+    Viewport,
+}
+
+/// In-memory RGBA8 raster image produced by an E2E screenshot capture.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaptureImage {
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// Raw RGBA8 pixel bytes (row-major, top-to-bottom, 4 bytes per pixel: R, G, B, A).
+    pub data: Vec<u8>,
+}
+
+/// Alias for [`CaptureImage`].
+pub type RgbaImage = CaptureImage;
+
+impl CaptureImage {
+    /// Creates a new `CaptureImage` from pixel dimensions and raw RGBA8 data.
+    pub fn new(width: u32, height: u32, data: Vec<u8>) -> Self {
+        Self { width, height, data }
+    }
+
+    /// Returns the image width in pixels.
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    /// Returns the image height in pixels.
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
+    /// Returns a slice over the raw RGBA8 pixel bytes.
+    pub fn data(&self) -> &[u8] {
+        &self.data
+    }
+
+    /// Returns a slice over the raw RGBA8 pixel bytes (alias for data).
+    pub fn pixels(&self) -> &[u8] {
+        &self.data
+    }
+
+    /// Reads the RGBA8 color of a pixel at `(x, y)`.
+    pub fn pixel(&self, x: u32, y: u32) -> Option<[u8; 4]> {
+        if x < self.width && y < self.height {
+            let idx = ((y * self.width + x) * 4) as usize;
+            if idx + 4 <= self.data.len() {
+                return Some([
+                    self.data[idx],
+                    self.data[idx + 1],
+                    self.data[idx + 2],
+                    self.data[idx + 3],
+                ]);
+            }
+        }
+        None
+    }
+
+    /// Encodes this RGBA image into PNG bytes without external dependencies.
+    pub fn to_png(&self) -> GuiResult<Vec<u8>> {
+        encode_png_rgba(self.width, self.height, &self.data)
+    }
+
+    /// Saves this RGBA image to a PNG file on disk.
+    pub fn save_png(&self, path: impl AsRef<std::path::Path>) -> GuiResult<()> {
+        let bytes = self.to_png()?;
+        std::fs::write(path, bytes)
+            .map_err(|e| GuiError::Backend(format!("e2e.screenshot: failed to save PNG: {e}")))
+    }
+}
+
+const CRC_TABLE: [u32; 256] = {
+    let mut table = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        let mut c = i as u32;
+        let mut k = 0;
+        while k < 8 {
+            if c & 1 != 0 {
+                c = 0xEDB8_8320 ^ (c >> 1);
+            } else {
+                c >>= 1;
+            }
+            k += 1;
+        }
+        table[i] = c;
+        i += 1;
+    }
+    table
+};
+
+fn crc32_update(mut crc: u32, data: &[u8]) -> u32 {
+    for &byte in data {
+        crc = CRC_TABLE[((crc ^ (byte as u32)) & 0xFF) as usize] ^ (crc >> 8);
+    }
+    crc
+}
+
+fn adler32(data: &[u8]) -> u32 {
+    let mut s1 = 1u32;
+    let mut s2 = 0u32;
+    for &byte in data {
+        s1 = (s1 + byte as u32) % 65521;
+        s2 = (s2 + s1) % 65521;
+    }
+    (s2 << 16) | s1
+}
+
+fn write_png_chunk(out: &mut Vec<u8>, chunk_type: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    out.extend_from_slice(chunk_type);
+    out.extend_from_slice(data);
+    let mut crc = 0xFFFF_FFFFu32;
+    crc = crc32_update(crc, chunk_type);
+    crc = crc32_update(crc, data);
+    out.extend_from_slice(&(!crc).to_be_bytes());
+}
+
+fn encode_png_rgba(width: u32, height: u32, rgba_data: &[u8]) -> GuiResult<Vec<u8>> {
+    let expected_len = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|px| px.checked_mul(4))
+        .ok_or_else(|| GuiError::Backend("e2e.png: dimensions overflow".to_owned()))?;
+    if rgba_data.len() != expected_len {
+        return Err(GuiError::Backend(format!(
+            "e2e.png: pixel buffer length {} does not match dimensions {}x{} (expected {})",
+            rgba_data.len(),
+            width,
+            height,
+            expected_len
+        )));
+    }
+
+    let mut out = Vec::new();
+    out.extend_from_slice(&[137, 80, 78, 71, 13, 10, 26, 10]);
+
+    // IHDR chunk
+    let mut ihdr_data = Vec::with_capacity(13);
+    ihdr_data.extend_from_slice(&width.to_be_bytes());
+    ihdr_data.extend_from_slice(&height.to_be_bytes());
+    ihdr_data.push(8); // bit depth: 8
+    ihdr_data.push(6); // color type: 6 (RGBA)
+    ihdr_data.push(0); // compression method: 0 (deflate)
+    ihdr_data.push(0); // filter method: 0 (standard)
+    ihdr_data.push(0); // interlace method: 0 (no interlace)
+    write_png_chunk(&mut out, b"IHDR", &ihdr_data);
+
+    // IDAT chunk: filtered scanlines (filter type 0 = None)
+    let stride = (width as usize) * 4;
+    let filtered_len = (height as usize) * (1 + stride);
+    let mut filtered = Vec::with_capacity(filtered_len);
+    for y in 0..(height as usize) {
+        filtered.push(0); // filter: None
+        let start = y * stride;
+        filtered.extend_from_slice(&rgba_data[start..start + stride]);
+    }
+
+    // Deflate stream: zlib header + stored (uncompressed) blocks + adler32
+    let mut zlib_stream = Vec::new();
+    zlib_stream.push(0x78); // CMF: deflate, 32k window
+    zlib_stream.push(0x01); // FLG: FCHECK=1 (0x7801 % 31 == 0), no dict
+
+    let mut offset = 0;
+    let total = filtered.len();
+    if total == 0 {
+        zlib_stream.push(0x01);
+        zlib_stream.extend_from_slice(&0u16.to_le_bytes());
+        zlib_stream.extend_from_slice(&0xFFFFu16.to_le_bytes());
+    } else {
+        while offset < total {
+            let chunk_len = (total - offset).min(65535);
+            let is_final = (offset + chunk_len) == total;
+            zlib_stream.push(if is_final { 0x01 } else { 0x00 });
+            let len_u16 = chunk_len as u16;
+            let nlen_u16 = !len_u16;
+            zlib_stream.extend_from_slice(&len_u16.to_le_bytes());
+            zlib_stream.extend_from_slice(&nlen_u16.to_le_bytes());
+            zlib_stream.extend_from_slice(&filtered[offset..offset + chunk_len]);
+            offset += chunk_len;
+        }
+    }
+
+    let checksum = adler32(&filtered);
+    zlib_stream.extend_from_slice(&checksum.to_be_bytes());
+
+    write_png_chunk(&mut out, b"IDAT", &zlib_stream);
+
+    // IEND chunk
+    write_png_chunk(&mut out, b"IEND", &[]);
+
+    Ok(out)
+}
+
+fn draw_rect(
+    buffer: &mut [u8],
+    canvas_w: u32,
+    canvas_h: u32,
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    color: [u8; 4],
+) {
+    let x_start = x.max(0) as u32;
+    let y_start = y.max(0) as u32;
+    let x_end = ((x + w as i32).max(0) as u32).min(canvas_w);
+    let y_end = ((y + h as i32).max(0) as u32).min(canvas_h);
+
+    for cy in y_start..y_end {
+        for cx in x_start..x_end {
+            let idx = ((cy * canvas_w + cx) * 4) as usize;
+            buffer[idx..idx + 4].copy_from_slice(&color);
+        }
+    }
+}
+
+fn draw_border(
+    buffer: &mut [u8],
+    canvas_w: u32,
+    canvas_h: u32,
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    color: [u8; 4],
+) {
+    if w == 0 || h == 0 {
+        return;
+    }
+    // Top & bottom lines
+    draw_rect(buffer, canvas_w, canvas_h, x, y, w, 1, color);
+    draw_rect(buffer, canvas_w, canvas_h, x, y + h as i32 - 1, w, 1, color);
+    // Left & right lines
+    draw_rect(buffer, canvas_w, canvas_h, x, y, 1, h, color);
+    draw_rect(buffer, canvas_w, canvas_h, x + w as i32 - 1, y, 1, h, color);
+}
+
+fn draw_text_indicator(
+    buffer: &mut [u8],
+    canvas_w: u32,
+    canvas_h: u32,
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    text: &str,
+    color: [u8; 4],
+) {
+    if text.is_empty() || w < 8 || h < 4 {
+        return;
+    }
+    let text_len = text.chars().count();
+    let line_len = (text_len * 6).min((w as usize).saturating_sub(8)).max(4) as u32;
+    let cy = y + (h as i32) / 2;
+    let cx = x + 4;
+    draw_rect(buffer, canvas_w, canvas_h, cx, cy, line_len, 2.min(h), color);
+}
+
+fn blit(
+    dst: &mut [u8],
+    dst_w: u32,
+    dst_h: u32,
+    x: i32,
+    y: i32,
+    src: &[u8],
+    src_w: u32,
+    src_h: u32,
+) {
+    let x_start = x.max(0) as u32;
+    let y_start = y.max(0) as u32;
+    let x_end = ((x + src_w as i32).max(0) as u32).min(dst_w);
+    let y_end = ((y + src_h as i32).max(0) as u32).min(dst_h);
+
+    for dy in y_start..y_end {
+        let sy = (dy as i32 - y) as u32;
+        let dst_row_start = ((dy * dst_w + x_start) * 4) as usize;
+        let src_row_start = ((sy * src_w + (x_start as i32 - x) as u32) * 4) as usize;
+        let copy_len = ((x_end - x_start) * 4) as usize;
+        if dst_row_start + copy_len <= dst.len() && src_row_start + copy_len <= src.len() {
+            dst[dst_row_start..dst_row_start + copy_len]
+                .copy_from_slice(&src[src_row_start..src_row_start + copy_len]);
+        }
+    }
 }
 
 /// An owned driver for one UI and its application event handler.
@@ -611,7 +907,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                         | WidgetKind::TextArea
                         | WidgetKind::DataGrid
                 ),
-                Operation::DragTo => true,
+                Operation::DragTo | Operation::Screenshot => true,
                 Operation::Close => matches!(
                     spec.kind,
                     WidgetKind::Window
@@ -832,6 +1128,366 @@ impl<B: E2eBackend, H> Driver<B, H> {
             self.ensure_running()?;
             self.pause_until(deadline, options)?;
         }
+    }
+
+    /// Captures an in-memory RGBA8 screenshot for the given target surface.
+    pub fn screenshot(&mut self, target: CaptureTarget) -> GuiResult<CaptureImage> {
+        self.ensure_running()?;
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            return self.mock_screenshot(target);
+        }
+
+        #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+        {
+            if std::any::TypeId::of::<B>()
+                == std::any::TypeId::of::<crate::backend::macos_cocoa::MacosBackend>()
+            {
+                let any_backend: &dyn std::any::Any = self.ui.backend();
+                if let Some(macos) =
+                    any_backend.downcast_ref::<crate::backend::macos_cocoa::MacosBackend>()
+                {
+                    let (w, h, data) = match target {
+                        CaptureTarget::Window(wid) => macos.capture_window_rgba(wid, false)?,
+                        CaptureTarget::Element(loc) => {
+                            let elem = self.expect_one(&loc)?;
+                            macos.capture_widget_rgba(elem.widget_id)?
+                        }
+                        CaptureTarget::Viewport => {
+                            let window_id = self
+                                .ui
+                                .e2e_widget_specs()
+                                .into_iter()
+                                .find(|s| s.kind == WidgetKind::Window && self.ui.is_visible(s.id))
+                                .map(|s| s.id)
+                                .ok_or_else(|| {
+                                    GuiError::Backend(
+                                        "Cocoa capture: no active window for Viewport target"
+                                            .to_owned(),
+                                    )
+                                })?;
+                            macos.capture_window_rgba(window_id, true)?
+                        }
+                    };
+                    return Ok(CaptureImage::new(w, h, data));
+                }
+            }
+        }
+
+        Err(GuiError::UnsupportedCapability("e2e.screenshot".to_owned()))
+    }
+
+    fn mock_screenshot(&mut self, target: CaptureTarget) -> GuiResult<CaptureImage> {
+        match target {
+            CaptureTarget::Element(locator) => {
+                let element = self.expect_one(&locator)?;
+                let spec = self
+                    .ui
+                    .widget(element.widget_id)
+                    .ok_or(GuiError::WidgetNotFound(element.widget_id.0))?
+                    .clone();
+                if !self.ui.is_visible(element.widget_id) {
+                    return Err(GuiError::Backend(format!(
+                        "e2e.screenshot: widget {} is not visible",
+                        element.widget_id.0
+                    )));
+                }
+                let (w, h) = Self::mock_widget_dimensions(&spec);
+                let mut buffer = vec![0u8; (w * h * 4) as usize];
+                Self::render_mock_widget_raster(&mut buffer, w, h, 0, 0, w, h, &spec);
+                let children: Vec<WidgetSpec> = self
+                    .ui
+                    .e2e_widget_specs()
+                    .into_iter()
+                    .filter(|s| s.parent == Some(element.widget_id) && self.ui.is_visible(s.id))
+                    .collect();
+                for (idx, child_spec) in children.iter().enumerate() {
+                    let (cw, ch) = Self::mock_widget_dimensions(child_spec);
+                    let (cx, cy) = child_spec
+                        .position
+                        .unwrap_or((10, 10 + (idx as i32) * 36));
+                    Self::render_mock_widget_raster(&mut buffer, w, h, cx, cy, cw, ch, child_spec);
+                }
+                Ok(CaptureImage::new(w, h, buffer))
+            }
+            CaptureTarget::Window(window_id) => {
+                let win_spec = self
+                    .ui
+                    .widget(window_id)
+                    .ok_or(GuiError::WidgetNotFound(window_id.0))?
+                    .clone();
+                if win_spec.kind != WidgetKind::Window
+                    && !matches!(
+                        win_spec.kind,
+                        WidgetKind::AlertDialog
+                            | WidgetKind::FileChooserDialog
+                            | WidgetKind::ColorDialog
+                            | WidgetKind::FontDialog
+                    )
+                {
+                    return Err(GuiError::UnsupportedWidget("e2e.screenshot.window"));
+                }
+                if !self.ui.is_visible(window_id) {
+                    return Err(GuiError::Backend(format!(
+                        "e2e.screenshot: window {} is not visible",
+                        window_id.0
+                    )));
+                }
+                let (win_w, win_h) = Self::mock_widget_dimensions(&win_spec);
+                let mut buffer = vec![0u8; (win_w * win_h * 4) as usize];
+
+                let bg_color = win_spec
+                    .background_color
+                    .map(|c| [c.r, c.g, c.b, 255])
+                    .unwrap_or([245, 245, 247, 255]);
+                draw_rect(&mut buffer, win_w, win_h, 0, 0, win_w, win_h, bg_color);
+
+                if win_h >= 28 {
+                    draw_rect(&mut buffer, win_w, win_h, 0, 0, win_w, 28, [225, 227, 232, 255]);
+                    draw_border(&mut buffer, win_w, win_h, 0, 0, win_w, 28, [200, 202, 208, 255]);
+                    if let Some(title) = &win_spec.text {
+                        draw_text_indicator(
+                            &mut buffer,
+                            win_w,
+                            win_h,
+                            12,
+                            4,
+                            win_w.saturating_sub(24),
+                            20,
+                            title,
+                            [50, 50, 50, 255],
+                        );
+                    }
+                }
+                draw_border(&mut buffer, win_w, win_h, 0, 0, win_w, win_h, [160, 164, 172, 255]);
+
+                let descendants = self.collect_visible_descendants(window_id)?;
+                for (idx, child_spec) in descendants.iter().enumerate() {
+                    let (cw, ch) = Self::mock_widget_dimensions(child_spec);
+                    let (rel_x, rel_y) = self.relative_position(child_spec.id, window_id)?
+                        .unwrap_or((16, 36 + (idx as i32) * 40));
+                    Self::render_mock_widget_raster(
+                        &mut buffer,
+                        win_w,
+                        win_h,
+                        rel_x,
+                        rel_y,
+                        cw,
+                        ch,
+                        child_spec,
+                    );
+                }
+
+                Ok(CaptureImage::new(win_w, win_h, buffer))
+            }
+            CaptureTarget::Viewport => {
+                let visible_windows: Vec<WidgetSpec> = self
+                    .ui
+                    .e2e_widget_specs()
+                    .into_iter()
+                    .filter(|s| {
+                        (s.kind == WidgetKind::Window
+                            || matches!(
+                                s.kind,
+                                WidgetKind::AlertDialog
+                                    | WidgetKind::FileChooserDialog
+                                    | WidgetKind::ColorDialog
+                                    | WidgetKind::FontDialog
+                            ))
+                            && self.ui.is_visible(s.id)
+                    })
+                    .collect();
+
+                let mut vp_w = 800u32;
+                let mut vp_h = 600u32;
+                for win in &visible_windows {
+                    let (ww, wh) = Self::mock_widget_dimensions(win);
+                    let (wx, wy) = win.position.unwrap_or((0, 0));
+                    let right = (wx.max(0) as u32) + ww;
+                    let bottom = (wy.max(0) as u32) + wh;
+                    vp_w = vp_w.max(right);
+                    vp_h = vp_h.max(bottom);
+                }
+
+                let mut buffer = vec![0u8; (vp_w * vp_h * 4) as usize];
+                draw_rect(&mut buffer, vp_w, vp_h, 0, 0, vp_w, vp_h, [38, 42, 51, 255]);
+
+                for win in &visible_windows {
+                    let (wx, wy) = win.position.unwrap_or((10, 10));
+                    let win_capture = self.mock_screenshot(CaptureTarget::Window(win.id))?;
+                    blit(
+                        &mut buffer,
+                        vp_w,
+                        vp_h,
+                        wx,
+                        wy,
+                        &win_capture.data,
+                        win_capture.width,
+                        win_capture.height,
+                    );
+                }
+
+                Ok(CaptureImage::new(vp_w, vp_h, buffer))
+            }
+        }
+    }
+
+    fn mock_widget_dimensions(spec: &WidgetSpec) -> (u32, u32) {
+        if let Some((w, h)) = spec.size {
+            if w > 0 && h > 0 {
+                return (w as u32, h as u32);
+            }
+        }
+        match spec.kind {
+            WidgetKind::Window => (800, 600),
+            WidgetKind::AlertDialog
+            | WidgetKind::FileChooserDialog
+            | WidgetKind::ColorDialog
+            | WidgetKind::FontDialog => (420, 240),
+            WidgetKind::Container
+            | WidgetKind::GroupBox
+            | WidgetKind::SplitPane
+            | WidgetKind::Tabs => (320, 200),
+            WidgetKind::Button | WidgetKind::LinkLabel => (100, 32),
+            WidgetKind::TextInput => (160, 28),
+            WidgetKind::TextArea => (240, 120),
+            WidgetKind::Checkbox | WidgetKind::RadioButton => (120, 24),
+            WidgetKind::Slider | WidgetKind::ProgressBar => (160, 24),
+            WidgetKind::SpinBox => (80, 24),
+            WidgetKind::ComboBox | WidgetKind::DataList => (140, 28),
+            WidgetKind::Label => (100, 20),
+            WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => (220, 160),
+            WidgetKind::Canvas | WidgetKind::VulkanCanvas => (300, 200),
+            _ => (100, 30),
+        }
+    }
+
+    fn render_mock_widget_raster(
+        buffer: &mut [u8],
+        canvas_w: u32,
+        canvas_h: u32,
+        x: i32,
+        y: i32,
+        w: u32,
+        h: u32,
+        spec: &WidgetSpec,
+    ) {
+        let bg_color = if let Some(c) = spec.background_color {
+            [c.r, c.g, c.b, 255]
+        } else {
+            match spec.kind {
+                WidgetKind::Button => [66, 133, 244, 255],
+                WidgetKind::LinkLabel => [240, 244, 255, 255],
+                WidgetKind::TextInput | WidgetKind::TextArea => [255, 255, 255, 255],
+                WidgetKind::Checkbox | WidgetKind::RadioButton => [245, 245, 245, 255],
+                WidgetKind::Slider | WidgetKind::ProgressBar => [52, 168, 83, 255],
+                WidgetKind::Label => [235, 235, 238, 255],
+                WidgetKind::Container | WidgetKind::GroupBox => [240, 242, 245, 255],
+                WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => [250, 250, 250, 255],
+                _ => [220, 222, 226, 255],
+            }
+        };
+
+        let border_color = match spec.kind {
+            WidgetKind::Button => [40, 100, 200, 255],
+            WidgetKind::TextInput | WidgetKind::TextArea => [180, 184, 192, 255],
+            _ => [170, 175, 185, 255],
+        };
+
+        draw_rect(buffer, canvas_w, canvas_h, x, y, w, h, bg_color);
+        draw_border(buffer, canvas_w, canvas_h, x, y, w, h, border_color);
+
+        if spec.kind == WidgetKind::Checkbox {
+            let box_size = 14u32.min(h.saturating_sub(4));
+            let bx = x + 4;
+            let by = y + ((h as i32) - box_size as i32) / 2;
+            draw_rect(buffer, canvas_w, canvas_h, bx, by, box_size, box_size, [255, 255, 255, 255]);
+            draw_border(buffer, canvas_w, canvas_h, bx, by, box_size, box_size, [100, 100, 100, 255]);
+            if spec.checked == Some(true) {
+                let inner_size = box_size.saturating_sub(4);
+                draw_rect(buffer, canvas_w, canvas_h, bx + 2, by + 2, inner_size, inner_size, [30, 140, 30, 255]);
+            }
+        }
+
+        if let Some(text) = &spec.text {
+            let text_color = match spec.kind {
+                WidgetKind::Button => [255, 255, 255, 255],
+                WidgetKind::LinkLabel => [25, 103, 210, 255],
+                _ => [40, 44, 52, 255],
+            };
+            let text_x = if spec.kind == WidgetKind::Checkbox {
+                x + 24
+            } else {
+                x + 6
+            };
+            draw_text_indicator(
+                buffer,
+                canvas_w,
+                canvas_h,
+                text_x,
+                y,
+                w.saturating_sub(12),
+                h,
+                text,
+                text_color,
+            );
+        }
+    }
+
+    fn collect_visible_descendants(&self, root_id: WidgetId) -> GuiResult<Vec<WidgetSpec>> {
+        let mut result = Vec::new();
+        let all = self.ui.e2e_widget_specs();
+        for spec in all {
+            if spec.id == root_id || !self.ui.is_visible(spec.id) {
+                continue;
+            }
+            let mut cursor = spec.parent;
+            let mut visited = HashSet::new();
+            while let Some(parent_id) = cursor {
+                if parent_id == root_id {
+                    result.push(spec);
+                    break;
+                }
+                if !visited.insert(parent_id) {
+                    break;
+                }
+                cursor = self.ui.widget(parent_id).and_then(|p| p.parent);
+            }
+        }
+        result.sort_by_key(|s| s.id.0);
+        Ok(result)
+    }
+
+    fn relative_position(
+        &self,
+        widget_id: WidgetId,
+        root_id: WidgetId,
+    ) -> GuiResult<Option<(i32, i32)>> {
+        let mut total_x = 0;
+        let mut total_y = 0;
+        let mut cursor = Some(widget_id);
+        let mut visited = HashSet::new();
+        let mut has_pos = false;
+
+        while let Some(id) = cursor {
+            if id == root_id {
+                return Ok(if has_pos { Some((total_x, total_y)) } else { None });
+            }
+            if !visited.insert(id) {
+                return Ok(None);
+            }
+            if let Some(spec) = self.ui.widget(id) {
+                if let Some((x, y)) = spec.position {
+                    total_x += x;
+                    total_y += y;
+                    has_pos = true;
+                }
+                cursor = spec.parent;
+            } else {
+                return Ok(None);
+            }
+        }
+        Ok(None)
     }
 
     fn bind(&mut self, widget_id: WidgetId, value: String, test_id: bool) -> GuiResult<()> {

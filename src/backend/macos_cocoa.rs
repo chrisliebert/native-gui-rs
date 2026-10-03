@@ -215,7 +215,10 @@ extern "C" {
 #[link(name = "AppKit", kind = "framework")]
 extern "C" {
     static NSForegroundColorAttributeName: id;
+    static NSBackgroundColorAttributeName: id;
     static NSUnderlineStyleAttributeName: id;
+    static NSStrikethroughStyleAttributeName: id;
+    static NSLinkAttributeName: id;
     static NSFontAttributeName: id;
     static NSParagraphStyleAttributeName: id;
 }
@@ -250,8 +253,8 @@ use crate::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOr
 use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
     AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, CanvasPrimitive,
-    CanvasRect, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, TreeItem,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    CanvasRect, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, TextRun,
+    TextStyle, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// `NSButtonType` values used by checkbox/radio buttons.
@@ -374,7 +377,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Separator => (200, 1),
         WidgetKind::GroupBox => (320, 200),
         WidgetKind::ProgressBar => (240, 20),
-        WidgetKind::TextArea => (320, 160),
+        WidgetKind::TextArea | WidgetKind::RichText => (320, 160),
         WidgetKind::ComboBox => (240, 24),
         WidgetKind::Tabs => (400, 240),
         WidgetKind::Image => (200, 200),
@@ -1085,6 +1088,7 @@ fn font_weight_from_ns(weight: isize) -> FontWeight {
 }
 
 const NS_ITALIC_FONT_MASK: usize = 1;
+const NS_BOLD_FONT_MASK: usize = 2;
 
 /// Builds the `NSFont` a panel opens with from a portable descriptor.
 unsafe fn descriptor_to_ns_font(descriptor: &FontDescriptor) -> id {
@@ -1504,7 +1508,11 @@ unsafe fn make_ns_color(color: Color) -> id {
 fn theme_text_kind(kind: WidgetKind) -> bool {
     matches!(
         kind,
-        WidgetKind::Label | WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::ComboBox
+        WidgetKind::Label
+            | WidgetKind::TextInput
+            | WidgetKind::TextArea
+            | WidgetKind::ComboBox
+            | WidgetKind::RichText
     )
 }
 
@@ -2942,6 +2950,289 @@ unsafe extern "C-unwind" fn handle_completion_command(
             }
         }
         NO
+    }
+}
+
+// ---------------------------------------------------------------------------
+// RichText (MD-003d, B-798): NSTextView delegate for text/selection changes
+// ---------------------------------------------------------------------------
+
+fn rich_text_delegate_class() -> &'static Class {
+    if let Some(class) = class_get("NRGRichTextDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NRGRichTextDelegate", class!(NSObject))
+        .expect("NRGRichTextDelegate class registration");
+    decl.add_ivar::<u64>("nrgWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(textDidChange:),
+            handle_rich_text_did_change as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(textViewDidChangeSelection:),
+            handle_rich_text_selection_did_change as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// Creates a rich text delegate instance bound to `widget_id`.
+unsafe fn make_rich_text_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let delegate: id = msg_send![rich_text_delegate_class(), new];
+        (*delegate).set_ivar("nrgWidgetId", widget_id.0);
+        delegate
+    }
+}
+
+/// `textDidChange:` (MD-003d): reports live text edits from `NSTextView`.
+unsafe extern "C-unwind" fn handle_rich_text_did_change(this: id, _cmd: Sel, notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let text_view: id = if notification == nil {
+            nil
+        } else {
+            msg_send![notification, object]
+        };
+        if text_view == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let str_obj: id = msg_send![text_view, string];
+        let text = nsstring_to_string(str_obj);
+        push_bridged_event(UiEvent::TextChanged {
+            widget_id: WidgetId(widget_id),
+            text,
+        });
+    }
+}
+
+/// `textViewDidChangeSelection:` (MD-003d): reports selection changes from `NSTextView`.
+unsafe extern "C-unwind" fn handle_rich_text_selection_did_change(
+    this: id,
+    _cmd: Sel,
+    notification: id,
+) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let text_view: id = if notification == nil {
+            nil
+        } else {
+            msg_send![notification, object]
+        };
+        if text_view == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let range: NSRange = msg_send![text_view, selectedRange];
+        let str_obj: id = msg_send![text_view, string];
+        let length: usize = msg_send![str_obj, length];
+        let (selected, index) = if range.length > 0
+            && range.location.saturating_add(range.length) <= length
+        {
+            let sub: id = msg_send![str_obj, substringWithRange: range];
+            (Some(nsstring_to_string(sub)), Some(range.location as usize))
+        } else {
+            (None, Some(range.location as usize))
+        };
+        push_bridged_event(UiEvent::SelectionChanged {
+            widget_id: WidgetId(widget_id),
+            selected,
+            index,
+        });
+    }
+}
+
+/// Maps a UTF-8 byte range onto AppKit `NSRange` (UTF-16 code units) on `text`.
+fn utf8_range_to_utf16_nsrange(text: &str, byte_range: &std::ops::Range<usize>) -> NSRange {
+    let text_len = text.len();
+    let mut start = byte_range.start.min(text_len);
+    let mut end = byte_range.end.min(text_len);
+    if end < start {
+        end = start;
+    }
+    while start > 0 && !text.is_char_boundary(start) {
+        start -= 1;
+    }
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let loc = text[..start].encode_utf16().count();
+    let len = text[start..end].encode_utf16().count();
+    NSRange::new(loc, len)
+}
+
+/// Applies styled `TextRun`s to an AppKit `NSTextView`'s `NSTextStorage` (MD-003d, B-798).
+unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let text_storage: id = msg_send![text_view, textStorage];
+        if text_storage == nil {
+            return;
+        }
+        let total_utf16_len: usize = msg_send![text_storage, length];
+        if total_utf16_len == 0 {
+            return;
+        }
+        let full_range = NSRange::new(0, total_utf16_len);
+        let _: () = msg_send![text_storage, beginEditing];
+
+        // Reset attributes across the entire text storage
+        let default_attrs: id = msg_send![class!(NSMutableDictionary), dictionary];
+        let default_font: id = msg_send![text_view, font];
+        if default_font != nil {
+            let _: () =
+                msg_send![default_attrs, setObject: default_font, forKey: NSFontAttributeName];
+        }
+        let default_color: id = msg_send![text_view, textColor];
+        if default_color != nil {
+            let _: () = msg_send![
+                default_attrs,
+                setObject: default_color,
+                forKey: NSForegroundColorAttributeName
+            ];
+        }
+        let _: () = msg_send![text_storage, setAttributes: default_attrs, range: full_range];
+
+        let str_obj: id = msg_send![text_storage, string];
+        let text = nsstring_to_string(str_obj);
+
+        for run in runs {
+            let ns_range = utf8_range_to_utf16_nsrange(&text, &run.range);
+            if ns_range.length == 0 || ns_range.location >= total_utf16_len {
+                continue;
+            }
+            let clamped_len = ns_range.length.min(total_utf16_len - ns_range.location);
+            let valid_range = NSRange::new(ns_range.location, clamped_len);
+
+            let attrs: id = msg_send![class!(NSMutableDictionary), dictionary];
+
+            // 1. Font styling (traits, monospace, scale)
+            let base_font: id = msg_send![text_view, font];
+            let base_size: f64 = if base_font != nil {
+                msg_send![base_font, pointSize]
+            } else {
+                msg_send![class!(NSFont), systemFontSize]
+            };
+            let size: f64 = if let Some(scale) = run.style.scale {
+                (base_size * scale as f64).max(1.0)
+            } else {
+                base_size
+            };
+            let mut font: id = if run.style.monospace {
+                msg_send![class!(NSFont), userFixedPitchFontOfSize: size]
+            } else if base_font != nil && (size - base_size).abs() > 0.001 {
+                let font_name: id = msg_send![base_font, fontName];
+                msg_send![class!(NSFont), fontWithName: font_name, size: size]
+            } else if base_font != nil {
+                base_font
+            } else {
+                msg_send![class!(NSFont), systemFontOfSize: size]
+            };
+            if font == nil {
+                font = msg_send![class!(NSFont), systemFontOfSize: size];
+            }
+            if run.style.bold || run.style.italic {
+                let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
+                if run.style.bold && manager != nil {
+                    let converted: id =
+                        msg_send![manager, convertFont: font, toHaveTrait: NS_BOLD_FONT_MASK];
+                    if converted != nil {
+                        font = converted;
+                    }
+                }
+                if run.style.italic && manager != nil {
+                    let converted: id =
+                        msg_send![manager, convertFont: font, toHaveTrait: NS_ITALIC_FONT_MASK];
+                    if converted != nil {
+                        font = converted;
+                    }
+                }
+            }
+            if font != nil {
+                let _: () = msg_send![attrs, setObject: font, forKey: NSFontAttributeName];
+            }
+
+            // 2. Foreground color
+            if let Some(fg) = run.style.fg_color {
+                let ns_fg = make_ns_color(fg);
+                let _: () =
+                    msg_send![attrs, setObject: ns_fg, forKey: NSForegroundColorAttributeName];
+            } else if run.style.dimmed {
+                let ns_sec: id = msg_send![class!(NSColor), secondaryLabelColor];
+                if ns_sec != nil {
+                    let _: () = msg_send![
+                        attrs,
+                        setObject: ns_sec,
+                        forKey: NSForegroundColorAttributeName
+                    ];
+                }
+            } else if run.style.link.is_some() {
+                let link_color: id = msg_send![class!(NSColor), linkColor];
+                if link_color != nil {
+                    let _: () = msg_send![
+                        attrs,
+                        setObject: link_color,
+                        forKey: NSForegroundColorAttributeName
+                    ];
+                }
+            }
+
+            // 3. Background color
+            if let Some(bg) = run.style.bg_color {
+                let ns_bg = make_ns_color(bg);
+                let _: () =
+                    msg_send![attrs, setObject: ns_bg, forKey: NSBackgroundColorAttributeName];
+            }
+
+            // 4. Underline
+            if run.style.underline || run.style.link.is_some() {
+                let num: id = msg_send![class!(NSNumber), numberWithInteger: 1i64];
+                let _: () =
+                    msg_send![attrs, setObject: num, forKey: NSUnderlineStyleAttributeName];
+            }
+
+            // 5. Strikethrough
+            if run.style.strikethrough {
+                let num: id = msg_send![class!(NSNumber), numberWithInteger: 1i64];
+                let _: () =
+                    msg_send![attrs, setObject: num, forKey: NSStrikethroughStyleAttributeName];
+            }
+
+            // 6. Link
+            if let Some(ref link) = run.style.link {
+                let ns_link = make_nsstring(link);
+                let url: id = msg_send![class!(NSURL), URLWithString: ns_link];
+                if url != nil {
+                    let _: () = msg_send![attrs, setObject: url, forKey: NSLinkAttributeName];
+                } else {
+                    let _: () = msg_send![attrs, setObject: ns_link, forKey: NSLinkAttributeName];
+                }
+                release_object(ns_link);
+            }
+
+            // 7. Paragraph indent
+            if run.style.paragraph_indent > 0 {
+                let paragraph: id = msg_send![class!(NSMutableParagraphStyle), new];
+                let indent_pts = run.style.paragraph_indent as f64 * 20.0;
+                let _: () = msg_send![paragraph, setFirstLineHeadIndent: indent_pts];
+                let _: () = msg_send![paragraph, setHeadIndent: indent_pts];
+                let _: () = msg_send![
+                    attrs,
+                    setObject: paragraph,
+                    forKey: NSParagraphStyleAttributeName
+                ];
+                release_object(paragraph);
+            }
+
+            let _: () = msg_send![text_storage, addAttributes: attrs, range: valid_range];
+        }
+
+        let _: () = msg_send![text_storage, endEditing];
+        let _: () = msg_send![text_view, setNeedsDisplay: YES];
     }
 }
 

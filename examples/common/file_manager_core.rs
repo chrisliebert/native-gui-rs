@@ -84,6 +84,18 @@ impl From<io::Error> for FsError {
     }
 }
 
+/// Extended filesystem metadata queried by properties views (B-828).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FsMetadata {
+    pub is_dir: bool,
+    pub is_symlink: bool,
+    pub size: u64,
+    pub modified: Option<u64>,
+    pub created: Option<u64>,
+    pub permissions: String,
+    pub readonly: bool,
+}
+
 /// File-system operations used by [`FileManagerModel`].
 ///
 /// The real implementation wraps `std::fs` plus cross-platform helpers
@@ -134,6 +146,10 @@ pub trait Fs {
     fn remove_permanently(&self, path: &Path) -> Result<(), FsError>;
     /// Launch the operating system's default handler for a file.
     fn open_with_default(&self, path: &Path) -> Result<(), FsError>;
+    /// Launch an application by name or command with the file path (B-828).
+    fn open_with_app(&self, path: &Path, app: &str) -> Result<(), FsError>;
+    /// Queries extended metadata (item type, size, modified, created, permissions) (B-828).
+    fn metadata(&self, path: &Path) -> Result<FsMetadata, FsError>;
     fn home_dir(&self) -> PathBuf;
 }
 
@@ -323,15 +339,94 @@ impl Fs for RealFs {
         open::that(path).map_err(FsError::from)
     }
 
+    fn open_with_app(&self, path: &Path, app: &str) -> Result<(), FsError> {
+        std::process::Command::new(app)
+            .arg(path)
+            .spawn()
+            .map_err(FsError::from)?;
+        Ok(())
+    }
+
+    fn metadata(&self, path: &Path) -> Result<FsMetadata, FsError> {
+        let sym_meta = fs::symlink_metadata(path)?;
+        let is_symlink = sym_meta.file_type().is_symlink();
+        let meta = if is_symlink {
+            fs::metadata(path).unwrap_or(sym_meta)
+        } else {
+            sym_meta
+        };
+        let is_dir = meta.is_dir();
+        let size = if is_dir { 0 } else { meta.len() };
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs());
+        let created = meta
+            .created()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs());
+        let readonly = meta.permissions().readonly();
+        #[cfg(unix)]
+        let permissions = {
+            use std::os::unix::fs::PermissionsExt;
+            format_unix_permissions(meta.permissions().mode(), is_dir, is_symlink)
+        };
+        #[cfg(not(unix))]
+        let permissions = if readonly {
+            "Read-only".to_string()
+        } else {
+            "Read-write".to_string()
+        };
+        Ok(FsMetadata {
+            is_dir,
+            is_symlink,
+            size,
+            modified,
+            created,
+            permissions,
+            readonly,
+        })
+    }
+
     fn home_dir(&self) -> PathBuf {
         dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
     }
+}
+
+#[cfg(unix)]
+fn format_unix_permissions(mode: u32, is_dir: bool, is_symlink: bool) -> String {
+    let type_char = if is_symlink {
+        'l'
+    } else if is_dir {
+        'd'
+    } else {
+        '-'
+    };
+    let r = |bit: u32| if mode & bit != 0 { 'r' } else { '-' };
+    let w = |bit: u32| if mode & bit != 0 { 'w' } else { '-' };
+    let x = |bit: u32| if mode & bit != 0 { 'x' } else { '-' };
+    format!(
+        "{}{}{}{}{}{}{}{}{}{}",
+        type_char,
+        r(0o400),
+        w(0o200),
+        x(0o100),
+        r(0o040),
+        w(0o020),
+        x(0o010),
+        r(0o004),
+        w(0o002),
+        x(0o001),
+    )
 }
 
 #[derive(Debug, Clone)]
 enum MockNode {
     File { size: u64, modified: u64 },
     Dir { modified: u64 },
+    Symlink { target: PathBuf, modified: u64 },
 }
 
 /// In-memory file system for headless tests and the mock example.
@@ -346,6 +441,8 @@ pub struct MockFs {
     pub trashed: RefCell<Vec<PathBuf>>,
     /// Paths opened with the default-app handler (recorded, not launched).
     pub opened: RefCell<Vec<PathBuf>>,
+    /// Paths opened with a specific application (recorded, not launched) (B-828).
+    pub opened_with: RefCell<Vec<(PathBuf, String)>>,
     /// When `false`, [`Fs::trash`] fails as if the OS trash were unavailable,
     /// exercising the permanent-delete confirmation fallback headlessly.
     pub trash_enabled: bool,
@@ -357,6 +454,7 @@ impl Default for MockFs {
             nodes: RefCell::new(HashMap::new()),
             trashed: RefCell::new(Vec::new()),
             opened: RefCell::new(Vec::new()),
+            opened_with: RefCell::new(Vec::new()),
             trash_enabled: true,
         }
     }
@@ -383,6 +481,24 @@ impl MockFs {
             .borrow_mut()
             .insert(path.to_path_buf(), MockNode::File { size, modified: 1 });
         Ok(())
+    }
+
+    /// Adds a symlink node. The parent directory must already exist (B-828).
+    pub fn add_symlink(&self, path: &Path, target: &Path) -> Result<(), FsError> {
+        self.check_available(path)?;
+        self.nodes.borrow_mut().insert(
+            path.to_path_buf(),
+            MockNode::Symlink {
+                target: target.to_path_buf(),
+                modified: 1,
+            },
+        );
+        Ok(())
+    }
+
+    /// Returns recorded application launches (B-828).
+    pub fn opened_with(&self) -> Vec<(PathBuf, String)> {
+        self.opened_with.borrow().clone()
     }
 
     fn check_available(&self, path: &Path) -> Result<(), FsError> {
@@ -447,6 +563,11 @@ impl MockFs {
                     let name = child.file_name().ok_or(FsError::InvalidName)?;
                     self.copy_subtree(&child, &to.join(name), total)?;
                 }
+            }
+            MockNode::Symlink { target, modified } => {
+                self.nodes
+                    .borrow_mut()
+                    .insert(to.to_path_buf(), MockNode::Symlink { target, modified });
             }
         }
         Ok(())
@@ -572,6 +693,78 @@ impl Fs for MockFs {
         Ok(())
     }
 
+    fn open_with_app(&self, path: &Path, app: &str) -> Result<(), FsError> {
+        if !self.exists(path) {
+            return Err(FsError::NotFound);
+        }
+        self.opened_with
+            .borrow_mut()
+            .push((path.to_path_buf(), app.to_string()));
+        Ok(())
+    }
+
+    fn metadata(&self, path: &Path) -> Result<FsMetadata, FsError> {
+        if !self.exists(path) {
+            return Err(FsError::NotFound);
+        }
+        if path == Path::new("/") || path.as_os_str().is_empty() {
+            return Ok(FsMetadata {
+                is_dir: true,
+                is_symlink: false,
+                size: 0,
+                modified: Some(1),
+                created: Some(1),
+                permissions: "drwxr-xr-x".to_string(),
+                readonly: false,
+            });
+        }
+        let nodes = self.nodes.borrow();
+        match nodes.get(path) {
+            Some(MockNode::File { size, modified }) => Ok(FsMetadata {
+                is_dir: false,
+                is_symlink: false,
+                size: *size,
+                modified: Some(*modified),
+                created: Some(*modified),
+                permissions: "-rw-r--r--".to_string(),
+                readonly: false,
+            }),
+            Some(MockNode::Dir { modified }) => Ok(FsMetadata {
+                is_dir: true,
+                is_symlink: false,
+                size: 0,
+                modified: Some(*modified),
+                created: Some(*modified),
+                permissions: "drwxr-xr-x".to_string(),
+                readonly: false,
+            }),
+            Some(MockNode::Symlink { modified, .. }) => Ok(FsMetadata {
+                is_dir: false,
+                is_symlink: true,
+                size: 0,
+                modified: Some(*modified),
+                created: Some(*modified),
+                permissions: "lrwxrwxrwx".to_string(),
+                readonly: false,
+            }),
+            None => {
+                if self.is_dir(path) {
+                    Ok(FsMetadata {
+                        is_dir: true,
+                        is_symlink: false,
+                        size: 0,
+                        modified: Some(1),
+                        created: Some(1),
+                        permissions: "drwxr-xr-x".to_string(),
+                        readonly: false,
+                    })
+                } else {
+                    Err(FsError::NotFound)
+                }
+            }
+        }
+    }
+
     fn home_dir(&self) -> PathBuf {
         PathBuf::from("/home/test")
     }
@@ -594,6 +787,13 @@ fn mock_entry(path: &Path, node: &MockNode) -> Entry {
             name,
             path: path.to_path_buf(),
             is_dir: true,
+            size: 0,
+            modified: Some(*modified),
+        },
+        MockNode::Symlink { modified, .. } => Entry {
+            name,
+            path: path.to_path_buf(),
+            is_dir: false,
             size: 0,
             modified: Some(*modified),
         },
@@ -658,6 +858,135 @@ pub enum DeleteOutcome {
     PermanentlyDeleted,
 }
 
+/// Category of a filesystem item (B-828).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemType {
+    File,
+    Folder,
+    Symlink,
+}
+
+impl ItemType {
+    pub fn label(self) -> &'static str {
+        match self {
+            ItemType::File => "File",
+            ItemType::Folder => "Folder",
+            ItemType::Symlink => "Symbolic Link",
+        }
+    }
+}
+
+/// Formats seconds since Unix epoch to `YYYY-MM-DD HH:MM:SS` (B-828).
+pub fn format_epoch_seconds(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let time_secs = secs % 86_400;
+    let hours = time_secs / 3600;
+    let minutes = (time_secs % 3600) / 60;
+    let seconds = time_secs % 60;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let mut year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    if month <= 2 {
+        year += 1;
+    }
+    format!("{year:04}-{month:02}-{day:02} {hours:02}:{minutes:02}:{seconds:02}")
+}
+
+/// Metadata and presentation details for a single filesystem item (B-828).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SingleProperties {
+    pub name: String,
+    pub path: PathBuf,
+    pub item_type: ItemType,
+    pub size: u64,
+    pub modified: Option<u64>,
+    pub created: Option<u64>,
+    pub permissions: String,
+    pub readonly: bool,
+}
+
+/// Aggregated details for multiple selected items (B-828).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MultiProperties {
+    pub count: usize,
+    pub file_count: usize,
+    pub folder_count: usize,
+    pub total_size: u64,
+    pub parent_dir: PathBuf,
+}
+
+/// Structured properties data modeled after Thunar and Windows Explorer (B-828).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FileProperties {
+    Single(SingleProperties),
+    Multiple(MultiProperties),
+}
+
+impl FileProperties {
+    /// Formats the properties into a multi-line human-readable string.
+    pub fn format_text(&self) -> String {
+        match self {
+            FileProperties::Single(p) => {
+                let size_str = if p.item_type == ItemType::Folder {
+                    "—".to_string()
+                } else {
+                    format!("{} ({} bytes)", human_size(p.size), p.size)
+                };
+                let mod_str = p.modified
+                    .map(format_epoch_seconds)
+                    .unwrap_or_else(|| "—".to_string());
+                let cr_str = p.created
+                    .map(format_epoch_seconds)
+                    .unwrap_or_else(|| "—".to_string());
+                let mut lines = vec![
+                    format!("Name: {}", p.name),
+                    format!("Path: {}", p.path.display()),
+                    format!("Type: {}", p.item_type.label()),
+                    format!("Size: {}", size_str),
+                    format!("Modified: {}", mod_str),
+                    format!("Created: {}", cr_str),
+                    format!("Permissions: {}", p.permissions),
+                ];
+                if p.readonly {
+                    lines.push("Attributes: Read-only".to_string());
+                }
+                lines.join("\n")
+            }
+            FileProperties::Multiple(m) => {
+                let size_str = format!("{} ({} bytes)", human_size(m.total_size), m.total_size);
+                format!(
+                    "Selection: {} items ({} files, {} folders)\nLocation: {}\nTotal size: {}",
+                    m.count,
+                    m.file_count,
+                    m.folder_count,
+                    m.parent_dir.display(),
+                    size_str,
+                )
+            }
+        }
+    }
+
+    pub fn item_count(&self) -> usize {
+        match self {
+            FileProperties::Single(_) => 1,
+            FileProperties::Multiple(m) => m.count,
+        }
+    }
+
+    pub fn total_size(&self) -> u64 {
+        match self {
+            FileProperties::Single(p) => p.size,
+            FileProperties::Multiple(m) => m.total_size,
+        }
+    }
+}
+
 /// Backend-agnostic state machine for the file manager.
 pub struct FileManagerModel {
     fs: Box<dyn Fs>,
@@ -669,6 +998,7 @@ pub struct FileManagerModel {
     filter: String,
     show_hidden: bool,
     clipboard: Option<Clipboard>,
+    path_clipboard: Option<String>,
     /// Active listing sort key (FS-320); directories always sort first.
     sort: SortKey,
     /// True when the directory has more entries than [`LIST_CAP`].
@@ -691,6 +1021,7 @@ impl FileManagerModel {
             filter: String::new(),
             show_hidden: false,
             clipboard: None,
+            path_clipboard: None,
             sort: SortKey::Name,
             truncated: false,
             last_action: String::new(),

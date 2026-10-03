@@ -10,7 +10,7 @@
 > **Core API Reference:**
 > - [`crate::access`](../../src/access.rs) — [`AccessibleRole`](../../src/access.rs), [`AccessibleAction`](../../src/access.rs), [`AccessibilitySpec`](../../src/access.rs), [`AccessibilityState`](../../src/access.rs)
 > - [`crate::focus`](../../src/focus.rs) — [`is_focusable`](../../src/focus.rs), [`default_focusable`](../../src/focus.rs)
-> - [`crate::theme_listener`](../../src/theme_listener.rs) — [`SystemTheme`](../../src/theme_listener.rs), [`HighContrastMode`](../../src/theme_listener.rs), [`HighContrastPalette`](../../src/theme_listener.rs)
+> - [`crate::theme`](../../src/theme.rs) — [`Theme`](../../src/theme.rs), [`ThemeMode`](../../src/theme.rs), [`ThemeCapabilities`](../../src/theme.rs), [`HighContrastPreset`](../../src/theme.rs)
 > - [`crate::ui::Ui`](../../src/ui.rs) — [`Ui::set_accessible_name`](../../src/ui.rs), [`Ui::set_accessible_description`](../../src/ui.rs), [`Ui::accessibility`](../../src/ui.rs), [`Ui::set_focusable`](../../src/ui.rs), [`Ui::focus`](../../src/ui.rs), [`Ui::focus_next`](../../src/ui.rs)
 > - [`crate::widgets::WidgetSpec`](../../src/widgets.rs) — [`with_accessible_name`](../../src/widgets.rs), [`with_accessible_description`](../../src/widgets.rs), [`with_focusable`](../../src/widgets.rs)
 >
@@ -214,45 +214,40 @@ Applications built with `nrg` should adhere to platform keyboard standards:
 
 Users with low vision, cataracts, macular degeneration, or photophobia rely on OS high-contrast themes. In high contrast mode, the operating system overrides application styling with a restricted, high-contrast palette guaranteeing WCAG 2.1 AAA contrast ratios (\(\ge 7:1\) for standard text, \(\ge 4.5:1\) for large text and interactive boundaries).
 
-### 4.1 Detecting High Contrast Mode (`crate::theme_listener`)
+### 4.1 Following the System Theme (`crate::theme`)
 
-`nrg` provides real-time system theme monitoring via [`src/theme_listener.rs`](../../src/theme_listener.rs):
+The shipped CAP-004c contract reports the OS **light/dark** preference. It does not yet report whether high contrast is on. That detection is tracked as a follow-up backlog item; until it lands, let users choose a high-contrast preset in your app's settings.
 
 ```rust
-use nrg::theme_listener::{
-    SystemTheme, HighContrastMode, HighContrastPalette, ThemeListener
-};
+use nrg::{ThemeMode, UiEvent};
 
-// Check if high contrast mode is currently active:
-let is_hc = listener.is_high_contrast();
-
-// Query specific scheme on Windows / Linux / macOS:
-if let Some(mode) = listener.high_contrast_mode() {
-    match mode {
-        HighContrastMode::WhiteOnBlack => { /* Dark background (#000000), bright text (#FFFFFF) */ }
-        HighContrastMode::BlackOnWhite => { /* Light background (#FFFFFF), dark text (#000000) */ }
-        HighContrastMode::HighContrast1 => { /* Windows HC #1: Yellow on black */ }
-        HighContrastMode::HighContrast2 => { /* Windows HC #2: Green on black */ }
-        HighContrastMode::Custom => { /* Custom high-contrast theme */ }
+// Gate follow-the-system logic on real backend support.
+if ui.theme_capabilities().system_detection {
+    if let Some(mode) = ui.system_theme_mode() {
+        ui.set_theme_mode(mode)?;
     }
+}
+
+// Later, in the event loop (only when `theme_capabilities().change_events`):
+if let UiEvent::ThemeChanged { mode } = event {
+    ui.set_theme_mode(mode)?;
 }
 ```
 
-### 4.2 High Contrast Color Palette Guarantee
+### 4.2 High Contrast Color Presets
 
-When rendering custom controls or canvases, never hardcode colors like `#E0E0E0` or `#333333`. Instead, consume the standard `HighContrastPalette`:
+When rendering custom controls or canvases, never hardcode colors like `#E0E0E0` or `#333333`. Read the active theme's semantic tokens instead. For high contrast, install one of the built-in presets: `BlackOnWhite`, `WhiteOnBlack`, `Desert`, or `NightSky`. In each preset, `text`, `text_muted`, `accent`, `border`, `warning`, and `error` all meet WCAG 2.1 AAA (\(\ge 7:1\)) against `background` and `surface`. Unit tests in `src/theme.rs` enforce this.
 
 ```rust
-let palette = HighContrastPalette::for_mode(mode);
+use nrg::{HighContrastPreset, Theme};
 
-// Standard accessible semantic tokens:
-let bg = palette.background;        // e.g. Color::rgb(0, 0, 0)
-let text = palette.text;            // e.g. Color::rgb(255, 255, 255)
-let button_face = palette.button_face;
-let button_text = palette.button_text;
-let highlight = palette.highlight;  // Focused / selected background
-let highlight_text = palette.highlight_text;
-let disabled_text = palette.disabled_text;
+ui.set_theme(Theme::high_contrast(HighContrastPreset::WhiteOnBlack))?;
+
+let colors = ui.theme().colors;
+let bg = colors.background;   // Color::rgb(0, 0, 0)
+let text = colors.text;       // Color::rgb(255, 255, 255)
+let focus = colors.accent;    // focus rings, selection, links
+let outline = colors.border;  // explicit borders replace shadows
 ```
 
 ### 4.3 High Contrast Conformance Rules
@@ -464,50 +459,48 @@ impl FormController {
 
 ### Recipe 3: High-Contrast Adaptive Theme Handler
 
-This recipe shows how to subscribe to system theme transitions and dynamically repaint custom canvas visuals or apply accessible high-contrast borders:
+This recipe follows the system light/dark preference, lets the user opt into a high-contrast preset, and repaints custom canvas visuals from the active theme tokens:
 
 ```rust
 use nrg::prelude::*;
-use nrg::theme_listener::{HighContrastPalette, SystemTheme, ThemeChangeEvent};
+use nrg::{HighContrastPreset, Theme, ThemeMode};
 
 pub struct AdaptiveCanvasView {
     pub canvas_id: WidgetId,
-    pub is_high_contrast: bool,
-    pub current_palette: Option<HighContrastPalette>,
+    /// User setting; `None` follows the system light/dark preference.
+    pub high_contrast: Option<HighContrastPreset>,
 }
 
 impl AdaptiveCanvasView {
-    pub fn on_theme_event<B: Backend>(
-        &mut self,
+    pub fn apply_theme<B: Backend>(
+        &self,
         ui: &mut Ui<B>,
-        event: &ThemeChangeEvent,
+        system_mode: ThemeMode,
     ) -> GuiResult<()> {
-        if event.is_high_contrast() {
-            self.is_high_contrast = true;
-            let mode = event.high_contrast_mode().unwrap_or_default();
-            let palette = HighContrastPalette::for_mode(mode);
-            self.current_palette = Some(palette);
-
-            // In High Contrast mode, custom visuals must render with solid high-contrast borders
-            ui.set_accessible_description(
-                self.canvas_id,
-                "High contrast chart rendering active: black and white outlines enabled.",
-            )?;
-        } else {
-            self.is_high_contrast = false;
-            self.current_palette = None;
-            ui.set_accessible_description(
-                self.canvas_id,
-                "Standard chart rendering active.",
-            )?;
+        match self.high_contrast {
+            Some(preset) => {
+                ui.set_theme(Theme::high_contrast(preset))?;
+                // Custom visuals must render with solid high-contrast outlines.
+                ui.set_accessible_description(
+                    self.canvas_id,
+                    "High contrast chart rendering active: solid outlines enabled.",
+                )?;
+            }
+            None => {
+                ui.set_theme_mode(system_mode)?;
+                ui.set_accessible_description(
+                    self.canvas_id,
+                    "Standard chart rendering active.",
+                )?;
+            }
         }
-
-        // Trigger canvas repaint
-        ui.invalidate(self.canvas_id)?;
+        // Repaint the canvas from `ui.theme().colors` on the next draw.
         Ok(())
     }
 }
 ```
+
+Call `apply_theme` at startup with `ui.system_theme_mode().unwrap_or(ThemeMode::Light)`, again when the user changes the setting, and again on every `UiEvent::ThemeChanged { mode }`.
 
 ---
 
@@ -751,7 +744,7 @@ Use this checklist during code review and QA release gating:
   ui.set_background_color(panel, Color::rgb(240, 240, 240))?;
   // Label text defaults to #999999 -> Contrast ratio is 2.8:1 (FAIL!)
   ```
-- **Fix**: Always test color combinations using a contrast calculator to guarantee at least 4.5:1, and listen to `ThemeChangeEvent` to apply high-contrast palettes when requested.
+- **Fix**: Always test color combinations using a contrast calculator to guarantee at least 4.5:1, and offer a `Theme::high_contrast(HighContrastPreset::…)` option whose tokens are verified at WCAG AAA.
 
 ### Anti-Pattern 5: Crashing on Unimplemented Backend Bridges
 - On evolving platform backends where a specific accessibility feature is in development, `ui.set_accessible_name` may return `GuiError::UnsupportedCapability`.
