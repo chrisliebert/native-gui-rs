@@ -154,6 +154,20 @@ The [marketing kit](../../docs/business/nrg-assurance-marketing-kit.md) supplies
 exploratory and approved-launch copy separately. Neither copy nor a service
 subscription changes a capability's evidence level in the testing matrix.
 
+The founder-led [operating plan](../../docs/business/nrg-assurance-business-plan.md)
+names Chris Liebert as the commercial contact:
+[nrglife825@gmail.com](mailto:nrglife825@gmail.com). It separates pricing from
+developer-seat licensing and budgets actual delivery capacity before selling
+support. An inquiry is not an accepted engagement.
+
+Voluntary [donations and sponsorship](../../docs/business/donations-and-sponsorship.md)
+support general public maintenance separately from Assurance contracts. A tip
+does not buy an SLA, a priority fix, or licensing rights. The repository's funding
+configuration names an intended GitHub recipient; it does not prove that a
+payment profile or payout account is activated. Publish checkout links only after
+verification, and do not describe contributions as charitable tax deductions
+without an appropriate legal basis.
+
 ## Risks, named
 
 - **Capacity** (above): the dominant risk. Long horizons with small teams slip;
@@ -246,6 +260,8 @@ know exactly what that contract is, what it covers, and what it does not.
 `docs/decisions/cap-026-gpu-surface-contract.md`,
 `docs/business/nrg-assurance.md`, `docs/business/nrg-assurance-marketing-kit.md`,
 `docs/business/nrg-assurance-sales-playbook.md`,
+`docs/business/nrg-assurance-business-plan.md`,
+`docs/business/donations-and-sponsorship.md`, `README.md`, `.github/FUNDING.yml`,
 `prd.md`, `CHANGELOG.md`, `docs/backlog.md`. Tracker rows behind this chapter:
 `GH-001`…`GH-019+` (the `prd.md` story set), `M1` (macOS parity), `M14` (window state),
 `M15` (threading contract), `M17` (GPU surface), `B-068` (the advanced-controls

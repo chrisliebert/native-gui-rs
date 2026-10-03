@@ -16,6 +16,13 @@ Dependency and platform-asset obligations remain separate from the MIT license.
 | [Offer and commercial boundaries](nrg-assurance.md) | Readiness Review, Team, Release, and Sponsored Engineering; quote-based pricing, coverage, licensing, and delivery limits |
 | [Complete marketing content kit](nrg-assurance-marketing-kit.md) | Landing page, SEO, pricing page, FAQ, launch article, email sequence, social posts, buyer brief, and form microcopy |
 | [Sales and launch playbook](nrg-assurance-sales-playbook.md) | Discovery, qualification, objection handling, proposal template, delivery handoff, campaign, metrics, and publication gates |
+| [Founder business and operating plan](nrg-assurance-business-plan.md) | Chris Liebert's pricing/capacity model, business setup, sales operations, launch sequence, and case-study template |
+| [Donations and sponsorship setup](donations-and-sponsorship.md) | Ko-fi and GitHub Sponsors activation, funding-button wiring, supporter copy, fees, and payment/privacy boundaries |
+
+**Founder and commercial contact:** Chris Liebert,
+[nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+Assurance engagements and voluntary contributions are distinct: donations fund
+general open-source work, not contractual services.
 
 **Status:** Proposed offering, not a claim of staffed support or approved SLAs.
 Use exploratory copy until the publication gates pass.

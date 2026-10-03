@@ -24,6 +24,12 @@ Start with the [tutorial](docs/guides/tutorial.md) for your first app. Use the
 [claim-to-evidence ledger](docs/quality/claim-evidence-ledger.md) to distinguish
 implemented APIs, native runtime evidence, and remaining capability gaps.
 
+**Building a production desktop app?** Explore
+[nrg Assurance](docs/business/nrg-assurance.md): scoped engineering help,
+release guidance, and sponsored development with **Chris Liebert**.
+[Discuss your project](mailto:nrglife825@gmail.com).
+Engagements are subject to scope and capacity; the public core stays MIT.
+
 ### Why nrg?
 
 - **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
@@ -464,13 +470,36 @@ We follow the **doc-first** workflow: design the widget in the roadmap, then imp
 
 ### Sponsorships & funding
 
-This project is **MIT licensed** and free forever. If `nrg` helps you ship, consider supporting sustainable development:
+This project is **MIT licensed**. You do not need a service subscription or
+donation to use it commercially.
 
-- 🍎 **The macOS Milestone:** Cocoa backend core is shipped (B-632, B-645, B-650..B-656). Read the [macOS Platform Guide](docs/platforms/macos.md) to contribute or test on Apple Silicon.
-- 🚀 **Sponsor the project** (GitHub Sponsors) to keep CI green, docs current, and backends maintained.
-- 🏢 **Corporate sponsors** can help prioritize specific widgets, and long-term API stability. See `docs/business/marketing-launch-kit.md` for sponsor outreach copy.
+**Support the open-source work.** Voluntary tips and sponsorships help sustain
+Chris Liebert's maintenance, tests, documentation, and backend work. Payment
+links are being set up; see the
+[donations and sponsorship guide](docs/business/donations-and-sponsorship.md)
+for current status, or [contact Chris](mailto:nrglife825@gmail.com).
+Donations do not buy support commitments or priority fixes.
 
-Your sponsorship directly funds the work that keeps this the *native* choice for cross-platform Rust GUIs.
+### nrg Assurance: commercial engineering help
+
+**Open-source freedom. A commercial engineering partnership.**
+
+Need help evaluating nrg, preparing a release, investigating an integration issue,
+or funding a capability your application needs? **Chris Liebert** is developing
+[nrg Assurance](docs/business/nrg-assurance.md) around four scoped offers:
+
+- **Readiness Review:** assess platform fit, essential workflows, and adoption risks.
+- **Team:** agreed issue triage and engineering guidance.
+- **Release:** scoped validation, migration review, and maintenance assessment.
+- **Sponsored Engineering:** separately quoted work with milestones and acceptance evidence.
+
+[Email Chris at nrglife825@gmail.com](mailto:nrglife825@gmail.com) to discuss your
+application, target platforms, and timeline. Pricing is quote-based; availability,
+coverage, and any response commitments require agreement. No blanket parity,
+certification, guaranteed fixes, or 24/7 coverage is implied.
+
+**You pay for assistance, not permission:** the MIT core remains available for
+commercial use whether or not you buy Assurance.
 
 ## License
 

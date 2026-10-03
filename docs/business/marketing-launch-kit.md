@@ -12,6 +12,12 @@ They provide website/pricing copy, outreach, FAQs, discovery, proposals, and
 publication gates. The public core remains MIT; customers pay for scoped
 assistance rather than commercial-use permission.
 
+The [founder business plan](nrg-assurance-business-plan.md) covers pricing,
+capacity, and business setup. The [donations runbook](donations-and-sponsorship.md)
+covers voluntary support independently of paid services.
+**Contact:** Chris Liebert,
+[nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+
 This older project-awareness campaign is not an approved service catalog.
 Recheck platform status and roadmap claims before reuse; planned controls are
 not automatically shipped, and no support commitment arises from campaign copy.

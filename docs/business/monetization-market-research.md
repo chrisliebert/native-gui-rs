@@ -1,6 +1,13 @@
 # Deep Market Research & Monetization Opportunities
 **nrg (formerly native-gui-rs) — September 2026 / October 2026 Update**
 
+> **Assurance commercialization:** The
+> [founder operating plan](nrg-assurance-business-plan.md) and
+> [service definition](nrg-assurance.md) govern the proposed scoped-services offer.
+> Older market estimates and software-subscription prices here do not establish
+> service availability, approved pricing, or customer demand. See the separate
+> [donations runbook](donations-and-sponsorship.md) for voluntary project support.
+
 - **ID:** BIZ-001
 - **Companion Documents:**
   - [`README.md`](README.md) — Business & Monetization Suite Hub
@@ -206,4 +213,3 @@ WYSIWYG Builder: Community (free) → Pro ($39–79/dev/mo) → Enterprise ($249
 | Mock backend for regulated CI | Unique regulatory compliance advantage |
 | Zero-telemetry architecture | Critical for defense, medical, privacy-conscious enterprise |
 | Memory safety mandate | Position as "the safe alternative to Qt C++" |
-

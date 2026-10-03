@@ -2,6 +2,23 @@
 
 ## Maintenance updates
 
+### Founder-led Assurance and voluntary project funding (2026-10-03 UTC)
+
+- Trigger: requested founder contact, additional business documents, README
+  promotion, and donation setup guidance.
+- Scope: Chapter 35, source map, page ledger, and this log; sources include
+  `README.md`, `.github/FUNDING.yml`, the Assurance suite, and
+  `docs/business/donations-and-sponsorship.md`.
+- Changes: recorded Chris Liebert's public contact, capacity-based services,
+  optional donations separate from Assurance, and verified-checkout publication
+  gates. Reviewed Chapters 1 and 2 for README positioning impact; their existing
+  architectural discussion did not require changes.
+- Measurement: Chapter 35 is 2,099 words (7.0 pages); complete book is
+  108,163 words (360.5 pages), Part VI 13.2 pages.
+- Verification: book structure, encoding, claim ledger, and business/book links
+  pass. Donation steps checked against official GitHub/Ko-fi documentation;
+  no payment account, charge, payout, or checkout activation was performed.
+
 ### nrg Assurance service model and commercial boundaries (2026-10-03 UTC)
 
 - Trigger: requested complete Assurance marketing content and business documentation.

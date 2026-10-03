@@ -6,6 +6,10 @@ pricing, staffing, or a contractual SLA.
 
 **Positioning:** The library is MIT. The partnership is commercial.
 
+**Founder and commercial contact:** Chris Liebert,
+[nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+Inquiry availability does not imply an active SLA or an accepted engagement.
+
 **Customer promise:** Keep ownership of your desktop application. Buy scoped
 engineering help to evaluate, ship, and maintain it.
 
@@ -14,6 +18,10 @@ Related deliverables:
   launch, email, social, FAQ, and procurement copy.
 - [Sales and launch playbook](nrg-assurance-sales-playbook.md): discovery,
   proposals, delivery handoff, measurement, and publication gates.
+- [Founder business plan](nrg-assurance-business-plan.md): pricing economics,
+  capacity, business setup, sales operations, and founder-led launch.
+- [Donations and sponsorship](donations-and-sponsorship.md): voluntary project
+  support, verified-account setup, and supporter copy.
 
 ## 1. What customers buy
 
