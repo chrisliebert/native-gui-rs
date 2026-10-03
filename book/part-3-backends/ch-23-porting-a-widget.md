@@ -145,6 +145,12 @@ the choice was deliberate: `gtk::ListBox` populated from `indented_rows()`, with
 rather than committing to a full `TreeStore` in the first cut. The roadmap design
 says so; the widget reference says so; nobody is surprised.
 
+Calendar shows the same discipline at the setter level. GTK's `GtkCalendar`
+supports single-date selection and a silent programmatic update; range and
+multiple selection, selectable bounds, and a non-locale week start are explicit
+capability gaps, not pretend-success setters. The widget reference and B-722
+carry that platform boundary until the remaining native evidence is collected.
+
 **Artifact:** `create_widget` arm (if new kind), content/population arm, signal
 wiring, setter apply logic.
 
@@ -231,7 +237,7 @@ rung and an honest sentence; "verified on Windows" without a run is neither.
 |---|---|---|
 | When | Every lane can render it | Some lanes cannot (yet) |
 | Trait method | Required | Default → `UnsupportedCapability("<name>")` |
-| Examples | `TreeItem`/`set_tree_items` port | `set_image_fit`, `set_file_chooser_mode` |
+| Examples | `TreeItem`/`set_tree_items` port | `set_image_fit`, `set_file_chooser_mode`, GTK Calendar's single-date slice |
 | App responsibility | Use it normally | Query/expect refusal; provide fallback |
 | Honesty artifact | Roadmap scope cut | Named capability in the error |
 
@@ -264,7 +270,8 @@ documentation language differ.
    fix it via the book-update workflow.
 
 *Sources:* `.github/skills/add-widget/SKILL.md`, `src/widgets.rs`, `src/ui.rs`,
-`src/backend/*`, `tests/functional_flow.rs`, `scripts/check_example_coverage.py`,
+`src/backend/*`, `tests/functional_flow.rs`, `tests/gtk_contracts.rs`,
+`scripts/check_example_coverage.py`,
 `docs/roadmaps/widget-expansion-roadmap.md`, `docs/reference/widget-reference.md`.
 
 **Next:** [Part IV — Quality and Operations](../part-4-quality/00-part-intro.md) →

@@ -25,9 +25,9 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 53 / 60 | 88.3% |
-| **macOS** | Cocoa | In Development | 56 / 60 | 93.3% |
-| **Linux** | GTK4 | Live Reference | 57 / 60 | 95.0% |
+| **Windows** | Win32 | Live / In-Progress | 53 / 61 | 86.9% |
+| **macOS** | Cocoa | In Development | 56 / 61 | 91.8% |
+| **Linux** | GTK4 | Live Reference | 57 / 61 | 93.4% |
 
 ## Application Examples Matrix
 
@@ -79,6 +79,7 @@ Isolated visual tests for each primitive `WidgetKind` control supported by the s
 | [AlertDialog](reference/widget-reference.md#alertdialog)<br/>`gui_widget_alert_dialog` | Modal message alert dialog for Information, Warning, Error, and Confirmation prompts. | [![AlertDialog Windows](screenshots/windows/widgets/gui_widget_alert_dialog.png)](screenshots/windows/widgets/gui_widget_alert_dialog.png) | [![AlertDialog macOS](screenshots/macos/widgets/gui_widget_alert_dialog.png)](screenshots/macos/widgets/gui_widget_alert_dialog.png) | [![AlertDialog Linux](screenshots/linux/widgets/gui_widget_alert_dialog.png)](screenshots/linux/widgets/gui_widget_alert_dialog.png) |
 | [Background Colors](reference/widget-reference.md#container)<br/>`gui_widget_background_colors` | Dynamic background color customization and container color theming. | [![Background Colors Windows](screenshots/windows/widgets/gui_widget_background_colors.png)](screenshots/windows/widgets/gui_widget_background_colors.png) | [![Background Colors macOS](screenshots/macos/widgets/gui_widget_background_colors.png)](screenshots/macos/widgets/gui_widget_background_colors.png) | [![Background Colors Linux](screenshots/linux/widgets/gui_widget_background_colors.png)](screenshots/linux/widgets/gui_widget_background_colors.png) |
 | [Button](reference/widget-reference.md#button)<br/>`gui_widget_button` | Standard clickable push button control with active, hover, focused, and disabled states. | [![Button Windows](screenshots/windows/widgets/gui_widget_button.png)](screenshots/windows/widgets/gui_widget_button.png) | [![Button macOS](screenshots/macos/widgets/gui_widget_button.png)](screenshots/macos/widgets/gui_widget_button.png) | [![Button Linux](screenshots/linux/widgets/gui_widget_button.png)](screenshots/linux/widgets/gui_widget_button.png) |
+| [Calendar](reference/widget-reference.md)<br/>`gui_widget_calendar` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
 | [Checkbox](reference/widget-reference.md#checkbox)<br/>`gui_widget_checkbox` | Two-state boolean toggle checkbox with customizable label and change notifications. | [![Checkbox Windows](screenshots/windows/widgets/gui_widget_checkbox.png)](screenshots/windows/widgets/gui_widget_checkbox.png) | [![Checkbox macOS](screenshots/macos/widgets/gui_widget_checkbox.png)](screenshots/macos/widgets/gui_widget_checkbox.png) | [![Checkbox Linux](screenshots/linux/widgets/gui_widget_checkbox.png)](screenshots/linux/widgets/gui_widget_checkbox.png) |
 | [Color Dialog](reference/widget-reference.md)<br/>`gui_widget_color_dialog` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
 | [ComboBox](reference/widget-reference.md#combobox)<br/>`gui_widget_combo_box` | Dropdown selection control presenting a pop-up list of choices. | [![ComboBox Windows](screenshots/windows/widgets/gui_widget_combo_box.png)](screenshots/windows/widgets/gui_widget_combo_box.png) | [![ComboBox macOS](screenshots/macos/widgets/gui_widget_combo_box.png)](screenshots/macos/widgets/gui_widget_combo_box.png) | [![ComboBox Linux](screenshots/linux/widgets/gui_widget_combo_box.png)](screenshots/linux/widgets/gui_widget_combo_box.png) |
@@ -151,4 +152,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-03T01:27:23.768460+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-03T02:46:30.285806+00:00 UTC.*

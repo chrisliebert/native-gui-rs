@@ -56,10 +56,13 @@ Cocoa is not yet part of the Mock + GTK + Win32 parity gate. For macOS behavior 
 | `Separator` | `gtk::Separator` | — |
 | `Tabs` | `gtk::Notebook` | switch-page → `SelectionChanged` |
 | `Image` | `gtk::Picture` | — |
-| `DatePicker` | `gtk::Entry` | changed → `DateChanged` |
+| `DatePicker` | `gtk::MenuButton` with a `gtk::Popover` / `gtk::Calendar` | day-selected → `DateChanged` |
+| `Calendar` | `gtk::Calendar` | day-selected → `CalendarDateSelected` (single date only) |
 | `LinkLabel` | `gtk::LinkButton` | clicked → `LinkActivated` |
 | `ListView` | `gtk::ListBox` | row-selected → `SelectionChanged` |
 | `TreeView` | `gtk::TextView` (read-only) | — |
+
+GTK Calendar supports one selected date; bounds, non-locale week starts, range/multiple selection, clearing the selection, and month-change events are not implemented.
 
 Win32 mappings live in `src/backend/windows_win32.rs`; full per-widget design notes are in `docs/roadmaps/widget-expansion-roadmap.md`.
 

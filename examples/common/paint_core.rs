@@ -1902,12 +1902,11 @@ impl PaintDocument {
                     self.selection = SelectionState::defining((x, y), (x, y));
                 }
             }
-            SelectionState::Selected { rect } => {
-                if rect.contains(x, y) {
-                    let _ = self.lift_selection();
-                } else {
-                    self.selection = SelectionState::defining((x, y), (x, y));
-                }
+            SelectionState::Selected { rect } if rect.contains(x, y) => {
+                let _ = self.lift_selection();
+            }
+            SelectionState::Selected { .. } => {
+                self.selection = SelectionState::defining((x, y), (x, y));
             }
             _ => {
                 self.selection = SelectionState::defining((x, y), (x, y));

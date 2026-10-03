@@ -11,7 +11,22 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{CalendarDate, CalendarFirstDayOfWeek, Ui, WidgetKind};
+use native_gui_rs::{CalendarDate, CalendarFirstDayOfWeek, GuiError, Ui, WidgetKind};
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn report_optional_calendar_setting(feature: &str, result: Result<(), GuiError>) {
+    match result {
+        Ok(()) => {}
+        Err(GuiError::UnsupportedWidget(_)) | Err(GuiError::UnsupportedCapability(_)) => {
+            eprintln!("Calendar setting '{feature}' is not supported by this backend");
+        }
+        Err(error) => panic!("setting calendar {feature} should succeed: {error}"),
+    }
+}
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -35,14 +50,18 @@ fn main() {
     ui.attach(window, calendar).expect("attach calendar");
     ui.set_calendar_selected_dates(calendar, &[CalendarDate::new(2026, 10, 3)])
         .expect("set selected date");
-    ui.set_calendar_bounds(
-        calendar,
-        Some(CalendarDate::new(2026, 1, 1)),
-        Some(CalendarDate::new(2026, 12, 31)),
-    )
-    .expect("set selectable date bounds");
-    ui.set_calendar_first_day_of_week(calendar, CalendarFirstDayOfWeek::Monday)
-        .expect("set first day of week");
+    report_optional_calendar_setting(
+        "date bounds",
+        ui.set_calendar_bounds(
+            calendar,
+            Some(CalendarDate::new(2026, 1, 1)),
+            Some(CalendarDate::new(2026, 12, 31)),
+        ),
+    );
+    report_optional_calendar_setting(
+        "first day of week",
+        ui.set_calendar_first_day_of_week(calendar, CalendarFirstDayOfWeek::Monday),
+    );
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

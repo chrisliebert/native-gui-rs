@@ -209,15 +209,15 @@ impl<B: Backend> App<B> for DownloadManagerApp {
                 }
             }
             UiEvent::Task(TaskEvent::Finished { task })
-            | UiEvent::Task(TaskEvent::Failed { task, .. }) => {
-                if self.running.as_ref().map(|run| run.token.id()) == Some(task) {
-                    if let Some(run) = self.running.take() {
-                        let _ = run.join();
-                    }
-                    ui.set_enabled(ids.start, true)?;
-                    ui.set_enabled(ids.cancel, false)?;
-                    ui.set_enabled(ids.retry, self.last_url.is_some())?;
+            | UiEvent::Task(TaskEvent::Failed { task, .. })
+                if self.running.as_ref().map(|run| run.token.id()) == Some(task) =>
+            {
+                if let Some(run) = self.running.take() {
+                    let _ = run.join();
                 }
+                ui.set_enabled(ids.start, true)?;
+                ui.set_enabled(ids.cancel, false)?;
+                ui.set_enabled(ids.retry, self.last_url.is_some())?;
             }
             _ => {}
         }

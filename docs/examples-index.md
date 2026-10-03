@@ -156,6 +156,7 @@ Matrix](screenshot-gallery.md#core-widget-matrix).
 | [`gui_widget_alert_dialog`](../examples/gui_widget_alert_dialog.rs) | `mock_widget_alert_dialog` |
 | [`gui_widget_background_colors`](../examples/gui_widget_background_colors.rs) | `mock_widget_background_colors` |
 | [`gui_widget_button`](../examples/gui_widget_button.rs) | `mock_widget_button` |
+| [`gui_widget_calendar`](../examples/gui_widget_calendar.rs) | `mock_widget_calendar` |
 | [`gui_widget_checkbox`](../examples/gui_widget_checkbox.rs) | `mock_widget_checkbox` |
 | [`gui_widget_color_dialog`](../examples/gui_widget_color_dialog.rs) | `mock_widget_color_dialog` |
 | [`gui_widget_combo_box`](../examples/gui_widget_combo_box.rs) | `mock_widget_combo_box` |
