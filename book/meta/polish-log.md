@@ -1,6 +1,52 @@
 # Polish Log
 
 ## Maintenance updates
+### Wave 16 parser and visual remediation (2026-10-03 UTC)
+
+- Trigger: B-702 bounded loss-aware CSV parser, B-747 export rollback diagnostics,
+  B-748 hub claim currency, B-749 keypad clipping and B-750 slider/split mounting.
+- Updated Chapters 16/20/32 and source ownership, examples/claims/release notes;
+  refreshed chapter/part totals. CSV remains a foundation, not a native editor.
+- Verification: CSV parser24/24, export75/75, default suite/examples and isolated
+  GTK591/591 pass. Canonical Calculator/Slider/SplitPane/designer/preview captures
+  refreshed serially and visually verified; gallery/legacy manifest clean.
+- Stop: shared filesystem fell to1.3GiB free. B-752 gates further builds/waves
+  pending dedicated capacity or explicitly approved named cleanup; no broad
+  shared target/cache cleanup performed. Other-host runtime remains gated.
+### Designer adoption and Wave 15 integration (2026-10-03 UTC)
+
+- Trigger: B-713 validated Rust/project export, B-744 bounded GTK viewports,
+  B-746 native notebook/toolbar measurement and B-745 formatting baseline.
+- Updated Chapter 32's resize fragment against `apply_editor_layout`, replaced
+  universal native-layout guarantees with measured GTK evidence, and updated
+  Chapter 20 and release notes for the visible 960x600 footer.
+- Verification: default tests/examples, 563 isolated GTK tests, strict Win32
+  and Cocoa cross-target lib/examples/tests pass. Designer export/layout
+  integration tests pass; scratch captures measure 960x600 and 420x320.
+  Native Win32/Cocoa adoption remains unverified.
+
+### Wave 15 foundations and native baseline repairs (2026-10-03 UTC)
+
+- Trigger: B-736 CSV storage, bounded partial B-712/B-714 app work and
+  B-740/B-742/B-743 GTK allocation/theme and Win32 compile repairs.
+- Updated Chapters 15, 16, 19 and 20 with concrete tested foundations,
+  fail-closed Calendar status and GTK layout/theme behavior; refreshed
+  source ownership and chapter/part/page totals.
+- Verification: CSV storage 8/8, Log Viewer 9/9 and Batch Renamer 15/15
+  integration tests pass; GTK isolated library 377/377 and native contracts
+  pass; Windows cross-target library/examples/tests compile. The book checker
+  reports 0 issues. Huge-file performance and native Win32 runtime remain
+  unverified; partial apps are not described as complete.
+
+### GTK sizing and contrast closeout correction (2026-10-03 UTC)
+
+- Trigger: Wave 15 preflight found that Chapters 20 and 25 still described
+  completed B-734/B-735 fixes as open after the prior cycle's closeout.
+- Updated their allocation, theme-selector and canonical recapture evidence;
+  retained the distinction between named regressions and universal parity.
+- Verification: GTK example checks and Xvfb native contracts pass; book page
+  and hygiene checks are rerun with the corrected chapter ledger.
+
 ### Linux GTK screenshot re-triage and gallery coverage (2026-10-03 UTC)
 
 - Trigger: Wave 13 rows B-667, B-732, and the Linux portion of B-696; update the

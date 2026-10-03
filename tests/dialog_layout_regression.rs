@@ -958,8 +958,16 @@ fn test_hidden_widget_in_container_takes_no_space_and_has_zero_dimension() {
     );
 
     // btn2 must immediately follow btn1 without space allocated for the hidden dialog
-    let btn1_y = ui.widget(btn1).and_then(|s| s.position).map(|p| p.1).unwrap_or(0);
-    let btn2_y = ui.widget(btn2).and_then(|s| s.position).map(|p| p.1).unwrap_or(0);
+    let btn1_y = ui
+        .widget(btn1)
+        .and_then(|s| s.position)
+        .map(|p| p.1)
+        .unwrap_or(0);
+    let btn2_y = ui
+        .widget(btn2)
+        .and_then(|s| s.position)
+        .map(|p| p.1)
+        .unwrap_or(0);
     assert_eq!(btn1_y, 0);
     assert_eq!(
         btn2_y, 35,
@@ -976,7 +984,11 @@ fn test_hidden_widget_in_container_takes_no_space_and_has_zero_dimension() {
         Some((200, 40)),
         "restored dialog must receive its layout size"
     );
-    let btn2_y_after = ui.widget(btn2).and_then(|s| s.position).map(|p| p.1).unwrap_or(0);
+    let btn2_y_after = ui
+        .widget(btn2)
+        .and_then(|s| s.position)
+        .map(|p| p.1)
+        .unwrap_or(0);
     assert_eq!(
         btn2_y_after, 75,
         "btn2 must now follow btn1 (35) + dialog (40) = 75"
@@ -1338,7 +1350,9 @@ fn test_wysiwyg_editor_left_column_layout() {
     // and be contained within the left pane bounds without recents obscuring the rest.
     let mut ui = Ui::new(MockBackend::default());
 
-    let window = ui.create(WidgetKind::Window, Some("WYSIWYG Editor")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("WYSIWYG Editor"))
+        .unwrap();
     let root = ui.create(WidgetKind::Container, None).unwrap();
     let left_col = ui.create(WidgetKind::Container, None).unwrap();
     let center_canvas = ui.create(WidgetKind::Container, None).unwrap();
@@ -1369,7 +1383,8 @@ fn test_wysiwyg_editor_left_column_layout() {
     let test_resolutions = [(960, 600), (1200, 800), (800, 520)];
 
     for (win_w, win_h) in test_resolutions {
-        let (left_w, right_w, _split_y, split_h) = wysiwyg_layout::compute_split_dimensions(win_w, win_h);
+        let (left_w, right_w, _split_y, split_h) =
+            wysiwyg_layout::compute_split_dimensions(win_w, win_h);
         let left_h = split_h;
         let center_w = right_w / 2;
         let right_col_w = right_w - center_w;
@@ -1409,9 +1424,24 @@ fn test_wysiwyg_editor_left_column_layout() {
         let rec_bounds = report.widget_bounds[&recents_list];
 
         // 2a. Positive dimensions for all 3 lists
-        assert!(pal_bounds.is_positive(), "Palette bounds must be positive at {}x{}", win_w, win_h);
-        assert!(tree_bounds.is_positive(), "Tree bounds must be positive at {}x{}", win_w, win_h);
-        assert!(rec_bounds.is_positive(), "Recents bounds must be positive at {}x{}", win_w, win_h);
+        assert!(
+            pal_bounds.is_positive(),
+            "Palette bounds must be positive at {}x{}",
+            win_w,
+            win_h
+        );
+        assert!(
+            tree_bounds.is_positive(),
+            "Tree bounds must be positive at {}x{}",
+            win_w,
+            win_h
+        );
+        assert!(
+            rec_bounds.is_positive(),
+            "Recents bounds must be positive at {}x{}",
+            win_w,
+            win_h
+        );
 
         // 2b. Expected proportional sizes match computed values
         assert_eq!(pal_bounds.height, col_layout.palette_height);
@@ -1424,47 +1454,67 @@ fn test_wysiwyg_editor_left_column_layout() {
         // 2c. Containment inside left_col
         assert!(
             pal_bounds.is_contained_in(&left_bounds),
-            "Palette must be contained within left_col at {}x{}", win_w, win_h
+            "Palette must be contained within left_col at {}x{}",
+            win_w,
+            win_h
         );
         assert!(
             tree_bounds.is_contained_in(&left_bounds),
-            "Tree must be contained within left_col at {}x{}", win_w, win_h
+            "Tree must be contained within left_col at {}x{}",
+            win_w,
+            win_h
         );
         assert!(
             rec_bounds.is_contained_in(&left_bounds),
-            "Recents must be contained within left_col at {}x{}", win_w, win_h
+            "Recents must be contained within left_col at {}x{}",
+            win_w,
+            win_h
         );
 
         // 2d. Non-overlapping sibling bounds (prevent recents from covering palette or tree)
         assert!(
             !pal_bounds.overlaps(&tree_bounds),
-            "Palette and Tree must not overlap at {}x{}", win_w, win_h
+            "Palette and Tree must not overlap at {}x{}",
+            win_w,
+            win_h
         );
         assert!(
             !tree_bounds.overlaps(&rec_bounds),
-            "Tree and Recents must not overlap at {}x{}", win_w, win_h
+            "Tree and Recents must not overlap at {}x{}",
+            win_w,
+            win_h
         );
         assert!(
             !pal_bounds.overlaps(&rec_bounds),
-            "Palette and Recents must not overlap at {}x{}", win_w, win_h
+            "Palette and Recents must not overlap at {}x{}",
+            win_w,
+            win_h
         );
 
         // 2e. Vertical ordering and gap separation
         assert!(
             pal_bounds.bottom() <= tree_bounds.y,
-            "Tree must be placed below Palette at {}x{}", win_w, win_h
+            "Tree must be placed below Palette at {}x{}",
+            win_w,
+            win_h
         );
         assert!(
             tree_bounds.bottom() <= rec_bounds.y,
-            "Recents must be placed below Tree at {}x{}", win_w, win_h
+            "Recents must be placed below Tree at {}x{}",
+            win_w,
+            win_h
         );
         assert!(
             tree_bounds.y >= pal_bounds.bottom() + wysiwyg_layout::LEFT_COL_GAP,
-            "Gap between Palette and Tree must be >= LEFT_COL_GAP at {}x{}", win_w, win_h
+            "Gap between Palette and Tree must be >= LEFT_COL_GAP at {}x{}",
+            win_w,
+            win_h
         );
         assert!(
             rec_bounds.y >= tree_bounds.bottom() + wysiwyg_layout::LEFT_COL_GAP,
-            "Gap between Tree and Recents must be >= LEFT_COL_GAP at {}x{}", win_w, win_h
+            "Gap between Tree and Recents must be >= LEFT_COL_GAP at {}x{}",
+            win_w,
+            win_h
         );
     }
 }

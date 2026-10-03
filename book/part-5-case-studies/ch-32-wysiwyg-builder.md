@@ -233,7 +233,10 @@ pub fn apply_left_col_layout<B: Backend>(
 }
 ```
 
-Because `palette_y`, `tree_y`, and `recents_y` are derived strictly from preceding heights plus `LEFT_COL_GAP`, child controls are guaranteed to never collide or paint across adjacent bounds on any platform backend.
+Because `palette_y`, `tree_y`, and `recents_y` derive from preceding heights
+plus `LEFT_COL_GAP`, the computed list bounds do not overlap. Native allocation
+and scrolling still need runtime verification; Mock geometry alone cannot
+prove that a toolkit honors those bounds.
 
 ### Responsive Reflow on WindowResized
 
@@ -248,30 +251,66 @@ UiEvent::WindowResized { widget_id, width, height } if widget_id == window => {
 }
 ```
 
-In the action dispatch loop, the shell invokes `compute_split_dimensions`, which subtracts the standard chrome heights (Toolbar 36 pt, Tabs 30 pt, Status bar 24 pt) and recalculates the split bounds:
+In the action dispatch loop, you invoke `apply_editor_layout` with the
+menu-excluded content allocation. The helper reserves toolbar, notebook and
+status heights before splitting the remaining width 30%/70%, with an 8px
+divider. It queries `Backend::natural_size` for measured chrome and respects
+`Ui::min_tabs_height`; fallback dimensions are not native-size guarantees.
+GTK4 measures notebook and toolbar preferred sizes (B-746), avoiding the
+footer clipping that a fixed 30px notebook budget produced.
 
 ```rust
 Action::WindowResized { width, height } => {
     editor_width = width;
     editor_height = height;
-    let (left_w, _, _, split_h) =
-        wysiwyg_editor::layout::compute_split_dimensions(editor_width, editor_height);
-    let _ = wysiwyg_editor::layout::apply_left_col_layout(
+    if let Err(error) = wysiwyg_editor::layout::apply_editor_layout(
         &mut ui,
-        left_col,
-        palette,
-        tree_list,
-        recents_list,
-        left_w,
-        split_h,
-    );
+        editor_widgets,
+        editor_width,
+        editor_height,
+    ) {
+        let _ = ui.set_text(status, &format!("Editor resize layout failed: {error}"));
+    }
 }
 ```
 
-This decoupled reflow architecture yields three distinct engineering benefits:
-1. **Mathematical guarantee against container overlap:** Stacking geometry is derived from pure arithmetic with boundary clamping rather than heuristic layout passes.
-2. **Zero backend leaks in application code:** The shell interacts only with portable `Ui` methods (`set_size`, `set_position`, `set_container_gap`), completely insulating the visual designer from OS-level window messages (`WM_SIZE`, `GtkBox` allocations, or `NSView` autolayout constraints).
-3. **Headless regression verification:** Because `LeftColLayout::compute` and `compute_split_dimensions` are pure functions independent of native display servers, the layout can be exhaustively validated across varying resolutions in headless integration suites (`tests/dialog_layout_regression.rs`).
+The outer column uses percent-sized, shrinking Taffy styles rather than a
+fixed native minimum: a 600px window must not become 627px when its menu is
+added. The full 720x480 design canvas stays inside a scrollable viewport;
+inspector input, Apply Text and Toggle Checked remain outside it. At smaller
+allocations the panes scroll instead of rescaling design coordinates.
+
+You use the shared Ui sizing/scrolling methods and public Taffy tree; the
+example contains no platform layout workaround. Mock regressions in
+`tests/dialog_layout_regression.rs` include an actual notebook page, root
+growth/shrink policy and status bounds. A separate GTK4 capture verifies the
+960x600 native window, complete footer and seeded preview. Win32 and Cocoa
+runtime adoption evidence still requires their native hosts.
+
+## Export as an adoption workflow
+
+The File menu now offers Rust-source and runnable-project exports (B-713).
+Both reuse the editor's document validator and parent-first preview ordering,
+confirm the destination and file list, and refuse existing output rather than
+overwriting it. Cancellation changes no files. Errors appear in the status
+line; export does not execute commands, install dependencies or launch code.
+If cleanup fails after a write/create error, the result retains the original
+cause and identifies residual paths and cleanup failures (B-747), rather than
+implying that rollback completed.
+
+A generated project contains its manifest, run instructions, saved design and
+`src/main.rs`. Its `nrg` dependency names the current checkout explicitly:
+moving the project requires updating that path. Default features run the
+generated tree on Mock; native commands select the host's backend feature.
+`tests/design_export.rs` validates save/reopen, tree/property projection,
+undo/redo and errors, and compiles and runs an actual generated project.
+
+**Honesty.** A runnable export is not full-fidelity projection of every JSON
+field. The confirmation diagnostics identify unsupported radio grouping,
+split ratios, flex/gap/padding/margins, explicit flow geometry and non-document
+sibling stacking order. These remain in the saved JSON instead of becoming
+silent native-parity claims. The [export guide](../../docs/guides/designer-export.md)
+owns the current omissions and checkout-local workflow.
 
 ## Coverage as a generated artifact
 

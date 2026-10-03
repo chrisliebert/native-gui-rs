@@ -823,14 +823,23 @@ fn list_visible_anchor(list: &gtk::ListBox) -> Option<usize> {
 /// Scrolls a list's scrolled ancestor so `index` is its topmost visible row
 /// (B-569), clamped to the adjustment's legal range.
 ///
-/// The scroll is deferred to the next idle so it measures row bounds after
-/// GTK has run the relayout a row write queued - a synchronous measure can
-/// read the previous (or pre-layout placeholder) allocation and land the
-/// viewport on the wrong row. The row's rendered position is converted to a
-/// target value by adding the current scroll offset.
+/// Wait for the rendered frame: an idle can precede layout and still observe
+/// the old adjustment range after a row write. The row's rendered position is
+/// converted to a target value by adding the current scroll offset.
 fn scroll_list_to_row(list: &gtk::ListBox, index: usize) {
+    let Some(clock) = list.frame_clock() else {
+        return;
+    };
     let list = list.clone();
-    gtk::glib::idle_add_local_once(move || scroll_list_to_row_now(&list, index));
+    let handler = Rc::new(RefCell::new(None));
+    let pending = Rc::clone(&handler);
+    *handler.borrow_mut() = Some(clock.connect_after_paint(move |clock| {
+        if let Some(handler) = pending.borrow_mut().take() {
+            clock.disconnect(handler);
+        }
+        scroll_list_to_row_now(&list, index);
+    }));
+    clock.request_phase(gtk::gdk::FrameClockPhase::AFTER_PAINT);
 }
 
 fn scroll_list_to_row_now(list: &gtk::ListBox, index: usize) {
@@ -1298,7 +1307,10 @@ fn theme_css(theme: &Theme) -> String {
             "window {{ background-color: {background}; color: {text}; font-size: {body}pt; padding: {xs}px; }}\n",
             "entry, spinbutton, textview, columnview {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
             "list {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
-            "button {{ color: {text}; padding: {sm}px; }}\n",
+            "button {{ background-color: {surface}; background-image: none; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
+            "button:hover {{ border-color: {accent}; }}\n",
+            "button:active {{ background-color: {background}; }}\n",
+            "button:disabled, button:disabled label {{ color: {muted}; }}\n",
             "label {{ color: {text}; }}\n",
             "separator {{ background-color: {border}; }}\n",
             ".ngrs-title {{ font-size: {title}pt; }}\n",
@@ -1374,16 +1386,23 @@ fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
 
 fn window_content_allocation(window: &gtk::ApplicationWindow) -> (i32, i32) {
     if let Some(host) = window.child() {
+        let mut menu_height: i32 = 0;
         let mut child = host.first_child();
         while let Some(current) = child {
             child = current.next_sibling();
-            if let Ok(content) = current.downcast::<gtk::Fixed>() {
-                return (content.width(), content.height());
+            if current.is::<gtk::PopoverMenuBar>() {
+                menu_height = menu_height.saturating_add(current.height());
             }
         }
+        return (host.width(), host.height().saturating_sub(menu_height));
     }
     (window.width(), window.height())
 }
+
+/// Default native extents for unsized controls whose GTK natural size is
+/// degenerate (B-750).
+const DEFAULT_SLIDER_TRACK_WIDTH: i32 = 160;
+const DEFAULT_SPLIT_PANE_SIZE: (i32, i32) = (320, 160);
 
 /// Widget kinds that fill their parent box's cross axis, mirroring the Win32
 /// `layout_plan` rule (`fills_cross_axis`): layout containers and the row
@@ -1968,6 +1987,9 @@ pub struct GtkBackend {
     /// Picker mode per file chooser, read at dialog time (PG-103).
     file_chooser_modes: Rc<RefCell<HashMap<WidgetId, FileChooserMode>>>,
     css_providers: Vec<gtk::CssProvider>,
+    /// Per-widget providers that trim horizontal padding when a computed
+    /// layout width is below the control's natural minimum (B-749).
+    fit_providers: HashMap<WidgetId, gtk::CssProvider>,
     /// Resolved theme applied by `set_theme` (CAP-004b); its CSS is loaded
     /// into a single display provider that is reloaded in place.
     theme: Option<Theme>,
@@ -2067,6 +2089,7 @@ impl GtkBackend {
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             file_chooser_modes: Rc::new(RefCell::new(HashMap::new())),
             css_providers: Vec::new(),
+            fit_providers: HashMap::new(),
             theme: None,
             theme_provider: None,
             window_hosts: HashMap::new(),
@@ -2236,12 +2259,10 @@ impl GtkBackend {
         }
         let host = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let fixed = gtk::Fixed::new();
-        // B-574, B-584: fixed content layer must expand to fill the window
-        // host so positioned children layout across the full window area
-        // without margin-stacking or allocation mismatches.
+        // Install this layer only for fixed children; an empty expanding layer
+        // would steal allocation from an unpositioned, flow-layout root.
         fixed.set_hexpand(true);
         fixed.set_vexpand(true);
-        host.append(&fixed);
         window.set_child(Some(&host));
         self.window_hosts.insert(window_id, host.clone());
         self.window_content_layers.insert(window_id, fixed);
@@ -2317,10 +2338,46 @@ impl GtkBackend {
                 scroller.set_child(Some(&list));
                 content.insert_child_after(&scroller, previous.as_ref());
             }
+            Some(parent) if parent.is::<gtk::Paned>() => {
+                let paned = parent
+                    .downcast::<gtk::Paned>()
+                    .expect("checked paned parent");
+                if paned.start_child().as_ref() == Some(list.upcast_ref()) {
+                    paned.set_start_child(gtk::Widget::NONE);
+                    scroller.set_child(Some(&list));
+                    paned.set_start_child(Some(&scroller));
+                } else if paned.end_child().as_ref() == Some(list.upcast_ref()) {
+                    paned.set_end_child(gtk::Widget::NONE);
+                    scroller.set_child(Some(&list));
+                    paned.set_end_child(Some(&scroller));
+                } else {
+                    return Err(GuiError::Backend(
+                        "data list is not a split-pane child while enabling scrolling".to_owned(),
+                    ));
+                }
+            }
             Some(_) => {
-                return Err(GuiError::Backend(
-                    "data list has an unsupported parent while enabling scrolling".to_owned(),
-                ));
+                let notebook_page = self.widgets.values().find_map(|widget| {
+                    let NativeWidget::Tabs(notebook) = widget else {
+                        return None;
+                    };
+                    notebook
+                        .page_num(&list)
+                        .map(|page| (notebook.clone(), page))
+                });
+                let Some((notebook, page)) = notebook_page else {
+                    return Err(GuiError::Backend(
+                        "data list has an unsupported parent while enabling scrolling".to_owned(),
+                    ));
+                };
+                let label = notebook.tab_label(&list);
+                let selected = notebook.current_page();
+                self.without_echo(|| {
+                    notebook.remove_page(Some(page));
+                    scroller.set_child(Some(&list));
+                    notebook.insert_page(&scroller, label.as_ref(), Some(page));
+                    notebook.set_current_page(selected);
+                });
             }
             None => scroller.set_child(Some(&list)),
         }
@@ -2329,6 +2386,42 @@ impl GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         data_list.scrolling = true;
+        Ok(())
+    }
+
+    /// Trims a button's horizontal padding when its computed width is below
+    /// the natural minimum, and restores the theme padding once it fits.
+    fn fit_button_padding(&mut self, widget_id: WidgetId, tight: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !tight && !self.fit_providers.contains_key(&widget_id) {
+            return Ok(());
+        }
+        let class = format!("ngrs-fit-{}", widget_id.0);
+        let css = if tight {
+            format!(".{class} {{ min-width: 0; padding-left: 0; padding-right: 0; }}")
+        } else {
+            String::new()
+        };
+        if let Some(provider) = self.fit_providers.get(&widget_id) {
+            provider.load_from_data(&css);
+            return Ok(());
+        }
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::Backend(
+                "No default GTK display available".to_owned(),
+            ));
+        };
+        let provider = gtk::CssProvider::new();
+        provider.load_from_data(&css);
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
+        );
+        widget.widget().add_css_class(&class);
+        self.fit_providers.insert(widget_id, provider);
         Ok(())
     }
 
@@ -3049,6 +3142,12 @@ impl Backend for GtkBackend {
                     paned.set_position(split_position(ratio, extent));
                     gtk::glib::ControlFlow::Break
                 });
+                // Without an authored size a paned has a 1px natural extent
+                // and loses both panes (B-750); give it a usable default
+                // that any explicit or computed size replaces.
+                if spec.size.is_none() {
+                    paned.set_size_request(DEFAULT_SPLIT_PANE_SIZE.0, DEFAULT_SPLIT_PANE_SIZE.1);
+                }
                 NativeWidget::SplitPane(paned)
             }
             WidgetKind::Label => NativeWidget::Label(gtk::Label::new(spec.text.as_deref())),
@@ -3103,6 +3202,11 @@ impl Backend for GtkBackend {
                     step as f64,
                 );
                 slider.set_value(spec.value.unwrap_or(min) as f64);
+                // An unsized scale collapses to its knob (B-750); reserve a
+                // usable track that any explicit or computed size replaces.
+                if spec.size.is_none() {
+                    slider.set_size_request(DEFAULT_SLIDER_TRACK_WIDTH, -1);
+                }
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 slider.connect_value_changed(move |value| {
@@ -4000,9 +4104,7 @@ impl Backend for GtkBackend {
                 let cal = gtk::Calendar::new();
                 let (width, height) = spec.size.unwrap_or((280, 200));
                 cal.set_size_request(width, height);
-                if spec.calendar_selection_mode
-                    != crate::widgets::CalendarSelectionMode::Single
-                {
+                if spec.calendar_selection_mode != crate::widgets::CalendarSelectionMode::Single {
                     return Err(GuiError::UnsupportedCapability(
                         "calendar_selection_mode".to_owned(),
                     ));
@@ -4997,6 +5099,17 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        let widget = self.widgets.get(&widget_id)?;
+        if !matches!(widget, NativeWidget::Tabs(_) | NativeWidget::Toolbar(_)) {
+            return None;
+        }
+        let native = widget.widget();
+        let (_, width, _, _) = native.measure(gtk::Orientation::Horizontal, -1);
+        let (_, height, _, _) = native.measure(gtk::Orientation::Vertical, width);
+        Some((width, height))
+    }
+
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         self.enable_data_list_scrolling(widget_id)?;
         let Some(widget) = self.widgets.get(&widget_id) else {
@@ -5038,6 +5151,7 @@ impl Backend for GtkBackend {
         expand_width: bool,
         expand_height: bool,
     ) -> GuiResult<()> {
+        self.enable_data_list_scrolling(widget_id)?;
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -5045,14 +5159,36 @@ impl Backend for GtkBackend {
         if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) = widget {
             container.scroller.set_propagate_natural_width(false);
             container.scroller.set_propagate_natural_height(false);
+            // Never propagates child minima even when natural-size propagation
+            // is off. External bounds the computed viewport without showing bars.
+            let h_policy = container.scroller.hscrollbar_policy();
+            let v_policy = container.scroller.vscrollbar_policy();
+            container.scroller.set_policy(
+                if h_policy == gtk::PolicyType::Never {
+                    gtk::PolicyType::External
+                } else {
+                    h_policy
+                },
+                if v_policy == gtk::PolicyType::Never {
+                    gtk::PolicyType::External
+                } else {
+                    v_policy
+                },
+            );
         }
         if let NativeWidget::Image(picture) = widget {
             picture.set_can_shrink(true);
         }
 
         let native = widget.widget();
+        // A flexible control may be shrunk below its authored request by the
+        // computed layout; keeping the request as a minimum would make the
+        // native box wider than its computed bounds and clip trailing keys.
         let width_request = if expand_width {
-            native.width_request()
+            match native.width_request() {
+                request if request > width && width > 0 => width,
+                request => request,
+            }
         } else {
             width
         };
@@ -5062,6 +5198,12 @@ impl Backend for GtkBackend {
             height
         };
         native.set_size_request(width_request, height_request);
+        let fit_button = matches!(widget, NativeWidget::Button(_)) && width > 0;
+        let native = native.clone();
+        if fit_button {
+            let minimum = native.measure(gtk::Orientation::Horizontal, -1).0;
+            self.fit_button_padding(widget_id, minimum > width)?;
+        }
         self.refresh_fixed_parent_extent(widget_id);
         native.set_hexpand(expand_width);
         native.set_vexpand(expand_height);
@@ -5461,6 +5603,20 @@ impl Backend for GtkBackend {
                     child_native.set_margin_top(0);
                     positioned_layer.put(&child_native, x as f64, y as f64);
                     self.refresh_fixed_content_extent(&positioned_layer);
+                } else if let Some(window_id) = self
+                    .window_hosts
+                    .iter()
+                    .find_map(|(id, host)| (host == content).then_some(*id))
+                {
+                    let fixed = &self.window_content_layers[&window_id];
+                    content.remove(&child_native);
+                    if fixed.parent().is_none() {
+                        content.append(fixed);
+                    }
+                    child_native.set_margin_start(0);
+                    child_native.set_margin_top(0);
+                    fixed.put(&child_native, x as f64, y as f64);
+                    self.refresh_fixed_content_extent(fixed);
                 }
                 return Ok(());
             }
@@ -6153,9 +6309,7 @@ impl Backend for GtkBackend {
                 });
             }
 
-            return Err(GuiError::UnsupportedCapability(
-                "vulkan_surface".to_owned(),
-            ));
+            return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
         }
 
         Err(GuiError::UnsupportedWidget("get_vulkan_canvas_handle"))
@@ -6245,13 +6399,32 @@ impl Backend for GtkBackend {
             NativeWidget::RadioButton(radio) => Some(radio.clone()),
             _ => None,
         };
+        let flow_root = matches!(
+            child_widget,
+            NativeWidget::Container(_) | NativeWidget::GroupBox(_)
+        ) && !self.widget_positions.contains_key(&child);
+        if matches!(&attach, Attach::Window(_)) {
+            if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) =
+                child_widget
+            {
+                container.scroller.set_propagate_natural_width(false);
+                container.scroller.set_propagate_natural_height(false);
+            }
+        }
 
         match attach {
             Attach::Window(window) => {
                 // A `GtkWindow` has one `set_child` slot; attach through the
                 // per-window host box so every child survives (B-449).
-                let _host = self.ensure_window_host(parent, &window);
+                let host = self.ensure_window_host(parent, &window);
+                if flow_root {
+                    host.append(&child_native);
+                    return Ok(());
+                }
                 if let Some(fixed) = self.window_content_layers.get(&parent) {
+                    if fixed.parent().is_none() {
+                        host.append(fixed);
+                    }
                     let (x, y) = self
                         .widget_positions
                         .get(&child)
@@ -8484,6 +8657,28 @@ mod tests {
     }
 
     #[test]
+    fn theme_pairs_button_text_with_its_surface_and_disables_native_gradient() {
+        for theme in [Theme::light(), Theme::dark()] {
+            let css = theme_css(&theme);
+            assert!(css.contains(&format!(
+                "button {{ background-color: {}; background-image: none; color: {}; border-color: {}; padding: {}px; }}",
+                rgb(theme.colors.surface),
+                rgb(theme.colors.text),
+                rgb(theme.colors.border),
+                theme.spacing.sm,
+            )));
+            assert!(css.contains(&format!(
+                "button:hover {{ border-color: {}; }}",
+                rgb(theme.colors.accent),
+            )));
+            assert!(css.contains(&format!(
+                "button:disabled, button:disabled label {{ color: {}; }}",
+                rgb(theme.colors.text_muted),
+            )));
+        }
+    }
+
+    #[test]
     fn invalid_setters_return_typed_errors() {
         let mut backend = backend();
         let id = create(&mut backend, 15, WidgetKind::Label, Some("Label"));
@@ -9683,6 +9878,37 @@ mod tests {
         );
     }
 
+    #[test]
+    fn positioning_a_window_flow_root_moves_it_to_the_fixed_layer() {
+        let mut backend = backend();
+        let window = create(
+            &mut backend,
+            86,
+            WidgetKind::Window,
+            Some("Root positioning"),
+        );
+        let root = create(&mut backend, 87, WidgetKind::Container, None);
+        backend.add_child(window, root).unwrap();
+
+        let native = backend.widgets[&root].widget().clone();
+        let host = &backend.window_hosts[&window];
+        let fixed = &backend.window_content_layers[&window];
+        assert_eq!(native.parent().as_ref(), Some(host.upcast_ref()));
+        assert!(fixed.parent().is_none());
+
+        backend.set_position(root, 12, 24).unwrap();
+        backend.show(window).unwrap();
+        for _ in 0..10 {
+            while backend.poll_event().unwrap().is_some() {}
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let fixed = &backend.window_content_layers[&window];
+        assert_eq!(native.parent().as_ref(), Some(fixed.upcast_ref()));
+        assert_eq!(fixed.child_position(&native), (12.0, 24.0));
+        assert_eq!(native.margin_start(), 0);
+        assert_eq!(native.margin_top(), 0);
+    }
+
     /// GALLERY-018 (B-584): Window content layer fixed container expands to fill the window
     /// so positioned direct children layout cleanly across the window area.
     #[test]
@@ -9712,6 +9938,200 @@ mod tests {
             0,
             "margin_top migrated to fixed coord"
         );
+    }
+
+    #[test]
+    fn computed_data_list_layout_enables_scrolling_in_supported_parents() {
+        let mut backend = backend();
+        for (index, kind) in [
+            WidgetKind::Container,
+            WidgetKind::Tabs,
+            WidgetKind::SplitPane,
+            WidgetKind::SplitPane,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let parent = create(&mut backend, 200 + index as u64 * 2, kind, None);
+            let list = create(
+                &mut backend,
+                201 + index as u64 * 2,
+                WidgetKind::DataList,
+                Some("First\nSecond\nThird"),
+            );
+            if kind == WidgetKind::SplitPane && index == 2 {
+                let other = create(&mut backend, 252, WidgetKind::Label, Some("Other pane"));
+                backend.add_child(parent, other).unwrap();
+            }
+            backend.add_child(parent, list).unwrap();
+            if kind == WidgetKind::Tabs {
+                let other = create(&mut backend, 251, WidgetKind::Container, None);
+                backend.add_child(parent, other).unwrap();
+                backend.set_selected_index(parent, 1).unwrap();
+            }
+            let _ = events(&mut backend);
+            let NativeWidget::DataList(before) = &backend.widgets[&list] else {
+                panic!("data list");
+            };
+            assert!(!before.scrolling, "unsized lists retain natural sizing");
+            backend.set_layout_size(list, 200, 120, true, true).unwrap();
+            let NativeWidget::DataList(after) = &backend.widgets[&list] else {
+                panic!("data list");
+            };
+            assert!(after.scrolling, "computed bounds need a scroll viewport");
+            assert!(after.list.is_ancestor(&after.scroller));
+            assert!(after.scroller.parent().is_some());
+            assert!(!after.scroller.propagates_natural_height());
+            match &backend.widgets[&parent] {
+                NativeWidget::Tabs(notebook) => {
+                    assert_eq!(notebook.n_pages(), 2);
+                    assert_eq!(notebook.current_page(), Some(1));
+                }
+                NativeWidget::SplitPane(paned) => {
+                    let actual = if index == 2 {
+                        paned.end_child()
+                    } else {
+                        paned.start_child()
+                    };
+                    assert_eq!(actual, Some(after.scroller.clone().upcast()));
+                }
+                _ => {}
+            }
+            assert!(
+                events(&mut backend)
+                    .iter()
+                    .all(|event| !matches!(event, UiEvent::SelectionChanged { .. })),
+                "wrapping a viewport must not report a user selection"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_chrome_measurement_matches_native_minima_without_measuring_scrollers() {
+        let mut backend = backend();
+        let tabs = create(&mut backend, 270, WidgetKind::Tabs, None);
+        let page = create(&mut backend, 271, WidgetKind::Container, Some("Untitled"));
+        backend.add_child(tabs, page).unwrap();
+        let toolbar = create(&mut backend, 272, WidgetKind::Toolbar, None);
+        backend
+            .set_toolbar_items(toolbar, &[ToolbarItem::tool(ToolId(270), "Open")])
+            .unwrap();
+        for id in [tabs, toolbar] {
+            let native = backend.widgets[&id].widget();
+            let (_, width, _, _) = native.measure(gtk::Orientation::Horizontal, -1);
+            let (_, height, _, _) = native.measure(gtk::Orientation::Vertical, width);
+            assert_eq!(backend.natural_size(id), Some((width, height)));
+            assert!(height > 0);
+        }
+        assert_eq!(backend.natural_size(page), None);
+        let list = create(&mut backend, 273, WidgetKind::DataList, Some("One\nTwo"));
+        assert_eq!(backend.natural_size(list), None);
+        assert_eq!(backend.natural_size(WidgetId(u64::MAX)), None);
+    }
+
+    #[test]
+    fn flow_root_resize_uses_content_allocation_below_the_native_menu() {
+        let mut backend = backend();
+        let window = create(&mut backend, 230, WidgetKind::Window, Some("Menu content"));
+        let root = create(&mut backend, 231, WidgetKind::Container, None);
+        backend.add_child(window, root).unwrap();
+        backend.set_size(window, 320, 240).unwrap();
+        backend.set_layout_size(root, 320, 240, true, true).unwrap();
+        let menu = MenuId(230);
+        let file = MenuId(231);
+        backend.create_menu(menu).unwrap();
+        backend
+            .add_submenu(menu, file, MenuItemId(230), "File")
+            .unwrap();
+        backend.attach_menu_to_window(window, menu).unwrap();
+        backend.show(window).unwrap();
+        assert!(pump_until(&mut backend, |backend| {
+            backend.widgets[&root].widget().height() > 0
+        }));
+        let root_native = backend.widgets[&root].widget();
+        let NativeWidget::Window(native) = &backend.widgets[&window] else {
+            panic!("window");
+        };
+        let expected = (root_native.width(), root_native.height());
+        assert!(
+            expected.1 < native.height(),
+            "the menu occupies client space"
+        );
+        assert_eq!(window_content_allocation(native), expected);
+        assert!(pump_until(&mut backend, |backend| {
+            backend.events.borrow().iter().any(|event| {
+                matches!(event, UiEvent::WindowResized { widget_id, width, height }
+                    if *widget_id == window && (*width, *height) == expected)
+            })
+        }));
+    }
+
+    #[test]
+    fn computed_container_bounds_clip_positioned_minima_without_scrollbars() {
+        let mut backend = backend();
+        let window = create(&mut backend, 220, WidgetKind::Window, Some("Pane bounds"));
+        let root = create(&mut backend, 221, WidgetKind::Container, None);
+        let pane = create(&mut backend, 222, WidgetKind::Container, None);
+        let child = create(&mut backend, 223, WidgetKind::Label, Some("Positioned"));
+        backend.add_child(window, root).unwrap();
+        backend.add_child(root, pane).unwrap();
+        backend.add_child(pane, child).unwrap();
+        backend.set_size(child, 100, 100).unwrap();
+        backend.set_position(child, 0, 1000).unwrap();
+        backend.set_size(window, 320, 240).unwrap();
+        backend.set_layout_size(root, 320, 240, true, true).unwrap();
+        backend.set_layout_size(pane, 320, 240, true, true).unwrap();
+        backend.show(window).unwrap();
+        assert!(pump_until(&mut backend, |backend| {
+            let native = backend.widgets[&window].widget();
+            native.is_mapped() && native.width() > 0
+        }));
+        let native = backend.widgets[&window].widget();
+        assert_eq!((native.width(), native.height()), (320, 240));
+        let NativeWidget::Container(container) = &backend.widgets[&pane] else {
+            panic!("container");
+        };
+        assert_eq!(
+            container.scroller.hscrollbar_policy(),
+            gtk::PolicyType::External
+        );
+        assert_eq!(
+            container.scroller.vscrollbar_policy(),
+            gtk::PolicyType::External
+        );
+    }
+
+    #[test]
+    fn auto_layout_palette_does_not_enlarge_its_window_to_all_rows() {
+        let mut backend = backend();
+        let window = create(
+            &mut backend,
+            210,
+            WidgetKind::Window,
+            Some("Palette sizing"),
+        );
+        let root = create(&mut backend, 211, WidgetKind::Container, None);
+        let rows = (0..100)
+            .map(|index| format!("Palette item {index}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let list = create(&mut backend, 212, WidgetKind::DataList, Some(&rows));
+        backend.add_child(window, root).unwrap();
+        backend.add_child(root, list).unwrap();
+        backend.set_size(window, 320, 240).unwrap();
+        backend.set_layout_size(root, 320, 240, true, true).unwrap();
+        backend.set_layout_size(list, 320, 240, true, true).unwrap();
+        backend.show(window).unwrap();
+        assert!(pump_until(&mut backend, |backend| {
+            let native = backend.widgets[&window].widget();
+            native.is_mapped() && native.width() > 0
+        }));
+        let native = backend.widgets[&window].widget();
+        assert_eq!((native.width(), native.height()), (320, 240));
+        let NativeWidget::DataList(data_list) = &backend.widgets[&list] else {
+            panic!("data list");
+        };
+        assert!(data_list.scroller.vadjustment().upper() > 240.0);
     }
 
     #[test]
@@ -9779,6 +10199,197 @@ mod tests {
             0,
             "GTK flow layout, not a duplicate computed margin, positions the editor"
         );
+    }
+
+    /// Builds the canonical Calculator composition (318x322, 6-key rows) and
+    /// returns the Ui, window id and every key id in row-major order.
+    fn calculator_fixture() -> (crate::Ui<GtkBackend>, WidgetId, Vec<Vec<WidgetId>>) {
+        use crate::declarative::{Button, Container, DeclarativeUi, Label, Window};
+
+        let mut ui = crate::Ui::new(backend());
+        ui.set_theme_mode(ThemeMode::Dark).expect("theme");
+        let mut window = WidgetId(0);
+        let mut keypad = WidgetId(0);
+        let mut app = Window::new("Calculator")
+            .size(318.0, 322.0)
+            .bind_id(&mut window)
+            .child(
+                Container::vertical()
+                    .size(286.0, 274.0)
+                    .percent_size(1.0, 1.0)
+                    .padding(16.0)
+                    .gap(12.0, 12.0)
+                    .child(Label::new("0").size(286.0, 48.0).flex_grow(0.22))
+                    .child(
+                        Container::horizontal()
+                            .size(286.0, 20.0)
+                            .flex_grow(0.08)
+                            .child(Label::new("").size(286.0, 20.0).flex_grow(1.0)),
+                    )
+                    .child(
+                        Container::vertical()
+                            .bind_id(&mut keypad)
+                            .size(286.0, 168.0)
+                            .flex_grow(0.7)
+                            .gap(12.0, 12.0),
+                    ),
+            );
+        ui.render(&mut app).expect("render calculator");
+        let mut rows = Vec::new();
+        for labels in [
+            &["7", "8", "9", "/", "Undo", "Clear"][..],
+            &["4", "5", "6", "*", "(", ")"][..],
+            &["1", "2", "3", "-", "x2", "r"][..],
+            &["0", ".", "%", "+", "="][..],
+        ] {
+            let mut row = Container::horizontal()
+                .size(286.0, 36.0)
+                .gap(12.0, 12.0)
+                .flex_grow(1.0);
+            let row_id = ui.render(&mut row).expect("row");
+            ui.attach(keypad, row_id).expect("attach row");
+            ui.set_size(row_id, 286, 36).unwrap();
+            let mut keys = Vec::new();
+            for &label in labels {
+                let mut id = WidgetId(0);
+                let kw = if label == "=" { 90 } else { 42 };
+                let mut node = Button::new(label)
+                    .bind_id(&mut id)
+                    .size(kw as f32, 36.0)
+                    .flex_grow(kw as f32)
+                    .bg_color(Color::rgb(214, 214, 214));
+                ui.render(&mut node).expect("key");
+                ui.attach(row_id, id).expect("attach key");
+                ui.set_size(id, kw, 36).unwrap();
+                keys.push(id);
+            }
+            rows.push(keys);
+        }
+        let menu = ui.create_menu().unwrap();
+        let view = ui.add_submenu(menu, "View").unwrap();
+        ui.add_menu_item(view, "Standard").unwrap();
+        ui.attach_menu_to_window(window, menu).unwrap();
+        ui.set_size(window, 318, 322).unwrap();
+        ui.compute_layout(window, 318.0, 322.0).unwrap();
+        ui.show(window).expect("show");
+        ui.set_layout_root(window).expect("layout root");
+        (ui, window, rows)
+    }
+
+    /// Every key's right edge must sit inside each native ancestor's
+    /// allocation, so no trailing column is clipped by a viewport.
+    fn assert_calculator_keys_inside_ancestors(
+        ui: &crate::Ui<GtkBackend>,
+        rows: &[Vec<WidgetId>],
+        context: &str,
+    ) {
+        let backend = ui.backend();
+        for (row_index, row) in rows.iter().enumerate() {
+            for (column, id) in row.iter().enumerate() {
+                let key = backend.widgets[id].widget();
+                let mut ancestor = key.parent();
+                while let Some(parent) = ancestor {
+                    let bounds = key
+                        .compute_bounds(&parent)
+                        .expect("key and ancestor share a tree");
+                    assert!(
+                        bounds.x() >= -0.5 && bounds.x() + bounds.width() <= parent.width() as f32 + 0.5,
+                        "{context}: key row {row_index} column {column} spans {}..{} outside {} width {}",
+                        bounds.x(),
+                        bounds.x() + bounds.width(),
+                        parent.type_().name(),
+                        parent.width()
+                    );
+                    ancestor = parent.parent();
+                }
+            }
+        }
+    }
+
+    fn settle(ui: &mut crate::Ui<GtkBackend>) {
+        for _ in 0..30 {
+            ui.dispatch_events(|_| {}).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    /// B-749: the canonical 318x322 Calculator keeps all six key columns
+    /// (including the last, "Clear") inside the native keypad, at the
+    /// requested size and after a narrower resize.
+    /// B-750: an unsized Slider keeps a usable native track (not just a knob).
+    #[test]
+    fn unsized_slider_keeps_a_usable_track() {
+        let mut ui = crate::Ui::new(backend());
+        let window = ui.create(WidgetKind::Window, Some("Slider")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        let slider = ui.create(WidgetKind::Slider, Some("Value")).unwrap();
+        ui.attach(window, container).unwrap();
+        ui.attach(container, slider).unwrap();
+        ui.set_range(slider, 0, 100).unwrap();
+        ui.set_step(slider, 5).unwrap();
+        ui.set_value(slider, 35).unwrap();
+        ui.show(window).unwrap();
+        settle(&mut ui);
+        let NativeWidget::Slider(scale) = &ui.backend().widgets[&slider] else {
+            panic!("slider");
+        };
+        assert!(scale.is_mapped());
+        assert!(
+            scale.width() >= 100,
+            "the track is wider than its knob: {}x{}",
+            scale.width(),
+            scale.height()
+        );
+        let trough = scale.first_child().expect("scale trough");
+        let filled = trough.first_child().expect("highlight");
+        assert!(trough.width() >= 100, "trough {}", trough.width());
+        let fraction = filled.width() as f64 / trough.width() as f64;
+        assert!(
+            (0.2..0.5).contains(&fraction),
+            "value 35 of 100 fills about a third of the track, got {fraction}"
+        );
+    }
+
+    /// B-750: an unsized SplitPane in the window layer shows both labeled panes.
+    #[test]
+    fn unsized_split_pane_shows_both_panes() {
+        let mut ui = crate::Ui::new(backend());
+        let window = ui.create(WidgetKind::Window, Some("Split")).unwrap();
+        let split = ui.create(WidgetKind::SplitPane, None).unwrap();
+        let left = ui.create(WidgetKind::Label, Some("Left pane")).unwrap();
+        let right = ui.create(WidgetKind::Label, Some("Right pane")).unwrap();
+        ui.attach(window, split).unwrap();
+        ui.set_container_direction(split, ContainerDirection::Horizontal)
+            .unwrap();
+        ui.attach(split, left).unwrap();
+        ui.attach(split, right).unwrap();
+        ui.show(window).unwrap();
+        settle(&mut ui);
+        let backend = ui.backend();
+        let pane = backend.widgets[&split].widget();
+        assert!(
+            pane.width() >= 200 && pane.height() >= 100,
+            "{}x{}",
+            pane.width(),
+            pane.height()
+        );
+        for id in [left, right] {
+            let label = backend.widgets[&id].widget();
+            assert!(label.is_mapped(), "pane label is mapped");
+            assert!(label.width() >= 50 && label.height() > 0);
+        }
+    }
+
+    #[test]
+    fn calculator_keypad_columns_stay_inside_native_bounds() {
+        let (mut ui, window, rows) = calculator_fixture();
+        settle(&mut ui);
+        assert_calculator_keys_inside_ancestors(&ui, &rows, "requested 318x322");
+        assert_eq!(rows[0].len(), 6, "the first row has six columns");
+
+        ui.set_size(window, 300, 322).unwrap();
+        settle(&mut ui);
+        assert_calculator_keys_inside_ancestors(&ui, &rows, "narrow 300x322");
     }
 }
 

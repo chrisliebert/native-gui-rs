@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require adjacent SAFETY comments for Cocoa unsafe blocks and impls."""
+"""Require adjacent SAFETY comments for native unsafe blocks and impls."""
 
 from __future__ import annotations
 
@@ -10,6 +10,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "backend" / "macos_cocoa.rs"
+SOURCES = {
+    "cocoa": SOURCE,
+    "win32": ROOT / "src" / "backend" / "windows_win32.rs",
+}
 UNSAFE_SITE = re.compile(r"\bunsafe\s*(?:\{|impl\b)")
 
 
@@ -43,23 +47,24 @@ def self_test() -> bool:
     return True
 
 
-def check_source() -> bool:
-    missing = missing_safety_comments(SOURCE.read_text(encoding="utf-8"))
+def check_source(source: Path = SOURCE) -> bool:
+    missing = missing_safety_comments(source.read_text(encoding="utf-8"))
     if missing:
         joined = ", ".join(map(str, missing))
-        print(f"{SOURCE.relative_to(ROOT)}: missing // SAFETY: above lines {joined}")
+        print(f"{source.relative_to(ROOT)}: missing // SAFETY: above lines {joined}")
         return False
-    print(f"{SOURCE.relative_to(ROOT)}: all unsafe blocks and impls have SAFETY comments")
+    print(f"{source.relative_to(ROOT)}: all unsafe blocks and impls have SAFETY comments")
     return True
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--backend", choices=tuple(SOURCES), default="cocoa")
     args = parser.parse_args()
     if args.self_test:
         return 0 if self_test() else 1
-    return 0 if check_source() else 1
+    return 0 if check_source(SOURCES[args.backend]) else 1
 
 
 if __name__ == "__main__":

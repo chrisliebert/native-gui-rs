@@ -10,9 +10,9 @@ use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffect
 use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
-    ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy,
-    GpuSurfaceCapabilities, ImageFit, LoopFlow, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
-    WidgetKind, WidgetProperty, WidgetSpec,
+    ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
+    ImageFit, LoopFlow, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
+    WidgetSpec,
 };
 
 /// One frame of the scripted modal-loop stack (TEST-006, B-520).
@@ -1117,9 +1117,7 @@ impl Backend for MockBackend {
 
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         if self.gpu_fallbacks.contains_key(&widget_id) {
-            return Err(GuiError::UnsupportedCapability(
-                "vulkan_surface".to_owned(),
-            ));
+            return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
         }
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -1139,9 +1137,7 @@ impl Backend for MockBackend {
         let capabilities = self.gpu_surface_capabilities();
         let supported = match policy {
             GpuDegradationPolicy::StrictFail => false,
-            GpuDegradationPolicy::DiagnosticPlaceholder => {
-                capabilities.diagnostic_placeholder
-            }
+            GpuDegradationPolicy::DiagnosticPlaceholder => capabilities.diagnostic_placeholder,
             GpuDegradationPolicy::Canvas2DFallback => capabilities.headless_emulation,
         };
         if !supported {
@@ -1163,8 +1159,7 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         if spec.kind != WidgetKind::VulkanCanvas
-            || self.gpu_fallbacks.get(&widget_id)
-                != Some(&GpuDegradationPolicy::Canvas2DFallback)
+            || self.gpu_fallbacks.get(&widget_id) != Some(&GpuDegradationPolicy::Canvas2DFallback)
         {
             spec.ensure_property(WidgetProperty::CanvasScene)?;
         }
@@ -1193,9 +1188,7 @@ impl Backend for MockBackend {
         };
         spec.ensure_property(WidgetProperty::NativeHandle)?;
         if self.gpu_fallbacks.contains_key(&widget_id) {
-            return Err(GuiError::UnsupportedCapability(
-                "vulkan_surface".to_owned(),
-            ));
+            return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
         }
 
         Ok(widget_id.0 as usize)

@@ -2515,10 +2515,14 @@ fn functional_async_proxy_task_drainage_and_wake_liveness() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("Liveness Test")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("Liveness Test"))
+        .unwrap();
     let label = ui.create(WidgetKind::Label, Some("idle")).unwrap();
     let progress = ui.create(WidgetKind::ProgressBar, None).unwrap();
-    let checkbox = ui.create(WidgetKind::Checkbox, Some("Worker Active")).unwrap();
+    let checkbox = ui
+        .create(WidgetKind::Checkbox, Some("Worker Active"))
+        .unwrap();
     ui.attach(window, label).unwrap();
     ui.attach(window, progress).unwrap();
     ui.attach(window, checkbox).unwrap();
@@ -2595,10 +2599,7 @@ fn functional_async_proxy_task_drainage_and_wake_liveness() {
             worker_barrier.wait();
             for task_num in 0..TASKS_PER_WORKER {
                 let token = worker_proxy.start_task();
-                worker_expected_ids
-                    .lock()
-                    .unwrap()
-                    .insert(token.id());
+                worker_expected_ids.lock().unwrap().insert(token.id());
 
                 // Post widget mutations via lossless path to guarantee application
                 let val = ((worker_idx * TASKS_PER_WORKER + task_num) % 100) as i32;
@@ -2879,7 +2880,9 @@ fn functional_dropping_ui_closes_task_proxies() {
     let mut ui = Ui::new(MockBackend::default());
     let label = ui.create(WidgetKind::Label, Some("x")).unwrap();
     let proxy = ui.task_proxy();
-    proxy.set_text(label, "queued").expect("open while Ui lives");
+    proxy
+        .set_text(label, "queued")
+        .expect("open while Ui lives");
     drop(ui);
 
     assert_eq!(proxy.set_text(label, "late"), Err(TaskSendError::Closed));

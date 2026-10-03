@@ -222,6 +222,13 @@ Run from source:
 cargo run --features <cocoa-backend|gtk-backend|windows-backend> --bin gui_builder_app
 ```
 
+The designer's **File > Export Rust source** and **Export runnable project**
+actions validate the current design, preview destination files and capability
+diagnostics, and refuse collisions. Generated projects use an explicit local
+checkout dependency, build/run on Mock by default, and never execute commands
+as part of export. See the [designer export guide](docs/guides/designer-export.md)
+for native backend selection and fields that cannot yet be projected.
+
 ### 5) Follow the tutorial
 
 - [Tutorial](docs/guides/tutorial.md)

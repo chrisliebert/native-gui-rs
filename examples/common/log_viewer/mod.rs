@@ -1,0 +1,590 @@
+//! Bounded log-viewer foundation, not a shipped native live-tail application.
+//!
+//! Records are newline terminated; whitespace-prefixed lines continue the
+//! previous record. EOF keeps an unfinished physical line for the next poll.
+//! Oversized/invalid UTF-8 lines are rejected, not lossily decoded. Continuations
+//! exceeding the entry budget mark the retained entry incomplete.
+//!
+//! The std-only source detects shorter files and changed creation-time/prefix
+//! fingerprints. This is NOT verified file identity: same-prefix replacements
+//! and truncate/regrow between polls can be missed (B-738). No native shell is
+//! supplied until portable end-of-viewport/anchor guarantees land (B-737).
+//! Worker cancellation interrupts its condition-variable wait, not an OS file
+//! read/open. The small-file lane does not certify hung network filesystems or
+//! a pathname replaced with a special file between metadata and open.
+
+use std::collections::VecDeque;
+use std::fs::{File, Metadata};
+use std::io::{self, Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver, TrySendError};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, SystemTime};
+
+pub const ENTRY_BYTES: usize = 4096;
+pub const READ_BYTES: usize = 4096;
+pub const RING_ENTRIES: usize = 256;
+pub const QUEUED_FRAMES: usize = 128;
+pub const FILTER_BYTES: usize = 256;
+const PREFIX_BYTES: usize = 64;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Severity {
+    Info,
+    Warn,
+    Error,
+}
+
+impl Severity {
+    fn classify(text: &str) -> Self {
+        let word = text.split_whitespace().next().unwrap_or("");
+        match word {
+            "ERROR" | "[ERROR]" => Self::Error,
+            "WARN" | "[WARN]" | "WARNING" => Self::Warn,
+            _ => Self::Info,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Frame {
+    Line { epoch: u64, text: String },
+    Rejected { epoch: u64, reason: &'static str },
+    Reset { epoch: u64, partial_bytes: usize },
+}
+
+#[derive(Clone, Debug)]
+pub struct Envelope {
+    pub generation: u64,
+    pub sequence: u64,
+    pub frame: Frame,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub id: u64,
+    pub epoch: u64,
+    pub severity: Severity,
+    pub text: String,
+    pub incomplete: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Counters {
+    pub evicted: u64,
+    pub rejected_lines: u64,
+    pub oversized_continuations: u64,
+    pub queue_dropped: u64,
+    pub stale: u64,
+    pub resets: u64,
+    pub discarded_partial_bytes: u64,
+}
+
+#[derive(Debug)]
+pub struct Model {
+    generation: u64,
+    last_sequence: Option<u64>,
+    next_id: u64,
+    rows: VecDeque<Entry>,
+    visible: Vec<u64>,
+    filter: String,
+    severity: Option<Severity>,
+    selected: Option<u64>,
+    can_continue: bool,
+    pub counters: Counters,
+    pub notice: Option<String>,
+}
+
+impl Model {
+    pub fn new(generation: u64) -> Self {
+        Self {
+            generation,
+            last_sequence: None,
+            next_id: 1,
+            rows: VecDeque::new(),
+            visible: Vec::new(),
+            filter: String::new(),
+            severity: None,
+            selected: None,
+            can_continue: false,
+            counters: Counters::default(),
+            notice: None,
+        }
+    }
+
+    pub fn change_source(&mut self, generation: u64) -> io::Result<()> {
+        if generation <= self.generation {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "generation must increase",
+            ));
+        }
+        self.generation = generation;
+        self.last_sequence = None;
+        self.rows.clear();
+        self.visible.clear();
+        self.selected = None;
+        self.can_continue = false;
+        self.counters.queue_dropped = 0;
+        self.notice = None;
+        Ok(())
+    }
+
+    pub fn apply(&mut self, envelope: Envelope) {
+        if envelope.generation != self.generation
+            || self
+                .last_sequence
+                .is_some_and(|last| envelope.sequence <= last)
+        {
+            self.counters.stale += 1;
+            return;
+        }
+        let expected = self.last_sequence.map_or(0, |last| last + 1);
+        if envelope.sequence != expected {
+            self.mark_incomplete();
+            self.can_continue = false;
+            self.notice =
+                Some("Queue gap: subsequent continuation starts a new incomplete entry".into());
+        }
+        self.last_sequence = Some(envelope.sequence);
+        match envelope.frame {
+            Frame::Reset { partial_bytes, .. } => {
+                if partial_bytes > 0 {
+                    self.mark_incomplete();
+                }
+                self.can_continue = false;
+                self.counters.resets += 1;
+                self.counters.discarded_partial_bytes += partial_bytes as u64;
+                self.notice = Some(format!(
+                    "Source reset; discarded {partial_bytes} partial bytes"
+                ));
+            }
+            Frame::Rejected { reason, .. } => {
+                self.mark_incomplete();
+                self.can_continue = false;
+                self.counters.rejected_lines += 1;
+                self.notice = Some(reason.into());
+            }
+            Frame::Line { epoch, text } => {
+                if text.len() > ENTRY_BYTES {
+                    self.mark_incomplete();
+                    self.can_continue = false;
+                    self.counters.rejected_lines += 1;
+                    self.notice = Some("Entry exceeds byte limit".into());
+                    return;
+                }
+                let continuation = text.starts_with(char::is_whitespace);
+                if continuation
+                    && self.can_continue
+                    && self.rows.back().is_some_and(|entry| entry.epoch == epoch)
+                {
+                    let entry = self.rows.back_mut().expect("checked above");
+                    if entry.text.len() + 1 + text.len() <= ENTRY_BYTES {
+                        entry.text.push('\n');
+                        entry.text.push_str(&text);
+                    } else {
+                        entry.incomplete = true;
+                        self.counters.oversized_continuations += 1;
+                        self.notice =
+                            Some("Continuation omitted: entry byte budget reached".into());
+                    }
+                } else {
+                    if self.rows.len() == RING_ENTRIES {
+                        let evicted = self.rows.pop_front().expect("full ring").id;
+                        self.counters.evicted += 1;
+                        if self.selected == Some(evicted) {
+                            self.selected = None;
+                            self.notice = Some(format!("Selected entry {evicted} evicted"));
+                        }
+                    }
+                    self.rows.push_back(Entry {
+                        id: self.next_id,
+                        epoch,
+                        severity: Severity::classify(&text),
+                        text,
+                        incomplete: continuation,
+                    });
+                    self.next_id += 1;
+                    self.can_continue = true;
+                }
+                self.rebuild_visible();
+            }
+        }
+    }
+
+    pub fn set_filter(&mut self, literal: &str, severity: Option<Severity>) -> io::Result<()> {
+        if literal.len() > FILTER_BYTES {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "filter exceeds byte limit",
+            ));
+        }
+        self.filter = literal.into();
+        self.severity = severity;
+        self.rebuild_visible();
+        Ok(())
+    }
+
+    fn rebuild_visible(&mut self) {
+        self.visible = self
+            .rows
+            .iter()
+            .filter(|entry| {
+                self.severity
+                    .is_none_or(|severity| severity == entry.severity)
+                    && entry.text.contains(&self.filter)
+            })
+            .map(|entry| entry.id)
+            .collect();
+    }
+
+    fn mark_incomplete(&mut self) {
+        if let Some(entry) = self.rows.back_mut() {
+            entry.incomplete = true;
+        }
+    }
+
+    pub fn rows(&self) -> &VecDeque<Entry> {
+        &self.rows
+    }
+    pub fn visible_ids(&self) -> &[u64] {
+        &self.visible
+    }
+    pub fn selected(&self) -> Option<&Entry> {
+        self.rows
+            .iter()
+            .find(|entry| Some(entry.id) == self.selected)
+    }
+
+    pub fn select_visible(&mut self, index: Option<usize>) -> io::Result<()> {
+        self.selected = match index {
+            None => None,
+            Some(index) => Some(*self.visible.get(index).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidInput, "selection index out of range")
+            })?),
+        };
+        Ok(())
+    }
+
+    pub fn copy_details(&self) -> io::Result<String> {
+        let entry = self
+            .selected()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no retained selection"))?;
+        Ok(if entry.incomplete {
+            format!("[INCOMPLETE entry {}]\n{}", entry.id, entry.text)
+        } else {
+            entry.text.clone()
+        })
+    }
+
+    pub fn retained_text_bytes(&self) -> usize {
+        self.rows.iter().map(|entry| entry.text.len()).sum()
+    }
+}
+
+pub struct TailSource {
+    path: PathBuf,
+    file: File,
+    created: Option<SystemTime>,
+    prefix: Vec<u8>,
+    offset: u64,
+    epoch: u64,
+    partial: Vec<u8>,
+    line_bytes: usize,
+    oversized: bool,
+}
+
+fn regular_file(path: &Path) -> io::Result<(File, Metadata)> {
+    // Reject special files before opening: a FIFO open could block cancellation.
+    let metadata = std::fs::metadata(path)?;
+    if !metadata.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "source must be a regular file",
+        ));
+    }
+    let file = File::open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "opened source is not a regular file",
+        ));
+    }
+    Ok((file, metadata))
+}
+
+fn prefix(file: &mut File, size: usize) -> io::Result<Vec<u8>> {
+    file.seek(SeekFrom::Start(0))?;
+    let mut bytes = vec![0; size];
+    let mut used = 0;
+    while used < size {
+        let count = file.read(&mut bytes[used..])?;
+        if count == 0 {
+            break;
+        }
+        used += count;
+    }
+    bytes.truncate(used);
+    Ok(bytes)
+}
+
+impl TailSource {
+    pub fn open(path: impl Into<PathBuf>) -> io::Result<Self> {
+        let path = path.into();
+        let (mut file, metadata) = regular_file(&path)?;
+        let prefix = prefix(&mut file, PREFIX_BYTES)?;
+        Ok(Self {
+            path,
+            file,
+            created: metadata.created().ok(),
+            prefix,
+            offset: 0,
+            epoch: 0,
+            partial: Vec::with_capacity(ENTRY_BYTES),
+            line_bytes: 0,
+            oversized: false,
+        })
+    }
+
+    pub fn identity_verified(&self) -> bool {
+        false
+    }
+    pub fn partial_bytes(&self) -> usize {
+        self.partial.len()
+    }
+
+    pub fn poll(&mut self) -> io::Result<Vec<Frame>> {
+        let (mut candidate, metadata) = regular_file(&self.path)?;
+        let current_prefix = prefix(&mut candidate, self.prefix.len())?;
+        let created = metadata.created().ok();
+        let reset = metadata.len() < self.offset
+            || current_prefix != self.prefix
+            || (created.is_some() && self.created.is_some() && created != self.created);
+        let mut frames = Vec::new();
+        if reset {
+            self.epoch += 1;
+            frames.push(Frame::Reset {
+                epoch: self.epoch,
+                partial_bytes: self.line_bytes,
+            });
+            self.offset = 0;
+            self.partial.clear();
+            self.line_bytes = 0;
+            self.oversized = false;
+            self.created = created;
+            self.prefix = prefix(&mut candidate, PREFIX_BYTES)?;
+            self.file = candidate;
+        }
+        self.file.seek(SeekFrom::Start(self.offset))?;
+        let mut bytes = [0; READ_BYTES];
+        let count = self.file.read(&mut bytes)?;
+        self.offset += count as u64;
+        // Extend only through already consumed bytes, never an unconsumed suffix.
+        if self.prefix.len() < PREFIX_BYTES {
+            self.prefix = prefix(&mut self.file, PREFIX_BYTES.min(self.offset as usize))?;
+        }
+        for byte in &bytes[..count] {
+            if *byte == b'\n' {
+                if self.oversized {
+                    frames.push(Frame::Rejected {
+                        epoch: self.epoch,
+                        reason: "Physical line exceeds byte limit",
+                    });
+                } else {
+                    if self.partial.last() == Some(&b'\r') {
+                        self.partial.pop();
+                    }
+                    match String::from_utf8(std::mem::take(&mut self.partial)) {
+                        Ok(text) => frames.push(Frame::Line {
+                            epoch: self.epoch,
+                            text,
+                        }),
+                        Err(_) => frames.push(Frame::Rejected {
+                            epoch: self.epoch,
+                            reason: "Invalid UTF-8 physical line",
+                        }),
+                    }
+                }
+                self.partial.clear();
+                self.line_bytes = 0;
+                self.oversized = false;
+            } else {
+                self.line_bytes = self.line_bytes.saturating_add(1);
+                if self.partial.len() < ENTRY_BYTES {
+                    self.partial.push(*byte);
+                } else {
+                    self.oversized = true;
+                }
+            }
+        }
+        Ok(frames)
+    }
+}
+
+#[derive(Default)]
+struct Control {
+    cancelled: bool,
+    paused: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct WorkerStatus {
+    pub error: Option<String>,
+    pub finished: bool,
+    pub partial_bytes: usize,
+    pub identity_verified: bool,
+    pub paused: bool,
+}
+
+pub struct Worker {
+    receiver: Receiver<Envelope>,
+    control: Arc<(Mutex<Control>, Condvar)>,
+    dropped: Arc<AtomicU64>,
+    status: Arc<Mutex<WorkerStatus>>,
+    alive: Arc<AtomicBool>,
+    join: Option<JoinHandle<()>>,
+    generation: u64,
+}
+
+impl Worker {
+    pub fn spawn(path: PathBuf, generation: u64, interval: Duration) -> io::Result<Self> {
+        if interval.is_zero() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "poll interval must be positive",
+            ));
+        }
+        let (sender, receiver) = mpsc::sync_channel(QUEUED_FRAMES);
+        let control = Arc::new((Mutex::new(Control::default()), Condvar::new()));
+        let dropped = Arc::new(AtomicU64::new(0));
+        let status = Arc::new(Mutex::new(WorkerStatus::default()));
+        let alive = Arc::new(AtomicBool::new(true));
+        let worker_control = control.clone();
+        let worker_dropped = dropped.clone();
+        let worker_status = status.clone();
+        let worker_alive = alive.clone();
+        let join = thread::Builder::new()
+            .name("log-tail".into())
+            .spawn(move || {
+                let result = (|| -> io::Result<()> {
+                    let mut source = TailSource::open(path)?;
+                    let mut sequence = 0;
+                    loop {
+                        let (lock, wake) = &*worker_control;
+                        let mut state = lock.lock().expect("log control poisoned");
+                        while state.paused && !state.cancelled {
+                            worker_status.lock().expect("log status poisoned").paused = true;
+                            state = wake.wait(state).expect("log control poisoned");
+                        }
+                        worker_status.lock().expect("log status poisoned").paused = false;
+                        if state.cancelled {
+                            return Ok(());
+                        }
+                        drop(state);
+                        let frames = source.poll()?;
+                        let idle = frames.is_empty();
+                        worker_status
+                            .lock()
+                            .expect("log status poisoned")
+                            .partial_bytes = source.partial_bytes();
+                        for frame in frames {
+                            if lock.lock().expect("log control poisoned").cancelled {
+                                return Ok(());
+                            }
+                            let envelope = Envelope {
+                                generation,
+                                sequence,
+                                frame,
+                            };
+                            sequence += 1;
+                            match sender.try_send(envelope) {
+                                Ok(()) => {}
+                                Err(TrySendError::Full(_)) => {
+                                    worker_dropped.fetch_add(1, Ordering::Relaxed);
+                                }
+                                Err(TrySendError::Disconnected(_)) => return Ok(()),
+                            }
+                        }
+                        if idle {
+                            let state = lock.lock().expect("log control poisoned");
+                            if !state.cancelled && !state.paused {
+                                let _guard = wake
+                                    .wait_timeout(state, interval)
+                                    .expect("log control poisoned");
+                            }
+                        }
+                    }
+                })();
+                let mut status = worker_status.lock().expect("log status poisoned");
+                if let Err(error) = result {
+                    status.error = Some(error.to_string().chars().take(512).collect());
+                }
+                status.finished = true;
+                worker_alive.store(false, Ordering::Release);
+            })?;
+        Ok(Self {
+            receiver,
+            control,
+            dropped,
+            status,
+            alive,
+            join: Some(join),
+            generation,
+        })
+    }
+
+    /// Pause is acknowledged at the next bounded poll; queued frames remain.
+    /// The offset is retained, so resume catches up (subject to queue/ring caps).
+    pub fn pause(&self, paused: bool) {
+        self.control.0.lock().expect("log control poisoned").paused = paused;
+        self.control.1.notify_all();
+    }
+
+    pub fn drain(&self, model: &mut Model, budget: usize) -> usize {
+        if self.generation == model.generation {
+            model.counters.queue_dropped = self.dropped.load(Ordering::Relaxed);
+        }
+        let mut count = 0;
+        for envelope in self.receiver.try_iter().take(budget.min(QUEUED_FRAMES)) {
+            model.apply(envelope);
+            count += 1;
+        }
+        count
+    }
+
+    pub fn status(&self) -> WorkerStatus {
+        self.status.lock().expect("log status poisoned").clone()
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.alive.load(Ordering::Acquire)
+    }
+
+    pub fn cancel(&self) {
+        self.control
+            .0
+            .lock()
+            .expect("log control poisoned")
+            .cancelled = true;
+        self.control.1.notify_all();
+    }
+
+    pub fn stop(mut self) -> thread::Result<()> {
+        self.cancel();
+        self.join.take().expect("worker join handle").join()
+    }
+}
+
+impl Drop for Worker {
+    fn drop(&mut self) {
+        self.cancel();
+        if let Some(join) = self.join.take() {
+            if join.join().is_err() {
+                eprintln!("log-tail worker panicked during cleanup");
+            }
+        }
+    }
+}

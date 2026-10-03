@@ -72,6 +72,13 @@ sample tasks: two To Do, one In Progress, and one Done. Photo Gallery generates
 sample images inside the private profile rather than reusing persisted ratings.
 These are capture fixtures, not changes to normal application persistence.
 
+Batch Renamer uses three synthetic regular files from the private profile and
+an explicit `NGRS_BATCH_RENAMER_FOLDER` override. The fixture produces only a
+preview; Apply remains blocked by B-739. The designer preview driver uses
+window-relative coordinates and the current Templates menu row. A requested
+preview that fails to open or capture now fails the batch, rather than
+presenting an empty/stale preview as successful evidence.
+
 Use a noncanonical output directory for a scoped review:
 
 ```bash
@@ -109,9 +116,11 @@ The Wave 13 B-667 re-triage built and scratch-captured all 14 requested GTK
 examples before comparing them with the stored images. Only
 `gui_folder_watcher` and `gui_process_monitor` were stale and recaptured. The
 other frames were not overwritten to disguise current-code issues: seven
-examples show top-level sizing/vertical allocation overflow (B-734), and the
-File Manager's TreeView/ListView rows have near-white text on white backgrounds
-(B-735). Both findings remain open for backend work.
+examples showed top-level sizing/vertical allocation overflow (B-734), and the
+File Manager's TreeView/ListView rows had near-white text on white backgrounds
+(B-735). Wave 14 fixed both backend causes and recaptured the seven affected
+examples at their requested sizes. File Manager was captured once after both
+fixes, confirming its 960x600 frame and readable dark list surfaces.
 
 B-732 added `gui_socket_chat` to the Linux demo allowlist and captured a clean
 native frame: the connected echo server, welcome transcript, and controls are

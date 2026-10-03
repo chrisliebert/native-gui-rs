@@ -62,9 +62,7 @@ impl GpuSurfaceCapabilities {
             "raw_window_handle" => self.raw_window_handle,
             "diagnostic_placeholder" => self.diagnostic_placeholder,
             "headless_emulation" => self.headless_emulation,
-            "gpu_degradation_fallback" => {
-                self.diagnostic_placeholder || self.headless_emulation
-            }
+            "gpu_degradation_fallback" => self.diagnostic_placeholder || self.headless_emulation,
             "gpu_surface" => self.vulkan_surface || self.metal_surface || self.directx_surface,
             _ => false,
         }

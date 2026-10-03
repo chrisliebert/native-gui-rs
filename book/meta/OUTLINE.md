@@ -41,8 +41,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 14.2 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 8.3 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 5.4 | polished* |
-| 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.4 | polished* |
-| 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 5.4 | polished* |
+| 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.8 | polished* |
+| 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 6.1 | polished* |
 | 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 8.6 | draft |
 | 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 9.6 | draft |
 
@@ -52,8 +52,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 10.5 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.5 | polished* |
-| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.1 | polished* |
-| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 8.8 | polished* |
+| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.4 | polished* |
+| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 9.9 | polished* |
 | 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 16.2 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.5 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.9 | polished* |
@@ -64,7 +64,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 15.9 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 8.5 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 8.8 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 6.3 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
@@ -78,7 +78,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 7.9 | polished* |
 | 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 13.4 | polished* |
 | 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 4.5 | polished* |
-| 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 8.2 | polished* |
+| 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 9.1 | polished* |
 | 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 6.0 | polished* |
 
 ## Part VI — Contributing and the Future
@@ -110,9 +110,12 @@ refresh (B-695), the Cocoa and test-matrix synchronization (B-665),
 WYSIWYG and accessibility synchronization (B-671), ten-pass documentation
 polish (B-673), and the Road Ahead / Platform Matrix synchronization with Cocoa
 convergence, B-666 wake hooks, dynamic tab height, CAP-026 GPU contract (B-678),
-and Linux GTK gallery re-triage (B-667/B-696/B-732):
+and Linux GTK gallery re-triage (B-667/B-696/B-732) plus sizing/contrast
+closeout corrections (B-734/B-735), Wave 15 tested app foundations,
+designer export/adaptive shell and GTK native chrome measurement (B-713/B-746),
+Wave 16 CSV parser/export cleanup/keypad/slider/split remediation:
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-110,486 words ≈ **368.3 pages** (`python scripts/check_book.py --pages` is
+111,567 words ≈ **371.9 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -123,13 +126,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 36.8 |
-| Part II | 138 | 120.0 |
-| Part III | 104 | 67.0 |
-| Part IV | 68 | 58.2 |
-| Part V | 74 | 41.1 |
+| Part II | 138 | 121.0 |
+| Part III | 104 | 68.5 |
+| Part IV | 68 | 58.5 |
+| Part V | 74 | 42.0 |
 | Part VI | 26 | 14.2 |
 | Appendices | 35 | 23.1 |
-| **Total** | **523** | **368.3** |
+| **Total** | **523** | **371.9** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

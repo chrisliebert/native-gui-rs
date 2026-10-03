@@ -7,6 +7,27 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Operation-specific Win32 SAFETY annotations and explicit unsafe scopes
+  with `unsafe_op_in_unsafe_fn` enabled (B-717). The native comment checker
+  gains `--backend win32`, preserving its Cocoa default; CI checks both.
+  Strict Windows cross-target compilation is verified, not native runtime
+  soundness.
+- Validated WYSIWYG Rust/project export with destination confirmation,
+  collision refusal, capability diagnostics and explicit checkout-local
+  dependency instructions. The generated-project integration test compiles
+  and runs the Mock output; export only writes files and never launches it
+  (B-713).
+- Bounded CSV storage foundation with disk-backed record offsets, checked
+  64-bit identities, owned scratch quotas, source-change detection and
+  cancellation tests (B-736). This is not a completed CSV editor or measured
+  huge-file support.
+- Loss-aware CSV phase-1 parsing with maintained csv/csv-core dependencies,
+  explicit ambiguous-import confirmation, bounded disk-backed record indexing,
+  strict UTF-8/quote diagnostics and format metadata (B-702). No native CSV
+  editor, transactional save or huge-file performance claim.
+- Tested bounded log-viewer and non-mutating batch-renamer foundations
+  (B-712/B-714). Live-tail viewport/file-identity and guarded filesystem
+  mutation prerequisites remain open; no complete application claim is made.
 - CAP-026 GPU surface discovery and degradation policy APIs (B-719):
   `GpuSurfaceCapabilities`, `Ui::supports_capability`,
   `Ui::gpu_surface_capabilities`, and configurable strict/placeholder/2D
@@ -70,6 +91,35 @@ The format is based on Keep a Changelog.
     as B-721 (B-690).
 
 ### Fixed
+- GTK computed width requests no longer force Calculator's trailing Clear
+  button beyond its viewport; unsized Slider and SplitPane controls retain
+  a usable track and visible children (B-749/B-750).
+- Designer export reports original failures together with path-specific
+  rollback failures and residual output, while preserving create-new collision
+  refusal (B-747).
+- GTK computed containers and DataLists now bound natural/positioned minima
+  without losing tab selection or split-pane placement; flow-root resize
+  events exclude the menu allocation even without a fixed layer (B-744).
+  The requested designer window stays 960x600 instead of growing to 1401+
+  pixels. The adaptive shell preserves full-resolution canvas coordinates
+  while keeping inspector/actions/status reachable; GTK notebook/toolbar
+  measurement budgets native chrome rather than clipping the footer (B-746).
+- Linux designer preview capture uses window-relative coordinates and current
+  template menu rows; a missing requested preview is a batch failure, not a
+  success-shaped skip. Batch Renamer captures use isolated synthetic files and
+  explicitly remain non-mutating previews.
+- GTK unpositioned window-root containers now use the native flow host rather
+  than a fixed layer's natural allocation. Root scrollers stop descendant
+  natural-size propagation; explicit positioning still migrates roots to the
+  fixed layer. Row reanchoring waits for rendered layout rather than an early
+  idle callback (B-740).
+- GTK button themes now pair foreground and surface colors, disable the
+  native light gradient and retain hover/active/disabled cues; Dark-mode
+  File Manager and Todo Board buttons are readable (B-742).
+- Win32 cross-target compilation handles Calendar explicitly with a typed
+  unsupported-widget refusal until B-723 lands. Native contract tests use
+  current backend construction/range APIs and import the CanvasRect fixture
+  type (B-743); this does not establish Windows runtime Calendar support.
 - GTK top-level windows no longer overflow to the display's full height on
   fresh captures. GTK was treating computed flex-child allocations as
   minimum-size requests on expandable axes, using `GtkBox` margins as if they

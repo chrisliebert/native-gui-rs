@@ -234,6 +234,21 @@ the proxy's closed-means-stop rule. The change source is deliberately std-only
 (snapshot diffing on a poll interval), so the example needs no watcher crate; swap in
 a platform watcher behind the same `WatcherSource` trait when you want immediacy.
 
+## Bounded log-viewer foundation
+
+The B-712 foundation in `examples/common/log_viewer/` tests bounded entry
+storage and worker queues, explicit drop counts, partial UTF-8 lines,
+generation rejection, pause/resume and cancellation with real temporary
+files. `tests/log_viewer.rs` includes a 10,000-entry burst and Mock selection
+and clipboard workflows.
+
+This is not yet a native live-tail application. A top-row anchor cannot tell
+you whether the viewport is at the end; B-737 owns that portable observation
+and scroll-preserving update contract. B-738 owns verified file identity
+across rotation, and B-741 owns measured native input latency and interaction
+evidence. Do not infer follow-tail correctness or responsiveness from bounded
+core tests alone.
+
 ## Why there is no async runtime
 
 The library could have shipped a `tokio`-flavored executor and a `Future`-based

@@ -202,6 +202,31 @@ old value with one migration function per step, and add a headless scenario for 
 old-format fixture. The cost of migrations is proportional to the number of versions
 you *skipped*; migrate one step at a time and the chain stays trivial.
 
+## Disk-backed foundations and non-mutating previews
+
+The CSV workbench foundation (`examples/common/csv_editor/`, B-736) separates
+bounded buffered source reads from a disk-backed offset index and
+quota-managed owned scratch files. Checked 64-bit offsets, cancellation and
+observable source changes have small deterministic tests in
+`tests/csv_storage.rs`. The phase-1 parser (B-702) now streams through
+`csv-core` with bounded preview/sniffing and disk-backed logical-record offsets.
+You confirm ambiguous delimiter/header choices explicitly; invalid UTF-8,
+malformed quoting and oversized fields/records produce located errors and an
+incomplete browsing state, not a complete editable import.
+`tests/csv_parser.rs` exercises 24 real-file cases including BOM/newline metadata,
+ragged widths, leading zeros, cancellation and page-boundary records.
+Untouched save is a no-op; edited serialization must disclose normalization.
+Transactional edits, a native editor and safe saves remain later gates;
+the proposed 1/10/50 GiB stress measurements remain B-707/B-708.
+A passing small-budget test is not evidence of huge-file performance.
+
+The batch-renamer foundation (`examples/common/batch_renamer/`, B-714)
+provides a preview before any mutation. Its proposed Apply and recovery paths
+remain blocked by B-739: ordinary `std::fs::rename` can replace an unrelated
+destination, and a path existence check does not make that operation safe.
+Keep the preview separate from guarded no-replace moves and verified source
+identity rather than offering an unverified Undo.
+
 ## Summary
 
 - Persist under `Ui::app_data_dir()` (XDG data dir, `%APPDATA%`, temp dir on Mock);

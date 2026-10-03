@@ -11,7 +11,10 @@ use native_gui_rs::{GuiError, Ui, WidgetKind};
 /// native surface only.
 #[test]
 fn win32_native_contract_invariants() {
-    let mut ui = Ui::new(Win32Backend::new("com.native_gui_rs.tests.win32_contracts"));
+    let mut ui = Ui::new(
+        Win32Backend::new("com.native_gui_rs.tests.win32_contracts")
+            .expect("initialize Win32 backend"),
+    );
 
     let window = ui
         .create(WidgetKind::Window, Some("Native Contracts"))
@@ -28,7 +31,7 @@ fn win32_native_contract_invariants() {
 
     // 1. Refusal Taxonomy (transactional no-mutation on the native record)
     // A button rejects value ranges. The native handle and shared spec must remain untouched.
-    let refusal = ui.set_value_range(button, 0, 100);
+    let refusal = ui.set_range(button, 0, 100);
     assert!(
         matches!(refusal, Err(GuiError::UnsupportedWidget(_))),
         "Win32 must reject invalid properties transactionally"
@@ -36,7 +39,7 @@ fn win32_native_contract_invariants() {
 
     // Validated ranges: setting a bad range on a slider.
     let slider = ui.create(WidgetKind::Slider, None).expect("create slider");
-    let range_err = ui.set_value_range(slider, 100, 0); // min > max
+    let range_err = ui.set_range(slider, 100, 0); // min > max
     assert!(
         matches!(range_err, Err(GuiError::Backend(_))),
         "Win32 must reject inverted ranges"

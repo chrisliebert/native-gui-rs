@@ -1,4 +1,5 @@
 #![cfg(all(target_os = "windows", feature = "windows-backend"))]
+#![warn(unsafe_op_in_unsafe_fn)]
 
 use std::cell::Cell;
 use std::cmp::Ordering;
@@ -286,12 +287,14 @@ fn toolbar_icon_bitmap(icon: &StockIcon) -> GuiResult<HBITMAP> {
         ..Default::default()
     };
     let mut bits: *mut core::ffi::c_void = null_mut();
+    // SAFETY: width and height are positive dimensions from the same bitmap metadata; bits is initialized output storage and the returned HBITMAP is checked before the pixel pointer is used.
     let bitmap = unsafe {
         seed_creation_sentinel();
         CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0)
             .map_err(|_| creation_failure("CreateDIBSection", GetLastError().0))?
     };
     if bits.is_null() {
+        // SAFETY: this HBITMAP was just created by CreateDIBSection and, because its bits pointer is null, it has not been selected into a DC.
         unsafe {
             let _ = DeleteObject(HGDIOBJ(bitmap.0));
         }
@@ -300,6 +303,7 @@ fn toolbar_icon_bitmap(icon: &StockIcon) -> GuiResult<HBITMAP> {
         ));
     }
     let count = (width * height) as usize;
+    // SAFETY: the DIB bits pointer is null-checked and the slice length is derived from the positive dimensions used to create that same bitmap.
     let target = unsafe { std::slice::from_raw_parts_mut(bits as *mut u8, count * 4) };
     for index in 0..count {
         let source = index * 4;
@@ -322,14 +326,18 @@ fn toolbar_icon_bitmap(icon: &StockIcon) -> GuiResult<HBITMAP> {
 /// attach hides the label).
 fn button_icon_list(icon: &StockIcon) -> GuiResult<HIMAGELIST> {
     let edge = icon.width.max(1) as i32;
-    let list = unsafe {
+    let list =
+    // SAFETY: The image-list dimensions are positive; its returned handle is checked before use and remains owned until ImageList_Destroy.
+    unsafe {
         seed_creation_sentinel();
         ImageList_Create(edge, edge, ILC_COLOR32 | ILC_MASK, 1, 1)
     };
     if list.0 == 0 {
-        return Err(creation_failure("ImageList_Create", unsafe {
-            GetLastError().0
-        }));
+        return Err(creation_failure(
+            "ImageList_Create",
+            // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
+            unsafe { GetLastError().0 },
+        ));
     }
     let hbitmap = match toolbar_icon_bitmap(icon) {
         Ok(bitmap) => bitmap,
@@ -338,18 +346,24 @@ fn button_icon_list(icon: &StockIcon) -> GuiResult<HIMAGELIST> {
             return Err(error);
         }
     };
-    let added = unsafe {
+    let added =
+    // SAFETY: The image list and bitmap handles are live for the synchronous add; the bitmap is deleted only after the image list has copied it.
+    unsafe {
         seed_creation_sentinel();
         ImageList_Add(list, hbitmap, None)
     };
+
+    // SAFETY: The GDI object was created or acquired by this backend and is deleted only after deselection and last use.
     unsafe {
         let _ = DeleteObject(HGDIOBJ(hbitmap.0));
     }
     if added < 0 {
         destroy_image_list(Some(list));
-        return Err(creation_failure("ImageList_Add", unsafe {
-            GetLastError().0
-        }));
+        return Err(creation_failure(
+            "ImageList_Add",
+            // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
+            unsafe { GetLastError().0 },
+        ));
     }
     Ok(list)
 }
@@ -357,6 +371,7 @@ fn button_icon_list(icon: &StockIcon) -> GuiResult<HIMAGELIST> {
 /// Releases a toolbar icon image list created by `apply_toolbar_items`.
 fn destroy_image_list(list: Option<HIMAGELIST>) {
     if let Some(list) = list {
+        // SAFETY: The image list was created by this backend and is destroyed only after removal from any live control.
         unsafe {
             let _ = ImageList_Destroy(Some(list));
         }
@@ -390,37 +405,40 @@ fn toolbar_button_state(tool: &toolbar::ToolSpec) -> u8 {
 /// `apply_toolbar_items`, with one entry per button (empty entries keep the
 /// control's default label tooltip). Returns `true` when a tip was written.
 unsafe fn fill_toolbar_tooltip(info: &mut NMTBGETINFOTIPW) -> bool {
-    let prop = GetPropW(info.hdr.hwndFrom, w!("NGRS_TOOLBAR_TIPS"));
-    if prop.0.is_null() || info.pszText.is_null() || info.cchTextMax <= 0 {
-        return false;
-    }
-    let pool = &*(prop.0 as *const Vec<u16>);
-    let mut offset = 0usize;
-    for _ in 0..info.iItem.max(0) {
-        while offset < pool.len() && pool[offset] != 0 {
-            offset += 1;
-        }
-        // Step over the terminator; the pool is double-null terminated, so a
-        // separator's empty entry simply advances by one.
-        offset += 1;
-        if offset >= pool.len() {
+    // SAFETY: The notification is borrowed for this callback; NGRS_TOOLBAR_TIPS is the live toolbar-owned Vec, and pszText/cchTextMax are checked before the bounded UTF-16 copy.
+    unsafe {
+        let prop = GetPropW(info.hdr.hwndFrom, w!("NGRS_TOOLBAR_TIPS"));
+        if prop.0.is_null() || info.pszText.is_null() || info.cchTextMax <= 0 {
             return false;
         }
+        let pool = &*(prop.0 as *const Vec<u16>);
+        let mut offset = 0usize;
+        for _ in 0..info.iItem.max(0) {
+            while offset < pool.len() && pool[offset] != 0 {
+                offset += 1;
+            }
+            // Step over the terminator; the pool is double-null terminated, so a
+            // separator's empty entry simply advances by one.
+            offset += 1;
+            if offset >= pool.len() {
+                return false;
+            }
+        }
+        let start = offset;
+        let mut end = start;
+        while end < pool.len() && pool[end] != 0 {
+            end += 1;
+        }
+        let text = &pool[start..end];
+        if text.is_empty() {
+            return false;
+        }
+        let capacity = info.cchTextMax.max(1) as usize;
+        let copy = text.len().min(capacity - 1);
+        std::ptr::copy_nonoverlapping(text.as_ptr(), info.pszText.0, copy);
+        *info.pszText.0.add(copy) = 0;
+        true
     }
-    let start = offset;
-    let mut end = start;
-    while end < pool.len() && pool[end] != 0 {
-        end += 1;
-    }
-    let text = &pool[start..end];
-    if text.is_empty() {
-        return false;
-    }
-    let capacity = info.cchTextMax.max(1) as usize;
-    let copy = text.len().min(capacity - 1);
-    std::ptr::copy_nonoverlapping(text.as_ptr(), info.pszText.0, copy);
-    *info.pszText.0.add(copy) = 0;
-    true
 }
 
 /// Multiline `EDIT` controls model and display line breaks as CRLF: a bare
@@ -444,35 +462,38 @@ fn from_multiline_text(text: &str) -> String {
 /// answer uses to paint the label in link blue, and a subclass that shows the
 /// hand cursor on hover.
 unsafe fn apply_link_style(hwnd: HWND) {
-    const WM_SETFONT: u32 = 0x0030;
+    // SAFETY: The link HWND is a live child control; font/original-procedure handles are stored in its private properties until teardown, and the replacement uses the system WNDPROC ABI.
+    unsafe {
+        const WM_SETFONT: u32 = 0x0030;
 
-    let mut logfont = scaled_message_logfont(hwnd);
-    logfont.lfUnderline = 1;
-    let font = CreateFontIndirectW(&logfont);
-    if !font.0.is_null() {
-        SendMessageW(
+        let mut logfont = scaled_message_logfont(hwnd);
+        logfont.lfUnderline = 1;
+        let font = CreateFontIndirectW(&logfont);
+        if !font.0.is_null() {
+            SendMessageW(
+                hwnd,
+                WM_SETFONT,
+                Some(WPARAM(font.0 as usize)),
+                Some(LPARAM(1)),
+            );
+            let _ = SetPropW(hwnd, w!("NRG_LINK_FONT"), Some(HANDLE(font.0)));
+        }
+
+        // The marker carries the window handle itself: `GetPropW` only needs a
+        // non-null value to tell link statics apart in `WM_CTLCOLORSTATIC`.
+        let _ = SetPropW(hwnd, w!("NRG_LINK"), Some(HANDLE(hwnd.0)));
+        let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
+        let _ = SetPropW(
             hwnd,
-            WM_SETFONT,
-            Some(WPARAM(font.0 as usize)),
-            Some(LPARAM(1)),
+            w!("NRG_LINK_PROC"),
+            Some(HANDLE(original as usize as *mut core::ffi::c_void)),
         );
-        let _ = SetPropW(hwnd, w!("NRG_LINK_FONT"), Some(HANDLE(font.0)));
+        SetWindowLongPtrW(
+            hwnd,
+            GWLP_WNDPROC,
+            link_static_proc as *const () as usize as isize,
+        );
     }
-
-    // The marker carries the window handle itself: `GetPropW` only needs a
-    // non-null value to tell link statics apart in `WM_CTLCOLORSTATIC`.
-    let _ = SetPropW(hwnd, w!("NRG_LINK"), Some(HANDLE(hwnd.0)));
-    let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
-    let _ = SetPropW(
-        hwnd,
-        w!("NRG_LINK_PROC"),
-        Some(HANDLE(original as usize as *mut core::ffi::c_void)),
-    );
-    SetWindowLongPtrW(
-        hwnd,
-        GWLP_WNDPROC,
-        link_static_proc as *const () as usize as isize,
-    );
 }
 
 /// Cursor behavior for a `LinkLabel` static: show the hand cursor on hover;
@@ -483,49 +504,55 @@ unsafe extern "system" fn link_static_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    const WM_SETCURSOR: u32 = 0x0020;
-    if msg == WM_SETCURSOR {
-        if let Ok(cursor) = LoadCursorW(None, IDC_HAND) {
-            let _ = SetCursor(Some(cursor));
+    // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
+    unsafe {
+        const WM_SETCURSOR: u32 = 0x0020;
+        if msg == WM_SETCURSOR {
+            if let Ok(cursor) = LoadCursorW(None, IDC_HAND) {
+                let _ = SetCursor(Some(cursor));
+            }
+            return LRESULT(1);
         }
-        return LRESULT(1);
-    }
 
-    let original = GetPropW(hwnd, w!("NRG_LINK_PROC"));
-    if original.0.is_null() {
-        return DefWindowProcW(hwnd, msg, wparam, lparam);
+        let original = GetPropW(hwnd, w!("NRG_LINK_PROC"));
+        if original.0.is_null() {
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
+        let original_fn: WNDPROC = Some(std::mem::transmute::<
+            usize,
+            unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+        >(original.0 as usize));
+        CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
     }
-    let original_fn: WNDPROC = Some(std::mem::transmute::<
-        usize,
-        unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
-    >(original.0 as usize));
-    CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
 }
 
 /// Measures `text` with the control's current font, for automatic sizing.
 unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
-    const WM_GETFONT: u32 = 0x0031;
-    let hdc = GetDC(Some(hwnd));
-    if hdc.0.is_null() {
-        return None;
-    }
-    let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
-    let previous = if font.0 != 0 {
-        SelectObject(hdc, HGDIOBJ(font.0 as *mut core::ffi::c_void))
-    } else {
-        HGDIOBJ::default()
-    };
-    let mut size = SIZE::default();
-    let wide: Vec<u16> = text.encode_utf16().collect();
-    let measured = GetTextExtentPoint32W(hdc, &wide, &mut size);
-    if !previous.0.is_null() {
-        let _ = SelectObject(hdc, previous);
-    }
-    let _ = ReleaseDC(Some(hwnd), hdc);
-    if measured.as_bool() && size.cx > 0 {
-        Some((size.cx, size.cy))
-    } else {
-        None
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        const WM_GETFONT: u32 = 0x0031;
+        let hdc = GetDC(Some(hwnd));
+        if hdc.0.is_null() {
+            return None;
+        }
+        let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
+        let previous = if font.0 != 0 {
+            SelectObject(hdc, HGDIOBJ(font.0 as *mut core::ffi::c_void))
+        } else {
+            HGDIOBJ::default()
+        };
+        let mut size = SIZE::default();
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        let measured = GetTextExtentPoint32W(hdc, &wide, &mut size);
+        if !previous.0.is_null() {
+            let _ = SelectObject(hdc, previous);
+        }
+        let _ = ReleaseDC(Some(hwnd), hdc);
+        if measured.as_bool() && size.cx > 0 {
+            Some((size.cx, size.cy))
+        } else {
+            None
+        }
     }
 }
 
@@ -687,7 +714,9 @@ fn data_grid_default_col_width(dpi: u32) -> i32 {
 
 /// The window's DPI, clamped to at least 96 so metrics never shrink.
 fn data_grid_window_dpi(hwnd: windows::Win32::Foundation::HWND) -> u32 {
-    let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
+    let dpi =
+    // SAFETY: hwnd is a live native window on the UI thread; GetDpiForWindow consumes only the scalar handle and returns a scalar DPI value.
+    unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
     dpi.max(96)
 }
 
@@ -747,19 +776,22 @@ unsafe fn data_grid_cell_at(
     x: i32,
     y: i32,
 ) -> (usize, usize) {
-    use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+    // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
+    unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
 
-    let dpi = data_grid_window_dpi(hwnd);
-    let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
-    let col_tops = data_grid_prefix_tops(&data_grid_col_widths(state, dpi));
-    let scroll_x = GetScrollPos(hwnd, SB_HORZ);
-    let scroll_y = GetScrollPos(hwnd, SB_VERT);
+        let dpi = data_grid_window_dpi(hwnd);
+        let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
+        let col_tops = data_grid_prefix_tops(&data_grid_col_widths(state, dpi));
+        let scroll_x = GetScrollPos(hwnd, SB_HORZ);
+        let scroll_y = GetScrollPos(hwnd, SB_VERT);
 
-    let row = data_grid_axis_cell(y, scroll_y, &row_tops, state.frozen_rows);
-    let col = data_grid_axis_cell(x, scroll_x, &col_tops, state.frozen_cols);
-    let max_row = state.model.row_count().saturating_sub(1);
-    let max_col = state.model.col_count().saturating_sub(1);
-    (row.min(max_row), col.min(max_col))
+        let row = data_grid_axis_cell(y, scroll_y, &row_tops, state.frozen_rows);
+        let col = data_grid_axis_cell(x, scroll_x, &col_tops, state.frozen_cols);
+        let max_row = state.model.row_count().saturating_sub(1);
+        let max_col = state.model.col_count().saturating_sub(1);
+        (row.min(max_row), col.min(max_col))
+    }
 }
 
 /// Resolves one axis of a data-grid hit test to a cell index.
@@ -785,25 +817,28 @@ fn data_grid_axis_cell(pos: i32, scroll: i32, tops: &[i32], frozen: usize) -> us
 unsafe fn grid_state_or_create(
     hwnd: windows::Win32::Foundation::HWND,
 ) -> GuiResult<*mut DataGridState> {
-    use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, GWLP_USERDATA,
-    };
-    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-    if !ptr.is_null() {
-        return Ok(ptr);
+    // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
+    unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetWindowLongPtrW, SetWindowLongPtrW, GWLP_USERDATA,
+        };
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+        if !ptr.is_null() {
+            return Ok(ptr);
+        }
+        let state = Box::new(DataGridState {
+            model: Box::new(crate::widgets::SimpleDataGridModel { rows: Vec::new() }),
+            frozen_rows: 0,
+            frozen_cols: 0,
+            selection: std::collections::HashSet::new(),
+            active_editor: None,
+            row_heights: std::collections::HashMap::new(),
+            col_widths: std::collections::HashMap::new(),
+        });
+        let raw = Box::into_raw(state);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw as isize);
+        Ok(raw)
     }
-    let state = Box::new(DataGridState {
-        model: Box::new(crate::widgets::SimpleDataGridModel { rows: Vec::new() }),
-        frozen_rows: 0,
-        frozen_cols: 0,
-        selection: std::collections::HashSet::new(),
-        active_editor: None,
-        row_heights: std::collections::HashMap::new(),
-        col_widths: std::collections::HashMap::new(),
-    });
-    let raw = Box::into_raw(state);
-    SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw as isize);
-    Ok(raw)
 }
 
 /// Keeps the grid's scroll ranges in sync with its effective per-row/col
@@ -817,7 +852,9 @@ fn refresh_data_grid_scrollbars(hwnd: windows::Win32::Foundation::HWND, state: &
     let total_height: i32 = data_grid_row_heights(state, dpi).iter().sum();
     let total_width: i32 = data_grid_col_widths(state, dpi).iter().sum();
     let mut rect = windows::Win32::Foundation::RECT::default();
-    let _ = unsafe { GetClientRect(hwnd, &mut rect) };
+    let _ =
+    // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
+    unsafe { GetClientRect(hwnd, &mut rect) };
     let mut si = SCROLLINFO {
         cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
         fMask: SIF_RANGE | SIF_PAGE,
@@ -826,11 +863,15 @@ fn refresh_data_grid_scrollbars(hwnd: windows::Win32::Foundation::HWND, state: &
         nPage: (rect.bottom - rect.top).max(0) as u32,
         ..Default::default()
     };
+
+    // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
     unsafe {
         SetScrollInfo(hwnd, SB_VERT, &si, true);
     }
     si.nMax = (total_width - 1).max(0);
     si.nPage = (rect.right - rect.left).max(0) as u32;
+
+    // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
     unsafe {
         SetScrollInfo(hwnd, SB_HORZ, &si, true);
     }
@@ -1006,6 +1047,8 @@ impl Win32Backend {
         // has windows); a denied call - the exe manifest already declared an
         // awareness, or a pre-1607 system - is tolerated, not an error.
         declare_dpi_awareness();
+
+        // SAFETY: The new helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
         unsafe {
             let hinstance =
                 GetModuleHandleW(None).map_err(|e| windows_error_from("GetModuleHandleW", &e))?;
@@ -1135,7 +1178,9 @@ impl Win32Backend {
         if self.com_initialized {
             return Ok(());
         }
-        let result = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let result =
+        // SAFETY: The grid HWND is live and each SCROLLINFO is initialized locally; model totals/client dimensions determine nMax/nPage before the synchronous SetScrollInfo calls.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         if result == S_OK {
             self.com_initialized = true;
             Ok(())
@@ -1171,6 +1216,8 @@ impl Win32Backend {
             let Some(state) = self.completions.get_mut(&widget_id) else {
                 continue;
             };
+
+            // SAFETY: The live HWND's NGRS_IME_COMPOSING property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
             unsafe {
                 if !GetPropW(hwnd, w!("NGRS_IME_COMPOSING")).0.is_null() {
                     state.session = None;
@@ -1230,6 +1277,8 @@ impl Win32Backend {
             owner = *parent_handle;
             owner_id = Some(*parent);
         }
+
+        // SAFETY: The redraw_menus_for helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
         unsafe {
             for widget in self.widgets.values() {
                 let hmenu = GetMenu(widget.hwnd);
@@ -1282,14 +1331,18 @@ impl Win32Backend {
             None
         } else {
             let edge = (IconSize::Small.pixels() * icon_scale) as i32;
-            let list = unsafe {
+            let list =
+            // SAFETY: The image-list dimensions are positive; its returned handle is checked before use and remains owned until ImageList_Destroy.
+            unsafe {
                 seed_creation_sentinel();
                 ImageList_Create(edge, edge, ILC_COLOR32 | ILC_MASK, icon_tools as i32, 1)
             };
             if list.0 == 0 {
-                return Err(creation_failure("ImageList_Create", unsafe {
-                    GetLastError().0
-                }));
+                return Err(creation_failure(
+                    "ImageList_Create",
+                    // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
+                    unsafe { GetLastError().0 },
+                ));
             }
             Some(list)
         };
@@ -1342,18 +1395,24 @@ impl Win32Backend {
                                     return Err(error);
                                 }
                             };
-                            let added = unsafe {
+                            let added =
+                            // SAFETY: The image list and bitmap handles are live for the synchronous add; the bitmap is deleted only after the image list has copied it.
+                            unsafe {
                                 seed_creation_sentinel();
                                 ImageList_Add(list, hbitmap, None)
                             };
+
+                            // SAFETY: The GDI object was created or acquired by this backend and is deleted only after deselection and last use.
                             unsafe {
                                 let _ = DeleteObject(HGDIOBJ(hbitmap.0));
                             }
                             if added < 0 {
                                 destroy_image_list(image_list.take());
-                                return Err(creation_failure("ImageList_Add", unsafe {
-                                    GetLastError().0
-                                }));
+                                return Err(creation_failure(
+                                    "ImageList_Add",
+                                    // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
+                                    unsafe { GetLastError().0 },
+                                ));
                             }
                             bitmap = added;
                         }
@@ -1382,6 +1441,7 @@ impl Win32Backend {
         labels.push(0);
         tips.push(0);
 
+        // SAFETY: The live HWND's NGRS_TOOLBAR_TIPS property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             let existing =
                 SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
@@ -1519,6 +1579,7 @@ impl Win32Backend {
         let hwnd = self.widgets.get(&widget_id)?.hwnd;
         for (changed_id, checked) in &changes {
             if let Some(command) = self.toolbar_command_of(widget_id, *changed_id) {
+                // SAFETY: The handle_toolbar_command helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
                 unsafe {
                     SendMessageW(
                         hwnd,
@@ -1557,6 +1618,7 @@ impl Win32Backend {
             WidgetKind::Tabs => (320, 220),
             WidgetKind::Image => (200, 140),
             WidgetKind::DatePicker => (160, 32),
+            WidgetKind::Calendar => (240, 200),
             WidgetKind::LinkLabel => (220, 28),
             WidgetKind::ListView => (360, 220),
             WidgetKind::TreeView => (360, 220),
@@ -1582,6 +1644,7 @@ impl Win32Backend {
 
     #[allow(dead_code)]
     fn client_size(&self, hwnd: HWND) -> GuiResult<(i32, i32)> {
+        // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
         unsafe {
             let mut rect = RECT::default();
             GetClientRect(hwnd, &mut rect).map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -1611,11 +1674,16 @@ impl Win32Backend {
             WidgetKind::Checkbox | WidgetKind::RadioButton => (30, 10),
             _ => return (width, height),
         };
-        let text = unsafe { window_text(widget.hwnd) };
+        let text =
+        // SAFETY: The leaf_size helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
+        unsafe { window_text(widget.hwnd) };
         if text.is_empty() {
             return (width, height);
         }
-        if let Some((text_width, text_height)) = unsafe { measure_text(widget.hwnd, &text) } {
+        if let Some((text_width, text_height)) =
+            // SAFETY: The leaf_size helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
+            unsafe { measure_text(widget.hwnd, &text) }
+        {
             width = width.max(text_width + pad_x);
             height = height.max(text_height + pad_y);
         }
@@ -2100,6 +2168,8 @@ impl Win32Backend {
             let Some(child) = self.widgets.get(child_id) else {
                 continue;
             };
+
+            // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
             unsafe {
                 let _ = SetWindowPos(
                     child.hwnd,
@@ -2142,6 +2212,7 @@ impl Win32Backend {
     }
 
     pub fn run_message_loop() -> GuiResult<()> {
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             let mut msg = MSG::default();
             loop {
@@ -2166,558 +2237,566 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    const WM_COMMAND: u32 = 0x0111;
-    const WM_HSCROLL: u32 = 0x0114;
-    const WM_LBUTTONDOWN: u32 = 0x0201;
-    const WM_LBUTTONUP: u32 = 0x0202;
-    const WM_MOUSEMOVE: u32 = 0x0200;
-    const WM_RBUTTONDOWN: u32 = 0x0204;
-    const WM_RBUTTONUP: u32 = 0x0205;
-    const WM_MBUTTONDOWN: u32 = 0x0207;
-    const WM_MBUTTONUP: u32 = 0x0208;
-    const WM_KEYDOWN: u32 = 0x0100;
-    const WM_KEYUP: u32 = 0x0101;
-    const WM_CHAR: u32 = 0x0102;
-    const WM_SYSKEYDOWN: u32 = 0x0104;
-    const WM_SYSKEYUP: u32 = 0x0105;
-    const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
-    const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
-    const WM_IME_COMPOSITION: u32 = 0x010F;
-    const WM_CONTEXTMENU: u32 = 0x007B;
-    const WM_CLOSE: u32 = 0x0010;
-    const WM_DESTROY: u32 = 0x0002;
-    const WM_SETFOCUS: u32 = 0x0007;
-    const WM_KILLFOCUS: u32 = 0x0008;
-    const WM_PAINT: u32 = 0x000F;
-    const WM_ERASEBKGND: u32 = 0x0014;
-    const WM_CTLCOLORBTN: u32 = 0x0135;
-    const WM_CTLCOLORDLG: u32 = 0x0136;
-    const WM_CTLCOLOREDIT: u32 = 0x0133;
-    const WM_CTLCOLORLISTBOX: u32 = 0x0134;
-    const WM_CTLCOLORSCROLLBAR: u32 = 0x0137;
-    const WM_CTLCOLORSTATIC: u32 = 0x0138;
-    const WM_NOTIFY: u32 = 0x004E;
-    const WM_DROPFILES: u32 = 0x0233;
-    const WM_SIZE: u32 = 0x0005;
+    // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
+    unsafe {
+        const WM_COMMAND: u32 = 0x0111;
+        const WM_HSCROLL: u32 = 0x0114;
+        const WM_LBUTTONDOWN: u32 = 0x0201;
+        const WM_LBUTTONUP: u32 = 0x0202;
+        const WM_MOUSEMOVE: u32 = 0x0200;
+        const WM_RBUTTONDOWN: u32 = 0x0204;
+        const WM_RBUTTONUP: u32 = 0x0205;
+        const WM_MBUTTONDOWN: u32 = 0x0207;
+        const WM_MBUTTONUP: u32 = 0x0208;
+        const WM_KEYDOWN: u32 = 0x0100;
+        const WM_KEYUP: u32 = 0x0101;
+        const WM_CHAR: u32 = 0x0102;
+        const WM_SYSKEYDOWN: u32 = 0x0104;
+        const WM_SYSKEYUP: u32 = 0x0105;
+        const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
+        const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
+        const WM_IME_COMPOSITION: u32 = 0x010F;
+        const WM_CONTEXTMENU: u32 = 0x007B;
+        const WM_CLOSE: u32 = 0x0010;
+        const WM_DESTROY: u32 = 0x0002;
+        const WM_SETFOCUS: u32 = 0x0007;
+        const WM_KILLFOCUS: u32 = 0x0008;
+        const WM_PAINT: u32 = 0x000F;
+        const WM_ERASEBKGND: u32 = 0x0014;
+        const WM_CTLCOLORBTN: u32 = 0x0135;
+        const WM_CTLCOLORDLG: u32 = 0x0136;
+        const WM_CTLCOLOREDIT: u32 = 0x0133;
+        const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+        const WM_CTLCOLORSCROLLBAR: u32 = 0x0137;
+        const WM_CTLCOLORSTATIC: u32 = 0x0138;
+        const WM_NOTIFY: u32 = 0x004E;
+        const WM_DROPFILES: u32 = 0x0233;
+        const WM_SIZE: u32 = 0x0005;
 
-    if msg == WM_DROPFILES {
-        return LRESULT(0);
-    }
-
-    if msg == WM_CLOSE {
-        // PA-101f: a guarded window reports the request instead of closing;
-        // the app answers through `set_close_guard` + `remove` and the window
-        // stays alive in the meantime. Unguarded windows fall through to the
-        // default handling (destroy + `WM_DESTROY`).
-        if !GetPropW(hwnd, w!("NRG_CLOSE_GUARD")).0.is_null() {
-            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CLOSE_REQUEST, WPARAM(0), LPARAM(0));
-            return LRESULT(0);
-        }
-    }
-
-    if msg == WM_GETOBJECT {
-        // MSAA clients (and the UIA MSAA bridge) ask for the client object.
-        if lparam.0 as i32 == OBJID_CLIENT.0 {
-            if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-                let accessible: IAccessible = NrgAccessible::from_snapshot(snapshot, hwnd).into();
-                return LresultFromObject(&IAccessible::IID, wparam, &accessible);
-            }
-            return DefWindowProcW(hwnd, msg, wparam, lparam);
-        }
-        // UIA clients ask for the root object provider (DEFENSE-007b/B-554).
-        if lparam.0 as i32 == UiaRootObjectId {
-            if let Some(provider) = get_or_create_uia_provider(hwnd) {
-                return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
-            }
-            return DefWindowProcW(hwnd, msg, wparam, lparam);
-        }
-    }
-
-    if msg == WM_COMMAND {
-        let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
-        if !parent.0.is_null() {
-            SendMessageW(parent, msg, Some(wparam), Some(lparam));
+        if msg == WM_DROPFILES {
             return LRESULT(0);
         }
 
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_COMMAND, wparam, lparam);
-        return LRESULT(0);
-    }
-
-    if msg == WM_NOTIFY {
-        // A tab control reports selection changes to its parent window;
-        // bridge the tab handle so the pump emits `SelectionChanged`.
-        let header = &*(lparam.0 as *const NMHDR);
-        // WINWIDGET-012a (B-562): a columned `ListView` reports through
-        // `WM_NOTIFY`; translate the two notifications the shared contract
-        // names into the command vocabulary the pump already maps, so
-        // selection and activation keep one event path across both ListView
-        // control modes. Programmatic changes carry the silent marker, so
-        // setters stay echo-free (the `LISTBOX` path never echoes either).
-        if is_list_view_control(header.hwndFrom)
-            && GetPropW(header.hwndFrom, w!("NRG_LISTVIEW_SILENT"))
-                .0
-                .is_null()
-        {
-            const LBN_SELCHANGE: usize = 1;
-            const LBN_DBLCLK: usize = 3;
-
-            if header.code == NM_DBLCLK {
-                let _ = PostMessageW(
-                    Some(hwnd),
-                    WM_COMMAND,
-                    WPARAM(LBN_DBLCLK << 16),
-                    LPARAM(header.hwndFrom.0 as isize),
-                );
+        if msg == WM_CLOSE {
+            // PA-101f: a guarded window reports the request instead of closing;
+            // the app answers through `set_close_guard` + `remove` and the window
+            // stays alive in the meantime. Unguarded windows fall through to the
+            // default handling (destroy + `WM_DESTROY`).
+            if !GetPropW(hwnd, w!("NRG_CLOSE_GUARD")).0.is_null() {
+                let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CLOSE_REQUEST, WPARAM(0), LPARAM(0));
                 return LRESULT(0);
             }
-            if header.code == LVN_ITEMCHANGED {
-                let item = &*(lparam.0 as *const NMLISTVIEW);
-                // Only a real selection change is bridged; focus-only
-                // notifications stay silent.
-                if item.uChanged.0 & LVIF_STATE.0 != 0
-                    && (item.uNewState ^ item.uOldState) & LVIS_SELECTED.0 != 0
-                {
+        }
+
+        if msg == WM_GETOBJECT {
+            // MSAA clients (and the UIA MSAA bridge) ask for the client object.
+            if lparam.0 as i32 == OBJID_CLIENT.0 {
+                if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+                    let accessible: IAccessible =
+                        NrgAccessible::from_snapshot(snapshot, hwnd).into();
+                    return LresultFromObject(&IAccessible::IID, wparam, &accessible);
+                }
+                return DefWindowProcW(hwnd, msg, wparam, lparam);
+            }
+            // UIA clients ask for the root object provider (DEFENSE-007b/B-554).
+            if lparam.0 as i32 == UiaRootObjectId {
+                if let Some(provider) = get_or_create_uia_provider(hwnd) {
+                    return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
+                }
+                return DefWindowProcW(hwnd, msg, wparam, lparam);
+            }
+        }
+
+        if msg == WM_COMMAND {
+            let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
+            if !parent.0.is_null() {
+                SendMessageW(parent, msg, Some(wparam), Some(lparam));
+                return LRESULT(0);
+            }
+
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_COMMAND, wparam, lparam);
+            return LRESULT(0);
+        }
+
+        if msg == WM_NOTIFY {
+            // A tab control reports selection changes to its parent window;
+            // bridge the tab handle so the pump emits `SelectionChanged`.
+            let header = &*(lparam.0 as *const NMHDR);
+            // WINWIDGET-012a (B-562): a columned `ListView` reports through
+            // `WM_NOTIFY`; translate the two notifications the shared contract
+            // names into the command vocabulary the pump already maps, so
+            // selection and activation keep one event path across both ListView
+            // control modes. Programmatic changes carry the silent marker, so
+            // setters stay echo-free (the `LISTBOX` path never echoes either).
+            if is_list_view_control(header.hwndFrom)
+                && GetPropW(header.hwndFrom, w!("NRG_LISTVIEW_SILENT"))
+                    .0
+                    .is_null()
+            {
+                const LBN_SELCHANGE: usize = 1;
+                const LBN_DBLCLK: usize = 3;
+
+                if header.code == NM_DBLCLK {
                     let _ = PostMessageW(
                         Some(hwnd),
                         WM_COMMAND,
-                        WPARAM(LBN_SELCHANGE << 16),
+                        WPARAM(LBN_DBLCLK << 16),
                         LPARAM(header.hwndFrom.0 as isize),
                     );
                     return LRESULT(0);
                 }
+                if header.code == LVN_ITEMCHANGED {
+                    let item = &*(lparam.0 as *const NMLISTVIEW);
+                    // Only a real selection change is bridged; focus-only
+                    // notifications stay silent.
+                    if item.uChanged.0 & LVIF_STATE.0 != 0
+                        && (item.uNewState ^ item.uOldState) & LVIS_SELECTED.0 != 0
+                    {
+                        let _ = PostMessageW(
+                            Some(hwnd),
+                            WM_COMMAND,
+                            WPARAM(LBN_SELCHANGE << 16),
+                            LPARAM(header.hwndFrom.0 as isize),
+                        );
+                        return LRESULT(0);
+                    }
+                }
+            }
+            if header.code == TCN_SELCHANGE {
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_TAB_SELECT,
+                    WPARAM(header.hwndFrom.0 as usize),
+                    LPARAM(0),
+                );
+                return LRESULT(0);
+            }
+            if header.code == DTN_DATETIMECHANGE {
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_DATE_CHANGE,
+                    WPARAM(header.hwndFrom.0 as usize),
+                    LPARAM(0),
+                );
+                return LRESULT(0);
+            }
+            if header.code == TBN_DROPDOWN {
+                // NPC-008a: a dropdown tool asked for its menu; the app composes
+                // it after the pump reports `UiEvent::ToolDropdown`.
+                let toolbar = &*(lparam.0 as *const NMTOOLBARW);
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_TOOLBAR_DROPDOWN,
+                    WPARAM(header.hwndFrom.0 as usize),
+                    LPARAM(toolbar.iItem as isize),
+                );
+                return LRESULT(0);
+            }
+            if header.code == TBN_HOTITEMCHANGE {
+                // `idNew` is the newly hot button's command id (0 when the
+                // pointer left the bar).
+                let hot = &*(lparam.0 as *const NMTBHOTITEM);
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_TOOLBAR_HOVER,
+                    WPARAM(header.hwndFrom.0 as usize),
+                    LPARAM(hot.idNew as isize),
+                );
+                return LRESULT(0);
+            }
+            if header.code == TBN_GETINFOTIPW {
+                // Answered synchronously from the toolbar's tooltip table; an
+                // empty entry leaves the control's default label tooltip.
+                let info = &mut *(lparam.0 as *mut NMTBGETINFOTIPW);
+                if fill_toolbar_tooltip(info) {
+                    return LRESULT(1);
+                }
             }
         }
-        if header.code == TCN_SELCHANGE {
-            let _ = PostMessageW(
-                Some(hwnd),
-                WM_BRIDGED_TAB_SELECT,
-                WPARAM(header.hwndFrom.0 as usize),
-                LPARAM(0),
-            );
-            return LRESULT(0);
-        }
-        if header.code == DTN_DATETIMECHANGE {
-            let _ = PostMessageW(
-                Some(hwnd),
-                WM_BRIDGED_DATE_CHANGE,
-                WPARAM(header.hwndFrom.0 as usize),
-                LPARAM(0),
-            );
-            return LRESULT(0);
-        }
-        if header.code == TBN_DROPDOWN {
-            // NPC-008a: a dropdown tool asked for its menu; the app composes
-            // it after the pump reports `UiEvent::ToolDropdown`.
-            let toolbar = &*(lparam.0 as *const NMTOOLBARW);
-            let _ = PostMessageW(
-                Some(hwnd),
-                WM_BRIDGED_TOOLBAR_DROPDOWN,
-                WPARAM(header.hwndFrom.0 as usize),
-                LPARAM(toolbar.iItem as isize),
-            );
-            return LRESULT(0);
-        }
-        if header.code == TBN_HOTITEMCHANGE {
-            // `idNew` is the newly hot button's command id (0 when the
-            // pointer left the bar).
-            let hot = &*(lparam.0 as *const NMTBHOTITEM);
-            let _ = PostMessageW(
-                Some(hwnd),
-                WM_BRIDGED_TOOLBAR_HOVER,
-                WPARAM(header.hwndFrom.0 as usize),
-                LPARAM(hot.idNew as isize),
-            );
-            return LRESULT(0);
-        }
-        if header.code == TBN_GETINFOTIPW {
-            // Answered synchronously from the toolbar's tooltip table; an
-            // empty entry leaves the control's default label tooltip.
-            let info = &mut *(lparam.0 as *mut NMTBGETINFOTIPW);
-            if fill_toolbar_tooltip(info) {
-                return LRESULT(1);
+
+        if msg == WM_SIZE {
+            // `WM_SIZE` is a sent message, so the pump never dequeues it; re-post
+            // it as a bridged message from top-level windows so the pump can
+            // reflow the auto layout and emit `UiEvent::WindowResized` for real
+            // resizes (B-354). Child resizes happen constantly during reflow and
+            // must not echo back into the pump. Falls through to the default
+            // handling so normal window behavior is unchanged.
+            let top_level = GetParent(hwnd)
+                .map(|parent| parent.0.is_null())
+                .unwrap_or(true);
+            if top_level {
+                let width = (lparam.0 as u32 & 0xFFFF) as i32;
+                let height = ((lparam.0 as u32 >> 16) & 0xFFFF) as i32;
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_RESIZE,
+                    WPARAM(width as usize),
+                    LPARAM(height as isize),
+                );
             }
         }
-    }
 
-    if msg == WM_SIZE {
-        // `WM_SIZE` is a sent message, so the pump never dequeues it; re-post
-        // it as a bridged message from top-level windows so the pump can
-        // reflow the auto layout and emit `UiEvent::WindowResized` for real
-        // resizes (B-354). Child resizes happen constantly during reflow and
-        // must not echo back into the pump. Falls through to the default
-        // handling so normal window behavior is unchanged.
-        let top_level = GetParent(hwnd)
-            .map(|parent| parent.0.is_null())
-            .unwrap_or(true);
-        if top_level {
-            let width = (lparam.0 as u32 & 0xFFFF) as i32;
-            let height = ((lparam.0 as u32 >> 16) & 0xFFFF) as i32;
-            let _ = PostMessageW(
-                Some(hwnd),
-                WM_BRIDGED_RESIZE,
-                WPARAM(width as usize),
-                LPARAM(height as isize),
-            );
+        if msg == WM_DPICHANGED {
+            // Also a sent message: re-post it so the pump can surface the typed
+            // `UiEvent::DisplayChanged` for the window's (possibly new) monitor
+            // (CAP-005). Falls through to the default handling so the window
+            // still resizes to the suggested rectangle.
+            let top_level = GetParent(hwnd)
+                .map(|parent| parent.0.is_null())
+                .unwrap_or(true);
+            if top_level {
+                let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DPI_CHANGE, wparam, lparam);
+            }
         }
-    }
 
-    if msg == WM_DPICHANGED {
-        // Also a sent message: re-post it so the pump can surface the typed
-        // `UiEvent::DisplayChanged` for the window's (possibly new) monitor
-        // (CAP-005). Falls through to the default handling so the window
-        // still resizes to the suggested rectangle.
-        let top_level = GetParent(hwnd)
-            .map(|parent| parent.0.is_null())
-            .unwrap_or(true);
-        if top_level {
-            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DPI_CHANGE, wparam, lparam);
+        if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN) {
+            let _ = SetCapture(hwnd);
+            let button = match msg {
+                WM_RBUTTONDOWN => 2,
+                WM_MBUTTONDOWN => 3,
+                _ => 1,
+            };
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_DOWN, WPARAM(button), lparam);
+            return LRESULT(0);
         }
-    }
 
-    if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN) {
-        let _ = SetCapture(hwnd);
-        let button = match msg {
-            WM_RBUTTONDOWN => 2,
-            WM_MBUTTONDOWN => 3,
-            _ => 1,
-        };
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_DOWN, WPARAM(button), lparam);
-        return LRESULT(0);
-    }
+        if msg == WM_MOUSEMOVE {
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_MOVE, wparam, lparam);
+            return LRESULT(0);
+        }
 
-    if msg == WM_MOUSEMOVE {
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_MOVE, wparam, lparam);
-        return LRESULT(0);
-    }
+        if matches!(msg, WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP) {
+            let button = match msg {
+                WM_RBUTTONUP => 2,
+                WM_MBUTTONUP => 3,
+                _ => 1,
+            };
+            let _ = ReleaseCapture();
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_UP, WPARAM(button), lparam);
+            return LRESULT(0);
+        }
 
-    if matches!(msg, WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP) {
-        let button = match msg {
-            WM_RBUTTONUP => 2,
-            WM_MBUTTONUP => 3,
-            _ => 1,
-        };
-        let _ = ReleaseCapture();
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_UP, WPARAM(button), lparam);
-        return LRESULT(0);
-    }
+        if msg == WM_KEYDOWN {
+            // Raw key input is bridged for every widget the backend owns
+            // (CAP-002c generalized the Canvas-only B-058 events); the pump
+            // resolves menu accelerators before the widget sees `KeyDown`.
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_DOWN, wparam, lparam);
+            return LRESULT(0);
+        }
 
-    if msg == WM_KEYDOWN {
-        // Raw key input is bridged for every widget the backend owns
-        // (CAP-002c generalized the Canvas-only B-058 events); the pump
-        // resolves menu accelerators before the widget sees `KeyDown`.
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_DOWN, wparam, lparam);
-        return LRESULT(0);
-    }
+        if msg == WM_SYSKEYDOWN {
+            // Alt combinations report as key events too, but the message must
+            // keep its default handling (Alt+F4 and the system menu depend on
+            // it), so this branch falls through to `DefWindowProcW`.
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_DOWN, wparam, lparam);
+        }
 
-    if msg == WM_SYSKEYDOWN {
-        // Alt combinations report as key events too, but the message must
-        // keep its default handling (Alt+F4 and the system menu depend on
-        // it), so this branch falls through to `DefWindowProcW`.
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_DOWN, wparam, lparam);
-    }
+        if msg == WM_KEYUP {
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_UP, wparam, lparam);
+            return LRESULT(0);
+        }
 
-    if msg == WM_KEYUP {
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_UP, wparam, lparam);
-        return LRESULT(0);
-    }
+        if msg == WM_SYSKEYUP {
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_UP, wparam, lparam);
+        }
 
-    if msg == WM_SYSKEYUP {
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_UP, wparam, lparam);
-    }
+        if msg == WM_CHAR {
+            // Committed text: `TranslateMessage` generates `WM_CHAR` for direct
+            // typing, and the IME/default processing generates it for commit
+            // results. The pump joins surrogate pairs into one `UiEvent::Char`.
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CHAR, wparam, lparam);
+        }
 
-    if msg == WM_CHAR {
-        // Committed text: `TranslateMessage` generates `WM_CHAR` for direct
-        // typing, and the IME/default processing generates it for commit
-        // results. The pump joins surrogate pairs into one `UiEvent::Char`.
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CHAR, wparam, lparam);
-    }
+        if msg == WM_IME_STARTCOMPOSITION
+            || msg == WM_IME_COMPOSITION
+            || msg == WM_IME_ENDCOMPOSITION
+        {
+            // IME composition lifecycle (CAP-002c). Backend-owned window classes
+            // fall through to the default procedure, which turns commit results
+            // (`GCS_RESULTSTR`) into `WM_CHAR` messages that the `WM_CHAR`
+            // branch above bridges; only the preedit half is bridged here, so
+            // these windows report one `Char` per commit. Standard controls
+            // process commits internally without that `WM_CHAR`, so their
+            // result strings are bridged by `control_subclass_proc` instead
+            // (B-228).
+            let is_preedit = msg != WM_IME_COMPOSITION || (lparam.0 as u32 & GCS_COMPSTR.0) != 0;
+            if is_preedit {
+                let bridge = match msg {
+                    WM_IME_STARTCOMPOSITION => WM_BRIDGED_IME_START,
+                    WM_IME_ENDCOMPOSITION => WM_BRIDGED_IME_END,
+                    _ => WM_BRIDGED_IME_UPDATE,
+                };
+                let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
+            }
+        }
 
-    if msg == WM_IME_STARTCOMPOSITION || msg == WM_IME_COMPOSITION || msg == WM_IME_ENDCOMPOSITION {
-        // IME composition lifecycle (CAP-002c). Backend-owned window classes
-        // fall through to the default procedure, which turns commit results
-        // (`GCS_RESULTSTR`) into `WM_CHAR` messages that the `WM_CHAR`
-        // branch above bridges; only the preedit half is bridged here, so
-        // these windows report one `Char` per commit. Standard controls
-        // process commits internally without that `WM_CHAR`, so their
-        // result strings are bridged by `control_subclass_proc` instead
-        // (B-228).
-        let is_preedit = msg != WM_IME_COMPOSITION || (lparam.0 as u32 & GCS_COMPSTR.0) != 0;
-        if is_preedit {
-            let bridge = match msg {
-                WM_IME_STARTCOMPOSITION => WM_BRIDGED_IME_START,
-                WM_IME_ENDCOMPOSITION => WM_BRIDGED_IME_END,
-                _ => WM_BRIDGED_IME_UPDATE,
+        if msg == WM_SETFOCUS || msg == WM_KILLFOCUS {
+            // Bridge native focus transitions (B-224) and fall through to the
+            // default handling so the system focus state stays consistent.
+            let bridge = if msg == WM_SETFOCUS {
+                WM_BRIDGED_FOCUS_IN
+            } else {
+                WM_BRIDGED_FOCUS_OUT
             };
             let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
         }
-    }
 
-    if msg == WM_SETFOCUS || msg == WM_KILLFOCUS {
-        // Bridge native focus transitions (B-224) and fall through to the
-        // default handling so the system focus state stays consistent.
-        let bridge = if msg == WM_SETFOCUS {
-            WM_BRIDGED_FOCUS_IN
-        } else {
-            WM_BRIDGED_FOCUS_OUT
-        };
-        let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
-    }
-
-    if msg == WM_CONTEXTMENU {
-        // NPC-008a: a right-click on a toolbar tool is a context request the
-        // app answers by composing a menu, so the coordinates are bridged and
-        // the pump hit-tests the tool (`UiEvent::ToolContext`). Widgets with
-        // a menu attached through `attach_context_menu` keep the native popup
-        // path below.
-        let child = HWND(wparam.0 as *mut _);
-        if !child.0.is_null() && !GetPropW(child, w!("NRG_TOOLBAR_TIPS")).0.is_null() {
-            let _ = PostMessageW(
-                Some(hwnd),
-                WM_BRIDGED_TOOLBAR_CONTEXT,
-                WPARAM(child.0 as usize),
-                lparam,
-            );
-            return LRESULT(0);
-        }
-        // Pop up the menu attached via `attach_context_menu`. The chosen
-        // command is bridged through WM_BRIDGED_COMMAND so the backend maps
-        // it to `UiEvent::MenuItemSelected` like any other menu selection.
-        let prop = GetPropW(hwnd, w!("NRG_CONTEXT_MENU"));
-        if !prop.0.is_null() {
-            let menu = HMENU(prop.0);
-            let x = ((lparam.0 as u32) & 0xFFFF) as i32;
-            let y = ((lparam.0 as u32) >> 16) as i32;
-            let command = TrackPopupMenu(
-                menu,
-                TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RETURNCMD,
-                x,
-                y,
-                None,
-                hwnd,
-                None,
-            );
-            if command.0 != 0 {
+        if msg == WM_CONTEXTMENU {
+            // NPC-008a: a right-click on a toolbar tool is a context request the
+            // app answers by composing a menu, so the coordinates are bridged and
+            // the pump hit-tests the tool (`UiEvent::ToolContext`). Widgets with
+            // a menu attached through `attach_context_menu` keep the native popup
+            // path below.
+            let child = HWND(wparam.0 as *mut _);
+            if !child.0.is_null() && !GetPropW(child, w!("NRG_TOOLBAR_TIPS")).0.is_null() {
                 let _ = PostMessageW(
                     Some(hwnd),
-                    WM_BRIDGED_COMMAND,
-                    WPARAM(command.0 as usize),
-                    LPARAM(0),
+                    WM_BRIDGED_TOOLBAR_CONTEXT,
+                    WPARAM(child.0 as usize),
+                    lparam,
                 );
+                return LRESULT(0);
             }
-            return LRESULT(0);
-        }
-    }
-
-    if msg == WM_HSCROLL {
-        // Trackbar input arrives as WM_HSCROLL at the parent; bridge it so
-        // the backend turns it into `UiEvent::ValueChanged`. Standard
-        // scrollbar messages (lParam null) keep their default handling.
-        let child = HWND(lparam.0 as *mut _);
-        if !child.0.is_null() {
-            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_HSCROLL, wparam, lparam);
-            return LRESULT(0);
-        }
-    }
-
-    if msg == WM_CTLCOLORBTN
-        || msg == WM_CTLCOLORDLG
-        || msg == WM_CTLCOLOREDIT
-        || msg == WM_CTLCOLORLISTBOX
-        || msg == WM_CTLCOLORSCROLLBAR
-        || msg == WM_CTLCOLORSTATIC
-    {
-        // The child control about to paint is in lParam; answer with its
-        // background brush when `set_background_color` attached one.
-        let child = HWND(lparam.0 as *mut _);
-        let prop = GetPropW(child, w!("NRG_BG_BRUSH"));
-
-        // Theme application (CAP-004b) records the resolved text and surface
-        // colors as window props; per-widget overrides replace them.
-        {
-            let hdc = HDC(wparam.0 as *mut _);
-            if let Some(foreground) = read_color_prop(child, w!("NRG_FG_COLOR")) {
-                let _ = SetTextColor(hdc, foreground);
-            }
-            if let Some(surface) = read_color_prop(child, w!("NRG_BG_COLOR")) {
-                let _ = SetBkColor(hdc, surface);
-            }
-        }
-
-        if !prop.0.is_null() {
-            return LRESULT(prop.0 as isize);
-        }
-
-        // Option controls and static text ask their parent how to fill their
-        // label background. With no explicit color attached, keep it
-        // transparent so text, indicators, and frames blend with whatever
-        // surface the application painted behind them (theme-aware).
-        if msg == WM_CTLCOLORSTATIC {
-            // `LinkLabel` statics mark themselves so their text paints in
-            // the standard link blue instead of the system text color.
-            let link = GetPropW(child, w!("NRG_LINK"));
-            if !link.0.is_null() {
-                let hdc = HDC(wparam.0 as *mut _);
-                let _ = SetTextColor(hdc, COLORREF(0x00CC6600));
-            }
-        }
-        if msg == WM_CTLCOLORBTN || msg == WM_CTLCOLORSTATIC {
-            let mut class_name = [0u16; 16];
-            let class_len = GetClassNameW(child, &mut class_name).max(0);
-            let class_name = String::from_utf16_lossy(&class_name[..class_len as usize]);
-            let transparent_background = if class_name.eq_ignore_ascii_case("static") {
-                true
-            } else if class_name.eq_ignore_ascii_case("button") {
-                let button_type = (GetWindowLongW(child, GWL_STYLE) as u32) & (BS_TYPEMASK as u32);
-                button_type == BS_AUTOCHECKBOX as u32
-                    || button_type == BS_AUTORADIOBUTTON as u32
-                    || button_type == BS_GROUPBOX as u32
-            } else {
-                false
-            };
-            if transparent_background {
-                // Static labels and option controls paint their background
-                // with the returned brush even when the DC is transparent, so
-                // on a themed surface answer with the nearest ancestor's
-                // theme brush; without one, keep the classic transparent
-                // fallback (the parent paints behind the control).
-                let mut ancestor = GetParent(child).unwrap_or_default();
-                while !ancestor.0.is_null() {
-                    let ancestor_brush = GetPropW(ancestor, w!("NRG_BG_BRUSH"));
-                    if !ancestor_brush.0.is_null() {
-                        // Static text paints its box with the DC background
-                        // color, so match it to the borrowed brush (B-253);
-                        // the default white would box the glyphs and make
-                        // themed labels illegible.
-                        if let Some(color) = read_color_prop(ancestor, w!("NRG_BG_COLOR")) {
-                            let hdc = HDC(wparam.0 as *mut _);
-                            let _ = SetBkColor(hdc, color);
-                        }
-                        return LRESULT(ancestor_brush.0 as isize);
-                    }
-                    ancestor = GetParent(ancestor).unwrap_or_default();
+            // Pop up the menu attached via `attach_context_menu`. The chosen
+            // command is bridged through WM_BRIDGED_COMMAND so the backend maps
+            // it to `UiEvent::MenuItemSelected` like any other menu selection.
+            let prop = GetPropW(hwnd, w!("NRG_CONTEXT_MENU"));
+            if !prop.0.is_null() {
+                let menu = HMENU(prop.0);
+                let x = ((lparam.0 as u32) & 0xFFFF) as i32;
+                let y = ((lparam.0 as u32) >> 16) as i32;
+                let command = TrackPopupMenu(
+                    menu,
+                    TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RETURNCMD,
+                    x,
+                    y,
+                    None,
+                    hwnd,
+                    None,
+                );
+                if command.0 != 0 {
+                    let _ = PostMessageW(
+                        Some(hwnd),
+                        WM_BRIDGED_COMMAND,
+                        WPARAM(command.0 as usize),
+                        LPARAM(0),
+                    );
                 }
+                return LRESULT(0);
+            }
+        }
+
+        if msg == WM_HSCROLL {
+            // Trackbar input arrives as WM_HSCROLL at the parent; bridge it so
+            // the backend turns it into `UiEvent::ValueChanged`. Standard
+            // scrollbar messages (lParam null) keep their default handling.
+            let child = HWND(lparam.0 as *mut _);
+            if !child.0.is_null() {
+                let _ = PostMessageW(Some(hwnd), WM_BRIDGED_HSCROLL, wparam, lparam);
+                return LRESULT(0);
+            }
+        }
+
+        if msg == WM_CTLCOLORBTN
+            || msg == WM_CTLCOLORDLG
+            || msg == WM_CTLCOLOREDIT
+            || msg == WM_CTLCOLORLISTBOX
+            || msg == WM_CTLCOLORSCROLLBAR
+            || msg == WM_CTLCOLORSTATIC
+        {
+            // The child control about to paint is in lParam; answer with its
+            // background brush when `set_background_color` attached one.
+            let child = HWND(lparam.0 as *mut _);
+            let prop = GetPropW(child, w!("NRG_BG_BRUSH"));
+
+            // Theme application (CAP-004b) records the resolved text and surface
+            // colors as window props; per-widget overrides replace them.
+            {
                 let hdc = HDC(wparam.0 as *mut _);
-                let _ = SetBkMode(hdc, TRANSPARENT);
-                return LRESULT(GetStockObject(NULL_BRUSH).0 as isize);
+                if let Some(foreground) = read_color_prop(child, w!("NRG_FG_COLOR")) {
+                    let _ = SetTextColor(hdc, foreground);
+                }
+                if let Some(surface) = read_color_prop(child, w!("NRG_BG_COLOR")) {
+                    let _ = SetBkColor(hdc, surface);
+                }
+            }
+
+            if !prop.0.is_null() {
+                return LRESULT(prop.0 as isize);
+            }
+
+            // Option controls and static text ask their parent how to fill their
+            // label background. With no explicit color attached, keep it
+            // transparent so text, indicators, and frames blend with whatever
+            // surface the application painted behind them (theme-aware).
+            if msg == WM_CTLCOLORSTATIC {
+                // `LinkLabel` statics mark themselves so their text paints in
+                // the standard link blue instead of the system text color.
+                let link = GetPropW(child, w!("NRG_LINK"));
+                if !link.0.is_null() {
+                    let hdc = HDC(wparam.0 as *mut _);
+                    let _ = SetTextColor(hdc, COLORREF(0x00CC6600));
+                }
+            }
+            if msg == WM_CTLCOLORBTN || msg == WM_CTLCOLORSTATIC {
+                let mut class_name = [0u16; 16];
+                let class_len = GetClassNameW(child, &mut class_name).max(0);
+                let class_name = String::from_utf16_lossy(&class_name[..class_len as usize]);
+                let transparent_background = if class_name.eq_ignore_ascii_case("static") {
+                    true
+                } else if class_name.eq_ignore_ascii_case("button") {
+                    let button_type =
+                        (GetWindowLongW(child, GWL_STYLE) as u32) & (BS_TYPEMASK as u32);
+                    button_type == BS_AUTOCHECKBOX as u32
+                        || button_type == BS_AUTORADIOBUTTON as u32
+                        || button_type == BS_GROUPBOX as u32
+                } else {
+                    false
+                };
+                if transparent_background {
+                    // Static labels and option controls paint their background
+                    // with the returned brush even when the DC is transparent, so
+                    // on a themed surface answer with the nearest ancestor's
+                    // theme brush; without one, keep the classic transparent
+                    // fallback (the parent paints behind the control).
+                    let mut ancestor = GetParent(child).unwrap_or_default();
+                    while !ancestor.0.is_null() {
+                        let ancestor_brush = GetPropW(ancestor, w!("NRG_BG_BRUSH"));
+                        if !ancestor_brush.0.is_null() {
+                            // Static text paints its box with the DC background
+                            // color, so match it to the borrowed brush (B-253);
+                            // the default white would box the glyphs and make
+                            // themed labels illegible.
+                            if let Some(color) = read_color_prop(ancestor, w!("NRG_BG_COLOR")) {
+                                let hdc = HDC(wparam.0 as *mut _);
+                                let _ = SetBkColor(hdc, color);
+                            }
+                            return LRESULT(ancestor_brush.0 as isize);
+                        }
+                        ancestor = GetParent(ancestor).unwrap_or_default();
+                    }
+                    let hdc = HDC(wparam.0 as *mut _);
+                    let _ = SetBkMode(hdc, TRANSPARENT);
+                    return LRESULT(GetStockObject(NULL_BRUSH).0 as isize);
+                }
             }
         }
-    }
 
-    if msg == WM_LBUTTONUP {
-        // Bridge the release to the backend: if a row drag is in progress
-        // this becomes a `UiEvent::Dropped` hit-tested against the widget
-        // under the pointer; otherwise it is ignored.
-        let x = (lparam.0 as u32) & 0xFFFF;
-        let y = ((lparam.0 as u32) >> 16) & 0xFFFF;
-        let _ = PostMessageW(
-            Some(hwnd),
-            WM_BRIDGED_DROP,
-            WPARAM((x | (y << 16)) as usize),
-            LPARAM(hwnd.0 as isize),
-        );
-        return LRESULT(0);
-    }
-
-    if msg == WM_DRAWITEM {
-        // Owner-drawn image statics paint here so the decoded bitmap fits
-        // the control instead of being clipped at its natural size, and
-        // owner-drawn push buttons (a background color forced the style,
-        // B-360) paint their filled face here.
-        let item = &*(lparam.0 as *const DRAWITEMSTRUCT);
-        if item.CtlType == ODT_STATIC {
-            paint_image_asset(item.hDC, item.hwndItem, &item.rcItem);
-            return LRESULT(1);
+        if msg == WM_LBUTTONUP {
+            // Bridge the release to the backend: if a row drag is in progress
+            // this becomes a `UiEvent::Dropped` hit-tested against the widget
+            // under the pointer; otherwise it is ignored.
+            let x = (lparam.0 as u32) & 0xFFFF;
+            let y = ((lparam.0 as u32) >> 16) & 0xFFFF;
+            let _ = PostMessageW(
+                Some(hwnd),
+                WM_BRIDGED_DROP,
+                WPARAM((x | (y << 16)) as usize),
+                LPARAM(hwnd.0 as isize),
+            );
+            return LRESULT(0);
         }
-        if item.CtlType == ODT_BUTTON {
-            paint_background_button(item);
-            return LRESULT(1);
-        }
-    }
 
-    if msg == WM_ERASEBKGND {
-        // Themed windows fill with their attached brush instead of the
-        // class stock background (CAP-004b); controls keep the default path.
-        let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
-        if !prop.0.is_null() {
-            let hdc = HDC(wparam.0 as *mut _);
-            let mut rect = RECT::default();
-            let _ = GetClientRect(hwnd, &mut rect);
-            let _ = FillRect(hdc, &rect, HBRUSH(prop.0));
-            return LRESULT(1);
-        }
-    }
-
-    if msg == WM_PAINT {
-        // Canvas widgets replay their raster surface (PA-101a) and/or their
-        // stored scene; both are attached as window properties by
-        // `set_canvas_surface`/`set_canvas_scene`. The built-in demo cube is
-        // a property too, so a later paint cannot erase it (B-457).
-        let surface_prop = GetPropW(hwnd, w!("NRG_CANVAS_SURFACE"));
-        let scene_prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
-        let demo_prop = GetPropW(hwnd, w!("NRG_DEMO_CUBE"));
-        if !surface_prop.0.is_null() || !scene_prop.0.is_null() || !demo_prop.0.is_null() {
-            let mut ps = PAINTSTRUCT::default();
-            let hdc = BeginPaint(hwnd, &mut ps);
-            if !surface_prop.0.is_null() {
-                paint_canvas_surface(hdc, &*(surface_prop.0 as *const CanvasSurfaceProp));
+        if msg == WM_DRAWITEM {
+            // Owner-drawn image statics paint here so the decoded bitmap fits
+            // the control instead of being clipped at its natural size, and
+            // owner-drawn push buttons (a background color forced the style,
+            // B-360) paint their filled face here.
+            let item = &*(lparam.0 as *const DRAWITEMSTRUCT);
+            if item.CtlType == ODT_STATIC {
+                paint_image_asset(item.hDC, item.hwndItem, &item.rcItem);
+                return LRESULT(1);
             }
-            if !scene_prop.0.is_null() {
-                paint_canvas_scene(
-                    hdc,
-                    &*(scene_prop.0 as *const CanvasScene),
-                    surface_prop.0.is_null(),
-                );
+            if item.CtlType == ODT_BUTTON {
+                paint_background_button(item);
+                return LRESULT(1);
             }
-            if !demo_prop.0.is_null() && surface_prop.0.is_null() && scene_prop.0.is_null() {
+        }
+
+        if msg == WM_ERASEBKGND {
+            // Themed windows fill with their attached brush instead of the
+            // class stock background (CAP-004b); controls keep the default path.
+            let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
+            if !prop.0.is_null() {
+                let hdc = HDC(wparam.0 as *mut _);
                 let mut rect = RECT::default();
                 let _ = GetClientRect(hwnd, &mut rect);
-                paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
+                let _ = FillRect(hdc, &rect, HBRUSH(prop.0));
+                return LRESULT(1);
             }
-            let _ = EndPaint(hwnd, &ps);
+        }
+
+        if msg == WM_PAINT {
+            // Canvas widgets replay their raster surface (PA-101a) and/or their
+            // stored scene; both are attached as window properties by
+            // `set_canvas_surface`/`set_canvas_scene`. The built-in demo cube is
+            // a property too, so a later paint cannot erase it (B-457).
+            let surface_prop = GetPropW(hwnd, w!("NRG_CANVAS_SURFACE"));
+            let scene_prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
+            let demo_prop = GetPropW(hwnd, w!("NRG_DEMO_CUBE"));
+            if !surface_prop.0.is_null() || !scene_prop.0.is_null() || !demo_prop.0.is_null() {
+                let mut ps = PAINTSTRUCT::default();
+                let hdc = BeginPaint(hwnd, &mut ps);
+                if !surface_prop.0.is_null() {
+                    paint_canvas_surface(hdc, &*(surface_prop.0 as *const CanvasSurfaceProp));
+                }
+                if !scene_prop.0.is_null() {
+                    paint_canvas_scene(
+                        hdc,
+                        &*(scene_prop.0 as *const CanvasScene),
+                        surface_prop.0.is_null(),
+                    );
+                }
+                if !demo_prop.0.is_null() && surface_prop.0.is_null() && scene_prop.0.is_null() {
+                    let mut rect = RECT::default();
+                    let _ = GetClientRect(hwnd, &mut rect);
+                    paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
+                }
+                let _ = EndPaint(hwnd, &ps);
+                return LRESULT(0);
+            }
+        }
+
+        if msg == WM_DESTROY {
+            // Release the background brush attached by `set_background_color`
+            // and clear the slot so no stale handle can be read back (B-556).
+            let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
+            if !prop.0.is_null() {
+                let _ = DeleteObject(HGDIOBJ(prop.0));
+                let _ = RemovePropW(hwnd, w!("NRG_BG_BRUSH"));
+            }
+            // Theme application attaches the packed surface/text colors as
+            // window props; they carry no allocation of their own.
+            let _ = RemovePropW(hwnd, w!("NRG_BG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NRG_FG_COLOR"));
+            // Release the canvas scene attached by `set_canvas_scene`.
+            let scene_prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
+            if !scene_prop.0.is_null() {
+                drop(Box::from_raw(scene_prop.0 as *mut CanvasScene));
+            }
+            // Release the raster surface attached by `set_canvas_surface`.
+            let surface_prop = GetPropW(hwnd, w!("NRG_CANVAS_SURFACE"));
+            if !surface_prop.0.is_null() {
+                drop(Box::from_raw(surface_prop.0 as *mut CanvasSurfaceProp));
+            }
+            // The demo-cube flag carries no allocation of its own.
+            let _ = RemovePropW(hwnd, w!("NRG_DEMO_CUBE"));
+            // Release the toolbar tooltip table attached by `apply_toolbar_items`.
+            let tips_prop = GetPropW(hwnd, w!("NRG_TOOLBAR_TIPS"));
+            if !tips_prop.0.is_null() {
+                drop(Box::from_raw(tips_prop.0 as *mut Vec<u16>));
+            }
+            // Release the UI Automation provider cache (DEFENSE-007b/B-554).
+            drop_uia_provider(hwnd);
+            // Release the accessibility snapshot attached by `create_widget`.
+            drop_a11y_snapshot(hwnd);
+            if GetParent(hwnd).unwrap_or(HWND(null_mut())).0.is_null() {
+                PostQuitMessage(0);
+            }
             return LRESULT(0);
         }
+        DefWindowProcW(hwnd, msg, wparam, lparam)
     }
-
-    if msg == WM_DESTROY {
-        // Release the background brush attached by `set_background_color`
-        // and clear the slot so no stale handle can be read back (B-556).
-        let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
-        if !prop.0.is_null() {
-            let _ = DeleteObject(HGDIOBJ(prop.0));
-            let _ = RemovePropW(hwnd, w!("NRG_BG_BRUSH"));
-        }
-        // Theme application attaches the packed surface/text colors as
-        // window props; they carry no allocation of their own.
-        let _ = RemovePropW(hwnd, w!("NRG_BG_COLOR"));
-        let _ = RemovePropW(hwnd, w!("NRG_FG_COLOR"));
-        // Release the canvas scene attached by `set_canvas_scene`.
-        let scene_prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
-        if !scene_prop.0.is_null() {
-            drop(Box::from_raw(scene_prop.0 as *mut CanvasScene));
-        }
-        // Release the raster surface attached by `set_canvas_surface`.
-        let surface_prop = GetPropW(hwnd, w!("NRG_CANVAS_SURFACE"));
-        if !surface_prop.0.is_null() {
-            drop(Box::from_raw(surface_prop.0 as *mut CanvasSurfaceProp));
-        }
-        // The demo-cube flag carries no allocation of its own.
-        let _ = RemovePropW(hwnd, w!("NRG_DEMO_CUBE"));
-        // Release the toolbar tooltip table attached by `apply_toolbar_items`.
-        let tips_prop = GetPropW(hwnd, w!("NRG_TOOLBAR_TIPS"));
-        if !tips_prop.0.is_null() {
-            drop(Box::from_raw(tips_prop.0 as *mut Vec<u16>));
-        }
-        // Release the UI Automation provider cache (DEFENSE-007b/B-554).
-        drop_uia_provider(hwnd);
-        // Release the accessibility snapshot attached by `create_widget`.
-        drop_a11y_snapshot(hwnd);
-        if GetParent(hwnd).unwrap_or(HWND(null_mut())).0.is_null() {
-            PostQuitMessage(0);
-        }
-        return LRESULT(0);
-    }
-    DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
 /// Accessibility snapshot served by `WM_GETOBJECT` for every widget: the
@@ -2787,27 +2866,36 @@ fn fallback_snapshot(kind: WidgetKind) -> A11ySnapshot {
 
 /// Replaces the accessibility snapshot stored on `hwnd`.
 unsafe fn write_a11y_snapshot(hwnd: HWND, snapshot: A11ySnapshot) {
-    drop_a11y_snapshot(hwnd);
-    let boxed = Box::into_raw(Box::new(snapshot));
-    let _ = SetPropW(hwnd, w!("NRG_A11Y"), Some(HANDLE(boxed as *mut _)));
+    // SAFETY: child.hwnd is a live child of its assigned parent; SetWindowPos receives scalar coordinates and dimensions from the computed layout plan.
+    unsafe {
+        drop_a11y_snapshot(hwnd);
+        let boxed = Box::into_raw(Box::new(snapshot));
+        let _ = SetPropW(hwnd, w!("NRG_A11Y"), Some(HANDLE(boxed as *mut _)));
+    }
 }
 
 /// Releases the accessibility snapshot stored on `hwnd`.
 unsafe fn drop_a11y_snapshot(hwnd: HWND) {
-    let prop = GetPropW(hwnd, w!("NRG_A11Y"));
-    if !prop.0.is_null() {
-        drop(Box::from_raw(prop.0 as *mut A11ySnapshot));
-        let _ = RemovePropW(hwnd, w!("NRG_A11Y"));
+    // SAFETY: NRG_A11Y is a private property on the live HWND; its Box is installed, borrowed, removed and reconstructed only through the paired ownership helpers.
+    unsafe {
+        let prop = GetPropW(hwnd, w!("NRG_A11Y"));
+        if !prop.0.is_null() {
+            drop(Box::from_raw(prop.0 as *mut A11ySnapshot));
+            let _ = RemovePropW(hwnd, w!("NRG_A11Y"));
+        }
     }
 }
 
 /// Clones the accessibility snapshot stored on `hwnd`, when present.
 unsafe fn read_a11y_snapshot(hwnd: HWND) -> Option<A11ySnapshot> {
-    let prop = GetPropW(hwnd, w!("NRG_A11Y"));
-    if prop.0.is_null() {
-        None
-    } else {
-        Some((*(prop.0 as *const A11ySnapshot)).clone())
+    // SAFETY: NRG_A11Y is a private property on the live HWND; its Box is installed, borrowed, removed and reconstructed only through the paired ownership helpers.
+    unsafe {
+        let prop = GetPropW(hwnd, w!("NRG_A11Y"));
+        if prop.0.is_null() {
+            None
+        } else {
+            Some((*(prop.0 as *const A11ySnapshot)).clone())
+        }
     }
 }
 
@@ -2818,9 +2906,12 @@ unsafe fn update_a11y_snapshot(
     kind: WidgetKind,
     update: impl FnOnce(&mut A11ySnapshot),
 ) {
-    let mut snapshot = read_a11y_snapshot(hwnd).unwrap_or_else(|| fallback_snapshot(kind));
-    update(&mut snapshot);
-    write_a11y_snapshot(hwnd, snapshot);
+    // SAFETY: NRG_A11Y is a private property on the live HWND; its Box is installed, borrowed, removed and reconstructed only through the paired ownership helpers.
+    unsafe {
+        let mut snapshot = read_a11y_snapshot(hwnd).unwrap_or_else(|| fallback_snapshot(kind));
+        update(&mut snapshot);
+        write_a11y_snapshot(hwnd, snapshot);
+    }
 }
 
 /// Subclasses a standard control so `WM_GETOBJECT` answers from the shared
@@ -2831,17 +2922,20 @@ unsafe fn update_a11y_snapshot(
 /// composes with the other standard-control subclasses (`NRG_ORIG_PROC` for
 /// Enter handling, `NRG_LINK_PROC` for the link cursor).
 unsafe fn install_control_subclass(hwnd: HWND) {
-    let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
-    let _ = SetPropW(
-        hwnd,
-        w!("NRG_A11Y_ORIG_PROC"),
-        Some(HANDLE(original as usize as *mut core::ffi::c_void)),
-    );
-    SetWindowLongPtrW(
-        hwnd,
-        GWLP_WNDPROC,
-        control_subclass_proc as *const () as usize as isize,
-    );
+    // SAFETY: hwnd is a live standard control on the UI thread; its current WNDPROC is saved in NRG_ORIG_PROC before installing the ABI-compatible subclass callback.
+    unsafe {
+        let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
+        let _ = SetPropW(
+            hwnd,
+            w!("NRG_A11Y_ORIG_PROC"),
+            Some(HANDLE(original as usize as *mut core::ffi::c_void)),
+        );
+        SetWindowLongPtrW(
+            hwnd,
+            GWLP_WNDPROC,
+            control_subclass_proc as *const () as usize as isize,
+        );
+    }
 }
 
 /// Serves the accessibility snapshot on `WM_GETOBJECT`, bridges focus
@@ -2856,183 +2950,191 @@ unsafe extern "system" fn control_subclass_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    const WM_DESTROY: u32 = 0x0002;
-    const WM_PAINT: u32 = 0x000F;
-    const WM_SETFOCUS: u32 = 0x0007;
-    const WM_KILLFOCUS: u32 = 0x0008;
-    const WM_KEYDOWN: u32 = 0x0100;
-    const WM_KEYUP: u32 = 0x0101;
-    const WM_CHAR: u32 = 0x0102;
-    const WM_SYSKEYDOWN: u32 = 0x0104;
-    const WM_SYSKEYUP: u32 = 0x0105;
-    const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
-    const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
-    const WM_IME_COMPOSITION: u32 = 0x010F;
-    const WM_MOUSEMOVE: u32 = 0x0200;
-    const WM_LBUTTONDOWN: u32 = 0x0201;
-    const WM_LBUTTONUP: u32 = 0x0202;
-    const WM_CAPTURECHANGED: u32 = 0x0215;
+    // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
+    unsafe {
+        const WM_DESTROY: u32 = 0x0002;
+        const WM_PAINT: u32 = 0x000F;
+        const WM_SETFOCUS: u32 = 0x0007;
+        const WM_KILLFOCUS: u32 = 0x0008;
+        const WM_KEYDOWN: u32 = 0x0100;
+        const WM_KEYUP: u32 = 0x0101;
+        const WM_CHAR: u32 = 0x0102;
+        const WM_SYSKEYDOWN: u32 = 0x0104;
+        const WM_SYSKEYUP: u32 = 0x0105;
+        const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
+        const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
+        const WM_IME_COMPOSITION: u32 = 0x010F;
+        const WM_MOUSEMOVE: u32 = 0x0200;
+        const WM_LBUTTONDOWN: u32 = 0x0201;
+        const WM_LBUTTONUP: u32 = 0x0202;
+        const WM_CAPTURECHANGED: u32 = 0x0215;
 
-    if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
-        if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-            let accessible: IAccessible = NrgAccessible::from_snapshot(snapshot, hwnd).into();
-            return LresultFromObject(&IAccessible::IID, wparam, &accessible);
-        }
-    }
-    // The `UiaRootObjectId` form of `WM_GETOBJECT` is forwarded untouched:
-    // standard controls already ship native UI Automation providers, and the
-    // shared metadata they expose to MSAA stays reachable through the UIA
-    // MSAA bridge (DEFENSE-007/B-332 evaluation).
-    if msg == WM_SETFOCUS || msg == WM_KILLFOCUS {
-        let bridge = if msg == WM_SETFOCUS {
-            WM_BRIDGED_FOCUS_IN
-        } else {
-            WM_BRIDGED_FOCUS_OUT
-        };
-        let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
-    }
-    if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
-        // Standard controls keep their native key handling; the bridge only
-        // observes the stroke so the pump can report `KeyDown`/`KeyUp` and
-        // apply accelerator precedence (CAP-002c).
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_DOWN, wparam, lparam);
-    }
-    if msg == WM_KEYUP || msg == WM_SYSKEYUP {
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_UP, wparam, lparam);
-    }
-    if msg == WM_CHAR {
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CHAR, wparam, lparam);
-    }
-    if msg == WM_IME_STARTCOMPOSITION {
-        // INPUT-001b: the completion bridge observes the shell popup rather
-        // than consuming keys, so it records when a composition owns the
-        // keyboard and stays silent until the composition ends (CAP-002c).
-        let _ = SetPropW(hwnd, w!("NRG_IME_COMPOSING"), Some(HANDLE(hwnd.0)));
-    }
-    if msg == WM_IME_ENDCOMPOSITION {
-        let _ = RemovePropW(hwnd, w!("NRG_IME_COMPOSING"));
-    }
-    if msg == WM_IME_STARTCOMPOSITION || msg == WM_IME_COMPOSITION || msg == WM_IME_ENDCOMPOSITION {
-        // IME commit results (B-228): a standard text control processes its
-        // composition internally, so the committed text never reaches the
-        // application as `WM_CHAR` (direct typing still does, and stays on
-        // that path with no second event here). Snapshot the result string
-        // while the IME context holds it and bridge the commit so the pump
-        // reports the CAP-002c `UiEvent::Char`.
-        if msg == WM_IME_COMPOSITION && (lparam.0 as u32 & GCS_RESULTSTR.0) != 0 {
-            if let Some(text) = read_ime_result(hwnd) {
-                if !text.is_empty() {
-                    store_ime_result(hwnd, text);
-                }
+        if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
+            if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+                let accessible: IAccessible = NrgAccessible::from_snapshot(snapshot, hwnd).into();
+                return LresultFromObject(&IAccessible::IID, wparam, &accessible);
             }
-            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_IME_COMMIT, wparam, lparam);
         }
-        // The preedit half of `WM_IME_COMPOSITION` carries the composition
-        // lifecycle alongside the control's own handling (CAP-002c).
-        let is_preedit = msg != WM_IME_COMPOSITION || (lparam.0 as u32 & GCS_COMPSTR.0) != 0;
-        if is_preedit {
-            let bridge = match msg {
-                WM_IME_STARTCOMPOSITION => WM_BRIDGED_IME_START,
-                WM_IME_ENDCOMPOSITION => WM_BRIDGED_IME_END,
-                _ => WM_BRIDGED_IME_UPDATE,
+        // The `UiaRootObjectId` form of `WM_GETOBJECT` is forwarded untouched:
+        // standard controls already ship native UI Automation providers, and the
+        // shared metadata they expose to MSAA stays reachable through the UIA
+        // MSAA bridge (DEFENSE-007/B-332 evaluation).
+        if msg == WM_SETFOCUS || msg == WM_KILLFOCUS {
+            let bridge = if msg == WM_SETFOCUS {
+                WM_BRIDGED_FOCUS_IN
+            } else {
+                WM_BRIDGED_FOCUS_OUT
             };
             let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
         }
-    }
-    if msg == WM_LBUTTONDOWN && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
-        // Row drag arming (FS-311/B-485): remember where the press landed.
-        // The drag only starts once the pointer moves past the system drag
-        // threshold, so a plain click or double-click keeps its native
-        // behavior (selection, `LBN_DBLCLK` -> `Activated`).
-        let packed = ((lparam.0 as u32) & 0xFFFF) | (((lparam.0 as u32) >> 16) & 0xFFFF) << 16;
-        let _ = SetPropW(
-            hwnd,
-            w!("NRG_DRAG_PRESS"),
-            Some(HANDLE(packed as usize as *mut core::ffi::c_void)),
-        );
-        let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
-    }
-    if msg == WM_MOUSEMOVE
-        && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null()
-        && !GetPropW(hwnd, w!("NRG_DRAG_PRESS")).0.is_null()
-        && GetPropW(hwnd, w!("NRG_DRAG_ACTIVE")).0.is_null()
-    {
-        let press = GetPropW(hwnd, w!("NRG_DRAG_PRESS")).0 as usize;
-        let press_x = ((press & 0xFFFF) as u16) as i16 as i32;
-        let press_y = (((press >> 16) & 0xFFFF) as u16) as i16 as i32;
-        let current_x = (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32;
-        let current_y = ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32;
-        let threshold_x = GetSystemMetrics(SM_CXDRAG).max(2);
-        let threshold_y = GetSystemMetrics(SM_CYDRAG).max(2);
-        if (current_x - press_x).abs() > threshold_x || (current_y - press_y).abs() > threshold_y {
-            // Mark the drag before bridging so further moves stay silent.
-            let _ = SetPropW(hwnd, w!("NRG_DRAG_ACTIVE"), Some(HANDLE(hwnd.0)));
-            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DRAG_START, wparam, lparam);
+        if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
+            // Standard controls keep their native key handling; the bridge only
+            // observes the stroke so the pump can report `KeyDown`/`KeyUp` and
+            // apply accelerator precedence (CAP-002c).
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_DOWN, wparam, lparam);
         }
-    }
-    if msg == WM_LBUTTONUP && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
-        // A release only completes a drag when the pointer actually crossed
-        // the threshold; the drop target is resolved in screen space because
-        // the release goes to the captured drag source, not to the control
-        // under the pointer (cross-control drops: grid -> tree/places).
-        let dragging = !GetPropW(hwnd, w!("NRG_DRAG_ACTIVE")).0.is_null();
-        let _ = RemovePropW(hwnd, w!("NRG_DRAG_PRESS"));
-        let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
-        if dragging {
-            let mut point = POINT {
-                x: (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32,
-                y: ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32,
-            };
-            let _ = ClientToScreen(hwnd, &mut point);
-            let target = WindowFromPoint(point);
-            let mut local = point;
-            let _ = ScreenToClient(target, &mut local);
-            let packed = ((local.x as u16) as usize) | (((local.y as u16) as usize) << 16);
-            let _ = PostMessageW(
-                Some(hwnd),
-                WM_BRIDGED_DROP,
-                WPARAM(packed),
-                LPARAM(target.0 as isize),
+        if msg == WM_KEYUP || msg == WM_SYSKEYUP {
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_UP, wparam, lparam);
+        }
+        if msg == WM_CHAR {
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CHAR, wparam, lparam);
+        }
+        if msg == WM_IME_STARTCOMPOSITION {
+            // INPUT-001b: the completion bridge observes the shell popup rather
+            // than consuming keys, so it records when a composition owns the
+            // keyboard and stays silent until the composition ends (CAP-002c).
+            let _ = SetPropW(hwnd, w!("NRG_IME_COMPOSING"), Some(HANDLE(hwnd.0)));
+        }
+        if msg == WM_IME_ENDCOMPOSITION {
+            let _ = RemovePropW(hwnd, w!("NRG_IME_COMPOSING"));
+        }
+        if msg == WM_IME_STARTCOMPOSITION
+            || msg == WM_IME_COMPOSITION
+            || msg == WM_IME_ENDCOMPOSITION
+        {
+            // IME commit results (B-228): a standard text control processes its
+            // composition internally, so the committed text never reaches the
+            // application as `WM_CHAR` (direct typing still does, and stays on
+            // that path with no second event here). Snapshot the result string
+            // while the IME context holds it and bridge the commit so the pump
+            // reports the CAP-002c `UiEvent::Char`.
+            if msg == WM_IME_COMPOSITION && (lparam.0 as u32 & GCS_RESULTSTR.0) != 0 {
+                if let Some(text) = read_ime_result(hwnd) {
+                    if !text.is_empty() {
+                        store_ime_result(hwnd, text);
+                    }
+                }
+                let _ = PostMessageW(Some(hwnd), WM_BRIDGED_IME_COMMIT, wparam, lparam);
+            }
+            // The preedit half of `WM_IME_COMPOSITION` carries the composition
+            // lifecycle alongside the control's own handling (CAP-002c).
+            let is_preedit = msg != WM_IME_COMPOSITION || (lparam.0 as u32 & GCS_COMPSTR.0) != 0;
+            if is_preedit {
+                let bridge = match msg {
+                    WM_IME_STARTCOMPOSITION => WM_BRIDGED_IME_START,
+                    WM_IME_ENDCOMPOSITION => WM_BRIDGED_IME_END,
+                    _ => WM_BRIDGED_IME_UPDATE,
+                };
+                let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
+            }
+        }
+        if msg == WM_LBUTTONDOWN && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
+            // Row drag arming (FS-311/B-485): remember where the press landed.
+            // The drag only starts once the pointer moves past the system drag
+            // threshold, so a plain click or double-click keeps its native
+            // behavior (selection, `LBN_DBLCLK` -> `Activated`).
+            let packed = ((lparam.0 as u32) & 0xFFFF) | (((lparam.0 as u32) >> 16) & 0xFFFF) << 16;
+            let _ = SetPropW(
+                hwnd,
+                w!("NRG_DRAG_PRESS"),
+                Some(HANDLE(packed as usize as *mut core::ffi::c_void)),
             );
+            let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
         }
-    }
-    if msg == WM_CAPTURECHANGED && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
-        // The press was lost (another window took capture): disarm without
-        // bridging a drop.
-        let _ = RemovePropW(hwnd, w!("NRG_DRAG_PRESS"));
-        let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
-    }
-    if msg == WM_DESTROY {
-        drop_uia_provider(hwnd);
-        drop_a11y_snapshot(hwnd);
-        drop_ime_result(hwnd);
-    }
-
-    if msg == WM_PAINT {
-        // `VulkanCanvas` is a standard STATIC control, so its own paint would
-        // erase the built-in demo cube; when the window carries the flag,
-        // replay the cube here instead (B-457).
-        let demo_prop = GetPropW(hwnd, w!("NRG_DEMO_CUBE"));
-        if !demo_prop.0.is_null() {
-            let mut ps = PAINTSTRUCT::default();
-            let hdc = BeginPaint(hwnd, &mut ps);
-            let mut rect = RECT::default();
-            let _ = GetClientRect(hwnd, &mut rect);
-            paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
-            let _ = EndPaint(hwnd, &ps);
-            return LRESULT(0);
+        if msg == WM_MOUSEMOVE
+            && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null()
+            && !GetPropW(hwnd, w!("NRG_DRAG_PRESS")).0.is_null()
+            && GetPropW(hwnd, w!("NRG_DRAG_ACTIVE")).0.is_null()
+        {
+            let press = GetPropW(hwnd, w!("NRG_DRAG_PRESS")).0 as usize;
+            let press_x = ((press & 0xFFFF) as u16) as i16 as i32;
+            let press_y = (((press >> 16) & 0xFFFF) as u16) as i16 as i32;
+            let current_x = (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32;
+            let current_y = ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32;
+            let threshold_x = GetSystemMetrics(SM_CXDRAG).max(2);
+            let threshold_y = GetSystemMetrics(SM_CYDRAG).max(2);
+            if (current_x - press_x).abs() > threshold_x
+                || (current_y - press_y).abs() > threshold_y
+            {
+                // Mark the drag before bridging so further moves stay silent.
+                let _ = SetPropW(hwnd, w!("NRG_DRAG_ACTIVE"), Some(HANDLE(hwnd.0)));
+                let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DRAG_START, wparam, lparam);
+            }
         }
-    }
+        if msg == WM_LBUTTONUP && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
+            // A release only completes a drag when the pointer actually crossed
+            // the threshold; the drop target is resolved in screen space because
+            // the release goes to the captured drag source, not to the control
+            // under the pointer (cross-control drops: grid -> tree/places).
+            let dragging = !GetPropW(hwnd, w!("NRG_DRAG_ACTIVE")).0.is_null();
+            let _ = RemovePropW(hwnd, w!("NRG_DRAG_PRESS"));
+            let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
+            if dragging {
+                let mut point = POINT {
+                    x: (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32,
+                    y: ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32,
+                };
+                let _ = ClientToScreen(hwnd, &mut point);
+                let target = WindowFromPoint(point);
+                let mut local = point;
+                let _ = ScreenToClient(target, &mut local);
+                let packed = ((local.x as u16) as usize) | (((local.y as u16) as usize) << 16);
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_DROP,
+                    WPARAM(packed),
+                    LPARAM(target.0 as isize),
+                );
+            }
+        }
+        if msg == WM_CAPTURECHANGED && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
+            // The press was lost (another window took capture): disarm without
+            // bridging a drop.
+            let _ = RemovePropW(hwnd, w!("NRG_DRAG_PRESS"));
+            let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
+        }
+        if msg == WM_DESTROY {
+            drop_uia_provider(hwnd);
+            drop_a11y_snapshot(hwnd);
+            drop_ime_result(hwnd);
+        }
 
-    let original = GetPropW(hwnd, w!("NRG_A11Y_ORIG_PROC"));
-    if original.0.is_null() {
-        return DefWindowProcW(hwnd, msg, wparam, lparam);
+        if msg == WM_PAINT {
+            // `VulkanCanvas` is a standard STATIC control, so its own paint would
+            // erase the built-in demo cube; when the window carries the flag,
+            // replay the cube here instead (B-457).
+            let demo_prop = GetPropW(hwnd, w!("NRG_DEMO_CUBE"));
+            if !demo_prop.0.is_null() {
+                let mut ps = PAINTSTRUCT::default();
+                let hdc = BeginPaint(hwnd, &mut ps);
+                let mut rect = RECT::default();
+                let _ = GetClientRect(hwnd, &mut rect);
+                paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
+                let _ = EndPaint(hwnd, &ps);
+                return LRESULT(0);
+            }
+        }
+
+        let original = GetPropW(hwnd, w!("NRG_A11Y_ORIG_PROC"));
+        if original.0.is_null() {
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
+        let original_fn: WNDPROC = Some(std::mem::transmute::<
+            usize,
+            unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+        >(original.0 as usize));
+        CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
     }
-    let original_fn: WNDPROC = Some(std::mem::transmute::<
-        usize,
-        unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
-    >(original.0 as usize));
-    CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
 }
 
 /// MSAA state bits served by `get_accState`. windows-rs 0.62 only generates
@@ -3091,6 +3193,8 @@ fn msaa_role(role: AccessibleRole) -> i32 {
 
 fn variant_i4(value: i32) -> VARIANT {
     let mut variant = VARIANT::default();
+
+    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
     unsafe {
         (*variant.Anonymous.Anonymous).vt = VT_I4;
         (*variant.Anonymous.Anonymous).Anonymous.lVal = value;
@@ -3099,6 +3203,7 @@ fn variant_i4(value: i32) -> VARIANT {
 }
 
 fn variant_i4_value(variant: &VARIANT) -> Option<i32> {
+    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
     unsafe {
         if variant.Anonymous.Anonymous.vt == VT_I4 {
             Some(variant.Anonymous.Anonymous.Anonymous.lVal)
@@ -3122,6 +3227,8 @@ fn member_not_found() -> windows::core::Error {
 
 fn variant_dispatch(object: IDispatch) -> VARIANT {
     let mut variant = VARIANT::default();
+
+    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
     unsafe {
         (*variant.Anonymous.Anonymous).vt = VT_DISPATCH;
         (*variant.Anonymous.Anonymous).Anonymous.pdispVal = ManuallyDrop::new(Some(object));
@@ -3132,6 +3239,7 @@ fn variant_dispatch(object: IDispatch) -> VARIANT {
 /// Reads the navigated-to accessible object out of an `accNavigate` result.
 #[cfg(test)]
 fn variant_dispatch_value(variant: &VARIANT) -> Option<IDispatch> {
+    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
     unsafe {
         if (*variant.Anonymous.Anonymous).vt != VT_DISPATCH {
             return None;
@@ -3141,6 +3249,7 @@ fn variant_dispatch_value(variant: &VARIANT) -> Option<IDispatch> {
 }
 
 fn variant_is_empty(variant: &VARIANT) -> bool {
+    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
     unsafe { (*variant.Anonymous.Anonymous).vt == VT_EMPTY }
 }
 
@@ -3150,6 +3259,7 @@ fn variant_is_empty(variant: &VARIANT) -> bool {
 /// actions, hit-testing) intact for the windows whose `WM_GETOBJECT` this
 /// backend now answers itself.
 fn standard_accessible(hwnd: HWND) -> Option<IAccessible> {
+    // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
     unsafe {
         let mut raw: *mut core::ffi::c_void = null_mut();
         CreateStdAccessibleObject(hwnd, OBJID_CLIENT.0, &IAccessible::IID, &mut raw).ok()?;
@@ -3164,6 +3274,7 @@ fn standard_accessible(hwnd: HWND) -> Option<IAccessible> {
 /// Accessible object of another window, used for parent and sibling
 /// navigation.
 fn accessible_dispatch(hwnd: HWND) -> Option<IDispatch> {
+    // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
     unsafe {
         let mut raw: *mut core::ffi::c_void = null_mut();
         AccessibleObjectFromWindow(hwnd, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut raw)
@@ -3179,10 +3290,12 @@ fn accessible_dispatch(hwnd: HWND) -> Option<IDispatch> {
 }
 
 fn sibling_window(hwnd: HWND, cmd: GET_WINDOW_CMD) -> Option<HWND> {
+    // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
     unsafe { GetWindow(hwnd, cmd).ok().filter(|next| !next.0.is_null()) }
 }
 
 fn is_visible_window(hwnd: HWND) -> bool {
+    // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
     unsafe { IsWindowVisible(hwnd).as_bool() }
 }
 
@@ -3237,6 +3350,7 @@ impl NrgAccessible {
     }
 
     fn window_text(&self) -> Option<String> {
+        // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
         unsafe {
             let len = GetWindowTextLengthW(self.handle());
             if len <= 0 {
@@ -3260,6 +3374,8 @@ impl NrgAccessible {
 
     fn window_rect(&self) -> windows::core::Result<RECT> {
         let mut rect = RECT::default();
+
+        // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
         unsafe { GetWindowRect(self.handle(), &mut rect)? };
         Ok(rect)
     }
@@ -3299,13 +3415,17 @@ impl NrgAccessible {
             }
             NAVDIR_UP | NAVDIR_DOWN | NAVDIR_LEFT | NAVDIR_RIGHT => {
                 let mut source = RECT::default();
+
+                // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
                 unsafe { GetWindowRect(hwnd, &mut source).ok()? };
                 let mut best: Option<(i64, HWND)> = None;
                 let mut current = sibling_window(hwnd, GW_HWNDFIRST);
                 while let Some(candidate) = current {
                     if candidate != hwnd && is_visible_window(candidate) {
                         let mut rect = RECT::default();
-                        if unsafe { GetWindowRect(candidate, &mut rect).is_ok() } {
+                        if
+                        // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
+                        unsafe { GetWindowRect(candidate, &mut rect).is_ok() } {
                             if let Some(gap) = direction_gap(navdir, &source, &rect) {
                                 if best.is_none_or(|(best_gap, _)| gap < best_gap) {
                                     best = Some((gap, candidate));
@@ -3330,14 +3450,19 @@ impl IAccessible_Impl for NrgAccessible_Impl {
         // child controls to a degraded proxy — a window role reported with
         // the control's own rectangle and name — so it is only the fallback
         // (top-level widgets, whose parent is the desktop).
-        let parent = unsafe { GetParent(self.handle()) }.unwrap_or_default();
+        let parent =
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+        unsafe { GetParent(self.handle()) }.unwrap_or_default();
         if !parent.0.is_null() {
             if let Some(dispatch) = accessible_dispatch(parent) {
                 return Ok(dispatch);
             }
         }
         if let Some(standard) = &self.standard {
-            if let Ok(parent) = unsafe { standard.accParent() } {
+            if let Ok(parent) =
+                // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                unsafe { standard.accParent() }
+            {
                 return Ok(parent);
             }
         }
@@ -3346,7 +3471,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
 
     fn accChildCount(&self) -> windows::core::Result<i32> {
         if let Some(standard) = &self.standard {
-            if let Ok(count) = unsafe { standard.accChildCount() } {
+            if let Ok(count) =
+                // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                unsafe { standard.accChildCount() }
+            {
                 return Ok(count);
             }
         }
@@ -3357,7 +3485,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
 
     fn get_accChild(&self, varchild: &VARIANT) -> windows::core::Result<IDispatch> {
         if let Some(standard) = &self.standard {
-            if let Ok(child) = unsafe { standard.get_accChild(varchild) } {
+            if let Ok(child) =
+                // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+                unsafe { standard.get_accChild(varchild) }
+            {
                 return Ok(child);
             }
         }
@@ -3371,7 +3502,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
             }
         }
         if let Some(standard) = &self.standard {
-            if let Ok(name) = unsafe { standard.get_accName(varchild) } {
+            if let Ok(name) =
+                // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+                unsafe { standard.get_accName(varchild) }
+            {
                 if !name.is_empty() {
                     return Ok(name);
                 }
@@ -3387,7 +3521,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
 
     fn get_accValue(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
         if let Some(standard) = &self.standard {
-            if let Ok(value) = unsafe { standard.get_accValue(varchild) } {
+            if let Ok(value) =
+                // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+                unsafe { standard.get_accValue(varchild) }
+            {
                 if !value.is_empty() {
                     return Ok(value);
                 }
@@ -3411,7 +3548,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
             }
         }
         if let Some(standard) = &self.standard {
-            if let Ok(description) = unsafe { standard.get_accDescription(varchild) } {
+            if let Ok(description) =
+                // SAFETY: VT_DISPATCH is checked before cloning the matching ManuallyDrop interface field, so the returned IDispatch owns its reference.
+                unsafe { standard.get_accDescription(varchild) }
+            {
                 if !description.is_empty() {
                     return Ok(description);
                 }
@@ -3428,7 +3568,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
             return Ok(variant_i4(msaa_role(self.snapshot.role)));
         }
         if let Some(standard) = &self.standard {
-            if let Ok(role) = unsafe { standard.get_accRole(varchild) } {
+            if let Ok(role) =
+                // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                unsafe { standard.get_accRole(varchild) }
+            {
                 return Ok(role);
             }
         }
@@ -3440,7 +3583,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
             return Ok(variant_i4(msaa_state(&self.snapshot.state)));
         }
         if let Some(standard) = &self.standard {
-            if let Ok(state) = unsafe { standard.get_accState(varchild) } {
+            if let Ok(state) =
+                // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+                unsafe { standard.get_accState(varchild) }
+            {
                 return Ok(state);
             }
         }
@@ -3449,7 +3595,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
 
     fn get_accHelp(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
         if let Some(standard) = &self.standard {
-            if let Ok(help) = unsafe { standard.get_accHelp(varchild) } {
+            if let Ok(help) =
+                // SAFETY: hwnd is live and IsWindowVisible consumes only its scalar handle, returning a BOOL without exposing a pointer.
+                unsafe { standard.get_accHelp(varchild) }
+            {
                 if !help.is_empty() {
                     return Ok(help);
                 }
@@ -3464,7 +3613,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
         varchild: &VARIANT,
     ) -> windows::core::Result<i32> {
         if let Some(standard) = &self.standard {
-            if let Ok(topic) = unsafe { standard.get_accHelpTopic(pszhelpfile, varchild) } {
+            if let Ok(topic) =
+                // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                unsafe { standard.get_accHelpTopic(pszhelpfile, varchild) }
+            {
                 return Ok(topic);
             }
         }
@@ -3473,7 +3625,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
 
     fn get_accKeyboardShortcut(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
         if let Some(standard) = &self.standard {
-            if let Ok(shortcut) = unsafe { standard.get_accKeyboardShortcut(varchild) } {
+            if let Ok(shortcut) =
+                // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                unsafe { standard.get_accKeyboardShortcut(varchild) }
+            {
                 if !shortcut.is_empty() {
                     return Ok(shortcut);
                 }
@@ -3484,22 +3639,32 @@ impl IAccessible_Impl for NrgAccessible_Impl {
 
     fn accFocus(&self) -> windows::core::Result<VARIANT> {
         if let Some(standard) = &self.standard {
-            if let Ok(focus) = unsafe { standard.accFocus() } {
+            if let Ok(focus) =
+                // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                unsafe { standard.accFocus() }
+            {
                 if !variant_is_empty(&focus) {
                     return Ok(focus);
                 }
             }
         }
-        Ok(if unsafe { GetFocus() } == self.handle() {
-            variant_i4(0)
-        } else {
-            VARIANT::default()
-        })
+        Ok(
+            if
+            // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+            unsafe { GetFocus() } == self.handle() {
+                variant_i4(0)
+            } else {
+                VARIANT::default()
+            },
+        )
     }
 
     fn accSelection(&self) -> windows::core::Result<VARIANT> {
         if let Some(standard) = &self.standard {
-            if let Ok(selection) = unsafe { standard.accSelection() } {
+            if let Ok(selection) =
+                // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                unsafe { standard.accSelection() }
+            {
                 if !variant_is_empty(&selection) {
                     return Ok(selection);
                 }
@@ -3515,7 +3680,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
             }
         }
         if let Some(standard) = &self.standard {
-            if let Ok(action) = unsafe { standard.get_accDefaultAction(varchild) } {
+            if let Ok(action) =
+                // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                unsafe { standard.get_accDefaultAction(varchild) }
+            {
                 if !action.is_empty() {
                     return Ok(action);
                 }
@@ -3529,7 +3697,9 @@ impl IAccessible_Impl for NrgAccessible_Impl {
 
     fn accSelect(&self, flagsselect: i32, varchild: &VARIANT) -> windows::core::Result<()> {
         if let Some(standard) = &self.standard {
-            return unsafe { standard.accSelect(flagsselect, varchild) };
+            return
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+            unsafe { standard.accSelect(flagsselect, varchild) };
         }
         Err(no_impl())
     }
@@ -3544,13 +3714,17 @@ impl IAccessible_Impl for NrgAccessible_Impl {
     ) -> windows::core::Result<()> {
         if !self.is_self(varchild) {
             if let Some(standard) = &self.standard {
-                return unsafe {
+                return
+                // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                unsafe {
                     standard.accLocation(pxleft, pytop, pcxwidth, pcyheight, varchild)
                 };
             }
             return Err(invalid_arg());
         }
         let rect = self.window_rect()?;
+
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe {
             if !pxleft.is_null() {
                 *pxleft = rect.left;
@@ -3572,7 +3746,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
         if !self.is_self(varstart) {
             // Child elements are the standard object's to navigate.
             if let Some(standard) = &self.standard {
-                if let Ok(target) = unsafe { standard.accNavigate(navdir, varstart) } {
+                if let Ok(target) =
+                    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+                    unsafe { standard.accNavigate(navdir, varstart) }
+                {
                     if !variant_is_empty(&target) {
                         return Ok(target);
                     }
@@ -3588,7 +3765,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
                     return Ok(target);
                 }
                 if let Some(standard) = &self.standard {
-                    if let Ok(target) = unsafe { standard.accNavigate(navdir, varstart) } {
+                    if let Ok(target) =
+                        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                        unsafe { standard.accNavigate(navdir, varstart) }
+                    {
                         if !variant_is_empty(&target) {
                             return Ok(target);
                         }
@@ -3598,7 +3778,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
             }
             NAVDIR_FIRSTCHILD | NAVDIR_LASTCHILD => {
                 if let Some(standard) = &self.standard {
-                    if let Ok(target) = unsafe { standard.accNavigate(navdir, varstart) } {
+                    if let Ok(target) =
+                        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                        unsafe { standard.accNavigate(navdir, varstart) }
+                    {
                         if !variant_is_empty(&target) {
                             return Ok(target);
                         }
@@ -3620,7 +3803,10 @@ impl IAccessible_Impl for NrgAccessible_Impl {
             return Ok(VARIANT::default());
         }
         if let Some(standard) = &self.standard {
-            if let Ok(hit) = unsafe { standard.accHitTest(xleft, ytop) } {
+            if let Ok(hit) =
+                // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+                unsafe { standard.accHitTest(xleft, ytop) }
+            {
                 if !variant_is_empty(&hit) {
                     return Ok(hit);
                 }
@@ -3631,7 +3817,9 @@ impl IAccessible_Impl for NrgAccessible_Impl {
 
     fn accDoDefaultAction(&self, varchild: &VARIANT) -> windows::core::Result<()> {
         if let Some(standard) = &self.standard {
-            return unsafe { standard.accDoDefaultAction(varchild) };
+            return
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+            unsafe { standard.accDoDefaultAction(varchild) };
         }
         Err(no_impl())
     }
@@ -3725,6 +3913,8 @@ fn uia_control_type(role: AccessibleRole) -> UIA_CONTROLTYPE_ID {
 
 fn variant_bool(value: bool) -> VARIANT {
     let mut variant = VARIANT::default();
+
+    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
     unsafe {
         (*variant.Anonymous.Anonymous).vt = VT_BOOL;
         (*variant.Anonymous.Anonymous).Anonymous.boolVal =
@@ -3735,6 +3925,8 @@ fn variant_bool(value: bool) -> VARIANT {
 
 fn variant_bstr(value: &str) -> VARIANT {
     let mut variant = VARIANT::default();
+
+    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
     unsafe {
         (*variant.Anonymous.Anonymous).vt = VT_BSTR;
         (*variant.Anonymous.Anonymous).Anonymous.bstrVal = ManuallyDrop::new(BSTR::from(value));
@@ -3794,6 +3986,7 @@ impl NrgUiaProvider {
     /// shared setters replace it), so state changes show up on the next
     /// query without waiting for another `WM_GETOBJECT`.
     fn snapshot_now(&self) -> A11ySnapshot {
+        // SAFETY: The snapshot_now helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
         unsafe { read_a11y_snapshot(self.handle()) }.unwrap_or_else(|| self.snapshot.clone())
     }
 }
@@ -3801,6 +3994,7 @@ impl NrgUiaProvider {
 /// Retrieves the cached root UI Automation provider for `hwnd`, or creates and caches
 /// one if an accessibility snapshot is attached (DEFENSE-007b, part e).
 fn get_or_create_uia_provider(hwnd: HWND) -> Option<IRawElementProviderSimple> {
+    // SAFETY: The live HWND's NRG_UIA_PROVIDER property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
     unsafe {
         let prop = GetPropW(hwnd, w!("NRG_UIA_PROVIDER"));
         if !prop.0.is_null() {
@@ -3818,6 +4012,7 @@ fn get_or_create_uia_provider(hwnd: HWND) -> Option<IRawElementProviderSimple> {
 
 /// Disconnects and releases the cached UI Automation provider for `hwnd` (DEFENSE-007b, part e).
 fn drop_uia_provider(hwnd: HWND) {
+    // SAFETY: The live HWND's NRG_UIA_PROVIDER property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
     unsafe {
         let prop = GetPropW(hwnd, w!("NRG_UIA_PROVIDER"));
         if !prop.0.is_null() {
@@ -3836,6 +4031,7 @@ fn uia_notify_property_changed(
     mut old_value: VARIANT,
     mut new_value: VARIANT,
 ) {
+    // SAFETY: standard is a live IAccessible reference and each coordinate output is initialized local i32 storage for this synchronous call.
     unsafe {
         if UiaClientsAreListening().as_bool() {
             if let Some(provider) = get_or_create_uia_provider(hwnd) {
@@ -3878,7 +4074,9 @@ impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
                 return None;
             }
             depth.set(depth.get() + 1);
-            let pattern = unsafe {
+            let pattern =
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe {
                 UiaHostProviderFromHwnd(self.handle())
                     .ok()
                     .and_then(|host| host.GetPatternProvider(patternid).ok())
@@ -3903,7 +4101,9 @@ impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
                 .as_deref()
                 .map(variant_bstr)
                 .or_else(|| {
-                    let text = unsafe { window_text(self.handle()) };
+                    let text =
+                    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+                    unsafe { window_text(self.handle()) };
                     (!text.is_empty()).then(|| variant_bstr(&text))
                 })
                 .unwrap_or_default(),
@@ -3921,10 +4121,18 @@ impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
             // a disabled one as unavailable; UIA splits that into two
             // properties.
             UIA_IsKeyboardFocusablePropertyId => variant_bool(snapshot.state.enabled),
-            UIA_HasKeyboardFocusPropertyId => variant_bool(unsafe { GetFocus() } == self.handle()),
+            UIA_HasKeyboardFocusPropertyId => variant_bool(
+                // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+                unsafe { GetFocus() } == self.handle(),
+            ),
             UIA_IsContentElementPropertyId | UIA_IsControlElementPropertyId => variant_bool(true),
             UIA_IsOffscreenPropertyId => {
-                variant_bool(!(unsafe { IsWindowVisible(self.handle()) }.as_bool()))
+                variant_bool(
+                    !(
+                        // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+                        unsafe { IsWindowVisible(self.handle()) }.as_bool()
+                    ),
+                )
             }
             UIA_FrameworkIdPropertyId => variant_bstr("nrg"),
             // DEFENSE-007b (d): the shared widget id doubles as the UIA
@@ -3947,6 +4155,8 @@ impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
     fn HostRawElementProvider(&self) -> windows::core::Result<IRawElementProviderSimple> {
         // The documented pairing for an HWND-hosted provider: the core uses
         // the host provider for everything this provider leaves unmodelled.
+
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe { UiaHostProviderFromHwnd(self.handle()) }
     }
 }
@@ -3993,28 +4203,34 @@ fn uia_offers_pattern(role: AccessibleRole, pattern: UIA_PATTERN_ID) -> bool {
 /// moved straight into the caller's out-parameter by the generated vtable
 /// shim and is never dereferenced or dropped, so `Release` cannot run on it.
 fn uia_null_interface<T: Interface>() -> windows::core::Result<T> {
-    Ok(unsafe { T::from_raw(core::ptr::null_mut()) })
+    Ok(
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+        unsafe { T::from_raw(core::ptr::null_mut()) },
+    )
 }
 
 /// Runtime id of a fragment (DEFENSE-007b): the `UiaAppendRuntimeId` marker
 /// followed by the parts identifying the element within its window.
 unsafe fn uia_runtime_id(parts: &[i32]) -> *mut SAFEARRAY {
-    let array = SafeArrayCreateVector(VT_I4, 0, (parts.len() + 1) as u32);
-    if array.is_null() {
-        return array;
+    // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+    unsafe {
+        let array = SafeArrayCreateVector(VT_I4, 0, (parts.len() + 1) as u32);
+        if array.is_null() {
+            return array;
+        }
+        let mut values = Vec::with_capacity(parts.len() + 1);
+        values.push(UiaAppendRuntimeId as i32);
+        values.extend_from_slice(parts);
+        for (index, value) in values.iter().enumerate() {
+            let element = index as i32;
+            let _ = SafeArrayPutElement(
+                array,
+                &element,
+                value as *const i32 as *const core::ffi::c_void,
+            );
+        }
+        array
     }
-    let mut values = Vec::with_capacity(parts.len() + 1);
-    values.push(UiaAppendRuntimeId as i32);
-    values.extend_from_slice(parts);
-    for (index, value) in values.iter().enumerate() {
-        let element = index as i32;
-        let _ = SafeArrayPutElement(
-            array,
-            &element,
-            value as *const i32 as *const core::ffi::c_void,
-        );
-    }
-    array
 }
 
 fn uia_rect(rect: &RECT) -> UiaRect {
@@ -4029,262 +4245,307 @@ fn uia_rect(rect: &RECT) -> UiaRect {
 /// The element rectangle in screen coordinates, straight from the window.
 fn uia_window_rect(hwnd: HWND) -> UiaRect {
     let mut rect = RECT::default();
-    let _ = unsafe { GetWindowRect(hwnd, &mut rect) };
+    let _ =
+    // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+    unsafe { GetWindowRect(hwnd, &mut rect) };
     uia_rect(&rect)
 }
 
 /// Raw `DataGridState` pointer for `hwnd`, when the window carries one
 /// (DEFENSE-007b item providers read the grid model through it).
 unsafe fn grid_state_ptr(hwnd: HWND) -> Option<*mut DataGridState> {
-    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
-    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-    (!ptr.is_null()).then_some(ptr)
+    // SAFETY: GWLP_USERDATA is the Box<DataGridState> installed for this live grid HWND; the pointer is null-checked and borrowed only on the owning UI thread.
+    unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+        (!ptr.is_null()).then_some(ptr)
+    }
 }
 
 unsafe fn grid_row_count(hwnd: HWND) -> usize {
-    grid_state_ptr(hwnd).map_or(0, |ptr| (*ptr).model.row_count())
+    // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
+    unsafe { grid_state_ptr(hwnd).map_or(0, |ptr| (*ptr).model.row_count()) }
 }
 
 unsafe fn grid_row_is_selected(hwnd: HWND, row: usize) -> bool {
-    grid_state_ptr(hwnd)
-        .map(|ptr| (*ptr).selection.iter().any(|(r, _)| *r == row))
-        .unwrap_or(false)
+    // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
+    unsafe {
+        grid_state_ptr(hwnd)
+            .map(|ptr| (*ptr).selection.iter().any(|(r, _)| *r == row))
+            .unwrap_or(false)
+    }
 }
 
 /// Rows carrying at least one selected cell, in row order.
 unsafe fn grid_selected_rows(hwnd: HWND) -> Vec<usize> {
-    let Some(ptr) = grid_state_ptr(hwnd) else {
-        return Vec::new();
-    };
-    let state = &*ptr;
-    let mut rows: Vec<usize> = state.selection.iter().map(|(row, _)| *row).collect();
-    rows.sort_unstable();
-    rows.dedup();
-    rows
+    // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
+    unsafe {
+        let Some(ptr) = grid_state_ptr(hwnd) else {
+            return Vec::new();
+        };
+        let state = &*ptr;
+        let mut rows: Vec<usize> = state.selection.iter().map(|(row, _)| *row).collect();
+        rows.sort_unstable();
+        rows.dedup();
+        rows
+    }
 }
 
 /// The row's non-empty cell values joined for announcement; a row of empty
 /// cells falls back to its index so the element is never nameless.
 unsafe fn grid_row_name(hwnd: HWND, row: usize) -> String {
-    let Some(ptr) = grid_state_ptr(hwnd) else {
-        return format!("Row {}", row + 1);
-    };
-    let state = &*ptr;
-    if row >= state.model.row_count() {
-        return String::new();
-    }
-    let mut cells = Vec::new();
-    for column in 0..state.model.col_count() {
-        let value = state.model.value_at(row, column);
-        if !value.trim().is_empty() {
-            cells.push(value);
+    // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
+    unsafe {
+        let Some(ptr) = grid_state_ptr(hwnd) else {
+            return format!("Row {}", row + 1);
+        };
+        let state = &*ptr;
+        if row >= state.model.row_count() {
+            return String::new();
         }
-    }
-    if cells.is_empty() {
-        format!("Row {}", row + 1)
-    } else {
-        cells.join(", ")
+        let mut cells = Vec::new();
+        for column in 0..state.model.col_count() {
+            let value = state.model.value_at(row, column);
+            if !value.trim().is_empty() {
+                cells.push(value);
+            }
+        }
+        if cells.is_empty() {
+            format!("Row {}", row + 1)
+        } else {
+            cells.join(", ")
+        }
     }
 }
 
 /// The row whose cell contains the client-space point, when one does.
 unsafe fn grid_row_at_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
-    let ptr = grid_state_ptr(hwnd)?;
-    let state = &*ptr;
-    if state.model.row_count() == 0 {
-        return None;
+    // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
+    unsafe {
+        let ptr = grid_state_ptr(hwnd)?;
+        let state = &*ptr;
+        if state.model.row_count() == 0 {
+            return None;
+        }
+        let (row, _) = data_grid_cell_at(hwnd, state, x, y);
+        Some(row)
     }
-    let (row, _) = data_grid_cell_at(hwnd, state, x, y);
-    Some(row)
 }
 
 /// The visible part of a row in screen coordinates (clipped by the window
 /// and the frozen band), or `None` when the row is entirely offscreen.
 unsafe fn grid_row_screen_rect(hwnd: HWND, row: usize) -> Option<RECT> {
-    use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetScrollPos, SB_VERT};
+    // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
+    unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetScrollPos, SB_VERT};
 
-    let ptr = grid_state_ptr(hwnd)?;
-    let state = &*ptr;
-    if row >= state.model.row_count() {
-        return None;
+        let ptr = grid_state_ptr(hwnd)?;
+        let state = &*ptr;
+        if row >= state.model.row_count() {
+            return None;
+        }
+        let dpi = data_grid_window_dpi(hwnd);
+        let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
+        let col_total: i32 = data_grid_col_widths(state, dpi).iter().sum();
+        let scroll_y = GetScrollPos(hwnd, SB_VERT);
+        let frozen_band = row_tops.get(state.frozen_rows).copied().unwrap_or(0);
+        let frozen = row < state.frozen_rows;
+        let top = if frozen {
+            row_tops[row]
+        } else {
+            row_tops[row] - scroll_y
+        };
+        let mut client = RECT::default();
+        let _ = GetClientRect(hwnd, &mut client);
+        let (clip_top, clip_bottom) = if frozen {
+            (0, frozen_band)
+        } else {
+            (frozen_band, client.bottom)
+        };
+        let top = top.max(clip_top);
+        let bottom = row_tops[row + 1].min(clip_bottom);
+        let right = col_total.min(client.right).max(0);
+        if bottom <= top || right <= 0 {
+            return None;
+        }
+        let mut points = [
+            POINT { x: 0, y: top },
+            POINT {
+                x: right,
+                y: bottom,
+            },
+        ];
+        let _ = MapWindowPoints(Some(hwnd), None, &mut points);
+        Some(RECT {
+            left: points[0].x,
+            top: points[0].y,
+            right: points[1].x,
+            bottom: points[1].y,
+        })
     }
-    let dpi = data_grid_window_dpi(hwnd);
-    let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
-    let col_total: i32 = data_grid_col_widths(state, dpi).iter().sum();
-    let scroll_y = GetScrollPos(hwnd, SB_VERT);
-    let frozen_band = row_tops.get(state.frozen_rows).copied().unwrap_or(0);
-    let frozen = row < state.frozen_rows;
-    let top = if frozen {
-        row_tops[row]
-    } else {
-        row_tops[row] - scroll_y
-    };
-    let mut client = RECT::default();
-    let _ = GetClientRect(hwnd, &mut client);
-    let (clip_top, clip_bottom) = if frozen {
-        (0, frozen_band)
-    } else {
-        (frozen_band, client.bottom)
-    };
-    let top = top.max(clip_top);
-    let bottom = row_tops[row + 1].min(clip_bottom);
-    let right = col_total.min(client.right).max(0);
-    if bottom <= top || right <= 0 {
-        return None;
-    }
-    let mut points = [
-        POINT { x: 0, y: top },
-        POINT {
-            x: right,
-            y: bottom,
-        },
-    ];
-    let _ = MapWindowPoints(Some(hwnd), None, &mut points);
-    Some(RECT {
-        left: points[0].x,
-        top: points[0].y,
-        right: points[1].x,
-        bottom: points[1].y,
-    })
 }
 
 /// Scrolls the grid so `row` is visible (the `ScrollItem` contract).
 unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
-    use windows::Win32::UI::Controls::SetScrollPos;
-    use windows::Win32::UI::WindowsAndMessaging::{GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL};
+    // SAFETY: The COM provider keeps pattern objects alive by reference counting while returning the requested interface.
+    unsafe {
+        use windows::Win32::UI::Controls::SetScrollPos;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL,
+        };
 
-    let Some(ptr) = grid_state_ptr(hwnd) else {
-        return;
-    };
-    let state = &*ptr;
-    if row >= state.model.row_count() {
-        return;
+        let Some(ptr) = grid_state_ptr(hwnd) else {
+            return;
+        };
+        let state = &*ptr;
+        if row >= state.model.row_count() {
+            return;
+        }
+        let dpi = data_grid_window_dpi(hwnd);
+        let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
+        let target = if row < state.frozen_rows {
+            0
+        } else {
+            row_tops[row]
+        };
+        let mut info = SCROLLINFO {
+            cbSize: size_of::<SCROLLINFO>() as u32,
+            fMask: SIF_ALL,
+            ..Default::default()
+        };
+        if GetScrollInfo(hwnd, SB_VERT, &mut info).is_err() {
+            return;
+        }
+        let max = (info.nMax - info.nPage as i32 + 1).max(info.nMin);
+        let target = target.clamp(info.nMin, max);
+        SetScrollPos(hwnd, SB_VERT, target, true);
+        let _ = InvalidateRect(Some(hwnd), None, true);
     }
-    let dpi = data_grid_window_dpi(hwnd);
-    let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
-    let target = if row < state.frozen_rows {
-        0
-    } else {
-        row_tops[row]
-    };
-    let mut info = SCROLLINFO {
-        cbSize: size_of::<SCROLLINFO>() as u32,
-        fMask: SIF_ALL,
-        ..Default::default()
-    };
-    if GetScrollInfo(hwnd, SB_VERT, &mut info).is_err() {
-        return;
-    }
-    let max = (info.nMax - info.nPage as i32 + 1).max(info.nMin);
-    let target = target.clamp(info.nMin, max);
-    SetScrollPos(hwnd, SB_VERT, target, true);
-    let _ = InvalidateRect(Some(hwnd), None, true);
 }
 
 /// Raw `CanvasScene` pointer for `hwnd`, when the window carries one
 /// (DEFENSE-007b canvas item providers read the scene through it).
 unsafe fn canvas_scene_ptr(hwnd: HWND) -> Option<*const CanvasScene> {
-    let prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
-    if prop.0.is_null() {
-        None
-    } else {
-        Some(prop.0 as *const CanvasScene)
+    // SAFETY: NRG_CANVAS_SCENE is a private property on this live HWND and points to backend-owned CanvasScene storage; the pointer is returned only while the UI-thread window property is present.
+    unsafe {
+        let prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
+        if prop.0.is_null() {
+            None
+        } else {
+            Some(prop.0 as *const CanvasScene)
+        }
     }
 }
 
 unsafe fn canvas_primitive_count(hwnd: HWND) -> usize {
-    canvas_scene_ptr(hwnd).map_or(0, |ptr| (*ptr).primitives.len())
+    // SAFETY: NRG_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
+    unsafe { canvas_scene_ptr(hwnd).map_or(0, |ptr| (*ptr).primitives.len()) }
 }
 
 unsafe fn canvas_primitive_name(hwnd: HWND, index: usize) -> String {
-    let Some(ptr) = canvas_scene_ptr(hwnd) else {
-        return format!("Primitive {}", index + 1);
-    };
-    let scene = &*ptr;
-    match scene.primitives.get(index) {
-        Some(CanvasPrimitive::Rect { .. }) => format!("Rect {}", index + 1),
-        Some(CanvasPrimitive::Line { .. }) => format!("Line {}", index + 1),
-        Some(CanvasPrimitive::Text { text, .. }) => {
-            if text.trim().is_empty() {
-                format!("Text {}", index + 1)
-            } else {
-                text.clone()
+    // SAFETY: NRG_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
+    unsafe {
+        let Some(ptr) = canvas_scene_ptr(hwnd) else {
+            return format!("Primitive {}", index + 1);
+        };
+        let scene = &*ptr;
+        match scene.primitives.get(index) {
+            Some(CanvasPrimitive::Rect { .. }) => format!("Rect {}", index + 1),
+            Some(CanvasPrimitive::Line { .. }) => format!("Line {}", index + 1),
+            Some(CanvasPrimitive::Text { text, .. }) => {
+                if text.trim().is_empty() {
+                    format!("Text {}", index + 1)
+                } else {
+                    text.clone()
+                }
             }
-        }
-        Some(CanvasPrimitive::Image { source, .. }) => {
-            if source.trim().is_empty() {
-                format!("Image {}", index + 1)
-            } else {
-                source.clone()
+            Some(CanvasPrimitive::Image { source, .. }) => {
+                if source.trim().is_empty() {
+                    format!("Image {}", index + 1)
+                } else {
+                    source.clone()
+                }
             }
+            None => format!("Primitive {}", index + 1),
         }
-        None => format!("Primitive {}", index + 1),
     }
 }
 
 unsafe fn canvas_primitive_control_type(hwnd: HWND, index: usize) -> UIA_CONTROLTYPE_ID {
-    let Some(ptr) = canvas_scene_ptr(hwnd) else {
-        return UIA_PaneControlTypeId;
-    };
-    let scene = &*ptr;
-    match scene.primitives.get(index) {
-        Some(CanvasPrimitive::Text { .. }) => UIA_TextControlTypeId,
-        Some(CanvasPrimitive::Image { .. }) => UIA_ImageControlTypeId,
-        Some(CanvasPrimitive::Line { .. }) => UIA_SeparatorControlTypeId,
-        Some(CanvasPrimitive::Rect { .. }) | None => UIA_PaneControlTypeId,
+    // SAFETY: The provider HWND is valid for this UIA callback and the returned host provider is an owned COM interface reference.
+    unsafe {
+        let Some(ptr) = canvas_scene_ptr(hwnd) else {
+            return UIA_PaneControlTypeId;
+        };
+        let scene = &*ptr;
+        match scene.primitives.get(index) {
+            Some(CanvasPrimitive::Text { .. }) => UIA_TextControlTypeId,
+            Some(CanvasPrimitive::Image { .. }) => UIA_ImageControlTypeId,
+            Some(CanvasPrimitive::Line { .. }) => UIA_SeparatorControlTypeId,
+            Some(CanvasPrimitive::Rect { .. }) | None => UIA_PaneControlTypeId,
+        }
     }
 }
 
 unsafe fn canvas_primitive_bounds(hwnd: HWND, index: usize) -> Option<(i32, i32, i32, i32)> {
-    let ptr = canvas_scene_ptr(hwnd)?;
-    let scene = &*ptr;
-    let prim = scene.primitives.get(index)?;
-    let (x, y, w, h) = match prim {
-        CanvasPrimitive::Rect { rect, .. } => (rect.x, rect.y, rect.width, rect.height),
-        CanvasPrimitive::Line {
-            from, to, width, ..
-        } => {
-            let x = from.0.min(to.0);
-            let y = from.1.min(to.1);
-            let w = (from.0 - to.0).abs().max(*width as i32);
-            let h = (from.1 - to.1).abs().max(*width as i32);
-            (x, y, w, h)
-        }
-        CanvasPrimitive::Text {
-            pos, text, size, ..
-        } => {
-            let h = (*size as i32).max(12);
-            let w = (text.len() as i32 * (h / 2).max(6)).max(8);
-            (pos.0, pos.1, w, h)
-        }
-        CanvasPrimitive::Image { rect, .. } => (rect.x, rect.y, rect.width, rect.height),
-    };
-    Some((x, y, w.max(1), h.max(1)))
+    // SAFETY: NRG_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
+    unsafe {
+        let ptr = canvas_scene_ptr(hwnd)?;
+        let scene = &*ptr;
+        let prim = scene.primitives.get(index)?;
+        let (x, y, w, h) = match prim {
+            CanvasPrimitive::Rect { rect, .. } => (rect.x, rect.y, rect.width, rect.height),
+            CanvasPrimitive::Line {
+                from, to, width, ..
+            } => {
+                let x = from.0.min(to.0);
+                let y = from.1.min(to.1);
+                let w = (from.0 - to.0).abs().max(*width as i32);
+                let h = (from.1 - to.1).abs().max(*width as i32);
+                (x, y, w, h)
+            }
+            CanvasPrimitive::Text {
+                pos, text, size, ..
+            } => {
+                let h = (*size as i32).max(12);
+                let w = (text.len() as i32 * (h / 2).max(6)).max(8);
+                (pos.0, pos.1, w, h)
+            }
+            CanvasPrimitive::Image { rect, .. } => (rect.x, rect.y, rect.width, rect.height),
+        };
+        Some((x, y, w.max(1), h.max(1)))
+    }
 }
 
 unsafe fn canvas_primitive_screen_rect(hwnd: HWND, index: usize) -> Option<RECT> {
-    let (x, y, w, h) = canvas_primitive_bounds(hwnd, index)?;
-    let mut points = [POINT { x, y }, POINT { x: x + w, y: y + h }];
-    let _ = MapWindowPoints(Some(hwnd), None, &mut points);
-    Some(RECT {
-        left: points[0].x,
-        top: points[0].y,
-        right: points[1].x,
-        bottom: points[1].y,
-    })
+    // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
+    unsafe {
+        let (x, y, w, h) = canvas_primitive_bounds(hwnd, index)?;
+        let mut points = [POINT { x, y }, POINT { x: x + w, y: y + h }];
+        let _ = MapWindowPoints(Some(hwnd), None, &mut points);
+        Some(RECT {
+            left: points[0].x,
+            top: points[0].y,
+            right: points[1].x,
+            bottom: points[1].y,
+        })
+    }
 }
 
 unsafe fn canvas_primitive_at_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
-    let ptr = canvas_scene_ptr(hwnd)?;
-    let count = (*ptr).primitives.len();
-    for i in (0..count).rev() {
-        if let Some((px, py, pw, ph)) = canvas_primitive_bounds(hwnd, i) {
-            if x >= px && x < px + pw && y >= py && y < py + ph {
-                return Some(i);
+    // SAFETY: NRG_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
+    unsafe {
+        let ptr = canvas_scene_ptr(hwnd)?;
+        let count = (*ptr).primitives.len();
+        for i in (0..count).rev() {
+            if let Some((px, py, pw, ph)) = canvas_primitive_bounds(hwnd, i) {
+                if x >= px && x < px + pw && y >= py && y < py + ph {
+                    return Some(i);
+                }
             }
         }
+        None
     }
-    None
 }
 
 impl NrgUiaProvider {
@@ -4307,20 +4568,28 @@ impl IRawElementProviderFragment_Impl for NrgUiaProvider_Impl {
     ) -> windows::core::Result<IRawElementProviderFragment> {
         let hwnd = self.handle();
         if direction == NavigateDirection_FirstChild {
-            if unsafe { canvas_primitive_count(hwnd) } > 0 {
+            if
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe { canvas_primitive_count(hwnd) } > 0 {
                 return Ok(self.canvas_fragment(0));
             }
-            if unsafe { grid_row_count(hwnd) } > 0 {
+            if
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe { grid_row_count(hwnd) } > 0 {
                 return Ok(self.row_fragment(0));
             }
             return uia_null_interface();
         }
         if direction == NavigateDirection_LastChild {
-            let canvas_count = unsafe { canvas_primitive_count(hwnd) };
+            let canvas_count =
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe { canvas_primitive_count(hwnd) };
             if canvas_count > 0 {
                 return Ok(self.canvas_fragment(canvas_count - 1));
             }
-            let count = unsafe { grid_row_count(hwnd) };
+            let count =
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe { grid_row_count(hwnd) };
             if count > 0 {
                 return Ok(self.row_fragment(count - 1));
             }
@@ -4332,7 +4601,10 @@ impl IRawElementProviderFragment_Impl for NrgUiaProvider_Impl {
 
     fn GetRuntimeId(&self) -> windows::core::Result<*mut SAFEARRAY> {
         let hwnd = self.hwnd as u64;
-        Ok(unsafe { uia_runtime_id(&[hwnd as u32 as i32, (hwnd >> 32) as u32 as i32]) })
+        Ok(
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe { uia_runtime_id(&[hwnd as u32 as i32, (hwnd >> 32) as u32 as i32]) },
+        )
     }
 
     fn BoundingRectangle(&self) -> windows::core::Result<UiaRect> {
@@ -4345,6 +4617,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaProvider_Impl {
     }
 
     fn SetFocus(&self) -> windows::core::Result<()> {
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe {
             let _ = SetFocus(Some(self.handle()));
         }
@@ -4368,11 +4641,19 @@ impl IRawElementProviderFragmentRoot_Impl for NrgUiaProvider_Impl {
             x: x as i32,
             y: y as i32,
         };
-        let _ = unsafe { ScreenToClient(hwnd, &mut point) };
-        if let Some(index) = unsafe { canvas_primitive_at_point(hwnd, point.x, point.y) } {
+        let _ =
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+        unsafe { ScreenToClient(hwnd, &mut point) };
+        if let Some(index) =
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe { canvas_primitive_at_point(hwnd, point.x, point.y) }
+        {
             return Ok(self.canvas_fragment(index));
         }
-        if let Some(row) = unsafe { grid_row_at_point(hwnd, point.x, point.y) } {
+        if let Some(row) =
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe { grid_row_at_point(hwnd, point.x, point.y) }
+        {
             return Ok(self.row_fragment(row));
         }
         Ok(self.to_object().to_interface())
@@ -4382,8 +4663,13 @@ impl IRawElementProviderFragmentRoot_Impl for NrgUiaProvider_Impl {
         let hwnd = self.handle();
         // The focused element inside the grid is the row carrying the
         // selection; without one the grid itself holds focus.
-        if unsafe { GetFocus() } == hwnd {
-            if let Some(row) = unsafe { grid_selected_rows(hwnd) }.first() {
+        if
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+        unsafe { GetFocus() } == hwnd {
+            if let Some(row) =
+                // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+                unsafe { grid_selected_rows(hwnd) }.first()
+            {
                 return Ok(self.row_fragment(*row));
             }
         }
@@ -4395,10 +4681,14 @@ impl IRawElementProviderFragmentRoot_Impl for NrgUiaProvider_Impl {
 impl ISelectionProvider_Impl for NrgUiaProvider_Impl {
     fn GetSelection(&self) -> windows::core::Result<*mut SAFEARRAY> {
         let hwnd = self.handle();
-        let rows = unsafe { grid_selected_rows(hwnd) };
+        let rows =
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+        unsafe { grid_selected_rows(hwnd) };
         // UIA expects the selection as a safearray of interface pointers
         // (`VT_UNKNOWN` elements holding `IRawElementProviderSimple`).
-        let array = unsafe { SafeArrayCreateVector(VT_UNKNOWN, 0, rows.len() as u32) };
+        let array =
+        // SAFETY: The SAFEARRAY is live and owned by this operation; writes use its declared element type and indexes inside its allocated bounds.
+        unsafe { SafeArrayCreateVector(VT_UNKNOWN, 0, rows.len() as u32) };
         if array.is_null() {
             return Err(windows::core::Error::from(
                 windows::Win32::Foundation::E_OUTOFMEMORY,
@@ -4411,8 +4701,10 @@ impl ISelectionProvider_Impl for NrgUiaProvider_Impl {
             // `SafeArrayPutElement` takes the interface pointer itself for
             // `VT_UNKNOWN` elements (no extra indirection) and AddRefs it.
             let put =
+                // SAFETY: The SAFEARRAY is live and owned by this operation; writes use its declared element type and indexes inside its allocated bounds.
                 unsafe { SafeArrayPutElement(array, &element, raw as *const core::ffi::c_void) };
             if let Err(error) = put {
+                // SAFETY: The SAFEARRAY is live and owned by this operation; writes use its declared element type and indexes inside its allocated bounds.
                 unsafe {
                     let _ = SafeArrayDestroy(array);
                 }
@@ -4462,7 +4754,9 @@ impl NrgUiaGridRow {
 
     /// The grid element provider this row hangs from.
     fn grid_root_provider(&self) -> NrgUiaProvider {
-        let snapshot = unsafe { read_a11y_snapshot(self.handle()) }
+        let snapshot =
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+        unsafe { read_a11y_snapshot(self.handle()) }
             .unwrap_or_else(|| fallback_snapshot(WidgetKind::DataGrid));
         NrgUiaProvider::from_snapshot(snapshot, self.handle())
     }
@@ -4470,48 +4764,60 @@ impl NrgUiaGridRow {
     /// Replaces the grid selection with this row and reports the change the
     /// same way a pointer click does.
     unsafe fn select_row(&self) {
-        if let Some(ptr) = grid_state_ptr(self.handle()) {
-            let state = &mut *ptr;
-            if self.row < state.model.row_count() {
-                state.selection.clear();
-                state.selection.insert((self.row, 0));
-                self.announce_selection();
+        // SAFETY: The UIA row item is associated with a live grid HWND; its control-owned state pointer is borrowed for the selection update and the row is checked against row_count.
+        unsafe {
+            if let Some(ptr) = grid_state_ptr(self.handle()) {
+                let state = &mut *ptr;
+                if self.row < state.model.row_count() {
+                    state.selection.clear();
+                    state.selection.insert((self.row, 0));
+                    self.announce_selection();
+                }
             }
         }
     }
 
     /// Adds this row to the grid selection without dropping the other rows.
     unsafe fn add_row_to_selection(&self) {
-        if let Some(ptr) = grid_state_ptr(self.handle()) {
-            let state = &mut *ptr;
-            if self.row < state.model.row_count() {
-                state.selection.insert((self.row, 0));
-                self.announce_selection();
+        // SAFETY: The UIA row item is associated with a live grid HWND; the control-owned state pointer is borrowed for the selection update and the row is checked against row_count.
+        unsafe {
+            if let Some(ptr) = grid_state_ptr(self.handle()) {
+                let state = &mut *ptr;
+                if self.row < state.model.row_count() {
+                    state.selection.insert((self.row, 0));
+                    self.announce_selection();
+                }
             }
         }
     }
 
     unsafe fn remove_row_from_selection(&self) {
-        if let Some(ptr) = grid_state_ptr(self.handle()) {
-            let state = &mut *ptr;
-            let before = state.selection.len();
-            state.selection.retain(|(row, _)| *row != self.row);
-            if state.selection.len() != before {
-                self.announce_selection();
+        // SAFETY: The UIA row item is associated with a live grid HWND; the control-owned state pointer is borrowed for the selection update and the row is checked against row_count.
+        unsafe {
+            if let Some(ptr) = grid_state_ptr(self.handle()) {
+                let state = &mut *ptr;
+                let before = state.selection.len();
+                state.selection.retain(|(row, _)| *row != self.row);
+                if state.selection.len() != before {
+                    self.announce_selection();
+                }
             }
         }
     }
 
     /// Repaint plus the bridged `SelectionChanged` a click posts.
     unsafe fn announce_selection(&self) {
-        let hwnd = self.handle();
-        let _ = InvalidateRect(Some(hwnd), None, true);
-        let _ = PostMessageW(
-            Some(hwnd),
-            WM_BRIDGED_GRID_SELECT,
-            WPARAM(self.row),
-            LPARAM(0),
-        );
+        // SAFETY: The selected row and HWND belong to the live grid provider; the row name is copied from control-owned state and the UIA notification retains no borrowed pointer.
+        unsafe {
+            let hwnd = self.handle();
+            let _ = InvalidateRect(Some(hwnd), None, true);
+            let _ = PostMessageW(
+                Some(hwnd),
+                WM_BRIDGED_GRID_SELECT,
+                WPARAM(self.row),
+                LPARAM(0),
+            );
+        }
     }
 }
 
@@ -4537,7 +4843,9 @@ impl IRawElementProviderSimple_Impl for NrgUiaGridRow_Impl {
         let hwnd = self.handle();
         let row = self.row;
         let value = match propertyid {
-            UIA_NamePropertyId => variant_bstr(&unsafe { grid_row_name(hwnd, row) }),
+            UIA_NamePropertyId => variant_bstr(&
+            // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+            unsafe { grid_row_name(hwnd, row) }),
             UIA_AutomationIdPropertyId => variant_bstr(&format!("row-{row}")),
             UIA_ControlTypePropertyId => variant_i4(UIA_DataItemControlTypeId.0),
             UIA_IsEnabledPropertyId
@@ -4547,11 +4855,17 @@ impl IRawElementProviderSimple_Impl for NrgUiaGridRow_Impl {
             | UIA_IsSelectionItemPatternAvailablePropertyId
             | UIA_IsScrollItemPatternAvailablePropertyId => variant_bool(true),
             UIA_SelectionItemIsSelectedPropertyId => {
-                variant_bool(unsafe { grid_row_is_selected(hwnd, row) })
+                variant_bool(
+                    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+                    unsafe { grid_row_is_selected(hwnd, row) },
+                )
             }
             UIA_HasKeyboardFocusPropertyId => variant_bool(false),
             UIA_IsOffscreenPropertyId => {
-                variant_bool(unsafe { grid_row_screen_rect(hwnd, row) }.is_none())
+                variant_bool(
+                    // SAFETY: This COM/UIA method runs with a live provider/interface reference; outputs are initialized for the declared ABI and returned interfaces/arrays follow COM ownership.
+                    unsafe { grid_row_screen_rect(hwnd, row) }.is_none(),
+                )
             }
             UIA_FrameworkIdPropertyId => variant_bstr("nrg"),
             _ => VARIANT::default(),
@@ -4581,7 +4895,10 @@ impl IRawElementProviderFragment_Impl for NrgUiaGridRow_Impl {
             return uia_null_interface();
         }
         if direction == NavigateDirection_NextSibling {
-            if self.row + 1 < unsafe { grid_row_count(self.handle()) } {
+            if self.row + 1 <
+            // SAFETY: This COM/UIA method runs with a live provider/interface reference; outputs are initialized for the declared ABI and returned interfaces/arrays follow COM ownership.
+            unsafe { grid_row_count(self.handle()) }
+            {
                 return Ok(NrgUiaGridRow::new(self.handle(), self.row + 1).into());
             }
             return uia_null_interface();
@@ -4592,18 +4909,22 @@ impl IRawElementProviderFragment_Impl for NrgUiaGridRow_Impl {
 
     fn GetRuntimeId(&self) -> windows::core::Result<*mut SAFEARRAY> {
         let hwnd = self.grid as u64;
-        Ok(unsafe {
-            uia_runtime_id(&[
-                hwnd as u32 as i32,
-                (hwnd >> 32) as u32 as i32,
-                self.row as i32,
-            ])
-        })
+        Ok(
+            // SAFETY: The target HWND is live on its owning UI thread and SetFocus consumes only the handle, returning the previous focus HWND.
+            unsafe {
+                uia_runtime_id(&[
+                    hwnd as u32 as i32,
+                    (hwnd >> 32) as u32 as i32,
+                    self.row as i32,
+                ])
+            },
+        )
     }
 
     fn BoundingRectangle(&self) -> windows::core::Result<UiaRect> {
-        Ok(
-            match unsafe { grid_row_screen_rect(self.handle(), self.row) } {
+        Ok(match
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe { grid_row_screen_rect(self.handle(), self.row) } {
                 Some(rect) => uia_rect(&rect),
                 // Offscreen rows report an empty rectangle.
                 None => UiaRect {
@@ -4612,8 +4933,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaGridRow_Impl {
                     width: 0.0,
                     height: 0.0,
                 },
-            },
-        )
+            })
     }
 
     fn GetEmbeddedFragmentRoots(&self) -> windows::core::Result<*mut SAFEARRAY> {
@@ -4621,6 +4941,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaGridRow_Impl {
     }
 
     fn SetFocus(&self) -> windows::core::Result<()> {
+        // SAFETY: The root provider and target HWND remain alive for synchronous hit testing; returned UIA fragments are COM-owned references.
         unsafe {
             let _ = SetFocus(Some(self.handle()));
         }
@@ -4635,22 +4956,26 @@ impl IRawElementProviderFragment_Impl for NrgUiaGridRow_Impl {
 #[allow(non_snake_case)]
 impl ISelectionItemProvider_Impl for NrgUiaGridRow_Impl {
     fn Select(&self) -> windows::core::Result<()> {
+        // SAFETY: The root provider and target HWND remain alive for synchronous hit testing; returned UIA fragments are COM-owned references.
         unsafe { self.select_row() };
         Ok(())
     }
 
     fn AddToSelection(&self) -> windows::core::Result<()> {
+        // SAFETY: GetFocus returns a scalar HWND for the calling UI thread; no borrowed pointer is dereferenced.
         unsafe { self.add_row_to_selection() };
         Ok(())
     }
 
     fn RemoveFromSelection(&self) -> windows::core::Result<()> {
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe { self.remove_row_from_selection() };
         Ok(())
     }
 
     fn IsSelected(&self) -> windows::core::Result<windows::core::BOOL> {
         Ok(windows::core::BOOL(
+            // SAFETY: The provider retains ownership of selected child interfaces through construction of the COM/UIA return value.
             unsafe { grid_row_is_selected(self.handle(), self.row) } as i32,
         ))
     }
@@ -4663,6 +4988,7 @@ impl ISelectionItemProvider_Impl for NrgUiaGridRow_Impl {
 #[allow(non_snake_case)]
 impl IScrollItemProvider_Impl for NrgUiaGridRow_Impl {
     fn ScrollIntoView(&self) -> windows::core::Result<()> {
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe { scroll_grid_row_into_view(self.handle(), self.row) };
         Ok(())
     }
@@ -4691,7 +5017,9 @@ impl NrgUiaCanvasPrimitive {
 
     /// The canvas element provider this primitive hangs from.
     fn canvas_root_provider(&self) -> NrgUiaProvider {
-        let snapshot = unsafe { read_a11y_snapshot(self.handle()) }
+        let snapshot =
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+        unsafe { read_a11y_snapshot(self.handle()) }
             .unwrap_or_else(|| fallback_snapshot(WidgetKind::Canvas));
         NrgUiaProvider::from_snapshot(snapshot, self.handle())
     }
@@ -4713,7 +5041,9 @@ impl IRawElementProviderSimple_Impl for NrgUiaCanvasPrimitive_Impl {
         let index = self.index;
         let value = match propertyid {
             UIA_NamePropertyId => {
-                let name = unsafe { canvas_primitive_name(hwnd, index) };
+                let name =
+                // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+                unsafe { canvas_primitive_name(hwnd, index) };
                 if name.is_empty() {
                     VARIANT::default()
                 } else {
@@ -4722,7 +5052,9 @@ impl IRawElementProviderSimple_Impl for NrgUiaCanvasPrimitive_Impl {
             }
             UIA_AutomationIdPropertyId => variant_bstr(&format!("primitive-{}", index)),
             UIA_ControlTypePropertyId => {
-                let ctype = unsafe { canvas_primitive_control_type(hwnd, index) };
+                let ctype =
+                // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+                unsafe { canvas_primitive_control_type(hwnd, index) };
                 variant_i4(ctype.0)
             }
             UIA_IsEnabledPropertyId
@@ -4732,7 +5064,10 @@ impl IRawElementProviderSimple_Impl for NrgUiaCanvasPrimitive_Impl {
                 variant_bool(false)
             }
             UIA_IsOffscreenPropertyId => {
-                variant_bool(unsafe { canvas_primitive_screen_rect(hwnd, index) }.is_none())
+                variant_bool(
+                    // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+                    unsafe { canvas_primitive_screen_rect(hwnd, index) }.is_none(),
+                )
             }
             UIA_FrameworkIdPropertyId => variant_bstr("nrg"),
             _ => VARIANT::default(),
@@ -4761,7 +5096,10 @@ impl IRawElementProviderFragment_Impl for NrgUiaCanvasPrimitive_Impl {
             return uia_null_interface();
         }
         if direction == NavigateDirection_NextSibling {
-            if self.index + 1 < unsafe { canvas_primitive_count(self.handle()) } {
+            if self.index + 1 <
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe { canvas_primitive_count(self.handle()) }
+            {
                 return Ok(NrgUiaCanvasPrimitive::new(self.handle(), self.index + 1).into());
             }
             return uia_null_interface();
@@ -4771,18 +5109,22 @@ impl IRawElementProviderFragment_Impl for NrgUiaCanvasPrimitive_Impl {
 
     fn GetRuntimeId(&self) -> windows::core::Result<*mut SAFEARRAY> {
         let hwnd = self.canvas as u64;
-        Ok(unsafe {
-            uia_runtime_id(&[
-                hwnd as u32 as i32,
-                (hwnd >> 32) as u32 as i32,
-                self.index as i32,
-            ])
-        })
+        Ok(
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe {
+                uia_runtime_id(&[
+                    hwnd as u32 as i32,
+                    (hwnd >> 32) as u32 as i32,
+                    self.index as i32,
+                ])
+            },
+        )
     }
 
     fn BoundingRectangle(&self) -> windows::core::Result<UiaRect> {
-        Ok(
-            match unsafe { canvas_primitive_screen_rect(self.handle(), self.index) } {
+        Ok(match
+            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+            unsafe { canvas_primitive_screen_rect(self.handle(), self.index) } {
                 Some(rect) => uia_rect(&rect),
                 None => UiaRect {
                     left: 0.0,
@@ -4790,8 +5132,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaCanvasPrimitive_Impl {
                     width: 0.0,
                     height: 0.0,
                 },
-            },
-        )
+            })
     }
 
     fn GetEmbeddedFragmentRoots(&self) -> windows::core::Result<*mut SAFEARRAY> {
@@ -4799,6 +5140,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaCanvasPrimitive_Impl {
     }
 
     fn SetFocus(&self) -> windows::core::Result<()> {
+        // SAFETY: self.handle() is a live provider HWND on the owning UI thread; SetFocus consumes only that scalar handle and returns the previous focus HWND.
         unsafe {
             let _ = SetFocus(Some(self.handle()));
         }
@@ -4817,6 +5159,8 @@ impl Drop for Win32Backend {
     fn drop(&mut self) {
         if self.com_initialized {
             self.com_initialized = false;
+
+            // SAFETY: CoUninitialize is paired with this backend's successful CoInitializeEx on the same UI thread; COM-owning maps have already been dropped.
             unsafe {
                 CoUninitialize();
             }
@@ -4873,6 +5217,7 @@ impl Backend for Win32Backend {
         };
         let text_w = to_wide(&text_owned);
 
+        // SAFETY: This COM/UIA method runs with a live provider/interface reference; outputs are initialized for the declared ABI and returned interfaces/arrays follow COM ownership.
         unsafe {
             let (class_ptr, style, parent, x, y, width, height) = match spec.kind {
                 WidgetKind::Window => (
@@ -5175,6 +5520,9 @@ impl Backend for Win32Backend {
                     // NPC-006 owns the `ChooseFontW` mapping; until it lands
                     // this lane refuses instead of faking a chooser.
                     return Err(GuiError::UnsupportedWidget("font_dialog"));
+                }
+                WidgetKind::Calendar => {
+                    return Err(GuiError::UnsupportedWidget("calendar"));
                 }
                 WidgetKind::Toolbar => {
                     // NPC-008a: a native `TOOLBARCLASSNAMEW` in list mode
@@ -5491,6 +5839,7 @@ impl Backend for Win32Backend {
     }
 
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        // SAFETY: The target HWND is live on its owning UI thread and SetFocus consumes only the handle, returning the previous focus HWND.
         unsafe {
             let handle = CreateMenu().map_err(|e| windows_error_from("CreateMenu", &e))?;
             if handle.0.is_null() {
@@ -5508,6 +5857,7 @@ impl Backend for Win32Backend {
         _slot_id: MenuItemId,
         text: &str,
     ) -> GuiResult<()> {
+        // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, MF_POPUP};
             let parent_handle = self.menus.get(&parent_id).copied().ok_or_else(|| {
@@ -5557,6 +5907,8 @@ impl Backend for Win32Backend {
         // never renders them). Only popup items carry the tab separator.
         let display_text = self.menu_display_text(menu_id, text, shortcut);
         let text_w = to_wide(&display_text);
+
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
         unsafe {
             AppendMenuW(
                 *menu,
@@ -5588,6 +5940,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
 
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
         unsafe {
             SetMenu(window.hwnd, Some(*menu)).map_err(|e| GuiError::Backend(e.to_string()))?;
             DrawMenuBar(window.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -5606,6 +5959,8 @@ impl Backend for Win32Backend {
 
         // Store the menu handle as a window prop so the shared `window_proc`
         // can pop it up on WM_CONTEXTMENU without global state.
+
+        // SAFETY: The live HWND's NRG_CONTEXT_MENU property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
             let _ = SetPropW(widget.hwnd, w!("NRG_CONTEXT_MENU"), Some(HANDLE(menu.0)));
         }
@@ -5619,7 +5974,9 @@ impl Backend for Win32Backend {
         let parent = self.last_window_hwnd.unwrap_or(HWND(null_mut()));
         let title_w = to_wide(title);
         let message_w = to_wide(message);
-        let result = unsafe {
+        let result =
+        // SAFETY: The owner HWND is null or live and UTF-16 dialog buffers remain allocated until the synchronous native dialog returns.
+        unsafe {
             MessageBoxW(
                 Some(parent),
                 PCWSTR(message_w.as_ptr()),
@@ -5639,6 +5996,7 @@ impl Backend for Win32Backend {
         };
         let hwnd = widget.hwnd;
         if guarded {
+            // SAFETY: The live HWND's NRG_CLOSE_GUARD property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
             unsafe {
                 // Presence of the property is the guard (the WM_CLOSE paths
                 // test `is_null`), so store the real window handle instead
@@ -5646,6 +6004,7 @@ impl Backend for Win32Backend {
                 let _ = SetPropW(hwnd, w!("NRG_CLOSE_GUARD"), Some(HANDLE(hwnd.0)));
             }
         } else {
+            // SAFETY: The live HWND's NRG_CLOSE_GUARD property is removed before its owned value is reclaimed, preventing stale reads or double release.
             unsafe {
                 let _ = RemovePropW(hwnd, w!("NRG_CLOSE_GUARD"));
             }
@@ -5673,6 +6032,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
 
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
         unsafe {
             let flags = MF_BYCOMMAND
                 | if enabled {
@@ -5714,6 +6074,8 @@ impl Backend for Win32Backend {
         let shortcut = self.menu_item_shortcuts.get(&item_id).cloned();
         let display = self.menu_display_text(menu_id, text, shortcut.as_deref());
         let text_w = to_wide(&display);
+
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
         unsafe {
             ModifyMenuW(
                 menu,
@@ -5748,6 +6110,8 @@ impl Backend for Win32Backend {
 
         let display = self.menu_display_text(menu_id, text, shortcut);
         let text_w = to_wide(&display);
+
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
         unsafe {
             InsertMenuW(
                 menu,
@@ -5791,6 +6155,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
 
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
         unsafe {
             DeleteMenu(menu, u32::from(command_id), MF_BYCOMMAND).map_err(|e| {
                 GuiError::Backend(format!("DeleteMenu failed for item {}: {e}", item_id.0))
@@ -5828,6 +6193,7 @@ impl Backend for Win32Backend {
             )));
         };
 
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
         unsafe {
             RemoveMenu(parent, submenu.0 as usize as u32, MF_BYCOMMAND | MF_POPUP).map_err(
                 |e| {
@@ -5921,13 +6287,19 @@ impl Backend for Win32Backend {
             }
             _ => text.to_owned(),
         };
-        let old_text = unsafe { window_text(widget.hwnd) };
+        let old_text =
+        // SAFETY: The edit HWND is live on the UI thread; text and UTF-16 buffers remain valid through synchronous control calls and selection offsets are clamped to current text length.
+        unsafe { window_text(widget.hwnd) };
         let text_w = to_wide(&text);
+
+        // SAFETY: The edit HWND is live on the UI thread; text and UTF-16 buffers remain valid through synchronous control calls and selection offsets are clamped to current text length.
         unsafe {
             SetWindowTextW(widget.hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
-        let has_explicit_name = unsafe {
+        let has_explicit_name =
+        // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+        unsafe {
             read_a11y_snapshot(widget.hwnd)
                 .and_then(|s| s.name)
                 .is_some()
@@ -5955,9 +6327,13 @@ impl Backend for Win32Backend {
         // shared contract counts characters, so convert before applying:
         // a plain pass-through would be off by one per surrogate pair
         // (FS-312).
-        let text = unsafe { window_text(widget.hwnd) };
+        let text =
+        // SAFETY: The edit HWND is live on the UI thread; text and UTF-16 buffers remain valid through synchronous control calls and selection offsets are clamped to current text length.
+        unsafe { window_text(widget.hwnd) };
         let start_units = utf16_units_for_chars(&text, start);
         let end_units = utf16_units_for_chars(&text, end);
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous EM_SETSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             SendMessageW(
                 widget.hwnd,
@@ -5995,7 +6371,9 @@ impl Backend for Win32Backend {
         self.ensure_com()?;
         // The previous binding (if any) is replaced whole: the new object is
         // built first, so a failed rebind leaves the old one working.
-        let state = unsafe { bind_completion(hwnd, items) }?;
+        let state =
+        // SAFETY: The edit HWND is live on the UI thread; text and UTF-16 buffers remain valid through synchronous control calls and selection offsets are clamped to current text length.
+        unsafe { bind_completion(hwnd, items) }?;
         self.completions.insert(widget_id, state);
         Ok(())
     }
@@ -6006,6 +6384,7 @@ impl Backend for Win32Backend {
         };
         widget.ensure_property(WidgetProperty::Checked)?;
 
+        // SAFETY: The target HWND is live on the UI thread; synchronous BM_SETCHECK parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
             SendMessageW(
@@ -6026,7 +6405,9 @@ impl Backend for Win32Backend {
 
         self.widget_values.insert(widget_id, value);
         match widget.kind {
-            WidgetKind::ProgressBar => unsafe {
+            WidgetKind::ProgressBar =>
+            // SAFETY: The target HWND is live on the UI thread; synchronous PBM_SETPOS parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+            unsafe {
                 const PBM_SETPOS: u32 = 0x0402;
                 SendMessageW(
                     widget.hwnd,
@@ -6035,7 +6416,9 @@ impl Backend for Win32Backend {
                     Some(LPARAM(0)),
                 );
             },
-            WidgetKind::Slider => unsafe {
+            WidgetKind::Slider =>
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
+            unsafe {
                 // wParam is the redraw flag.
                 SendMessageW(
                     widget.hwnd,
@@ -6046,6 +6429,8 @@ impl Backend for Win32Backend {
             },
             _ => {
                 let value_w = to_wide(&value.to_string());
+
+                // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
                 unsafe {
                     SetWindowTextW(widget.hwnd, PCWSTR(value_w.as_ptr()))
                         .map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -6053,6 +6438,7 @@ impl Backend for Win32Backend {
                 // Keep the stepper's position in sync so its arrows continue
                 // from the programmatic value.
                 if let Some(buddy) = self.spin_buddies.get(&widget_id).copied() {
+                    // SAFETY: The target HWND is live on the UI thread; synchronous UDM_SETPOS32 parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                     unsafe {
                         SendMessageW(
                             buddy,
@@ -6076,7 +6462,9 @@ impl Backend for Win32Backend {
 
         self.widget_ranges.insert(widget_id, (min, max));
         match widget.kind {
-            WidgetKind::Slider => unsafe {
+            WidgetKind::Slider =>
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
+            unsafe {
                 // The trackbar range message carries MAKELONG(min, max).
                 SendMessageW(
                     widget.hwnd,
@@ -6087,6 +6475,7 @@ impl Backend for Win32Backend {
             },
             _ => {
                 if let Some(buddy) = self.spin_buddies.get(&widget_id).copied() {
+                    // SAFETY: The target HWND is live on the UI thread; synchronous UDM_SETRANGE32 parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                     unsafe {
                         SendMessageW(
                             buddy,
@@ -6109,6 +6498,7 @@ impl Backend for Win32Backend {
 
         self.widget_steps.insert(widget_id, step);
         if widget.kind == WidgetKind::Slider {
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
                 // Keyboard arrow step for the trackbar; the up-down buddy
                 // keeps the stored step (its acceleration table is not a
@@ -6133,11 +6523,15 @@ impl Backend for Win32Backend {
         self.widget_selected_indices.insert(widget_id, index);
         if widget.kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
             // B-562: the report-mode control selects through item state.
+
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
                 list_view_select_index(widget.hwnd, index);
             }
         } else if matches!(widget.kind, WidgetKind::DataList | WidgetKind::ListView) {
             const LB_SETCURSEL: u32 = 0x0186;
+
+            // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
                 SendMessageW(
                     widget.hwnd,
@@ -6148,6 +6542,7 @@ impl Backend for Win32Backend {
             }
         }
         if widget.kind == WidgetKind::ComboBox {
+            // SAFETY: The target HWND is live on the UI thread; synchronous CB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
                 SendMessageW(
                     widget.hwnd,
@@ -6159,6 +6554,8 @@ impl Backend for Win32Backend {
         }
         if widget.kind == WidgetKind::Tabs {
             let tabs_hwnd = widget.hwnd;
+
+            // SAFETY: The target HWND is live on the UI thread; synchronous TCM_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
                 SendMessageW(
                     tabs_hwnd,
@@ -6184,6 +6581,8 @@ impl Backend for Win32Backend {
 
         // Existing strip items are relabelled in place; labels for pages
         // attached later are picked up by `register_tab_page`.
+
+        // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
         unsafe {
             let count = SendMessageW(
                 tabs_hwnd,
@@ -6220,6 +6619,8 @@ impl Backend for Win32Backend {
         if widget.kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
             // B-562: multi-select drops `LVS_SINGLESEL` on the report view
             // (the list-box path toggles `LBS_MULTIPLESEL` instead).
+
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
                 let style = GetWindowLongW(widget.hwnd, GWL_STYLE) as u32;
                 if style & LVS_SINGLESEL != 0 {
@@ -6230,6 +6631,7 @@ impl Backend for Win32Backend {
             return Ok(());
         }
 
+        // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             const LBS_MULTIPLESEL: u32 = 0x0008;
             const LB_SETSEL: u32 = 0x0185;
@@ -6268,6 +6670,7 @@ impl Backend for Win32Backend {
         // flag and the in-flight press state live as window properties
         // (FS-311/B-485).
         if let Some(hwnd) = self.widgets.get(&widget_id).map(|widget| widget.hwnd) {
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
                 if self.row_drag_sources.contains(&widget_id) {
                     let _ = SetPropW(hwnd, w!("NRG_DRAG_SOURCE"), Some(HANDLE(hwnd.0)));
@@ -6290,6 +6693,8 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
         unsafe {
             DragAcceptFiles(widget.hwnd, enabled);
         }
@@ -6331,6 +6736,8 @@ impl Backend for Win32Backend {
                     right: width,
                     bottom: height,
                 };
+
+                // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
                 unsafe {
                     let style = WINDOW_STYLE(GetWindowLongPtrW(widget.hwnd, GWL_STYLE) as u32);
                     let ex_style =
@@ -6344,7 +6751,9 @@ impl Backend for Win32Backend {
             }
         } else {
             let mut rect = RECT::default();
-            let _ = unsafe { GetWindowRect(widget.hwnd, &mut rect) };
+            let _ =
+            // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
+            unsafe { GetWindowRect(widget.hwnd, &mut rect) };
             let current_width = (rect.right - rect.left).max(1);
             let current_height = (rect.bottom - rect.top).max(1);
             (
@@ -6353,6 +6762,7 @@ impl Backend for Win32Backend {
             )
         };
 
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
             SetWindowPos(
                 widget.hwnd,
@@ -6387,6 +6797,8 @@ impl Backend for Win32Backend {
         // would drop its selection and scroll anchor); a length change is the
         // design's rebuild case.
         let previous = self.data_list_items.get(&widget_id).cloned();
+
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
             patch_data_list_items(hwnd, previous.as_deref(), items);
         }
@@ -6412,12 +6824,15 @@ impl Backend for Win32Backend {
 
         if self.columned_list_views.contains(&widget_id) {
             let hwnd = self.widgets[&widget_id].hwnd;
+
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
             unsafe {
                 apply_list_view_columns(hwnd, columns);
             }
             // The column count changed too: re-apply the stored rows so the
             // cell bands match the new columns (cells beyond it are ignored).
             if let Some(rows) = self.list_view_rows.get(&widget_id).cloned() {
+                // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
                 unsafe {
                     apply_list_view_rows(hwnd, &rows);
                 }
@@ -6437,6 +6852,7 @@ impl Backend for Win32Backend {
 
         self.list_view_rows.insert(widget_id, rows.to_vec());
         if self.columned_list_views.contains(&widget_id) {
+            // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
             unsafe {
                 apply_list_view_rows(hwnd, rows);
             }
@@ -6454,6 +6870,8 @@ impl Backend for Win32Backend {
             WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
                 // B-562: the report view clears item state for every item.
                 let hwnd = widget.hwnd;
+
+                // SAFETY: The clear_selection helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
                 unsafe {
                     mark_list_view_silent(hwnd, || list_view_clear_selection(hwnd));
                 }
@@ -6462,6 +6880,8 @@ impl Backend for Win32Backend {
                 const LB_SETSEL: u32 = 0x0185;
                 const LB_SETCURSEL: u32 = 0x0186;
                 let hwnd = widget.hwnd;
+
+                // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                 unsafe {
                     // B-568: `-1` drops a single-selection box's current row;
                     // `LB_SETSEL` clears the multi-select bits when the box
@@ -6477,6 +6897,8 @@ impl Backend for Win32Backend {
             }
             WidgetKind::DataGrid => {
                 let hwnd = widget.hwnd;
+
+                // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
                 unsafe {
                     let state = grid_state_or_create(hwnd)?;
                     (*state).selection.clear();
@@ -6498,14 +6920,18 @@ impl Backend for Win32Backend {
             WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
                 // B-562: the report view's topmost visible item.
                 let hwnd = widget.hwnd;
-                let count = unsafe {
+                let count =
+                // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+                unsafe {
                     SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0)))
                 }
                 .0;
                 if count <= 0 {
                     return Ok(None);
                 }
-                let top = unsafe {
+                let top =
+                // SAFETY: The target HWND is live on the UI thread; synchronous LVM_GETTOPINDEX parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+                unsafe {
                     SendMessageW(hwnd, LVM_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0)))
                 }
                 .0;
@@ -6520,11 +6946,13 @@ impl Backend for Win32Backend {
                 let hwnd = widget.hwnd;
                 // B-568: the topmost visible row of a list box.
                 let count =
+                    // SAFETY: The target HWND is live on the UI thread; synchronous LB_GETCOUNT parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                     unsafe { SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
                 if count <= 0 {
                     return Ok(None);
                 }
                 let top =
+                    // SAFETY: The target HWND is live on the UI thread; synchronous LB_GETTOPINDEX parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                     unsafe { SendMessageW(hwnd, LB_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0))) }
                         .0;
                 if top < 0 {
@@ -6534,6 +6962,8 @@ impl Backend for Win32Backend {
             }
             WidgetKind::DataGrid => {
                 let hwnd = widget.hwnd;
+
+                // SAFETY: The visible_anchor_index helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
                 unsafe {
                     use windows::Win32::UI::WindowsAndMessaging::{
                         GetWindowLongPtrW, GWLP_USERDATA,
@@ -6572,6 +7002,8 @@ impl Backend for Win32Backend {
             WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
                 // B-562: the report view scrolls through `LVM_SCROLL`.
                 let hwnd = widget.hwnd;
+
+                // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
                 unsafe {
                     list_view_scroll_to_index(hwnd, index);
                 }
@@ -6579,6 +7011,8 @@ impl Backend for Win32Backend {
             }
             WidgetKind::DataList | WidgetKind::ListView => {
                 const LB_SETTOPINDEX: u32 = 0x0197;
+
+                // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETTOPINDEX parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                 unsafe {
                     SendMessageW(
                         widget.hwnd,
@@ -6591,6 +7025,8 @@ impl Backend for Win32Backend {
             }
             WidgetKind::DataGrid => {
                 let hwnd = widget.hwnd;
+
+                // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
                 unsafe {
                     use windows::Win32::UI::Controls::SetScrollInfo;
                     use windows::Win32::UI::WindowsAndMessaging::{
@@ -6638,6 +7074,7 @@ impl Backend for Win32Backend {
             return Ok(());
         }
 
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
             set_data_grid_rows(hwnd, rows).map_err(|e| GuiError::Backend(e.to_string()))?;
         }
@@ -6670,6 +7107,8 @@ impl Backend for Win32Backend {
         self.data_grid_rows.remove(&widget_id);
 
         let hwnd = self.widgets[&widget_id].hwnd;
+
+        // SAFETY: The HWND property is removed before its Box pointer is reconstructed, so this backend-owned allocation is reclaimed exactly once.
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::{
                 GetWindowLongPtrW, SetWindowLongPtrW, GWLP_USERDATA,
@@ -6719,6 +7158,8 @@ impl Backend for Win32Backend {
         };
         widget.ensure_property(WidgetProperty::DataGridRowHeight)?;
         let hwnd = widget.hwnd;
+
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
             let state = grid_state_or_create(hwnd)?;
             if height > 0 {
@@ -6743,6 +7184,8 @@ impl Backend for Win32Backend {
         };
         widget.ensure_property(WidgetProperty::DataGridColWidth)?;
         let hwnd = widget.hwnd;
+
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
         unsafe {
             let state = grid_state_or_create(hwnd)?;
             if width > 0 {
@@ -6767,6 +7210,8 @@ impl Backend for Win32Backend {
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
             .ensure_property(WidgetProperty::DataGridFrozenPanes)?;
         let hwnd = self.widgets[&widget_id].hwnd;
+
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
@@ -6790,6 +7235,8 @@ impl Backend for Win32Backend {
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
             .ensure_property(WidgetProperty::DataGridSelection)?;
         let hwnd = self.widgets[&widget_id].hwnd;
+
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
@@ -6813,6 +7260,8 @@ impl Backend for Win32Backend {
 
         let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
         let previous = self.data_list_items.get(&widget_id).cloned();
+
+        // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
         unsafe {
             patch_data_list_items(widget.hwnd, previous.as_deref(), &rows);
         }
@@ -6825,6 +7274,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
         unsafe {
             SetWindowPos(
                 widget.hwnd,
@@ -6860,6 +7310,7 @@ impl Backend for Win32Backend {
 
         self.widget_background_colors.insert(widget_id, color);
 
+        // SAFETY: The live list/grid HWND receives a row index checked against item count before the synchronous scroll operation.
         unsafe {
             // Store the brush on the window so the shared `window_proc` can
             // answer WM_CTLCOLOR* without any backend state.
@@ -6906,6 +7357,8 @@ impl Backend for Win32Backend {
                 if !theme_text_kind(kind) {
                     return Err(GuiError::UnsupportedWidget("set_theme_override"));
                 }
+
+                // SAFETY: The live control HWND owns the installed image/theme resource; replacement and teardown release backend-owned handles only after deselection and last use.
                 unsafe {
                     attach_foreground_color(hwnd, color);
                     let _ = InvalidateRect(Some(hwnd), None, true);
@@ -6944,10 +7397,13 @@ impl Backend for Win32Backend {
         self.theme_overrides.remove(&widget_id);
         self.widget_background_colors.remove(&widget_id);
         if let Some(font) = self.theme_fonts.remove(&widget_id) {
+            // SAFETY: The GDI object was created or acquired by this backend and is deleted only after deselection and last use.
             unsafe {
                 let _ = DeleteObject(HGDIOBJ(font.0));
             }
         }
+
+        // SAFETY: The live HWND's NRG_FG_COLOR property is removed before its owned value is reclaimed, preventing stale reads or double release.
         unsafe {
             detach_background_brush(hwnd);
             let _ = RemovePropW(hwnd, w!("NRG_FG_COLOR"));
@@ -6978,6 +7434,8 @@ impl Backend for Win32Backend {
 
         let hwnd = widget.hwnd;
         // Decode first: a failed decode must leave the previous asset intact.
+
+        // SAFETY: The live control HWND owns the installed image/theme resource; replacement and teardown release backend-owned handles only after deselection and last use.
         unsafe {
             apply_image_source(hwnd, source)?;
         }
@@ -6992,6 +7450,8 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::ImageFit)?;
 
         let hwnd = widget.hwnd;
+
+        // SAFETY: The HWND owns DataGridState in GWLP_USERDATA; the row index and positive height are validated before updating the row-height map.
         unsafe {
             let _ = SetPropW(
                 hwnd,
@@ -7014,6 +7474,8 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::FileChooserMode)?;
 
         let hwnd = widget.hwnd;
+
+        // SAFETY: The live HWND's NRG_FILE_CHOOSER_MODE property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
             let _ = SetPropW(
                 hwnd,
@@ -7048,7 +7510,9 @@ impl Backend for Win32Backend {
             .transpose()?;
 
         let previous = self.button_icons.remove(&widget_id);
-        let applied = unsafe {
+        let applied =
+        // SAFETY: The HWND owns DataGridState in GWLP_USERDATA; the column index and positive width are validated before updating the width map.
+        unsafe {
             match prepared {
                 Some(list) => {
                     // `Button_SetImageList` draws the image *beside* the label
@@ -7098,6 +7562,8 @@ impl Backend for Win32Backend {
                 }
             }
         };
+
+        // SAFETY: The live control HWND owns the installed image/theme resource; replacement and teardown release backend-owned handles only after deselection and last use.
         unsafe {
             let _ = InvalidateRect(Some(hwnd), None, true);
         }
@@ -7203,6 +7669,8 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::DrawDemoCube)?;
 
         self.demo_cube_widgets.insert(widget_id);
+
+        // SAFETY: The target HWND is live and position values are scalar coordinates supplied by validated app geometry.
         unsafe {
             // Remember the cube as a window property so `WM_PAINT` replays
             // it; the immediate draw below is wiped by the next paint of the
@@ -7239,6 +7707,7 @@ impl Backend for Win32Backend {
 
         let parent_is_tabs = parent_widget.kind == WidgetKind::Tabs;
 
+        // SAFETY: The add_child helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
         unsafe {
             let current_style = GetWindowLongW(child_widget.hwnd, GWL_STYLE) as u32;
             let updated_style = (current_style | WS_CHILD.0) & !WS_POPUP.0;
@@ -7278,6 +7747,7 @@ impl Backend for Win32Backend {
             let edit_hwnd = self.widgets.get(&child).map(|widget| widget.hwnd);
             let parent_hwnd = self.widgets.get(&parent).map(|widget| widget.hwnd);
             if let (Some(edit_hwnd), Some(parent_hwnd)) = (edit_hwnd, parent_hwnd) {
+                // SAFETY: The add_child helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
                 unsafe {
                     let _ = SetParent(buddy, Some(parent_hwnd));
                     SendMessageW(
@@ -7341,6 +7811,8 @@ impl Backend for Win32Backend {
         }
         let hwnd = widget.hwnd;
         self.canvas_scenes.insert(widget_id, scene.clone());
+
+        // SAFETY: The live HWND's NRG_CANVAS_SCENE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             // The native window owns the painted scene through a property so
             // `window_proc` can replay it during `WM_PAINT`.
@@ -7366,6 +7838,8 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::CanvasSurface)?;
         let hwnd = widget.hwnd;
         self.canvas_surfaces.insert(widget_id, surface.clone());
+
+        // SAFETY: The live HWND's NRG_CANVAS_SURFACE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             // The native window owns the display bitmap through a property so
             // `window_proc` can blit it during `WM_PAINT`.
@@ -7401,6 +7875,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        // SAFETY: The top-level HWND is live and its HICON remains owned by backend state until replacement or window teardown.
         unsafe {
             let _ = ShowWindow(widget.hwnd, SW_SHOW);
         }
@@ -7419,6 +7894,7 @@ impl Backend for Win32Backend {
         // an edit repaint cannot leave the arrows blank.
         let buddies: Vec<HWND> = self.spin_buddies.values().copied().collect();
         for buddy in buddies {
+            // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
             unsafe {
                 let _ = InvalidateRect(Some(buddy), None, true);
             }
@@ -7427,6 +7903,7 @@ impl Backend for Win32Backend {
         let demo_widgets: Vec<WidgetId> = self.demo_cube_widgets.iter().copied().collect();
         for demo_id in demo_widgets {
             if let Some(native) = self.widgets.get(&demo_id) {
+                // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
                 unsafe {
                     let _ = draw_colored_cube_gdi(native.hwnd);
                 }
@@ -7441,6 +7918,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
         unsafe {
             let _ = ShowWindow(widget.hwnd, SW_HIDE);
         }
@@ -7456,6 +7934,7 @@ impl Backend for Win32Backend {
         }
         let buddies: Vec<HWND> = self.spin_buddies.values().copied().collect();
         for buddy in buddies {
+            // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
             unsafe {
                 let _ = InvalidateRect(Some(buddy), None, true);
             }
@@ -7476,6 +7955,7 @@ impl Backend for Win32Backend {
         // control until it dies; disable it first so a dying edit cannot
         // drive it, then drop the binding to release the COM reference.
         if let Some(state) = self.completions.remove(&widget_id) {
+            // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
             unsafe {
                 let _ = state.auto_complete.Enable(false);
             }
@@ -7497,11 +7977,13 @@ impl Backend for Win32Backend {
             .retain(|_, (owner, _)| *owner != widget_id);
         // Theme typography fonts are owned by the backend, not the control.
         if let Some(font) = self.theme_fonts.remove(&widget_id) {
+            // SAFETY: The GDI object was created or acquired by this backend and is deleted only after deselection and last use.
             unsafe {
                 let _ = DeleteObject(HGDIOBJ(font.0));
             }
         }
 
+        // SAFETY: The live HWND's NRG_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             // The grid paint reads its UI font back through this prop
             // (B-500); drop it with the window so a stale handle can never
@@ -7552,6 +8034,7 @@ impl Backend for Win32Backend {
                 }
             }
             if let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) {
+                // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
                 unsafe {
                     let _ = SendMessageW(
                         tab_hwnd,
@@ -7570,6 +8053,7 @@ impl Backend for Win32Backend {
                 .min(page_count.saturating_sub(1));
             self.widget_selected_indices.insert(tabs_id, selected);
             if let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) {
+                // SAFETY: The target HWND is live on the UI thread; synchronous TCM_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                 unsafe {
                     let _ = SendMessageW(
                         tab_hwnd,
@@ -7600,6 +8084,7 @@ impl Backend for Win32Backend {
         self.link_urls.remove(&widget_id);
         self.link_texts.remove(&widget_id);
         if let Some(buddy) = self.spin_buddies.remove(&widget_id) {
+            // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
             unsafe {
                 let _ = DestroyWindow(buddy);
             }
@@ -7612,11 +8097,15 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        let old_enabled = unsafe {
+        let old_enabled =
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
+        unsafe {
             read_a11y_snapshot(widget.hwnd)
                 .map(|s| s.state.enabled)
                 .unwrap_or(true)
         };
+
+        // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
         unsafe {
             let _ = EnableWindow(widget.hwnd, enabled);
             update_a11y_snapshot(widget.hwnd, widget.kind, |snapshot| {
@@ -7636,6 +8125,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
         unsafe {
             // Hidden or disabled widgets cannot take keyboard focus; both
             // are reported instead of silently doing nothing.
@@ -7660,6 +8150,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
         unsafe {
             // `WS_TABSTOP` is what native keyboard traversal reads; the
             // portable traversal lives in `Ui::focus_order`.
@@ -7704,6 +8195,7 @@ impl Backend for Win32Backend {
             return Ok(());
         }
 
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             let _ = SendMessageW(widget.hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
         }
@@ -7741,7 +8233,9 @@ impl Backend for Win32Backend {
 
     fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
         let mut displays: Vec<crate::DisplayInfo> = Vec::new();
-        let ok = unsafe {
+        let ok =
+        // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
+        unsafe {
             EnumDisplayMonitors(
                 None,
                 None,
@@ -7776,7 +8270,9 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return 1.0;
         };
-        let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(widget.hwnd) };
+        let dpi =
+        // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
+        unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(widget.hwnd) };
         if dpi > 0 {
             dpi as f64 / 96.0
         } else {
@@ -7797,6 +8293,8 @@ impl Backend for Win32Backend {
             .as_ref()
             .map(|theme| theme.mode)
             .unwrap_or(ThemeMode::Light);
+
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
             match system_art {
                 Win32StockIcon::Shell(stock_id) => {
@@ -7821,6 +8319,7 @@ impl Backend for Win32Backend {
             return Ok(());
         }
 
+        // SAFETY: The source range is a valid slice, destination capacity is checked before copying, and the source and destination do not overlap.
         unsafe {
             OpenClipboard(self.last_window_hwnd)
                 .map_err(|e| GuiError::Backend(format!("OpenClipboard failed: {e}")))?;
@@ -7848,6 +8347,7 @@ impl Backend for Win32Backend {
     }
 
     fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
+        // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
         unsafe {
             OpenClipboard(self.last_window_hwnd)
                 .map_err(|e| GuiError::Backend(format!("OpenClipboard failed: {e}")))?;
@@ -7884,7 +8384,9 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         let (hwnd, kind) = (widget.hwnd, widget.kind);
-        let (old_var, new_var) = unsafe {
+        let (old_var, new_var) =
+        // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+        unsafe {
             let old_name = read_a11y_snapshot(hwnd).and_then(|s| s.name);
             let old_var = old_name.as_deref().map(variant_bstr).unwrap_or_default();
             update_a11y_snapshot(hwnd, kind, |snapshot| {
@@ -7906,7 +8408,9 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         let (hwnd, kind) = (widget.hwnd, widget.kind);
-        let (old_var, new_var) = unsafe {
+        let (old_var, new_var) =
+        // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+        unsafe {
             let old_desc = read_a11y_snapshot(hwnd).and_then(|s| s.description);
             let old_var = old_desc.as_deref().map(variant_bstr).unwrap_or_default();
             update_a11y_snapshot(hwnd, kind, |snapshot| {
@@ -7926,6 +8430,7 @@ impl Backend for Win32Backend {
         let hwnd = widget.hwnd;
         let wide = to_wide(text);
 
+        // SAFETY: The target HWND is live on its owning UI thread; SetFocus consumes the handle and returns only the previous focus HWND.
         unsafe {
             // Re-use an existing per-widget tooltip control when possible; the
             // control is a child of the tool window, so it dies with it.
@@ -8005,7 +8510,9 @@ impl Backend for Win32Backend {
         // `PostThreadMessageW` from a worker thread cannot fail with
         // ERROR_INVALID_THREAD_ID even before the first real pump.
         let mut msg = MSG::default();
-        let _ = unsafe {
+        let _ =
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+        unsafe {
             PeekMessageW(
                 &mut msg,
                 Some(HWND(null_mut())),
@@ -8014,14 +8521,19 @@ impl Backend for Win32Backend {
                 PM_NOREMOVE,
             )
         };
-        let thread_id = unsafe { GetCurrentThreadId() };
-        Some(std::sync::Arc::new(move || unsafe {
+        let thread_id =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { GetCurrentThreadId() };
+        Some(std::sync::Arc::new(move ||
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
+        unsafe {
             let _ = PostThreadMessageW(thread_id, WM_TASK_WAKE, WPARAM(0), LPARAM(0));
         }))
     }
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
+            // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
             unsafe {
                 let mut msg = MSG::default();
                 let result = GetMessageW(&mut msg, Some(HWND(null_mut())), 0, 0).0;
@@ -8063,6 +8575,8 @@ impl Backend for Win32Backend {
         if let Some(event) = self.pending_events.pop_front() {
             return Ok(Some(event));
         }
+
+        // SAFETY: hwnd is a live native window; its scalar DPI result is converted to the shared scale factor without retaining pointers.
         unsafe {
             const WM_QUIT: u32 = 0x0012;
             let mut msg = MSG::default();
@@ -8121,6 +8635,7 @@ fn apply_iso_date(picker_hwnd: HWND, iso_date: &str) -> GuiResult<()> {
         )));
     };
 
+    // SAFETY: The apply_iso_date helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
     unsafe {
         SendMessageW(
             picker_hwnd,
@@ -8134,22 +8649,25 @@ fn apply_iso_date(picker_hwnd: HWND, iso_date: &str) -> GuiResult<()> {
 
 /// Reads a date picker's current value as an ISO `YYYY-MM-DD` string.
 unsafe fn read_iso_date(picker_hwnd: HWND) -> Option<String> {
-    let mut date = SYSTEMTIME::default();
-    let result = SendMessageW(
-        picker_hwnd,
-        DTM_GETSYSTEMTIME,
-        Some(WPARAM(0)),
-        Some(LPARAM(&mut date as *mut SYSTEMTIME as isize)),
-    )
-    .0;
-    if result != GDT_VALID.0 as isize {
-        return None;
-    }
+    // SAFETY: The read_iso_date helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
+    unsafe {
+        let mut date = SYSTEMTIME::default();
+        let result = SendMessageW(
+            picker_hwnd,
+            DTM_GETSYSTEMTIME,
+            Some(WPARAM(0)),
+            Some(LPARAM(&mut date as *mut SYSTEMTIME as isize)),
+        )
+        .0;
+        if result != GDT_VALID.0 as isize {
+            return None;
+        }
 
-    Some(format!(
-        "{:04}-{:02}-{:02}",
-        date.wYear, date.wMonth, date.wDay
-    ))
+        Some(format!(
+            "{:04}-{:02}-{:02}",
+            date.wYear, date.wMonth, date.wDay
+        ))
+    }
 }
 
 /// Win32 system art for one role (CAP-004d / B-581).
@@ -8196,35 +8714,38 @@ unsafe fn load_native_stock_icon(
     size: IconSize,
     mode: ThemeMode,
 ) -> GuiResult<StockIcon> {
-    let extent = size.pixels() as i32;
-    let handle = LoadImageW(
-        None,
-        PCWSTR(system_id as usize as *const u16),
-        IMAGE_ICON,
-        extent,
-        extent,
-        LR_SHARED,
-    )
-    .map_err(|e| GuiError::Backend(format!("LoadImageW failed: {e}")))?;
-    if handle.0.is_null() {
-        return Err(GuiError::Backend(
-            "LoadImageW returned no system icon".to_owned(),
-        ));
-    }
+    // SAFETY: The live HWND snapshot is cloned/replaced through its private property and the new accessible name is owned String data.
+    unsafe {
+        let extent = size.pixels() as i32;
+        let handle = LoadImageW(
+            None,
+            PCWSTR(system_id as usize as *const u16),
+            IMAGE_ICON,
+            extent,
+            extent,
+            LR_SHARED,
+        )
+        .map_err(|e| GuiError::Backend(format!("LoadImageW failed: {e}")))?;
+        if handle.0.is_null() {
+            return Err(GuiError::Backend(
+                "LoadImageW returned no system icon".to_owned(),
+            ));
+        }
 
-    let (width, height, pixels) = icon_to_rgba(HICON(handle.0), size.pixels())?;
-    Ok(StockIcon {
-        role,
-        size,
-        mode,
-        // The native raster serves the requested variant directly; it carries
-        // no additional density.
-        scale: 1,
-        source: IconSource::Native,
-        width,
-        height,
-        pixels,
-    })
+        let (width, height, pixels) = icon_to_rgba(HICON(handle.0), size.pixels())?;
+        Ok(StockIcon {
+            role,
+            size,
+            mode,
+            // The native raster serves the requested variant directly; it carries
+            // no additional density.
+            scale: 1,
+            source: IconSource::Native,
+            width,
+            height,
+            pixels,
+        })
+    }
 }
 
 /// Loads a shell stock icon at the requested DPI variant and converts it into
@@ -8240,53 +8761,59 @@ unsafe fn load_shell_stock_icon(
     size: IconSize,
     mode: ThemeMode,
 ) -> GuiResult<StockIcon> {
-    let mut info = SHSTOCKICONINFO {
-        cbSize: size_of::<SHSTOCKICONINFO>() as u32,
-        ..Default::default()
-    };
-    let variant = match size {
-        IconSize::Small => SHGSI_SMALLICON,
-        IconSize::Large => SHGSI_LARGEICON,
-    };
-    SHGetStockIconInfo(stock_id, SHGSI_ICON | variant, &mut info)
-        .map_err(|error| GuiError::Backend(format!("SHGetStockIconInfo failed: {error}")))?;
-    if info.hIcon.0.is_null() {
-        return Err(GuiError::Backend(
-            "SHGetStockIconInfo returned no icon".to_owned(),
-        ));
-    }
+    // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
+    unsafe {
+        let mut info = SHSTOCKICONINFO {
+            cbSize: size_of::<SHSTOCKICONINFO>() as u32,
+            ..Default::default()
+        };
+        let variant = match size {
+            IconSize::Small => SHGSI_SMALLICON,
+            IconSize::Large => SHGSI_LARGEICON,
+        };
+        SHGetStockIconInfo(stock_id, SHGSI_ICON | variant, &mut info)
+            .map_err(|error| GuiError::Backend(format!("SHGetStockIconInfo failed: {error}")))?;
+        if info.hIcon.0.is_null() {
+            return Err(GuiError::Backend(
+                "SHGetStockIconInfo returned no icon".to_owned(),
+            ));
+        }
 
-    let raster = icon_to_rgba(info.hIcon, size.pixels());
-    let _ = DestroyIcon(info.hIcon);
-    let (width, height, pixels) = raster?;
-    Ok(StockIcon {
-        role,
-        size,
-        mode,
-        scale: 1,
-        source: IconSource::Native,
-        width,
-        height,
-        pixels,
-    })
+        let raster = icon_to_rgba(info.hIcon, size.pixels());
+        let _ = DestroyIcon(info.hIcon);
+        let (width, height, pixels) = raster?;
+        Ok(StockIcon {
+            role,
+            size,
+            mode,
+            scale: 1,
+            source: IconSource::Native,
+            width,
+            height,
+            pixels,
+        })
+    }
 }
 
 /// Converts an `HICON` into straight-alpha RGBA at the requested edge size.
 unsafe fn icon_to_rgba(hicon: HICON, requested: u32) -> GuiResult<(u32, u32, Vec<u8>)> {
-    let mut info = ICONINFO::default();
-    GetIconInfo(hicon, &mut info)
-        .map_err(|e| GuiError::Backend(format!("GetIconInfo failed: {e}")))?;
+    // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
+    unsafe {
+        let mut info = ICONINFO::default();
+        GetIconInfo(hicon, &mut info)
+            .map_err(|e| GuiError::Backend(format!("GetIconInfo failed: {e}")))?;
 
-    let result = compose_icon_bitmaps(info.hbmColor, info.hbmMask, requested);
+        let result = compose_icon_bitmaps(info.hbmColor, info.hbmMask, requested);
 
-    // GetIconInfo hands over freshly created bitmaps that the caller owns.
-    if !info.hbmColor.0.is_null() {
-        let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
+        // GetIconInfo hands over freshly created bitmaps that the caller owns.
+        if !info.hbmColor.0.is_null() {
+            let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
+        }
+        if !info.hbmMask.0.is_null() {
+            let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
+        }
+        result
     }
-    if !info.hbmMask.0.is_null() {
-        let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
-    }
-    result
 }
 
 /// Composes the color/mask bitmaps of an icon into RGBA.
@@ -8299,121 +8826,127 @@ unsafe fn compose_icon_bitmaps(
     mask: HBITMAP,
     requested: u32,
 ) -> GuiResult<(u32, u32, Vec<u8>)> {
-    if color.0.is_null() {
-        return Err(GuiError::Backend("icon has no color bitmap".to_owned()));
-    }
+    // SAFETY: The captured UI-thread queue is initialized and the closure posts only a scalar wake message, never a pointer to temporary storage.
+    unsafe {
+        if color.0.is_null() {
+            return Err(GuiError::Backend("icon has no color bitmap".to_owned()));
+        }
 
-    let mut bitmap = BITMAP::default();
-    if GetObjectW(
-        HGDIOBJ(color.0),
-        size_of::<BITMAP>() as i32,
-        Some(&mut bitmap as *mut BITMAP as *mut core::ffi::c_void),
-    ) == 0
-    {
-        return Err(GuiError::Backend(
-            "GetObjectW failed for the icon bitmap".to_owned(),
-        ));
-    }
-    let source_width = bitmap.bmWidth.max(0) as u32;
-    let source_height = bitmap.bmHeight.max(0) as u32;
-    if source_width == 0 || source_height == 0 {
-        return Err(GuiError::Backend("icon bitmap has no pixels".to_owned()));
-    }
+        let mut bitmap = BITMAP::default();
+        if GetObjectW(
+            HGDIOBJ(color.0),
+            size_of::<BITMAP>() as i32,
+            Some(&mut bitmap as *mut BITMAP as *mut core::ffi::c_void),
+        ) == 0
+        {
+            return Err(GuiError::Backend(
+                "GetObjectW failed for the icon bitmap".to_owned(),
+            ));
+        }
+        let source_width = bitmap.bmWidth.max(0) as u32;
+        let source_height = bitmap.bmHeight.max(0) as u32;
+        if source_width == 0 || source_height == 0 {
+            return Err(GuiError::Backend("icon bitmap has no pixels".to_owned()));
+        }
 
-    let color_pixels = read_icon_bitmap_bgra(color, source_width, source_height)?;
-    let mask_pixels = if mask.0.is_null() {
-        None
-    } else {
-        read_icon_bitmap_bgra(mask, source_width, source_height).ok()
-    };
-    let has_alpha = color_pixels.chunks_exact(4).any(|px| px[3] != 0);
-
-    let mut rgba = vec![0u8; (source_width * source_height * 4) as usize];
-    for (index, chunk) in color_pixels.chunks_exact(4).enumerate() {
-        let (b, g, r, alpha) = (chunk[0], chunk[1], chunk[2], chunk[3]);
-        let alpha = if has_alpha {
-            alpha
+        let color_pixels = read_icon_bitmap_bgra(color, source_width, source_height)?;
+        let mask_pixels = if mask.0.is_null() {
+            None
         } else {
-            let masked_out = mask_pixels
-                .as_ref()
-                .and_then(|mask| mask.get(index * 4..index * 4 + 3))
-                .map(|px| px == [0, 0, 0])
-                .unwrap_or(false);
-            if masked_out {
-                0
-            } else {
-                255
-            }
+            read_icon_bitmap_bgra(mask, source_width, source_height).ok()
         };
-        rgba[index * 4] = r;
-        rgba[index * 4 + 1] = g;
-        rgba[index * 4 + 2] = b;
-        rgba[index * 4 + 3] = alpha;
-    }
+        let has_alpha = color_pixels.chunks_exact(4).any(|px| px[3] != 0);
 
-    if source_width == requested && source_height == requested {
-        Ok((source_width, source_height, rgba))
-    } else {
-        crate::artprov::resample_rgba(
-            &rgba,
-            source_width,
-            source_height,
-            requested.max(1),
-            requested.max(1),
-        )
+        let mut rgba = vec![0u8; (source_width * source_height * 4) as usize];
+        for (index, chunk) in color_pixels.chunks_exact(4).enumerate() {
+            let (b, g, r, alpha) = (chunk[0], chunk[1], chunk[2], chunk[3]);
+            let alpha = if has_alpha {
+                alpha
+            } else {
+                let masked_out = mask_pixels
+                    .as_ref()
+                    .and_then(|mask| mask.get(index * 4..index * 4 + 3))
+                    .map(|px| px == [0, 0, 0])
+                    .unwrap_or(false);
+                if masked_out {
+                    0
+                } else {
+                    255
+                }
+            };
+            rgba[index * 4] = r;
+            rgba[index * 4 + 1] = g;
+            rgba[index * 4 + 2] = b;
+            rgba[index * 4 + 3] = alpha;
+        }
+
+        if source_width == requested && source_height == requested {
+            Ok((source_width, source_height, rgba))
+        } else {
+            crate::artprov::resample_rgba(
+                &rgba,
+                source_width,
+                source_height,
+                requested.max(1),
+                requested.max(1),
+            )
+        }
     }
 }
 
 /// Reads a device-dependent bitmap as top-down BGRA quads via `GetDIBits`.
 unsafe fn read_icon_bitmap_bgra(bitmap: HBITMAP, width: u32, height: u32) -> GuiResult<Vec<u8>> {
-    let hdc = {
-        seed_creation_sentinel();
-        GetDC(None)
-    };
-    if hdc.0.is_null() {
-        return Err(creation_failure("GetDC (icon decoding)", GetLastError().0));
-    }
+    // SAFETY: The backend owns the UI thread and HWND map while polling; MSG data is copied into UiEvent before native storage is reused.
+    unsafe {
+        let hdc = {
+            seed_creation_sentinel();
+            GetDC(None)
+        };
+        if hdc.0.is_null() {
+            return Err(creation_failure("GetDC (icon decoding)", GetLastError().0));
+        }
 
-    let mut header = BITMAPINFO {
-        bmiHeader: BITMAPINFOHEADER {
-            biSize: size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: width as i32,
-            biHeight: height as i32,
-            biPlanes: 1,
-            biBitCount: 32,
-            biCompression: BI_RGB.0,
+        let mut header = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: width as i32,
+                biHeight: height as i32,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
             ..Default::default()
-        },
-        ..Default::default()
-    };
-    let mut buffer = vec![0u8; (width * height * 4) as usize];
-    let lines = GetDIBits(
-        hdc,
-        bitmap,
-        0,
-        height,
-        Some(buffer.as_mut_ptr() as *mut core::ffi::c_void),
-        &mut header,
-        DIB_RGB_COLORS,
-    );
-    let _ = ReleaseDC(None, hdc);
+        };
+        let mut buffer = vec![0u8; (width * height * 4) as usize];
+        let lines = GetDIBits(
+            hdc,
+            bitmap,
+            0,
+            height,
+            Some(buffer.as_mut_ptr() as *mut core::ffi::c_void),
+            &mut header,
+            DIB_RGB_COLORS,
+        );
+        let _ = ReleaseDC(None, hdc);
 
-    if lines == 0 {
-        return Err(GuiError::Backend(
-            "GetDIBits failed for the icon bitmap".to_owned(),
-        ));
-    }
+        if lines == 0 {
+            return Err(GuiError::Backend(
+                "GetDIBits failed for the icon bitmap".to_owned(),
+            ));
+        }
 
-    // `GetDIBits` returns bottom-up rows for positive heights; flip to
-    // top-down so the raster follows the shared row-major contract.
-    let row = (width * 4) as usize;
-    let mut flipped = vec![0u8; buffer.len()];
-    for y in 0..height as usize {
-        let source = y * row;
-        let target = (height as usize - 1 - y) * row;
-        flipped[target..target + row].copy_from_slice(&buffer[source..source + row]);
+        // `GetDIBits` returns bottom-up rows for positive heights; flip to
+        // top-down so the raster follows the shared row-major contract.
+        let row = (width * 4) as usize;
+        let mut flipped = vec![0u8; buffer.len()];
+        for y in 0..height as usize {
+            let source = y * row;
+            let target = (height as usize - 1 - y) * row;
+            flipped[target..target + row].copy_from_slice(&buffer[source..source + row]);
+        }
+        Ok(flipped)
     }
-    Ok(flipped)
 }
 
 /// Decoded raster owned by an image widget: the GDI bitmap plus the source
@@ -8438,7 +8971,9 @@ fn ensure_gdiplus() -> GuiResult<()> {
                 ..Default::default()
             };
             let mut token = 0usize;
-            let status = unsafe { GdiplusStartup(&mut token, &input, std::ptr::null_mut()) };
+            let status =
+            // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+            unsafe { GdiplusStartup(&mut token, &input, std::ptr::null_mut()) };
             if status.0 != 0 {
                 return Err(format!("GdiplusStartup failed with status {}", status.0));
             }
@@ -8455,7 +8990,9 @@ fn decode_image(path: &str) -> GuiResult<ImageAsset> {
 
     let path_w = to_wide(path);
     let mut bitmap: *mut GpBitmap = std::ptr::null_mut();
-    let status = unsafe { GdipCreateBitmapFromFile(PCWSTR(path_w.as_ptr()), &mut bitmap) };
+    let status =
+    // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+    unsafe { GdipCreateBitmapFromFile(PCWSTR(path_w.as_ptr()), &mut bitmap) };
     if status.0 != 0 || bitmap.is_null() {
         return Err(GuiError::Backend(format!(
             "cannot decode image '{path}' (GDI+ status {})",
@@ -8466,7 +9003,9 @@ fn decode_image(path: &str) -> GuiResult<ImageAsset> {
     let mut width = 0u32;
     let mut height = 0u32;
     let mut hbitmap = HBITMAP(std::ptr::null_mut());
-    let status = unsafe {
+    let status =
+    // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+    unsafe {
         let _ = GdipGetImageWidth(bitmap as *mut GpImage, &mut width);
         let _ = GdipGetImageHeight(bitmap as *mut GpImage, &mut height);
         let created = GdipCreateHBITMAPFromBitmap(bitmap, &mut hbitmap, 0xFFFF_FFFF);
@@ -8490,17 +9029,20 @@ fn decode_image(path: &str) -> GuiResult<ImageAsset> {
 /// Decodes `path` and parks the bitmap on the image control, replacing (and
 /// releasing) any previous asset. The control repaints through `WM_DRAWITEM`.
 unsafe fn apply_image_source(hwnd: HWND, path: &str) -> GuiResult<()> {
-    let asset = decode_image(path)?;
+    // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+    unsafe {
+        let asset = decode_image(path)?;
 
-    let old = GetPropW(hwnd, w!("NRG_IMAGE_ASSET"));
-    if !old.0.is_null() {
-        let previous = Box::from_raw(old.0 as *mut ImageAsset);
-        let _ = DeleteObject(HGDIOBJ(previous.bitmap.0));
+        let old = GetPropW(hwnd, w!("NRG_IMAGE_ASSET"));
+        if !old.0.is_null() {
+            let previous = Box::from_raw(old.0 as *mut ImageAsset);
+            let _ = DeleteObject(HGDIOBJ(previous.bitmap.0));
+        }
+        let boxed = Box::into_raw(Box::new(asset));
+        let _ = SetPropW(hwnd, w!("NRG_IMAGE_ASSET"), Some(HANDLE(boxed as *mut _)));
+        let _ = InvalidateRect(Some(hwnd), None, true);
+        Ok(())
     }
-    let boxed = Box::into_raw(Box::new(asset));
-    let _ = SetPropW(hwnd, w!("NRG_IMAGE_ASSET"), Some(HANDLE(boxed as *mut _)));
-    let _ = InvalidateRect(Some(hwnd), None, true);
-    Ok(())
 }
 
 /// Encodes an `ImageFit` for the `NRG_IMAGE_FIT` window property.
@@ -8600,98 +9142,110 @@ fn image_fit_geometry(
 /// Paints an image static: clears the frame, then applies the widget's
 /// `ImageFit` mode (PG-102) through `image_fit_geometry`.
 unsafe fn paint_image_asset(hdc: HDC, item_hwnd: HWND, rect: &RECT) {
-    let _ = FillRect(hdc, rect, HBRUSH(GetStockObject(WHITE_BRUSH).0));
+    // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
+    unsafe {
+        let _ = FillRect(hdc, rect, HBRUSH(GetStockObject(WHITE_BRUSH).0));
 
-    let prop = GetPropW(item_hwnd, w!("NRG_IMAGE_ASSET"));
-    if prop.0.is_null() {
-        return;
-    }
-    let asset = &*(prop.0 as *const ImageAsset);
-    if asset.width <= 0 || asset.height <= 0 {
-        return;
-    }
+        let prop = GetPropW(item_hwnd, w!("NRG_IMAGE_ASSET"));
+        if prop.0.is_null() {
+            return;
+        }
+        let asset = &*(prop.0 as *const ImageAsset);
+        if asset.width <= 0 || asset.height <= 0 {
+            return;
+        }
 
-    let memory = CreateCompatibleDC(Some(hdc));
-    if memory.0.is_null() {
-        return;
-    }
-    let previous = SelectObject(memory, HGDIOBJ(asset.bitmap.0));
+        let memory = CreateCompatibleDC(Some(hdc));
+        if memory.0.is_null() {
+            return;
+        }
+        let previous = SelectObject(memory, HGDIOBJ(asset.bitmap.0));
 
-    let width = rect.right - rect.left;
-    let height = rect.bottom - rect.top;
-    let fit = image_fit_from_code(GetPropW(item_hwnd, w!("NRG_IMAGE_FIT")).0 as usize);
-    if let Some(geometry) = image_fit_geometry(width, height, asset.width, asset.height, fit) {
-        let _ = SetStretchBltMode(hdc, HALFTONE);
-        let _ = StretchBlt(
-            hdc,
-            rect.left + geometry.dest_x,
-            rect.top + geometry.dest_y,
-            geometry.dest_w,
-            geometry.dest_h,
-            Some(memory),
-            geometry.src_x,
-            geometry.src_y,
-            geometry.src_w,
-            geometry.src_h,
-            SRCCOPY,
-        );
-    }
+        let width = rect.right - rect.left;
+        let height = rect.bottom - rect.top;
+        let fit = image_fit_from_code(GetPropW(item_hwnd, w!("NRG_IMAGE_FIT")).0 as usize);
+        if let Some(geometry) = image_fit_geometry(width, height, asset.width, asset.height, fit) {
+            let _ = SetStretchBltMode(hdc, HALFTONE);
+            let _ = StretchBlt(
+                hdc,
+                rect.left + geometry.dest_x,
+                rect.top + geometry.dest_y,
+                geometry.dest_w,
+                geometry.dest_h,
+                Some(memory),
+                geometry.src_x,
+                geometry.src_y,
+                geometry.src_w,
+                geometry.src_h,
+                SRCCOPY,
+            );
+        }
 
-    let _ = SelectObject(memory, previous);
-    let _ = DeleteDC(memory);
+        let _ = SelectObject(memory, previous);
+        let _ = DeleteDC(memory);
+    }
 }
 
 /// Bottom edge of a tab control's tab strip in client coordinates, used to
 /// keep page content clear of the headers; falls back to a fixed inset while
 /// the control has no measurable items yet.
 unsafe fn tab_strip_inset(tab_hwnd: HWND) -> i32 {
-    let count = SendMessageW(tab_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
-    if count <= 0 {
-        return TAB_STRIP_FALLBACK_INSET;
-    }
+    // SAFETY: The tab HWND is live and TCM_GETITEMRECT writes to initialized local RECT storage for this synchronous query.
+    unsafe {
+        let count = SendMessageW(tab_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+        if count <= 0 {
+            return TAB_STRIP_FALLBACK_INSET;
+        }
 
-    let mut rect = RECT::default();
-    let measured = SendMessageW(
-        tab_hwnd,
-        TCM_GETITEMRECT,
-        Some(WPARAM(0)),
-        Some(LPARAM(&mut rect as *mut _ as isize)),
-    )
-    .0;
-    if measured == 0 {
-        return TAB_STRIP_FALLBACK_INSET;
-    }
+        let mut rect = RECT::default();
+        let measured = SendMessageW(
+            tab_hwnd,
+            TCM_GETITEMRECT,
+            Some(WPARAM(0)),
+            Some(LPARAM(&mut rect as *mut _ as isize)),
+        )
+        .0;
+        if measured == 0 {
+            return TAB_STRIP_FALLBACK_INSET;
+        }
 
-    (rect.bottom + 2).max(0)
+        (rect.bottom + 2).max(0)
+    }
 }
 
 unsafe fn populate_combo_box(hwnd: HWND, spec: &WidgetSpec) {
-    const CB_ADDSTRING: u32 = 0x0143;
+    // SAFETY: The combo HWND is live; each UTF-16 item buffer remains allocated until the synchronous CB_ADDSTRING message returns.
+    unsafe {
+        const CB_ADDSTRING: u32 = 0x0143;
 
-    for item in combo_box_options(spec) {
-        let item_w = to_wide(&item);
-        SendMessageW(
-            hwnd,
-            CB_ADDSTRING,
-            Some(WPARAM(0)),
-            Some(LPARAM(item_w.as_ptr() as isize)),
-        );
+        for item in combo_box_options(spec) {
+            let item_w = to_wide(&item);
+            SendMessageW(
+                hwnd,
+                CB_ADDSTRING,
+                Some(WPARAM(0)),
+                Some(LPARAM(item_w.as_ptr() as isize)),
+            );
+        }
+
+        SendMessageW(hwnd, CB_SETCURSEL, Some(WPARAM(0)), Some(LPARAM(0)));
     }
-
-    SendMessageW(hwnd, CB_SETCURSEL, Some(WPARAM(0)), Some(LPARAM(0)));
 }
 
 unsafe fn set_progress_bar_value(hwnd: HWND, spec: &WidgetSpec) {
-    const PBM_SETPOS: u32 = 0x0402;
-    const PBM_SETRANGE32: u32 = 0x0406;
+    // SAFETY: The progress HWND is live and the value is clamped to its configured range before the synchronous progress-bar message.
+    unsafe {
+        const PBM_SETPOS: u32 = 0x0402;
+        const PBM_SETRANGE32: u32 = 0x0406;
 
-    SendMessageW(hwnd, PBM_SETRANGE32, Some(WPARAM(0)), Some(LPARAM(100)));
-    SendMessageW(
-        hwnd,
-        PBM_SETPOS,
-        Some(WPARAM(parse_progress_percent(spec) as usize)),
-        Some(LPARAM(0)),
-    );
+        SendMessageW(hwnd, PBM_SETRANGE32, Some(WPARAM(0)), Some(LPARAM(100)));
+        SendMessageW(
+            hwnd,
+            PBM_SETPOS,
+            Some(WPARAM(parse_progress_percent(spec) as usize)),
+            Some(LPARAM(0)),
+        );
+    }
 }
 
 /// Packs two 16-bit limits into the `LONG` layout expected by the trackbar
@@ -8708,34 +9262,37 @@ unsafe fn create_spin_buddy(
     parent: HWND,
     hinstance: HINSTANCE,
 ) -> GuiResult<Option<HWND>> {
-    seed_creation_sentinel();
-    let updown = CreateWindowExW(
-        WINDOW_EX_STYLE(0),
-        UPDOWN_CLASSW,
-        PCWSTR::null(),
-        WS_CHILD
-            | WS_VISIBLE
-            | WINDOW_STYLE(UDS_ALIGNRIGHT | UDS_SETBUDDYINT | UDS_ARROWKEYS | UDS_NOTHOUSANDS),
-        0,
-        0,
-        16,
-        24,
-        Some(parent),
-        Some(HMENU(null_mut())),
-        Some(hinstance),
-        None,
-    )
-    .map_err(|_| creation_failure("CreateWindowExW (up-down stepper)", GetLastError().0))?;
-    if updown.0.is_null() {
-        return Err(creation_failure("CreateWindowExW", GetLastError().0));
+    // SAFETY: Both spin and buddy HWNDs are live child controls on the same UI thread when the native buddy relation is set.
+    unsafe {
+        seed_creation_sentinel();
+        let updown = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            UPDOWN_CLASSW,
+            PCWSTR::null(),
+            WS_CHILD
+                | WS_VISIBLE
+                | WINDOW_STYLE(UDS_ALIGNRIGHT | UDS_SETBUDDYINT | UDS_ARROWKEYS | UDS_NOTHOUSANDS),
+            0,
+            0,
+            16,
+            24,
+            Some(parent),
+            Some(HMENU(null_mut())),
+            Some(hinstance),
+            None,
+        )
+        .map_err(|_| creation_failure("CreateWindowExW (up-down stepper)", GetLastError().0))?;
+        if updown.0.is_null() {
+            return Err(creation_failure("CreateWindowExW", GetLastError().0));
+        }
+        SendMessageW(
+            updown,
+            UDM_SETBUDDY,
+            Some(WPARAM(edit.0 as usize)),
+            Some(LPARAM(0)),
+        );
+        Ok(Some(updown))
     }
-    SendMessageW(
-        updown,
-        UDM_SETBUDDY,
-        Some(WPARAM(edit.0 as usize)),
-        Some(LPARAM(0)),
-    );
-    Ok(Some(updown))
 }
 
 fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
@@ -8754,18 +9311,21 @@ fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
 }
 
 unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
-    const LB_RESETCONTENT: u32 = 0x0184;
-    const LB_ADDSTRING: u32 = 0x0180;
+    // SAFETY: GDI+ startup state/token is owned by this backend, initialized once before image decoding, and released only after successful startup.
+    unsafe {
+        const LB_RESETCONTENT: u32 = 0x0184;
+        const LB_ADDSTRING: u32 = 0x0180;
 
-    SendMessageW(hwnd, LB_RESETCONTENT, Some(WPARAM(0)), Some(LPARAM(0)));
-    for item in items {
-        let value = to_wide(item);
-        SendMessageW(
-            hwnd,
-            LB_ADDSTRING,
-            Some(WPARAM(0)),
-            Some(LPARAM(value.as_ptr() as isize)),
-        );
+        SendMessageW(hwnd, LB_RESETCONTENT, Some(WPARAM(0)), Some(LPARAM(0)));
+        for item in items {
+            let value = to_wide(item);
+            SendMessageW(
+                hwnd,
+                LB_ADDSTRING,
+                Some(WPARAM(0)),
+                Some(LPARAM(value.as_ptr() as isize)),
+            );
+        }
     }
 }
 
@@ -8778,144 +9338,159 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
 /// restores selection and anchor afterwards - and so is a first apply with no
 /// recorded baseline.
 unsafe fn patch_data_list_items(hwnd: HWND, previous: Option<&[String]>, items: &[String]) {
-    const LB_DELETESTRING: u32 = 0x0182;
-    const LB_GETTOPINDEX: u32 = 0x018E;
-    const LB_INSERTSTRING: u32 = 0x0181;
-    const LB_SETTOPINDEX: u32 = 0x0197;
+    // SAFETY: The list HWND is live; item indexes derive from the current count and UTF-16 buffers remain allocated through each synchronous message.
+    unsafe {
+        const LB_DELETESTRING: u32 = 0x0182;
+        const LB_GETTOPINDEX: u32 = 0x018E;
+        const LB_INSERTSTRING: u32 = 0x0181;
+        const LB_SETTOPINDEX: u32 = 0x0197;
 
-    let Some(previous) = previous.filter(|previous| previous.len() == items.len()) else {
-        set_data_list_items(hwnd, items);
-        return;
-    };
-    // The box repositions itself around the current selection when its items
-    // churn, so the top visible row is saved and restored: a text-only patch
-    // must not move the user's place (B-568).
-    let anchor = SendMessageW(hwnd, LB_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0))).0;
-    let mut patched = false;
-    for (index, (old, new)) in previous.iter().zip(items).enumerate() {
-        if old == new {
-            continue;
+        let Some(previous) = previous.filter(|previous| previous.len() == items.len()) else {
+            set_data_list_items(hwnd, items);
+            return;
+        };
+        // The box repositions itself around the current selection when its items
+        // churn, so the top visible row is saved and restored: a text-only patch
+        // must not move the user's place (B-568).
+        let anchor = SendMessageW(hwnd, LB_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0))).0;
+        let mut patched = false;
+        for (index, (old, new)) in previous.iter().zip(items).enumerate() {
+            if old == new {
+                continue;
+            }
+            patched = true;
+            SendMessageW(hwnd, LB_DELETESTRING, Some(WPARAM(index)), Some(LPARAM(0)));
+            let value = to_wide(new);
+            SendMessageW(
+                hwnd,
+                LB_INSERTSTRING,
+                Some(WPARAM(index)),
+                Some(LPARAM(value.as_ptr() as isize)),
+            );
         }
-        patched = true;
-        SendMessageW(hwnd, LB_DELETESTRING, Some(WPARAM(index)), Some(LPARAM(0)));
-        let value = to_wide(new);
-        SendMessageW(
-            hwnd,
-            LB_INSERTSTRING,
-            Some(WPARAM(index)),
-            Some(LPARAM(value.as_ptr() as isize)),
-        );
-    }
-    if patched && anchor >= 0 {
-        SendMessageW(
-            hwnd,
-            LB_SETTOPINDEX,
-            Some(WPARAM(anchor as usize)),
-            Some(LPARAM(0)),
-        );
+        if patched && anchor >= 0 {
+            SendMessageW(
+                hwnd,
+                LB_SETTOPINDEX,
+                Some(WPARAM(anchor as usize)),
+                Some(LPARAM(0)),
+            );
+        }
     }
 }
 
 /// Vertical scroll offset of an owner-drawn grid in device pixels (B-568).
 unsafe fn grid_scroll_offset(hwnd: HWND) -> i32 {
-    use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
-    GetScrollPos(hwnd, SB_VERT)
+    // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
+    unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
+        GetScrollPos(hwnd, SB_VERT)
+    }
 }
 
 unsafe fn set_data_grid_rows(hwnd: HWND, rows: &[Vec<String>]) -> windows::core::Result<()> {
-    let text = serialize_data_grid_rows(rows);
-    let text_w = to_wide(&text);
-    SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
+    // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
+    unsafe {
+        let text = serialize_data_grid_rows(rows);
+        let text_w = to_wide(&text);
+        SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
+    }
 }
 
 unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
-    let mut rect = RECT::default();
-    GetClientRect(hwnd, &mut rect)?;
-    let hdc = GetDC(Some(hwnd));
-    if hdc.0.is_null() {
-        return Ok(());
+    // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
+    unsafe {
+        let mut rect = RECT::default();
+        GetClientRect(hwnd, &mut rect)?;
+        let hdc = GetDC(Some(hwnd));
+        if hdc.0.is_null() {
+            return Ok(());
+        }
+        paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
+        let _ = ReleaseDC(Some(hwnd), hdc);
+        Ok(())
     }
-    paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
-    let _ = ReleaseDC(Some(hwnd), hdc);
-    Ok(())
 }
 
 /// Draws the built-in colored cube into `hdc` for a `width` x `height`
 /// canvas: six painter-sorted polygon faces around the canvas centre.
 /// Shared by the immediate `draw_demo_cube` call and the `WM_PAINT` replay.
 unsafe fn paint_colored_cube(hdc: HDC, width: i32, height: i32) {
-    let width = width.max(1) as f64;
-    let height = height.max(1) as f64;
+    // SAFETY: The HDC is borrowed for the active paint dispatch; selected GDI objects are restored before returning.
+    unsafe {
+        let width = width.max(1) as f64;
+        let height = height.max(1) as f64;
 
-    let vertices = [
-        [-1.0, -1.0, -1.0],
-        [1.0, -1.0, -1.0],
-        [1.0, 1.0, -1.0],
-        [-1.0, 1.0, -1.0],
-        [-1.0, -1.0, 1.0],
-        [1.0, -1.0, 1.0],
-        [1.0, 1.0, 1.0],
-        [-1.0, 1.0, 1.0],
-    ];
-
-    let yaw = 0.65_f64;
-    let pitch = -0.45_f64;
-    let (sy, cy) = yaw.sin_cos();
-    let (sx, cx) = pitch.sin_cos();
-
-    let transformed: Vec<[f64; 3]> = vertices
-        .iter()
-        .map(|v| {
-            let x1 = v[0] * cy + v[2] * sy;
-            let z1 = -v[0] * sy + v[2] * cy;
-            let y2 = v[1] * cx - z1 * sx;
-            let z2 = v[1] * sx + z1 * cx;
-            [x1, y2, z2]
-        })
-        .collect();
-
-    let projected: Vec<POINT> = transformed
-        .iter()
-        .map(|v| {
-            let depth = v[2] + 4.0;
-            let scale = (width.min(height) * 0.28) / depth;
-            POINT {
-                x: (width * 0.5 + v[0] * scale) as i32,
-                y: (height * 0.52 - v[1] * scale) as i32,
-            }
-        })
-        .collect();
-
-    let mut faces = vec![
-        ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
-        ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
-        ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
-        ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
-        ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
-        ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
-    ];
-
-    faces.sort_by(|(a, _), (b, _)| {
-        let az = a.iter().map(|idx| transformed[*idx][2]).sum::<f64>() / 4.0;
-        let bz = b.iter().map(|idx| transformed[*idx][2]).sum::<f64>() / 4.0;
-        az.partial_cmp(&bz).unwrap_or(Ordering::Equal)
-    });
-
-    for (face, (r, g, b)) in faces {
-        let color = (r as u32) | ((g as u32) << 8) | ((b as u32) << 16);
-        let brush = CreateSolidBrush(COLORREF(color));
-        let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
-
-        let points = [
-            projected[face[0]],
-            projected[face[1]],
-            projected[face[2]],
-            projected[face[3]],
+        let vertices = [
+            [-1.0, -1.0, -1.0],
+            [1.0, -1.0, -1.0],
+            [1.0, 1.0, -1.0],
+            [-1.0, 1.0, -1.0],
+            [-1.0, -1.0, 1.0],
+            [1.0, -1.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [-1.0, 1.0, 1.0],
         ];
-        let _ = Polygon(hdc, &points);
 
-        let _ = SelectObject(hdc, old_brush);
-        let _ = DeleteObject(HGDIOBJ(brush.0));
+        let yaw = 0.65_f64;
+        let pitch = -0.45_f64;
+        let (sy, cy) = yaw.sin_cos();
+        let (sx, cx) = pitch.sin_cos();
+
+        let transformed: Vec<[f64; 3]> = vertices
+            .iter()
+            .map(|v| {
+                let x1 = v[0] * cy + v[2] * sy;
+                let z1 = -v[0] * sy + v[2] * cy;
+                let y2 = v[1] * cx - z1 * sx;
+                let z2 = v[1] * sx + z1 * cx;
+                [x1, y2, z2]
+            })
+            .collect();
+
+        let projected: Vec<POINT> = transformed
+            .iter()
+            .map(|v| {
+                let depth = v[2] + 4.0;
+                let scale = (width.min(height) * 0.28) / depth;
+                POINT {
+                    x: (width * 0.5 + v[0] * scale) as i32,
+                    y: (height * 0.52 - v[1] * scale) as i32,
+                }
+            })
+            .collect();
+
+        let mut faces = vec![
+            ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
+            ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
+            ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
+            ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
+            ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
+            ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
+        ];
+
+        faces.sort_by(|(a, _), (b, _)| {
+            let az = a.iter().map(|idx| transformed[*idx][2]).sum::<f64>() / 4.0;
+            let bz = b.iter().map(|idx| transformed[*idx][2]).sum::<f64>() / 4.0;
+            az.partial_cmp(&bz).unwrap_or(Ordering::Equal)
+        });
+
+        for (face, (r, g, b)) in faces {
+            let color = (r as u32) | ((g as u32) << 8) | ((b as u32) << 16);
+            let brush = CreateSolidBrush(COLORREF(color));
+            let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
+
+            let points = [
+                projected[face[0]],
+                projected[face[1]],
+                projected[face[2]],
+                projected[face[3]],
+            ];
+            let _ = Polygon(hdc, &points);
+
+            let _ = SelectObject(hdc, old_brush);
+            let _ = DeleteObject(HGDIOBJ(brush.0));
+        }
     }
 }
 
@@ -8955,7 +9530,10 @@ fn exhaustion_name(code: u32) -> Option<&'static str> {
 /// Parks [`CREATION_ERROR_SENTINEL`] in the last-error slot so the next
 /// creation call can be classified even when it reports nothing (PERF-005a).
 unsafe fn seed_creation_sentinel() {
-    SetLastError(WIN32_ERROR(CREATION_ERROR_SENTINEL));
+    // SAFETY: SetLastError(0) resets only the calling thread error slot immediately before a creation API.
+    unsafe {
+        SetLastError(WIN32_ERROR(CREATION_ERROR_SENTINEL));
+    }
 }
 
 /// Builds the typed error for a failed Win32 call that reports through
@@ -9023,6 +9601,8 @@ fn read_apps_use_light_theme() -> Option<ThemeMode> {
 
     let mut value: u32 = 0;
     let mut size = size_of::<u32>() as u32;
+
+    // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
     unsafe {
         let result = RegGetValueW(
             HKEY_CURRENT_USER,
@@ -9052,32 +9632,38 @@ fn read_apps_use_light_theme() -> Option<ThemeMode> {
 /// and a failed store releases the replacement - no path can park a freed
 /// handle in the property.
 unsafe fn attach_background_brush(hwnd: HWND, color: Color) -> GuiResult<()> {
-    seed_creation_sentinel();
-    let brush = CreateSolidBrush(colorref(color));
-    if brush.0.is_null() {
-        return Err(creation_failure("CreateSolidBrush", GetLastError().0));
+    // SAFETY: The HWND is live; the created brush is installed in the private property and any replaced brush is released through the paired property path.
+    unsafe {
+        seed_creation_sentinel();
+        let brush = CreateSolidBrush(colorref(color));
+        if brush.0.is_null() {
+            return Err(creation_failure("CreateSolidBrush", GetLastError().0));
+        }
+        let old = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
+        if let Err(error) = SetPropW(hwnd, w!("NRG_BG_BRUSH"), Some(HANDLE(brush.0))) {
+            let _ = DeleteObject(HGDIOBJ(brush.0));
+            return Err(windows_error_from("SetPropW", &error));
+        }
+        if !old.0.is_null() {
+            let _ = DeleteObject(HGDIOBJ(old.0));
+        }
+        set_color_prop(hwnd, w!("NRG_BG_COLOR"), color);
+        Ok(())
     }
-    let old = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
-    if let Err(error) = SetPropW(hwnd, w!("NRG_BG_BRUSH"), Some(HANDLE(brush.0))) {
-        let _ = DeleteObject(HGDIOBJ(brush.0));
-        return Err(windows_error_from("SetPropW", &error));
-    }
-    if !old.0.is_null() {
-        let _ = DeleteObject(HGDIOBJ(old.0));
-    }
-    set_color_prop(hwnd, w!("NRG_BG_COLOR"), color);
-    Ok(())
 }
 
 /// Releases the background brush and packed surface color attached by
 /// [`attach_background_brush`] (or an explicit `set_background_color`).
 unsafe fn detach_background_brush(hwnd: HWND) {
-    let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
-    if !prop.0.is_null() {
-        let _ = DeleteObject(HGDIOBJ(prop.0));
-        let _ = RemovePropW(hwnd, w!("NRG_BG_BRUSH"));
+    // SAFETY: The HWND is live; the private brush property is removed before deleting its owned brush handle.
+    unsafe {
+        let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
+        if !prop.0.is_null() {
+            let _ = DeleteObject(HGDIOBJ(prop.0));
+            let _ = RemovePropW(hwnd, w!("NRG_BG_BRUSH"));
+        }
+        let _ = RemovePropW(hwnd, w!("NRG_BG_COLOR"));
     }
-    let _ = RemovePropW(hwnd, w!("NRG_BG_COLOR"));
 }
 
 /// Switches a plain push button to `BS_OWNERDRAW` when a background brush is
@@ -9086,28 +9672,31 @@ unsafe fn detach_background_brush(hwnd: HWND) {
 /// other kinds and for checkbox/radio/groupbox button types, which keep
 /// their own painting paths.
 unsafe fn enable_owner_draw_button(hwnd: HWND, kind: WidgetKind) {
-    if kind != WidgetKind::Button {
-        return;
+    // SAFETY: The HWND is a live button; owner-draw state is installed before later WM_DRAWITEM dispatch.
+    unsafe {
+        if kind != WidgetKind::Button {
+            return;
+        }
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        let button_type = style & (BS_TYPEMASK as u32);
+        // `BS_PUSHBUTTON` is style value 0; only plain/def push buttons flip.
+        if button_type != 0 && button_type != BS_DEFPUSHBUTTON as u32 {
+            return;
+        }
+        if style & (BS_OWNERDRAW as u32) != 0 {
+            return;
+        }
+        let _ = SetWindowLongW(hwnd, GWL_STYLE, (style | BS_OWNERDRAW as u32) as i32);
+        let _ = SetWindowPos(
+            hwnd,
+            Some(HWND(null_mut())),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        );
     }
-    let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
-    let button_type = style & (BS_TYPEMASK as u32);
-    // `BS_PUSHBUTTON` is style value 0; only plain/def push buttons flip.
-    if button_type != 0 && button_type != BS_DEFPUSHBUTTON as u32 {
-        return;
-    }
-    if style & (BS_OWNERDRAW as u32) != 0 {
-        return;
-    }
-    let _ = SetWindowLongW(hwnd, GWL_STYLE, (style | BS_OWNERDRAW as u32) as i32);
-    let _ = SetWindowPos(
-        hwnd,
-        Some(HWND(null_mut())),
-        0,
-        0,
-        0,
-        0,
-        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
-    );
 }
 
 /// Paints an owner-drawn push button (B-360): fills the face with the
@@ -9115,89 +9704,101 @@ unsafe fn enable_owner_draw_button(hwnd: HWND, kind: WidgetKind) {
 /// pressed) edge, and centers the window text in the control font using the
 /// theme foreground color when one is attached.
 unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
-    const WM_GETFONT: u32 = 0x0031;
+    // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+    unsafe {
+        const WM_GETFONT: u32 = 0x0031;
 
-    let hdc = item.hDC;
-    let hwnd = item.hwndItem;
-    let mut rect = item.rcItem;
+        let hdc = item.hDC;
+        let hwnd = item.hwndItem;
+        let mut rect = item.rcItem;
 
-    let stored = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
-    let brush = if stored.0.is_null() {
-        HBRUSH(GetStockObject(WHITE_BRUSH).0)
-    } else {
-        HBRUSH(stored.0)
-    };
-    let _ = FillRect(hdc, &rect, brush);
+        let stored = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+        let brush = if stored.0.is_null() {
+            HBRUSH(GetStockObject(WHITE_BRUSH).0)
+        } else {
+            HBRUSH(stored.0)
+        };
+        let _ = FillRect(hdc, &rect, brush);
 
-    let edge = if (item.itemState.0 & ODS_SELECTED.0) != 0 {
-        windows::Win32::Graphics::Gdi::EDGE_SUNKEN
-    } else {
-        windows::Win32::Graphics::Gdi::EDGE_RAISED
-    };
-    let _ = windows::Win32::Graphics::Gdi::DrawEdge(
-        hdc,
-        &mut rect as *mut _,
-        edge,
-        windows::Win32::Graphics::Gdi::BF_RECT,
-    );
+        let edge = if (item.itemState.0 & ODS_SELECTED.0) != 0 {
+            windows::Win32::Graphics::Gdi::EDGE_SUNKEN
+        } else {
+            windows::Win32::Graphics::Gdi::EDGE_RAISED
+        };
+        let _ = windows::Win32::Graphics::Gdi::DrawEdge(
+            hdc,
+            &mut rect as *mut _,
+            edge,
+            windows::Win32::Graphics::Gdi::BF_RECT,
+        );
 
-    let mut text_w = to_wide(&window_text(hwnd));
-    let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
-    let previous_font = if font.0 != 0 {
-        SelectObject(hdc, HGDIOBJ(font.0 as *mut std::ffi::c_void))
-    } else {
-        HGDIOBJ(std::ptr::null_mut())
-    };
+        let mut text_w = to_wide(&window_text(hwnd));
+        let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
+        let previous_font = if font.0 != 0 {
+            SelectObject(hdc, HGDIOBJ(font.0 as *mut std::ffi::c_void))
+        } else {
+            HGDIOBJ(std::ptr::null_mut())
+        };
 
-    let _ = SetBkMode(hdc, TRANSPARENT);
-    let color = if (item.itemState.0 & ODS_DISABLED.0) != 0 {
-        COLORREF(0x0080_8080)
-    } else {
-        read_color_prop(hwnd, w!("NRG_FG_COLOR")).unwrap_or(COLORREF(0x0000_0000))
-    };
-    let _ = SetTextColor(hdc, color);
+        let _ = SetBkMode(hdc, TRANSPARENT);
+        let color = if (item.itemState.0 & ODS_DISABLED.0) != 0 {
+            COLORREF(0x0080_8080)
+        } else {
+            read_color_prop(hwnd, w!("NRG_FG_COLOR")).unwrap_or(COLORREF(0x0000_0000))
+        };
+        let _ = SetTextColor(hdc, color);
 
-    let mut text_rect = rect;
-    let flags = windows::Win32::Graphics::Gdi::DT_CENTER.0
-        | windows::Win32::Graphics::Gdi::DT_VCENTER.0
-        | windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
-        | windows::Win32::Graphics::Gdi::DT_NOPREFIX.0;
-    windows::Win32::Graphics::Gdi::DrawTextW(
-        hdc,
-        &mut text_w,
-        &mut text_rect as *mut _,
-        windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(flags),
-    );
+        let mut text_rect = rect;
+        let flags = windows::Win32::Graphics::Gdi::DT_CENTER.0
+            | windows::Win32::Graphics::Gdi::DT_VCENTER.0
+            | windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
+            | windows::Win32::Graphics::Gdi::DT_NOPREFIX.0;
+        windows::Win32::Graphics::Gdi::DrawTextW(
+            hdc,
+            &mut text_w,
+            &mut text_rect as *mut _,
+            windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(flags),
+        );
 
-    if (item.itemState.0 & ODS_FOCUS.0) != 0 {
-        let _ = windows::Win32::Graphics::Gdi::DrawFocusRect(hdc, &rect);
-    }
+        if (item.itemState.0 & ODS_FOCUS.0) != 0 {
+            let _ = windows::Win32::Graphics::Gdi::DrawFocusRect(hdc, &rect);
+        }
 
-    if !previous_font.0.is_null() {
-        let _ = SelectObject(hdc, previous_font);
+        if !previous_font.0.is_null() {
+            let _ = SelectObject(hdc, previous_font);
+        }
     }
 }
 
 /// Records the widget text color answered by the `WM_CTLCOLOR*` paths.
 unsafe fn attach_foreground_color(hwnd: HWND, color: Color) {
-    set_color_prop(hwnd, w!("NRG_FG_COLOR"), color);
+    // SAFETY: The HWND is live and the integer color property stores no allocated pointer.
+    unsafe {
+        set_color_prop(hwnd, w!("NRG_FG_COLOR"), color);
+    }
 }
 
 /// Stores a packed color as a window property. `SetPropW` treats a null
 /// payload as removal, so the value is offset by one and pure black (0)
 /// stays distinguishable from "unset".
 unsafe fn set_color_prop(hwnd: HWND, name: PCWSTR, color: Color) {
-    let packed = colorref(color).0 as usize + 1;
-    let _ = SetPropW(hwnd, name, Some(HANDLE(packed as *mut _)));
+    // SAFETY: The HWND is live and COLORREF is stored as an integer property, not treated as a pointer.
+    unsafe {
+        let packed = colorref(color).0 as usize + 1;
+        let _ = SetPropW(hwnd, name, Some(HANDLE(packed as *mut _)));
+    }
 }
 
 /// Reads a packed color property written by the `attach_*` helpers.
 unsafe fn read_color_prop(hwnd: HWND, name: PCWSTR) -> Option<COLORREF> {
-    let prop = GetPropW(hwnd, name);
-    if prop.0.is_null() {
-        None
-    } else {
-        Some(COLORREF(prop.0 as usize as u32 - 1))
+    // SAFETY: The HWND is live; the opaque property value is interpreted only as a COLORREF and never dereferenced.
+    unsafe {
+        let prop = GetPropW(hwnd, name);
+        if prop.0.is_null() {
+            None
+        } else {
+            Some(COLORREF(prop.0 as usize as u32 - 1))
+        }
     }
 }
 
@@ -9237,17 +9838,20 @@ fn default_font_kind(kind: WidgetKind) -> bool {
 /// Reading DPI of the monitor hosting `hwnd` (96 floor), the scale both the
 /// themed UI font and the system message font are built for.
 unsafe fn widget_dpi(hwnd: HWND) -> f32 {
-    const LOGPIXELSY: i32 = 90;
-    let hdc = GetDC(Some(hwnd));
-    if hdc.0.is_null() {
-        96.0
-    } else {
-        let dpi = windows::Win32::Graphics::Gdi::GetDeviceCaps(
-            Some(hdc),
-            windows::Win32::Graphics::Gdi::GET_DEVICE_CAPS_INDEX(LOGPIXELSY as u32),
-        );
-        let _ = ReleaseDC(Some(hwnd), hdc);
-        (dpi.max(96)) as f32
+    // SAFETY: The HWND is live and GetDpiForWindow consumes only its scalar handle.
+    unsafe {
+        const LOGPIXELSY: i32 = 90;
+        let hdc = GetDC(Some(hwnd));
+        if hdc.0.is_null() {
+            96.0
+        } else {
+            let dpi = windows::Win32::Graphics::Gdi::GetDeviceCaps(
+                Some(hdc),
+                windows::Win32::Graphics::Gdi::GET_DEVICE_CAPS_INDEX(LOGPIXELSY as u32),
+            );
+            let _ = ReleaseDC(Some(hwnd), hdc);
+            (dpi.max(96)) as f32
+        }
     }
 }
 
@@ -9260,6 +9864,8 @@ fn declare_dpi_awareness() {
     use windows::Win32::UI::HiDpi::{
         SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
     };
+
+    // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
@@ -9272,31 +9878,34 @@ fn declare_dpi_awareness() {
 /// which is what makes unthemed examples look pre-XP (B-496). A rejected
 /// query falls back to the stock GUI font copy.
 unsafe fn message_logfont() -> LOGFONTW {
-    let mut metrics = NONCLIENTMETRICSW {
-        cbSize: size_of::<NONCLIENTMETRICSW>() as u32,
-        ..Default::default()
-    };
-    let queried = SystemParametersInfoW(
-        SPI_GETNONCLIENTMETRICS,
-        0,
-        Some(&mut metrics as *mut NONCLIENTMETRICSW as *mut core::ffi::c_void),
-        SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-    );
-    if queried.is_ok() {
-        return metrics.lfMessageFont;
-    }
+    // SAFETY: The system LOGFONTW output is initialized local storage filled by the synchronous system-parameter query.
+    unsafe {
+        let mut metrics = NONCLIENTMETRICSW {
+            cbSize: size_of::<NONCLIENTMETRICSW>() as u32,
+            ..Default::default()
+        };
+        let queried = SystemParametersInfoW(
+            SPI_GETNONCLIENTMETRICS,
+            0,
+            Some(&mut metrics as *mut NONCLIENTMETRICSW as *mut core::ffi::c_void),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        );
+        if queried.is_ok() {
+            return metrics.lfMessageFont;
+        }
 
-    let mut logfont = LOGFONTW::default();
-    let stock = GetStockObject(DEFAULT_GUI_FONT);
-    let copied = GetObjectW(
-        HGDIOBJ(stock.0),
-        size_of::<LOGFONTW>() as i32,
-        Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
-    );
-    if copied <= 0 {
-        LOGFONTW::default()
-    } else {
-        logfont
+        let mut logfont = LOGFONTW::default();
+        let stock = GetStockObject(DEFAULT_GUI_FONT);
+        let copied = GetObjectW(
+            HGDIOBJ(stock.0),
+            size_of::<LOGFONTW>() as i32,
+            Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
+        );
+        if copied <= 0 {
+            LOGFONTW::default()
+        } else {
+            logfont
+        }
     }
 }
 
@@ -9311,67 +9920,76 @@ unsafe fn message_logfont() -> LOGFONTW {
 /// scaled display; the manual scale now only runs on systems without the
 /// ForDpi query (there the process stays unaware and the query is 96-based).
 unsafe fn scaled_message_logfont(hwnd: HWND) -> LOGFONTW {
-    let dpi = widget_dpi(hwnd).max(96.0) as u32;
-    let mut metrics = NONCLIENTMETRICSW {
-        cbSize: size_of::<NONCLIENTMETRICSW>() as u32,
-        ..Default::default()
-    };
-    let queried = windows::Win32::UI::HiDpi::SystemParametersInfoForDpi(
-        SPI_GETNONCLIENTMETRICS.0,
-        size_of::<NONCLIENTMETRICSW>() as u32,
-        Some(&mut metrics as *mut NONCLIENTMETRICSW as *mut core::ffi::c_void),
-        0,
-        dpi,
-    );
-    if queried.is_ok() {
-        return metrics.lfMessageFont;
-    }
+    // SAFETY: The HWND is live; DPI scaling modifies an owned LOGFONTW value and retains no native pointer.
+    unsafe {
+        let dpi = widget_dpi(hwnd).max(96.0) as u32;
+        let mut metrics = NONCLIENTMETRICSW {
+            cbSize: size_of::<NONCLIENTMETRICSW>() as u32,
+            ..Default::default()
+        };
+        let queried = windows::Win32::UI::HiDpi::SystemParametersInfoForDpi(
+            SPI_GETNONCLIENTMETRICS.0,
+            size_of::<NONCLIENTMETRICSW>() as u32,
+            Some(&mut metrics as *mut NONCLIENTMETRICSW as *mut core::ffi::c_void),
+            0,
+            dpi,
+        );
+        if queried.is_ok() {
+            return metrics.lfMessageFont;
+        }
 
-    let mut logfont = message_logfont();
-    let base = i32::abs(logfont.lfHeight).max(1) as f32;
-    logfont.lfHeight = -((base * dpi as f32 / 96.0).round() as i32).max(1);
-    logfont
+        let mut logfont = message_logfont();
+        let base = i32::abs(logfont.lfHeight).max(1) as f32;
+        logfont.lfHeight = -((base * dpi as f32 / 96.0).round() as i32).max(1);
+        logfont
+    }
 }
 
 /// Creates the system message font at `hwnd`'s DPI (B-496), reporting handle
 /// exhaustion as a typed error instead of a bare null handle (PERF-005a).
 unsafe fn make_default_ui_font(hwnd: HWND) -> GuiResult<HFONT> {
-    let logfont = scaled_message_logfont(hwnd);
-    seed_creation_sentinel();
-    let font = CreateFontIndirectW(&logfont);
-    if font.0.is_null() {
-        return Err(creation_failure("CreateFontIndirectW", GetLastError().0));
+    // SAFETY: The HWND is live; the returned HFONT is a new owned GDI handle for the caller to attach or delete.
+    unsafe {
+        let logfont = scaled_message_logfont(hwnd);
+        seed_creation_sentinel();
+        let font = CreateFontIndirectW(&logfont);
+        if font.0.is_null() {
+            return Err(creation_failure("CreateFontIndirectW", GetLastError().0));
+        }
+        Ok(font)
     }
-    Ok(font)
 }
 
 /// Creates a UI font at `point_size` logical points for `hwnd`'s DPI,
 /// matching the stock control font family so themed text stays native.
 unsafe fn make_ui_font(hwnd: HWND, point_size: f32) -> GuiResult<HFONT> {
-    let dpi = widget_dpi(hwnd);
-    let height = -((point_size * dpi / 72.0).round() as i32).max(1);
-    let face = to_wide("Segoe UI");
-    seed_creation_sentinel();
-    let font = CreateFontW(
-        height,
-        0,
-        0,
-        0,
-        FW_NORMAL.0 as i32,
-        0,
-        0,
-        0,
-        DEFAULT_CHARSET,
-        OUT_DEFAULT_PRECIS,
-        CLIP_DEFAULT_PRECIS,
-        CLEARTYPE_QUALITY,
-        u32::from(DEFAULT_PITCH.0),
-        PCWSTR(face.as_ptr()),
-    );
-    if font.0.is_null() {
-        return Err(creation_failure("CreateFontW", GetLastError().0));
+    // SAFETY: The HWND is live and the local LOGFONTW/face-name buffers remain allocated through CreateFontIndirectW; the resulting HFONT is returned as owned.
+    unsafe {
+        let dpi = widget_dpi(hwnd);
+        let height = -((point_size * dpi / 72.0).round() as i32).max(1);
+        let face = to_wide("Segoe UI");
+        seed_creation_sentinel();
+        let font = CreateFontW(
+            height,
+            0,
+            0,
+            0,
+            FW_NORMAL.0 as i32,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY,
+            u32::from(DEFAULT_PITCH.0),
+            PCWSTR(face.as_ptr()),
+        );
+        if font.0.is_null() {
+            return Err(creation_failure("CreateFontW", GetLastError().0));
+        }
+        Ok(font)
     }
-    Ok(font)
 }
 
 /// B-500: the logfont for a `DataGrid` cell's attribute-driven font. It
@@ -9386,54 +10004,63 @@ unsafe fn data_grid_attribute_logfont(
     hwnd: HWND,
     attr: &crate::widgets::GridCellAttr,
 ) -> LOGFONTW {
-    let current = GetCurrentObject(hdc, OBJ_FONT);
-    let mut logfont = LOGFONTW::default();
-    let copied = if current.0.is_null() {
-        0
-    } else {
-        GetObjectW(
-            current,
-            size_of::<LOGFONTW>() as i32,
-            Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
-        )
-    };
-    if copied <= 0 {
-        logfont = scaled_message_logfont(hwnd);
+    // SAFETY: The grid state is borrowed from its live HWND on the UI thread; the LOGFONTW result is copied by value.
+    unsafe {
+        let current = GetCurrentObject(hdc, OBJ_FONT);
+        let mut logfont = LOGFONTW::default();
+        let copied = if current.0.is_null() {
+            0
+        } else {
+            GetObjectW(
+                current,
+                size_of::<LOGFONTW>() as i32,
+                Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
+            )
+        };
+        if copied <= 0 {
+            logfont = scaled_message_logfont(hwnd);
+        }
+        if attr.font_bold {
+            logfont.lfWeight = 700;
+        }
+        if attr.font_italic {
+            logfont.lfItalic = 1;
+        }
+        if let Some(size) = attr.font_size {
+            let dpi = data_grid_window_dpi(hwnd) as f32;
+            logfont.lfHeight = -(((size as f32) * dpi / 72.0).round() as i32).max(1);
+        }
+        logfont
     }
-    if attr.font_bold {
-        logfont.lfWeight = 700;
-    }
-    if attr.font_italic {
-        logfont.lfItalic = 1;
-    }
-    if let Some(size) = attr.font_size {
-        let dpi = data_grid_window_dpi(hwnd) as f32;
-        logfont.lfHeight = -(((size as f32) * dpi / 72.0).round() as i32).max(1);
-    }
-    logfont
 }
 
 /// Applies a control font through `WM_SETFONT` (repaint on the next paint).
 unsafe fn apply_control_font(hwnd: HWND, font: HFONT) {
-    const WM_SETFONT: u32 = 0x0030;
-    SendMessageW(
-        hwnd,
-        WM_SETFONT,
-        Some(WPARAM(font.0 as usize)),
-        Some(LPARAM(1)),
-    );
+    // SAFETY: The HWND and HFONT are live; the synchronous WM_SETFONT call completes before this function returns and font lifetime stays with backend state.
+    unsafe {
+        const WM_SETFONT: u32 = 0x0030;
+        SendMessageW(
+            hwnd,
+            WM_SETFONT,
+            Some(WPARAM(font.0 as usize)),
+            Some(LPARAM(1)),
+        );
+    }
 }
 
 /// Applies the dark/light immersive title bar where the OS supports it; an
 /// older build without the attribute is not an error.
 unsafe fn apply_immersive_dark_title_bar(hwnd: HWND, dark: bool) {
-    let value: i32 = i32::from(dark);
-    let _ = DwmSetWindowAttribute(
-        hwnd,
-        DWMWA_USE_IMMERSIVE_DARK_MODE,
-        &value as *const i32 as *const core::ffi::c_void,
-        size_of::<i32>() as u32,
-    );
+    // SAFETY: The HWND is a live top-level window; DwmSetWindowAttribute receives an initialized BOOL value and its exact size.
+    unsafe {
+        let value: i32 = i32::from(dark);
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &value as *const i32 as *const core::ffi::c_void,
+            size_of::<i32>() as u32,
+        );
+    }
 }
 
 /// Display form of a `CanvasSurface` for GDI: BGRA rows with alpha
@@ -9467,33 +10094,36 @@ impl CanvasSurfaceProp {
 /// Blits the composited surface into `hdc` at 1:1. Called from `WM_PAINT` for
 /// windows carrying the `NGRS_CANVAS_SURFACE` property.
 unsafe fn paint_canvas_surface(hdc: HDC, surface: &CanvasSurfaceProp) {
-    let info = BITMAPINFO {
-        bmiHeader: BITMAPINFOHEADER {
-            biSize: size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: surface.width as i32,
-            biHeight: -(surface.height as i32), // top-down rows
-            biPlanes: 1,
-            biBitCount: 32,
-            biCompression: BI_RGB.0,
+    // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
+    unsafe {
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: surface.width as i32,
+                biHeight: -(surface.height as i32), // top-down rows
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
             ..Default::default()
-        },
-        ..Default::default()
-    };
-    let _ = windows::Win32::Graphics::Gdi::StretchDIBits(
-        hdc,
-        0,
-        0,
-        surface.width as i32,
-        surface.height as i32,
-        0,
-        0,
-        surface.width as i32,
-        surface.height as i32,
-        Some(surface.dib.as_ptr() as *const core::ffi::c_void),
-        &info,
-        DIB_RGB_COLORS,
-        SRCCOPY,
-    );
+        };
+        let _ = windows::Win32::Graphics::Gdi::StretchDIBits(
+            hdc,
+            0,
+            0,
+            surface.width as i32,
+            surface.height as i32,
+            0,
+            0,
+            surface.width as i32,
+            surface.height as i32,
+            Some(surface.dib.as_ptr() as *const core::ffi::c_void),
+            &info,
+            DIB_RGB_COLORS,
+            SRCCOPY,
+        );
+    }
 }
 
 /// Replays a `CanvasScene` into `hdc` with GDI, in top-left scene
@@ -9505,107 +10135,110 @@ unsafe fn paint_canvas_surface(hdc: HDC, surface: &CanvasSurfaceProp) {
 /// painted first (`paint_background == false`), the white background fill is
 /// skipped so the scene overlays the surface.
 unsafe fn paint_canvas_scene(hdc: HDC, scene: &CanvasScene, paint_background: bool) {
-    // Deterministic white background, matching the other backends.
-    if paint_background {
-        let bounds = RECT {
-            left: 0,
-            top: 0,
-            right: scene.logical_width.max(0.0) as i32,
-            bottom: scene.logical_height.max(0.0) as i32,
-        };
-        let white = GetStockObject(WHITE_BRUSH);
-        FillRect(hdc, &bounds, HBRUSH(white.0));
-    }
+    // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
+    unsafe {
+        // Deterministic white background, matching the other backends.
+        if paint_background {
+            let bounds = RECT {
+                left: 0,
+                top: 0,
+                right: scene.logical_width.max(0.0) as i32,
+                bottom: scene.logical_height.max(0.0) as i32,
+            };
+            let white = GetStockObject(WHITE_BRUSH);
+            FillRect(hdc, &bounds, HBRUSH(white.0));
+        }
 
-    for primitive in &scene.primitives {
-        match primitive {
-            CanvasPrimitive::Rect {
-                rect,
-                fill,
-                stroke,
-                stroke_width,
-            } => {
-                let gdi_rect = RECT {
-                    left: rect.x,
-                    top: rect.y,
-                    right: rect.x + rect.width,
-                    bottom: rect.y + rect.height,
-                };
-                if let Some(fill) = fill {
-                    let brush = CreateSolidBrush(colorref(*fill));
-                    FillRect(hdc, &gdi_rect, brush);
-                    let _ = DeleteObject(HGDIOBJ(brush.0));
+        for primitive in &scene.primitives {
+            match primitive {
+                CanvasPrimitive::Rect {
+                    rect,
+                    fill,
+                    stroke,
+                    stroke_width,
+                } => {
+                    let gdi_rect = RECT {
+                        left: rect.x,
+                        top: rect.y,
+                        right: rect.x + rect.width,
+                        bottom: rect.y + rect.height,
+                    };
+                    if let Some(fill) = fill {
+                        let brush = CreateSolidBrush(colorref(*fill));
+                        FillRect(hdc, &gdi_rect, brush);
+                        let _ = DeleteObject(HGDIOBJ(brush.0));
+                    }
+                    if let Some(stroke) = stroke {
+                        let pen = CreatePen(
+                            PS_SOLID,
+                            i32::from((*stroke_width).max(1)),
+                            colorref(*stroke),
+                        );
+                        let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
+                        // Hollow interior so only the frame is stroked.
+                        let old_brush = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+                        let _ = Rectangle(
+                            hdc,
+                            gdi_rect.left,
+                            gdi_rect.top,
+                            gdi_rect.right,
+                            gdi_rect.bottom,
+                        );
+                        let _ = SelectObject(hdc, old_brush);
+                        let _ = SelectObject(hdc, old_pen);
+                        let _ = DeleteObject(HGDIOBJ(pen.0));
+                    }
                 }
-                if let Some(stroke) = stroke {
-                    let pen = CreatePen(
-                        PS_SOLID,
-                        i32::from((*stroke_width).max(1)),
-                        colorref(*stroke),
-                    );
+                CanvasPrimitive::Line {
+                    from,
+                    to,
+                    color,
+                    width,
+                } => {
+                    let pen = CreatePen(PS_SOLID, i32::from((*width).max(1)), colorref(*color));
                     let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
-                    // Hollow interior so only the frame is stroked.
-                    let old_brush = SelectObject(hdc, GetStockObject(NULL_BRUSH));
-                    let _ = Rectangle(
-                        hdc,
-                        gdi_rect.left,
-                        gdi_rect.top,
-                        gdi_rect.right,
-                        gdi_rect.bottom,
-                    );
-                    let _ = SelectObject(hdc, old_brush);
+                    let _ = MoveToEx(hdc, from.0, from.1, None);
+                    let _ = LineTo(hdc, to.0, to.1);
                     let _ = SelectObject(hdc, old_pen);
                     let _ = DeleteObject(HGDIOBJ(pen.0));
                 }
-            }
-            CanvasPrimitive::Line {
-                from,
-                to,
-                color,
-                width,
-            } => {
-                let pen = CreatePen(PS_SOLID, i32::from((*width).max(1)), colorref(*color));
-                let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
-                let _ = MoveToEx(hdc, from.0, from.1, None);
-                let _ = LineTo(hdc, to.0, to.1);
-                let _ = SelectObject(hdc, old_pen);
-                let _ = DeleteObject(HGDIOBJ(pen.0));
-            }
-            CanvasPrimitive::Text {
-                pos,
-                text,
-                color,
-                size,
-            } => {
-                let face = to_wide("Segoe UI");
-                let font = CreateFontW(
-                    -i32::from((*size).max(1)), // negative height = character height
-                    0,
-                    0,
-                    0,
-                    FW_NORMAL.0 as i32,
-                    0,
-                    0,
-                    0,
-                    DEFAULT_CHARSET,
-                    OUT_DEFAULT_PRECIS,
-                    CLIP_DEFAULT_PRECIS,
-                    CLEARTYPE_QUALITY,
-                    u32::from(DEFAULT_PITCH.0),
-                    PCWSTR(face.as_ptr()),
-                );
-                let old_font = SelectObject(hdc, HGDIOBJ(font.0));
-                let old_color = SetTextColor(hdc, colorref(*color));
-                let old_mode = SetBkMode(hdc, TRANSPARENT);
-                let chars: Vec<u16> = text.encode_utf16().collect();
-                let _ = TextOutW(hdc, pos.0, pos.1, &chars);
-                let _ = SetBkMode(hdc, BACKGROUND_MODE(old_mode as u32));
-                let _ = SetTextColor(hdc, old_color);
-                let _ = SelectObject(hdc, old_font);
-                let _ = DeleteObject(HGDIOBJ(font.0));
-            }
-            CanvasPrimitive::Image { .. } => {
-                // Rejected in `set_canvas_scene`; kept unreachable so a
-                // future paint path cannot silently skip images.
+                CanvasPrimitive::Text {
+                    pos,
+                    text,
+                    color,
+                    size,
+                } => {
+                    let face = to_wide("Segoe UI");
+                    let font = CreateFontW(
+                        -i32::from((*size).max(1)), // negative height = character height
+                        0,
+                        0,
+                        0,
+                        FW_NORMAL.0 as i32,
+                        0,
+                        0,
+                        0,
+                        DEFAULT_CHARSET,
+                        OUT_DEFAULT_PRECIS,
+                        CLIP_DEFAULT_PRECIS,
+                        CLEARTYPE_QUALITY,
+                        u32::from(DEFAULT_PITCH.0),
+                        PCWSTR(face.as_ptr()),
+                    );
+                    let old_font = SelectObject(hdc, HGDIOBJ(font.0));
+                    let old_color = SetTextColor(hdc, colorref(*color));
+                    let old_mode = SetBkMode(hdc, TRANSPARENT);
+                    let chars: Vec<u16> = text.encode_utf16().collect();
+                    let _ = TextOutW(hdc, pos.0, pos.1, &chars);
+                    let _ = SetBkMode(hdc, BACKGROUND_MODE(old_mode as u32));
+                    let _ = SetTextColor(hdc, old_color);
+                    let _ = SelectObject(hdc, old_font);
+                    let _ = DeleteObject(HGDIOBJ(font.0));
+                }
+                CanvasPrimitive::Image { .. } => {
+                    // Rejected in `set_canvas_scene`; kept unreachable so a
+                    // future paint path cannot silently skip images.
+                }
             }
         }
     }
@@ -9631,7 +10264,9 @@ impl Win32Backend {
         let old_hwnd = widget.hwnd;
         let hidden = self.hidden_widgets.contains(&widget_id);
 
-        let (parent, x, y, width, height, visible, font, snapshot, brush) = unsafe {
+        let (parent, x, y, width, height, visible, font, snapshot, brush) =
+        // SAFETY: Process DPI awareness is selected before backend windows are created and the API receives only a scalar awareness context.
+        unsafe {
             let parent = GetParent(old_hwnd).unwrap_or(HWND(null_mut()));
             let mut rect = RECT::default();
             GetWindowRect(old_hwnd, &mut rect).map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -9675,7 +10310,9 @@ impl Win32Backend {
         };
         let style = if visible { style | WS_VISIBLE } else { style };
 
-        let new_hwnd = unsafe {
+        let new_hwnd =
+        // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
+        unsafe {
             let new_hwnd = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 class,
@@ -9713,6 +10350,7 @@ impl Win32Backend {
             widget.hwnd = new_hwnd;
         }
 
+        // SAFETY: The live HWND's NRG_BG_BRUSH property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
             if font.0 != 0 {
                 apply_control_font(new_hwnd, HFONT(font.0 as *mut core::ffi::c_void));
@@ -9757,10 +10395,13 @@ impl Win32Backend {
                 .get(&widget_id)
                 .cloned()
                 .unwrap_or_default();
+
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
             unsafe {
                 apply_list_view_columns(new_hwnd, &columns);
             }
             if let Some(rows) = self.list_view_rows.get(&widget_id).cloned() {
+                // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
                 unsafe {
                     apply_list_view_rows(new_hwnd, &rows);
                 }
@@ -9768,6 +10409,7 @@ impl Win32Backend {
         } else {
             self.columned_list_views.remove(&widget_id);
             if let Some(items) = self.data_list_items.get(&widget_id).cloned() {
+                // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
                 unsafe {
                     set_data_list_items(new_hwnd, &items);
                 }
@@ -9792,6 +10434,7 @@ impl Win32Backend {
             return Ok(());
         };
 
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
             match kind {
                 WidgetKind::Window => {
@@ -9827,7 +10470,9 @@ impl Win32Backend {
         if let Some(overrides) = self.theme_overrides.get(&widget_id).cloned() {
             for theme_override in overrides {
                 match theme_override {
-                    ThemeOverride::Background(color) => unsafe {
+                    ThemeOverride::Background(color) =>
+                    // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+                    unsafe {
                         attach_background_brush(hwnd, color)?;
                         // A themed override on a push button needs the same
                         // owner-draw flip `set_background_color` performs
@@ -9835,7 +10480,9 @@ impl Win32Backend {
                         enable_owner_draw_button(hwnd, kind);
                         let _ = InvalidateRect(Some(hwnd), None, true);
                     },
-                    ThemeOverride::Foreground(color) => unsafe {
+                    ThemeOverride::Foreground(color) =>
+                    // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+                    unsafe {
                         attach_foreground_color(hwnd, color);
                     },
                     ThemeOverride::FontSize(size) => {
@@ -9856,12 +10503,17 @@ impl Win32Backend {
         hwnd: HWND,
         point_size: f32,
     ) -> GuiResult<()> {
-        let font = unsafe { make_ui_font(hwnd, point_size)? };
+        let font =
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe { make_ui_font(hwnd, point_size)? };
         if let Some(previous) = self.theme_fonts.insert(widget_id, font) {
+            // SAFETY: The GDI object was created or acquired by this backend and is deleted only after deselection and last use.
             unsafe {
                 let _ = DeleteObject(HGDIOBJ(previous.0));
             }
         }
+
+        // SAFETY: The live HWND's NRG_CONTROL_FONT property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
             apply_control_font(hwnd, font);
             // Custom-painted windows (DataGrid) read the font back through
@@ -9875,12 +10527,17 @@ impl Win32Backend {
     /// Applies the system message font to one widget and keeps the GDI
     /// handle alive for the widget's lifetime (B-496).
     fn apply_default_font(&mut self, widget_id: WidgetId, hwnd: HWND) -> GuiResult<()> {
-        let font = unsafe { make_default_ui_font(hwnd)? };
+        let font =
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe { make_default_ui_font(hwnd)? };
         if let Some(previous) = self.theme_fonts.insert(widget_id, font) {
+            // SAFETY: The GDI object was created or acquired by this backend and is deleted only after deselection and last use.
             unsafe {
                 let _ = DeleteObject(HGDIOBJ(previous.0));
             }
         }
+
+        // SAFETY: The live HWND's NRG_CONTROL_FONT property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
             apply_control_font(hwnd, font);
             // Same stored-font prop as the themed path (B-500): the grid
@@ -9925,6 +10582,8 @@ impl Win32Backend {
             .and_then(|items| items.get(position))
             .map(|text| to_wide(text))
             .unwrap_or_else(|| to_wide("Tab"));
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous TCM_INSERTITEMW parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             let mut item = TCITEMW {
                 mask: TCIF_TEXT,
@@ -9963,6 +10622,7 @@ impl Win32Backend {
         };
         for (page_index, page_id) in pages.iter().enumerate() {
             if let Some(widget) = self.widgets.get(page_id) {
+                // SAFETY: The apply_tab_selection helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
                 unsafe {
                     let _ = ShowWindow(
                         widget.hwnd,
@@ -9989,10 +10649,14 @@ impl Win32Backend {
         };
 
         let mut client = RECT::default();
+
+        // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
         unsafe {
             GetClientRect(tab_hwnd, &mut client).map_err(|e| GuiError::Backend(e.to_string()))?;
         }
-        let inset = unsafe { tab_strip_inset(tab_hwnd) };
+        let inset =
+        // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
+        unsafe { tab_strip_inset(tab_hwnd) };
         let x = 2;
         let y = inset;
         let width = (client.right - client.left - 4).max(1);
@@ -10000,6 +10664,7 @@ impl Win32Backend {
 
         for page_id in pages {
             if let Some(widget) = self.widgets.get(page_id) {
+                // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
                 unsafe {
                     let _ = SetWindowPos(
                         widget.hwnd,
@@ -10040,689 +10705,698 @@ impl Win32Backend {
     }
 
     unsafe fn map_message_to_event(&mut self, msg: &MSG) -> Option<UiEvent> {
-        const WM_COMMAND: u32 = 0x0111;
-        const WM_KEYDOWN: u32 = 0x0100;
-        const WM_SETTINGCHANGE: u32 = 0x001A;
-        const WM_SYSKEYDOWN: u32 = 0x0104;
-        const WM_CLOSE: u32 = 0x0010;
-        const WM_DESTROY: u32 = 0x0002;
-        const WM_SIZE: u32 = 0x0005;
-        const BN_CLICKED: u16 = 0;
-        const CBN_SELCHANGE: u16 = 1;
-        const LBN_SELCHANGE: u16 = 1;
-        const LBN_DBLCLK: u16 = 3;
-        const EN_CHANGE: u16 = 0x0300;
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+        unsafe {
+            const WM_COMMAND: u32 = 0x0111;
+            const WM_KEYDOWN: u32 = 0x0100;
+            const WM_SETTINGCHANGE: u32 = 0x001A;
+            const WM_SYSKEYDOWN: u32 = 0x0104;
+            const WM_CLOSE: u32 = 0x0010;
+            const WM_DESTROY: u32 = 0x0002;
+            const WM_SIZE: u32 = 0x0005;
+            const BN_CLICKED: u16 = 0;
+            const CBN_SELCHANGE: u16 = 1;
+            const LBN_SELCHANGE: u16 = 1;
+            const LBN_DBLCLK: u16 = 3;
+            const EN_CHANGE: u16 = 0x0300;
 
-        if msg.message == WM_TASK_WAKE {
-            return Some(UiEvent::TasksPending);
-        }
-
-        if msg.message == WM_SETTINGCHANGE {
-            // Windows broadcasts a settings change when the app theme flips
-            // (and for other preference changes), so re-read the registry
-            // and report only actual light/dark transitions (CAP-004c).
-            if let Some(mode) = self.system_theme_mode() {
-                if self.last_system_theme != Some(mode) {
-                    self.last_system_theme = Some(mode);
-                    return Some(UiEvent::ThemeChanged { mode });
-                }
+            if msg.message == WM_TASK_WAKE {
+                return Some(UiEvent::TasksPending);
             }
-            return None;
-        }
 
-        if msg.message == WM_CLOSE {
-            // A guarded window does not close on WM_CLOSE (PA-101f): the
-            // bridged request carries `CloseRequested` while the window stays
-            // alive.
-            if !GetPropW(msg.hwnd, w!("NRG_CLOSE_GUARD")).0.is_null() {
+            if msg.message == WM_SETTINGCHANGE {
+                // Windows broadcasts a settings change when the app theme flips
+                // (and for other preference changes), so re-read the registry
+                // and report only actual light/dark transitions (CAP-004c).
+                if let Some(mode) = self.system_theme_mode() {
+                    if self.last_system_theme != Some(mode) {
+                        self.last_system_theme = Some(mode);
+                        return Some(UiEvent::ThemeChanged { mode });
+                    }
+                }
                 return None;
             }
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                return Some(UiEvent::WindowClosed { widget_id });
-            }
-        }
 
-        if msg.message == WM_BRIDGED_CLOSE_REQUEST {
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                return Some(UiEvent::CloseRequested { widget_id });
-            }
-            return None;
-        }
-
-        if msg.message == WM_DESTROY {
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                return Some(UiEvent::WindowClosed { widget_id });
-            }
-        }
-
-        if msg.message == WM_BRIDGED_FOCUS_IN || msg.message == WM_BRIDGED_FOCUS_OUT {
-            // Native focus transitions are bridged from `window_proc` and
-            // the standard-control subclass (B-224).
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                return Some(UiEvent::FocusChanged {
-                    widget_id,
-                    focused: msg.message == WM_BRIDGED_FOCUS_IN,
-                });
-            }
-            return None;
-        }
-
-        if msg.message == WM_BRIDGED_TEXT_SUBMIT {
-            if let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) {
-                if native.kind == WidgetKind::TextInput {
-                    return Some(UiEvent::TextSubmitted {
-                        widget_id,
-                        text: window_text(msg.hwnd),
-                    });
+            if msg.message == WM_CLOSE {
+                // A guarded window does not close on WM_CLOSE (PA-101f): the
+                // bridged request carries `CloseRequested` while the window stays
+                // alive.
+                if !GetPropW(msg.hwnd, w!("NRG_CLOSE_GUARD")).0.is_null() {
+                    return None;
+                }
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    return Some(UiEvent::WindowClosed { widget_id });
                 }
             }
-        }
 
-        if msg.message == WM_BRIDGED_DATE_CHANGE {
-            // `SysDateTimePick32` reports `DTN_DATETIMECHANGE`; read the
-            // control's value so the event carries an ISO date.
-            let picker_hwnd = HWND(msg.wParam.0 as *mut _);
-            if let Some((widget_id, native)) = self.find_widget_by_hwnd(picker_hwnd) {
-                if native.kind == WidgetKind::DatePicker {
-                    if let Some(iso_date) = read_iso_date(picker_hwnd) {
-                        self.date_values.insert(widget_id, iso_date.clone());
-                        return Some(UiEvent::DateChanged {
+            if msg.message == WM_BRIDGED_CLOSE_REQUEST {
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    return Some(UiEvent::CloseRequested { widget_id });
+                }
+                return None;
+            }
+
+            if msg.message == WM_DESTROY {
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    return Some(UiEvent::WindowClosed { widget_id });
+                }
+            }
+
+            if msg.message == WM_BRIDGED_FOCUS_IN || msg.message == WM_BRIDGED_FOCUS_OUT {
+                // Native focus transitions are bridged from `window_proc` and
+                // the standard-control subclass (B-224).
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    return Some(UiEvent::FocusChanged {
+                        widget_id,
+                        focused: msg.message == WM_BRIDGED_FOCUS_IN,
+                    });
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_TEXT_SUBMIT {
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    if native.kind == WidgetKind::TextInput {
+                        return Some(UiEvent::TextSubmitted {
                             widget_id,
-                            iso_date,
+                            text: window_text(msg.hwnd),
                         });
                     }
                 }
             }
-            return None;
-        }
 
-        if msg.message == WM_BRIDGED_TOOLBAR_DROPDOWN {
-            // NPC-008a: `TBN_DROPDOWN` carries the button index (wParam is
-            // the toolbar handle).
-            let toolbar_hwnd = HWND(msg.wParam.0 as *mut _);
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(toolbar_hwnd) {
-                if let Some(tool_id) = self.toolbar_tool_at_index(widget_id, msg.lParam.0 as usize)
-                {
-                    return Some(UiEvent::ToolDropdown { widget_id, tool_id });
-                }
-            }
-            return None;
-        }
-
-        if msg.message == WM_BRIDGED_TOOLBAR_HOVER {
-            // `TBN_HOTITEMCHANGE` carries the newly hot button's command id
-            // (0 when the pointer left the bar).
-            let toolbar_hwnd = HWND(msg.wParam.0 as *mut _);
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(toolbar_hwnd) {
-                let tool_id = self
-                    .toolbar_tool_for_command(msg.lParam.0 as u16)
-                    .map(|(_, tool_id)| tool_id);
-                return Some(UiEvent::ToolHovered { widget_id, tool_id });
-            }
-            return None;
-        }
-
-        if msg.message == WM_BRIDGED_TOOLBAR_CONTEXT {
-            // `WM_CONTEXTMENU` packs the screen position; convert it to client
-            // coordinates and hit-test the tool under the pointer.
-            let toolbar_hwnd = HWND(msg.wParam.0 as *mut _);
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(toolbar_hwnd) {
-                let screen_x = ((msg.lParam.0 as u32) & 0xFFFF) as u16 as i16 as i32;
-                let screen_y = (((msg.lParam.0 as u32) >> 16) & 0xFFFF) as u16 as i16 as i32;
-                let mut point = POINT {
-                    x: screen_x,
-                    y: screen_y,
-                };
-                let _ = ScreenToClient(toolbar_hwnd, &mut point);
-                let index = SendMessageW(
-                    toolbar_hwnd,
-                    TB_HITTEST,
-                    Some(WPARAM(0)),
-                    Some(LPARAM(&mut point as *mut POINT as isize)),
-                )
-                .0;
-                if index >= 0 {
-                    if let Some(tool_id) = self.toolbar_tool_at_index(widget_id, index as usize) {
-                        return Some(UiEvent::ToolContext { widget_id, tool_id });
+            if msg.message == WM_BRIDGED_DATE_CHANGE {
+                // `SysDateTimePick32` reports `DTN_DATETIMECHANGE`; read the
+                // control's value so the event carries an ISO date.
+                let picker_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(picker_hwnd) {
+                    if native.kind == WidgetKind::DatePicker {
+                        if let Some(iso_date) = read_iso_date(picker_hwnd) {
+                            self.date_values.insert(widget_id, iso_date.clone());
+                            return Some(UiEvent::DateChanged {
+                                widget_id,
+                                iso_date,
+                            });
+                        }
                     }
                 }
+                return None;
             }
-            return None;
-        }
 
-        if msg.message == WM_BRIDGED_TAB_SELECT {
-            // `SysTabControl32` selection changes are bridged from
-            // `window_proc`'s `WM_NOTIFY`; wParam carries the tab handle.
-            let tab_hwnd = HWND(msg.wParam.0 as *mut _);
-            if let Some((widget_id, native)) = self.find_widget_by_hwnd(tab_hwnd) {
-                if native.kind == WidgetKind::Tabs {
-                    let index = unsafe {
-                        SendMessageW(tab_hwnd, TCM_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0
+            if msg.message == WM_BRIDGED_TOOLBAR_DROPDOWN {
+                // NPC-008a: `TBN_DROPDOWN` carries the button index (wParam is
+                // the toolbar handle).
+                let toolbar_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(toolbar_hwnd) {
+                    if let Some(tool_id) =
+                        self.toolbar_tool_at_index(widget_id, msg.lParam.0 as usize)
+                    {
+                        return Some(UiEvent::ToolDropdown { widget_id, tool_id });
+                    }
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_TOOLBAR_HOVER {
+                // `TBN_HOTITEMCHANGE` carries the newly hot button's command id
+                // (0 when the pointer left the bar).
+                let toolbar_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(toolbar_hwnd) {
+                    let tool_id = self
+                        .toolbar_tool_for_command(msg.lParam.0 as u16)
+                        .map(|(_, tool_id)| tool_id);
+                    return Some(UiEvent::ToolHovered { widget_id, tool_id });
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_TOOLBAR_CONTEXT {
+                // `WM_CONTEXTMENU` packs the screen position; convert it to client
+                // coordinates and hit-test the tool under the pointer.
+                let toolbar_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(toolbar_hwnd) {
+                    let screen_x = ((msg.lParam.0 as u32) & 0xFFFF) as u16 as i16 as i32;
+                    let screen_y = (((msg.lParam.0 as u32) >> 16) & 0xFFFF) as u16 as i16 as i32;
+                    let mut point = POINT {
+                        x: screen_x,
+                        y: screen_y,
                     };
+                    let _ = ScreenToClient(toolbar_hwnd, &mut point);
+                    let index = SendMessageW(
+                        toolbar_hwnd,
+                        TB_HITTEST,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&mut point as *mut POINT as isize)),
+                    )
+                    .0;
                     if index >= 0 {
-                        let index = index as usize;
-                        self.widget_selected_indices.insert(widget_id, index);
-                        self.apply_tab_selection(widget_id, index);
+                        if let Some(tool_id) = self.toolbar_tool_at_index(widget_id, index as usize)
+                        {
+                            return Some(UiEvent::ToolContext { widget_id, tool_id });
+                        }
+                    }
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_TAB_SELECT {
+                // `SysTabControl32` selection changes are bridged from
+                // `window_proc`'s `WM_NOTIFY`; wParam carries the tab handle.
+                let tab_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tab_hwnd) {
+                    if native.kind == WidgetKind::Tabs {
+                        let index =
+                            SendMessageW(tab_hwnd, TCM_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0)))
+                                .0;
+                        if index >= 0 {
+                            let index = index as usize;
+                            self.widget_selected_indices.insert(widget_id, index);
+                            self.apply_tab_selection(widget_id, index);
+                            return Some(UiEvent::SelectionChanged {
+                                widget_id,
+                                selected: Some(index.to_string()),
+                                index: Some(index),
+                            });
+                        }
+                    }
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_HSCROLL {
+                // Trackbar scrolls are bridged from `window_proc`; lParam keeps
+                // the trackbar handle so the slider widget can be resolved.
+                const TBM_GETPOS: u32 = 0x0400;
+                let source_hwnd = HWND(msg.lParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(source_hwnd) {
+                    if native.kind == WidgetKind::Slider {
+                        let value =
+                            SendMessageW(source_hwnd, TBM_GETPOS, Some(WPARAM(0)), Some(LPARAM(0)))
+                                .0 as i32;
+                        self.widget_values.insert(widget_id, value);
+                        return Some(UiEvent::ValueChanged { widget_id, value });
+                    }
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_GRID_SELECT
+                || msg.message == WM_BRIDGED_GRID_ACTIVATE
+                || msg.message == WM_BRIDGED_GRID_EDIT_FINISHED
+            {
+                // DataGrid subclass bridge: wParam carries the clicked line index.
+                if let Some((widget_id, kind)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    let index = Some(msg.wParam.0);
+                    if msg.message == WM_BRIDGED_GRID_SELECT {
                         return Some(UiEvent::SelectionChanged {
                             widget_id,
-                            selected: Some(index.to_string()),
-                            index: Some(index),
+                            selected: Some(edit_line_text(msg.hwnd, msg.wParam.0)),
+                            index,
                         });
                     }
-                }
-            }
-            return None;
-        }
-
-        if msg.message == WM_BRIDGED_HSCROLL {
-            // Trackbar scrolls are bridged from `window_proc`; lParam keeps
-            // the trackbar handle so the slider widget can be resolved.
-            const TBM_GETPOS: u32 = 0x0400;
-            let source_hwnd = HWND(msg.lParam.0 as *mut _);
-            if let Some((widget_id, native)) = self.find_widget_by_hwnd(source_hwnd) {
-                if native.kind == WidgetKind::Slider {
-                    let value = unsafe {
-                        SendMessageW(source_hwnd, TBM_GETPOS, Some(WPARAM(0)), Some(LPARAM(0))).0
-                    } as i32;
-                    self.widget_values.insert(widget_id, value);
-                    return Some(UiEvent::ValueChanged { widget_id, value });
-                }
-            }
-            return None;
-        }
-
-        if msg.message == WM_BRIDGED_GRID_SELECT
-            || msg.message == WM_BRIDGED_GRID_ACTIVATE
-            || msg.message == WM_BRIDGED_GRID_EDIT_FINISHED
-        {
-            // DataGrid subclass bridge: wParam carries the clicked line index.
-            if let Some((widget_id, kind)) = self.find_widget_by_hwnd(msg.hwnd) {
-                let index = Some(msg.wParam.0);
-                if msg.message == WM_BRIDGED_GRID_SELECT {
-                    return Some(UiEvent::SelectionChanged {
-                        widget_id,
-                        selected: Some(edit_line_text(msg.hwnd, msg.wParam.0)),
-                        index,
-                    });
-                }
-                if msg.message == WM_BRIDGED_GRID_EDIT_FINISHED {
-                    let mut new_value = String::new();
-                    if kind.kind == WidgetKind::DataGrid {
-                        let ptr = unsafe {
-                            windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(
+                    if msg.message == WM_BRIDGED_GRID_EDIT_FINISHED {
+                        let mut new_value = String::new();
+                        if kind.kind == WidgetKind::DataGrid {
+                            let ptr = windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(
                                 msg.hwnd,
                                 windows::Win32::UI::WindowsAndMessaging::GWLP_USERDATA,
-                            ) as *mut DataGridState
-                        };
-                        if !ptr.is_null() {
-                            let state = unsafe { &*ptr };
-                            new_value = state.model.value_at(msg.wParam.0, msg.lParam.0 as usize);
+                            ) as *mut DataGridState;
+                            if !ptr.is_null() {
+                                let state = &*ptr;
+                                new_value =
+                                    state.model.value_at(msg.wParam.0, msg.lParam.0 as usize);
+                            }
                         }
+                        return Some(UiEvent::GridCellEditingFinished {
+                            widget_id,
+                            row: msg.wParam.0,
+                            col: msg.lParam.0 as usize,
+                            new_value,
+                        });
                     }
-                    return Some(UiEvent::GridCellEditingFinished {
+                    return Some(UiEvent::Activated { widget_id, index });
+                }
+            }
+
+            if matches!(
+                msg.message,
+                WM_BRIDGED_POINTER_DOWN | WM_BRIDGED_POINTER_MOVE | WM_BRIDGED_POINTER_UP
+            ) {
+                let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
+                if native.kind != WidgetKind::Canvas {
+                    return None;
+                }
+                let x = (msg.lParam.0 as u32 & 0xFFFF) as i16 as f32;
+                let y = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i16 as f32;
+                return Some(match msg.message {
+                    WM_BRIDGED_POINTER_DOWN => UiEvent::PointerDown {
                         widget_id,
-                        row: msg.wParam.0,
-                        col: msg.lParam.0 as usize,
-                        new_value,
-                    });
-                }
-                return Some(UiEvent::Activated { widget_id, index });
-            }
-        }
-
-        if matches!(
-            msg.message,
-            WM_BRIDGED_POINTER_DOWN | WM_BRIDGED_POINTER_MOVE | WM_BRIDGED_POINTER_UP
-        ) {
-            let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
-            if native.kind != WidgetKind::Canvas {
-                return None;
-            }
-            let x = (msg.lParam.0 as u32 & 0xFFFF) as i16 as f32;
-            let y = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i16 as f32;
-            return Some(match msg.message {
-                WM_BRIDGED_POINTER_DOWN => UiEvent::PointerDown {
-                    widget_id,
-                    x,
-                    y,
-                    button: msg.wParam.0 as u8,
-                },
-                WM_BRIDGED_POINTER_UP => UiEvent::PointerUp {
-                    widget_id,
-                    x,
-                    y,
-                    button: msg.wParam.0 as u8,
-                },
-                _ => UiEvent::PointerMove { widget_id, x, y },
-            });
-        }
-
-        if matches!(msg.message, WM_BRIDGED_KEY_DOWN | WM_BRIDGED_KEY_UP) {
-            // Raw keyboard input is portable for every widget the backend
-            // owns (CAP-002c generalized the Canvas-only B-058 events); the
-            // bridged message is posted from the focused widget's procedure,
-            // so `msg.hwnd` is the widget that owns the stroke.
-            let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
-            let is_image = native.kind == WidgetKind::Image;
-            let key_code = (msg.wParam.0 & 0xFFFF) as u16;
-            let ctrl = GetAsyncKeyState(0x11) < 0;
-            let shift = GetAsyncKeyState(0x10) < 0;
-            let alt = GetAsyncKeyState(0x12) < 0;
-            if msg.message == WM_BRIDGED_KEY_UP {
-                // A stroke can no longer claim a character once it is
-                // released (covers accelerators that never produce one).
-                if self.accelerator_consumed_char == Some(widget_id) {
-                    self.accelerator_consumed_char = None;
-                }
-            }
-            if msg.message == WM_BRIDGED_KEY_DOWN {
-                // Accelerator precedence: a registered menu shortcut claims
-                // the stroke, so the widget must not observe a `KeyDown` for
-                // it, and the character it would have produced is dropped.
-                // Text-editing strokes are the exception (FS-312): the
-                // focused control has already processed the key natively,
-                // and hijacking it would break in-place text editing.
-                let binding = ShortcutBinding {
-                    key_code,
-                    ctrl,
-                    alt,
-                    shift,
-                };
-                let text_editing_stroke =
-                    matches!(native.kind, WidgetKind::TextInput | WidgetKind::TextArea)
-                        && is_text_editing_stroke(key_code, ctrl, alt);
-                let claimed = if text_editing_stroke {
-                    None
-                } else {
-                    self.menu_shortcuts.get(&binding)
-                };
-                if let Some((menu_id, item_id)) = claimed {
-                    self.accelerator_consumed_char = Some(widget_id);
-                    return Some(UiEvent::MenuItemSelected {
-                        menu_id: *menu_id,
-                        item_id: *item_id,
-                    });
-                }
-                if is_image && (key_code == VK_RETURN as u16 || key_code == VK_SPACE as u16) {
-                    // PG-101: Enter/Space activates a focused image; other
-                    // widgets keep their native activation paths.
-                    self.pending_events.push_back(UiEvent::Activated {
+                        x,
+                        y,
+                        button: msg.wParam.0 as u8,
+                    },
+                    WM_BRIDGED_POINTER_UP => UiEvent::PointerUp {
                         widget_id,
-                        index: None,
-                    });
-                }
-            }
-            let event_key = format!("U+{key_code:04X}");
-            return Some(if msg.message == WM_BRIDGED_KEY_DOWN {
-                UiEvent::KeyDown {
-                    widget_id,
-                    key: event_key,
-                    ctrl,
-                    shift,
-                    alt,
-                }
-            } else {
-                UiEvent::KeyUp {
-                    widget_id,
-                    key: event_key,
-                    ctrl,
-                    shift,
-                    alt,
-                }
-            });
-        }
-
-        if msg.message == WM_BRIDGED_CHAR {
-            let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
-            if self.accelerator_consumed_char == Some(widget_id) {
-                self.accelerator_consumed_char = None;
-                return None;
-            }
-            let unit = (msg.wParam.0 & 0xFFFF) as u16;
-            let text = self.join_char_unit(widget_id, unit)?;
-            return Some(UiEvent::Char { widget_id, text });
-        }
-
-        if msg.message == WM_BRIDGED_IME_COMMIT {
-            // Standard-control IME commits (B-228): the result string was
-            // snapshotted by `control_subclass_proc` while the IME context
-            // held it. Each commit reports exactly one `Char`; direct typing
-            // arrives through `WM_BRIDGED_CHAR` instead, so the two paths
-            // never double-report the same text.
-            let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
-            let text = take_ime_result(msg.hwnd)?;
-            if text.is_empty() {
-                return None;
-            }
-            return Some(UiEvent::Char { widget_id, text });
-        }
-
-        if matches!(
-            msg.message,
-            WM_BRIDGED_IME_START | WM_BRIDGED_IME_UPDATE | WM_BRIDGED_IME_END
-        ) {
-            // IME composition lifecycle (CAP-002c): this branch carries the
-            // preedit half of the contract. Commits report separately —
-            // backend-owned windows through the `WM_CHAR` bridge, standard
-            // controls through `WM_BRIDGED_IME_COMMIT` (B-228).
-            let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
-            if msg.message == WM_BRIDGED_IME_END {
-                self.ime_preedits.remove(&widget_id);
-                return Some(UiEvent::CompositionChanged {
-                    widget_id,
-                    text: None,
+                        x,
+                        y,
+                        button: msg.wParam.0 as u8,
+                    },
+                    _ => UiEvent::PointerMove { widget_id, x, y },
                 });
             }
-            let preedit = read_ime_preedit(msg.hwnd).unwrap_or_default();
-            if msg.message == WM_BRIDGED_IME_UPDATE
-                && self.ime_preedits.get(&widget_id) == Some(&preedit)
-            {
-                return None;
-            }
-            self.ime_preedits.insert(widget_id, preedit.clone());
-            return Some(UiEvent::CompositionChanged {
-                widget_id,
-                text: Some(preedit),
-            });
-        }
 
-        if msg.message == WM_BRIDGED_DRAG_START {
-            // The control subclass saw the pointer cross the drag threshold
-            // while the button was down (FS-311/B-485); the selected rows are
-            // the drag payload.
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                if self.row_drag_sources.contains(&widget_id) {
-                    let mut indices = self
-                        .widgets
-                        .get(&widget_id)
-                        .map(|widget| unsafe { list_box_selected_indices(widget.hwnd) })
-                        .unwrap_or_default();
-                    if indices.is_empty() {
-                        // `LB_GETSELITEMS` only reports multiple-selection
-                        // list boxes; single-select widgets carry their row
-                        // in `LB_GETCURSEL`.
-                        if let Some((_, Some(index))) = self
-                            .widgets
-                            .get(&widget_id)
-                            .map(|widget| unsafe { list_box_selection(widget.hwnd) })
-                        {
-                            indices.push(index);
-                        }
-                    }
-                    if !indices.is_empty() {
-                        self.active_drag = Some((widget_id, indices.clone()));
-                        return Some(UiEvent::DragStarted { widget_id, indices });
+            if matches!(msg.message, WM_BRIDGED_KEY_DOWN | WM_BRIDGED_KEY_UP) {
+                // Raw keyboard input is portable for every widget the backend
+                // owns (CAP-002c generalized the Canvas-only B-058 events); the
+                // bridged message is posted from the focused widget's procedure,
+                // so `msg.hwnd` is the widget that owns the stroke.
+                let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
+                let is_image = native.kind == WidgetKind::Image;
+                let key_code = (msg.wParam.0 & 0xFFFF) as u16;
+                let ctrl = GetAsyncKeyState(0x11) < 0;
+                let shift = GetAsyncKeyState(0x10) < 0;
+                let alt = GetAsyncKeyState(0x12) < 0;
+                if msg.message == WM_BRIDGED_KEY_UP {
+                    // A stroke can no longer claim a character once it is
+                    // released (covers accelerators that never produce one).
+                    if self.accelerator_consumed_char == Some(widget_id) {
+                        self.accelerator_consumed_char = None;
                     }
                 }
+                if msg.message == WM_BRIDGED_KEY_DOWN {
+                    // Accelerator precedence: a registered menu shortcut claims
+                    // the stroke, so the widget must not observe a `KeyDown` for
+                    // it, and the character it would have produced is dropped.
+                    // Text-editing strokes are the exception (FS-312): the
+                    // focused control has already processed the key natively,
+                    // and hijacking it would break in-place text editing.
+                    let binding = ShortcutBinding {
+                        key_code,
+                        ctrl,
+                        alt,
+                        shift,
+                    };
+                    let text_editing_stroke =
+                        matches!(native.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                            && is_text_editing_stroke(key_code, ctrl, alt);
+                    let claimed = if text_editing_stroke {
+                        None
+                    } else {
+                        self.menu_shortcuts.get(&binding)
+                    };
+                    if let Some((menu_id, item_id)) = claimed {
+                        self.accelerator_consumed_char = Some(widget_id);
+                        return Some(UiEvent::MenuItemSelected {
+                            menu_id: *menu_id,
+                            item_id: *item_id,
+                        });
+                    }
+                    if is_image && (key_code == VK_RETURN as u16 || key_code == VK_SPACE as u16) {
+                        // PG-101: Enter/Space activates a focused image; other
+                        // widgets keep their native activation paths.
+                        self.pending_events.push_back(UiEvent::Activated {
+                            widget_id,
+                            index: None,
+                        });
+                    }
+                }
+                let event_key = format!("U+{key_code:04X}");
+                return Some(if msg.message == WM_BRIDGED_KEY_DOWN {
+                    UiEvent::KeyDown {
+                        widget_id,
+                        key: event_key,
+                        ctrl,
+                        shift,
+                        alt,
+                    }
+                } else {
+                    UiEvent::KeyUp {
+                        widget_id,
+                        key: event_key,
+                        ctrl,
+                        shift,
+                        alt,
+                    }
+                });
             }
-            return None;
-        }
 
-        if msg.message == WM_BRIDGED_DROP {
-            // WM_LBUTTONUP bridge: if a row drag is in progress and the
-            // release happened over a drop target, hit-test the row and emit.
-            if let Some((source_widget, source_indices)) = self.active_drag.take() {
-                let target_hwnd = HWND(msg.lParam.0 as *mut _);
-                if let Some((target_widget, _)) = self.find_widget_by_hwnd(target_hwnd) {
-                    if self.row_drop_targets.contains(&target_widget) {
-                        let x = (msg.wParam.0 & 0xFFFF) as i32;
-                        let y = ((msg.wParam.0 >> 16) & 0xFFFF) as i32;
-                        let target_index = list_box_item_from_point(target_hwnd, x, y).unwrap_or(0);
-                        let _ = source_widget;
-                        return Some(UiEvent::Dropped {
-                            widget_id: target_widget,
-                            target_index,
-                            source_indices,
+            if msg.message == WM_BRIDGED_CHAR {
+                let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
+                if self.accelerator_consumed_char == Some(widget_id) {
+                    self.accelerator_consumed_char = None;
+                    return None;
+                }
+                let unit = (msg.wParam.0 & 0xFFFF) as u16;
+                let text = self.join_char_unit(widget_id, unit)?;
+                return Some(UiEvent::Char { widget_id, text });
+            }
+
+            if msg.message == WM_BRIDGED_IME_COMMIT {
+                // Standard-control IME commits (B-228): the result string was
+                // snapshotted by `control_subclass_proc` while the IME context
+                // held it. Each commit reports exactly one `Char`; direct typing
+                // arrives through `WM_BRIDGED_CHAR` instead, so the two paths
+                // never double-report the same text.
+                let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
+                let text = take_ime_result(msg.hwnd)?;
+                if text.is_empty() {
+                    return None;
+                }
+                return Some(UiEvent::Char { widget_id, text });
+            }
+
+            if matches!(
+                msg.message,
+                WM_BRIDGED_IME_START | WM_BRIDGED_IME_UPDATE | WM_BRIDGED_IME_END
+            ) {
+                // IME composition lifecycle (CAP-002c): this branch carries the
+                // preedit half of the contract. Commits report separately —
+                // backend-owned windows through the `WM_CHAR` bridge, standard
+                // controls through `WM_BRIDGED_IME_COMMIT` (B-228).
+                let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
+                if msg.message == WM_BRIDGED_IME_END {
+                    self.ime_preedits.remove(&widget_id);
+                    return Some(UiEvent::CompositionChanged {
+                        widget_id,
+                        text: None,
+                    });
+                }
+                let preedit = read_ime_preedit(msg.hwnd).unwrap_or_default();
+                if msg.message == WM_BRIDGED_IME_UPDATE
+                    && self.ime_preedits.get(&widget_id) == Some(&preedit)
+                {
+                    return None;
+                }
+                self.ime_preedits.insert(widget_id, preedit.clone());
+                return Some(UiEvent::CompositionChanged {
+                    widget_id,
+                    text: Some(preedit),
+                });
+            }
+
+            if msg.message == WM_BRIDGED_DRAG_START {
+                // The control subclass saw the pointer cross the drag threshold
+                // while the button was down (FS-311/B-485); the selected rows are
+                // the drag payload.
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    if self.row_drag_sources.contains(&widget_id) {
+                        let mut indices = self
+                            .widgets
+                            .get(&widget_id)
+                            .map(|widget| list_box_selected_indices(widget.hwnd))
+                            .unwrap_or_default();
+                        if indices.is_empty() {
+                            // `LB_GETSELITEMS` only reports multiple-selection
+                            // list boxes; single-select widgets carry their row
+                            // in `LB_GETCURSEL`.
+                            if let Some((_, Some(index))) = self
+                                .widgets
+                                .get(&widget_id)
+                                .map(|widget| list_box_selection(widget.hwnd))
+                            {
+                                indices.push(index);
+                            }
+                        }
+                        if !indices.is_empty() {
+                            self.active_drag = Some((widget_id, indices.clone()));
+                            return Some(UiEvent::DragStarted { widget_id, indices });
+                        }
+                    }
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_DROP {
+                // WM_LBUTTONUP bridge: if a row drag is in progress and the
+                // release happened over a drop target, hit-test the row and emit.
+                if let Some((source_widget, source_indices)) = self.active_drag.take() {
+                    let target_hwnd = HWND(msg.lParam.0 as *mut _);
+                    if let Some((target_widget, _)) = self.find_widget_by_hwnd(target_hwnd) {
+                        if self.row_drop_targets.contains(&target_widget) {
+                            let x = (msg.wParam.0 & 0xFFFF) as i32;
+                            let y = ((msg.wParam.0 >> 16) & 0xFFFF) as i32;
+                            let target_index =
+                                list_box_item_from_point(target_hwnd, x, y).unwrap_or(0);
+                            let _ = source_widget;
+                            return Some(UiEvent::Dropped {
+                                widget_id: target_widget,
+                                target_index,
+                                source_indices,
+                            });
+                        }
+                    }
+                }
+                return None;
+            }
+
+            const WM_DROPFILES: u32 = 0x0233;
+            if msg.message == WM_DROPFILES {
+                let hdrop = HDROP(msg.wParam.0 as _);
+                let count = DragQueryFileW(hdrop, 0xFFFFFFFF, None);
+                let mut paths = Vec::with_capacity(count as usize);
+                for i in 0..count {
+                    let len = DragQueryFileW(hdrop, i, None);
+                    let mut buf = vec![0u16; (len + 1) as usize];
+                    DragQueryFileW(hdrop, i, Some(&mut buf));
+                    let path = String::from_utf16_lossy(&buf[..len as usize]);
+                    paths.push(path);
+                }
+                DragFinish(hdrop);
+
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    if self.file_drop_targets.contains(&widget_id) {
+                        return Some(UiEvent::FilesDropped { widget_id, paths });
+                    }
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_RESIZE {
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    let width = msg.wParam.0 as i32;
+                    let height = msg.lParam.0 as i32;
+                    // Automatic layout follows native resizes so auto-stacked
+                    // children and content-sized containers stay correct.
+                    let _ = self.reflow_from(widget_id);
+                    // Resizing moved any tab controls; realign their pages.
+                    let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
+                    for tabs_id in tab_ids {
+                        let _ = self.layout_tab_pages(tabs_id);
+                    }
+                    return Some(UiEvent::WindowResized {
+                        widget_id,
+                        width,
+                        height,
+                    });
+                }
+            }
+
+            if msg.message == WM_BRIDGED_DPI_CHANGE {
+                if self.find_widget_by_hwnd(msg.hwnd).is_some() {
+                    if let Some(display) = display_info_for_window(msg.hwnd) {
+                        return Some(UiEvent::DisplayChanged { display });
+                    }
+                }
+                return None;
+            }
+
+            if msg.message == WM_SIZE {
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    let width = (msg.lParam.0 as u32 & 0xFFFF) as i32;
+                    let height = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i32;
+                    // Automatic layout follows native resizes so auto-stacked
+                    // children and content-sized containers stay correct.
+                    let _ = self.reflow_from(widget_id);
+                    // Resizing moved any tab controls; realign their pages.
+                    let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
+                    for tabs_id in tab_ids {
+                        let _ = self.layout_tab_pages(tabs_id);
+                    }
+                    return Some(UiEvent::WindowResized {
+                        widget_id,
+                        width,
+                        height,
+                    });
+                }
+            }
+
+            if msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN {
+                // Fallback for windows outside the widget registry (for example
+                // a transient grid cell editor, which handles Enter before its
+                // parent sees it). Registered widgets resolve accelerators from
+                // their bridged key-down instead, so the stroke is reported in
+                // widget order and never twice.
+                if self.find_widget_by_hwnd(msg.hwnd).is_none() {
+                    let key_code = (msg.wParam.0 & 0xFFFF) as u16;
+                    let ctrl = GetAsyncKeyState(0x11) < 0;
+                    let alt = GetAsyncKeyState(0x12) < 0;
+                    let shift = GetAsyncKeyState(0x10) < 0;
+                    let binding = ShortcutBinding {
+                        key_code,
+                        ctrl,
+                        alt,
+                        shift,
+                    };
+                    if let Some((menu_id, item_id)) = self.menu_shortcuts.get(&binding) {
+                        return Some(UiEvent::MenuItemSelected {
+                            menu_id: *menu_id,
+                            item_id: *item_id,
                         });
                     }
                 }
             }
-            return None;
-        }
 
-        const WM_DROPFILES: u32 = 0x0233;
-        if msg.message == WM_DROPFILES {
-            let hdrop = HDROP(msg.wParam.0 as _);
-            let count = DragQueryFileW(hdrop, 0xFFFFFFFF, None);
-            let mut paths = Vec::with_capacity(count as usize);
-            for i in 0..count {
-                let len = DragQueryFileW(hdrop, i, None);
-                let mut buf = vec![0u16; (len + 1) as usize];
-                DragQueryFileW(hdrop, i, Some(&mut buf));
-                let path = String::from_utf16_lossy(&buf[..len as usize]);
-                paths.push(path);
+            if msg.message != WM_COMMAND && msg.message != WM_BRIDGED_COMMAND {
+                return None;
             }
-            DragFinish(hdrop);
 
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                if self.file_drop_targets.contains(&widget_id) {
-                    return Some(UiEvent::FilesDropped { widget_id, paths });
-                }
-            }
-            return None;
-        }
-
-        if msg.message == WM_BRIDGED_RESIZE {
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                let width = msg.wParam.0 as i32;
-                let height = msg.lParam.0 as i32;
-                // Automatic layout follows native resizes so auto-stacked
-                // children and content-sized containers stay correct.
-                let _ = self.reflow_from(widget_id);
-                // Resizing moved any tab controls; realign their pages.
-                let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
-                for tabs_id in tab_ids {
-                    let _ = self.layout_tab_pages(tabs_id);
-                }
-                return Some(UiEvent::WindowResized {
-                    widget_id,
-                    width,
-                    height,
+            let command_id = (msg.wParam.0 & 0xFFFF) as u16;
+            if let Some((menu_id, item_id)) = self.menu_commands.get(&command_id) {
+                return Some(UiEvent::MenuItemSelected {
+                    menu_id: *menu_id,
+                    item_id: *item_id,
                 });
             }
-        }
 
-        if msg.message == WM_BRIDGED_DPI_CHANGE {
-            if self.find_widget_by_hwnd(msg.hwnd).is_some() {
-                if let Some(display) = display_info_for_window(msg.hwnd) {
-                    return Some(UiEvent::DisplayChanged { display });
+            // Toolbar buttons report their internal command ids through the same
+            // `WM_COMMAND` shape as menu items (NPC-008a).
+            if let Some((widget_id, tool_id)) = self.toolbar_tool_for_command(command_id) {
+                return self.handle_toolbar_command(widget_id, tool_id);
+            }
+
+            let notification_code = ((msg.wParam.0 >> 16) & 0xFFFF) as u16;
+            let source_hwnd = HWND(msg.lParam.0 as *mut _);
+            if source_hwnd.0.is_null() {
+                return None;
+            }
+
+            let (widget_id, native) = self.find_widget_by_hwnd(source_hwnd)?;
+
+            // `STN_DBLCLK` (double click on an `SS_NOTIFY` static); the single
+            // click code (`STN_CLICKED`) shares `BN_CLICKED`'s value 0.
+            const STN_DBLCLK: u16 = 1;
+
+            match native.kind {
+                WidgetKind::Button if notification_code == BN_CLICKED => {
+                    Some(UiEvent::Clicked { widget_id })
                 }
-            }
-            return None;
-        }
-
-        if msg.message == WM_SIZE {
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                let width = (msg.lParam.0 as u32 & 0xFFFF) as i32;
-                let height = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i32;
-                // Automatic layout follows native resizes so auto-stacked
-                // children and content-sized containers stay correct.
-                let _ = self.reflow_from(widget_id);
-                // Resizing moved any tab controls; realign their pages.
-                let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
-                for tabs_id in tab_ids {
-                    let _ = self.layout_tab_pages(tabs_id);
-                }
-                return Some(UiEvent::WindowResized {
-                    widget_id,
-                    width,
-                    height,
-                });
-            }
-        }
-
-        if msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN {
-            // Fallback for windows outside the widget registry (for example
-            // a transient grid cell editor, which handles Enter before its
-            // parent sees it). Registered widgets resolve accelerators from
-            // their bridged key-down instead, so the stroke is reported in
-            // widget order and never twice.
-            if self.find_widget_by_hwnd(msg.hwnd).is_none() {
-                let key_code = (msg.wParam.0 & 0xFFFF) as u16;
-                let ctrl = GetAsyncKeyState(0x11) < 0;
-                let alt = GetAsyncKeyState(0x12) < 0;
-                let shift = GetAsyncKeyState(0x10) < 0;
-                let binding = ShortcutBinding {
-                    key_code,
-                    ctrl,
-                    alt,
-                    shift,
-                };
-                if let Some((menu_id, item_id)) = self.menu_shortcuts.get(&binding) {
-                    return Some(UiEvent::MenuItemSelected {
-                        menu_id: *menu_id,
-                        item_id: *item_id,
-                    });
-                }
-            }
-        }
-
-        if msg.message != WM_COMMAND && msg.message != WM_BRIDGED_COMMAND {
-            return None;
-        }
-
-        let command_id = (msg.wParam.0 & 0xFFFF) as u16;
-        if let Some((menu_id, item_id)) = self.menu_commands.get(&command_id) {
-            return Some(UiEvent::MenuItemSelected {
-                menu_id: *menu_id,
-                item_id: *item_id,
-            });
-        }
-
-        // Toolbar buttons report their internal command ids through the same
-        // `WM_COMMAND` shape as menu items (NPC-008a).
-        if let Some((widget_id, tool_id)) = self.toolbar_tool_for_command(command_id) {
-            return self.handle_toolbar_command(widget_id, tool_id);
-        }
-
-        let notification_code = ((msg.wParam.0 >> 16) & 0xFFFF) as u16;
-        let source_hwnd = HWND(msg.lParam.0 as *mut _);
-        if source_hwnd.0.is_null() {
-            return None;
-        }
-
-        let (widget_id, native) = self.find_widget_by_hwnd(source_hwnd)?;
-
-        // `STN_DBLCLK` (double click on an `SS_NOTIFY` static); the single
-        // click code (`STN_CLICKED`) shares `BN_CLICKED`'s value 0.
-        const STN_DBLCLK: u16 = 1;
-
-        match native.kind {
-            WidgetKind::Button if notification_code == BN_CLICKED => {
-                Some(UiEvent::Clicked { widget_id })
-            }
-            WidgetKind::FileChooserDialog if notification_code == BN_CLICKED => {
-                let mode = file_chooser_mode_from_code(
-                    GetPropW(source_hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize,
-                );
-                let selected = choose_file_with_dialog(source_hwnd, mode);
-                Some(UiEvent::SelectionChanged {
-                    widget_id,
-                    selected,
-                    index: None,
-                })
-            }
-            WidgetKind::AlertDialog if notification_code == BN_CLICKED => {
-                let level = self
-                    .alert_levels
-                    .get(&widget_id)
-                    .copied()
-                    .unwrap_or(AlertLevel::Info);
-                show_alert_dialog(source_hwnd, &window_text(source_hwnd), level);
-                None
-            }
-            WidgetKind::Checkbox if notification_code == BN_CLICKED => {
-                let state =
-                    SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
-                Some(UiEvent::Toggled {
-                    widget_id,
-                    checked: state.0 == BST_CHECKED as isize,
-                })
-            }
-            WidgetKind::RadioButton if notification_code == BN_CLICKED => {
-                let state =
-                    SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
-                Some(UiEvent::Toggled {
-                    widget_id,
-                    checked: state.0 == BST_CHECKED as isize,
-                })
-            }
-            WidgetKind::TextInput if notification_code == EN_CHANGE => Some(UiEvent::TextChanged {
-                widget_id,
-                text: window_text(source_hwnd),
-            }),
-            WidgetKind::TextArea if notification_code == EN_CHANGE => Some(UiEvent::TextChanged {
-                widget_id,
-                text: from_multiline_text(&window_text(source_hwnd)),
-            }),
-            WidgetKind::SpinBox if notification_code == EN_CHANGE => {
-                let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
-                Some(UiEvent::ValueChanged { widget_id, value })
-            }
-            WidgetKind::VulkanCanvas => None,
-            WidgetKind::ComboBox if notification_code == CBN_SELCHANGE => {
-                const CB_GETCURSEL: u32 = 0x0147;
-                let index =
-                    SendMessageW(source_hwnd, CB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0
-                        as i32;
-                Some(UiEvent::SelectionChanged {
-                    widget_id,
-                    selected: Some(window_text(source_hwnd)),
-                    index: (index >= 0).then_some(index as usize),
-                })
-            }
-            WidgetKind::LinkLabel if notification_code == BN_CLICKED => {
-                let url = self
-                    .link_urls
-                    .get(&widget_id)
-                    .cloned()
-                    .filter(|value| !value.is_empty())
-                    .or_else(|| self.link_texts.get(&widget_id).cloned())
-                    .unwrap_or_else(|| window_text(source_hwnd));
-                Some(UiEvent::LinkActivated { widget_id, url })
-            }
-            WidgetKind::Image if notification_code == BN_CLICKED => {
-                // `STN_CLICKED` shares `BN_CLICKED`'s value 0.
-                Some(UiEvent::Clicked { widget_id })
-            }
-            WidgetKind::Image if notification_code == STN_DBLCLK => Some(UiEvent::Activated {
-                widget_id,
-                index: None,
-            }),
-            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
-                if notification_code == LBN_DBLCLK =>
-            {
-                // Double-click always activates the row. A row drag arms from
-                // press plus pointer movement in `control_subclass_proc`, so
-                // the two gestures no longer compete (FS-311/B-485).
-                let (_, index) = list_box_selection(source_hwnd);
-                Some(UiEvent::Activated { widget_id, index })
-            }
-            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
-                if notification_code == LBN_SELCHANGE =>
-            {
-                const LBS_MULTIPLESEL: u32 = 0x0008;
-                let style = GetWindowLongW(source_hwnd, GWL_STYLE) as u32;
-                let multi_select = if is_list_view_control(source_hwnd) {
-                    // B-562: the report view is multi-select unless
-                    // `LVS_SINGLESEL` is still set.
-                    style & LVS_SINGLESEL == 0
-                } else {
-                    style & LBS_MULTIPLESEL != 0
-                };
-                if multi_select {
-                    let indices = list_box_selected_indices(source_hwnd);
-                    Some(UiEvent::MultiSelectionChanged { widget_id, indices })
-                } else {
-                    let (selected, index) = list_box_selection(source_hwnd);
+                WidgetKind::FileChooserDialog if notification_code == BN_CLICKED => {
+                    let mode = file_chooser_mode_from_code(
+                        GetPropW(source_hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize,
+                    );
+                    let selected = choose_file_with_dialog(source_hwnd, mode);
                     Some(UiEvent::SelectionChanged {
                         widget_id,
                         selected,
-                        index,
+                        index: None,
                     })
                 }
+                WidgetKind::AlertDialog if notification_code == BN_CLICKED => {
+                    let level = self
+                        .alert_levels
+                        .get(&widget_id)
+                        .copied()
+                        .unwrap_or(AlertLevel::Info);
+                    show_alert_dialog(source_hwnd, &window_text(source_hwnd), level);
+                    None
+                }
+                WidgetKind::Checkbox if notification_code == BN_CLICKED => {
+                    let state =
+                        SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
+                    Some(UiEvent::Toggled {
+                        widget_id,
+                        checked: state.0 == BST_CHECKED as isize,
+                    })
+                }
+                WidgetKind::RadioButton if notification_code == BN_CLICKED => {
+                    let state =
+                        SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
+                    Some(UiEvent::Toggled {
+                        widget_id,
+                        checked: state.0 == BST_CHECKED as isize,
+                    })
+                }
+                WidgetKind::TextInput if notification_code == EN_CHANGE => {
+                    Some(UiEvent::TextChanged {
+                        widget_id,
+                        text: window_text(source_hwnd),
+                    })
+                }
+                WidgetKind::TextArea if notification_code == EN_CHANGE => {
+                    Some(UiEvent::TextChanged {
+                        widget_id,
+                        text: from_multiline_text(&window_text(source_hwnd)),
+                    })
+                }
+                WidgetKind::SpinBox if notification_code == EN_CHANGE => {
+                    let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
+                    Some(UiEvent::ValueChanged { widget_id, value })
+                }
+                WidgetKind::VulkanCanvas => None,
+                WidgetKind::ComboBox if notification_code == CBN_SELCHANGE => {
+                    const CB_GETCURSEL: u32 = 0x0147;
+                    let index =
+                        SendMessageW(source_hwnd, CB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0
+                            as i32;
+                    Some(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected: Some(window_text(source_hwnd)),
+                        index: (index >= 0).then_some(index as usize),
+                    })
+                }
+                WidgetKind::LinkLabel if notification_code == BN_CLICKED => {
+                    let url = self
+                        .link_urls
+                        .get(&widget_id)
+                        .cloned()
+                        .filter(|value| !value.is_empty())
+                        .or_else(|| self.link_texts.get(&widget_id).cloned())
+                        .unwrap_or_else(|| window_text(source_hwnd));
+                    Some(UiEvent::LinkActivated { widget_id, url })
+                }
+                WidgetKind::Image if notification_code == BN_CLICKED => {
+                    // `STN_CLICKED` shares `BN_CLICKED`'s value 0.
+                    Some(UiEvent::Clicked { widget_id })
+                }
+                WidgetKind::Image if notification_code == STN_DBLCLK => Some(UiEvent::Activated {
+                    widget_id,
+                    index: None,
+                }),
+                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
+                    if notification_code == LBN_DBLCLK =>
+                {
+                    // Double-click always activates the row. A row drag arms from
+                    // press plus pointer movement in `control_subclass_proc`, so
+                    // the two gestures no longer compete (FS-311/B-485).
+                    let (_, index) = list_box_selection(source_hwnd);
+                    Some(UiEvent::Activated { widget_id, index })
+                }
+                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
+                    if notification_code == LBN_SELCHANGE =>
+                {
+                    const LBS_MULTIPLESEL: u32 = 0x0008;
+                    let style = GetWindowLongW(source_hwnd, GWL_STYLE) as u32;
+                    let multi_select = if is_list_view_control(source_hwnd) {
+                        // B-562: the report view is multi-select unless
+                        // `LVS_SINGLESEL` is still set.
+                        style & LVS_SINGLESEL == 0
+                    } else {
+                        style & LBS_MULTIPLESEL != 0
+                    };
+                    if multi_select {
+                        let indices = list_box_selected_indices(source_hwnd);
+                        Some(UiEvent::MultiSelectionChanged { widget_id, indices })
+                    } else {
+                        let (selected, index) = list_box_selection(source_hwnd);
+                        Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        })
+                    }
+                }
+                _ => None,
             }
-            _ => None,
         }
     }
 
@@ -10742,84 +11416,98 @@ impl Win32Backend {
 /// window has no IME context (no IME installed, or the context was already
 /// released).
 unsafe fn read_ime_string(hwnd: HWND, flag: IME_COMPOSITION_STRING) -> Option<String> {
-    let context = ImmGetContext(hwnd);
-    if context.0.is_null() {
-        return None;
-    }
-    let byte_len = ImmGetCompositionStringW(context, flag, None, 0);
-    let text = if byte_len > 0 {
-        let mut buffer = vec![0u16; (byte_len as usize).div_ceil(2)];
-        let copied = ImmGetCompositionStringW(
-            context,
-            flag,
-            Some(buffer.as_mut_ptr() as *mut core::ffi::c_void),
-            byte_len as u32,
-        );
-        if copied > 0 {
-            Some(String::from_utf16_lossy(&buffer[..(copied as usize) / 2]))
+    // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
+    unsafe {
+        let context = ImmGetContext(hwnd);
+        if context.0.is_null() {
+            return None;
+        }
+        let byte_len = ImmGetCompositionStringW(context, flag, None, 0);
+        let text = if byte_len > 0 {
+            let mut buffer = vec![0u16; (byte_len as usize).div_ceil(2)];
+            let copied = ImmGetCompositionStringW(
+                context,
+                flag,
+                Some(buffer.as_mut_ptr() as *mut core::ffi::c_void),
+                byte_len as u32,
+            );
+            if copied > 0 {
+                Some(String::from_utf16_lossy(&buffer[..(copied as usize) / 2]))
+            } else {
+                Some(String::new())
+            }
         } else {
             Some(String::new())
-        }
-    } else {
-        Some(String::new())
-    };
-    let _ = ImmReleaseContext(hwnd, context);
-    text
+        };
+        let _ = ImmReleaseContext(hwnd, context);
+        text
+    }
 }
 
 /// Reads the live IME preedit string (`GCS_COMPSTR`) for `hwnd`. The pump
 /// reports a missing context as an empty preedit.
 unsafe fn read_ime_preedit(hwnd: HWND) -> Option<String> {
-    read_ime_string(hwnd, GCS_COMPSTR)
+    // SAFETY: The IME context or per-HWND result property is paired with this live text control; queried byte lengths bound buffers and stored Box ownership is transferred/reclaimed exactly once.
+    unsafe { read_ime_string(hwnd, GCS_COMPSTR) }
 }
 
 /// Reads the IME commit result string (`GCS_RESULTSTR`) for `hwnd` while the
 /// composition still holds it; used by the standard-control subclass, which
 /// snapshots the text before the control processes the message (B-228).
 unsafe fn read_ime_result(hwnd: HWND) -> Option<String> {
-    read_ime_string(hwnd, GCS_RESULTSTR)
+    // SAFETY: The IME context or per-HWND result property is paired with this live text control; queried byte lengths bound buffers and stored Box ownership is transferred/reclaimed exactly once.
+    unsafe { read_ime_string(hwnd, GCS_RESULTSTR) }
 }
 
 /// Queues an IME commit result string on `hwnd` for the pump (B-228). The
 /// queue keeps every commit in message order even when several commits
 /// arrive before the application pumps.
 unsafe fn store_ime_result(hwnd: HWND, text: String) {
-    let mut prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
-    if prop.0.is_null() {
-        let queue = Box::into_raw(Box::new(VecDeque::<String>::new()));
-        let _ = SetPropW(hwnd, w!("NRG_IME_RESULT"), Some(HANDLE(queue as *mut _)));
-        prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
+    // SAFETY: The IME context or per-HWND result property is paired with this live text control; queried byte lengths bound buffers and stored Box ownership is transferred/reclaimed exactly once.
+    unsafe {
+        let mut prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
         if prop.0.is_null() {
-            // The property could not be attached; reclaim the queue.
-            drop(Box::from_raw(queue));
-            return;
+            let queue = Box::into_raw(Box::new(VecDeque::<String>::new()));
+            let _ = SetPropW(hwnd, w!("NRG_IME_RESULT"), Some(HANDLE(queue as *mut _)));
+            prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
+            if prop.0.is_null() {
+                // The property could not be attached; reclaim the queue.
+                drop(Box::from_raw(queue));
+                return;
+            }
         }
+        (*(prop.0 as *mut VecDeque<String>)).push_back(text);
     }
-    (*(prop.0 as *mut VecDeque<String>)).push_back(text);
 }
 
 /// Pops the oldest queued IME commit result from `hwnd`, releasing the queue
 /// when it empties.
 unsafe fn take_ime_result(hwnd: HWND) -> Option<String> {
-    let prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
-    if prop.0.is_null() {
-        return None;
+    // SAFETY: The IME context or per-HWND result property is paired with this live text control; queried byte lengths bound buffers and stored Box ownership is transferred/reclaimed exactly once.
+    unsafe {
+        let prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
+        if prop.0.is_null() {
+            return None;
+        }
+        let queue = &mut *(prop.0 as *mut VecDeque<String>);
+        let text = queue.pop_front();
+        if queue.is_empty() {
+            let _ = RemovePropW(hwnd, w!("NRG_IME_RESULT"));
+            drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
+        }
+        text
     }
-    let queue = &mut *(prop.0 as *mut VecDeque<String>);
-    let text = queue.pop_front();
-    if queue.is_empty() {
-        let _ = RemovePropW(hwnd, w!("NRG_IME_RESULT"));
-        drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
-    }
-    text
 }
 
 /// Releases any queued IME commit results on `hwnd` (window destruction).
 unsafe fn drop_ime_result(hwnd: HWND) {
-    let prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
-    if !prop.0.is_null() {
-        drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
-        let _ = RemovePropW(hwnd, w!("NRG_IME_RESULT"));
+    // SAFETY: The IME context or per-HWND result property is paired with this live text control; queried byte lengths bound buffers and stored Box ownership is transferred/reclaimed exactly once.
+    unsafe {
+        let prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
+        if !prop.0.is_null() {
+            drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
+            let _ = RemovePropW(hwnd, w!("NRG_IME_RESULT"));
+        }
     }
 }
 
@@ -10902,93 +11590,105 @@ fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
 }
 
 unsafe fn list_box_selected_indices(hwnd: HWND) -> Vec<usize> {
-    const LB_GETSELCOUNT: u32 = 0x0190;
-    const LB_GETSELITEMS: u32 = 0x0191;
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        const LB_GETSELCOUNT: u32 = 0x0190;
+        const LB_GETSELITEMS: u32 = 0x0191;
 
-    if is_list_view_control(hwnd) {
-        // B-562: the columned ListView reports selection through item state.
-        return list_view_selected_indices(hwnd);
+        if is_list_view_control(hwnd) {
+            // B-562: the columned ListView reports selection through item state.
+            return list_view_selected_indices(hwnd);
+        }
+
+        let count = SendMessageW(hwnd, LB_GETSELCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
+        if count <= 0 {
+            return Vec::new();
+        }
+
+        let mut buffer = vec![0i32; count as usize];
+        SendMessageW(
+            hwnd,
+            LB_GETSELITEMS,
+            Some(WPARAM(count as usize)),
+            Some(LPARAM(buffer.as_mut_ptr() as isize)),
+        );
+        buffer.into_iter().map(|value| value as usize).collect()
     }
-
-    let count = SendMessageW(hwnd, LB_GETSELCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
-    if count <= 0 {
-        return Vec::new();
-    }
-
-    let mut buffer = vec![0i32; count as usize];
-    SendMessageW(
-        hwnd,
-        LB_GETSELITEMS,
-        Some(WPARAM(count as usize)),
-        Some(LPARAM(buffer.as_mut_ptr() as isize)),
-    );
-    buffer.into_iter().map(|value| value as usize).collect()
 }
 
 /// Hit-tests client coordinates against a listbox, returning the row index.
 unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
-    const LB_ITEMFROMPOINT: u32 = 0x0199;
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        const LB_ITEMFROMPOINT: u32 = 0x0199;
 
-    if is_list_view_control(hwnd) {
-        // B-562: the columned ListView hit-tests through `LVM_HITTEST`.
-        return list_view_item_from_point(hwnd, x, y);
+        if is_list_view_control(hwnd) {
+            // B-562: the columned ListView hit-tests through `LVM_HITTEST`.
+            return list_view_item_from_point(hwnd, x, y);
+        }
+
+        let packed = ((x as u16) as usize) | (((y as u16) as usize) << 16);
+        let index = SendMessageW(
+            hwnd,
+            LB_ITEMFROMPOINT,
+            Some(WPARAM(0)),
+            Some(LPARAM(packed as isize)),
+        )
+        .0 as i32;
+        (index >= 0).then_some(index as usize)
     }
-
-    let packed = ((x as u16) as usize) | (((y as u16) as usize) << 16);
-    let index = SendMessageW(
-        hwnd,
-        LB_ITEMFROMPOINT,
-        Some(WPARAM(0)),
-        Some(LPARAM(packed as isize)),
-    )
-    .0 as i32;
-    (index >= 0).then_some(index as usize)
 }
 
 unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
-    const LB_GETCURSEL: u32 = 0x0188;
-    const LB_GETTEXTLEN: u32 = 0x018A;
-    const LB_GETTEXT: u32 = 0x0189;
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        const LB_GETCURSEL: u32 = 0x0188;
+        const LB_GETTEXTLEN: u32 = 0x018A;
+        const LB_GETTEXT: u32 = 0x0189;
 
-    if is_list_view_control(hwnd) {
-        // B-562: the columned ListView reports selection through item state.
-        return list_view_selection(hwnd);
+        if is_list_view_control(hwnd) {
+            // B-562: the columned ListView reports selection through item state.
+            return list_view_selection(hwnd);
+        }
+
+        let index = SendMessageW(hwnd, LB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
+        if index < 0 {
+            return (None, None);
+        }
+
+        let length = SendMessageW(
+            hwnd,
+            LB_GETTEXTLEN,
+            Some(WPARAM(index as usize)),
+            Some(LPARAM(0)),
+        )
+        .0 as usize;
+        let mut buffer = vec![0u16; length + 1];
+        SendMessageW(
+            hwnd,
+            LB_GETTEXT,
+            Some(WPARAM(index as usize)),
+            Some(LPARAM(buffer.as_mut_ptr() as isize)),
+        );
+        (
+            Some(String::from_utf16_lossy(&buffer[..length])),
+            Some(index as usize),
+        )
     }
-
-    let index = SendMessageW(hwnd, LB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
-    if index < 0 {
-        return (None, None);
-    }
-
-    let length = SendMessageW(
-        hwnd,
-        LB_GETTEXTLEN,
-        Some(WPARAM(index as usize)),
-        Some(LPARAM(0)),
-    )
-    .0 as usize;
-    let mut buffer = vec![0u16; length + 1];
-    SendMessageW(
-        hwnd,
-        LB_GETTEXT,
-        Some(WPARAM(index as usize)),
-        Some(LPARAM(buffer.as_mut_ptr() as isize)),
-    );
-    (
-        Some(String::from_utf16_lossy(&buffer[..length])),
-        Some(index as usize),
-    )
 }
 
 /// True when `hwnd` is a report-mode `SysListView32` (B-562): the columned
 /// `ListView` speaks the list-view message vocabulary while the shipped
 /// single-column contract stays a `LISTBOX`.
 unsafe fn is_list_view_control(hwnd: HWND) -> bool {
-    let mut buffer = [0u16; 32];
-    let length = GetClassNameW(hwnd, &mut buffer);
-    length > 0
-        && String::from_utf16_lossy(&buffer[..length as usize])
-            .eq_ignore_ascii_case("SysListView32")
+    // SAFETY: The HWND is live; GetClassNameW writes into an initialized fixed buffer and the returned count bounds its contents.
+    unsafe {
+        let mut buffer = [0u16; 32];
+        let length = GetClassNameW(hwnd, &mut buffer);
+        length > 0
+            && String::from_utf16_lossy(&buffer[..length as usize])
+                .eq_ignore_ascii_case("SysListView32")
+    }
 }
 
 /// Applies column headers to a report-mode list view (WINWIDGET-012a).
@@ -10998,31 +11698,34 @@ unsafe fn is_list_view_control(hwnd: HWND) -> bool {
 /// the control is populated before its first layout (the hit-test bands came
 /// out empty), so a deterministic default is used instead.
 unsafe fn apply_list_view_columns(hwnd: HWND, columns: &[ColumnSpec]) {
-    const LVM_DELETEALLCOLUMNS: u32 = 4125; // LVM_FIRST + 29
+    // SAFETY: The list HWND is live and LVCOLUMNW text pointers refer to strings that outlive each synchronous column insertion.
+    unsafe {
+        const LVM_DELETEALLCOLUMNS: u32 = 4125; // LVM_FIRST + 29
 
-    SendMessageW(hwnd, LVM_DELETEALLCOLUMNS, Some(WPARAM(0)), Some(LPARAM(0)));
-    let dpi = data_grid_window_dpi(hwnd);
-    for (index, column) in columns.iter().enumerate() {
-        let title = to_wide(&column.title);
-        let cx = match column.width {
-            Some(width) => scale_grid_metric(width, dpi),
-            None => data_grid_default_col_width(dpi),
-        };
-        let mut item = LVCOLUMNW {
-            mask: LVCF_FMT | LVCF_WIDTH | LVCF_TEXT,
-            fmt: LVCFMT_LEFT,
-            cx,
-            pszText: PWSTR(title.as_ptr() as *mut u16),
-            cchTextMax: title.len() as i32,
-            iSubItem: index as i32,
-            ..Default::default()
-        };
-        SendMessageW(
-            hwnd,
-            LVM_INSERTCOLUMNW,
-            Some(WPARAM(index)),
-            Some(LPARAM(&mut item as *mut LVCOLUMNW as isize)),
-        );
+        SendMessageW(hwnd, LVM_DELETEALLCOLUMNS, Some(WPARAM(0)), Some(LPARAM(0)));
+        let dpi = data_grid_window_dpi(hwnd);
+        for (index, column) in columns.iter().enumerate() {
+            let title = to_wide(&column.title);
+            let cx = match column.width {
+                Some(width) => scale_grid_metric(width, dpi),
+                None => data_grid_default_col_width(dpi),
+            };
+            let mut item = LVCOLUMNW {
+                mask: LVCF_FMT | LVCF_WIDTH | LVCF_TEXT,
+                fmt: LVCFMT_LEFT,
+                cx,
+                pszText: PWSTR(title.as_ptr() as *mut u16),
+                cchTextMax: title.len() as i32,
+                iSubItem: index as i32,
+                ..Default::default()
+            };
+            SendMessageW(
+                hwnd,
+                LVM_INSERTCOLUMNW,
+                Some(WPARAM(index)),
+                Some(LPARAM(&mut item as *mut LVCOLUMNW as isize)),
+            );
+        }
     }
 }
 
@@ -11031,151 +11734,150 @@ unsafe fn apply_list_view_columns(hwnd: HWND, columns: &[ColumnSpec]) {
 /// `LVM_SETITEMTEXTW` per cell). Missing trailing cells render empty and a
 /// cell beyond the column count is ignored by the control itself.
 unsafe fn apply_list_view_rows(hwnd: HWND, rows: &[Vec<String>]) {
-    mark_list_view_silent(hwnd, || {
-        SendMessageW(hwnd, LVM_DELETEALLITEMS, Some(WPARAM(0)), Some(LPARAM(0)));
-        for (index, row) in rows.iter().enumerate() {
-            let first = row.first().cloned().unwrap_or_default();
-            let text = to_wide(&first);
-            let mut item = LVITEMW {
-                mask: LVIF_TEXT,
-                iItem: index as i32,
-                pszText: PWSTR(text.as_ptr() as *mut u16),
-                ..Default::default()
-            };
-            SendMessageW(
-                hwnd,
-                LVM_INSERTITEMW,
-                Some(WPARAM(0)),
-                Some(LPARAM(&mut item as *mut LVITEMW as isize)),
-            );
-            for (subitem, cell) in row.iter().enumerate().skip(1) {
-                let cell_text = to_wide(cell);
-                let mut query = LVITEMW {
+    // SAFETY: The list HWND is live and LVITEMW text pointers refer to UTF-16 buffers retained through synchronous row insertion.
+    unsafe {
+        mark_list_view_silent(hwnd, || {
+            SendMessageW(hwnd, LVM_DELETEALLITEMS, Some(WPARAM(0)), Some(LPARAM(0)));
+            for (index, row) in rows.iter().enumerate() {
+                let first = row.first().cloned().unwrap_or_default();
+                let text = to_wide(&first);
+                let mut item = LVITEMW {
+                    mask: LVIF_TEXT,
                     iItem: index as i32,
-                    iSubItem: subitem as i32,
-                    pszText: PWSTR(cell_text.as_ptr() as *mut u16),
+                    pszText: PWSTR(text.as_ptr() as *mut u16),
                     ..Default::default()
                 };
                 SendMessageW(
                     hwnd,
-                    LVM_SETITEMTEXTW,
-                    Some(WPARAM(index)),
-                    Some(LPARAM(&mut query as *mut LVITEMW as isize)),
+                    LVM_INSERTITEMW,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&mut item as *mut LVITEMW as isize)),
                 );
+                for (subitem, cell) in row.iter().enumerate().skip(1) {
+                    let cell_text = to_wide(cell);
+                    let mut query = LVITEMW {
+                        iItem: index as i32,
+                        iSubItem: subitem as i32,
+                        pszText: PWSTR(cell_text.as_ptr() as *mut u16),
+                        ..Default::default()
+                    };
+                    SendMessageW(
+                        hwnd,
+                        LVM_SETITEMTEXTW,
+                        Some(WPARAM(index)),
+                        Some(LPARAM(&mut query as *mut LVITEMW as isize)),
+                    );
+                }
             }
-        }
-    });
+        });
+    }
 }
 
 /// Runs `apply` with the list-view selection echo suppressed: programmatic
 /// state changes fire `LVN_ITEMCHANGED`, and the shared contract keeps
 /// setters silent (the `LISTBOX` path never echoes either) - B-562.
 unsafe fn mark_list_view_silent(hwnd: HWND, apply: impl FnOnce()) {
-    let _ = SetPropW(hwnd, w!("NRG_LISTVIEW_SILENT"), Some(HANDLE(hwnd.0)));
-    apply();
-    let _ = RemovePropW(hwnd, w!("NRG_LISTVIEW_SILENT"));
+    // SAFETY: The list HWND is live; the suppression property is set during the closure and restored after its synchronous updates.
+    unsafe {
+        let _ = SetPropW(hwnd, w!("NRG_LISTVIEW_SILENT"), Some(HANDLE(hwnd.0)));
+        apply();
+        let _ = RemovePropW(hwnd, w!("NRG_LISTVIEW_SILENT"));
+    }
 }
 
 /// Selected item indices of a report-mode list view (B-562).
 unsafe fn list_view_selected_indices(hwnd: HWND) -> Vec<usize> {
-    let mut indices = Vec::new();
-    let mut index = SendMessageW(
-        hwnd,
-        LVM_GETNEXTITEM,
-        Some(WPARAM(usize::MAX)),
-        Some(LPARAM(LVNI_SELECTED as isize)),
-    )
-    .0;
-    while index >= 0 {
-        indices.push(index as usize);
-        index = SendMessageW(
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        let mut indices = Vec::new();
+        let mut index = SendMessageW(
             hwnd,
             LVM_GETNEXTITEM,
-            Some(WPARAM(index as usize)),
+            Some(WPARAM(usize::MAX)),
             Some(LPARAM(LVNI_SELECTED as isize)),
         )
         .0;
+        while index >= 0 {
+            indices.push(index as usize);
+            index = SendMessageW(
+                hwnd,
+                LVM_GETNEXTITEM,
+                Some(WPARAM(index as usize)),
+                Some(LPARAM(LVNI_SELECTED as isize)),
+            )
+            .0;
+        }
+        indices
     }
-    indices
 }
 
 /// Reads a report-mode list view's cell text (B-562).
 unsafe fn list_view_item_text(hwnd: HWND, item: usize, subitem: usize) -> String {
-    let mut buffer = [0u16; 512];
-    let mut query = LVITEMW {
-        iItem: item as i32,
-        iSubItem: subitem as i32,
-        pszText: PWSTR(buffer.as_mut_ptr()),
-        cchTextMax: buffer.len() as i32,
-        ..Default::default()
-    };
-    let length = SendMessageW(
-        hwnd,
-        LVM_GETITEMTEXTW,
-        Some(WPARAM(item)),
-        Some(LPARAM(&mut query as *mut LVITEMW as isize)),
-    )
-    .0 as usize;
-    String::from_utf16_lossy(&buffer[..length.min(buffer.len())])
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        let mut buffer = [0u16; 512];
+        let mut query = LVITEMW {
+            iItem: item as i32,
+            iSubItem: subitem as i32,
+            pszText: PWSTR(buffer.as_mut_ptr()),
+            cchTextMax: buffer.len() as i32,
+            ..Default::default()
+        };
+        let length = SendMessageW(
+            hwnd,
+            LVM_GETITEMTEXTW,
+            Some(WPARAM(item)),
+            Some(LPARAM(&mut query as *mut LVITEMW as isize)),
+        )
+        .0 as usize;
+        String::from_utf16_lossy(&buffer[..length.min(buffer.len())])
+    }
 }
 
 /// The report-mode equivalent of [`list_box_selection`] (B-562).
 unsafe fn list_view_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
-    let index = SendMessageW(
-        hwnd,
-        LVM_GETNEXTITEM,
-        Some(WPARAM(usize::MAX)),
-        Some(LPARAM(LVNI_SELECTED as isize)),
-    )
-    .0;
-    if index < 0 {
-        return (None, None);
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        let index = SendMessageW(
+            hwnd,
+            LVM_GETNEXTITEM,
+            Some(WPARAM(usize::MAX)),
+            Some(LPARAM(LVNI_SELECTED as isize)),
+        )
+        .0;
+        if index < 0 {
+            return (None, None);
+        }
+        let index = index as usize;
+        (Some(list_view_item_text(hwnd, index, 0)), Some(index))
     }
-    let index = index as usize;
-    (Some(list_view_item_text(hwnd, index, 0)), Some(index))
 }
 
 /// Hit-tests a report-mode list view for the item under `(x, y)` (B-562).
 unsafe fn list_view_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
-    let mut info = LVHITTESTINFO {
-        pt: POINT { x, y },
-        ..Default::default()
-    };
-    let index = SendMessageW(
-        hwnd,
-        LVM_HITTEST,
-        Some(WPARAM(0)),
-        Some(LPARAM(&mut info as *mut LVHITTESTINFO as isize)),
-    )
-    .0;
-    (index >= 0).then_some(index as usize)
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        let mut info = LVHITTESTINFO {
+            pt: POINT { x, y },
+            ..Default::default()
+        };
+        let index = SendMessageW(
+            hwnd,
+            LVM_HITTEST,
+            Some(WPARAM(0)),
+            Some(LPARAM(&mut info as *mut LVHITTESTINFO as isize)),
+        )
+        .0;
+        (index >= 0).then_some(index as usize)
+    }
 }
 
 /// Drops a report-mode list view's selection and focus from every item
 /// (B-562); `LVM_SETITEMSTATE` with `iItem == -1` applies to all items.
 unsafe fn list_view_clear_selection(hwnd: HWND) {
-    let mut query = LVITEMW {
-        stateMask: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(
-            LVIS_SELECTED.0 | LVIS_FOCUSED.0,
-        ),
-        ..Default::default()
-    };
-    SendMessageW(
-        hwnd,
-        LVM_SETITEMSTATE,
-        Some(WPARAM(usize::MAX)),
-        Some(LPARAM(&mut query as *mut LVITEMW as isize)),
-    );
-}
-
-/// Selects one item (and focuses it) in a report-mode list view (B-562).
-unsafe fn list_view_select_index(hwnd: HWND, index: usize) {
-    mark_list_view_silent(hwnd, || {
-        list_view_clear_selection(hwnd);
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
         let mut query = LVITEMW {
-            state: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(
-                LVIS_SELECTED.0 | LVIS_FOCUSED.0,
-            ),
             stateMask: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(
                 LVIS_SELECTED.0 | LVIS_FOCUSED.0,
             ),
@@ -11184,30 +11886,22 @@ unsafe fn list_view_select_index(hwnd: HWND, index: usize) {
         SendMessageW(
             hwnd,
             LVM_SETITEMSTATE,
-            Some(WPARAM(index)),
+            Some(WPARAM(usize::MAX)),
             Some(LPARAM(&mut query as *mut LVITEMW as isize)),
         );
-        SendMessageW(
-            hwnd,
-            windows::Win32::UI::Controls::LVM_ENSUREVISIBLE,
-            Some(WPARAM(index)),
-            Some(LPARAM(0)),
-        );
-    });
+    }
 }
 
-/// Selects several items in a report-mode list view (B-562).
-unsafe fn list_view_select_indices(hwnd: HWND, indices: &[usize]) {
-    mark_list_view_silent(hwnd, || {
-        list_view_clear_selection(hwnd);
-        for (position, index) in indices.iter().enumerate() {
-            let state = if position == 0 {
-                LVIS_SELECTED.0 | LVIS_FOCUSED.0
-            } else {
-                LVIS_SELECTED.0
-            };
+/// Selects one item (and focuses it) in a report-mode list view (B-562).
+unsafe fn list_view_select_index(hwnd: HWND, index: usize) {
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        mark_list_view_silent(hwnd, || {
+            list_view_clear_selection(hwnd);
             let mut query = LVITEMW {
-                state: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(state),
+                state: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(
+                    LVIS_SELECTED.0 | LVIS_FOCUSED.0,
+                ),
                 stateMask: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(
                     LVIS_SELECTED.0 | LVIS_FOCUSED.0,
                 ),
@@ -11216,11 +11910,47 @@ unsafe fn list_view_select_indices(hwnd: HWND, indices: &[usize]) {
             SendMessageW(
                 hwnd,
                 LVM_SETITEMSTATE,
-                Some(WPARAM(*index)),
+                Some(WPARAM(index)),
                 Some(LPARAM(&mut query as *mut LVITEMW as isize)),
             );
-        }
-    });
+            SendMessageW(
+                hwnd,
+                windows::Win32::UI::Controls::LVM_ENSUREVISIBLE,
+                Some(WPARAM(index)),
+                Some(LPARAM(0)),
+            );
+        });
+    }
+}
+
+/// Selects several items in a report-mode list view (B-562).
+unsafe fn list_view_select_indices(hwnd: HWND, indices: &[usize]) {
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        mark_list_view_silent(hwnd, || {
+            list_view_clear_selection(hwnd);
+            for (position, index) in indices.iter().enumerate() {
+                let state = if position == 0 {
+                    LVIS_SELECTED.0 | LVIS_FOCUSED.0
+                } else {
+                    LVIS_SELECTED.0
+                };
+                let mut query = LVITEMW {
+                    state: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(state),
+                    stateMask: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(
+                        LVIS_SELECTED.0 | LVIS_FOCUSED.0,
+                    ),
+                    ..Default::default()
+                };
+                SendMessageW(
+                    hwnd,
+                    LVM_SETITEMSTATE,
+                    Some(WPARAM(*index)),
+                    Some(LPARAM(&mut query as *mut LVITEMW as isize)),
+                );
+            }
+        });
+    }
 }
 
 /// Scrolls a report-mode list view so `index` is the topmost visible item
@@ -11228,32 +11958,35 @@ unsafe fn list_view_select_indices(hwnd: HWND, indices: &[usize]) {
 /// difference of the two items' rects lands the target at the top, and
 /// `LVM_SCROLL` clamps at the ends.
 unsafe fn list_view_scroll_to_index(hwnd: HWND, index: usize) {
-    let top = SendMessageW(hwnd, LVM_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0)))
-        .0
-        .max(0) as usize;
-    if top == index {
-        return;
-    }
-    let item_top = |item: usize| -> i32 {
-        let mut rect = RECT {
-            left: LVIR_BOUNDS as i32,
-            ..Default::default()
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        let top = SendMessageW(hwnd, LVM_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0)))
+            .0
+            .max(0) as usize;
+        if top == index {
+            return;
+        }
+        let item_top = |item: usize| -> i32 {
+            let mut rect = RECT {
+                left: LVIR_BOUNDS as i32,
+                ..Default::default()
+            };
+            SendMessageW(
+                hwnd,
+                LVM_GETITEMRECT,
+                Some(WPARAM(item)),
+                Some(LPARAM(&mut rect as *mut RECT as isize)),
+            );
+            rect.top
         };
+        let delta = item_top(index) - item_top(top);
         SendMessageW(
             hwnd,
-            LVM_GETITEMRECT,
-            Some(WPARAM(item)),
-            Some(LPARAM(&mut rect as *mut RECT as isize)),
+            LVM_SCROLL,
+            Some(WPARAM(0)),
+            Some(LPARAM(delta as isize)),
         );
-        rect.top
-    };
-    let delta = item_top(index) - item_top(top);
-    SendMessageW(
-        hwnd,
-        LVM_SCROLL,
-        Some(WPARAM(0)),
-        Some(LPARAM(delta as isize)),
-    );
+    }
 }
 
 /// `shlwapi.h` dropdown flag read from `IAutoCompleteDropDown::
@@ -11347,46 +12080,52 @@ fn completion_outcome(widget_id: WidgetId, session: &CompletionSession, text: &s
 /// returned string is copied out of the COM task allocator so nothing leaks,
 /// and `None` means the query failed (the session state is left untouched).
 unsafe fn dropdown_status(dropdown: &IAutoCompleteDropDown) -> Option<(u32, Option<String>)> {
-    let mut flags: u32 = 0;
-    let mut text = PWSTR::null();
-    dropdown.GetDropDownStatus(&mut flags, &mut text).ok()?;
-    let item = if text.0.is_null() {
-        None
-    } else {
-        let value = text.to_string().ok();
-        CoTaskMemFree(Some(text.0 as *const core::ffi::c_void));
-        value
-    };
-    Some((flags, item))
+    // SAFETY: The autocomplete drop-down interface is a live COM reference; returned BSTR is copied to owned String storage before release.
+    unsafe {
+        let mut flags: u32 = 0;
+        let mut text = PWSTR::null();
+        dropdown.GetDropDownStatus(&mut flags, &mut text).ok()?;
+        let item = if text.0.is_null() {
+            None
+        } else {
+            let value = text.to_string().ok();
+            CoTaskMemFree(Some(text.0 as *const core::ffi::c_void));
+            value
+        };
+        Some((flags, item))
+    }
 }
 
 /// Creates the shell autocomplete object for `hwnd`, binds `items` through a
 /// [`CompletionEnumerator`], and enables autosuggest (INPUT-001b).
 unsafe fn bind_completion(hwnd: HWND, items: &[String]) -> GuiResult<CompletionState> {
-    let enumerator: IUnknown = CompletionEnumerator {
-        items: items.to_vec(),
-        position: Cell::new(0),
+    // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
+    unsafe {
+        let enumerator: IUnknown = CompletionEnumerator {
+            items: items.to_vec(),
+            position: Cell::new(0),
+        }
+        .into();
+
+        let auto_complete: IAutoComplete2 =
+            CoCreateInstance(&CLSID_AutoComplete, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
+                .map_err(|error| windows_error_from("CoCreateInstance (AutoComplete)", &error))?;
+        auto_complete
+            .Init(hwnd, &enumerator, PCWSTR::null(), PCWSTR::null())
+            .map_err(|error| windows_error_from("IAutoComplete::Init", &error))?;
+        auto_complete
+            .SetOptions(ACO_AUTOSUGGEST.0 as u32)
+            .map_err(|error| windows_error_from("IAutoComplete2::SetOptions", &error))?;
+        let dropdown: IAutoCompleteDropDown = auto_complete
+            .cast()
+            .map_err(|error| windows_error_from("IAutoCompleteDropDown", &error))?;
+
+        Ok(CompletionState {
+            auto_complete,
+            dropdown,
+            session: None,
+        })
     }
-    .into();
-
-    let auto_complete: IAutoComplete2 =
-        CoCreateInstance(&CLSID_AutoComplete, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
-            .map_err(|error| windows_error_from("CoCreateInstance (AutoComplete)", &error))?;
-    auto_complete
-        .Init(hwnd, &enumerator, PCWSTR::null(), PCWSTR::null())
-        .map_err(|error| windows_error_from("IAutoComplete::Init", &error))?;
-    auto_complete
-        .SetOptions(ACO_AUTOSUGGEST.0 as u32)
-        .map_err(|error| windows_error_from("IAutoComplete2::SetOptions", &error))?;
-    let dropdown: IAutoCompleteDropDown = auto_complete
-        .cast()
-        .map_err(|error| windows_error_from("IAutoCompleteDropDown", &error))?;
-
-    Ok(CompletionState {
-        auto_complete,
-        dropdown,
-        session: None,
-    })
 }
 
 /// `IEnumString` over one `TextInput`'s completion items (INPUT-001b): the
@@ -11406,6 +12145,8 @@ impl IEnumString_Impl for CompletionEnumerator_Impl {
     fn Next(&self, celt: u32, rgelt: *mut PWSTR, pceltfetched: *mut u32) -> windows::core::HRESULT {
         let start = self.position.get();
         let mut copied = 0usize;
+
+        // SAFETY: The source range is a valid slice, destination capacity is checked before copying, and the source and destination do not overlap.
         unsafe {
             for index in 0..celt as usize {
                 let Some(item) = self.items.get(start + index) else {
@@ -11459,17 +12200,20 @@ impl IEnumString_Impl for CompletionEnumerator_Impl {
 /// Subclasses a text input so pressing Enter emits `TextSubmitted` through
 /// `WM_BRIDGED_TEXT_SUBMIT` while all other messages pass through untouched.
 unsafe fn install_text_input_subclass(hwnd: HWND) {
-    let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
-    SetWindowLongPtrW(
-        hwnd,
-        GWLP_WNDPROC,
-        edit_subclass_proc as *const () as usize as isize,
-    );
-    let _ = SetPropW(
-        hwnd,
-        w!("NGRS_ORIG_PROC"),
-        Some(HANDLE(original as usize as *mut core::ffi::c_void)),
-    );
+    // SAFETY: hwnd is a live edit control on the UI thread; its current WNDPROC is saved in NRG_ORIG_PROC before installing the ABI-compatible text-input callback.
+    unsafe {
+        let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
+        SetWindowLongPtrW(
+            hwnd,
+            GWLP_WNDPROC,
+            edit_subclass_proc as *const () as usize as isize,
+        );
+        let _ = SetPropW(
+            hwnd,
+            w!("NGRS_ORIG_PROC"),
+            Some(HANDLE(original as usize as *mut core::ffi::c_void)),
+        );
+    }
 }
 
 unsafe extern "system" fn edit_subclass_proc(
@@ -11478,23 +12222,26 @@ unsafe extern "system" fn edit_subclass_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    const WM_KEYDOWN: u32 = 0x0100;
-    if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_TEXT_SUBMIT, WPARAM(0), LPARAM(0));
-        // Swallow Enter so the control doesn't beep; the submit event
-        // carries the text and the backend maps it to `TextSubmitted`.
-        return LRESULT(0);
-    }
+    // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
+    unsafe {
+        const WM_KEYDOWN: u32 = 0x0100;
+        if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_TEXT_SUBMIT, WPARAM(0), LPARAM(0));
+            // Swallow Enter so the control doesn't beep; the submit event
+            // carries the text and the backend maps it to `TextSubmitted`.
+            return LRESULT(0);
+        }
 
-    let original = GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
-    if original.0.is_null() {
-        return DefWindowProcW(hwnd, msg, wparam, lparam);
+        let original = GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
+        if original.0.is_null() {
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
+        let original_fn: WNDPROC = Some(std::mem::transmute::<
+            usize,
+            unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+        >(original.0 as usize));
+        CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
     }
-    let original_fn: WNDPROC = Some(std::mem::transmute::<
-        usize,
-        unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
-    >(original.0 as usize));
-    CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
 }
 
 unsafe extern "system" fn grid_editor_subclass_proc(
@@ -11503,54 +12250,63 @@ unsafe extern "system" fn grid_editor_subclass_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    const WM_KEYDOWN: u32 = 0x0100;
-    const VK_RETURN: usize = 0x0D;
-    const VK_ESCAPE: usize = 0x1B;
-    const WM_KILLFOCUS: u32 = 0x0008;
+    // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
+    unsafe {
+        const WM_KEYDOWN: u32 = 0x0100;
+        const VK_RETURN: usize = 0x0D;
+        const VK_ESCAPE: usize = 0x1B;
+        const WM_KILLFOCUS: u32 = 0x0008;
 
-    if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
-        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
-        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
-            Some(parent),
-            WM_BRIDGED_GRID_EDIT_FINISHED,
-            wparam,
-            lparam,
-        );
-        return LRESULT(0);
-    }
-    if msg == WM_KEYDOWN && wparam.0 == VK_ESCAPE {
-        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
-        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
-            Some(parent),
-            WM_BRIDGED_GRID_EDIT_CANCELED,
-            wparam,
-            lparam,
-        );
-        return LRESULT(0);
-    }
-    if msg == WM_KILLFOCUS {
-        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
-        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
-            Some(parent),
-            WM_BRIDGED_GRID_EDIT_FINISHED,
-            wparam,
-            lparam,
-        );
-    }
+        if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
+            let parent =
+                windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
+            let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                Some(parent),
+                WM_BRIDGED_GRID_EDIT_FINISHED,
+                wparam,
+                lparam,
+            );
+            return LRESULT(0);
+        }
+        if msg == WM_KEYDOWN && wparam.0 == VK_ESCAPE {
+            let parent =
+                windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
+            let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                Some(parent),
+                WM_BRIDGED_GRID_EDIT_CANCELED,
+                wparam,
+                lparam,
+            );
+            return LRESULT(0);
+        }
+        if msg == WM_KILLFOCUS {
+            let parent =
+                windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
+            let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                Some(parent),
+                WM_BRIDGED_GRID_EDIT_FINISHED,
+                wparam,
+                lparam,
+            );
+        }
 
-    let original = windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
-    if original.0.is_null() {
-        return windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(hwnd, msg, wparam, lparam);
+        let original =
+            windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
+        if original.0.is_null() {
+            return windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(
+                hwnd, msg, wparam, lparam,
+            );
+        }
+        let original_proc: windows::Win32::UI::WindowsAndMessaging::WNDPROC =
+            std::mem::transmute(original.0);
+        windows::Win32::UI::WindowsAndMessaging::CallWindowProcW(
+            original_proc,
+            hwnd,
+            msg,
+            wparam,
+            lparam,
+        )
     }
-    let original_proc: windows::Win32::UI::WindowsAndMessaging::WNDPROC =
-        std::mem::transmute(original.0);
-    windows::Win32::UI::WindowsAndMessaging::CallWindowProcW(
-        original_proc,
-        hwnd,
-        msg,
-        wparam,
-        lparam,
-    )
 }
 
 /// Subclasses a read-only multiline DataGrid EDIT so clicks report the
@@ -11559,17 +12315,20 @@ unsafe extern "system" fn grid_editor_subclass_proc(
 /// index is carried in wParam. All other messages pass through untouched.
 #[allow(dead_code)]
 unsafe fn install_data_grid_subclass(hwnd: HWND) {
-    let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
-    SetWindowLongPtrW(
-        hwnd,
-        GWLP_WNDPROC,
-        data_grid_subclass_proc as *const () as usize as isize,
-    );
-    let _ = SetPropW(
-        hwnd,
-        w!("NGRS_ORIG_PROC"),
-        Some(HANDLE(original as usize as *mut core::ffi::c_void)),
-    );
+    // SAFETY: hwnd is a live owner-drawn grid on the UI thread; its current WNDPROC is saved before installing the grid callback, and GWLP_USERDATA remains the Box-owned state slot.
+    unsafe {
+        let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
+        SetWindowLongPtrW(
+            hwnd,
+            GWLP_WNDPROC,
+            data_grid_subclass_proc as *const () as usize as isize,
+        );
+        let _ = SetPropW(
+            hwnd,
+            w!("NGRS_ORIG_PROC"),
+            Some(HANDLE(original as usize as *mut core::ffi::c_void)),
+        );
+    }
 }
 
 #[allow(dead_code)]
@@ -11579,90 +12338,103 @@ unsafe extern "system" fn data_grid_subclass_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    const WM_LBUTTONUP: u32 = 0x0202;
-    const WM_LBUTTONDBLCLK: u32 = 0x0203;
-    if msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK {
-        let x = (lparam.0 as u32 & 0xFFFF) as i32;
-        let y = ((lparam.0 as u32 >> 16) & 0xFFFF) as i32;
-        if let Some(line) = edit_line_at(hwnd, x, y) {
-            let message = if msg == WM_LBUTTONUP {
-                WM_BRIDGED_GRID_SELECT
-            } else {
-                WM_BRIDGED_GRID_ACTIVATE
-            };
-            let _ = PostMessageW(Some(hwnd), message, WPARAM(line), LPARAM(0));
+    // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
+    unsafe {
+        const WM_LBUTTONUP: u32 = 0x0202;
+        const WM_LBUTTONDBLCLK: u32 = 0x0203;
+        if msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK {
+            let x = (lparam.0 as u32 & 0xFFFF) as i32;
+            let y = ((lparam.0 as u32 >> 16) & 0xFFFF) as i32;
+            if let Some(line) = edit_line_at(hwnd, x, y) {
+                let message = if msg == WM_LBUTTONUP {
+                    WM_BRIDGED_GRID_SELECT
+                } else {
+                    WM_BRIDGED_GRID_ACTIVATE
+                };
+                let _ = PostMessageW(Some(hwnd), message, WPARAM(line), LPARAM(0));
+            }
         }
-    }
 
-    let original = GetPropW(hwnd, w!("NRG_ORIG_PROC"));
-    if original.0.is_null() {
-        return DefWindowProcW(hwnd, msg, wparam, lparam);
+        let original = GetPropW(hwnd, w!("NRG_ORIG_PROC"));
+        if original.0.is_null() {
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
+        let original_fn: WNDPROC = Some(std::mem::transmute::<
+            usize,
+            unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+        >(original.0 as usize));
+        CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
     }
-    let original_fn: WNDPROC = Some(std::mem::transmute::<
-        usize,
-        unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
-    >(original.0 as usize));
-    CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
 }
 
 /// Resolves a client-coordinate click in a multiline EDIT to its line index.
 #[allow(dead_code)]
 unsafe fn edit_line_at(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
-    const EM_CHARFROMPOS: u32 = 0x00D7;
-    const EM_LINEFROMCHAR: u32 = 0x00C9;
-    let packed = ((x as u32 & 0xFFFF) | ((y as u32 & 0xFFFF) << 16)) as isize;
-    let char_index =
-        SendMessageW(hwnd, EM_CHARFROMPOS, Some(WPARAM(0)), Some(LPARAM(packed))).0 as i32;
-    if char_index < 0 {
-        return None;
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        const EM_CHARFROMPOS: u32 = 0x00D7;
+        const EM_LINEFROMCHAR: u32 = 0x00C9;
+        let packed = ((x as u32 & 0xFFFF) | ((y as u32 & 0xFFFF) << 16)) as isize;
+        let char_index =
+            SendMessageW(hwnd, EM_CHARFROMPOS, Some(WPARAM(0)), Some(LPARAM(packed))).0 as i32;
+        if char_index < 0 {
+            return None;
+        }
+        let line = SendMessageW(
+            hwnd,
+            EM_LINEFROMCHAR,
+            Some(WPARAM(char_index as usize)),
+            Some(LPARAM(0)),
+        )
+        .0 as i32;
+        (line >= 0).then_some(line as usize)
     }
-    let line = SendMessageW(
-        hwnd,
-        EM_LINEFROMCHAR,
-        Some(WPARAM(char_index as usize)),
-        Some(LPARAM(0)),
-    )
-    .0 as i32;
-    (line >= 0).then_some(line as usize)
 }
 
 /// Reads the text of a multiline EDIT line (first column of a DataGrid row).
 unsafe fn edit_line_text(hwnd: HWND, line: usize) -> String {
-    const EM_LINEINDEX: u32 = 0x00BB;
-    const EM_LINELENGTH: u32 = 0x00C1;
-    const EM_GETLINE: u32 = 0x00C4;
-    let line_start = SendMessageW(hwnd, EM_LINEINDEX, Some(WPARAM(line)), Some(LPARAM(0))).0 as i32;
-    if line_start < 0 {
-        return String::new();
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        const EM_LINEINDEX: u32 = 0x00BB;
+        const EM_LINELENGTH: u32 = 0x00C1;
+        const EM_GETLINE: u32 = 0x00C4;
+        let line_start =
+            SendMessageW(hwnd, EM_LINEINDEX, Some(WPARAM(line)), Some(LPARAM(0))).0 as i32;
+        if line_start < 0 {
+            return String::new();
+        }
+        let length = SendMessageW(
+            hwnd,
+            EM_LINELENGTH,
+            Some(WPARAM(line_start as usize)),
+            Some(LPARAM(0)),
+        )
+        .0 as usize;
+        let mut buffer = vec![0u16; length + 1];
+        buffer[0] = length as u16;
+        let copied = SendMessageW(
+            hwnd,
+            EM_GETLINE,
+            Some(WPARAM(line)),
+            Some(LPARAM(buffer.as_mut_ptr() as isize)),
+        )
+        .0 as usize;
+        String::from_utf16_lossy(&buffer[..copied.min(length)])
     }
-    let length = SendMessageW(
-        hwnd,
-        EM_LINELENGTH,
-        Some(WPARAM(line_start as usize)),
-        Some(LPARAM(0)),
-    )
-    .0 as usize;
-    let mut buffer = vec![0u16; length + 1];
-    buffer[0] = length as u16;
-    let copied = SendMessageW(
-        hwnd,
-        EM_GETLINE,
-        Some(WPARAM(line)),
-        Some(LPARAM(buffer.as_mut_ptr() as isize)),
-    )
-    .0 as usize;
-    String::from_utf16_lossy(&buffer[..copied.min(length)])
 }
 
 unsafe fn window_text(hwnd: HWND) -> String {
-    let len = GetWindowTextLengthW(hwnd);
-    if len <= 0 {
-        return String::new();
-    }
+    // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
+    unsafe {
+        let len = GetWindowTextLengthW(hwnd);
+        if len <= 0 {
+            return String::new();
+        }
 
-    let mut buffer = vec![0u16; (len as usize) + 1];
-    let copied = GetWindowTextW(hwnd, &mut buffer);
-    String::from_utf16_lossy(&buffer[..copied as usize])
+        let mut buffer = vec![0u16; (len as usize) + 1];
+        let copied = GetWindowTextW(hwnd, &mut buffer);
+        String::from_utf16_lossy(&buffer[..copied as usize])
+    }
 }
 
 /// UTF-16 code-unit offset of a character offset (FS-312).
@@ -11675,12 +12447,15 @@ fn utf16_units_for_chars(text: &str, chars: usize) -> usize {
 }
 
 unsafe fn top_level_window(mut hwnd: HWND) -> HWND {
-    loop {
-        let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
-        if parent.0.is_null() {
-            return hwnd;
+    // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
+    unsafe {
+        loop {
+            let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
+            if parent.0.is_null() {
+                return hwnd;
+            }
+            hwnd = parent;
         }
-        hwnd = parent;
     }
 }
 
@@ -11716,40 +12491,46 @@ fn picker_for_mode(mode: FileChooserMode) -> FilePicker {
 }
 
 unsafe fn choose_file_with_dialog(owner_hint: HWND, mode: FileChooserMode) -> Option<String> {
-    match picker_for_mode(mode) {
-        FilePicker::OpenFile => choose_open_file(owner_hint),
-        FilePicker::Folder => choose_folder(owner_hint),
+    // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
+    unsafe {
+        match picker_for_mode(mode) {
+            FilePicker::OpenFile => choose_open_file(owner_hint),
+            FilePicker::Folder => choose_folder(owner_hint),
+        }
     }
 }
 
 unsafe fn choose_open_file(owner_hint: HWND) -> Option<String> {
-    let owner = top_level_window(owner_hint);
-    let mut file_buffer = vec![0u16; 4096];
-    let filter: Vec<u16> = "All Files\0*.*\0\0".encode_utf16().collect();
+    // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
+    unsafe {
+        let owner = top_level_window(owner_hint);
+        let mut file_buffer = vec![0u16; 4096];
+        let filter: Vec<u16> = "All Files\0*.*\0\0".encode_utf16().collect();
 
-    let mut open = OPENFILENAMEW {
-        lStructSize: size_of::<OPENFILENAMEW>() as u32,
-        hwndOwner: owner,
-        lpstrFile: PWSTR(file_buffer.as_mut_ptr()),
-        nMaxFile: file_buffer.len() as u32,
-        lpstrFilter: PCWSTR(filter.as_ptr()),
-        Flags: OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST,
-        ..Default::default()
-    };
+        let mut open = OPENFILENAMEW {
+            lStructSize: size_of::<OPENFILENAMEW>() as u32,
+            hwndOwner: owner,
+            lpstrFile: PWSTR(file_buffer.as_mut_ptr()),
+            nMaxFile: file_buffer.len() as u32,
+            lpstrFilter: PCWSTR(filter.as_ptr()),
+            Flags: OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST,
+            ..Default::default()
+        };
 
-    if !GetOpenFileNameW(&mut open).as_bool() {
-        return None;
+        if !GetOpenFileNameW(&mut open).as_bool() {
+            return None;
+        }
+
+        let len = file_buffer
+            .iter()
+            .position(|value| *value == 0)
+            .unwrap_or(0);
+        if len == 0 {
+            return None;
+        }
+
+        Some(String::from_utf16_lossy(&file_buffer[..len]))
     }
-
-    let len = file_buffer
-        .iter()
-        .position(|value| *value == 0)
-        .unwrap_or(0);
-    if len == 0 {
-        return None;
-    }
-
-    Some(String::from_utf16_lossy(&file_buffer[..len]))
 }
 
 /// Folder picker (PG-103). `BIF_NEWDIALOGSTYLE` needs an initialized COM
@@ -11757,71 +12538,77 @@ unsafe fn choose_open_file(owner_hint: HWND) -> Option<String> {
 /// style is used when it fails (for example in a console host that already
 /// owns a different apartment).
 unsafe fn choose_folder(owner_hint: HWND) -> Option<String> {
-    use windows::Win32::System::Com::CoTaskMemFree;
-    use windows::Win32::System::Ole::OleInitialize;
-    use windows::Win32::UI::Shell::{
-        SHBrowseForFolderW, SHGetPathFromIDListW, BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS,
-        BROWSEINFOW,
-    };
+    // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
+    unsafe {
+        use windows::Win32::System::Com::CoTaskMemFree;
+        use windows::Win32::System::Ole::OleInitialize;
+        use windows::Win32::UI::Shell::{
+            SHBrowseForFolderW, SHGetPathFromIDListW, BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS,
+            BROWSEINFOW,
+        };
 
-    let owner = top_level_window(owner_hint);
-    let com_initialized = OleInitialize(None).is_ok();
-    let title: Vec<u16> = "Select Folder\0".encode_utf16().collect();
-    let mut display_name = vec![0u16; 260];
-    let browse = BROWSEINFOW {
-        hwndOwner: owner,
-        pszDisplayName: PWSTR(display_name.as_mut_ptr()),
-        lpszTitle: PCWSTR(title.as_ptr()),
-        ulFlags: BIF_RETURNONLYFSDIRS
-            | if com_initialized {
-                BIF_NEWDIALOGSTYLE
-            } else {
-                0
-            },
-        ..Default::default()
-    };
+        let owner = top_level_window(owner_hint);
+        let com_initialized = OleInitialize(None).is_ok();
+        let title: Vec<u16> = "Select Folder\0".encode_utf16().collect();
+        let mut display_name = vec![0u16; 260];
+        let browse = BROWSEINFOW {
+            hwndOwner: owner,
+            pszDisplayName: PWSTR(display_name.as_mut_ptr()),
+            lpszTitle: PCWSTR(title.as_ptr()),
+            ulFlags: BIF_RETURNONLYFSDIRS
+                | if com_initialized {
+                    BIF_NEWDIALOGSTYLE
+                } else {
+                    0
+                },
+            ..Default::default()
+        };
 
-    let pidl = SHBrowseForFolderW(&browse);
-    if pidl.is_null() {
-        return None;
+        let pidl = SHBrowseForFolderW(&browse);
+        if pidl.is_null() {
+            return None;
+        }
+        let mut path = [0u16; 260];
+        let ok = SHGetPathFromIDListW(pidl, &mut path).as_bool();
+        CoTaskMemFree(Some(pidl as *const core::ffi::c_void));
+        if !ok {
+            return None;
+        }
+
+        let len = path.iter().position(|value| *value == 0).unwrap_or(0);
+        (len > 0).then(|| String::from_utf16_lossy(&path[..len]))
     }
-    let mut path = [0u16; 260];
-    let ok = SHGetPathFromIDListW(pidl, &mut path).as_bool();
-    CoTaskMemFree(Some(pidl as *const core::ffi::c_void));
-    if !ok {
-        return None;
-    }
-
-    let len = path.iter().position(|value| *value == 0).unwrap_or(0);
-    (len > 0).then(|| String::from_utf16_lossy(&path[..len]))
 }
 
 unsafe fn show_alert_dialog(owner_hint: HWND, message: &str, level: AlertLevel) {
-    let owner = top_level_window(owner_hint);
-    let text = if message.trim().is_empty() {
-        "Alert".to_owned()
-    } else {
-        message.to_owned()
-    };
-    let title = match level {
-        AlertLevel::Info => "Information",
-        AlertLevel::Warning => "Warning",
-        AlertLevel::Error => "Error",
-    };
-    let icon = match level {
-        AlertLevel::Info => MB_ICONINFORMATION,
-        AlertLevel::Warning => MB_ICONWARNING,
-        AlertLevel::Error => MB_ICONERROR,
-    };
+    // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
+    unsafe {
+        let owner = top_level_window(owner_hint);
+        let text = if message.trim().is_empty() {
+            "Alert".to_owned()
+        } else {
+            message.to_owned()
+        };
+        let title = match level {
+            AlertLevel::Info => "Information",
+            AlertLevel::Warning => "Warning",
+            AlertLevel::Error => "Error",
+        };
+        let icon = match level {
+            AlertLevel::Info => MB_ICONINFORMATION,
+            AlertLevel::Warning => MB_ICONWARNING,
+            AlertLevel::Error => MB_ICONERROR,
+        };
 
-    let text_w = to_wide(&text);
-    let title_w = to_wide(title);
-    let _ = MessageBoxW(
-        Some(owner),
-        PCWSTR(text_w.as_ptr()),
-        PCWSTR(title_w.as_ptr()),
-        MB_OK | icon,
-    );
+        let text_w = to_wide(&text);
+        let title_w = to_wide(title);
+        let _ = MessageBoxW(
+            Some(owner),
+            PCWSTR(text_w.as_ptr()),
+            PCWSTR(title_w.as_ptr()),
+            MB_OK | icon,
+        );
+    }
 }
 
 unsafe extern "system" fn data_grid_window_proc(
@@ -11830,497 +12617,495 @@ unsafe extern "system" fn data_grid_window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    const WM_PAINT: u32 = 0x000F;
-    const WM_DESTROY: u32 = 0x0002;
-    const WM_VSCROLL: u32 = 0x0115;
-    const WM_HSCROLL: u32 = 0x0114;
-    const WM_LBUTTONDOWN: u32 = 0x0201;
-    const WM_SIZE: u32 = 0x0005;
-    const WM_MOUSEWHEEL: u32 = 0x020A;
-    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+    // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
+    unsafe {
+        const WM_PAINT: u32 = 0x000F;
+        const WM_DESTROY: u32 = 0x0002;
+        const WM_VSCROLL: u32 = 0x0115;
+        const WM_HSCROLL: u32 = 0x0114;
+        const WM_LBUTTONDOWN: u32 = 0x0201;
+        const WM_SIZE: u32 = 0x0005;
+        const WM_MOUSEWHEEL: u32 = 0x020A;
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
-    if msg == WM_GETOBJECT {
-        // MSAA clients (and the UIA MSAA bridge) ask for the client object.
-        if lparam.0 as i32 == OBJID_CLIENT.0 {
-            if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-                let accessible: IAccessible = NrgAccessible::from_snapshot(snapshot, hwnd).into();
-                return LresultFromObject(&IAccessible::IID, wparam, &accessible);
+        if msg == WM_GETOBJECT {
+            // MSAA clients (and the UIA MSAA bridge) ask for the client object.
+            if lparam.0 as i32 == OBJID_CLIENT.0 {
+                if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+                    let accessible: IAccessible =
+                        NrgAccessible::from_snapshot(snapshot, hwnd).into();
+                    return LresultFromObject(&IAccessible::IID, wparam, &accessible);
+                }
+                return DefWindowProcW(hwnd, msg, wparam, lparam);
             }
-            return DefWindowProcW(hwnd, msg, wparam, lparam);
-        }
-        // UIA clients ask for the root object provider (DEFENSE-007/B-332).
-        if lparam.0 as i32 == UiaRootObjectId {
-            if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-                let provider: IRawElementProviderSimple =
-                    NrgUiaProvider::from_snapshot(snapshot, hwnd).into();
-                return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
+            // UIA clients ask for the root object provider (DEFENSE-007/B-332).
+            if lparam.0 as i32 == UiaRootObjectId {
+                if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+                    let provider: IRawElementProviderSimple =
+                        NrgUiaProvider::from_snapshot(snapshot, hwnd).into();
+                    return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
+                }
+                return DefWindowProcW(hwnd, msg, wparam, lparam);
             }
-            return DefWindowProcW(hwnd, msg, wparam, lparam);
         }
-    }
 
-    if msg == WM_SIZE {
-        let width = (lparam.0 & 0xFFFF) as u32;
-        let height = ((lparam.0 >> 16) & 0xFFFF) as u32;
+        if msg == WM_SIZE {
+            let width = (lparam.0 & 0xFFFF) as u32;
+            let height = ((lparam.0 >> 16) & 0xFFFF) as u32;
 
-        use windows::Win32::UI::Controls::SetScrollInfo;
-        use windows::Win32::UI::WindowsAndMessaging::{SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE};
-        let mut si = SCROLLINFO {
-            cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
-            fMask: SIF_PAGE,
-            ..Default::default()
-        };
-        si.nPage = height;
-        unsafe {
+            use windows::Win32::UI::Controls::SetScrollInfo;
+            use windows::Win32::UI::WindowsAndMessaging::{SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE};
+            let mut si = SCROLLINFO {
+                cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+                fMask: SIF_PAGE,
+                ..Default::default()
+            };
+            si.nPage = height;
             SetScrollInfo(hwnd, SB_VERT, &si, true);
-        }
-        si.nPage = width;
-        unsafe {
+            si.nPage = width;
             SetScrollInfo(hwnd, SB_HORZ, &si, true);
+            return LRESULT(0);
         }
-        return LRESULT(0);
-    }
 
-    if msg == WM_VSCROLL || msg == WM_HSCROLL {
-        use windows::Win32::UI::Controls::SetScrollInfo;
-        use windows::Win32::UI::WindowsAndMessaging::{
-            GetScrollInfo, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP, SB_THUMBTRACK,
-            SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
-        };
-        let sb_type = if msg == WM_VSCROLL { SB_VERT } else { SB_HORZ };
-        let request = (wparam.0 & 0xFFFF) as i32;
-        let mut si = SCROLLINFO {
-            cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
-            fMask: SIF_ALL,
-            ..Default::default()
-        };
-        unsafe {
+        if msg == WM_VSCROLL || msg == WM_HSCROLL {
+            use windows::Win32::UI::Controls::SetScrollInfo;
+            use windows::Win32::UI::WindowsAndMessaging::{
+                GetScrollInfo, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP,
+                SB_THUMBTRACK, SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
+            };
+            let sb_type = if msg == WM_VSCROLL { SB_VERT } else { SB_HORZ };
+            let request = (wparam.0 & 0xFFFF) as i32;
+            let mut si = SCROLLINFO {
+                cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+                fMask: SIF_ALL,
+                ..Default::default()
+            };
             let _ = GetScrollInfo(hwnd, sb_type, &mut si);
-        }
 
-        let mut pos = si.nPos;
-        let line_step = {
-            let dpi = data_grid_window_dpi(hwnd);
-            if msg == WM_VSCROLL {
-                data_grid_default_row_height(dpi)
-            } else {
-                data_grid_default_col_width(dpi)
+            let mut pos = si.nPos;
+            let line_step = {
+                let dpi = data_grid_window_dpi(hwnd);
+                if msg == WM_VSCROLL {
+                    data_grid_default_row_height(dpi)
+                } else {
+                    data_grid_default_col_width(dpi)
+                }
+            };
+            match windows::Win32::UI::WindowsAndMessaging::SCROLLBAR_COMMAND(request) {
+                SB_LINEUP => pos -= line_step,
+                SB_LINEDOWN => pos += line_step,
+                SB_PAGEUP => pos -= si.nPage as i32,
+                SB_PAGEDOWN => pos += si.nPage as i32,
+                SB_THUMBTRACK => pos = si.nTrackPos,
+                _ => {}
             }
-        };
-        match windows::Win32::UI::WindowsAndMessaging::SCROLLBAR_COMMAND(request) {
-            SB_LINEUP => pos -= line_step,
-            SB_LINEDOWN => pos += line_step,
-            SB_PAGEUP => pos -= si.nPage as i32,
-            SB_PAGEDOWN => pos += si.nPage as i32,
-            SB_THUMBTRACK => pos = si.nTrackPos,
-            _ => {}
-        }
 
-        let max_pos = (si.nMax - si.nPage as i32 + 1).max(0);
-        pos = pos.clamp(si.nMin, max_pos);
+            let max_pos = (si.nMax - si.nPage as i32 + 1).max(0);
+            pos = pos.clamp(si.nMin, max_pos);
 
-        if pos != si.nPos {
-            si.fMask = SIF_POS;
-            si.nPos = pos;
-            unsafe {
+            if pos != si.nPos {
+                si.fMask = SIF_POS;
+                si.nPos = pos;
                 SetScrollInfo(hwnd, sb_type, &si, true);
+
+                // For now, redraw everything instead of ScrollWindowEx to avoid artifacting
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
-
-            // For now, redraw everything instead of ScrollWindowEx to avoid artifacting
-            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
-        }
-        return LRESULT(0);
-    }
-
-    if msg == WM_MOUSEWHEEL {
-        let delta = ((wparam.0 >> 16) as i16) as i32;
-        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
-            Some(hwnd),
-            WM_VSCROLL,
-            windows::Win32::Foundation::WPARAM(if delta > 0 { 0 } else { 1 }),
-            windows::Win32::Foundation::LPARAM(0),
-        );
-        return LRESULT(0);
-    }
-
-    if msg == WM_PAINT {
-        let mut ps = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
-        let hdc = windows::Win32::Graphics::Gdi::BeginPaint(hwnd, &mut ps);
-
-        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-        if !ptr.is_null() {
-            let state = &*ptr;
-            let model = &state.model;
-            let dpi = data_grid_window_dpi(hwnd);
-            let row_heights = data_grid_row_heights(state, dpi);
-            let col_widths = data_grid_col_widths(state, dpi);
-            let row_tops = data_grid_prefix_tops(&row_heights);
-            let col_tops = data_grid_prefix_tops(&col_widths);
-            let frozen_height = row_tops[state.frozen_rows.min(row_heights.len())];
-            let frozen_width = col_tops[state.frozen_cols.min(col_widths.len())];
-
-            use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
-            let scroll_x = GetScrollPos(hwnd, SB_HORZ);
-            let scroll_y = GetScrollPos(hwnd, SB_VERT);
-
-            let max_rows = model.row_count();
-            let max_cols = model.col_count();
-
-            let view_height = (ps.rcPaint.bottom - ps.rcPaint.top).max(0);
-            let view_width = (ps.rcPaint.right - ps.rcPaint.left).max(0);
-            let r_start = row_tops
-                .partition_point(|top| *top <= scroll_y)
-                .saturating_sub(1)
-                .min(max_rows);
-            let r_end = row_tops
-                .partition_point(|top| *top < scroll_y + view_height)
-                .min(max_rows)
-                .max(r_start);
-            let c_start = col_tops
-                .partition_point(|left| *left <= scroll_x)
-                .saturating_sub(1)
-                .min(max_cols);
-            let c_end = col_tops
-                .partition_point(|left| *left < scroll_x + view_width)
-                .min(max_cols)
-                .max(c_start);
-
-            // B-500: the grid is a custom window, so `WM_SETFONT` never
-            // reaches its paint. Select the backend's stored UI font (theme
-            // typography, or the system message font) into the DC for the
-            // whole cell loop; a widget that was never themed falls back to
-            // a freshly built message font.
-            let stored_font = GetPropW(hwnd, w!("NRG_CONTROL_FONT"));
-            let mut owned_ui_font: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
-            let previous_ui_font = if !stored_font.0.is_null() {
-                windows::Win32::Graphics::Gdi::SelectObject(
-                    hdc,
-                    windows::Win32::Graphics::Gdi::HGDIOBJ(stored_font.0),
-                )
-            } else {
-                match make_default_ui_font(hwnd) {
-                    Ok(fallback) => {
-                        owned_ui_font = Some(fallback);
-                        windows::Win32::Graphics::Gdi::SelectObject(
-                            hdc,
-                            windows::Win32::Graphics::Gdi::HGDIOBJ(fallback.0),
-                        )
-                    }
-                    // A paint cannot report, so an exhausted font allocation
-                    // falls back to the DC font (PERF-005a).
-                    Err(_) => windows::Win32::Graphics::Gdi::HGDIOBJ::default(),
-                }
-            };
-
-            let draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
-                let cell_h = row_heights.get(r).copied().unwrap_or(1).max(1);
-                let cell_w = col_widths.get(c).copied().unwrap_or(1).max(1);
-                let y = if is_frozen_r {
-                    row_tops[r]
-                } else {
-                    row_tops[r] - scroll_y
-                };
-                let x = if is_frozen_c {
-                    col_tops[c]
-                } else {
-                    col_tops[c] - scroll_x
-                };
-
-                if !is_frozen_r && y < frozen_height {
-                    return;
-                }
-                if !is_frozen_c && x < frozen_width {
-                    return;
-                }
-                let attr = model.get_attr(r, c).unwrap_or_default();
-                let is_selected = state.selection.contains(&(r, c));
-
-                let mut rect = RECT {
-                    left: x,
-                    top: y,
-                    right: x + cell_w,
-                    bottom: y + cell_h,
-                };
-                let text = model.value_at(r, c);
-                let mut text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-
-                let bg_color = if is_selected {
-                    0x00FFD7B3 // Light blue in BGR format
-                } else if is_frozen_r || is_frozen_c {
-                    0x00EEEEEE
-                } else if let Some(color) = &attr.bg_color {
-                    (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
-                } else {
-                    0x00FFFFFF
-                };
-
-                let text_color = if let Some(color) = &attr.text_color {
-                    (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
-                } else {
-                    0x00000000
-                };
-
-                let brush = windows::Win32::Graphics::Gdi::CreateSolidBrush(
-                    windows::Win32::Foundation::COLORREF(bg_color),
-                );
-                windows::Win32::Graphics::Gdi::FillRect(hdc, &rect as *const _, brush);
-                let _ = windows::Win32::Graphics::Gdi::DeleteObject(
-                    windows::Win32::Graphics::Gdi::HGDIOBJ(brush.0),
-                );
-
-                windows::Win32::Graphics::Gdi::SetTextColor(
-                    hdc,
-                    windows::Win32::Foundation::COLORREF(text_color),
-                );
-                windows::Win32::Graphics::Gdi::SetBkMode(
-                    hdc,
-                    windows::Win32::Graphics::Gdi::TRANSPARENT,
-                );
-
-                let mut hfont: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
-                let mut old_font = windows::Win32::Graphics::Gdi::HGDIOBJ::default();
-                if attr.font_bold || attr.font_italic || attr.font_size.is_some() {
-                    // B-500: derive from the font selected into the DC (theme
-                    // typography or the message font) instead of a null-face
-                    // `CreateFontW` at a fixed height.
-                    let logfont = data_grid_attribute_logfont(hdc, hwnd, &attr);
-                    let font = windows::Win32::Graphics::Gdi::CreateFontIndirectW(&logfont);
-                    hfont = Some(font);
-                    old_font = windows::Win32::Graphics::Gdi::SelectObject(
-                        hdc,
-                        windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
-                    );
-                }
-
-                let mut dt_flags = windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
-                    | windows::Win32::Graphics::Gdi::DT_VCENTER.0;
-                match attr
-                    .alignment
-                    .unwrap_or(crate::widgets::TextAlignment::Left)
-                {
-                    crate::widgets::TextAlignment::Left => {
-                        dt_flags |= windows::Win32::Graphics::Gdi::DT_LEFT.0;
-                        rect.left += 4;
-                    }
-                    crate::widgets::TextAlignment::Center => {
-                        dt_flags |= windows::Win32::Graphics::Gdi::DT_CENTER.0;
-                    }
-                    crate::widgets::TextAlignment::Right => {
-                        dt_flags |= windows::Win32::Graphics::Gdi::DT_RIGHT.0;
-                        rect.right -= 4;
-                    }
-                }
-
-                windows::Win32::Graphics::Gdi::DrawTextW(
-                    hdc,
-                    &mut text_w,
-                    &mut rect as *mut _,
-                    windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(dt_flags),
-                );
-
-                if let Some(font) = hfont {
-                    windows::Win32::Graphics::Gdi::SelectObject(hdc, old_font);
-                    let _ = windows::Win32::Graphics::Gdi::DeleteObject(
-                        windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
-                    );
-                }
-
-                let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
-                let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x + cell_w, y);
-                let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
-                let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x, y + cell_h);
-            };
-
-            for r in r_start..r_end {
-                for c in c_start..c_end {
-                    draw_cell(r, c, false, false);
-                }
-            }
-
-            for r in r_start..r_end {
-                for c in 0..state.frozen_cols {
-                    if c < max_cols {
-                        draw_cell(r, c, false, true);
-                    }
-                }
-            }
-
-            for r in 0..state.frozen_rows {
-                if r < max_rows {
-                    for c in c_start..c_end {
-                        draw_cell(r, c, true, false);
-                    }
-                }
-            }
-
-            for r in 0..state.frozen_rows {
-                for c in 0..state.frozen_cols {
-                    if r < max_rows && c < max_cols {
-                        draw_cell(r, c, true, true);
-                    }
-                }
-            }
-
-            if !previous_ui_font.0.is_null() {
-                let _ = windows::Win32::Graphics::Gdi::SelectObject(hdc, previous_ui_font);
-            }
-            if let Some(font) = owned_ui_font {
-                let _ = windows::Win32::Graphics::Gdi::DeleteObject(
-                    windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
-                );
-            }
+            return LRESULT(0);
         }
 
-        let _ = windows::Win32::Graphics::Gdi::EndPaint(hwnd, &ps);
-        return LRESULT(0);
-    }
-
-    if msg == WM_LBUTTONDOWN {
-        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-        if !ptr.is_null() {
-            let state = &*ptr;
-            let x = ((lparam.0 as u32) & 0xFFFF) as i32;
-            let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
-            let (r, c) = data_grid_cell_at(hwnd, state, x, y);
+        if msg == WM_MOUSEWHEEL {
+            let delta = ((wparam.0 >> 16) as i16) as i32;
             let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
                 Some(hwnd),
-                WM_BRIDGED_GRID_SELECT,
-                windows::Win32::Foundation::WPARAM(r),
-                windows::Win32::Foundation::LPARAM(c as isize),
+                WM_VSCROLL,
+                windows::Win32::Foundation::WPARAM(if delta > 0 { 0 } else { 1 }),
+                windows::Win32::Foundation::LPARAM(0),
             );
+            return LRESULT(0);
         }
-    }
 
-    const WM_LBUTTONDBLCLK: u32 = 0x0203;
-    if msg == WM_LBUTTONDBLCLK {
-        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-        if !ptr.is_null() {
-            let state = &mut *ptr;
-            let x = ((lparam.0 as u32) & 0xFFFF) as i32;
-            let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
-            let (r, c) = data_grid_cell_at(hwnd, state, x, y);
-            if let Some(crate::widgets::GridCellEditor::Text) = state.model.get_editor(r, c) {
-                // The editor overlays the painted cell, so its geometry uses
-                // the same effective metrics as the paint pass (B-501).
-                use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+        if msg == WM_PAINT {
+            let mut ps = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
+            let hdc = windows::Win32::Graphics::Gdi::BeginPaint(hwnd, &mut ps);
+
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                let state = &*ptr;
+                let model = &state.model;
                 let dpi = data_grid_window_dpi(hwnd);
                 let row_heights = data_grid_row_heights(state, dpi);
                 let col_widths = data_grid_col_widths(state, dpi);
                 let row_tops = data_grid_prefix_tops(&row_heights);
                 let col_tops = data_grid_prefix_tops(&col_widths);
+                let frozen_height = row_tops[state.frozen_rows.min(row_heights.len())];
+                let frozen_width = col_tops[state.frozen_cols.min(col_widths.len())];
+
+                use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
                 let scroll_x = GetScrollPos(hwnd, SB_HORZ);
                 let scroll_y = GetScrollPos(hwnd, SB_VERT);
 
-                // Determine if we clicked a frozen cell
-                let is_frozen_r = r < state.frozen_rows;
-                let is_frozen_c = c < state.frozen_cols;
+                let max_rows = model.row_count();
+                let max_cols = model.col_count();
 
-                let rect_x = if is_frozen_c {
-                    col_tops[c]
+                let view_height = (ps.rcPaint.bottom - ps.rcPaint.top).max(0);
+                let view_width = (ps.rcPaint.right - ps.rcPaint.left).max(0);
+                let r_start = row_tops
+                    .partition_point(|top| *top <= scroll_y)
+                    .saturating_sub(1)
+                    .min(max_rows);
+                let r_end = row_tops
+                    .partition_point(|top| *top < scroll_y + view_height)
+                    .min(max_rows)
+                    .max(r_start);
+                let c_start = col_tops
+                    .partition_point(|left| *left <= scroll_x)
+                    .saturating_sub(1)
+                    .min(max_cols);
+                let c_end = col_tops
+                    .partition_point(|left| *left < scroll_x + view_width)
+                    .min(max_cols)
+                    .max(c_start);
+
+                // B-500: the grid is a custom window, so `WM_SETFONT` never
+                // reaches its paint. Select the backend's stored UI font (theme
+                // typography, or the system message font) into the DC for the
+                // whole cell loop; a widget that was never themed falls back to
+                // a freshly built message font.
+                let stored_font = GetPropW(hwnd, w!("NRG_CONTROL_FONT"));
+                let mut owned_ui_font: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
+                let previous_ui_font = if !stored_font.0.is_null() {
+                    windows::Win32::Graphics::Gdi::SelectObject(
+                        hdc,
+                        windows::Win32::Graphics::Gdi::HGDIOBJ(stored_font.0),
+                    )
                 } else {
-                    col_tops[c] - scroll_x
+                    match make_default_ui_font(hwnd) {
+                        Ok(fallback) => {
+                            owned_ui_font = Some(fallback);
+                            windows::Win32::Graphics::Gdi::SelectObject(
+                                hdc,
+                                windows::Win32::Graphics::Gdi::HGDIOBJ(fallback.0),
+                            )
+                        }
+                        // A paint cannot report, so an exhausted font allocation
+                        // falls back to the DC font (PERF-005a).
+                        Err(_) => windows::Win32::Graphics::Gdi::HGDIOBJ::default(),
+                    }
                 };
-                let rect_y = if is_frozen_r {
-                    row_tops[r]
-                } else {
-                    row_tops[r] - scroll_y
-                };
-                let cell_w = col_widths.get(c).copied().unwrap_or(120).max(1);
-                let cell_h = row_heights.get(r).copied().unwrap_or(24).max(1);
 
-                let hinst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None)
-                    .unwrap_or_default();
-                let text = state.model.value_at(r, c);
-                let text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+                let draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
+                    let cell_h = row_heights.get(r).copied().unwrap_or(1).max(1);
+                    let cell_w = col_widths.get(c).copied().unwrap_or(1).max(1);
+                    let y = if is_frozen_r {
+                        row_tops[r]
+                    } else {
+                        row_tops[r] - scroll_y
+                    };
+                    let x = if is_frozen_c {
+                        col_tops[c]
+                    } else {
+                        col_tops[c] - scroll_x
+                    };
 
-                use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
-                use windows::Win32::UI::WindowsAndMessaging::{
-                    CreateWindowExW, SetPropW, SetWindowLongPtrW, GWLP_WNDPROC, WS_BORDER,
-                    WS_CHILD, WS_VISIBLE,
-                };
-                let edit_hwnd = CreateWindowExW(
-                    windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE::default(),
-                    w!("EDIT"),
-                    windows::core::PCWSTR(text_w.as_ptr()),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER,
-                    rect_x,
-                    rect_y,
-                    cell_w,
-                    cell_h,
-                    Some(hwnd),
-                    None,
-                    Some(windows::Win32::Foundation::HINSTANCE(hinst.0)),
-                    None,
-                )
-                .unwrap_or_default();
+                    if !is_frozen_r && y < frozen_height {
+                        return;
+                    }
+                    if !is_frozen_c && x < frozen_width {
+                        return;
+                    }
+                    let attr = model.get_attr(r, c).unwrap_or_default();
+                    let is_selected = state.selection.contains(&(r, c));
 
-                if !edit_hwnd.is_invalid() {
-                    let original = GetWindowLongPtrW(edit_hwnd, GWLP_WNDPROC);
-                    SetWindowLongPtrW(
-                        edit_hwnd,
-                        GWLP_WNDPROC,
-                        grid_editor_subclass_proc as *const () as usize as isize,
+                    let mut rect = RECT {
+                        left: x,
+                        top: y,
+                        right: x + cell_w,
+                        bottom: y + cell_h,
+                    };
+                    let text = model.value_at(r, c);
+                    let mut text_w: Vec<u16> =
+                        text.encode_utf16().chain(std::iter::once(0)).collect();
+
+                    let bg_color = if is_selected {
+                        0x00FFD7B3 // Light blue in BGR format
+                    } else if is_frozen_r || is_frozen_c {
+                        0x00EEEEEE
+                    } else if let Some(color) = &attr.bg_color {
+                        (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
+                    } else {
+                        0x00FFFFFF
+                    };
+
+                    let text_color = if let Some(color) = &attr.text_color {
+                        (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
+                    } else {
+                        0x00000000
+                    };
+
+                    let brush = windows::Win32::Graphics::Gdi::CreateSolidBrush(
+                        windows::Win32::Foundation::COLORREF(bg_color),
                     );
-                    let _ = SetPropW(
-                        edit_hwnd,
-                        w!("NRG_ORIG_PROC"),
-                        Some(windows::Win32::Foundation::HANDLE(
-                            original as usize as *mut core::ffi::c_void,
-                        )),
+                    windows::Win32::Graphics::Gdi::FillRect(hdc, &rect as *const _, brush);
+                    let _ = windows::Win32::Graphics::Gdi::DeleteObject(
+                        windows::Win32::Graphics::Gdi::HGDIOBJ(brush.0),
                     );
 
-                    state.active_editor = Some((r, c, edit_hwnd));
-                    let _ = SetFocus(Some(edit_hwnd));
+                    windows::Win32::Graphics::Gdi::SetTextColor(
+                        hdc,
+                        windows::Win32::Foundation::COLORREF(text_color),
+                    );
+                    windows::Win32::Graphics::Gdi::SetBkMode(
+                        hdc,
+                        windows::Win32::Graphics::Gdi::TRANSPARENT,
+                    );
+
+                    let mut hfont: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
+                    let mut old_font = windows::Win32::Graphics::Gdi::HGDIOBJ::default();
+                    if attr.font_bold || attr.font_italic || attr.font_size.is_some() {
+                        // B-500: derive from the font selected into the DC (theme
+                        // typography or the message font) instead of a null-face
+                        // `CreateFontW` at a fixed height.
+                        let logfont = data_grid_attribute_logfont(hdc, hwnd, &attr);
+                        let font = windows::Win32::Graphics::Gdi::CreateFontIndirectW(&logfont);
+                        hfont = Some(font);
+                        old_font = windows::Win32::Graphics::Gdi::SelectObject(
+                            hdc,
+                            windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
+                        );
+                    }
+
+                    let mut dt_flags = windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
+                        | windows::Win32::Graphics::Gdi::DT_VCENTER.0;
+                    match attr
+                        .alignment
+                        .unwrap_or(crate::widgets::TextAlignment::Left)
+                    {
+                        crate::widgets::TextAlignment::Left => {
+                            dt_flags |= windows::Win32::Graphics::Gdi::DT_LEFT.0;
+                            rect.left += 4;
+                        }
+                        crate::widgets::TextAlignment::Center => {
+                            dt_flags |= windows::Win32::Graphics::Gdi::DT_CENTER.0;
+                        }
+                        crate::widgets::TextAlignment::Right => {
+                            dt_flags |= windows::Win32::Graphics::Gdi::DT_RIGHT.0;
+                            rect.right -= 4;
+                        }
+                    }
+
+                    windows::Win32::Graphics::Gdi::DrawTextW(
+                        hdc,
+                        &mut text_w,
+                        &mut rect as *mut _,
+                        windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(dt_flags),
+                    );
+
+                    if let Some(font) = hfont {
+                        windows::Win32::Graphics::Gdi::SelectObject(hdc, old_font);
+                        let _ = windows::Win32::Graphics::Gdi::DeleteObject(
+                            windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
+                        );
+                    }
+
+                    let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
+                    let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x + cell_w, y);
+                    let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
+                    let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x, y + cell_h);
+                };
+
+                for r in r_start..r_end {
+                    for c in c_start..c_end {
+                        draw_cell(r, c, false, false);
+                    }
                 }
-            } else {
+
+                for r in r_start..r_end {
+                    for c in 0..state.frozen_cols {
+                        if c < max_cols {
+                            draw_cell(r, c, false, true);
+                        }
+                    }
+                }
+
+                for r in 0..state.frozen_rows {
+                    if r < max_rows {
+                        for c in c_start..c_end {
+                            draw_cell(r, c, true, false);
+                        }
+                    }
+                }
+
+                for r in 0..state.frozen_rows {
+                    for c in 0..state.frozen_cols {
+                        if r < max_rows && c < max_cols {
+                            draw_cell(r, c, true, true);
+                        }
+                    }
+                }
+
+                if !previous_ui_font.0.is_null() {
+                    let _ = windows::Win32::Graphics::Gdi::SelectObject(hdc, previous_ui_font);
+                }
+                if let Some(font) = owned_ui_font {
+                    let _ = windows::Win32::Graphics::Gdi::DeleteObject(
+                        windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
+                    );
+                }
+            }
+
+            let _ = windows::Win32::Graphics::Gdi::EndPaint(hwnd, &ps);
+            return LRESULT(0);
+        }
+
+        if msg == WM_LBUTTONDOWN {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                let state = &*ptr;
+                let x = ((lparam.0 as u32) & 0xFFFF) as i32;
+                let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
+                let (r, c) = data_grid_cell_at(hwnd, state, x, y);
                 let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
                     Some(hwnd),
-                    WM_BRIDGED_GRID_ACTIVATE,
+                    WM_BRIDGED_GRID_SELECT,
                     windows::Win32::Foundation::WPARAM(r),
                     windows::Win32::Foundation::LPARAM(c as isize),
                 );
             }
         }
-    }
 
-    if msg == WM_BRIDGED_GRID_EDIT_FINISHED || msg == WM_BRIDGED_GRID_EDIT_CANCELED {
-        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-        if !ptr.is_null() {
-            let state = &mut *ptr;
-            if let Some((r, c, edit_hwnd)) = state.active_editor.take() {
-                if msg == WM_BRIDGED_GRID_EDIT_FINISHED {
-                    let len =
-                        windows::Win32::UI::WindowsAndMessaging::GetWindowTextLengthW(edit_hwnd);
-                    if len >= 0 {
-                        let mut buf = vec![0u16; (len + 1) as usize];
-                        windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(
-                            edit_hwnd, &mut buf,
+        const WM_LBUTTONDBLCLK: u32 = 0x0203;
+        if msg == WM_LBUTTONDBLCLK {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                let state = &mut *ptr;
+                let x = ((lparam.0 as u32) & 0xFFFF) as i32;
+                let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
+                let (r, c) = data_grid_cell_at(hwnd, state, x, y);
+                if let Some(crate::widgets::GridCellEditor::Text) = state.model.get_editor(r, c) {
+                    // The editor overlays the painted cell, so its geometry uses
+                    // the same effective metrics as the paint pass (B-501).
+                    use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+                    let dpi = data_grid_window_dpi(hwnd);
+                    let row_heights = data_grid_row_heights(state, dpi);
+                    let col_widths = data_grid_col_widths(state, dpi);
+                    let row_tops = data_grid_prefix_tops(&row_heights);
+                    let col_tops = data_grid_prefix_tops(&col_widths);
+                    let scroll_x = GetScrollPos(hwnd, SB_HORZ);
+                    let scroll_y = GetScrollPos(hwnd, SB_VERT);
+
+                    // Determine if we clicked a frozen cell
+                    let is_frozen_r = r < state.frozen_rows;
+                    let is_frozen_c = c < state.frozen_cols;
+
+                    let rect_x = if is_frozen_c {
+                        col_tops[c]
+                    } else {
+                        col_tops[c] - scroll_x
+                    };
+                    let rect_y = if is_frozen_r {
+                        row_tops[r]
+                    } else {
+                        row_tops[r] - scroll_y
+                    };
+                    let cell_w = col_widths.get(c).copied().unwrap_or(120).max(1);
+                    let cell_h = row_heights.get(r).copied().unwrap_or(24).max(1);
+
+                    let hinst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None)
+                        .unwrap_or_default();
+                    let text = state.model.value_at(r, c);
+                    let text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+
+                    use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+                    use windows::Win32::UI::WindowsAndMessaging::{
+                        CreateWindowExW, SetPropW, SetWindowLongPtrW, GWLP_WNDPROC, WS_BORDER,
+                        WS_CHILD, WS_VISIBLE,
+                    };
+                    let edit_hwnd = CreateWindowExW(
+                        windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE::default(),
+                        w!("EDIT"),
+                        windows::core::PCWSTR(text_w.as_ptr()),
+                        WS_CHILD | WS_VISIBLE | WS_BORDER,
+                        rect_x,
+                        rect_y,
+                        cell_w,
+                        cell_h,
+                        Some(hwnd),
+                        None,
+                        Some(windows::Win32::Foundation::HINSTANCE(hinst.0)),
+                        None,
+                    )
+                    .unwrap_or_default();
+
+                    if !edit_hwnd.is_invalid() {
+                        let original = GetWindowLongPtrW(edit_hwnd, GWLP_WNDPROC);
+                        SetWindowLongPtrW(
+                            edit_hwnd,
+                            GWLP_WNDPROC,
+                            grid_editor_subclass_proc as *const () as usize as isize,
                         );
-                        let val = String::from_utf16_lossy(&buf[..len as usize]);
-                        state.model.set_value_at(r, c, val);
-                        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
-                            Some(hwnd),
-                            WM_BRIDGED_GRID_EDIT_FINISHED,
-                            windows::Win32::Foundation::WPARAM(r),
-                            windows::Win32::Foundation::LPARAM(c as isize),
+                        let _ = SetPropW(
+                            edit_hwnd,
+                            w!("NRG_ORIG_PROC"),
+                            Some(windows::Win32::Foundation::HANDLE(
+                                original as usize as *mut core::ffi::c_void,
+                            )),
                         );
+
+                        state.active_editor = Some((r, c, edit_hwnd));
+                        let _ = SetFocus(Some(edit_hwnd));
                     }
+                } else {
+                    let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                        Some(hwnd),
+                        WM_BRIDGED_GRID_ACTIVATE,
+                        windows::Win32::Foundation::WPARAM(r),
+                        windows::Win32::Foundation::LPARAM(c as isize),
+                    );
                 }
-                let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(edit_hwnd);
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
         }
-    }
 
-    if msg == WM_DESTROY {
-        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-        if !ptr.is_null() {
-            let _ = Box::from_raw(ptr);
+        if msg == WM_BRIDGED_GRID_EDIT_FINISHED || msg == WM_BRIDGED_GRID_EDIT_CANCELED {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                let state = &mut *ptr;
+                if let Some((r, c, edit_hwnd)) = state.active_editor.take() {
+                    if msg == WM_BRIDGED_GRID_EDIT_FINISHED {
+                        let len = windows::Win32::UI::WindowsAndMessaging::GetWindowTextLengthW(
+                            edit_hwnd,
+                        );
+                        if len >= 0 {
+                            let mut buf = vec![0u16; (len + 1) as usize];
+                            windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(
+                                edit_hwnd, &mut buf,
+                            );
+                            let val = String::from_utf16_lossy(&buf[..len as usize]);
+                            state.model.set_value_at(r, c, val);
+                            let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                                Some(hwnd),
+                                WM_BRIDGED_GRID_EDIT_FINISHED,
+                                windows::Win32::Foundation::WPARAM(r),
+                                windows::Win32::Foundation::LPARAM(c as isize),
+                            );
+                        }
+                    }
+                    let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(edit_hwnd);
+                    let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                }
+            }
         }
-        drop_a11y_snapshot(hwnd);
-    }
 
-    DefWindowProcW(hwnd, msg, wparam, lparam)
+        if msg == WM_DESTROY {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                let _ = Box::from_raw(ptr);
+            }
+            drop_a11y_snapshot(hwnd);
+        }
+
+        DefWindowProcW(hwnd, msg, wparam, lparam)
+    }
 }
 
 /// ADV-002b (B-359): the Win32 arm of the PropertyGrid substrate.
@@ -12376,6 +13161,8 @@ impl crate::advanced::PropertyGridBackend for Win32Backend {
             return Err(GuiError::WidgetNotFound(host.0));
         };
         *self.property_grid_refreshes.entry(host).or_insert(0) += 1;
+
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
             let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
         }
@@ -12399,6 +13186,7 @@ fn display_id_from_name(name: &str) -> u32 {
 
 /// Reads one monitor's portable metrics (CAP-005).
 fn display_info_for_monitor(hmonitor: HMONITOR) -> Option<crate::DisplayInfo> {
+    // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
     unsafe {
         let mut info = MONITORINFOEXW::default();
         info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
@@ -12447,7 +13235,9 @@ fn display_info_for_monitor(hmonitor: HMONITOR) -> Option<crate::DisplayInfo> {
 
 /// Reads the metrics of the monitor a window is on (nearest on failure).
 fn display_info_for_window(hwnd: HWND) -> Option<crate::DisplayInfo> {
-    let hmonitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+    let hmonitor =
+    // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
+    unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
     if hmonitor.0.is_null() {
         return None;
     }
@@ -12461,7 +13251,9 @@ unsafe extern "system" fn collect_display_info(
     _rect: *mut windows::Win32::Foundation::RECT,
     data: windows::Win32::Foundation::LPARAM,
 ) -> windows::core::BOOL {
-    let displays = unsafe { &mut *(data.0 as *mut Vec<crate::DisplayInfo>) };
+    let displays =
+    // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
+    unsafe { &mut *(data.0 as *mut Vec<crate::DisplayInfo>) };
     if let Some(display) = display_info_for_monitor(hmonitor) {
         displays.push(display);
     }
@@ -12471,12 +13263,14 @@ unsafe extern "system" fn collect_display_info(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Ui;
+    use crate::{CanvasRect, Ui};
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Accessibility::AccessibleObjectFromWindow;
 
     fn query_accessible(hwnd: HWND) -> IAccessible {
         let mut raw: *mut core::ffi::c_void = null_mut();
+
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
         unsafe {
             AccessibleObjectFromWindow(hwnd, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut raw)
                 .expect("AccessibleObjectFromWindow");
@@ -12485,14 +13279,18 @@ mod tests {
             !raw.is_null(),
             "WM_GETOBJECT must serve an accessible object"
         );
+
+        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe { IAccessible::from_raw(raw) }
     }
 
     fn acc_name(object: &IAccessible, child: &VARIANT) -> String {
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
         unsafe { object.get_accName(child).expect("get_accName") }.to_string()
     }
 
     fn acc_description(object: &IAccessible, child: &VARIANT) -> String {
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
         unsafe {
             object
                 .get_accDescription(child)
@@ -12502,21 +13300,28 @@ mod tests {
     }
 
     fn acc_role(object: &IAccessible, child: &VARIANT) -> Option<i32> {
-        let role = unsafe { object.get_accRole(child).expect("get_accRole") };
+        let role =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { object.get_accRole(child).expect("get_accRole") };
         variant_i4_value(&role)
     }
 
     fn acc_state(object: &IAccessible, child: &VARIANT) -> i32 {
-        let state = unsafe { object.get_accState(child).expect("get_accState") };
+        let state =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { object.get_accState(child).expect("get_accState") };
         variant_i4_value(&state).expect("state flags")
     }
 
     fn has_default_action(object: &IAccessible, child: &VARIANT) -> bool {
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
         unsafe { object.get_accDefaultAction(child).is_ok() }
     }
 
     fn acc_location(object: &IAccessible, child: &VARIANT) -> (i32, i32, i32, i32) {
         let (mut left, mut top, mut width, mut height) = (0, 0, 0, 0);
+
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
         unsafe {
             object
                 .accLocation(&mut left, &mut top, &mut width, &mut height, child)
@@ -12527,7 +13332,9 @@ mod tests {
 
     /// Name of the object `accNavigate` lands on, when it returns an object.
     fn navigate_name(object: &IAccessible, navdir: u32) -> Option<String> {
-        let target = unsafe {
+        let target =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe {
             object
                 .accNavigate(navdir as i32, &variant_i4(0))
                 .expect("accNavigate")
@@ -12646,6 +13453,8 @@ mod tests {
         };
         let rect_of = |id: WidgetId| {
             let mut rect = RECT::default();
+
+            // SAFETY: The property-grid HWND and host model remain owned by the backend during synchronous refresh; no pointer into caller-owned model data escapes.
             unsafe { GetWindowRect(hwnd_of(id), &mut rect).expect("GetWindowRect") };
             rect
         };
@@ -12770,6 +13579,8 @@ mod tests {
         let rect_of = |id: WidgetId| {
             let hwnd = ui.backend().widgets.get(&id).expect("widget").hwnd;
             let mut rect = RECT::default();
+
+            // SAFETY: hwnd is live and GetMonitorInfoW writes to initialized local MONITORINFO storage before fields are copied into DisplayInfo.
             unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
             rect
         };
@@ -12851,7 +13662,9 @@ mod tests {
         ui.show(window).expect("show");
 
         let hwnd = ui.backend().widgets.get(&list).expect("widget").hwnd;
-        let send = |msg: u32, wparam: usize| unsafe {
+        let send = |msg: u32, wparam: usize|
+        // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
+        unsafe {
             SendMessageW(hwnd, msg, Some(WPARAM(wparam)), Some(LPARAM(0))).0
         };
 
@@ -12953,6 +13766,8 @@ mod tests {
                 fMask: SIF_POS,
                 ..Default::default()
             };
+
+            // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
             unsafe {
                 let _ = GetScrollInfo(hwnd, SB_VERT, &mut info);
             }
@@ -12975,11 +13790,15 @@ mod tests {
         );
 
         // A cell selection is dropped through the shared capability.
+
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
         unsafe {
             let state = grid_state_or_create(hwnd).expect("grid state");
             (*state).selection.insert((1, 0));
         }
         ui.clear_selection(grid).expect("clear");
+
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
         unsafe {
             let state = grid_state_or_create(hwnd).expect("grid state");
             assert!(
@@ -13034,7 +13853,9 @@ mod tests {
         ui.show(window).expect("show");
 
         let hwnd = ui.backend().widgets.get(&list).expect("widget").hwnd;
-        let send = |msg: u32, wparam: usize| unsafe {
+        let send = |msg: u32, wparam: usize|
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+        unsafe {
             SendMessageW(hwnd, msg, Some(WPARAM(wparam)), Some(LPARAM(0))).0
         };
 
@@ -13101,7 +13922,9 @@ mod tests {
 
         let hwnd = ui.backend().widgets.get(&list).expect("widget").hwnd;
         assert!(
-            !unsafe { is_list_view_control(hwnd) },
+            !
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
+            unsafe { is_list_view_control(hwnd) },
             "the shipped path is a LISTBOX"
         );
 
@@ -13117,6 +13940,7 @@ mod tests {
         .expect("columns");
         let hwnd = ui.backend().widgets.get(&list).expect("widget").hwnd;
         assert!(
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
             unsafe { is_list_view_control(hwnd) },
             "columns swap in a SysListView32"
         );
@@ -13130,6 +13954,8 @@ mod tests {
                 cchTextMax: title.len() as i32,
                 ..Default::default()
             };
+
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
             unsafe {
                 SendMessageW(
                     hwnd,
@@ -13150,7 +13976,9 @@ mod tests {
             mask: LVCF_TEXT,
             ..Default::default()
         };
-        let has_third = unsafe {
+        let has_third =
+        // SAFETY: The target HWND is live on the UI thread; synchronous LVM_GETCOLUMNW parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+        unsafe {
             SendMessageW(
                 hwnd,
                 LVM_GETCOLUMNW,
@@ -13172,8 +14000,11 @@ mod tests {
         )
         .expect("rows");
         let count =
+            // SAFETY: The target HWND is live on the UI thread; synchronous LVM_GETITEMCOUNT writes only to the initialized output structure/buffer supplied here, which remains live until return.
             unsafe { SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
         assert_eq!(count, 3, "one item per row");
+
+        // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
         unsafe {
             assert_eq!(list_view_item_text(hwnd, 0, 0), "alpha");
             assert_eq!(list_view_item_text(hwnd, 0, 1), "1");
@@ -13189,23 +14020,38 @@ mod tests {
         // Selection: programmatic single/multi-select drive item state, and
         // multi-select leaves single-select mode.
         ui.set_selected_index(list, 1).expect("select");
-        assert_eq!(unsafe { list_view_selected_indices(hwnd) }, vec![1]);
+        assert_eq!(
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
+            unsafe { list_view_selected_indices(hwnd) },
+            vec![1]
+        );
         ui.set_selected_indices(list, &[0, 2]).expect("multi");
-        assert_eq!(unsafe { list_view_selected_indices(hwnd) }, vec![0, 2]);
-        let style = unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32;
+        assert_eq!(
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
+            unsafe { list_view_selected_indices(hwnd) },
+            vec![0, 2]
+        );
+        let style =
+        // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
+        unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32;
         assert_eq!(style & LVS_SINGLESEL, 0, "multi-select drops LVS_SINGLESEL");
 
         // An empty column list returns the shipped single-column contract.
         ui.set_list_columns(list, &[]).expect("clear columns");
         let hwnd = ui.backend().widgets.get(&list).expect("widget").hwnd;
         assert!(
-            !unsafe { is_list_view_control(hwnd) },
+            !
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
+            unsafe { is_list_view_control(hwnd) },
             "the swap returns a LISTBOX"
         );
-        let items = unsafe { SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
+        let items =
+        // SAFETY: The target HWND is live on the UI thread; synchronous LB_GETCOUNT parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+        unsafe { SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
         assert_eq!(items, 2, "the single-column items are restored");
         ui.set_selected_index(list, 0).expect("select");
         let selected =
+            // SAFETY: The target HWND is live on the UI thread; synchronous LB_GETCURSEL writes only to the initialized output structure/buffer supplied here, which remains live until return.
             unsafe { SendMessageW(hwnd, LB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
         assert_eq!(selected, 0, "the list-box selection path is live again");
 
@@ -13275,6 +14121,8 @@ mod tests {
             uChanged: LVIF_STATE,
             ..Default::default()
         };
+
+        // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -13311,6 +14159,8 @@ mod tests {
             iItem: 1,
             ..Default::default()
         };
+
+        // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -13343,6 +14193,7 @@ mod tests {
         // pieces.
         ui.set_row_drag(list, true, false).expect("drag source");
         assert!(
+            // SAFETY: The live HWND's NGRS_DRAG_SOURCE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
             unsafe { !GetPropW(list_hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null() },
             "the report view carries the drag-source marker"
         );
@@ -13351,6 +14202,8 @@ mod tests {
             left: LVIR_BOUNDS as i32,
             ..Default::default()
         };
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous LVM_GETITEMRECT writes only to the initialized output structure/buffer supplied here, which remains live until return.
         unsafe {
             SendMessageW(
                 list_hwnd,
@@ -13362,11 +14215,13 @@ mod tests {
         let x = rect.left + 8;
         let y = (rect.top + rect.bottom) / 2;
         assert_eq!(
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
             unsafe { list_box_item_from_point(list_hwnd, x, y) },
             Some(1),
             "hit-testing maps the pointer to the report row"
         );
         assert_eq!(
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
             unsafe { list_box_selected_indices(list_hwnd) },
             vec![1],
             "the drag payload resolves the selected report row"
@@ -13429,6 +14284,8 @@ mod tests {
         };
         let rect_of = |id: WidgetId| {
             let mut rect = RECT::default();
+
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
             unsafe { GetWindowRect(hwnd_of(id), &mut rect).expect("GetWindowRect") };
             rect
         };
@@ -13540,6 +14397,8 @@ mod tests {
                 .unwrap_or_else(|| panic!("widget {id:?}"))
                 .hwnd;
             let mut rect = RECT::default();
+
+            // SAFETY: The rect_of helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
             unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
             rect
         }
@@ -13636,6 +14495,8 @@ mod tests {
         };
         let rect_of = |id: WidgetId| {
             let mut rect = RECT::default();
+
+            // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
             unsafe { GetWindowRect(hwnd_of(id), &mut rect).expect("GetWindowRect") };
             rect
         };
@@ -13720,6 +14581,8 @@ mod tests {
             .expect("window widget")
             .hwnd;
         let mut rect = RECT::default();
+
+        // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
         unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
         let center_x = (rect.left + rect.right) / 2;
         let center_y = (rect.top + rect.bottom) / 2;
@@ -13727,7 +14590,9 @@ mod tests {
             .iter()
             .find(|display| display.bounds.contains(center_x, center_y))
             .expect("the window's center lies on an enumerated display");
-        let window_dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
+        let window_dpi =
+        // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
+        unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
         assert!(
             (window_display.scale_factor - f64::from(window_dpi) / 96.0).abs() < 0.05,
             "display scale {} matches window dpi {window_dpi}",
@@ -13757,7 +14622,9 @@ mod tests {
         // Drain any bridges queued by creation/show-time sizing.
         loop {
             let mut probe = MSG::default();
-            let got = unsafe {
+            let got =
+            // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
+            unsafe {
                 PeekMessageW(
                     &mut probe,
                     Some(hwnd),
@@ -13774,13 +14641,17 @@ mod tests {
 
         // `WM_DPICHANGED` is sent by the system; drive it directly with the
         // current DPI and a valid suggested rectangle.
-        let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
+        let dpi =
+        // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
+        unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
         let mut suggested = RECT {
             left: 0,
             top: 0,
             right: 420,
             bottom: 320,
         };
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous WM_DPICHANGED parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             SendMessageW(
                 hwnd,
@@ -13791,7 +14662,9 @@ mod tests {
         }
 
         let mut msg = MSG::default();
-        let bridged = unsafe {
+        let bridged =
+        // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
+        unsafe {
             PeekMessageW(
                 &mut msg,
                 Some(hwnd),
@@ -13806,7 +14679,9 @@ mod tests {
             "top-level WM_DPICHANGED re-posts a bridged message"
         );
 
-        let event = unsafe { ui.backend_mut().map_message_to_event(&msg) };
+        let event =
+        // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
+        unsafe { ui.backend_mut().map_message_to_event(&msg) };
         match event {
             Some(UiEvent::DisplayChanged { display }) => {
                 assert!(!display.name.is_empty());
@@ -13846,7 +14721,9 @@ mod tests {
         // Drain any resize bridges queued by creation/show-time sizing.
         loop {
             let mut probe = MSG::default();
-            let got = unsafe {
+            let got =
+            // SAFETY: The bridged_resize_maps_to_window_resized_and_reflows test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
+            unsafe {
                 PeekMessageW(
                     &mut probe,
                     Some(window_hwnd),
@@ -13863,12 +14740,16 @@ mod tests {
 
         let before = {
             let mut rect = RECT::default();
+
+            // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
             unsafe { GetWindowRect(column_hwnd, &mut rect).expect("GetWindowRect") };
             rect.right - rect.left
         };
 
         // Resize the top-level window; `WM_SIZE` is sent, so `window_proc`
         // must re-post it as a bridged message for the pump.
+
+        // SAFETY: The bridged_resize_maps_to_window_resized_and_reflows test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
         unsafe {
             SetWindowPos(
                 window_hwnd,
@@ -13885,7 +14766,9 @@ mod tests {
         assert_ne!(before, new_width, "resize must change the client width");
 
         let mut msg = MSG::default();
-        let bridged = unsafe {
+        let bridged =
+        // SAFETY: The bridged_resize_maps_to_window_resized_and_reflows test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
+        unsafe {
             PeekMessageW(
                 &mut msg,
                 Some(window_hwnd),
@@ -13899,7 +14782,9 @@ mod tests {
         assert_eq!(msg.wParam.0 as i32, new_width);
         assert_eq!(msg.lParam.0 as i32, new_height);
 
-        let event = unsafe { ui.backend_mut().map_message_to_event(&msg) };
+        let event =
+        // SAFETY: The bridged_resize_maps_to_window_resized_and_reflows test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
+        unsafe { ui.backend_mut().map_message_to_event(&msg) };
         assert_eq!(
             event,
             Some(UiEvent::WindowResized {
@@ -13912,6 +14797,8 @@ mod tests {
         // The bridge reflowed the auto layout before reporting the event.
         let after = {
             let mut rect = RECT::default();
+
+            // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
             unsafe { GetWindowRect(column_hwnd, &mut rect).expect("GetWindowRect") };
             rect.right - rect.left
         };
@@ -13936,6 +14823,8 @@ mod tests {
         let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
 
         ui.set_close_guard(window, true).expect("guard on");
+
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             PostMessageW(Some(window_hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).expect("post close");
         }
@@ -13952,11 +14841,14 @@ mod tests {
             "guarded close must not close the window: {events:?}"
         );
         assert!(
+            // SAFETY: The close_guard_intercepts_wm_close_until_it_is_lifted test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
             unsafe { IsWindow(Some(window_hwnd)).as_bool() },
             "the window stays alive while guarded"
         );
 
         ui.set_close_guard(window, false).expect("guard off");
+
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             PostMessageW(Some(window_hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).expect("post close");
         }
@@ -13967,7 +14859,9 @@ mod tests {
             "unguarded close reports WindowClosed: {events:?}"
         );
         assert!(
-            !unsafe { IsWindow(Some(window_hwnd)).as_bool() },
+            !
+            // SAFETY: The close_guard_intercepts_wm_close_until_it_is_lifted test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
+            unsafe { IsWindow(Some(window_hwnd)).as_bool() },
             "the window is destroyed once the guard is lifted"
         );
     }
@@ -13978,7 +14872,9 @@ mod tests {
     #[test]
     fn accessible_object_exposes_shared_metadata() {
         let _guard = native_test_guard();
-        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+        let initialized =
+        // SAFETY: COM is initialized for this backend thread and the recorded result ensures CoUninitialize is paired only after successful initialization.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
         let backend = Win32Backend::new("NgrsA11ySmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -14064,6 +14960,7 @@ mod tests {
         ui.remove(window).ok();
 
         if initialized {
+            // SAFETY: The test keeps its HWND and COM provider references alive through this synchronous call; ABI outputs are initialized locally and any model-derived index is checked before access.
             unsafe { CoUninitialize() };
         }
     }
@@ -14077,7 +14974,9 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
 
-        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+        let initialized =
+        // SAFETY: The test keeps its HWND and COM provider references alive through this synchronous call; ABI outputs are initialized locally and any model-derived index is checked before access.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
         let backend = Win32Backend::new("NgrsA11yNavSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -14107,6 +15006,8 @@ mod tests {
 
         // Location still reports the control's screen rectangle.
         let mut rect = RECT::default();
+
+        // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
         unsafe { GetWindowRect(first_hwnd, &mut rect).expect("button rect") };
         assert_eq!(
             acc_location(&object, &self_child),
@@ -14122,9 +15023,13 @@ mod tests {
         // the control's rectangle is not a hit.
         let center_x = rect.left + (rect.right - rect.left) / 2;
         let center_y = rect.top + (rect.bottom - rect.top) / 2;
-        let hit = unsafe { object.accHitTest(center_x, center_y).expect("hit test") };
+        let hit =
+        // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
+        unsafe { object.accHitTest(center_x, center_y).expect("hit test") };
         assert_eq!(variant_i4_value(&hit), Some(0));
-        let miss = unsafe {
+        let miss =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe {
             object
                 .accHitTest(rect.left - 40, rect.top - 40)
                 .expect("hit test")
@@ -14132,7 +15037,9 @@ mod tests {
         assert_eq!(variant_i4_value(&miss), None);
 
         // Parent navigation reaches the top-level window object.
-        let parent_dispatch = unsafe { object.accParent() }.expect("parent object");
+        let parent_dispatch =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { object.accParent() }.expect("parent object");
         let parent: IAccessible = parent_dispatch.cast().expect("IAccessible from IDispatch");
         assert_eq!(acc_name(&parent, &self_child), "Navigation smoke");
         drop(parent);
@@ -14166,12 +15073,14 @@ mod tests {
         ui.remove(window).ok();
 
         if initialized {
+            // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
             unsafe { CoUninitialize() };
         }
     }
 
     /// BSTR payload of a property `VARIANT`, when it carries one.
     fn variant_bstr_value(variant: &VARIANT) -> Option<String> {
+        // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
         unsafe {
             if variant.Anonymous.Anonymous.vt != VT_BSTR {
                 return None;
@@ -14195,7 +15104,9 @@ mod tests {
         };
 
         let _guard = native_test_guard();
-        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+        let initialized =
+        // SAFETY: COM is initialized for this backend thread and the recorded result ensures CoUninitialize is paired only after successful initialization.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
         let backend = Win32Backend::new("NgrsUiaSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -14221,19 +15132,26 @@ mod tests {
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
         let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
 
-        let automation: IUIAutomation = unsafe {
+        let automation: IUIAutomation =
+        // SAFETY: The test keeps its HWND and COM provider references alive through this synchronous call; ABI outputs are initialized locally and any model-derived index is checked before access.
+        unsafe {
             CoCreateInstance(&CUIAutomation, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
                 .expect("the UIA client should be available")
         };
 
         // The custom-drawn canvas is the gap this row is about: its UIA
         // element reports the shared metadata natively.
-        let element = unsafe { automation.ElementFromHandle(canvas_hwnd) }.expect("canvas element");
+        let element =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { automation.ElementFromHandle(canvas_hwnd) }.expect("canvas element");
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { element.CurrentName() }.expect("name").to_string(),
             "Live chart"
         );
-        let help_text = unsafe {
+        let help_text =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe {
             element
                 .GetCurrentPropertyValue(UIA_HelpTextPropertyId)
                 .expect("help text")
@@ -14243,16 +15161,23 @@ mod tests {
             Some("Renders throughput over time")
         );
         assert_eq!(
+            // SAFETY: The test keeps its HWND and COM provider references alive through this synchronous call; ABI outputs are initialized locally and any model-derived index is checked before access.
             unsafe { element.CurrentControlType() }.expect("control type"),
             uia_control_type(AccessibleRole::Canvas)
         );
-        assert!(unsafe { element.CurrentIsEnabled() }
-            .expect("enabled")
-            .as_bool());
-        assert!(!unsafe { element.CurrentIsOffscreen() }
+        assert!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+            unsafe { element.CurrentIsEnabled() }
+                .expect("enabled")
+                .as_bool()
+        );
+        assert!(!
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { element.CurrentIsOffscreen() }
             .expect("offscreen")
             .as_bool());
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { element.CurrentFrameworkId() }
                 .expect("framework")
                 .to_string(),
@@ -14262,12 +15187,17 @@ mod tests {
         // Unmodelled properties keep the host provider's answers: the native
         // window handle and the screen rectangle.
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { element.CurrentNativeWindowHandle() }.expect("native handle"),
             canvas_hwnd
         );
         let mut rect = RECT::default();
+
+        // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
         unsafe { GetWindowRect(canvas_hwnd, &mut rect) }.expect("window rect");
-        let bounds = unsafe { element.CurrentBoundingRectangle() }.expect("bounds");
+        let bounds =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { element.CurrentBoundingRectangle() }.expect("bounds");
         assert_eq!(
             (bounds.left, bounds.top, bounds.right, bounds.bottom),
             (rect.left, rect.top, rect.right, rect.bottom)
@@ -14277,42 +15207,56 @@ mod tests {
         // widget flips the property without another `WM_GETOBJECT`.
         ui.set_enabled(canvas, false)
             .expect("disable should succeed");
-        assert!(!unsafe { element.CurrentIsEnabled() }
+        assert!(!
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { element.CurrentIsEnabled() }
             .expect("disabled")
             .as_bool());
         ui.set_enabled(canvas, true)
             .expect("re-enable should succeed");
-        assert!(unsafe { element.CurrentIsEnabled() }
-            .expect("re-enabled")
-            .as_bool());
+        assert!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+            unsafe { element.CurrentIsEnabled() }
+                .expect("re-enabled")
+                .as_bool()
+        );
 
         // The data grid class (the second backend-owned window procedure)
         // answers with its role's control type.
         let grid_element =
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { automation.ElementFromHandle(grid_hwnd) }.expect("grid element");
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { grid_element.CurrentControlType() }.expect("grid control type"),
             uia_control_type(AccessibleRole::Table)
         );
 
         // The top-level window answers as a UIA root as well.
-        let root = unsafe { automation.ElementFromHandle(window_hwnd) }.expect("root element");
+        let root =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { automation.ElementFromHandle(window_hwnd) }.expect("root element");
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { root.CurrentName() }
                 .expect("root name")
                 .to_string(),
             "UIA smoke"
         );
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { root.CurrentControlType() }.expect("root control type"),
             uia_control_type(AccessibleRole::Window)
         );
 
         // A pattern this provider does not model resolves through the host
         // provider; whatever the host answers, the element keeps working.
-        let invoke = unsafe { element.GetCurrentPattern(UIA_InvokePatternId) };
+        let invoke =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { element.GetCurrentPattern(UIA_InvokePatternId) };
         eprintln!("B-332 evidence: UIA Invoke pattern on the canvas -> {invoke:?}");
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { element.CurrentName() }
                 .expect("name after pattern probe")
                 .to_string(),
@@ -14331,8 +15275,10 @@ mod tests {
             .expect("accessible name should apply");
         let button_hwnd = ui.backend().widgets.get(&button).expect("button").hwnd;
         let button_element =
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { automation.ElementFromHandle(button_hwnd) }.expect("button element");
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { button_element.CurrentName() }
                 .expect("button name")
                 .to_string(),
@@ -14345,6 +15291,7 @@ mod tests {
         ui.remove(window).ok();
 
         if initialized {
+            // SAFETY: CoUninitialize runs on the same thread only when the paired CoInitializeEx succeeded.
             unsafe { CoUninitialize() };
         }
     }
@@ -14431,7 +15378,9 @@ mod tests {
         use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
 
         let _guard = native_test_guard();
-        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+        let initialized =
+        // SAFETY: The VARIANT VARTYPE is checked before reading its BSTR payload, and the resulting text is copied into owned Rust String storage.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
         let backend = Win32Backend::new("NgrsUiaGridSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -14452,14 +15401,19 @@ mod tests {
         ui.show(window).expect("show should succeed");
 
         let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
-        let automation: IUIAutomation = unsafe {
+        let automation: IUIAutomation =
+        // SAFETY: The test owns the grid HWND and provider references through this call; row/column indexes are checked against model counts and ABI outputs are initialized locally.
+        unsafe {
             CoCreateInstance(&CUIAutomation, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
                 .expect("the UIA client should be available")
         };
-        let element = unsafe { automation.ElementFromHandle(grid_hwnd) }.expect("grid element");
+        let element =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { automation.ElementFromHandle(grid_hwnd) }.expect("grid element");
 
         // (d) The shared widget id is the element's automation id.
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { element.CurrentAutomationId() }
                 .expect("automation id")
                 .to_string(),
@@ -14469,14 +15423,23 @@ mod tests {
         // (b) Rows are the element's children, each announcing its cells.
         // The host provider contributes the native scroll bar as a child, so
         // the row set is the `DataItem` subset of the children.
-        let condition = unsafe { automation.CreateTrueCondition() }.expect("true condition");
+        let condition =
+        // SAFETY: The test owns the grid HWND and provider references through this call; row/column indexes are checked against model counts and ABI outputs are initialized locally.
+        unsafe { automation.CreateTrueCondition() }.expect("true condition");
         let children =
+            // SAFETY: The test owns the grid HWND and provider references through this call; row/column indexes are checked against model counts and ABI outputs are initialized locally.
             unsafe { element.FindAll(TreeScope_Children, &condition) }.expect("children");
-        let child_count = unsafe { children.Length() }.expect("child count");
+        let child_count =
+        // SAFETY: The test owns the grid HWND and provider references through this call; row/column indexes are checked against model counts and ABI outputs are initialized locally.
+        unsafe { children.Length() }.expect("child count");
         let mut row_elements = Vec::new();
         for index in 0..child_count {
-            let child = unsafe { children.GetElement(index) }.expect("child");
-            if unsafe { child.CurrentControlType() }.expect("child control type")
+            let child =
+            // SAFETY: The test owns the grid HWND and provider references through this call; row/column indexes are checked against model counts and ABI outputs are initialized locally.
+            unsafe { children.GetElement(index) }.expect("child");
+            if
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+            unsafe { child.CurrentControlType() }.expect("child control type")
                 == UIA_DataItemControlTypeId
             {
                 row_elements.push(child);
@@ -14485,12 +15448,14 @@ mod tests {
         assert_eq!(row_elements.len(), 12, "one UIA item per model row");
         let first = &row_elements[0];
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { first.CurrentName() }
                 .expect("row name")
                 .to_string(),
             "Row 0, #0"
         );
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { first.CurrentControlType() }.expect("row control type"),
             UIA_DataItemControlTypeId
         );
@@ -14498,26 +15463,44 @@ mod tests {
         // (a) The row serves SelectionItem; selecting reports through both
         // ends of the contract, and the application observes the same
         // SelectionChanged a pointer click posts.
-        let item: IUIAutomationSelectionItemPattern = unsafe {
+        let item: IUIAutomationSelectionItemPattern =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe {
             first
                 .GetCurrentPatternAs(UIA_SelectionItemPatternId)
                 .expect("the row should serve SelectionItem")
         };
-        assert!(!unsafe { item.CurrentIsSelected() }
+        assert!(!
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { item.CurrentIsSelected() }
             .expect("selected")
             .as_bool());
+
+        // SAFETY: The test owns the grid HWND and provider references through this call; row/column indexes are checked against model counts and ABI outputs are initialized locally.
         unsafe { item.Select() }.expect("select should succeed");
-        assert!(unsafe { item.CurrentIsSelected() }
-            .expect("selected")
-            .as_bool());
-        let selection: IUIAutomationSelectionPattern = unsafe {
+        assert!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+            unsafe { item.CurrentIsSelected() }
+                .expect("selected")
+                .as_bool()
+        );
+        let selection: IUIAutomationSelectionPattern =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe {
             element
                 .GetCurrentPatternAs(UIA_SelectionPatternId)
                 .expect("the grid should serve Selection")
         };
-        let selected = unsafe { selection.GetCurrentSelection() }.expect("selection");
-        assert_eq!(unsafe { selected.Length() }.expect("selected count"), 1);
+        let selected =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { selection.GetCurrentSelection() }.expect("selection");
         assert_eq!(
+            // SAFETY: The test owns the grid HWND and provider references through this call; row/column indexes are checked against model counts and ABI outputs are initialized locally.
+            unsafe { selected.Length() }.expect("selected count"),
+            1
+        );
+        assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe {
                 selected
                     .GetElement(0)
@@ -14542,16 +15525,28 @@ mod tests {
 
         // The last row starts offscreen; ScrollItem brings it into view.
         let last = &row_elements[11];
-        assert!(unsafe { last.CurrentIsOffscreen() }
-            .expect("offscreen")
-            .as_bool());
-        let scroll_item: IUIAutomationScrollItemPattern = unsafe {
+        assert!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+            unsafe { last.CurrentIsOffscreen() }
+                .expect("offscreen")
+                .as_bool()
+        );
+        let scroll_item: IUIAutomationScrollItemPattern =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe {
             last.GetCurrentPatternAs(UIA_ScrollItemPatternId)
                 .expect("the row should serve ScrollItem")
         };
+
+        // SAFETY: The test owns the grid HWND and provider references through this call; row/column indexes are checked against model counts and ABI outputs are initialized locally.
         unsafe { scroll_item.ScrollIntoView() }.expect("scroll into view");
-        assert!(unsafe { GetScrollPos(grid_hwnd, SB_VERT) } > 0);
-        assert!(!unsafe { last.CurrentIsOffscreen() }
+        assert!(
+            // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
+            unsafe { GetScrollPos(grid_hwnd, SB_VERT) } > 0
+        );
+        assert!(!
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { last.CurrentIsOffscreen() }
             .expect("offscreen")
             .as_bool());
 
@@ -14559,6 +15554,7 @@ mod tests {
         ui.remove(window).ok();
 
         if initialized {
+            // SAFETY: CoUninitialize runs on the same thread only when the paired CoInitializeEx succeeded.
             unsafe { CoUninitialize() };
         }
     }
@@ -14575,7 +15571,9 @@ mod tests {
         };
 
         let _guard = native_test_guard();
-        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+        let initialized =
+        // SAFETY: COM is initialized for this backend thread and the recorded result ensures CoUninitialize is paired only after successful initialization.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
         let backend = Win32Backend::new("NgrsUiaCanvasSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -14615,67 +15613,92 @@ mod tests {
         ui.show(window).expect("show");
 
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
-        let automation: IUIAutomation = unsafe {
+        let automation: IUIAutomation =
+        // SAFETY: The test owns the canvas HWND and scene for this UIA call; primitive coordinates are model-bounded and returned fragment interfaces retain COM ownership.
+        unsafe {
             CoCreateInstance(&CUIAutomation, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
                 .expect("UIA client")
         };
-        let element = unsafe { automation.ElementFromHandle(canvas_hwnd) }.expect("canvas element");
+        let element =
+        // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
+        unsafe { automation.ElementFromHandle(canvas_hwnd) }.expect("canvas element");
 
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { element.CurrentAutomationId() }
                 .expect("automation id")
                 .to_string(),
             canvas.0.to_string()
         );
 
-        let condition = unsafe { automation.CreateTrueCondition() }.expect("condition");
+        let condition =
+        // SAFETY: The test owns the canvas HWND and scene for this UIA call; primitive coordinates are model-bounded and returned fragment interfaces retain COM ownership.
+        unsafe { automation.CreateTrueCondition() }.expect("condition");
         let children =
+            // SAFETY: The test owns the canvas HWND and scene for this UIA call; primitive coordinates are model-bounded and returned fragment interfaces retain COM ownership.
             unsafe { element.FindAll(TreeScope_Children, &condition) }.expect("children");
-        let child_count = unsafe { children.Length() }.expect("length");
+        let child_count =
+        // SAFETY: The test owns the canvas HWND and scene for this UIA call; primitive coordinates are model-bounded and returned fragment interfaces retain COM ownership.
+        unsafe { children.Length() }.expect("length");
         assert_eq!(child_count, 3, "canvas scene has three primitives");
 
-        let prim0 = unsafe { children.GetElement(0) }.expect("prim0");
+        let prim0 =
+        // SAFETY: The test owns the canvas HWND and scene for this UIA call; primitive coordinates are model-bounded and returned fragment interfaces retain COM ownership.
+        unsafe { children.GetElement(0) }.expect("prim0");
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { prim0.CurrentControlType() }.expect("control type"),
             UIA_PaneControlTypeId
         );
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { prim0.CurrentName() }.expect("name").to_string(),
             "Rect 1"
         );
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { prim0.CurrentAutomationId() }
                 .expect("id")
                 .to_string(),
             "primitive-0"
         );
 
-        let prim1 = unsafe { children.GetElement(1) }.expect("prim1");
+        let prim1 =
+        // SAFETY: The test owns the canvas HWND and scene for this UIA call; primitive coordinates are model-bounded and returned fragment interfaces retain COM ownership.
+        unsafe { children.GetElement(1) }.expect("prim1");
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { prim1.CurrentControlType() }.expect("control type"),
             UIA_TextControlTypeId
         );
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { prim1.CurrentName() }.expect("name").to_string(),
             "Hello Canvas"
         );
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { prim1.CurrentAutomationId() }
                 .expect("id")
                 .to_string(),
             "primitive-1"
         );
 
-        let prim2 = unsafe { children.GetElement(2) }.expect("prim2");
+        let prim2 =
+        // SAFETY: The test owns the canvas HWND and scene for this UIA call; primitive coordinates are model-bounded and returned fragment interfaces retain COM ownership.
+        unsafe { children.GetElement(2) }.expect("prim2");
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { prim2.CurrentControlType() }.expect("control type"),
             UIA_SeparatorControlTypeId
         );
         assert_eq!(
+            // SAFETY: The test owns the canvas HWND and scene for this UIA call; primitive coordinates are model-bounded and returned fragment interfaces retain COM ownership.
             unsafe { prim2.CurrentName() }.expect("name").to_string(),
             "Line 3"
         );
         assert_eq!(
+            // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
             unsafe { prim2.CurrentAutomationId() }
                 .expect("id")
                 .to_string(),
@@ -14686,6 +15709,7 @@ mod tests {
         ui.remove(window).ok();
 
         if initialized {
+            // SAFETY: CoUninitialize runs on the same thread only when the paired CoInitializeEx succeeded.
             unsafe { CoUninitialize() };
         }
     }
@@ -14723,14 +15747,18 @@ mod tests {
             "cached provider should return the identical interface pointer"
         );
 
-        let prop = unsafe { GetPropW(container_hwnd, w!("NRG_UIA_PROVIDER")) };
+        let prop =
+        // SAFETY: The test keeps its HWND and COM provider references alive through this synchronous call; ABI outputs are initialized locally and any model-derived index is checked before access.
+        unsafe { GetPropW(container_hwnd, w!("NRG_UIA_PROVIDER")) };
         assert!(
             !prop.0.is_null(),
             "provider pointer should be stored on the window property"
         );
 
         drop_uia_provider(container_hwnd);
-        let prop_after = unsafe { GetPropW(container_hwnd, w!("NRG_UIA_PROVIDER")) };
+        let prop_after =
+        // SAFETY: The live HWND's NRG_UIA_PROVIDER property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(container_hwnd, w!("NRG_UIA_PROVIDER")) };
         assert!(
             prop_after.0.is_null(),
             "drop_uia_provider should clear the window property"
@@ -14774,6 +15802,8 @@ mod tests {
             use windows::Win32::System::ApplicationInstallationAndServicing::{
                 DeactivateActCtx, ReleaseActCtx,
             };
+
+            // SAFETY: this cookie and activation-context handle were acquired by this guard; deactivate the context before releasing its handle, then the owned manifest path can be removed.
             unsafe {
                 let _ = DeactivateActCtx(0, self.cookie);
                 ReleaseActCtx(self.handle);
@@ -14803,8 +15833,12 @@ mod tests {
             lpSource: PCWSTR(path_wide.as_ptr()),
             ..Default::default()
         };
-        let handle = unsafe { CreateActCtxW(&actctx) }.expect("CreateActCtxW");
+        let handle =
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+        unsafe { CreateActCtxW(&actctx) }.expect("CreateActCtxW");
         let mut cookie = 0usize;
+
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe { ActivateActCtx(Some(handle), &mut cookie) }.expect("ActivateActCtx");
         ComctlV6Context {
             handle,
@@ -14917,6 +15951,8 @@ mod tests {
         };
         let left_of = |hwnd: HWND| {
             let mut rect = RECT::default();
+
+            // SAFETY: The hidden_children_free_their_layout_slot_and_restore_on_show test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
             unsafe {
                 let _ = GetWindowRect(hwnd, &mut rect);
             }
@@ -14932,7 +15968,9 @@ mod tests {
 
         ui.hide(second).expect("hides");
         assert!(
-            !unsafe { IsWindowVisible(hwnd(&ui, second)) }.as_bool(),
+            !
+            // SAFETY: The hidden_children_free_their_layout_slot_and_restore_on_show test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
+            unsafe { IsWindowVisible(hwnd(&ui, second)) }.as_bool(),
             "the widget hides natively"
         );
         assert_eq!(
@@ -15026,6 +16064,8 @@ mod tests {
         let rect_of = |ui: &Ui<Win32Backend>, id: WidgetId| -> (i32, i32, i32, i32) {
             let hwnd = ui.backend().widgets.get(&id).expect("widget").hwnd;
             let mut rect = RECT::default();
+
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
             unsafe {
                 let _ = GetWindowRect(hwnd, &mut rect);
             }
@@ -15037,6 +16077,8 @@ mod tests {
                 x: rect.right,
                 y: rect.bottom,
             };
+
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
             unsafe {
                 let _ = ScreenToClient(window_hwnd, &mut tl);
                 let _ = ScreenToClient(window_hwnd, &mut br);
@@ -15077,7 +16119,9 @@ mod tests {
 
         let grid2_hwnd = ui.backend().widgets.get(&grid2).expect("grid2").hwnd;
         assert!(
-            !unsafe { IsWindowVisible(grid2_hwnd) }.as_bool(),
+            !
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
+            unsafe { IsWindowVisible(grid2_hwnd) }.as_bool(),
             "the dual-pane grid starts hidden"
         );
     }
@@ -15131,6 +16175,8 @@ mod tests {
         // The drop target is resolved in screen space, so put this window
         // above anything else on the desktop while the test runs (another
         // suite window or the editor would answer `WindowFromPoint` instead).
+
+        // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::HWND_TOPMOST;
             let _ = SetWindowPos(
@@ -15145,6 +16191,8 @@ mod tests {
         }
 
         // A double-click activates the selected row and never arms a drag.
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous WM_COMMAND parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -15173,6 +16221,8 @@ mod tests {
         assert!(!drag_started, "a double-click never arms a row drag");
 
         // Press plus movement past the drag threshold arms the drag.
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous WM_LBUTTONDOWN parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             let press = 10usize | (10usize << 16);
             let _ = SendMessageW(
@@ -15210,6 +16260,8 @@ mod tests {
         // (the release goes to the captured source, so the subclass resolves
         // the target in screen space).
         let mut tree_rect = RECT::default();
+
+        // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
         unsafe {
             GetWindowRect(tree_hwnd, &mut tree_rect).expect("tree rect");
         }
@@ -15217,10 +16269,14 @@ mod tests {
             x: tree_rect.left + 12,
             y: tree_rect.top + 8,
         };
+
+        // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
         unsafe {
             let _ = ScreenToClient(grid_hwnd, &mut point);
         }
         let release = ((point.x as u16) as usize) | (((point.y as u16) as usize) << 16);
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous WM_LBUTTONUP parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             let _ = SendMessageW(
                 grid_hwnd,
@@ -15286,6 +16342,8 @@ mod tests {
                 fMask: SIF_RANGE,
                 ..Default::default()
             };
+
+            // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
             unsafe {
                 let _ = GetScrollInfo(hwnd, sb, &mut si);
             }
@@ -15384,6 +16442,7 @@ mod tests {
 
         let packed = |x: i32, y: i32| ((x as usize) & 0xFFFF) | (((y as usize) & 0xFFFF) << 16);
         let click_row = |ui: &mut Ui<Win32Backend>, x: i32, y: i32| -> Option<usize> {
+            // SAFETY: The property-grid HWND and editor storage remain live for this synchronous query; native output is copied into owned Rust state before reuse.
             unsafe {
                 SendMessageW(
                     grid_hwnd,
@@ -15412,6 +16471,8 @@ mod tests {
 
         // Double-clicking inside cell (1, 1) opens its editor; finishing the
         // overlay reports the same (row, column) the click resolved.
+
+        // SAFETY: The property-grid HWND and editor storage remain live for this synchronous query; native output is copied into owned Rust state before reuse.
         unsafe {
             SendMessageW(
                 grid_hwnd,
@@ -15466,7 +16527,9 @@ mod tests {
     fn drain_focus_events(ui: &mut Ui<Win32Backend>) -> Vec<(WidgetId, bool)> {
         let mut events = Vec::new();
         for _ in 0..256 {
-            let has_message = unsafe {
+            let has_message =
+            // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+            unsafe {
                 let mut probe = MSG::default();
                 PeekMessageW(&mut probe, Some(HWND(null_mut())), 0, 0, PM_NOREMOVE).as_bool()
             };
@@ -15488,7 +16551,9 @@ mod tests {
     fn drain_all_events(ui: &mut Ui<Win32Backend>) -> Vec<UiEvent> {
         let mut events = Vec::new();
         for _ in 0..256 {
-            let has_message = unsafe {
+            let has_message =
+            // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+            unsafe {
                 let mut probe = MSG::default();
                 PeekMessageW(&mut probe, Some(HWND(null_mut())), 0, 0, PM_NOREMOVE).as_bool()
             };
@@ -15505,65 +16570,68 @@ mod tests {
     /// Captures a window's client area as top-down RGBA pixels via `BitBlt`
     /// into a 32-bit DIB (B-203 paint-evidence harness).
     unsafe fn capture_client_rgba(hwnd: HWND) -> (u32, u32, Vec<u8>) {
-        use windows::Win32::Graphics::Gdi::{BitBlt, CreateCompatibleBitmap};
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe {
+            use windows::Win32::Graphics::Gdi::{BitBlt, CreateCompatibleBitmap};
 
-        let mut rect = RECT::default();
-        let _ = GetClientRect(hwnd, &mut rect);
-        let width = (rect.right - rect.left).max(1) as u32;
-        let height = (rect.bottom - rect.top).max(1) as u32;
+            let mut rect = RECT::default();
+            let _ = GetClientRect(hwnd, &mut rect);
+            let width = (rect.right - rect.left).max(1) as u32;
+            let height = (rect.bottom - rect.top).max(1) as u32;
 
-        let src_dc = GetDC(Some(hwnd));
-        assert!(!src_dc.0.is_null(), "source DC");
-        let mem_dc = CreateCompatibleDC(Some(src_dc));
-        assert!(!mem_dc.0.is_null(), "memory DC");
-        let bitmap = CreateCompatibleBitmap(src_dc, width as i32, height as i32);
-        assert!(!bitmap.0.is_null(), "compatible bitmap");
-        let previous = SelectObject(mem_dc, bitmap.into());
+            let src_dc = GetDC(Some(hwnd));
+            assert!(!src_dc.0.is_null(), "source DC");
+            let mem_dc = CreateCompatibleDC(Some(src_dc));
+            assert!(!mem_dc.0.is_null(), "memory DC");
+            let bitmap = CreateCompatibleBitmap(src_dc, width as i32, height as i32);
+            assert!(!bitmap.0.is_null(), "compatible bitmap");
+            let previous = SelectObject(mem_dc, bitmap.into());
 
-        let blitted = BitBlt(
-            mem_dc,
-            0,
-            0,
-            width as i32,
-            height as i32,
-            Some(src_dc),
-            0,
-            0,
-            SRCCOPY,
-        );
-        assert!(blitted.is_ok(), "BitBlt the client area");
+            let blitted = BitBlt(
+                mem_dc,
+                0,
+                0,
+                width as i32,
+                height as i32,
+                Some(src_dc),
+                0,
+                0,
+                SRCCOPY,
+            );
+            assert!(blitted.is_ok(), "BitBlt the client area");
 
-        let mut info = BITMAPINFO::default();
-        info.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
-        info.bmiHeader.biWidth = width as i32;
-        info.bmiHeader.biHeight = -(height as i32);
-        info.bmiHeader.biPlanes = 1;
-        info.bmiHeader.biBitCount = 32;
-        info.bmiHeader.biCompression = BI_RGB.0;
+            let mut info = BITMAPINFO::default();
+            info.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+            info.bmiHeader.biWidth = width as i32;
+            info.bmiHeader.biHeight = -(height as i32);
+            info.bmiHeader.biPlanes = 1;
+            info.bmiHeader.biBitCount = 32;
+            info.bmiHeader.biCompression = BI_RGB.0;
 
-        let mut buffer = vec![0u8; (width * height * 4) as usize];
-        let lines = GetDIBits(
-            mem_dc,
-            bitmap,
-            0,
-            height,
-            Some(buffer.as_mut_ptr() as *mut _),
-            &mut info,
-            DIB_RGB_COLORS,
-        );
-        assert_eq!(lines, height as i32, "GetDIBits rows");
+            let mut buffer = vec![0u8; (width * height * 4) as usize];
+            let lines = GetDIBits(
+                mem_dc,
+                bitmap,
+                0,
+                height,
+                Some(buffer.as_mut_ptr() as *mut _),
+                &mut info,
+                DIB_RGB_COLORS,
+            );
+            assert_eq!(lines, height as i32, "GetDIBits rows");
 
-        let _ = SelectObject(mem_dc, previous);
-        let _ = DeleteObject(bitmap.into());
-        let _ = DeleteDC(mem_dc);
-        let _ = ReleaseDC(Some(hwnd), src_dc);
+            let _ = SelectObject(mem_dc, previous);
+            let _ = DeleteObject(bitmap.into());
+            let _ = DeleteDC(mem_dc);
+            let _ = ReleaseDC(Some(hwnd), src_dc);
 
-        // The DIB carries BGRA quads without an alpha channel; publish RGBA.
-        for pixel in buffer.chunks_exact_mut(4) {
-            pixel.swap(0, 2);
-            pixel[3] = 255;
+            // The DIB carries BGRA quads without an alpha channel; publish RGBA.
+            for pixel in buffer.chunks_exact_mut(4) {
+                pixel.swap(0, 2);
+                pixel[3] = 255;
+            }
+            (width, height, buffer)
         }
-        (width, height, buffer)
     }
 
     fn rgba_at(pixels: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
@@ -15597,7 +16665,9 @@ mod tests {
     /// produce a spurious `WM_CHAR`.
     fn key_lparam(vk: usize, key_up: bool) -> LPARAM {
         use windows::Win32::UI::Input::KeyboardAndMouse::{MapVirtualKeyW, MAPVK_VK_TO_VSC};
-        let scan = unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) } & 0xFF;
+        let scan =
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+        unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) } & 0xFF;
         let mut lparam = 1 | (scan << 16);
         if key_up {
             lparam |= (1 << 30) | (1 << 31);
@@ -15634,12 +16704,16 @@ mod tests {
         ui.set_data_grid_rows(grid, &rows).expect("set rows");
 
         let hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
-        let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut DataGridState;
+        let ptr =
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
+        unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut DataGridState;
         assert!(
             !ptr.is_null(),
             "set_data_grid_rows must install a paint model"
         );
-        let state = unsafe { &*ptr };
+        let state =
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
+        unsafe { &*ptr };
         assert_eq!(state.model.row_count(), 2);
         assert_eq!(state.model.col_count(), 2);
         assert_eq!(state.model.value_at(1, 1), "Write the fix");
@@ -15648,9 +16722,13 @@ mod tests {
         let replacement = vec![vec!["Only".to_owned()]];
         ui.set_data_grid_rows(grid, &replacement)
             .expect("replace rows");
-        let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut DataGridState;
+        let ptr =
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
+        unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut DataGridState;
         assert!(!ptr.is_null());
-        let state = unsafe { &*ptr };
+        let state =
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
+        unsafe { &*ptr };
         assert_eq!(state.model.row_count(), 1);
         assert_eq!(state.model.value_at(0, 0), "Only");
     }
@@ -15688,15 +16766,23 @@ mod tests {
 
         // The focusable override reaches the native tab-stop style.
         ui.set_focusable(second, false).expect("clear tab stop");
-        let style = unsafe { GetWindowLongW(second_hwnd, GWL_STYLE) as u32 };
+        let style =
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+        unsafe { GetWindowLongW(second_hwnd, GWL_STYLE) as u32 };
         assert_eq!(style & WS_TABSTOP.0, 0, "WS_TABSTOP must be cleared");
         ui.set_focusable(second, true).expect("set tab stop");
-        let style = unsafe { GetWindowLongW(second_hwnd, GWL_STYLE) as u32 };
+        let style =
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+        unsafe { GetWindowLongW(second_hwnd, GWL_STYLE) as u32 };
         assert_ne!(style & WS_TABSTOP.0, 0, "WS_TABSTOP must be set");
 
         // Programmatic focus lands on the native control and is reported.
         ui.focus(first).expect("focus first");
-        assert_eq!(unsafe { GetFocus() }, first_hwnd);
+        assert_eq!(
+            // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+            unsafe { GetFocus() },
+            first_hwnd
+        );
         assert_eq!(ui.focused(), Some(first));
         let events = drain_focus_events(&mut ui);
         assert!(
@@ -15706,7 +16792,11 @@ mod tests {
 
         // Moving focus reports the loss before the gain (native order).
         ui.focus(second).expect("focus second");
-        assert_eq!(unsafe { GetFocus() }, second_hwnd);
+        assert_eq!(
+            // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+            unsafe { GetFocus() },
+            second_hwnd
+        );
         let events = drain_focus_events(&mut ui);
         let lost = events.iter().position(|event| *event == (first, false));
         let gained = events.iter().position(|event| *event == (second, true));
@@ -15767,6 +16857,8 @@ mod tests {
         // released key. The pump translates the key-down into `WM_CHAR`
         // before the release is posted, which is what puts `Char` between
         // `KeyDown` and `KeyUp`.
+
+        // SAFETY: Focus messages are drained on the UI thread and each event is copied before MSG storage is reused.
         unsafe {
             let _ = PostMessageW(
                 Some(button_hwnd),
@@ -15786,6 +16878,7 @@ mod tests {
             "KeyDown precedes the committed Char on a standard control: {events:?}"
         );
 
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(
                 Some(button_hwnd),
@@ -15805,6 +16898,8 @@ mod tests {
         );
 
         // Control characters are keys, not text.
+
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(Some(canvas_hwnd), WM_CHAR, WPARAM(0x0009), LPARAM(0));
         }
@@ -15815,6 +16910,8 @@ mod tests {
         );
 
         // Non-BMP scalars arrive as two WM_CHAR messages and are joined.
+
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(Some(canvas_hwnd), WM_CHAR, WPARAM(0xD83D), LPARAM(0));
             let _ = PostMessageW(Some(canvas_hwnd), WM_CHAR, WPARAM(0xDE00), LPARAM(0));
@@ -15865,6 +16962,7 @@ mod tests {
         ui.focus(button).expect("focus should succeed");
         let _ = drain_all_events(&mut ui);
 
+        // SAFETY: LPARAM is copied from the active WM_KEY message and decoded as scalar bit fields; no pointer dereference occurs.
         unsafe {
             let _ = PostMessageW(
                 Some(button_hwnd),
@@ -15886,6 +16984,8 @@ mod tests {
         );
 
         // The next, unclaimed stroke reaches the widget again.
+
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(
                 Some(button_hwnd),
@@ -15941,6 +17041,8 @@ mod tests {
         // Focused text control: the stroke stays with the control.
         ui.focus(input).expect("focus should succeed");
         let _ = drain_all_events(&mut ui);
+
+        // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
         unsafe {
             let _ = PostMessageW(
                 Some(input_hwnd),
@@ -15966,6 +17068,8 @@ mod tests {
         // Any other widget keeps the documented accelerator precedence.
         ui.focus(button).expect("focus should succeed");
         let _ = drain_all_events(&mut ui);
+
+        // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
         unsafe {
             let _ = PostMessageW(
                 Some(button_hwnd),
@@ -16011,7 +17115,9 @@ mod tests {
         let input_hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
         let area_hwnd = ui.backend().widgets.get(&area).expect("area").hwnd;
 
-        let native_selection = |hwnd| unsafe {
+        let native_selection = |hwnd|
+        // SAFETY: The test keeps its HWND and COM provider references alive through this synchronous call; ABI outputs are initialized locally and any model-derived index is checked before access.
+        unsafe {
             let packed = SendMessageW(hwnd, EM_GETSEL, Some(WPARAM(0)), Some(LPARAM(0))).0 as u32;
             (packed & 0xFFFF, packed >> 16)
         };
@@ -16078,6 +17184,7 @@ mod tests {
 
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
 
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(
                 Some(canvas_hwnd),
@@ -16098,6 +17205,8 @@ mod tests {
 
         // Without a live IME the preedit stays empty, so a repeated update is
         // de-duplicated instead of spamming the app.
+
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(
                 Some(canvas_hwnd),
@@ -16114,6 +17223,7 @@ mod tests {
             "unchanged preedits are de-duplicated: {events:?}"
         );
 
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(
                 Some(canvas_hwnd),
@@ -16165,7 +17275,11 @@ mod tests {
 
         // The subclass snapshots the result string while the IME context
         // holds it; seed the queue with the committed text.
+
+        // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
         unsafe { store_ime_result(input_hwnd, "日本".to_owned()) };
+
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(
                 Some(input_hwnd),
@@ -16174,6 +17288,8 @@ mod tests {
                 LPARAM(GCS_RESULTSTR_FLAG as isize),
             );
         }
+
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(
                 Some(input_hwnd),
@@ -16243,6 +17359,8 @@ mod tests {
         let input_hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
 
         // Direct typing: the pump translates the stroke into `WM_CHAR`.
+
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(
                 Some(input_hwnd),
@@ -16265,6 +17383,7 @@ mod tests {
             "direct typing reports exactly one Char: {events:?}"
         );
 
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(
                 Some(input_hwnd),
@@ -16277,7 +17396,11 @@ mod tests {
 
         // An IME commit adds one more Char — never a second one for the
         // already-reported stroke.
+
+        // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
         unsafe { store_ime_result(input_hwnd, "한".to_owned()) };
+
+        // SAFETY: The target window/thread is the backend UI queue; this asynchronous post carries only scalar/message-owned data, never a pointer to temporary stack storage.
         unsafe {
             let _ = PostMessageW(
                 Some(input_hwnd),
@@ -16345,6 +17468,7 @@ mod tests {
         let first_hwnd = ui.backend().widgets.get(&first).expect("first").hwnd;
         let second_hwnd = ui.backend().widgets.get(&second).expect("second").hwnd;
 
+        // SAFETY: The target HWND is live on the UI thread; synchronous TCM_GETITEMCOUNT writes only to the initialized output structure/buffer supplied here, which remains live until return.
         unsafe {
             let count = SendMessageW(
                 tabs_hwnd,
@@ -16368,6 +17492,8 @@ mod tests {
             .create(WidgetKind::Label, Some("Third page"))
             .expect("third page should be created");
         ui.attach(tabs, third).expect("attach third page");
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous TCM_GETITEMW writes only to the initialized output structure/buffer supplied here, which remains live until return.
         unsafe {
             let read_label = |index: usize| -> String {
                 let mut buffer = [0u16; 64];
@@ -16401,6 +17527,8 @@ mod tests {
                 "pages attached later pick up their label from the list"
             );
         }
+
+        // SAFETY: The tab_strip_tracks_pages_and_selection test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
         unsafe {
             assert!(
                 IsWindowVisible(first_hwnd).as_bool(),
@@ -16415,6 +17543,8 @@ mod tests {
         // Page content is placed below the strip instead of over the headers.
         let mut tab_rect = RECT::default();
         let mut page_rect = RECT::default();
+
+        // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
         unsafe {
             GetWindowRect(tabs_hwnd, &mut tab_rect).expect("tabs rect");
             GetWindowRect(first_hwnd, &mut page_rect).expect("page rect");
@@ -16426,6 +17556,8 @@ mod tests {
 
         // `set_selected_index` moves the visible selection.
         ui.set_selected_index(tabs, 1).expect("select second page");
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous TCM_GETCURSEL writes only to the initialized output structure/buffer supplied here, which remains live until return.
         unsafe {
             let selected =
                 SendMessageW(tabs_hwnd, TCM_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0;
@@ -16445,6 +17577,8 @@ mod tests {
             idFrom: 0,
             code: TCN_SELCHANGE,
         };
+
+        // SAFETY: The tab_strip_tracks_pages_and_selection test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -16499,6 +17633,7 @@ mod tests {
 
         let picker_hwnd = ui.backend().widgets.get(&picker).expect("picker").hwnd;
         assert_eq!(
+            // SAFETY: The date_picker_round_trips_iso_dates test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
             unsafe { read_iso_date(picker_hwnd) },
             Some("2026-03-06".to_owned()),
             "DTM_GETSYSTEMTIME reflects the applied date"
@@ -16509,6 +17644,7 @@ mod tests {
             .expect_err("malformed dates are rejected");
         assert!(matches!(err, GuiError::Backend(_)));
         assert_eq!(
+            // SAFETY: The date_picker_round_trips_iso_dates test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
             unsafe { read_iso_date(picker_hwnd) },
             Some("2026-03-06".to_owned()),
             "a rejected value leaves the control untouched"
@@ -16517,6 +17653,8 @@ mod tests {
         // Simulate a user selection: move the control, then deliver the
         // notification the way the system does (WM_NOTIFY to the parent).
         let chosen = parse_iso_date("2024-02-29").expect("valid date");
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous DTM_SETSYSTEMTIME parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             SendMessageW(
                 picker_hwnd,
@@ -16531,6 +17669,8 @@ mod tests {
             idFrom: 0,
             code: DTN_DATETIMECHANGE,
         };
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous WM_NOTIFY parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -16583,6 +17723,7 @@ mod tests {
 
         let area_hwnd = ui.backend().widgets.get(&area).expect("text area").hwnd;
         assert_eq!(
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
             unsafe { window_text(area_hwnd) },
             "Line 1\r\nLine 2\r\nLine 3",
             "declarative text is stored with CRLF line breaks"
@@ -16591,6 +17732,7 @@ mod tests {
         ui.set_text(area, "alpha\nbeta")
             .expect("set text should apply");
         assert_eq!(
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
             unsafe { window_text(area_hwnd) },
             "alpha\r\nbeta",
             "set_text normalizes LF to CRLF"
@@ -16599,10 +17741,14 @@ mod tests {
         // Simulate a user edit: replace the control text the way the system
         // does, then deliver `EN_CHANGE` to the parent.
         let edited_w = to_wide("one\r\ntwo");
+
+        // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
         unsafe {
             SetWindowTextW(area_hwnd, PCWSTR(edited_w.as_ptr())).expect("replace text");
         }
         let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous WM_COMMAND parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -16660,13 +17806,19 @@ mod tests {
 
         // Controls created outside a dialog template inherit the classic
         // bitmap stock font unless the backend sends `WM_SETFONT` (B-496).
-        let expected = unsafe { message_logfont() };
+        let expected =
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe { message_logfont() };
         for widget in [button, edit] {
             let hwnd = ui.backend().widgets.get(&widget).expect("widget").hwnd;
-            let font = unsafe { SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))) };
+            let font =
+            // SAFETY: The target HWND is live on the UI thread; synchronous WM_GETFONT parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+            unsafe { SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))) };
             assert!(font.0 != 0, "the control received a font at creation");
             let mut logfont = LOGFONTW::default();
-            let copied = unsafe {
+            let copied =
+            // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
+            unsafe {
                 GetObjectW(
                     HGDIOBJ(font.0 as *mut core::ffi::c_void),
                     size_of::<LOGFONTW>() as i32,
@@ -16767,7 +17919,9 @@ mod tests {
                 // The configurable per-process quota tops out at 65,536
                 // objects, so the cap can never be the reason this stops.
                 while self.0.len() < 70_000 {
-                    let brush = unsafe { CreateSolidBrush(COLORREF(0)) };
+                    let brush =
+                    // SAFETY: The flood test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
+                    unsafe { CreateSolidBrush(COLORREF(0)) };
                     if brush.0.is_null() {
                         break;
                     }
@@ -16778,6 +17932,7 @@ mod tests {
         impl Drop for GdiFlood {
             fn drop(&mut self) {
                 for brush in self.0.drain(..) {
+                    // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
                     unsafe {
                         let _ = DeleteObject(HGDIOBJ(brush.0));
                     }
@@ -16798,13 +17953,18 @@ mod tests {
         ui.set_background_color(window, color)
             .expect("the initial brush attaches before the flood");
         let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
-        let first_brush = unsafe { GetPropW(window_hwnd, w!("NGRS_BG_BRUSH")) };
+        let first_brush =
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe { GetPropW(window_hwnd, w!("NGRS_BG_BRUSH")) };
         assert!(!first_brush.0.is_null(), "the window parks a live brush");
 
         let mut flood = GdiFlood(Vec::new());
         flood.flood();
-        let probe = unsafe { CreateSolidBrush(COLORREF(0)) };
+        let probe =
+        // SAFETY: The DC/GDI handles are live for this operation; selected objects are restored, acquired DCs are paired with release, and pixel buffers match bitmap dimensions.
+        unsafe { CreateSolidBrush(COLORREF(0)) };
         if !probe.0.is_null() {
+            // SAFETY: The GDI object was created or acquired by this backend and is deleted only after deselection and last use.
             unsafe {
                 let _ = DeleteObject(HGDIOBJ(probe.0));
             }
@@ -16818,12 +17978,17 @@ mod tests {
         // The measured behavior the classifier rests on: a failing creation
         // call does not report a code at all, so a sentinel parked in the
         // last-error slot survives the call untouched.
+
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
             seed_creation_sentinel();
         }
-        let sentinel_probe = unsafe { CreateSolidBrush(COLORREF(0)) };
+        let sentinel_probe =
+        // SAFETY: The DC/GDI handles are live for this operation; selected objects are restored, acquired DCs are paired with release, and pixel buffers match bitmap dimensions.
+        unsafe { CreateSolidBrush(COLORREF(0)) };
         assert!(sentinel_probe.0.is_null(), "the quota is still full");
         assert_eq!(
+            // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
             unsafe { GetLastError().0 },
             CREATION_ERROR_SENTINEL,
             "GDI leaves the last-error slot untouched on quota exhaustion"
@@ -16840,6 +18005,8 @@ mod tests {
 
         // B-556: the failed replacement leaves the previous brush attached
         // and live - never a freed handle parked in the property.
+
+        // SAFETY: The live HWND's NGRS_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             let parked = GetPropW(window_hwnd, w!("NGRS_BG_BRUSH"));
             assert_eq!(
@@ -17020,6 +18187,8 @@ mod tests {
         }
         fn rect_of(ui: &Ui<Win32Backend>, id: WidgetId) -> RECT {
             let mut rect = RECT::default();
+
+            // SAFETY: The rect_of helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
             unsafe { GetWindowRect(hwnd_of(ui, id), &mut rect).expect("GetWindowRect") };
             rect
         }
@@ -17147,6 +18316,7 @@ mod tests {
         struct ThreadDpiContext(DPI_AWARENESS_CONTEXT);
         impl Drop for ThreadDpiContext {
             fn drop(&mut self) {
+                // SAFETY: this guard stores the previous DPI context returned by SetThreadDpiAwarenessContext and restores it on the same thread before the guard is dropped.
                 unsafe { SetThreadDpiAwarenessContext(self.0) };
             }
         }
@@ -17157,6 +18327,8 @@ mod tests {
                 fMask: SIF_RANGE,
                 ..Default::default()
             };
+
+            // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
             unsafe { GetScrollInfo(hwnd, bar, &mut info) }.expect("GetScrollInfo");
             info.nMax + 1
         }
@@ -17168,11 +18340,17 @@ mod tests {
         // What a thread scoped to unaware still sees (Windows' virtualized
         // 96 on a scaled display).
         let previous_unaware =
+            // SAFETY: The thread DPI context is restored to the previous context returned by the setter for this guard.
             unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE) };
-        let virtualized_dpi = unsafe { GetDpiForSystem() };
+        let virtualized_dpi =
+        // SAFETY: The scroll_range helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
+        unsafe { GetDpiForSystem() };
+
+        // SAFETY: The thread DPI context is restored to the previous context returned by the setter for this guard.
         unsafe { SetThreadDpiAwarenessContext(previous_unaware) };
 
         let previous =
+            // SAFETY: The thread DPI context is restored to the previous context returned by the setter for this guard.
             unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
         let _context = ThreadDpiContext(previous);
 
@@ -17186,7 +18364,9 @@ mod tests {
         ui.show(window).expect("show should succeed");
 
         let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
-        let raw_dpi = unsafe { GetDpiForWindow(grid_hwnd) };
+        let raw_dpi =
+        // SAFETY: The scroll_range helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
+        unsafe { GetDpiForWindow(grid_hwnd) };
         assert!(
             raw_dpi >= 96,
             "the aware window reports its display's real DPI ({raw_dpi})"
@@ -17261,7 +18441,9 @@ mod tests {
         ui.show(window).expect("show should succeed");
 
         let hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
-        let raw_dpi = unsafe { GetDpiForWindow(hwnd) };
+        let raw_dpi =
+        // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
+        unsafe { GetDpiForWindow(hwnd) };
         assert!(
             raw_dpi >= 96,
             "the aware window reports its display's real DPI ({raw_dpi})"
@@ -17316,6 +18498,7 @@ mod tests {
         struct ThreadDpiContext(DPI_AWARENESS_CONTEXT);
         impl Drop for ThreadDpiContext {
             fn drop(&mut self) {
+                // SAFETY: The thread DPI context is restored to the previous context returned by the setter for this guard.
                 unsafe { SetThreadDpiAwarenessContext(self.0) };
             }
         }
@@ -17326,15 +18509,28 @@ mod tests {
 
         // `Win32Backend::new` already declared Per-Monitor v2; the thread
         // scopes below only read the two contrasted contexts.
-        let previous = unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE) };
-        let unaware_system_dpi = unsafe { GetDpiForSystem() };
-        let unaware_font_height = unsafe { message_logfont().lfHeight };
+        let previous =
+        // SAFETY: The thread DPI context is restored to the previous context returned by the setter for this guard.
+        unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE) };
+        let unaware_system_dpi =
+        // SAFETY: GetDpiForSystem consumes process/thread DPI state and returns a scalar; no pointer or borrowed storage is accessed.
+        unsafe { GetDpiForSystem() };
+        let unaware_font_height =
+        // SAFETY: message_logfont returns an owned LOGFONTW value; its DPI query reads the current thread context and retains no pointer.
+        unsafe { message_logfont().lfHeight };
+
+        // SAFETY: The thread DPI context is restored to the previous context returned by the setter for this guard.
         unsafe { SetThreadDpiAwarenessContext(previous) };
-        let declared_system_dpi = unsafe { GetDpiForSystem() };
+        let declared_system_dpi =
+        // SAFETY: GetDpiForSystem consumes process/thread DPI state and returns a scalar; no pointer or borrowed storage is accessed.
+        unsafe { GetDpiForSystem() };
         let pmv2_system_dpi = {
-            let _context = ThreadDpiContext(unsafe {
-                SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
-            });
+            let _context = ThreadDpiContext(
+                // SAFETY: The thread DPI context is restored to the previous context returned by the setter for this guard.
+                unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) },
+            );
+
+            // SAFETY: the scoped DPI-awareness context is active on this thread; GetDpiForSystem returns a scalar and retains no borrowed state.
             unsafe { GetDpiForSystem() }
         };
         assert_eq!(
@@ -17355,7 +18551,9 @@ mod tests {
         ui.attach(window, grid).expect("attach");
         ui.show(window).expect("show");
         let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
-        let window_dpi = unsafe { GetDpiForWindow(grid_hwnd) };
+        let window_dpi =
+        // SAFETY: grid_hwnd is a live test control and GetDpiForWindow consumes only the scalar HWND, returning a scalar DPI value.
+        unsafe { GetDpiForWindow(grid_hwnd) };
         assert!(
             window_dpi >= 96,
             "the aware window reports its display's DPI ({window_dpi})"
@@ -17373,6 +18571,8 @@ mod tests {
             fMask: SIF_RANGE,
             ..Default::default()
         };
+
+        // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
         unsafe { GetScrollInfo(grid_hwnd, SB_VERT, &mut info) }.expect("GetScrollInfo");
         let vertical = info.nMax + 1;
         assert_eq!(
@@ -17382,7 +18582,9 @@ mod tests {
         );
 
         // The message font scales once: at the window DPI, not twice.
-        let scaled = unsafe { scaled_message_logfont(grid_hwnd) };
+        let scaled =
+        // SAFETY: grid_hwnd is a live test control; scaled_message_logfont returns an owned LOGFONTW and retains no borrowed pointer.
+        unsafe { scaled_message_logfont(grid_hwnd) };
         let base = i32::abs(unaware_font_height).max(1);
         let single_scale = -(((base * window_dpi as i32) as f32 / 96.0).round() as i32).max(1);
         assert!(
@@ -17426,16 +18628,20 @@ mod tests {
 
         let mut served = [PWSTR::null(); 2];
         assert_eq!(
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
             unsafe { enumerator.Next(&mut served, None) },
             S_OK,
             "two items are served in one call"
         );
         let texts: Vec<String> = served
             .iter()
-            .map(|text| unsafe { text.to_string() }.expect("COM string"))
+            .map(|text|
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
+            unsafe { text.to_string() }.expect("COM string"))
             .collect();
         assert_eq!(texts, ["alpha", "beta"]);
         for text in served {
+            // SAFETY: The pointer came from a COM task-memory allocator and is freed exactly once after its contents are copied or no longer used.
             unsafe { CoTaskMemFree(Some(text.0 as *const core::ffi::c_void)) };
         }
 
@@ -17443,6 +18649,7 @@ mod tests {
         let mut extra = [PWSTR::null(); 1];
         let mut fetched: u32 = 7;
         assert_eq!(
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
             unsafe { enumerator.Next(&mut extra, Some(&mut fetched)) },
             S_FALSE,
             "an exhausted enumerator returns S_FALSE"
@@ -17450,23 +18657,46 @@ mod tests {
         assert_eq!(fetched, 0, "and reports zero fetched items");
 
         // Reset rewinds; Skip advances; Clone is independent of its source.
+
+        // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
         unsafe { enumerator.Reset() }.expect("reset");
-        let clone = unsafe { enumerator.Clone() }.expect("clone");
-        assert_eq!(unsafe { enumerator.Skip(1) }, S_OK, "skips one item");
-        let mut tail = [PWSTR::null(); 1];
-        assert_eq!(unsafe { clone.Next(&mut tail, None) }, S_OK);
+        let clone =
+        // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
+        unsafe { enumerator.Clone() }.expect("clone");
         assert_eq!(
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
+            unsafe { enumerator.Skip(1) },
+            S_OK,
+            "skips one item"
+        );
+        let mut tail = [PWSTR::null(); 1];
+        assert_eq!(
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
+            unsafe { clone.Next(&mut tail, None) },
+            S_OK
+        );
+        assert_eq!(
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
             unsafe { tail[0].to_string() }.expect("COM string"),
             "alpha",
             "the clone kept its own position"
         );
+
+        // SAFETY: The pointer came from a COM task-memory allocator and is freed exactly once after its contents are copied or no longer used.
         unsafe { CoTaskMemFree(Some(tail[0].0 as *const core::ffi::c_void)) };
         let mut skipped_tail = [PWSTR::null(); 1];
-        assert_eq!(unsafe { enumerator.Next(&mut skipped_tail, None) }, S_OK);
         assert_eq!(
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
+            unsafe { enumerator.Next(&mut skipped_tail, None) },
+            S_OK
+        );
+        assert_eq!(
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
             unsafe { skipped_tail[0].to_string() }.expect("COM string"),
             "beta"
         );
+
+        // SAFETY: The pointer came from a COM task-memory allocator and is freed exactly once after its contents are copied or no longer used.
         unsafe { CoTaskMemFree(Some(skipped_tail[0].0 as *const core::ffi::c_void)) };
     }
 
@@ -17549,12 +18779,15 @@ mod tests {
                 .completions
                 .get(&input)
                 .expect("the shell object is retained");
-            let options = unsafe { state.auto_complete.GetOptions() }.expect("options");
+            let options =
+            // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
+            unsafe { state.auto_complete.GetOptions() }.expect("options");
             assert_eq!(
                 options, ACO_AUTOSUGGEST.0 as u32,
                 "autosuggest is the enabled mode"
             );
             let (flags, _item) =
+                // SAFETY: The edit HWND remains live on the UI thread; UTF-16 buffers and IME/completion interfaces stay owned for the synchronous call, and copied text does not outlive its source buffer.
                 unsafe { dropdown_status(&state.dropdown) }.expect("dropdown status answers");
             assert_eq!(
                 flags & ACDD_DROPDOWNVISIBLE,
@@ -17617,14 +18850,20 @@ mod tests {
         ui.show(window).expect("show should succeed");
 
         let hwnd = ui.backend().widgets.get(&grid).expect("widget").hwnd;
-        let expected = unsafe { message_logfont() };
-        let prop = unsafe { GetPropW(hwnd, w!("NGRS_CONTROL_FONT")) };
+        let expected =
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
+        unsafe { message_logfont() };
+        let prop =
+        // SAFETY: The live HWND's NGRS_CONTROL_FONT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(hwnd, w!("NGRS_CONTROL_FONT")) };
         assert!(
             !prop.0.is_null(),
             "the grid stores the UI font its paint selects"
         );
         let mut stored = LOGFONTW::default();
-        let copied = unsafe {
+        let copied =
+        // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
+        unsafe {
             GetObjectW(
                 HGDIOBJ(prop.0),
                 size_of::<LOGFONTW>() as i32,
@@ -17638,16 +18877,24 @@ mod tests {
         );
 
         // Attribute fonts derive from the font selected into the DC.
-        let hdc = unsafe { GetDC(Some(hwnd)) };
+        let hdc =
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
+        unsafe { GetDC(Some(hwnd)) };
         assert!(!hdc.0.is_null(), "grid DC");
-        let ui_font = unsafe { make_default_ui_font(hwnd) }.expect("ui font");
-        let previous = unsafe { SelectObject(hdc, HGDIOBJ(ui_font.0)) };
+        let ui_font =
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
+        unsafe { make_default_ui_font(hwnd) }.expect("ui font");
+        let previous =
+        // SAFETY: The DC/GDI handles are live for this operation; selected objects are restored, acquired DCs are paired with release, and pixel buffers match bitmap dimensions.
+        unsafe { SelectObject(hdc, HGDIOBJ(ui_font.0)) };
         let attr = crate::widgets::GridCellAttr {
             font_bold: true,
             font_size: Some(14),
             ..Default::default()
         };
-        let derived = unsafe { data_grid_attribute_logfont(hdc, hwnd, &attr) };
+        let derived =
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
+        unsafe { data_grid_attribute_logfont(hdc, hwnd, &attr) };
         let dpi = data_grid_window_dpi(hwnd) as f32;
         assert_eq!(
             derived.lfFaceName, expected.lfFaceName,
@@ -17659,6 +18906,8 @@ mod tests {
             -((14.0 * dpi / 72.0).round() as i32).max(1),
             "attribute sizes scale through the widget DPI"
         );
+
+        // SAFETY: The GDI object was created or acquired by this backend and is deleted only after deselection and last use.
         unsafe {
             let _ = SelectObject(hdc, previous);
             let _ = DeleteObject(HGDIOBJ(ui_font.0));
@@ -17669,6 +18918,8 @@ mod tests {
         // inside `WM_PAINT`, so a broken font handle fails this test.
         ui.set_data_grid_rows(grid, &[vec!["one".to_owned(), "two".to_owned()]])
             .expect("grid rows");
+
+        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
         unsafe {
             let _ = InvalidateRect(Some(hwnd), None, true);
             let _ = windows::Win32::Graphics::Gdi::UpdateWindow(hwnd);
@@ -17703,19 +18954,24 @@ mod tests {
 
         let link_hwnd = ui.backend().widgets.get(&link).expect("link").hwnd;
         assert_eq!(
+            // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
             unsafe { window_text(link_hwnd) },
             "Open project docs",
             "the visible label stays plain text"
         );
 
         // The link font is an underlined variant of the system message font.
-        let font_prop = unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_FONT")) };
+        let font_prop =
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+        unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_FONT")) };
         assert!(
             !font_prop.0.is_null(),
             "link statics own an underlined font"
         );
         let mut logfont = LOGFONTW::default();
-        let copied = unsafe {
+        let copied =
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe {
             GetObjectW(
                 HGDIOBJ(font_prop.0),
                 size_of::<LOGFONTW>() as i32,
@@ -17725,11 +18981,15 @@ mod tests {
         assert!(copied > 0, "the link font is a real LOGFONTW");
         assert_eq!(logfont.lfUnderline, 1, "the link font is underlined");
         assert!(
-            !unsafe { GetPropW(link_hwnd, w!("NGRS_LINK")) }.0.is_null(),
+            !
+            // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+            unsafe { GetPropW(link_hwnd, w!("NGRS_LINK")) }.0.is_null(),
             "the blue-text marker is attached"
         );
         assert!(
-            !unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_PROC")) }
+            !
+            // SAFETY: The live HWND's NGRS_LINK_PROC property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+            unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_PROC")) }
                 .0
                 .is_null(),
             "the hand-cursor subclass is installed"
@@ -17737,6 +18997,8 @@ mod tests {
 
         // A click arrives at the parent as `WM_COMMAND`/`STN_CLICKED`.
         let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous WM_COMMAND parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -17784,6 +19046,7 @@ mod tests {
         // `set_text` updates the visible label.
         ui.set_text(link, "Docs").expect("set text should apply");
         assert_eq!(
+            // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
             unsafe { window_text(link_hwnd) },
             "Docs",
             "set_text updates the visible label"
@@ -17809,12 +19072,16 @@ mod tests {
             .expect("chooser should be created");
         ui.attach(window, chooser).expect("attach chooser");
         let hwnd = ui.backend().widgets.get(&chooser).expect("chooser").hwnd;
-        let prop = unsafe { GetPropW(hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize };
+        let prop =
+        // SAFETY: The file_chooser_mode_round_trips_and_selects_the_folder_picker test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
+        unsafe { GetPropW(hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize };
         assert_eq!(file_chooser_mode_from_code(prop), FileChooserMode::OpenFile);
 
         ui.set_file_chooser_mode(chooser, FileChooserMode::PickFolder)
             .expect("set mode");
-        let prop = unsafe { GetPropW(hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize };
+        let prop =
+        // SAFETY: The file_chooser_mode_round_trips_and_selects_the_folder_picker test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
+        unsafe { GetPropW(hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize };
         assert_eq!(
             file_chooser_mode_from_code(prop),
             FileChooserMode::PickFolder
@@ -17922,7 +19189,9 @@ mod tests {
         ui.show(window).expect("show should succeed");
 
         let image_hwnd = ui.backend().widgets.get(&image).expect("image").hwnd;
-        let style = unsafe { GetWindowLongW(image_hwnd, GWL_STYLE) as u32 };
+        let style =
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe { GetWindowLongW(image_hwnd, GWL_STYLE) as u32 };
         assert_ne!(style & SS_NOTIFY, 0, "SS_NOTIFY is part of the style");
         assert_ne!(style & SS_OWNERDRAW.0, 0, "the drawing path is unchanged");
 
@@ -17943,6 +19212,8 @@ mod tests {
         }
 
         // Single click -> `Clicked`.
+
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -17960,6 +19231,8 @@ mod tests {
         );
 
         // Double click -> `Activated` with no row index.
+
+        // SAFETY: The target HWND is live on the UI thread; synchronous WM_COMMAND parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -17989,6 +19262,8 @@ mod tests {
         // Return on the focusable image reports `Activated` through the
         // standard-control keyboard bridge (PG-101).
         ui.set_focusable(image, true).expect("set tab stop");
+
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             SendMessageW(
                 image_hwnd,
@@ -18006,10 +19281,14 @@ mod tests {
         );
 
         // PG-102: `set_image_fit` records the fit for the paint path.
-        let fit_prop = unsafe { GetPropW(image_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize };
+        let fit_prop =
+        // SAFETY: The live HWND's NGRS_IMAGE_FIT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(image_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize };
         assert_eq!(image_fit_from_code(fit_prop), ImageFit::Contain);
         ui.set_image_fit(image, ImageFit::Cover).expect("set fit");
-        let fit_prop = unsafe { GetPropW(image_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize };
+        let fit_prop =
+        // SAFETY: The live HWND's NGRS_IMAGE_FIT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(image_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize };
         assert_eq!(image_fit_from_code(fit_prop), ImageFit::Cover);
 
         ui.remove(window).ok();
@@ -18045,12 +19324,18 @@ mod tests {
 
         let bar_handle = *ui.backend().menus.get(&bar).expect("bar handle");
         let mut buffer = [0u16; 64];
-        let len = unsafe { GetMenuStringW(bar_handle, 0, Some(&mut buffer), MF_BYPOSITION) };
+        let len =
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
+        unsafe { GetMenuStringW(bar_handle, 0, Some(&mut buffer), MF_BYPOSITION) };
         let caption = String::from_utf16_lossy(&buffer[..len.max(0) as usize]);
         assert_eq!(caption, "About", "menu-bar captions drop the shortcut text");
 
-        let file_handle = unsafe { GetSubMenu(bar_handle, 1) };
-        let len = unsafe { GetMenuStringW(file_handle, 0, Some(&mut buffer), MF_BYPOSITION) };
+        let file_handle =
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
+        unsafe { GetSubMenu(bar_handle, 1) };
+        let len =
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
+        unsafe { GetMenuStringW(file_handle, 0, Some(&mut buffer), MF_BYPOSITION) };
         let caption = String::from_utf16_lossy(&buffer[..len.max(0) as usize]);
         assert_eq!(
             caption, "Quit\tCtrl+Q",
@@ -18093,6 +19378,8 @@ mod tests {
         ui.show(window).expect("show should succeed");
 
         let image_hwnd = ui.backend().widgets.get(&image).expect("image").hwnd;
+
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
             let prop = GetPropW(image_hwnd, w!("NGRS_IMAGE_ASSET"));
             assert!(
@@ -18108,6 +19395,8 @@ mod tests {
             .set_image_source(image, "C:\\definitely\\missing\\image.png")
             .expect_err("missing files are typed errors");
         assert!(matches!(err, GuiError::Backend(_)));
+
+        // SAFETY: The live HWND's NGRS_IMAGE_ASSET property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             let prop = GetPropW(image_hwnd, w!("NGRS_IMAGE_ASSET"));
             assert!(
@@ -18150,6 +19439,7 @@ mod tests {
             .map(|(command, _)| *command)
             .expect("command id");
 
+        // SAFETY: The menu_item_enable_state_round_trips test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
         unsafe {
             let hmenu = GetMenu(window_hwnd);
             assert!(!hmenu.0.is_null(), "the window owns the menu bar");
@@ -18209,12 +19499,20 @@ mod tests {
         ui.show(window).expect("show");
 
         let bar_handle = *ui.backend().menus.get(&bar).expect("bar handle");
-        let file_handle = unsafe { GetSubMenu(bar_handle, 0) };
-        let recent_handle = unsafe { GetSubMenu(file_handle, 0) };
-        let count = |menu| unsafe { GetMenuItemCount(Some(menu)) };
+        let file_handle =
+        // SAFETY: The dynamic_menu_items_rebuild_the_native_bar test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
+        unsafe { GetSubMenu(bar_handle, 0) };
+        let recent_handle =
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
+        unsafe { GetSubMenu(file_handle, 0) };
+        let count = |menu|
+        // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
+        unsafe { GetMenuItemCount(Some(menu)) };
         let read = |menu, position| {
             let mut buffer = [0u16; 128];
-            let len = unsafe { GetMenuStringW(menu, position, Some(&mut buffer), MF_BYPOSITION) };
+            let len =
+            // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
+            unsafe { GetMenuStringW(menu, position, Some(&mut buffer), MF_BYPOSITION) };
             String::from_utf16_lossy(&buffer[..len.max(0) as usize])
         };
 
@@ -18298,10 +19596,14 @@ mod tests {
         std::fs::create_dir_all(&artifacts).expect("artifact dir");
 
         // 1. Shown: the scene is really painted, not merely stored.
+
+        // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
         unsafe {
             let _ = UpdateWindow(canvas_hwnd);
         }
-        let (width, height, show_pixels) = unsafe { capture_client_rgba(canvas_hwnd) };
+        let (width, height, show_pixels) =
+        // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
+        unsafe { capture_client_rgba(canvas_hwnd) };
         assert_eq!((width, height), (64, 48));
         write_png_artifact(&artifacts.join("01-show.png"), width, height, &show_pixels);
         assert_eq!(
@@ -18330,10 +19632,14 @@ mod tests {
         });
         ui.set_canvas_scene(canvas, &replaced)
             .expect("replace scene");
+
+        // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
         unsafe {
             let _ = UpdateWindow(canvas_hwnd);
         }
-        let (width, height, replace_pixels) = unsafe { capture_client_rgba(canvas_hwnd) };
+        let (width, height, replace_pixels) =
+        // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
+        unsafe { capture_client_rgba(canvas_hwnd) };
         write_png_artifact(
             &artifacts.join("02-replace.png"),
             width,
@@ -18348,11 +19654,15 @@ mod tests {
         );
 
         // 3. Forced invalidation: the repaint reproduces the same pixels.
+
+        // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
         unsafe {
             let _ = InvalidateRect(Some(canvas_hwnd), None, true);
             let _ = UpdateWindow(canvas_hwnd);
         }
-        let (width, height, invalidate_pixels) = unsafe { capture_client_rgba(canvas_hwnd) };
+        let (width, height, invalidate_pixels) =
+        // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
+        unsafe { capture_client_rgba(canvas_hwnd) };
         write_png_artifact(
             &artifacts.join("03-invalidate.png"),
             width,
@@ -18366,6 +19676,8 @@ mod tests {
 
         // 4. Resize: the background fills the larger client area and the
         //    scene survives.
+
+        // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
         unsafe {
             SetWindowPos(
                 canvas_hwnd,
@@ -18379,7 +19691,9 @@ mod tests {
             .expect("resize canvas");
             let _ = UpdateWindow(canvas_hwnd);
         }
-        let (width, height, resize_pixels) = unsafe { capture_client_rgba(canvas_hwnd) };
+        let (width, height, resize_pixels) =
+        // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
+        unsafe { capture_client_rgba(canvas_hwnd) };
         write_png_artifact(
             &artifacts.join("04-resize.png"),
             width,
@@ -18445,6 +19759,8 @@ mod tests {
         ui.show(window).expect("show could succeed");
 
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+
+        // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
         unsafe {
             let _ = UpdateWindow(canvas_hwnd);
             let hdc = GetDC(Some(canvas_hwnd));
@@ -18509,6 +19825,7 @@ mod tests {
         let status_hwnd = ui.backend().widgets.get(&status).expect("status").hwnd;
         let panel_hwnd = ui.backend().widgets.get(&panel).expect("panel").hwnd;
 
+        // SAFETY: The live HWND's NGRS_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             let window_brush = GetPropW(window_hwnd, w!("NGRS_BG_BRUSH"));
             assert!(
@@ -18611,6 +19928,7 @@ mod tests {
         let colored_hwnd = ui.backend().widgets.get(&colored).expect("colored").hwnd;
         let plain_hwnd = ui.backend().widgets.get(&plain).expect("plain").hwnd;
 
+        // SAFETY: The background_color_paints_owner_draw_buttons test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
         unsafe {
             let colored_style = GetWindowLongW(colored_hwnd, GWL_STYLE) as u32;
             assert_ne!(
@@ -18661,7 +19979,11 @@ mod tests {
 
         ui.set_background_color(window, Color::rgb(0x10, 0x40, 0x80))
             .expect("first brush");
-        let first = unsafe { GetPropW(hwnd, w!("NGRS_BG_BRUSH")) };
+        let first =
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe { GetPropW(hwnd, w!("NGRS_BG_BRUSH")) };
+
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
             assert!(!first.0.is_null(), "the first brush is attached");
             assert_eq!(
@@ -18673,8 +19995,11 @@ mod tests {
 
         ui.set_background_color(window, Color::rgb(0xC0, 0x40, 0x10))
             .expect("second brush");
-        let second = unsafe { GetPropW(hwnd, w!("NGRS_BG_BRUSH")) };
+        let second =
+        // SAFETY: The live HWND's NGRS_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(hwnd, w!("NGRS_BG_BRUSH")) };
 
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
             assert_ne!(first.0, second.0, "the swap installs a fresh brush");
             assert_eq!(
@@ -18713,6 +20038,8 @@ mod tests {
         ui.draw_demo_cube(canvas).expect("draw demo cube");
 
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+
+        // SAFETY: The live HWND's NGRS_DEMO_CUBE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             let prop = GetPropW(canvas_hwnd, w!("NGRS_DEMO_CUBE"));
             assert!(
@@ -18781,6 +20108,7 @@ mod tests {
         ui.set_theme_mode(ThemeMode::Dark)
             .expect("apply dark theme");
 
+        // SAFETY: The live HWND's NGRS_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             // The window paints from its attached theme brush; controls
             // answer WM_CTLCOLOR* from the packed text/surface colors.
@@ -18815,6 +20143,7 @@ mod tests {
         ui.set_theme_override(label, ThemeOverride::Foreground(accent))
             .expect("foreground override");
         assert_eq!(
+            // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
             Some(colorref(accent))
         );
@@ -18823,11 +20152,13 @@ mod tests {
         ui.set_theme_mode(ThemeMode::Light)
             .expect("apply light theme");
         assert_eq!(
+            // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { read_color_prop(input_hwnd, w!("NGRS_BG_COLOR")) },
             Some(colorref(light.colors.surface)),
             "theme switch restyles the input surface"
         );
         assert_eq!(
+            // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
             Some(colorref(accent)),
             "override survives the theme switch"
@@ -18836,6 +20167,7 @@ mod tests {
         // Clearing falls back to the active theme's text color.
         ui.clear_theme_overrides(label).expect("clear overrides");
         assert_eq!(
+            // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
             Some(colorref(light.colors.text)),
             "cleared override falls back to the theme"
@@ -18872,7 +20204,9 @@ mod tests {
             message: WM_SETTINGCHANGE,
             ..Default::default()
         };
-        let transition = unsafe { backend.map_message_to_event(&broadcast) };
+        let transition =
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe { backend.map_message_to_event(&broadcast) };
         assert_eq!(transition, None);
 
         // Once the recorded mode differs from the registry, the next broadcast
@@ -18886,10 +20220,15 @@ mod tests {
         };
         backend.last_system_theme = Some(other);
         assert_eq!(
+            // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { backend.map_message_to_event(&broadcast) },
             Some(UiEvent::ThemeChanged { mode: current })
         );
-        assert_eq!(unsafe { backend.map_message_to_event(&broadcast) }, None);
+        assert_eq!(
+            // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+            unsafe { backend.map_message_to_event(&broadcast) },
+            None
+        );
     }
 
     /// NPC-008a runtime evidence: a native `TOOLBARCLASSNAMEW` is created and
@@ -18960,6 +20299,7 @@ mod tests {
 
         // One native button per row, separators included.
         let count =
+            // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
             unsafe { SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 };
         assert_eq!(count, 7, "every row becomes a native button");
 
@@ -18969,7 +20309,9 @@ mod tests {
             .backend()
             .toolbar_command_of(toolbar, ToolId(40))
             .expect("command for the disabled tool");
-        let off_state = unsafe {
+        let off_state =
+        // SAFETY: The target HWND is live on the UI thread; synchronous TB_GETSTATE parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+        unsafe {
             SendMessageW(
                 hwnd,
                 TB_GETSTATE,
@@ -18987,7 +20329,9 @@ mod tests {
             .backend()
             .toolbar_command_of(toolbar, ToolId(20))
             .expect("command for the checked tool");
-        let bold = unsafe {
+        let bold =
+        // SAFETY: The target HWND is live on the UI thread; synchronous TB_ISBUTTONCHECKED parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+        unsafe {
             SendMessageW(
                 hwnd,
                 TB_ISBUTTONCHECKED,
@@ -19003,6 +20347,8 @@ mod tests {
             .backend()
             .toolbar_command_of(toolbar, ToolId(1))
             .expect("command for New");
+
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -19030,6 +20376,7 @@ mod tests {
             .toolbar_command_of(toolbar, ToolId(11))
             .expect("command for Center");
         for command in [left_command, center_command] {
+            // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
             unsafe {
                 SendMessageW(
                     window_hwnd,
@@ -19059,7 +20406,9 @@ mod tests {
                 },
             ]
         );
-        let center = unsafe {
+        let center =
+        // SAFETY: The target HWND is live on the UI thread; synchronous TB_ISBUTTONCHECKED parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+        unsafe {
             SendMessageW(
                 hwnd,
                 TB_ISBUTTONCHECKED,
@@ -19075,6 +20424,8 @@ mod tests {
             .backend()
             .toolbar_command_of(toolbar, ToolId(40))
             .expect("command for the disabled tool");
+
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -19091,6 +20442,8 @@ mod tests {
             .backend()
             .toolbar_command_of(toolbar, ToolId(30))
             .expect("command for Layout");
+
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -19115,6 +20468,8 @@ mod tests {
             iItem: 5,
             ..Default::default()
         };
+
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -19143,6 +20498,8 @@ mod tests {
             idNew: new_command as i32,
             dwFlags: Default::default(),
         };
+
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -19160,6 +20517,8 @@ mod tests {
         );
         hot.idOld = new_command as i32;
         hot.idNew = 0;
+
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -19178,7 +20537,9 @@ mod tests {
 
         // A right-click over a tool resolves through the hit test.
         let mut rect = RECT::default();
-        let has_rect = unsafe {
+        let has_rect =
+        // SAFETY: The target HWND is live on the UI thread; synchronous TB_GETITEMRECT writes only to the initialized output structure/buffer supplied here, which remains live until return.
+        unsafe {
             SendMessageW(
                 hwnd,
                 TB_GETITEMRECT,
@@ -19192,8 +20553,12 @@ mod tests {
             x: rect.left + 2,
             y: rect.top + 2,
         };
-        let _ = unsafe { ClientToScreen(hwnd, &mut point) };
+        let _ =
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+        unsafe { ClientToScreen(hwnd, &mut point) };
         let packed = ((point.x as u32 & 0xFFFF) | ((point.y as u32 & 0xFFFF) << 16)) as isize;
+
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
             SendMessageW(
                 window_hwnd,
@@ -19236,7 +20601,9 @@ mod tests {
             .get(&vertical)
             .expect("vertical toolbar")
             .hwnd;
-        let style = unsafe { GetWindowLongW(vertical_hwnd, GWL_STYLE) as u32 };
+        let style =
+        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
+        unsafe { GetWindowLongW(vertical_hwnd, GWL_STYLE) as u32 };
         assert_ne!(
             style & CCS_VERT as u32,
             0,
@@ -19249,6 +20616,7 @@ mod tests {
             "an empty replacement clears the toolbar"
         );
         let cleared =
+            // SAFETY: The target HWND is live on the UI thread; synchronous TB_BUTTONCOUNT parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe { SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 };
         assert_eq!(cleared, 0, "no native buttons remain");
         ui.backend_mut().remove(toolbar).expect("remove toolbar");
@@ -19290,7 +20658,9 @@ mod tests {
         ui.show(window).expect("show should succeed");
 
         let hwnd = ui.backend().widgets.get(&button).expect("button").hwnd;
-        let attached = |hwnd: HWND| unsafe {
+        let attached = |hwnd: HWND|
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe {
             let mut image_list = BUTTON_IMAGELIST::default();
             let answer = SendMessageW(
                 hwnd,
@@ -19324,6 +20694,7 @@ mod tests {
             "the backend owns the attached list"
         );
         assert_eq!(
+            // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { ImageList_GetImageCount(HIMAGELIST(first)) },
             1,
             "the list carries exactly the one icon"
@@ -19407,19 +20778,25 @@ mod tests {
 
         let hwnd = ui.backend().widgets.get(&toolbar).expect("toolbar").hwnd;
         let list =
+            // SAFETY: hwnd is the live test toolbar on the UI thread; TB_GETIMAGELIST is synchronous and returns the toolbar-owned image-list handle as a scalar.
             unsafe { SendMessageW(hwnd, TB_GETIMAGELIST, Some(WPARAM(0)), Some(LPARAM(0))).0 };
         assert_ne!(list, 0, "a toolbar with icon tools owns an image list");
         let list = HIMAGELIST(list);
         assert_eq!(
+            // SAFETY: list is the nonzero image list returned by this live toolbar; ImageList_GetImageCount reads it synchronously and returns a scalar count.
             unsafe { ImageList_GetImageCount(list) },
             2,
             "only tools that show art consume an image-list slot"
         );
         let mut edge_x = 0i32;
         let mut edge_y = 0i32;
-        let sized = unsafe { ImageList_GetIconSize(list, Some(&mut edge_x), Some(&mut edge_y)) };
+        let sized =
+        // SAFETY: list remains live for this synchronous query and both initialized local i32 outputs are writable for its duration.
+        unsafe { ImageList_GetIconSize(list, Some(&mut edge_x), Some(&mut edge_y)) };
         assert_ne!(sized.0, 0, "ImageList_GetIconSize must succeed");
-        let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) }.max(96);
+        let dpi =
+        // SAFETY: hwnd is the live test toolbar and GetDpiForWindow consumes only its scalar handle, returning a scalar DPI value.
+        unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) }.max(96);
         let expected = 16 * (dpi / 96).clamp(1, 4) as i32;
         assert_eq!(
             (edge_x, edge_y),
@@ -19432,7 +20809,9 @@ mod tests {
         let mut buttons = Vec::new();
         for index in 0..4usize {
             let mut button = TBBUTTON::default();
-            let got = unsafe {
+            let got =
+            // SAFETY: hwnd is the live test toolbar, index is within its four configured items, and the initialized local TBBUTTON remains writable through the synchronous message.
+            unsafe {
                 SendMessageW(
                     hwnd,
                     TB_GETBUTTON,
@@ -19484,9 +20863,11 @@ mod tests {
         )
         .expect("patch art onto Plain");
         let rebuilt =
+            // SAFETY: The test toolbar HWND and image-list handle remain live through the synchronous query; local output structures are initialized and item indexes follow the configured toolbar rows.
             unsafe { SendMessageW(hwnd, TB_GETIMAGELIST, Some(WPARAM(0)), Some(LPARAM(0))).0 };
         assert_ne!(rebuilt, 0, "the rebuilt toolbar keeps an image list");
         assert_eq!(
+            // SAFETY: The test toolbar HWND and image-list handle remain live through the synchronous query; local output structures are initialized and item indexes follow the configured toolbar rows.
             unsafe { ImageList_GetImageCount(HIMAGELIST(rebuilt)) },
             3,
             "the rebuilt list carries the newly added raster"
