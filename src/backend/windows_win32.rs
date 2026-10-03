@@ -12320,6 +12320,28 @@ impl Win32Backend {
             }
         })
     }
+
+    /// Sets the placeholder / hint cue banner on a text input control (B-806).
+    pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        const EM_SETCUEBANNER: u32 = 0x1501;
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::TextInput {
+            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+        }
+        let wide = to_wide(text);
+        // SAFETY: The edit HWND is live on the UI thread; synchronous EM_SETCUEBANNER parameters obey that control message's ABI and the null-terminated wide string remains valid through the call.
+        unsafe {
+            SendMessageW(
+                widget.hwnd,
+                EM_SETCUEBANNER,
+                Some(WPARAM(1)),
+                Some(LPARAM(wide.as_ptr() as isize)),
+            );
+        }
+        Ok(())
+    }
 }
 
 /// Reads a live IME string for `hwnd`: the preedit (`GCS_COMPSTR`) or the

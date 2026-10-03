@@ -176,7 +176,8 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::ColorDialog
         | WidgetKind::FontDialog
         | WidgetKind::Canvas
-        | WidgetKind::Calendar => true,
+        | WidgetKind::Calendar
+        | WidgetKind::RichText => true,
     }
 }
 

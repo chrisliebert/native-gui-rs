@@ -913,6 +913,35 @@ pub trait Backend: TextMeasure {
             "dynamic_menu_items".to_owned(),
         ))
     }
+
+    /// Sets the minimum dimensions for a top-level window (B-820).
+    ///
+    /// Backends without window minimum size support report
+    /// [`GuiError::UnsupportedCapability`].
+    fn set_window_min_size(
+        &mut self,
+        _widget_id: WidgetId,
+        _w: u32,
+        _h: u32,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "set_window_min_size".to_owned(),
+        ))
+    }
+
+    /// Sets whether a top-level window can be resized by the user (B-820).
+    ///
+    /// Backends without resizable control report
+    /// [`GuiError::UnsupportedCapability`].
+    fn set_resizable(
+        &mut self,
+        _widget_id: WidgetId,
+        _resizable: bool,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "set_resizable".to_owned(),
+        ))
+    }
 }
 
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
@@ -981,6 +1010,12 @@ pub struct Ui<B: Backend> {
     /// Layout minimums recorded by `set_min_size` (B-819); `seed_branch`
     /// re-applies them on every pass.
     min_sizes: HashMap<WidgetId, (i32, i32)>,
+    /// Preferred width constraints recorded by `set_preferred_width` (B-817).
+    preferred_widths: HashMap<WidgetId, u32>,
+    /// Minimum window sizes recorded by `set_window_min_size` (B-820).
+    window_min_sizes: HashMap<WidgetId, (u32, u32)>,
+    /// Window resizable flags recorded by `set_resizable` (B-820).
+    window_resizable: HashMap<WidgetId, bool>,
     /// Degradation mode selected when a Vulkan canvas was created without a
     /// native surface.
     gpu_degraded: HashMap<WidgetId, GpuDegradationPolicy>,
@@ -1023,6 +1058,9 @@ impl<B: Backend> Ui<B> {
             layout_roots: HashSet::new(),
             hidden_widgets: HashSet::new(),
             min_sizes: HashMap::new(),
+            preferred_widths: HashMap::new(),
+            window_min_sizes: HashMap::new(),
+            window_resizable: HashMap::new(),
             layout_root_sizes: HashMap::new(),
             gpu_degraded: HashMap::new(),
             gpu_degradation_policy: GpuDegradationPolicy::StrictFail,
@@ -1740,6 +1778,147 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         Ok(self.min_sizes.get(&widget_id).copied().unwrap_or((0, 0)))
+    }
+
+    /// Sets a width-only constraint on a widget's layout node, leaving its
+    /// height unconstrained (B-817).
+    ///
+    /// This allows panels and inspectors (such as in `gui_photo_gallery`)
+    /// to fix their width without having to re-pin their height to match
+    /// their container when the window resizes.
+    pub fn set_preferred_width(&mut self, widget_id: WidgetId, width: u32) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        let Some(&node) = self.taffy_nodes.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let mut style = self
+            .taffy
+            .style(node)
+            .cloned()
+            .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
+
+        if width == 0 {
+            self.preferred_widths.remove(&widget_id);
+            style.min_size.width = taffy::style::LengthPercentageAuto::length(0.0);
+            style.min_size.height = taffy::style::LengthPercentageAuto::auto();
+        } else {
+            self.preferred_widths.insert(widget_id, width);
+            style.min_size.width = taffy::style::LengthPercentageAuto::length(width as f32);
+            style.min_size.height = taffy::style::LengthPercentageAuto::auto();
+        }
+        self.taffy
+            .set_style(node, style)
+            .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
+        self.invalidate_layout(widget_id);
+        Ok(())
+    }
+
+    /// Returns the preferred width set by [`Self::set_preferred_width`], or `None` if not set (B-817).
+    pub fn preferred_width(&self, widget_id: WidgetId) -> GuiResult<Option<u32>> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Ok(self.preferred_widths.get(&widget_id).copied())
+    }
+
+    /// Sets the minimum dimensions for a top-level window (B-820).
+    ///
+    /// Returns [`GuiError::UnsupportedWidget`] if `widget_id` is not a window.
+    pub fn set_window_min_size(
+        &mut self,
+        widget_id: WidgetId,
+        width: u32,
+        height: u32,
+    ) -> GuiResult<()> {
+        let spec = self
+            .widgets
+            .get_mut(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_window_min_size"));
+        }
+        self.window_min_sizes.insert(widget_id, (width, height));
+        self.backend.set_window_min_size(widget_id, width, height)
+    }
+
+    /// Returns the minimum size set on a window via [`Self::set_window_min_size`],
+    /// or derived from its layout root content minimum (B-820).
+    pub fn window_min_size(&self, widget_id: WidgetId) -> GuiResult<Option<(u32, u32)>> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_window_min_size"));
+        }
+        if let Some(&min) = self.window_min_sizes.get(&widget_id) {
+            return Ok(Some(min));
+        }
+        // Derive from children content minimums if it is a layout root
+        if self.layout_roots.contains(&widget_id) {
+            if let Some(children) = self.children_index.get(&widget_id) {
+                let mut max_min_w: u32 = 0;
+                let mut max_min_h: u32 = 0;
+                for &child in children {
+                    let (cw, ch) = self.min_sizes.get(&child).copied().unwrap_or((0, 0));
+                    let pw = self.preferred_widths.get(&child).copied().unwrap_or(0);
+                    let w = (cw as u32).max(pw);
+                    let h = ch as u32;
+                    max_min_w = max_min_w.max(w);
+                    max_min_h = max_min_h.max(h);
+                }
+                if max_min_w > 0 || max_min_h > 0 {
+                    return Ok(Some((max_min_w, max_min_h)));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// Returns only the explicit minimum size set on a window via [`Self::set_window_min_size`] (B-820).
+    pub fn explicit_window_min_size(&self, widget_id: WidgetId) -> GuiResult<Option<(u32, u32)>> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_window_min_size"));
+        }
+        Ok(self.window_min_sizes.get(&widget_id).copied())
+    }
+
+    /// Sets whether a top-level window can be resized by the user (B-820).
+    ///
+    /// Returns [`GuiError::UnsupportedWidget`] if `widget_id` is not a window.
+    pub fn set_resizable(&mut self, widget_id: WidgetId, resizable: bool) -> GuiResult<()> {
+        let spec = self
+            .widgets
+            .get_mut(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_resizable"));
+        }
+        self.window_resizable.insert(widget_id, resizable);
+        self.backend.set_resizable(widget_id, resizable)
+    }
+
+    /// Returns whether a window is resizable (B-820). Defaults to `true`.
+    pub fn is_resizable(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_resizable"));
+        }
+        Ok(self.window_resizable.get(&widget_id).copied().unwrap_or(true))
+    }
+
+    /// Alias for [`Self::is_resizable`] (B-820).
+    pub fn resizable(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        self.is_resizable(widget_id)
     }
 
     /// Returns backend-native handle information for a Vulkan canvas widget.

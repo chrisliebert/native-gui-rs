@@ -2829,6 +2829,18 @@ impl GtkBackend {
     pub fn run(self) {
         self.app.run();
     }
+
+    /// Sets the placeholder / hint text on a text input control (B-806).
+    pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let NativeWidget::TextInput(entry) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+        };
+        entry.set_placeholder_text(if text.is_empty() { None } else { Some(text) });
+        Ok(())
+    }
 }
 
 /// Locates the input-method context a standard text control uses. `GtkEntry`
@@ -8650,6 +8662,30 @@ mod tests {
             panic!()
         };
         assert_eq!(entry.text(), "After");
+    }
+
+    #[test]
+    fn text_input_placeholder_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 301, WidgetKind::TextInput, None);
+        backend.set_placeholder_text(id, "Search...").unwrap();
+        let entry = match backend.widgets.get(&id).unwrap() {
+            NativeWidget::TextInput(entry) => entry.clone(),
+            _ => panic!(),
+        };
+        assert_eq!(entry.placeholder_text().as_deref(), Some("Search..."));
+        backend.set_placeholder_text(id, "").unwrap();
+        assert_eq!(entry.placeholder_text(), None);
+    }
+
+    #[test]
+    fn text_input_placeholder_rejects_unsupported_widget() {
+        let mut backend = backend();
+        let id = create(&mut backend, 302, WidgetKind::Button, Some("btn"));
+        assert!(matches!(
+            backend.set_placeholder_text(id, "Search..."),
+            Err(GuiError::UnsupportedWidget("set_placeholder_text"))
+        ));
     }
 
     #[test]
