@@ -53,6 +53,7 @@ fn main() {
     ui.attach(container, error_alert)
         .expect("attach error alert");
 
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

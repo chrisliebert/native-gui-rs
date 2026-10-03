@@ -1424,6 +1424,8 @@ fn main() {
         .expect("container should be created");
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("container direction should be set");
+    ui.set_container_gap(container, 8)
+        .expect("container gap should be set");
 
     #[cfg(feature = "vulkan-demo")]
     let title = ui
@@ -1449,8 +1451,10 @@ fn main() {
     let canvas = ui
         .create(WidgetKind::VulkanCanvas, None)
         .expect("vulkan canvas should be created");
-    ui.set_size(canvas, 900, 500)
-        .expect("canvas size should be set");
+    ui.set_min_size(canvas, 900, 500)
+        .expect("canvas minimum size should be set");
+    ui.set_flex_grow(canvas, 1.0)
+        .expect("canvas should grow");
 
     ui.attach(window, container).expect("attach container");
 
@@ -1464,6 +1468,8 @@ fn main() {
         .expect("attach spin speed combo");
 
     ui.attach(container, canvas).expect("attach canvas");
+
+    ui.set_layout_root(window).expect("layout root");
 
     ui.show(window).expect("show window");
 

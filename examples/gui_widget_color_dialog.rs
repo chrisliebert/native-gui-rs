@@ -29,6 +29,7 @@ fn main() {
     ui.attach(container, color_dialog)
         .expect("attach color dialog button");
     ui.attach(container, status).expect("attach status label");
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
 
     println!("Click the button to open the system color panel.");

@@ -13,7 +13,9 @@
 mod socket_chat_core;
 
 use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiError, GuiResult, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{
+    Backend, ContainerDirection, GuiError, GuiResult, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind,
+};
 use socket_chat_core::{
     shared_transcript, spawn_chat, ChatConfig, ChatHandle, ChatTargets, EchoServer,
     SharedTranscript, TcpLink,
@@ -107,39 +109,45 @@ impl<B: Backend> App<B> for SocketChatApp {
         let window = ui.create(WidgetKind::Window, Some("Socket chat"))?;
         ui.set_size(window, 720, 600)?;
 
+        let root = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.attach(window, root)?;
+        ui.set_flex_grow(root, 1.0)?;
+
         let server_label = ui.create(WidgetKind::Label, Some("Echo server: starting…"))?;
-        ui.attach(window, server_label)?;
-        ui.set_position(server_label, 16, 12)?;
-        ui.set_size(server_label, 688, 22)?;
+        ui.attach(root, server_label)?;
 
         let status = ui.create(WidgetKind::Label, Some("Connecting…"))?;
-        ui.attach(window, status)?;
-        ui.set_position(status, 16, 40)?;
-        ui.set_size(status, 688, 22)?;
+        ui.attach(root, status)?;
 
         let transcript = ui.create(WidgetKind::DataList, None)?;
-        ui.attach(window, transcript)?;
-        ui.set_position(transcript, 16, 70)?;
-        ui.set_size(transcript, 688, 400)?;
+        ui.attach(root, transcript)?;
+        ui.set_min_size(transcript, 480, 320)?;
+        ui.set_flex_grow(transcript, 1.0)?;
+
+        let input_row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(input_row, ContainerDirection::Horizontal)?;
+        ui.attach(root, input_row)?;
 
         let input = ui.create(WidgetKind::TextInput, Some(""))?;
-        ui.attach(window, input)?;
-        ui.set_position(input, 16, 486)?;
-        ui.set_size(input, 520, 28)?;
+        ui.attach(input_row, input)?;
+        ui.set_min_size(input, 320, 28)?;
+        ui.set_flex_grow(input, 1.0)?;
 
         let send = ui.create(WidgetKind::Button, Some("Send"))?;
-        ui.attach(window, send)?;
-        ui.set_position(send, 546, 486)?;
+        ui.attach(input_row, send)?;
         ui.set_size(send, 74, 28)?;
 
+        let action_row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(action_row, ContainerDirection::Horizontal)?;
+        ui.attach(root, action_row)?;
+
         let disconnect = ui.create(WidgetKind::Button, Some("Disconnect"))?;
-        ui.attach(window, disconnect)?;
-        ui.set_position(disconnect, 16, 526)?;
+        ui.attach(action_row, disconnect)?;
         ui.set_size(disconnect, 110, 28)?;
 
         let reconnect = ui.create(WidgetKind::Button, Some("Reconnect"))?;
-        ui.attach(window, reconnect)?;
-        ui.set_position(reconnect, 136, 526)?;
+        ui.attach(action_row, reconnect)?;
         ui.set_size(reconnect, 110, 28)?;
 
         let hint = ui.create(
@@ -148,9 +156,7 @@ impl<B: Backend> App<B> for SocketChatApp {
                 "Every line is echoed back by an in-process std::net echo server; the transcript survives reconnects. Enter sends.",
             ),
         )?;
-        ui.attach(window, hint)?;
-        ui.set_position(hint, 16, 562)?;
-        ui.set_size(hint, 688, 22)?;
+        ui.attach(root, hint)?;
 
         let server = EchoServer::start()
             .map_err(|error| GuiError::Backend(format!("echo server: {error}")))?;
@@ -170,6 +176,7 @@ impl<B: Backend> App<B> for SocketChatApp {
         });
         ui.set_enabled(reconnect, false)?;
         self.connect(ui)?;
+        ui.set_layout_root(window)?;
         Ok(window)
     }
 

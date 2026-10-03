@@ -286,9 +286,9 @@ Epic B-753 and gate B-754 define nrg-e2e. The
 [design contract](../design/e2e-testing-framework.md) and
 [E2E-001 ADR](../decisions/e2e-001-in-process-driver-contract.md) specify Driver,
 Locator, Element and Capture, owned surface boundaries, per-operation
-capabilities and explicit GuiError refusals. Feature name `e2e` is proposed,
-and now exists as an opt-in Cargo feature. M10 snapshot tooling is not this
-automation API.
+capabilities and explicit GuiError refusals. The proposed `e2e` feature now
+exists as an opt-in Cargo feature. M10 snapshot tooling is not this automation
+API.
 
 ### Delivery order and acceptance gates
 

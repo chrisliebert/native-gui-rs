@@ -89,7 +89,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .create(WidgetKind::Tabs, None)
         .expect("tabs should be created");
     ui.attach(root, tabs).expect("attach tabs");
-    ui.set_size(tabs, 600, 300).expect("size tabs");
+    ui.set_min_size(tabs, 600, 300).expect("tabs minimum");
+    ui.set_flex_grow(tabs, 1.0).expect("tabs grow");
 
     // --- General page -------------------------------------------------------
     let general = ui
@@ -245,7 +246,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("level list should be created");
     ui.attach(advanced_box, level_list)
         .expect("attach level list");
-    ui.set_size(level_list, 200, 110).expect("size level list");
+    ui.set_min_size(level_list, 200, 110)
+        .expect("level list minimum");
+    ui.set_flex_grow(level_list, 1.0)
+        .expect("level list grow");
     let level_rows: Vec<String> = LogLevel::ALL
         .iter()
         .map(|level| level.label().to_owned())
@@ -301,7 +305,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .create(WidgetKind::Label, Some(""))
         .expect("message label should be created");
     ui.attach(root, message).expect("attach message");
-    ui.set_size(message, 600, 60).expect("size message");
+    ui.set_min_size(message, 0, 60).expect("message minimum");
 
     // Initial synchronization + visibility of the collapsible section.
     sync_controls(
@@ -320,7 +324,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     );
     apply_advanced_visibility(ui, advanced_box, prefs.advanced_expanded());
     refresh_chrome(ui, window, status, message, prefs, path);
-    ui.compute_layout(window, 640.0, 540.0)?;
+    ui.set_layout_root(window)?;
 
     Ok(Ids {
         window,
@@ -366,9 +370,6 @@ impl<B: Backend> App<B> for PreferencesApp {
 
         let mut handled = true;
         match event {
-            UiEvent::WindowResized { width, height, .. } => {
-                let _ = ui.compute_layout(ids.window, width as f32, height as f32);
-            }
             UiEvent::Toggled { widget_id, checked } if widget_id == ids.restore => {
                 self.prefs.set_restore_session(checked)
             }

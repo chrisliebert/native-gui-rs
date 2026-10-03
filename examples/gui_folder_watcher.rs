@@ -13,7 +13,7 @@ use folder_watcher_core::{
     prepare_demo_folder, spawn_pump, write_sample_file, PumpHandle, SnapshotSource,
 };
 use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -54,36 +54,38 @@ impl<B: Backend> App<B> for FolderWatcherApp {
         let window = ui.create(WidgetKind::Window, Some("Folder Watcher"))?;
         ui.set_size(window, 720, 460)?;
 
+        let root = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.attach(window, root)?;
+        ui.set_flex_grow(root, 1.0)?;
+
         let folder_label = ui.create(
             WidgetKind::Label,
             Some(&format!("Watching: {}", self.folder.display())),
         )?;
-        ui.attach(window, folder_label)?;
-        ui.set_position(folder_label, 16, 12)?;
-        ui.set_size(folder_label, 688, 22)?;
+        ui.attach(root, folder_label)?;
 
         let log = ui.create(WidgetKind::TextArea, None)?;
-        ui.attach(window, log)?;
-        ui.set_position(log, 16, 42)?;
-        ui.set_size(log, 688, 350)?;
+        ui.attach(root, log)?;
+        ui.set_min_size(log, 480, 260)?;
+        ui.set_flex_grow(log, 1.0)?;
+
+        let button_row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(button_row, ContainerDirection::Horizontal)?;
+        ui.attach(root, button_row)?;
 
         let pause = ui.create(WidgetKind::Button, Some("Pause"))?;
-        ui.attach(window, pause)?;
-        ui.set_position(pause, 16, 402)?;
+        ui.attach(button_row, pause)?;
         ui.set_size(pause, 100, 30)?;
         let clear = ui.create(WidgetKind::Button, Some("Clear"))?;
-        ui.attach(window, clear)?;
-        ui.set_position(clear, 126, 402)?;
+        ui.attach(button_row, clear)?;
         ui.set_size(clear, 100, 30)?;
         let sample = ui.create(WidgetKind::Button, Some("Add sample file"))?;
-        ui.attach(window, sample)?;
-        ui.set_position(sample, 236, 402)?;
+        ui.attach(button_row, sample)?;
         ui.set_size(sample, 150, 30)?;
 
         let status = ui.create(WidgetKind::Label, Some("Starting watcher..."))?;
-        ui.attach(window, status)?;
-        ui.set_position(status, 16, 438)?;
-        ui.set_size(status, 688, 22)?;
+        ui.attach(root, status)?;
 
         // Seed the scratch folder so the first poll has something to report.
         prepare_demo_folder(&self.folder)
@@ -104,6 +106,7 @@ impl<B: Backend> App<B> for FolderWatcherApp {
             clear,
             sample,
         });
+        ui.set_layout_root(window)?;
         Ok(window)
     }
 

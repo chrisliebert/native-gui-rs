@@ -31,7 +31,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{TaskEvent, Ui, UiEvent, WidgetKind};
+use native_gui_rs::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetKind};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -59,55 +59,76 @@ fn main() {
         .expect("window should be created");
     ui.set_size(window, 680, 540).expect("size window");
 
+    let root = ui
+        .create(WidgetKind::Container, None)
+        .expect("root container should be created");
+    ui.set_container_direction(root, ContainerDirection::Vertical)
+        .expect("root direction");
+    ui.set_container_padding(root, 16).expect("root padding");
+    ui.set_container_gap(root, 10).expect("root gap");
+    ui.attach(window, root).expect("attach root");
+
     let intro = ui
         .create(
             WidgetKind::Label,
             Some("A worker streams the child's output through UiProxy; the UI thread drains the lines."),
         )
         .expect("intro label should be created");
-    ui.attach(window, intro).expect("attach intro");
-    ui.set_position(intro, 16, 12).expect("position intro");
-    ui.set_size(intro, 648, 24).expect("size intro");
+    ui.attach(root, intro).expect("attach intro");
+    ui.set_min_size(intro, 0, 24).expect("intro minimum");
+
+    let command_row = ui
+        .create(WidgetKind::Container, None)
+        .expect("command row should be created");
+    ui.set_container_direction(command_row, ContainerDirection::Horizontal)
+        .expect("command row direction");
+    ui.set_container_gap(command_row, 8)
+        .expect("command row gap");
+    ui.attach(root, command_row).expect("attach command row");
 
     let command_label = ui
         .create(WidgetKind::Label, Some("Command:"))
         .expect("command label should be created");
-    ui.attach(window, command_label)
+    ui.attach(command_row, command_label)
         .expect("attach command label");
-    ui.set_position(command_label, 16, 48)
-        .expect("position command label");
     ui.set_size(command_label, 80, 24)
         .expect("size command label");
 
     let command_input = ui
         .create(WidgetKind::TextInput, None)
         .expect("command input should be created");
-    ui.attach(window, command_input)
+    ui.attach(command_row, command_input)
         .expect("attach command input");
-    ui.set_position(command_input, 100, 44)
-        .expect("position command input");
-    ui.set_size(command_input, 564, 28)
-        .expect("size command input");
+    ui.set_min_size(command_input, 360, 28)
+        .expect("command input minimum");
+    ui.set_flex_grow(command_input, 1.0)
+        .expect("command input grow");
     ui.set_text(command_input, &command_line)
         .expect("prefill the demo command");
+
+    let controls_row = ui
+        .create(WidgetKind::Container, None)
+        .expect("controls row should be created");
+    ui.set_container_direction(controls_row, ContainerDirection::Horizontal)
+        .expect("controls row direction");
+    ui.set_container_gap(controls_row, 12)
+        .expect("controls row gap");
+    ui.attach(root, controls_row)
+        .expect("attach controls row");
 
     let start_button = ui
         .create(WidgetKind::Button, Some("Start"))
         .expect("start button should be created");
-    ui.attach(window, start_button)
+    ui.attach(controls_row, start_button)
         .expect("attach start button");
-    ui.set_position(start_button, 16, 88)
-        .expect("position start button");
     ui.set_size(start_button, 140, 32)
         .expect("size start button");
 
     let cancel_button = ui
         .create(WidgetKind::Button, Some("Cancel"))
         .expect("cancel button should be created");
-    ui.attach(window, cancel_button)
+    ui.attach(controls_row, cancel_button)
         .expect("attach cancel button");
-    ui.set_position(cancel_button, 172, 88)
-        .expect("position cancel button");
     ui.set_size(cancel_button, 140, 32)
         .expect("size cancel button");
     ui.set_enabled(cancel_button, false)
@@ -116,19 +137,17 @@ fn main() {
     let status = ui
         .create(WidgetKind::Label, Some("idle"))
         .expect("status label should be created");
-    ui.attach(window, status).expect("attach status");
-    ui.set_position(status, 328, 92).expect("position status");
-    ui.set_size(status, 336, 24).expect("size status");
+    ui.attach(controls_row, status).expect("attach status");
+    ui.set_min_size(status, 0, 24).expect("status minimum");
+    ui.set_flex_grow(status, 1.0).expect("status grow");
 
     let output_label = ui
         .create(WidgetKind::Label, Some("Output:"))
         .expect("output label should be created");
-    ui.attach(window, output_label)
+    ui.attach(root, output_label)
         .expect("attach output label");
-    ui.set_position(output_label, 16, 132)
-        .expect("position output label");
-    ui.set_size(output_label, 80, 24)
-        .expect("size output label");
+    ui.set_min_size(output_label, 0, 24)
+        .expect("output label minimum");
 
     let log_widget = ui
         .create(
@@ -136,9 +155,10 @@ fn main() {
             Some("Press Start to run the command; its output tail appears here."),
         )
         .expect("log should be created");
-    ui.attach(window, log_widget).expect("attach log");
-    ui.set_position(log_widget, 16, 160).expect("position log");
-    ui.set_size(log_widget, 648, 348).expect("size log");
+    ui.attach(root, log_widget).expect("attach log");
+    ui.set_min_size(log_widget, 648, 300).expect("log minimum");
+    ui.set_flex_grow(log_widget, 1.0).expect("log grow");
+    ui.set_layout_root(window).expect("layout root");
 
     let targets = ProcessTargets {
         status,
