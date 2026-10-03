@@ -294,6 +294,7 @@ The repository maintains 18 production application twins covering all major UI p
 | **Wizard** | `gui_wizard` | `mock_wizard` | Linear multi-step state machine, validation gates, page history |
 | **Calendar Planner** | `gui_calendar_planner` | `mock_calendar_planner` | Date grid selection, appointment lists, recurrence models |
 | **Spreadsheet** | `gui_spreadsheet` | `mock_spreadsheet` | DataGrid inline editors, cell formatting, dynamic formula totals |
+| **Example Browser** | `gui_example_browser` | `mock_example_browser` | Manifest-driven catalog, search and category chips, detail card with screenshot fallback, dry-run launches |
 | **Folder Watcher** | `gui_folder_watcher` | `mock_folder_watcher` | Background thread I/O via `UiProxy`, debounced filesystem events |
 | **Paint** | `gui_paint` | `mock_paint` | Vector drawing, raster surface overlay, color swatches, tool palette |
 | **Photo Gallery** | `gui_photo_gallery` | `mock_photo_gallery` | Thumbnail grid, image decoding, aspect ratio letterboxing |

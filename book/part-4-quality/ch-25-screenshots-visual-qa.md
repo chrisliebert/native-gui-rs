@@ -208,6 +208,7 @@ One generated gallery plus focused companions, each for a different reader:
 |---|---|---|
 | `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, and Linux |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
+| `gui_example_browser` | Newcomers | In-app launcher that reads `docs/screenshots/manifest.json` and each example's `//!` header, shows the host-preferred capture (falling back to another platform's), and launches the selection with `cargo run` |
 | `docs/reference/widget-reference.md` | API users | Hand-maintained visual reference with captioned previews reusing canonical screenshot assets |
 | `docs/quality/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with the capture workflow this chapter's pipeline feeds |
 

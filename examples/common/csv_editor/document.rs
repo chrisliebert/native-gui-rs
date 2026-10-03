@@ -1,6 +1,6 @@
 //! Authoritative edits and transactional history over a disk-backed CSV source.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{btree_map::Entry, BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
@@ -225,13 +225,13 @@ impl CsvEditorDocument {
             let state = if let Some(state) = self.cells.get(&edit.address) {
                 state.clone()
             } else {
-                if !base_records.contains_key(&edit.address.record_id) {
-                    let record = self.source.record(edit.address.record_id, cancellation)?;
-                    base_records.insert(edit.address.record_id, record);
-                }
-                let record = base_records
-                    .get(&edit.address.record_id)
-                    .expect("record inserted before lookup");
+                let record = match base_records.entry(edit.address.record_id) {
+                    Entry::Occupied(entry) => entry.into_mut(),
+                    Entry::Vacant(entry) => {
+                        let record = self.source.record(edit.address.record_id, cancellation)?;
+                        entry.insert(record)
+                    }
+                };
                 let Some(value) = record.fields.get(edit.address.column) else {
                     return Err(DocumentError::ColumnOutOfBounds {
                         record_id: edit.address.record_id.get(),

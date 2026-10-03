@@ -2,6 +2,18 @@
 
 ## Maintenance updates
 
+### Example Browser and GTK list/background fixes (2026-10-03 UTC)
+
+- Trigger: new `gui_example_browser`/`mock_example_browser` pair plus two GTK
+  library fixes in `src/backend/linux_gtk.rs` (container background CSS,
+  `ListView` single-click activation).
+- Updated `part-3-backends/ch-20-gtk-backend.md` (activation and background
+  notes), `part-4-quality/ch-24-test-matrix.md` (app pair table), and
+  `part-4-quality/ch-25-screenshots-visual-qa.md` (gallery consumers table);
+  added the example files to `meta/SOURCES.md`.
+- Verification: `python scripts/check_book.py`; `cargo run --example
+  mock_example_browser` (29 checks PASS).
+
 ### CSV document model (2026-10-03 UTC)
 
 - Trigger: B-703, the CSV editor's stable-identity and transactional-history
