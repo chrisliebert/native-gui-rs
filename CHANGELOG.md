@@ -8,12 +8,17 @@ The format is based on Keep a Changelog.
 
 ### Documentation
 - Added the lean integration release plan
-  (`docs/roadmaps/lean-integration-release-plan.md`). It is a pre-publish plan
-  to keep apps that embed nrg free of tooling, apps, and examples. It
-  records a measured GTK hello-button baseline (1.41 MB release+strip,
-  0.90 MB size profile) and covers a crate packaging allowlist, a taffy and
-  serde trim, default-on feature slicing, an embedding guide, and CI size
-  guardrails. The work is filed as B-823–B-827.
+  (`docs/roadmaps/lean-integration-release-plan.md`) with the release
+  decisions recorded. There are two feature sets. The minimal set is
+  `default-features = false` plus one backend, or a plain `git clone`. The
+  developer set is `features = ["developer"]`, or `git clone --recursive`.
+  `default` stays the full library. `UiEvent`, `WidgetKind`, and `GuiError`
+  become `#[non_exhaustive]` before publish. The `native-gui-rs` shim is
+  retired. The visual builder becomes its own `nrg-builder` crate. Developer
+  material (builder, app examples, MCP tooling, book, screenshots) moves into
+  git submodules at the same paths. The plan records a measured GTK
+  hello-button baseline (1.41 MB release+strip, 0.90 MB size profile). The
+  work is filed as B-823–B-827 and B-829–B-831.
 
 ### Changed
 - `/dispatch-wave` now defaults to a rolling backlog drain: verified completions
