@@ -1,4 +1,5 @@
 pub mod mock;
+#[cfg(any(test, all(target_os = "windows", feature = "windows-backend")))]
 pub(crate) mod label_wrap;
 
 #[cfg(any(

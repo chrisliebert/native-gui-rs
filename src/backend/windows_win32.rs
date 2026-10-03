@@ -5831,10 +5831,29 @@ impl Backend for Win32Backend {
                     wrap: spec.label_wrap,
                 };
                 let rendered =
-                    render_label_text(hwnd, label_text, label_state.width, label_state.wrap)?;
+                    match render_label_text(hwnd, label_text, label_state.width, label_state.wrap)
+                    {
+                        Ok(rendered) => rendered,
+                        Err(error) => {
+                            self.widgets.remove(&spec.id);
+                            return match DestroyWindow(hwnd) {
+                                Ok(()) => Err(error),
+                                Err(cleanup) => Err(GuiError::Backend(format!(
+                                    "{error}; failed to destroy incomplete label: {cleanup}"
+                                ))),
+                            };
+                        }
+                    };
                 let rendered_w = to_wide(&rendered);
-                SetWindowTextW(hwnd, PCWSTR(rendered_w.as_ptr()))
-                    .map_err(|error| GuiError::Backend(error.to_string()))?;
+                if let Err(error) = SetWindowTextW(hwnd, PCWSTR(rendered_w.as_ptr())) {
+                    self.widgets.remove(&spec.id);
+                    return match DestroyWindow(hwnd) {
+                        Ok(()) => Err(GuiError::Backend(error.to_string())),
+                        Err(cleanup) => Err(GuiError::Backend(format!(
+                            "{error}; failed to destroy incomplete label: {cleanup}"
+                        ))),
+                    };
+                }
                 self.label_states.insert(spec.id, label_state);
             }
 
