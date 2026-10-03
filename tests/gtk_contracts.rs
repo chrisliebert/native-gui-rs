@@ -2,7 +2,19 @@
 
 use gtk4 as gtk;
 use native_gui_rs::backend::linux_gtk::GtkBackend;
-use native_gui_rs::{GuiError, Ui, WidgetKind};
+use native_gui_rs::declarative::{
+    Button, Container, DeclarativeUi, Label, TextArea, Window as DeclarativeWindow,
+};
+use native_gui_rs::{AccessibleNotification, Backend, GuiError, Ui, WidgetId, WidgetKind};
+
+fn flush_gtk_accessibility() {
+    let main_loop = gtk::glib::MainLoop::new(None, false);
+    let finish = main_loop.clone();
+    gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(25), move || {
+        finish.quit();
+    });
+    main_loop.run();
+}
 
 /// THEOREM-001b (B-529): GTK native contract verification.
 ///
@@ -73,10 +85,14 @@ fn gtk_native_contract_invariants() {
         worker_proxy.finish(&token).expect("post task completion");
     });
 
-    ui.wait_event().expect("worker completion wakes GTK event loop");
+    ui.wait_event()
+        .expect("worker completion wakes GTK event loop");
     worker.join().expect("worker completes");
     assert_eq!(
-        ui.widget(label).expect("label remains registered").text.as_deref(),
+        ui.widget(label)
+            .expect("label remains registered")
+            .text
+            .as_deref(),
         Some("finished"),
         "queued worker mutation is applied while wait_event is blocked"
     );
@@ -102,5 +118,131 @@ fn gtk_native_contract_invariants() {
                 if capability == "data_grid_metrics"
         ),
         "GTK must retain its uniform 120px fallback column widths"
+    );
+
+    let accessibility_window = ui
+        .create(WidgetKind::Window, Some("Accessibility updates"))
+        .expect("create window");
+    let text_input = ui
+        .create(WidgetKind::TextInput, Some("before"))
+        .expect("create text input");
+    let text_area = ui
+        .create(WidgetKind::TextArea, Some("before"))
+        .expect("create text area");
+    let slider = ui.create(WidgetKind::Slider, None).expect("create slider");
+    let progress = ui
+        .create(WidgetKind::ProgressBar, None)
+        .expect("create progress bar");
+    ui.set_accessible_name(text_input, "accessibility-test-input")
+        .expect("name accessible input");
+    ui.set_accessible_name(text_area, "accessibility-test-text-area")
+        .expect("name accessible text area");
+    ui.set_accessible_name(slider, "accessibility-test-slider")
+        .expect("name accessible slider");
+    ui.set_accessible_name(progress, "accessibility-test-progress")
+        .expect("name accessible progress bar");
+
+    for child in [text_input, text_area, slider, progress] {
+        ui.attach(accessibility_window, child)
+            .expect("attach accessible control");
+    }
+    ui.show(accessibility_window)
+        .expect("show accessible controls");
+    flush_gtk_accessibility();
+
+    ui.set_text(text_input, "updated input")
+        .expect("update accessible input text");
+    flush_gtk_accessibility();
+    ui.set_text(text_area, "updated text area")
+        .expect("update accessible text area");
+    flush_gtk_accessibility();
+    ui.set_range(slider, 0, 100).expect("set slider range");
+    ui.set_value(slider, 42)
+        .expect("update accessible slider value");
+    flush_gtk_accessibility();
+    ui.set_value(progress, 75)
+        .expect("update accessible progress value");
+    flush_gtk_accessibility();
+    ui.focus(text_input).expect("move native focus");
+    flush_gtk_accessibility();
+    ui.backend_mut()
+        .post_accessible_notification(
+            accessibility_window,
+            AccessibleNotification::Announcement("Accessibility update test".to_owned()),
+        )
+        .expect("announce through GTK accessibility");
+    flush_gtk_accessibility();
+
+    assert_eq!(
+        ui.widget(text_input)
+            .expect("text input remains registered")
+            .text
+            .as_deref(),
+        Some("updated input")
+    );
+    assert_eq!(
+        ui.widget(text_area)
+            .expect("text area remains registered")
+            .text
+            .as_deref(),
+        Some("updated text area")
+    );
+
+    let mut notepad_window = WidgetId(0);
+    let mut notepad_root = WidgetId(0);
+    let mut editor = WidgetId(0);
+    let mut notepad = DeclarativeWindow::new("Notepad layout contract")
+        .bind_id(&mut notepad_window)
+        .child(
+            Container::vertical()
+                .bind_id(&mut notepad_root)
+                .percent_size(1.0, 1.0)
+                .child(
+                    Container::horizontal()
+                        .padding(8.0)
+                        .gap(8.0, 8.0)
+                        .child(Button::new("Save").size(100.0, 32.0)),
+                )
+                .child(TextArea::new("").bind_id(&mut editor).flex_grow(1.0))
+                .child(Label::new("").padding(6.0)),
+        );
+    ui.render(&mut notepad)
+        .expect("render Notepad layout contract");
+    ui.set_size(notepad_window, 740, 850)
+        .expect("size Notepad window");
+    ui.compute_layout(notepad_window, 600.0, 480.0)
+        .expect("compute initial Notepad layout");
+    ui.set_layout_root(notepad_window)
+        .expect("register Notepad resize layout");
+    ui.show(notepad_window).expect("show Notepad contract");
+
+    let mut allocated_window_size = None;
+    for _ in 0..20 {
+        ui.dispatch_events(|event| {
+            if let native_gui_rs::UiEvent::WindowResized {
+                widget_id,
+                width,
+                height,
+            } = event
+            {
+                if widget_id == notepad_window {
+                    allocated_window_size = Some((width, height));
+                }
+            }
+        })
+        .expect("dispatch Notepad resize events");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    assert_eq!(
+        ui.widget(notepad_root).and_then(|spec| spec.size),
+        allocated_window_size,
+        "the root layout must track GTK's mapped client allocation"
+    );
+    assert!(
+        ui.widget(editor)
+            .and_then(|spec| spec.size)
+            .is_some_and(|(width, height)| width > 600 && height > 420),
+        "the editor must expand with the GTK client area"
     );
 }

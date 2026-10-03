@@ -56,8 +56,11 @@ The format is based on Keep a Changelog.
     `Backend::post_accessible_notification` default;
   - `Ui` forwards successful text, value and focus changes, and announces shown
     alert/confirm dialogs;
-  - Mock records the requests, and Cocoa posts AppKit notifications;
-  - GTK and Win32 implementations are tracked as B-720 and B-721 (B-690).
+  - Mock records the requests, Cocoa posts AppKit notifications, and GTK updates
+    accessible text/value properties and posts GTK 4.14 announcements;
+  - GTK focus transitions and live text/value/announcement state were observed
+    through AT-SPI under Xvfb; Orca speech is not verified. Win32 remains tracked
+    as B-721 (B-690).
 
 ### Fixed
 - Linux app/demo captures now launch each example with a fresh temporary HOME
@@ -90,6 +93,10 @@ The format is based on Keep a Changelog.
   - `gui_menu_example` lists its menu commands and shows the last-activated
     command (B-700).
 - The `gui_download_manager` hint is no longer truncated (B-698).
+- GTK now reports the actual mapped window allocation and subsequent size
+  changes to the shared layout root. Computed expansion is kept distinct from
+  explicit sizing, and GTK flow children no longer receive duplicate position
+  margins; the Notepad editor fills its Linux client area (B-727).
 - Public docs and the book no longer present the proposed CAP-026 GPU capability
   APIs as shipped. Implementation is tracked as B-719 (B-715).
 - Cocoa Color and Font dialogs gained dedicated `gui_widget_color_dialog` and

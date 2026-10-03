@@ -19,9 +19,9 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::VulkanCanvasHandle;
 use crate::{
-    AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
-    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    AccessibleNotification, AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene,
+    CanvasSurface, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, MenuId,
+    MenuItemId, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
@@ -383,6 +383,14 @@ fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
     if !properties.is_empty() {
         widget.update_property(&properties);
     }
+}
+
+fn announce_accessibility_update(widget: &gtk::Widget, message: &str) {
+    let mut announcer = widget.clone();
+    while let Some(parent) = announcer.parent() {
+        announcer = parent;
+    }
+    announcer.announce(message, gtk::AccessibleAnnouncementPriority::Medium);
 }
 
 fn parse_progress_fraction(spec: &WidgetSpec) -> f64 {
@@ -1374,6 +1382,7 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
         WidgetKind::Container
             | WidgetKind::GroupBox
             | WidgetKind::SplitPane
+            | WidgetKind::TextArea
             | WidgetKind::ListView
             | WidgetKind::DataList
             | WidgetKind::DataGrid
@@ -2766,24 +2775,24 @@ impl Backend for GtkBackend {
                     gtk::glib::Propagation::Proceed
                 });
                 let widget_id = spec.id;
-                let width_events = Rc::clone(&events);
-                win.connect_notify_local(Some("width"), move |value, _| {
-                    width_events.borrow_mut().push_back(UiEvent::WindowResized {
-                        widget_id,
-                        width: value.width(),
-                        height: value.height(),
-                    });
-                });
-                let widget_id = spec.id;
-                let height_events = Rc::clone(&events);
-                win.connect_notify_local(Some("height"), move |value, _| {
-                    height_events
-                        .borrow_mut()
-                        .push_back(UiEvent::WindowResized {
-                            widget_id,
-                            width: value.width(),
-                            height: value.height(),
-                        });
+                // GtkWindow's allocated dimensions are not reliably notified
+                // through `notify::width`/`height`; sample the frame allocation
+                // and emit only when it changes.
+                let last_size = Cell::new((0, 0));
+                let resize_events = Rc::clone(&events);
+                win.add_tick_callback(move |window, _clock| {
+                    let size = (window.width(), window.height());
+                    if size.0 > 0 && size.1 > 0 && size != last_size.get() {
+                        last_size.set(size);
+                        resize_events
+                            .borrow_mut()
+                            .push_back(UiEvent::WindowResized {
+                                widget_id,
+                                width: size.0,
+                                height: size.1,
+                            });
+                    }
+                    gtk::glib::ControlFlow::Continue
                 });
                 NativeWidget::Window(win)
             }
@@ -4481,6 +4490,66 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn post_accessible_notification(
+        &mut self,
+        widget_id: WidgetId,
+        notification: AccessibleNotification,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match notification {
+            AccessibleNotification::ValueChanged => {
+                widget.ensure_property(WidgetProperty::Value)?;
+                let (value, text) = match widget {
+                    NativeWidget::Slider(slider) => {
+                        let value = slider.value();
+                        (value, value.round().to_string())
+                    }
+                    NativeWidget::SpinBox(spin) => {
+                        let value = spin.value();
+                        (value, value.round().to_string())
+                    }
+                    NativeWidget::ProgressBar(progress) => {
+                        let value = progress.fraction();
+                        (value, format!("{:.0}%", value * 100.0))
+                    }
+                    _ => return Err(GuiError::UnsupportedWidget("accessible value update")),
+                };
+                widget.widget().update_property(&[
+                    gtk::accessible::Property::ValueNow(value),
+                    gtk::accessible::Property::ValueText(&text),
+                ]);
+                announce_accessibility_update(widget.widget(), &text);
+            }
+            AccessibleNotification::TextChanged => {
+                let text = match widget {
+                    NativeWidget::TextInput(entry) => Some(entry.text()),
+                    NativeWidget::TextArea(view) => {
+                        let buffer = view.buffer();
+                        let (start, end) = buffer.bounds();
+                        Some(buffer.text(&start, &end, true))
+                    }
+                    _ => None,
+                };
+                if let Some(text) = text {
+                    widget
+                        .widget()
+                        .update_property(&[gtk::accessible::Property::ValueText(&text)]);
+                }
+                announce_accessibility_update(widget.widget(), "Text updated");
+            }
+            // GTK reports focus through the native focus transition generated
+            // by set_focus; Accessible has no writable focused state.
+            AccessibleNotification::FocusChanged => {}
+            AccessibleNotification::Announcement(message) => {
+                announce_accessibility_update(widget.widget(), &message)
+            }
+        }
+        Ok(())
+    }
+
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -4521,7 +4590,8 @@ impl Backend for GtkBackend {
                 Ok(())
             }
             NativeWidget::ProgressBar(progress) => {
-                progress.set_fraction((value as f64 / 100.0).clamp(0.0, 1.0));
+                let fraction = (value as f64 / 100.0).clamp(0.0, 1.0);
+                progress.set_fraction(fraction);
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_value")),
@@ -4766,6 +4836,43 @@ impl Backend for GtkBackend {
             picture.set_can_shrink(true);
         }
         widget.widget().set_size_request(width, height);
+        Ok(())
+    }
+
+    fn set_layout_size(
+        &mut self,
+        widget_id: WidgetId,
+        width: i32,
+        height: i32,
+        expand_width: bool,
+        expand_height: bool,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) = widget {
+            container.scroller.set_propagate_natural_width(false);
+            container.scroller.set_propagate_natural_height(false);
+        }
+        if let NativeWidget::Image(picture) = widget {
+            picture.set_can_shrink(true);
+        }
+
+        let native = widget.widget();
+        native.set_size_request(width, height);
+        native.set_hexpand(expand_width);
+        native.set_vexpand(expand_height);
+        native.set_halign(if expand_width {
+            gtk::Align::Fill
+        } else {
+            gtk::Align::Start
+        });
+        native.set_valign(if expand_height {
+            gtk::Align::Fill
+        } else {
+            gtk::Align::Start
+        });
         Ok(())
     }
 
@@ -5152,6 +5259,20 @@ impl Backend for GtkBackend {
         }
 
         apply_widget_position(widget, x, y);
+        Ok(())
+    }
+
+    fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let child_native = widget.widget();
+        if let Some(parent) = child_native.parent() {
+            if let Ok(fixed) = parent.downcast::<gtk::Fixed>() {
+                fixed.move_(child_native, x as f64, y as f64);
+            }
+        }
         Ok(())
     }
 
@@ -9284,6 +9405,73 @@ mod tests {
             button_widget.margin_top(),
             0,
             "margin_top migrated to fixed coord"
+        );
+    }
+
+    #[test]
+    fn computed_notepad_layout_expands_editor_without_flow_offset() {
+        use crate::declarative::{Button, Container, DeclarativeUi, Label, TextArea, Window};
+
+        let mut ui = crate::Ui::new(backend());
+        let mut window = WidgetId(0);
+        let mut root = WidgetId(0);
+        let mut editor = WidgetId(0);
+        let mut app = Window::new("Notepad layout").bind_id(&mut window).child(
+            Container::vertical()
+                .bind_id(&mut root)
+                .percent_size(1.0, 1.0)
+                .child(
+                    Container::horizontal()
+                        .padding(8.0)
+                        .gap(8.0, 8.0)
+                        .child(Button::new("Save").size(100.0, 32.0)),
+                )
+                .child(TextArea::new("").bind_id(&mut editor).flex_grow(1.0))
+                .child(Label::new("").padding(6.0)),
+        );
+        assert_eq!(ui.render(&mut app).expect("render Notepad layout"), window);
+        ui.set_size(window, 740, 850).expect("size native window");
+        ui.compute_layout(window, 600.0, 480.0)
+            .expect("compute initial layout");
+        ui.set_layout_root(window).expect("register resize layout");
+        ui.show(window).expect("show Notepad layout");
+
+        let mut resized = Vec::new();
+        for _ in 0..20 {
+            ui.dispatch_events(|event| {
+                if let UiEvent::WindowResized { width, height, .. } = event {
+                    resized.push((width, height));
+                }
+            })
+            .expect("dispatch GTK resize");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+
+        let backend = ui.backend();
+        let root_native = backend.widgets[&root].widget();
+        let editor_native = backend.widgets[&editor].widget();
+        let window_native = backend.widgets[&window].widget();
+        assert!(
+            root_native.width() > 600
+                && root_native.height() > 480
+                && editor_native.width() > 600
+                && editor_native.height() > 420,
+            "the native editor must grow with its larger window allocation; events={resized:?}, window={}x{}, root={}x{} ({}, {}), editor={}x{} ({}, {})",
+            window_native.width(),
+            window_native.height(),
+            root_native.width(),
+            root_native.height(),
+            root_native.hexpands(),
+            root_native.vexpands(),
+            editor_native.width(),
+            editor_native.height(),
+            editor_native.hexpands(),
+            editor_native.vexpands()
+        );
+        assert_eq!(
+            backend.widgets[&editor].widget().margin_top(),
+            0,
+            "GTK flow layout, not a duplicate computed margin, positions the editor"
         );
     }
 }
