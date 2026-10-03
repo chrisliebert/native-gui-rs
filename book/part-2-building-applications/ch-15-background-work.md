@@ -79,7 +79,9 @@ Five guarantees are documented and tested; each one is a decision you can rely o
    instead of growing memory without limit or blocking the UI thread.
 3. **Closed means stop.** Once the owning `Ui` is dropped, posts fail with
    `TaskSendError::Closed`, so stale workers terminate deterministically instead of
-   posting into the void.
+   posting into the void. Commands still queued at that moment are discarded. Call
+   `ui.shutdown()` (it consumes the `Ui`) after the final `drain_task_commands` to get
+   the number of discarded commands, so a lost worker commit is never silent (B-688).
 4. **Removed widgets are rejected, not panicked.** A command targeting a removed
    widget is counted in the drain report's `rejected` field; it never panics.
 5. **Widget commands are exactly `set_*`.** `SetText`, `SetValue`, `SetChecked`,

@@ -61,6 +61,9 @@ When using native operating system controls, you inherit significant accessibili
 3. **State reflection.** When you toggle a checkbox via `ui.set_checked(id, true)` or disable a control via `ui.set_enabled(id, false)`, the native control updates its own native state flags (`STATE_SYSTEM_CHECKED` / `UIA_ToggleToggleStateOn`, `STATE_SYSTEM_UNAVAILABLE`). The screen reader detects this change and announces:
    > *"Accept terms, checkbox, checked"*
 4. **Tab order navigation.** By default, focusable controls participate in logical tab navigation. Screen readers follow the keyboard focus, reading controls in the visual reading order configured in layout.
+5. **Dynamic change notifications (B-690).** When `Ui::set_text`, `Ui::set_value` or `Ui::set_focus` succeeds, `Ui` forwards an `AccessibleNotification` (`TextChanged`, `ValueChanged`, `FocusChanged`) to `Backend::post_accessible_notification`. Shown alert and confirm dialogs are posted as `Announcement(String)`. Assistive technology therefore learns about programmatic updates, not just user edits.
+
+> **Honesty.** `post_accessible_notification` is deliberately best-effort. The trait default returns `Ok(())`, because many native controls already announce programmatic changes themselves, and delivery is not a portable capability result. Mock records every request so tests can assert on it. Cocoa posts the matching AppKit `NSAccessibility…Notification`. GTK4 and Win32 still rely on the default until B-720 and B-721 land. VoiceOver speech itself cannot be verified headlessly.
 
 ---
 
@@ -257,6 +260,7 @@ The following table documents the verified accessibility status across all suppo
 | **Custom descriptions (`set_accessible_description`)** | Verified in memory | Supported (HelpText) | Supported (Description) | Supported (`accessibilityHelp`, B-663) |
 | **State projection (enabled, checked, selected)** | Verified via unit tests | Native control state | Native control state | Native AppKit control state |
 | **Tab order traversal** | Logical tree order | Supported (`WS_TABSTOP`) | Supported (`gtk_widget_set_focusable`) | Native AppKit loop |
+| **Dynamic change notifications (`post_accessible_notification`, B-690)** | Recorded for assertions | Trait default; native bridge pending (B-721) | Trait default; native bridge pending (B-720) | AppKit value/focus/announcement notifications |
 | **Screen reader announcements** | N/A (headless) | Verified (NVDA / Narrator) | Verified (Orca) | Verified via AppKit contracts (VoiceOver, B-663) |
 | **Virtualized item provider (`DataGrid` B-507)** | Viewport-only | Viewport-only | Viewport-only | Viewport-only |
 | **Custom canvas scene accessibility** | Primitives tracked | Unsupported (B-129) | Unsupported (B-129) | Supported via `AXImage` element (B-663) |
