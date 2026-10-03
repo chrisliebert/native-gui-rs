@@ -109,7 +109,7 @@ Everything above the seam lives in `src/`. The modules you will actually import:
 | `src/artprov.rs` | Stock icon roles and the portable/native art providers |
 | `src/async_ui.rs` | `UiProxy`, `TaskEvent`, bounded cross-thread commands |
 | `src/app.rs` | `App`, `AppFlow`, `run` — the application bootstrap |
-| `src/e2e.rs` | Feature-gated in-process test driver; currently Mock-only |
+| `src/e2e.rs` | Feature-gated in-process test driver with per-operation native/simulated capabilities |
 | `src/properties.rs` | Typed property model for the advanced-controls program |
 | `src/advanced*.rs` | Feature-gated advanced families (PropertyGrid, et al.) |
 | `src/i18n.rs` | Portable message catalog support |
@@ -251,9 +251,11 @@ two native features in one build is never valid. The Mock backend and the shared
 model are always compiled, which is why the default build (`default = []`) still
 produces a working library — one that runs headlessly.
 
-The separate `e2e` feature adds no native dependencies. Its initial driver is
-deliberately limited to Mock: native input, capture, and dialog automation have
-not passed their backend gates.
+The separate `e2e` feature adds no native dependencies. Pair it with a backend
+feature to use that adapter. GTK has initial click/type/check and live-readback
+runtime evidence; Win32 button activation is compile-checked only. Unmapped
+operations refuse explicitly rather than falling back to setters or simulated
+events. Hardware input, capture, and dialog automation remain separate gates.
 
 **Backends are optional dependencies, not vendored code.** `gtk4`, `windows`,
 `objc2`/`objc2-foundation`/`objc2-app-kit`, and `ash` (for the Vulkan demo) are

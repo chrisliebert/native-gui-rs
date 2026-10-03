@@ -14,13 +14,27 @@ Canonical current platform/backend test matrix for `native-gui-rs`. This documen
 
 ## In-process E2E driver
 
-The opt-in `e2e` feature currently provides a Mock-only in-process driver for
-shared-graph locators, session-bound element handles, bounded waits, and
-simulated click, text insertion, and checkbox actions. Run its focused tests
-with `cargo test --features e2e e2e::tests`. This is additional Mock evidence,
-not a new platform-matrix cell: it does not verify native input, capture,
-dialogs, visual assertions, or process isolation. Those capabilities remain
-open under B-756 through B-767.
+The opt-in `e2e` feature provides shared-graph locators, session-bound handles,
+per-operation capabilities and exact input-fidelity refusal. Mock actions
+remain `Simulated`. GTK button clicks, committed text insertion and checkbox
+changes use native controls/signals and report `SemanticNative`; editable
+observations read live controls, not stale shared metadata. Win32 currently
+implements button `BM_CLICK` only (cross-target compilation, runtime pending).
+Cocoa and unmapped operations return explicit unsupported errors. Hardware
+input is not supported; readiness failures currently error without auto-wait.
+
+```bash
+cargo test --features e2e e2e::tests
+xvfb-run -a cargo test --features e2e,gtk-backend --test gtk_contracts e2e_native_actions_use_signals_and_live_readback -- --test-threads=1
+```
+
+Run the selected GTK fixture in its own process. Driver event slices are
+limited to 64 events/5 ms and GTK polls use bounded GLib iterations; continuously
+enqueued Mock events no longer prevent a wait deadline from expiring.
+These cooperative bounds cannot preempt a blocking callback, task command,
+or native signal handler. The watchdog/main-thread harness remains B-762.
+Capture, dialogs, visual assertions and remaining actions remain
+B-757 through B-767 and B-822; this is not complete native E2E parity.
 
 ## Platform/backend matrix
 

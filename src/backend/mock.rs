@@ -489,6 +489,11 @@ impl crate::ui::TextMeasure for MockBackend {
 
 impl Backend for MockBackend {
     #[cfg(feature = "e2e")]
+    fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        self.poll_event()
+    }
+
+    #[cfg(feature = "e2e")]
     fn e2e_capability(
         &self,
         widget_id: WidgetId,

@@ -8274,6 +8274,11 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    #[cfg(feature = "e2e")]
+    fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        self.poll_event()
+    }
+
     fn theme_capabilities(&self) -> ThemeCapabilities {
         ThemeCapabilities::all()
     }
