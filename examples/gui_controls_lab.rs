@@ -9,7 +9,7 @@ mod controls_lab;
 
 use controls_lab::{Category, LabState};
 use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 /// Widget ids created by [`build_widgets`].
 #[derive(Clone, Copy)]
@@ -52,19 +52,11 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("window should be created");
     ui.set_size(window, 900, 620).expect("size window");
 
-    let root = ui
-        .create(WidgetKind::Container, None)
-        .expect("root container should be created");
-    ui.set_container_direction(root, ContainerDirection::Vertical)
-        .expect("root should be vertical");
-    ui.set_flex_grow(root, 1.0).expect("root should grow");
-    ui.attach(window, root).expect("attach root");
-
     // Filter row.
     let search = ui
         .create(WidgetKind::TextInput, Some(""))
         .expect("search input should be created");
-    ui.attach(root, search).expect("attach search");
+    ui.attach(window, search).expect("attach search");
     ui.set_position(search, 20, 20).expect("position search");
     ui.set_min_size(search, 860, 28).expect("size search");
     ui.set_tooltip(
@@ -77,7 +69,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let categories = ui
         .create(WidgetKind::DataList, None)
         .expect("category list should be created");
-    ui.attach(root, categories).expect("attach categories");
+    ui.attach(window, categories).expect("attach categories");
     let mut category_rows = vec!["All".to_owned()];
     category_rows.extend(
         Category::ALL
@@ -97,7 +89,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let entries = ui
         .create(WidgetKind::DataList, None)
         .expect("entry list should be created");
-    ui.attach(root, entries).expect("attach entries");
+    ui.attach(window, entries).expect("attach entries");
     ui.set_position(entries, 240, 60).expect("position entries");
     ui.set_min_size(entries, 400, 140).expect("size entries");
     ui.set_flex_grow(entries, 1.0).expect("entries should grow");
@@ -107,7 +99,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let preview_container = ui
         .create(WidgetKind::Container, None)
         .expect("preview container should be created");
-    ui.attach(root, preview_container)
+    ui.attach(window, preview_container)
         .expect("attach preview container");
     ui.set_position(preview_container, 20, 260)
         .expect("position preview container");
@@ -120,7 +112,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let text_input = ui
         .create(WidgetKind::TextInput, Some(lab.text()))
         .expect("text input should be created");
-    ui.attach(root, text_input).expect("attach text input");
+    ui.attach(window, text_input).expect("attach text input");
     ui.set_position(text_input, 660, 60)
         .expect("position text input");
     ui.set_min_size(text_input, 220, 28)
@@ -131,7 +123,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let value_slider = ui
         .create(WidgetKind::Slider, None)
         .expect("value slider should be created");
-    ui.attach(root, value_slider).expect("attach value slider");
+    ui.attach(window, value_slider).expect("attach value slider");
     ui.set_position(value_slider, 660, 100)
         .expect("position value slider");
     ui.set_min_size(value_slider, 220, 24)
@@ -146,7 +138,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let enabled_toggle = ui
         .create(WidgetKind::Checkbox, Some("Enabled"))
         .expect("enabled toggle should be created");
-    ui.attach(root, enabled_toggle)
+    ui.attach(window, enabled_toggle)
         .expect("attach enabled toggle");
     ui.set_position(enabled_toggle, 660, 140)
         .expect("position enabled toggle");
@@ -158,7 +150,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let hidden_toggle = ui
         .create(WidgetKind::Checkbox, Some("Hidden"))
         .expect("hidden toggle should be created");
-    ui.attach(root, hidden_toggle)
+    ui.attach(window, hidden_toggle)
         .expect("attach hidden toggle");
     ui.set_position(hidden_toggle, 660, 170)
         .expect("position hidden toggle");
@@ -170,7 +162,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let reset_button = ui
         .create(WidgetKind::Button, Some("Reset preview"))
         .expect("reset button should be created");
-    ui.attach(root, reset_button).expect("attach reset button");
+    ui.attach(window, reset_button).expect("attach reset button");
     ui.set_position(reset_button, 660, 210)
         .expect("position reset button");
     ui.set_min_size(reset_button, 220, 32)
@@ -182,14 +174,14 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let status = ui
         .create(WidgetKind::Label, Some(&lab.status_line()))
         .expect("status label should be created");
-    ui.attach(root, status).expect("attach status");
+    ui.attach(window, status).expect("attach status");
     ui.set_position(status, 20, 470).expect("position status");
     ui.set_min_size(status, 860, 20).expect("size status");
 
     let log_label = ui
-        .create(WidgetKind::Label, Some("Events: (none yet)"))
+        .create(WidgetKind::TextArea, Some("Events: (none yet)"))
         .expect("log label should be created");
-    ui.attach(root, log_label).expect("attach log label");
+    ui.attach(window, log_label).expect("attach log label");
     ui.set_position(log_label, 20, 500)
         .expect("position log label");
     ui.set_min_size(log_label, 860, 80).expect("size log label");
@@ -213,9 +205,39 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     })
 }
 
+fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
+    let content_width = (width - 40).max(620);
+    let left_width = 200;
+    let inspector_width = 220;
+    let center_width = (content_width - left_width - inspector_width - 40).max(260);
+    let list_height = ((height - 340) / 2).max(140);
+    let preview_y = 80 + list_height;
+    let preview_height = (height - preview_y - 170).max(140);
+    let log_y = preview_y + preview_height + 40;
+    let _ = ui.set_size(ids.search, content_width, 28);
+    let _ = ui.set_size(ids.categories, left_width, list_height);
+    let _ = ui.set_size(ids.entries, center_width, list_height);
+    let _ = ui.set_size(
+        ids.preview_container,
+        content_width - inspector_width - 20,
+        preview_height,
+    );
+    let inspector_x = 20 + content_width - inspector_width;
+    let _ = ui.set_position(ids.text_input, inspector_x, 60);
+    let _ = ui.set_position(ids.value_slider, inspector_x, 100);
+    let _ = ui.set_position(ids.enabled_toggle, inspector_x, 140);
+    let _ = ui.set_position(ids.hidden_toggle, inspector_x, 170);
+    let _ = ui.set_position(ids.reset_button, inspector_x, 210);
+    let _ = ui.set_position(ids.status, 20, log_y);
+    let _ = ui.set_size(ids.status, content_width, 20);
+    let _ = ui.set_position(ids.log_label, 20, log_y + 30);
+    let _ = ui.set_size(ids.log_label, content_width, (height - log_y - 46).max(80));
+}
+
 impl<B: Backend> App<B> for ControlsLabApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let ids = build_widgets(ui, &self.lab)?;
+        relayout(ui, ids, 900, 620);
         self.ids = Some(ids);
         Ok(ids.window)
     }
@@ -314,6 +336,10 @@ impl<B: Backend> App<B> for ControlsLabApp {
             }
             UiEvent::WindowResized { width, height, .. } if width <= 0 || height <= 0 => {
                 // Suppress anomalous 0x0 resize startup events during window initialization.
+            }
+            UiEvent::WindowResized { width, height, .. } => {
+                relayout(ui, ids, width, height);
+                log_event(ui, ids.log_label, &mut self.lab, &event);
             }
             other => {
                 log_event(ui, ids.log_label, &mut self.lab, &other);

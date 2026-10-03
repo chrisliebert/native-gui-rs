@@ -11,7 +11,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
+use native_gui_rs::{Color, ContainerDirection, Ui, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -29,6 +29,11 @@ fn main() {
     let split = ui
         .create(WidgetKind::SplitPane, None)
         .expect("split pane should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("container should be vertical");
     let left = ui
         .create(WidgetKind::Label, Some("Left pane"))
         .expect("left pane label should be created");
@@ -36,7 +41,10 @@ fn main() {
         .create(WidgetKind::Label, Some("Right pane"))
         .expect("right pane label should be created");
 
-    ui.attach(window, split).expect("attach split pane");
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, split).expect("attach split pane");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
     ui.set_min_size(split, 480, 240)
         .expect("split pane minimum size");
     ui.set_flex_grow(split, 1.0)
@@ -48,6 +56,10 @@ fn main() {
     ui.set_flex_grow(left, 1.0).expect("left pane should grow");
     ui.set_flex_grow(right, 1.0)
         .expect("right pane should grow");
+    ui.set_background_color(left, Color::rgb(232, 244, 255))
+        .expect("left pane background");
+    ui.set_background_color(right, Color::rgb(246, 239, 255))
+        .expect("right pane background");
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");

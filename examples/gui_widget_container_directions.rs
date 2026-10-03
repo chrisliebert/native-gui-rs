@@ -80,6 +80,10 @@ fn main() {
         .expect("attach vertical button one");
     ui.attach(vertical, v_two)
         .expect("attach vertical button two");
+    ui.set_flex_grow(v_one, 1.0)
+        .expect("vertical button one should grow");
+    ui.set_flex_grow(v_two, 1.0)
+        .expect("vertical button two should grow");
 
     ui.attach(horizontal, h_title)
         .expect("attach horizontal title");
@@ -87,6 +91,10 @@ fn main() {
         .expect("attach horizontal button one");
     ui.attach(horizontal, h_two)
         .expect("attach horizontal button two");
+    ui.set_flex_grow(h_one, 1.0)
+        .expect("horizontal button one should grow");
+    ui.set_flex_grow(h_two, 1.0)
+        .expect("horizontal button two should grow");
 
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");

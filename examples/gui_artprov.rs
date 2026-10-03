@@ -40,11 +40,58 @@ use native_gui_rs::{Ui, UiEvent};
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
+fn relayout<B: native_gui_rs::Backend>(
+    ui: &mut Ui<B>,
+    widgets: &artprov_core::ArtprovWidgets,
+    width: i32,
+    height: i32,
+) {
+    let content_width = (width - 40).max(760);
+    let columns = if width >= 1400 { 3 } else { 2 };
+    let col_width = (content_width / columns).max(360);
+    let _ = ui.set_size(widgets.heading, content_width, 22);
+    let _ = ui.set_size(widgets.subtitle, content_width, 20);
+    let _ = ui.set_position(widgets.status, 20, (height - 100).max(772));
+    let _ = ui.set_size(widgets.status, content_width, 86);
+
+    for (index, row) in widgets.previews.iter().enumerate() {
+        let col = index as i32 % columns;
+        let line = index as i32 / columns;
+        let x = 20 + col * col_width;
+        let y = 106 + line * 96;
+        let _ = ui.set_position(row.label, x, y);
+        let _ = ui.set_size(row.label, (col_width - 24).max(260), 18);
+        let _ = ui.set_position(row.small, x, y + 22);
+        let _ = ui.set_position(row.large, x + 44, y + 22);
+        let _ = ui.set_position(row.caption, x + 122, y + 38);
+        let _ = ui.set_size(row.caption, (col_width - 142).max(220), 20);
+    }
+
+    let preview_rows = ((widgets.previews.len() as i32 + columns - 1) / columns).max(1);
+    let native_top = 106 + preview_rows * 96 + 12;
+    let _ = ui.set_position(widgets.native_heading, 20, native_top);
+    let _ = ui.set_size(widgets.native_heading, content_width, 18);
+    for (index, row) in widgets.native.iter().enumerate() {
+        let x = 20 + (index % 2) as i32 * (content_width / 2).max(360);
+        let y = native_top + 24 + (index / 2) as i32 * 34;
+        let _ = ui.set_position(row.label, x, y);
+        let _ = ui.set_position(row.image, x + 136, y - 6);
+        let _ = ui.set_position(row.status, x + 174, y);
+        let _ = ui.set_size(row.status, (content_width / 2 - 190).max(220), 20);
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
 fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsArtprov").expect("create backend");
     let mut ui = Ui::new(backend);
     let mut demo = artprov_core::ArtprovDemo::build(&mut ui).expect("build artprov demo");
 
+    relayout(&mut ui, &demo.widgets, 1120, 820);
     demo.render(&mut ui).expect("initial render");
     ui.show(demo.widgets.window).expect("show window");
 
@@ -59,6 +106,9 @@ fn main() {
 
         match event {
             UiEvent::WindowClosed { .. } => break,
+            UiEvent::WindowResized { width, height, .. } if width > 0 && height > 0 => {
+                relayout(&mut ui, &demo.widgets, width, height);
+            }
             event => {
                 let used = match demo.on_event(&mut ui, &event) {
                     Ok(used) => used,

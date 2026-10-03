@@ -69,18 +69,16 @@ def mix64(seed: int, row: int, col: int) -> int:
             ((col * 1442695040888963407) & mask)) & mask
 
 
-def paired_order(task: str, block: int, session: int,
-                 frameworks: Iterable[str] | None = None) -> list[str]:
+def paired_order(task: str, block: int, session: int) -> list[str]:
     contract, _ = load_contract()
     if task not in contract["workloads"] or task == "W4":
         raise RunnerError(f"task is not a scored BENCH-001 workload: {task}")
-    if frameworks is None:
-        frameworks = ("nrg", "tauri") if task in {"W5", "W6"} else contract["frameworks"]
+    if type(block) is not int or not 0 <= block < contract["sampling"]["blocks"]:
+        raise RunnerError("paired block index is outside the frozen 30-block design")
+    if type(session) is not int or not 0 <= session < contract["sampling"]["sessions"]:
+        raise RunnerError("paired session index is outside the frozen two-session design")
+    frameworks = ("nrg", "tauri") if task in {"W5", "W6"} else contract["frameworks"]
     order = list(frameworks)
-    if not order or len(order) != len(set(order)):
-        raise RunnerError("paired block framework list must be non-empty and unique")
-    if any(item not in contract["frameworks"] for item in order):
-        raise RunnerError("paired block contains a framework outside the frozen contract")
     state = mix64(770, block, session) & 0xFFFFFFFF
     for index in range(len(order) - 1, 0, -1):
         state = (1664525 * state + 1013904223) & 0xFFFFFFFF
@@ -266,7 +264,7 @@ def validate_clock_calibrations(calibrations: Any, framework: str) -> list[str]:
             reasons.append(f"{name} clock calibration evidence hash is invalid")
         errors = evidence.get("error_samples_ms")
         if not isinstance(errors, list) or not errors \
-                or any(not isinstance(value, (int, float)) or value < 0 or not _finite(value)
+                or any(type(value) not in (int, float) or value < 0 or not _finite(value)
                        for value in errors):
             reasons.append(f"{name} clock calibration samples are invalid")
         elif max(errors) > 1:
@@ -300,8 +298,8 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
     allowed = {
         "schema", "synthetic", "contract", "run_id", "workload",
         "expected_service_roles", "provenance", "sampling", "cache_evidence",
-        "clock_calibrations", "markers", "observer", "attribution", "process",
-        "samples", "reasons",
+        "clock_calibrations", "markers", "workload_evidence", "observer",
+        "attribution", "process", "samples", "reasons",
         "status", "complete",
     }
     extra = set(raw) - allowed
@@ -343,9 +341,9 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
             and raw.get("status") == "measured":
         reasons.append("offscreen evidence cannot be admitted as a presentation ranking")
     sampling = raw.get("sampling")
-    if not isinstance(sampling, dict) or not isinstance(sampling.get("block"), int) \
-            or sampling["block"] < 0 or not isinstance(sampling.get("session"), int) \
-            or sampling["session"] < 0 or not isinstance(sampling.get("order"), list):
+    if not isinstance(sampling, dict) or type(sampling.get("block")) is not int \
+            or not isinstance(sampling.get("session"), int) \
+            or type(sampling.get("session")) is not int or not isinstance(sampling.get("order"), list):
         reasons.append("seeded paired block/session/order provenance is missing")
     elif task in contract["workloads"] and task != "W4" \
             and isinstance(framework, str):
@@ -385,6 +383,36 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
         reasons.append("owned-process lifecycle record is missing")
         process = {}
     if raw.get("status") == "measured":
+        evidence = raw.get("workload_evidence")
+        counts = evidence.get("counts") if isinstance(evidence, dict) else None
+        if not isinstance(evidence, dict) or any(
+            not _valid_sha(evidence.get(key))
+            for key in ("expanded_trace_sha256", "dataset_sha256", "oracle_sha256")
+        ):
+            reasons.append("measured result is missing trace/dataset/oracle hashes")
+        if not isinstance(counts, dict) or any(
+            type(counts.get(key)) is not int or counts[key] < 0
+            for key in ("semantic_actions", "physical_events", "accepted", "applied",
+                        "visible", "rejected", "lost")
+        ):
+            reasons.append("measured result has incomplete workload counts")
+        elif counts["semantic_actions"] < 1 or counts["physical_events"] < counts["semantic_actions"] \
+                or counts["visible"] < 1 or counts["rejected"] or counts["lost"] \
+                or (task in {"W3", "W5", "W2-L"} and counts["accepted"] != counts["applied"]):
+            reasons.append("measured workload is incomplete, lossy, or has unequal accepted/applied work")
+        elif task == "W1" and counts["semantic_actions"] != 1065:
+            reasons.append("W1 semantic action count differs from frozen 1,065-record trace")
+        if not isinstance(evidence, dict) or any(
+            evidence.get(key) is not True
+            for key in ("exact_work", "oracle_pass", "durable_output")
+        ):
+            reasons.append("measured result does not attest exact, correct, durable work")
+        if isinstance(evidence, dict) and markers.get("complete"):
+            complete_marker = markers["complete"][0]
+            if any(evidence.get(key) != complete_marker.get(key) for key in (
+                "oracle_pass", "durable_output",
+            )):
+                reasons.append("completion marker and workload evidence disagree")
         if raw.get("complete") is not True:
             reasons.append("measured result is not marked complete")
         if raw.get("reasons") != []:
@@ -730,6 +758,7 @@ def _new_raw(manifest: dict[str, Any], synthetic: bool) -> dict[str, Any]:
             "status": "unavailable",
             "reason": "no calibrated compositor or external changed-region observer configured",
         }),
+        "workload_evidence": None,
         "attribution": {
             "status": "unavailable",
             "reason": "process attribution unavailable: no complete dedicated cgroup v2 inventory configured",
@@ -765,6 +794,15 @@ def _marker_valid(event: dict[str, Any]) -> tuple[str | None, str | None]:
     if name == "complete":
         if event.get("oracle_pass") is not True or event.get("durable_output") is not True:
             return None, "completion marker lacks correctness or durable-output evidence"
+        hashes = ("expanded_trace_sha256", "dataset_sha256", "oracle_sha256")
+        counts = event.get("counts")
+        if any(not _valid_sha(event.get(key)) for key in hashes) \
+                or not isinstance(counts, dict) or any(
+                    type(counts.get(key)) is not int or counts[key] < 0
+                    for key in ("semantic_actions", "physical_events", "accepted", "applied",
+                                "visible", "rejected", "lost")
+                ) or event.get("exact_work") is not True:
+            return None, "completion marker lacks exact-work counts or hashed contract evidence"
         return "complete", None
     return None, None
 
@@ -968,6 +1006,12 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                     ) if key in event}
                     raw["markers"][group].append(recorded)
                     if group == "complete":
+                        raw["workload_evidence"] = {
+                            key: event[key] for key in (
+                                "expanded_trace_sha256", "dataset_sha256", "oracle_sha256",
+                                "counts", "exact_work", "oracle_pass", "durable_output",
+                            )
+                        }
                         task_complete_seen = True
                         raw["process"]["completion_marker_seen"] = True
                         break
