@@ -54,6 +54,14 @@ def manifest(command: list[str]) -> dict:
         "backend": "gtk4",
         "renderer": "native-gtk",
         "cache_mode": mode,
+        "scenario": {
+            "id": "W1/form-fixture",
+            "operation": "full-task",
+            "scale": "single",
+            "profile": "resident",
+            "cache_identity": mode,
+            "viewport": {"width": 1200, "height": 800},
+        },
         "cache_evidence": {
             "mode": mode, "method": "fixture-only", "reason": "synthetic test",
         },
@@ -124,7 +132,7 @@ class RunnerTests(unittest.TestCase):
             set(runner.paired_order("W5", 7, 1)),
             {"nrg", "tauri"},
         )
-        self.assertNotEqual(first, runner.paired_order("W1", 7, 2))
+        self.assertNotEqual(first, runner.paired_order("W1", 7, 0))
         with self.assertRaises(runner.RunnerError):
             runner.paired_order("W1", 30, 0)
 
