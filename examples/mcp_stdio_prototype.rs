@@ -467,11 +467,12 @@ mod tests {
             assert_eq!(row["status"], "open");
         }
 
-        let (_, by_id) = tool_call("backlog_query", json!({ "id": "B-280" }));
+        let known_id = open["rows"][0]["id"].as_str().unwrap();
+        let (_, by_id) = tool_call("backlog_query", json!({ "id": known_id }));
         assert_eq!(by_id["matched"], 1);
         // Row status is volatile (items move through the backlog); assert
         // identity only so this spike's tests never rot with table state.
-        assert_eq!(by_id["rows"][0]["id"], "B-280");
+        assert_eq!(by_id["rows"][0]["id"], known_id);
 
         let (_, limited) = tool_call("backlog_query", json!({ "limit": 3 }));
         assert_eq!(limited["returned"], 3);

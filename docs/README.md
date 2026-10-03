@@ -10,6 +10,24 @@ Related material is grouped into subfolders: `guides/` (tutorial, cookbook, back
 
 ## Choose a starting point
 
+### Try NRG before building: run the Example Browser
+
+From the repository root, launch the Browser to search the example catalog,
+read each example's description and docs, preview available screenshots, and
+start an example with one click. Run the command for your desktop:
+
+- **Linux** (requires GTK4 development libraries and a desktop display):
+  `cargo run --features gtk-backend --example gui_example_browser`
+- **Windows:** `cargo run --features windows-backend --example gui_example_browser`
+- **macOS:** `cargo run --features cocoa-backend --example gui_example_browser`
+
+Linux runs require GTK4 development libraries and a desktop display. The
+Browser's GTK4/Linux lane is verified; its Win32 and Cocoa runtime lanes are
+not yet verified, and the Cocoa backend is still in development. No native
+backend is enabled by default. See the [Example Browser entry in the examples
+index](examples-index.md) and [testing matrix](quality/testing-matrix.md) for
+current coverage.
+
 - **Build an app:** start with the [tutorial](guides/tutorial.md), then use the
   [cookbook](guides/cookbook.md) for a specific task.
 - **Evaluate support:** compare the [testing matrix](quality/testing-matrix.md)

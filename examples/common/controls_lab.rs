@@ -59,7 +59,7 @@ pub struct CatalogEntry {
 }
 
 /// Every portable widget kind, grouped by category.
-pub const CATALOG: [CatalogEntry; 30] = [
+pub const CATALOG: [CatalogEntry; 31] = [
     CatalogEntry {
         kind: WidgetKind::Window,
         name: "Window",
@@ -137,6 +137,12 @@ pub const CATALOG: [CatalogEntry; 30] = [
         name: "DatePicker",
         category: Category::Input,
         description: "Calendar date entry",
+    },
+    CatalogEntry {
+        kind: WidgetKind::Calendar,
+        name: "Calendar",
+        category: Category::Input,
+        description: "Month view with selectable dates",
     },
     CatalogEntry {
         kind: WidgetKind::ComboBox,
@@ -529,7 +535,7 @@ mod tests {
         assert_eq!(lab.visible_rows().len(), 1);
 
         lab.set_query("");
-        assert_eq!(lab.visible_rows().len(), 6);
+        assert_eq!(lab.visible_rows().len(), 7);
     }
 
     #[test]
@@ -613,7 +619,7 @@ mod tests {
         let mut lab = LabState::new();
         lab.set_query("grid");
         let summary = lab.summary();
-        assert!(summary.contains("30 entries"));
+        assert!(summary.contains(&format!("{} entries", CATALOG.len())));
         assert!(summary.contains("1 visible"));
         assert!(summary.contains("value=35"));
     }
