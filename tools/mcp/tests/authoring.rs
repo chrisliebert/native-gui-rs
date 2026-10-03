@@ -1,10 +1,13 @@
 //! MCP-004 acceptance proof for the authoring tools (B-284).
 //!
-//! The harness fixtures under `tests/fixtures/` embed the *exact* tool output
-//! for the arguments pinned in this file between `>>>`/`<<<` markers: each
-//! equality test fails the moment a generator changes, and every harness is
-//! compiled (and run) by this crate, so the generated code is proven to
-//! compile unmodified — not merely asserted as a string.
+//! The harness fixtures under `tests/fixtures/` embed tool output for the
+//! arguments pinned in this file between `>>>`/`<<<` markers. Equality checks
+//! compare rustfmt-normalized source so layout-only formatting changes do not
+//! invalidate the fixture; every harness is also compiled and run by this
+//! crate, proving that the generated code works unmodified.
+
+use std::io::Write;
+use std::process::{Command, Stdio};
 
 use ngrs_mcp::Server;
 use serde_json::Value;
@@ -18,24 +21,55 @@ fn tool_call(name: &str, arguments: &str) -> Value {
     serde_json::from_str(&text).expect("payload JSON")
 }
 
-fn normalize(text: &str) -> String {
-    text.replace("\r\n", "\n")
+fn rustfmt(text: &str) -> String {
+    let mut child = Command::new("rustfmt")
+        .args(["--edition", "2021", "--emit", "stdout"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("rustfmt must be available to normalize fixture output");
+    child
+        .stdin
+        .take()
+        .expect("rustfmt stdin")
+        .write_all(text.as_bytes())
+        .expect("write source to rustfmt");
+    let output = child.wait_with_output().expect("wait for rustfmt");
+    assert!(
+        output.status.success(),
+        "rustfmt failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).expect("rustfmt output is UTF-8")
 }
 
-/// Extracts the verbatim generated block from a compile harness.
+fn rustfmt_block(text: &str) -> String {
+    let formatted = rustfmt(&format!("fn __generated() {{\n{text}\n}}\n"));
+    let mut lines = formatted.lines();
+    assert_eq!(lines.next(), Some("fn __generated() {"));
+    let body = lines
+        .take_while(|line| *line != "}")
+        .map(|line| line.strip_prefix("    ").unwrap_or(line))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!("{body}\n")
+}
+
+/// Extracts the generated block from a compile harness.
 fn embedded_code(fixture: &str) -> String {
     let mut inside = false;
     let mut block: Vec<&str> = Vec::new();
     for line in fixture.lines() {
-        if line == "// >>> begin generated snippet" {
+        if line.trim_start() == "// >>> begin generated snippet" {
             inside = true;
             continue;
         }
-        if line == "// <<< end generated snippet" {
+        if line.trim_start() == "// <<< end generated snippet" {
             break;
         }
         if inside {
-            block.push(line);
+            block.push(line.strip_prefix("    ").unwrap_or(line));
         }
     }
     assert!(inside, "fixture is missing the begin marker");
@@ -129,7 +163,7 @@ mod pair_mock_skeleton;
 #[path = "fixtures/snippet_node_harness.rs"]
 mod snippet_node_harness;
 /// The generated `ui!` snippet, compiled by this crate (`build` is called
-/// below) and compared verbatim against fresh tool output.
+/// below) and compared against fresh tool output.
 #[path = "fixtures/snippet_ui_harness.rs"]
 mod snippet_ui_harness;
 
@@ -138,8 +172,8 @@ fn ui_snippet_matches_the_compiled_fixture() {
     let payload = tool_call("ui_snippet", UI_ARGS);
     let code = payload["code"].as_str().expect("code");
     assert_eq!(
-        normalize(code),
-        normalize(&embedded_code(include_str!(
+        rustfmt_block(code),
+        rustfmt_block(&embedded_code(include_str!(
             "fixtures/snippet_ui_harness.rs"
         ))),
         "ui_snippet output drifted from the compiled fixture"
@@ -177,8 +211,8 @@ fn node_snippet_matches_the_compiled_fixture() {
     let payload = tool_call("ui_snippet", NODE_ARGS);
     let code = payload["code"].as_str().expect("code");
     assert_eq!(
-        normalize(code),
-        normalize(&embedded_code(include_str!(
+        rustfmt_block(code),
+        rustfmt_block(&embedded_code(include_str!(
             "fixtures/snippet_node_harness.rs"
         ))),
         "ui_snippet node output drifted from the compiled fixture"
@@ -214,8 +248,8 @@ fn design_to_rust_matches_the_compiled_fixture() {
     assert_eq!(payload["node_count"], 3);
     let code = payload["code"].as_str().expect("code");
     assert_eq!(
-        normalize(code),
-        normalize(&embedded_code(include_str!(
+        rustfmt_block(code),
+        rustfmt_block(&embedded_code(include_str!(
             "fixtures/design_sign_in_harness.rs"
         ))),
         "design_to_rust output drifted from the compiled fixture"
@@ -244,13 +278,13 @@ fn pair_skeletons_match_the_compiled_fixtures() {
     let files = payload["files"].as_array().expect("files");
     assert_eq!(files.len(), 2);
     assert_eq!(
-        normalize(files[0]["content"].as_str().expect("gui content")),
-        normalize(include_str!("fixtures/pair_gui_skeleton.rs")),
+        rustfmt(files[0]["content"].as_str().expect("gui content")),
+        rustfmt(include_str!("fixtures/pair_gui_skeleton.rs")),
         "gui skeleton drifted from the compiled fixture"
     );
     assert_eq!(
-        normalize(files[1]["content"].as_str().expect("mock content")),
-        normalize(include_str!("fixtures/pair_mock_skeleton.rs")),
+        rustfmt(files[1]["content"].as_str().expect("mock content")),
+        rustfmt(include_str!("fixtures/pair_mock_skeleton.rs")),
         "mock skeleton drifted from the compiled fixture"
     );
 }

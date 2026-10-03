@@ -799,10 +799,11 @@ mod tests {
             assert_eq!(row["status"], "open");
         }
 
-        // Rows exist by id; their status is volatile and is not asserted.
-        let (_, by_id) = tool_call(&server, "backlog_query", json!({ "id": "B-280" }));
+        // Row status and backlog ids are volatile; use one returned by this query.
+        let known_id = open["rows"][0]["id"].as_str().unwrap();
+        let (_, by_id) = tool_call(&server, "backlog_query", json!({ "id": known_id }));
         assert_eq!(by_id["matched"], 1);
-        assert_eq!(by_id["rows"][0]["id"], "B-280");
+        assert_eq!(by_id["rows"][0]["id"], known_id);
 
         let (_, limited) = tool_call(&server, "backlog_query", json!({ "limit": 3 }));
         assert_eq!(limited["returned"], 3);

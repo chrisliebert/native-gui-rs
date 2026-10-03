@@ -15,6 +15,7 @@
 pub mod document;
 pub mod interaction;
 pub mod parser;
+pub mod persistence;
 pub mod query;
 pub mod shell;
 pub mod storage;
