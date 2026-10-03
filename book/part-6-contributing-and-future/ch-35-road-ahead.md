@@ -96,9 +96,13 @@ example programs at their documented scopes, including the shipped v1 WYSIWYG
 core.
 
 **In progress, with named gaps.** Embedded GPU surface capability degradation and
-Metal bridging (CAP-026, B-664: `WidgetKind::VulkanCanvas` degrades gracefully on
-macOS via `GuiError::UnsupportedCapability` and diagnostic placeholders pending
-M17 native Apple Silicon `CAMetalLayer` bridging); advanced-controls families
+Metal bridging (CAP-026, B-664) are proposed but not implemented: Cocoa currently
+returns `GuiError::UnsupportedWidget("vulkan_canvas")`, and neither
+`GuiError::UnsupportedCapability` mapping nor diagnostic placeholders are shipped.
+See the [CAP-026 decision record](../../docs/decisions/cap-026-gpu-surface-contract.md)
+and the [testing matrix](../../docs/quality/testing-matrix.md#gpu-surface-capability-status).
+Native Apple Silicon `CAMetalLayer` bridging remains planned under M17;
+advanced-controls families
 (property model landed; hosting spike proven Mock+Win32; GTK hosting pending);
 DataGrid richness across lanes; tree expansion models; broader UI Automation support.
 
@@ -175,11 +179,14 @@ without an appropriate legal basis.
 - **Cocoa parity and GPU convergence.** The macOS Cocoa core desktop lane has converged
   and shipped (M1; 378 tests pass, 56/58 Retina captures across core widgets, dialogs,
   collections, and split views; B-632, B-645, B-650..B-656). The remaining platform
-  disparity on macOS is embedded 3D acceleration: Vulkan is absent, so
-  `WidgetKind::VulkanCanvas` relies on the CAP-026 degradation contract
-  (`GuiError::UnsupportedCapability` and non-collapsing diagnostic placeholders) until
-  the M17 `CAMetalLayer` native bridge lands. On macOS, plan core desktop controls as
-  equal and verified, and plan GPU surfaces according to CAP-026.
+  disparity on macOS is embedded 3D acceleration: Vulkan is absent, and
+  `WidgetKind::VulkanCanvas` currently returns
+  `GuiError::UnsupportedWidget("vulkan_canvas")`. CAP-026 proposes a
+  `GuiError::UnsupportedCapability` mapping and non-collapsing diagnostic
+  placeholders, but these are not implemented; see the
+  [decision record](../../docs/decisions/cap-026-gpu-surface-contract.md).
+  On macOS, plan core desktop controls as equal and verified, and treat GPU
+  degradation as unimplemented until the tracked work lands.
 - **Toolkit drift.** GTK5, Windows UI evolution, and macOS redesigns will land
   eventually; the architecture's answer (one seam, per-lane adapters) contains the
   cost, but migration work is real.
@@ -231,7 +238,8 @@ know exactly what that contract is, what it covers, and what it does not.
   dense workstation ergonomics and true OS control fidelity.
 - Maturity ledger: shipped (desktop core across Mock, GTK4, Win32, and Cocoa;
   window state M14, async threading M15 with B-666 UI-thread wake hooks, and
-  native accessibility bridges), in progress (CAP-026 GPU surface degradation,
+  native accessibility bridges), in progress (proposed CAP-026 GPU surface
+  degradation APIs, not implemented,
   advanced families), planned (M17 Metal bridge, engines, wider UIA)
   — anything not in the backlog with a source is imagination.
 - Capacity is the dominant constraint and is published; the reduced plan sequences
@@ -257,7 +265,7 @@ know exactly what that contract is, what it covers, and what it does not.
 `docs/roadmaps/five-year-concurrent-execution-plan.md`,
 `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,
-`docs/decisions/cap-026-gpu-surface-contract.md`,
+`docs/decisions/cap-026-gpu-surface-contract.md`, `docs/quality/testing-matrix.md`,
 `docs/business/nrg-assurance.md`, `docs/business/nrg-assurance-marketing-kit.md`,
 `docs/business/nrg-assurance-sales-playbook.md`,
 `docs/business/nrg-assurance-business-plan.md`,

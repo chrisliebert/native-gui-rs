@@ -40,7 +40,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.7 | polished* |
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 14.2 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 8.3 | polished* |
-| 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 5.1 | polished* |
+| 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 5.3 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.3 | polished* |
 | 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 5.4 | polished* |
 | 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 8.6 | draft |
@@ -54,7 +54,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.2 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.0 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 7.4 | polished* |
-| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 15.6 | polished* |
+| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 15.7 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.3 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.7 | polished* |
 | 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 5.4 | draft |
@@ -86,7 +86,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 5.5 | polished* |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.0 | current |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.1 | current |
 
 ## Appendices
 
@@ -99,7 +99,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-10-03 after the proposed nrg Assurance service-model,
+Measured 2026-10-03 after the CAP-026 implementation-status reconciliation,
+proposed nrg Assurance service-model,
 founder operating-plan, and donation-guidance updates,
 the visual widget-reference polish and Cocoa evidence
 refresh (B-695), the Cocoa and test-matrix synchronization (B-665),
@@ -107,7 +108,7 @@ WYSIWYG and accessibility synchronization (B-671), ten-pass documentation
 polish (B-673), and the Road Ahead / Platform Matrix synchronization with Cocoa
 convergence, B-666 wake hooks, dynamic tab height, and CAP-026 GPU contract (B-678):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-108,163 words ≈ **360.5 pages** (`python scripts/check_book.py --pages` is
+108,266 words ≈ **360.9 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -118,13 +119,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 36.8 |
-| Part II | 138 | 118.4 |
-| Part III | 104 | 64.2 |
+| Part II | 138 | 118.6 |
+| Part III | 104 | 64.3 |
 | Part IV | 68 | 56.1 |
 | Part V | 74 | 41.1 |
-| Part VI | 26 | 13.2 |
+| Part VI | 26 | 13.3 |
 | Appendices | 35 | 22.9 |
-| **Total** | **523** | **360.5** |
+| **Total** | **523** | **360.9** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

@@ -191,7 +191,8 @@ if [[ "${#EXAMPLE_FILTERS[@]}" -gt 0 ]]; then
   done
 else
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "widgets" ]]; then
-    while IFS= read -r f; do examples+=("$f"); done < <(find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
+    # Color and font dialogs are Cocoa-only until GTK picker mappings land.
+    while IFS= read -r f; do examples+=("$f"); done < <(find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' ! -name 'gui_widget_color_dialog.rs' ! -name 'gui_widget_font_dialog.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
     for app in gui_todo_board gui_file_manager gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery; do

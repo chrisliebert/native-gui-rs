@@ -18,7 +18,10 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Ui, UiEvent, WidgetKind};
+use native_gui_rs::{
+    declarative::{Button, Checkbox, ComboBox, Container, DeclarativeUi, TextArea, Window},
+    Ui, UiEvent, WidgetId,
+};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -30,30 +33,45 @@ fn main() {
         platform_backend::make_backend("NativeGuiRsEventDispatch").expect("create backend");
     let mut ui = Ui::new(backend);
 
-    let window = ui
-        .create(WidgetKind::Window, Some("Event dispatch example"))
-        .expect("window should be created");
-    let container = ui
-        .create(WidgetKind::Container, None)
-        .expect("container should be created");
-    let input = ui
-        .create(WidgetKind::TextArea, Some("type here\nsecond line"))
-        .expect("input should be created");
-    let button = ui
-        .create(WidgetKind::Button, Some("Click me"))
-        .expect("button should be created");
-    let checkbox = ui
-        .create(WidgetKind::Checkbox, Some("Enable"))
-        .expect("checkbox should be created");
-    let combo_box = ui
-        .create(WidgetKind::ComboBox, Some("Alpha|Beta|Gamma"))
-        .expect("combo box should be created");
-
-    ui.attach(window, container).expect("attach container");
-    ui.attach(container, input).expect("attach input");
-    ui.attach(container, button).expect("attach button");
-    ui.attach(container, checkbox).expect("attach checkbox");
-    ui.attach(container, combo_box).expect("attach combo box");
+    let mut input = WidgetId(0);
+    let mut button = WidgetId(0);
+    let mut checkbox = WidgetId(0);
+    let mut combo_box = WidgetId(0);
+    let mut app = Window::new("Event dispatch example")
+        .size(620.0, 280.0)
+        .child(
+            Container::vertical()
+                .padding(18.0)
+                .gap(0.0, 12.0)
+                .child(
+                    TextArea::new("type here\nsecond line")
+                        .size(560.0, 150.0)
+                        .bind_id(&mut input),
+                )
+                .child(
+                    Container::horizontal()
+                        .gap(12.0, 0.0)
+                        .child(
+                            Button::new("Click me")
+                                .size(110.0, 32.0)
+                                .bind_id(&mut button),
+                        )
+                        .child(
+                            Checkbox::new("Enable")
+                                .size(140.0, 32.0)
+                                .bind_id(&mut checkbox),
+                        )
+                        .child(
+                            ComboBox::new("Alpha|Beta|Gamma")
+                                .size(220.0, 32.0)
+                                .bind_id(&mut combo_box),
+                        ),
+                ),
+        );
+    let window = ui.render(&mut app).expect("render example window");
+    ui.set_size(window, 620, 280).expect("size example window");
+    ui.compute_layout(window, 620.0, 280.0)
+        .expect("layout example window");
 
     ui.on_window_resize(window, |width, height| {
         println!("[callback] resized to {width}x{height}");

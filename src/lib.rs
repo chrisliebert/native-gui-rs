@@ -85,7 +85,7 @@ pub use async_ui::{
 pub use bindings::Bindings;
 pub use displays::{logical_pointer_projection, DisplayCapabilities, DisplayInfo, DisplayRect};
 pub use error::{GuiError, GuiResult};
-pub use events::UiEvent;
+pub use events::{AccessibleNotification, UiEvent};
 pub use focus::{default_focusable, is_focusable};
 pub use menus::{MenuId, MenuItemId};
 pub use pickers::{

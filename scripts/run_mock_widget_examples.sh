@@ -40,6 +40,8 @@ examples=(
   mock_widget_checkbox
   mock_widget_combo_box
   mock_widget_alert_dialog
+  mock_widget_color_dialog
+  mock_widget_font_dialog
   mock_widget_progress_bar
   mock_widget_data_list
   mock_widget_data_grid

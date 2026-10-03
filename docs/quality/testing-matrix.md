@@ -24,6 +24,17 @@ Canonical current platform/backend test matrix for `native-gui-rs`. This documen
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; native contract verification in `tests/cocoa_contracts.rs` covering flow layout, affordances, stacking, split panes, and surface boundaries, B-650..B-655; window-scoped Retina screenshots captured for 56/58 examples in `docs/screenshots/macos/`, B-639/B-640/B-650..B-656) |
 
+### GPU surface capability status
+
+The existing `VulkanCanvas` host-surface API has native Vulkan paths on Win32 and
+GTK4; Cocoa currently returns `GuiError::UnsupportedWidget("vulkan_canvas")`.
+Capability discovery, typed GPU-surface capability reporting, automatic
+diagnostic placeholders, and automatic 2D fallback are **proposed (CAP-026, not
+implemented)**; see the [CAP-026 decision record](../decisions/cap-026-gpu-surface-contract.md).
+Applications must handle the current backend result and choose any fallback
+explicitly. The Cocoa runtime evidence in MATRIX-007 does not establish CAP-026
+behavior.
+
 ### Canvas paint evidence
 
 A stored canvas scene is not render evidence. Canvas paint evidence verifies real pixel rendering across state transitions and surfaces through runtime harnesses and capture scripts.

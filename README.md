@@ -12,7 +12,7 @@ It provides one shared desktop widget API backed by each platform's native contr
 
 - 🪟 **Windows** — real Win32 controls via `windows-rs`
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
-- 🍎 **macOS** — Cocoa backend (Shipped with live Apple Silicon execution verified, 378 tests pass, 56/58 Retina captures; VulkanCanvas pending CAP-026 GPU surface degradation contract; B-632, B-645, B-650..B-656)
+- 🍎 **macOS** — Cocoa backend (shipped core with live Apple Silicon execution verified, 378 tests pass, 56/58 Retina captures; `VulkanCanvas` still returns `UnsupportedWidget`; proposed CAP-026 degradation APIs are not implemented; [decision](docs/decisions/cap-026-gpu-surface-contract.md); B-632, B-645, B-650..B-656)
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server
 
 Android, iOS, and mobile targets are permanently out of scope. `nrg` focuses exclusively on desktop workstation controls, fidelity, and native OS integration.
@@ -35,7 +35,7 @@ Engagements are subject to scope and capacity; the public core stays MIT.
 - **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
 - **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a fraction of the memory footprint of webview shells (~16 MB RSS vs 150+ MB).
 - **Native control behavior:** Win32, GTK4, and Cocoa own control rendering, font rasterization, keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, AT-SPI2, NSAccessibility).
-- **Native GPU boundary:** `VulkanCanvas` provides a native host surface for Vulkan rendering beside ordinary controls; it does not turn the whole application into a custom renderer.
+- **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; Cocoa currently rejects it. The proposed CAP-026 capability-discovery and degradation APIs are not implemented ([decision](docs/decisions/cap-026-gpu-surface-contract.md)).
 - **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
@@ -95,11 +95,12 @@ native backend feature when you are ready to open a window.
 
 ### Vulkan canvas
 
-- Use `VulkanCanvas` as a native drawable host area for Vulkan rendering.
+- Use `VulkanCanvas` as a native drawable host area for Vulkan rendering on supported Win32 and GTK4 lanes.
 - Typical setup: create `VulkanCanvas`, size it with `Ui::set_size(...)`, then attach it to a container/window.
 - Retrieve backend-native host handle info with `Ui::vulkan_canvas_handle(widget_id)`.
 - See `examples/gui_widget_vulkan_canvas.rs` for embedded Vulkan cube-renderer code.
 - Enable the example renderer code with feature flag `vulkan-demo`.
+- Cocoa currently returns `GuiError::UnsupportedWidget("vulkan_canvas")`. Capability discovery, diagnostic placeholders, and automatic 2D fallback described by [CAP-026](docs/decisions/cap-026-gpu-surface-contract.md) are proposed and not implemented; handle the current error and choose any fallback explicitly.
 
 #### ash surface wiring sketch
 
@@ -363,7 +364,7 @@ flowchart TB
 | Cross-platform | Windows, Linux, macOS (Shipped); desktop only | ✅ | ✅ | ✅ | ✅ |
 | Control appearance | **Platform controls** (Win32, GTK4, AppKit) | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
 | Headless / CI test backend | ✅ built-in `Mock` (no display server) | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
-| Embedded GPU canvas | ✅ `VulkanCanvas` | ✅ | ✅ | ✅ | ✅ (web) |
+| Embedded GPU canvas | Partial: `VulkanCanvas` on Win32/GTK4; proposed CAP-026 degradation APIs are not implemented ([decision](docs/decisions/cap-026-gpu-surface-contract.md)) | ✅ | ✅ | ✅ | ✅ (web) |
 | Footprint | **0.7 MB binary / 16 MB RSS**, no browser ([measured](docs/benchmarks/benchmark-results.md)) | Small | Small | Small | Ships a webview (~150+ MB RSS) |
 
 ### Key differentiators

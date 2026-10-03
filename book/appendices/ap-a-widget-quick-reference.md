@@ -39,7 +39,7 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `TreeView` | Hierarchy (first cut: indented rows) | `set_tree_items`, `set_selected_index`, drag setters | `SelectionChanged`, `Activated`, drag pair | `LISTBOX` / `ListBox` (indented) / outline-view class |
 | `DataGrid` | Table with cell features | `set_data_grid_rows`, `set_data_grid_model`, row height/col width, frozen panes, selection | `GridCellClicked`, `GridSelectionChanged`, `GridCellEditingStarted/Finished`, `Activated` | dedicated grid class / custom-painted `DrawingArea` grid / `NSTableView` |
 | `Canvas` | Retained scene + raster surface | `set_canvas_scene`, `set_canvas_surface`† | `PointerDown/Move/Up`, `KeyDown/KeyUp` | custom class (GDI) / `DrawingArea` / `NSView` |
-| `VulkanCanvas` | GPU host surface | `set_size`, `draw_demo_cube`, `vulkan_canvas_handle` | pointer/key where supported | custom class / `DrawingArea`+native window / `NSView`+layer |
+| `VulkanCanvas` | GPU host surface on Win32/GTK4; Cocoa returns `UnsupportedWidget` | `set_size`, `draw_demo_cube`, `vulkan_canvas_handle` | pointer/key where supported | custom class / `DrawingArea`+native window / proposed `NSView`+`CAMetalLayer` (CAP-026, not implemented; [decision](../../docs/decisions/cap-026-gpu-surface-contract.md)) |
 | `FileChooserDialog` | Native file/folder picker | `set_text` (label), `set_file_chooser_mode`†, `set_icon` | `SelectionChanged` (path or cancel) | `GetOpenFileName`-family / `FileDialog` / `NSOpenPanel` |
 | `AlertDialog` | Native alert with severity | `set_text`, `set_alert_level` | (none — fire and forget) | `MessageBoxW` / `AlertDialog` / `NSAlert` |
 | `ColorDialog` | Portable colour picker (RGBA) | `set_color_dialog_data` (initial colour, custom palette, flags) | `ColorChanged` (live, capability-gated), `ColorSelected` (accept/cancel) | native mappings tracked as B-095; Mock reference today |
@@ -138,6 +138,7 @@ lifecycle (`show`, `hide`, `remove`, `set_enabled`, `activate`, `reparent`).
 a variant without updating it fails the suite (Chapter 23).
 
 *Sources:* `src/widgets.rs`, `src/ui.rs`, `docs/reference/widget-reference.md`,
+`docs/decisions/cap-026-gpu-surface-contract.md`,
 `.github/skills/add-widget/SKILL.md`.
 
 **See also:** Chapter 5 (the widget model), Chapter 17 (the contract), Chapter 23

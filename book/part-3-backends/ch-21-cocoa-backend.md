@@ -7,8 +7,10 @@ examples launch and render with window-scoped Retina captures under B-645), powe
 `objc2` runtime (B-632), live AppKit contract tests (`tests/cocoa_contracts.rs`), an automatic
 container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
 that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
-What remains in development: advanced dialogs (`ColorDialog`, `FontDialog`), direct GPU surfaces
-(`VulkanCanvas` degradation contracts under CAP-026), and continuous visual regression sweeps.
+What remains in development: advanced dialogs (`ColorDialog`, `FontDialog`), direct GPU surfaces,
+and continuous visual regression sweeps. Cocoa currently returns
+`UnsupportedWidget("vulkan_canvas")`; the degradation and discovery behavior proposed
+by [CAP-026](../../docs/decisions/cap-026-gpu-surface-contract.md) is not implemented.
 
 Read this chapter as an architectural deep dive and an engineering runbook. We examine how a
 Rust GUI library communicates with the Objective-C runtime via modern `objc2`, how AppKit's
@@ -690,7 +692,8 @@ in PR descriptions and backlog claims.
 
 ---
 
-*Sources:* `src/backend/macos_cocoa.rs`, `docs/platforms/macos.md`, `tests/cocoa_contracts.rs`,
+*Sources:* `src/backend/macos_cocoa.rs`, `docs/platforms/macos.md`,
+`docs/decisions/cap-026-gpu-surface-contract.md`, `tests/cocoa_contracts.rs`,
 `docs/quality/testing-matrix.md`, `.github/skills/macos-verify/SKILL.md`, `docs/backlog.md`
 (`MATRIX-007`, `B-150`, `B-152`, `B-178`, `B-179`, `B-190`, `B-440`, `B-463`, `B-632`,
 `B-645`, `B-650`, `B-651`, `B-652`, `B-653`, `B-654`, `B-655`, `B-656`, `B-657`).

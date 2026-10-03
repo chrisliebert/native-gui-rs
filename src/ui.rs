@@ -8,7 +8,7 @@ use crate::async_ui::{
 };
 use crate::displays::{DisplayCapabilities, DisplayInfo};
 use crate::error::{GuiError, GuiResult};
-use crate::events::UiEvent;
+use crate::events::{AccessibleNotification, UiEvent};
 use crate::menus::{MenuId, MenuItemId};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
 use crate::routes::Routes;
@@ -560,6 +560,20 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedCapability(
             "accessible description".to_owned(),
         ))
+    }
+    /// Posts a dynamic accessibility update for a widget (CAP-001).
+    ///
+    /// The default is deliberately best-effort: some native controls announce
+    /// programmatic updates themselves, and notification delivery is not a
+    /// portable capability result. Backends may override this to post native
+    /// assistive-technology notifications.
+    fn post_accessible_notification(
+        &mut self,
+        widget_id: WidgetId,
+        notification: AccessibleNotification,
+    ) -> GuiResult<()> {
+        let _ = (widget_id, notification);
+        Ok(())
     }
     /// Moves keyboard focus to a widget (CAP-002).
     ///
@@ -1185,8 +1199,25 @@ impl<B: Backend> Ui<B> {
 
     /// Shows a modal Yes/No confirm dialog and returns a token identifying
     /// it. The answer arrives as `UiEvent::DialogResponse { token, confirmed }`
-    /// from the event queue.
+    /// from the event queue. When a focused widget or window is available, its
+    /// assistive technology receives an announcement before the modal backend
+    /// call begins.
     pub fn show_confirm_dialog(&mut self, title: &str, message: &str) -> GuiResult<u64> {
+        let announcement_target = self
+            .focused
+            .filter(|widget_id| self.widgets.contains_key(widget_id))
+            .or_else(|| {
+                self.widgets
+                    .iter()
+                    .find(|(_, spec)| spec.kind == WidgetKind::Window)
+                    .map(|(widget_id, _)| *widget_id)
+            });
+        if let Some(widget_id) = announcement_target {
+            self.backend.post_accessible_notification(
+                widget_id,
+                AccessibleNotification::Announcement(format!("{title}. {message}")),
+            )?;
+        }
         let token = self.next_dialog_token;
         self.next_dialog_token = self.next_dialog_token.saturating_add(1);
         self.backend.show_confirm_dialog(token, title, message)?;
@@ -1211,7 +1242,9 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.text = Some(text.to_owned());
-        self.backend.set_text(widget_id, text)
+        self.backend.set_text(widget_id, text)?;
+        self.backend
+            .post_accessible_notification(widget_id, AccessibleNotification::TextChanged)
     }
 
     /// Selects a character range in a text control (FS-312).
@@ -1271,7 +1304,9 @@ impl<B: Backend> Ui<B> {
     pub fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::Value)?;
         spec.value = Some(value);
-        self.backend.set_value(widget_id, value)
+        self.backend.set_value(widget_id, value)?;
+        self.backend
+            .post_accessible_notification(widget_id, AccessibleNotification::ValueChanged)
     }
 
     /// Sets numeric range for widgets that support it.
@@ -2691,6 +2726,16 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        let announcement = self.widgets.get(&widget_id).and_then(|spec| {
+            (spec.kind == WidgetKind::AlertDialog)
+                .then(|| {
+                    spec.accessibility
+                        .name
+                        .clone()
+                        .or_else(|| spec.text.clone())
+                })
+                .flatten()
+        });
         self.hidden_widgets.remove(&widget_id);
         if let Some(&node) = self.taffy_nodes.get(&widget_id) {
             if let Ok(mut style) = self.taffy.style(node).cloned() {
@@ -2701,7 +2746,14 @@ impl<B: Backend> Ui<B> {
             }
         }
         self.invalidate_layout(widget_id);
-        self.backend.show(widget_id)
+        self.backend.show(widget_id)?;
+        if let Some(text) = announcement {
+            self.backend.post_accessible_notification(
+                widget_id,
+                AccessibleNotification::Announcement(text),
+            )?;
+        }
+        Ok(())
     }
 
     /// Hides a widget without removing it from the tree.
@@ -2896,7 +2948,8 @@ impl<B: Backend> Ui<B> {
         }
         self.backend.set_focus(widget_id)?;
         self.focused = Some(widget_id);
-        Ok(())
+        self.backend
+            .post_accessible_notification(widget_id, AccessibleNotification::FocusChanged)
     }
 
     /// Returns the widget that currently holds keyboard focus, when known.
@@ -3713,7 +3766,7 @@ fn parse_data_grid_rows(content: &str) -> Vec<Vec<String>> {
 mod tests {
     use crate::access::AccessibleRole;
     use crate::backend::mock::MockBackend;
-    use crate::events::UiEvent;
+    use crate::events::{AccessibleNotification, UiEvent};
     use crate::pickers::Rgba;
     use crate::theme::{Theme, ThemeMode, ThemeOverride};
 
@@ -6267,6 +6320,54 @@ mod tests {
             .set_accessible_name(WidgetId(9999), "missing")
             .expect_err("missing widget should fail");
         assert_eq!(err, GuiError::WidgetNotFound(9999));
+    }
+
+    #[test]
+    fn dynamic_accessible_updates_are_forwarded_to_the_backend() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Notifications"))
+            .expect("window");
+        let input = ui
+            .create(WidgetKind::TextInput, Some("Initial"))
+            .expect("text input");
+        let slider = ui.create(WidgetKind::Slider, None).expect("slider");
+        let alert = ui
+            .create(WidgetKind::AlertDialog, Some("Saved"))
+            .expect("alert dialog");
+        ui.attach(window, input).expect("attach input");
+        ui.attach(window, slider).expect("attach slider");
+        ui.attach(window, alert).expect("attach alert");
+
+        ui.set_text(input, "Updated").expect("update text");
+        ui.set_value(slider, 42).expect("update value");
+        ui.focus(input).expect("move focus");
+        ui.show(alert).expect("show alert widget");
+        ui.show_confirm_dialog("Continue?", "Save first?")
+            .expect("show confirm dialog");
+
+        assert_eq!(
+            ui.backend().posted_accessible_notifications,
+            vec![
+                (input, AccessibleNotification::TextChanged),
+                (slider, AccessibleNotification::ValueChanged),
+                (input, AccessibleNotification::FocusChanged),
+                (
+                    alert,
+                    AccessibleNotification::Announcement("Saved".to_owned())
+                ),
+                (
+                    input,
+                    AccessibleNotification::Announcement("Continue?. Save first?".to_owned())
+                ),
+            ],
+        );
+
+        let err = ui
+            .set_text(WidgetId(9999), "missing")
+            .expect_err("unknown widget is rejected");
+        assert_eq!(err, GuiError::WidgetNotFound(9999));
+        assert_eq!(ui.backend().posted_accessible_notifications.len(), 5);
     }
 
     #[test]
