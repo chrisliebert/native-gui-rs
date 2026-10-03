@@ -19,6 +19,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -71,7 +72,7 @@ def mix64(seed: int, row: int, col: int) -> int:
 
 def paired_order(task: str, block: int, session: int) -> list[str]:
     contract, _ = load_contract()
-    if task not in contract["workloads"] or task == "W4":
+    if not isinstance(task, str) or task not in contract["workloads"] or task == "W4":
         raise RunnerError(f"task is not a scored BENCH-001 workload: {task}")
     if type(block) is not int or not 0 <= block < contract["sampling"]["blocks"]:
         raise RunnerError("paired block index is outside the frozen 30-block design")
@@ -94,7 +95,7 @@ def calibrate_observer(*, error_samples_ms: list[float], observer_cost_ns: int,
     limits = contract["sampling"]
     reasons: list[str] = []
     if not error_samples_ms or any(
-        not isinstance(value, (int, float)) or value < 0 or not _finite(value)
+        type(value) not in (int, float) or value < 0 or not _finite(value)
         for value in error_samples_ms
     ):
         reasons.append("observer calibration has no valid clock-error samples")
@@ -103,14 +104,16 @@ def calibrate_observer(*, error_samples_ms: list[float], observer_cost_ns: int,
         max_error_ms = max(error_samples_ms)
         if max_error_ms > limits["observer_max_error_ms"]:
             reasons.append("observer clock/observation error exceeds contract limit")
-    if task_duration_ns <= 0 or observer_cost_ns < 0:
+    if type(task_duration_ns) is not int or type(observer_cost_ns) is not int \
+            or task_duration_ns <= 0 or observer_cost_ns < 0:
         overhead = None
         reasons.append("observer overhead calibration has invalid durations")
     else:
         overhead = observer_cost_ns / task_duration_ns
         if overhead > limits["observer_max_overhead_fraction"]:
             reasons.append("observer overhead exceeds contract limit")
-    if resolution_ns <= 0 or claimed_effect_ns <= 0:
+    if type(resolution_ns) is not int or type(claimed_effect_ns) is not int \
+            or resolution_ns <= 0 or claimed_effect_ns <= 0:
         reasons.append("observer resolution or claimed effect is not positive")
     elif resolution_ns >= claimed_effect_ns:
         reasons.append("observer resolution is not finer than the claimed effect")
@@ -135,6 +138,11 @@ def _valid_sha(value: Any) -> bool:
 def validate_attribution(evidence: dict[str, Any], framework: str,
                          expected_service_roles: Iterable[str] = ()) -> list[str]:
     reasons: list[str] = []
+    if not isinstance(expected_service_roles, (list, tuple)) or any(
+        not isinstance(role, str) or not role for role in expected_service_roles
+    ):
+        reasons.append("expected owned service roles must be an explicit string list")
+        expected_service_roles = ()
     required = set(expected_service_roles)
     if evidence.get("status") != "complete":
         reasons.append(evidence.get("reason") or "OS process attribution is unavailable")
@@ -151,8 +159,8 @@ def validate_attribution(evidence: dict[str, Any], framework: str,
         identities = []
     identities_seen: set[tuple[int, int]] = set()
     for item in identities:
-        if not isinstance(item, dict) or not isinstance(item.get("pid"), int) \
-                or not isinstance(item.get("start_ticks"), int) \
+        if not isinstance(item, dict) or type(item.get("pid")) is not int \
+                or type(item.get("start_ticks")) is not int \
                 or not isinstance(item.get("role"), str) or not item["role"]:
             reasons.append("attribution contains an incomplete process identity")
             continue
@@ -161,8 +169,9 @@ def validate_attribution(evidence: dict[str, Any], framework: str,
         reasons.append("attribution contains duplicate or invalid process identities")
     cgroup_pids = evidence.get("cgroup_pids")
     cgroup_identities = {
-        (item.get("pid"), item.get("start_ticks")) for item in cgroup_pids
-        if isinstance(item, dict)
+        (item["pid"], item["start_ticks"]) for item in cgroup_pids
+        if isinstance(item, dict) and type(item.get("pid")) is int
+        and type(item.get("start_ticks")) is int
     } if isinstance(cgroup_pids, list) else set()
     if not isinstance(cgroup_pids, list) or cgroup_identities != identities_seen \
             or len(cgroup_identities) != len(cgroup_pids):
@@ -174,7 +183,8 @@ def validate_attribution(evidence: dict[str, Any], framework: str,
         registered: set[str] = set()
         for item in registrations:
             if isinstance(item, dict) and isinstance(item.get("role"), str) \
-                    and (item.get("pid"), item.get("start_ticks")) in identities_seen:
+                    and type(item.get("pid")) is int and type(item.get("start_ticks")) is int \
+                    and (item["pid"], item["start_ticks"]) in identities_seen:
                 registered.add(item["role"])
             else:
                 reasons.append("Tauri service registration has no verified process identity")
@@ -296,7 +306,7 @@ def validate_observer(observer: Any) -> list[str]:
 def validate_raw(raw: dict[str, Any]) -> list[str]:
     reasons: list[str] = []
     allowed = {
-        "schema", "synthetic", "contract", "run_id", "workload",
+        "schema", "synthetic", "contract", "run_id", "started_utc", "workload",
         "expected_service_roles", "provenance", "sampling", "cache_evidence",
         "clock_calibrations", "markers", "workload_evidence", "observer",
         "attribution", "process", "samples", "reasons",
@@ -308,6 +318,12 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
     if raw.get("schema") != RUNNER_SCHEMA:
         reasons.append("unknown runner raw-artifact schema")
     contract, hashes = load_contract()
+    try:
+        started = datetime.fromisoformat(raw.get("started_utc", ""))
+        if started.tzinfo is None or started.utcoffset() != timezone.utc.utcoffset(started):
+            raise ValueError
+    except (TypeError, ValueError):
+        reasons.append("UTC run start timestamp is missing or invalid")
     if raw.get("contract") != {
         "id": contract["contract_id"],
         "json_sha256": hashes["json_sha256"],
@@ -320,19 +336,38 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
         workload = {}
     task = workload.get("task")
     framework = workload.get("framework")
-    if task not in contract["workloads"] or task == "W4":
+    if not isinstance(task, str) or task not in contract["workloads"] or task == "W4":
         reasons.append("workload task is not scored by the frozen contract")
     if framework not in contract["frameworks"]:
         reasons.append("framework is outside the frozen contract")
     if not all(isinstance(workload.get(key), str) and workload[key]
                for key in ("backend", "renderer")):
         reasons.append("backend and renderer must be explicit")
+    scenario = workload.get("scenario")
+    scenario_fields = ("id", "operation", "scale", "profile", "cache_identity")
+    if not isinstance(scenario, dict) or any(
+        not isinstance(scenario.get(field), str) or not scenario[field]
+        for field in scenario_fields
+    ):
+        reasons.append("scenario identity, scale, profile, operation, and cache identity are required")
+    elif not isinstance(scenario.get("viewport"), dict) \
+            or any(type(scenario["viewport"].get(field)) is not int
+                   or scenario["viewport"][field] <= 0 for field in ("width", "height")):
+        reasons.append("scenario viewport dimensions must be explicit positive integers")
+    elif raw.get("status") == "measured" and any(
+        scenario["viewport"].get(field) != contract["geometry"][field]
+        for field in ("width", "height")
+    ):
+        reasons.append("measured viewport differs from frozen contract geometry")
     if workload.get("cache_mode") not in CACHE_MODES:
         reasons.append("cache mode is missing or not an explicit contract track")
     cache_evidence = raw.get("cache_evidence")
     if not isinstance(cache_evidence, dict) \
             or cache_evidence.get("mode") != workload.get("cache_mode") \
-            or not cache_evidence.get("method") or not cache_evidence.get("reason"):
+            or not isinstance(cache_evidence.get("method"), str) \
+            or not cache_evidence.get("method") \
+            or not isinstance(cache_evidence.get("reason"), str) \
+            or not cache_evidence.get("reason"):
         reasons.append("cache mode needs explicit method and evidence/reason")
     elif workload.get("cache_mode") == "dedicated-host-cold-cache" \
             and cache_evidence.get("exclusive_host") is not True:
@@ -345,11 +380,15 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
             or not isinstance(sampling.get("session"), int) \
             or type(sampling.get("session")) is not int or not isinstance(sampling.get("order"), list):
         reasons.append("seeded paired block/session/order provenance is missing")
-    elif task in contract["workloads"] and task != "W4" \
+    elif isinstance(task, str) and task in contract["workloads"] and task != "W4" \
             and isinstance(framework, str):
-        expected = paired_order(task, sampling["block"], sampling["session"])
-        if sampling["order"] != expected or framework not in expected:
-            reasons.append("paired block order does not match the frozen seeded shuffle")
+        try:
+            expected = paired_order(task, sampling["block"], sampling["session"])
+        except RunnerError as exc:
+            reasons.append(str(exc))
+        else:
+            if sampling["order"] != expected or framework not in expected:
+                reasons.append("paired block order does not match the frozen seeded shuffle")
     reasons.extend(_required_provenance(raw.get("provenance"), framework))
     if raw.get("status") == "measured":
         reasons.extend(validate_clock_calibrations(raw.get("clock_calibrations"), framework))
@@ -410,16 +449,19 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
         if isinstance(evidence, dict) and markers.get("complete"):
             complete_marker = markers["complete"][0]
             if any(evidence.get(key) != complete_marker.get(key) for key in (
-                "oracle_pass", "durable_output",
+                "expanded_trace_sha256", "dataset_sha256", "oracle_sha256", "counts",
+                "exact_work", "oracle_pass", "durable_output",
             )):
                 reasons.append("completion marker and workload evidence disagree")
         if raw.get("complete") is not True:
             reasons.append("measured result is not marked complete")
         if raw.get("reasons") != []:
             reasons.append("measured result contains failure reasons")
-        permitted_exit = process.get("exit_code") == 0 or (
+        permitted_exit = type(process.get("exit_code")) is int and (
+            process.get("exit_code") == 0 or (
             process.get("exit_code") == -signal.SIGTERM
             and process.get("completion_marker_seen") is True
+            )
         )
         if not permitted_exit or process.get("timed_out") is not False:
             reasons.append("measured process did not exit cleanly")
@@ -443,7 +485,7 @@ def validate_raw(raw: dict[str, Any]) -> list[str]:
                 reasons.append("input/ready/presentation/completion markers are out of order")
     elif raw.get("complete") is True:
         reasons.append("non-measured result cannot be complete")
-    if raw.get("status") not in set(contract["statuses"]):
+    if not isinstance(raw.get("status"), str) or raw.get("status") not in contract["statuses"]:
         reasons.append("result status is not in the frozen contract vocabulary")
     if not isinstance(raw.get("reasons"), list):
         reasons.append("result reasons must be an explicit list")
@@ -464,11 +506,11 @@ def write_immutable(path: Path, raw: dict[str, Any]) -> None:
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
+            os.fchmod(stream.fileno(), 0o444)
         try:
             os.link(temp, path)
         except FileExistsError as exc:
             raise RunnerError(f"raw artifact already exists and is immutable: {path}") from exc
-        path.chmod(0o444)
         directory_fd = os.open(path.parent, os.O_RDONLY)
         try:
             os.fsync(directory_fd)
@@ -550,6 +592,13 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
                     cgroup_path: str | None = None) -> tuple[bool, list[str]]:
     errors: list[str] = []
 
+    def safe_scan() -> dict[int, ProcIdentity]:
+        try:
+            return scan_proc()
+        except RunnerError as exc:
+            errors.append(f"process cleanup inventory is incomplete: {exc}")
+            return {}
+
     def refresh_cgroup_identities() -> None:
         if not cgroup_path:
             return
@@ -564,12 +613,21 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
             except ValueError:
                 errors.append("owned cgroup contains an invalid process id")
                 continue
-            identity = read_proc_identity(pid)
+            try:
+                identity = read_proc_identity(pid)
+            except RunnerError as exc:
+                errors.append(f"cannot verify owned cgroup pid {pid}: {exc}")
+                continue
             if identity is not None:
                 known[pid] = identity.start_ticks
 
     refresh_cgroup_identities()
-    root_now = read_proc_identity(process.pid)
+    try:
+        root_now = read_proc_identity(process.pid)
+    except RunnerError as exc:
+        errors.append(f"cannot verify root process identity: {exc}")
+        root_now = None
+        return False, errors
     if root_now is not None and root_now.start_ticks != root_start_ticks:
         return False, ["root PID identity changed; refusing to signal a reused PID"]
     try:
@@ -582,7 +640,7 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
     deadline = time.monotonic() + grace_s
     while time.monotonic() < deadline:
         refresh_cgroup_identities()
-        table = scan_proc()
+        table = safe_scan()
         live = [item for item in owned_identities(process.pid, table) if item.state != "Z"]
         live.extend(
             table[pid] for pid, start_ticks in known.items()
@@ -603,7 +661,7 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
                 except OSError as exc:
                     errors.append(f"cannot terminate owned pid {identity.pid}: {exc}")
         time.sleep(0.02)
-    table = scan_proc()
+    table = safe_scan()
     live = [item for item in owned_identities(process.pid, table) if item.state != "Z"]
     live.extend(
         table[pid] for pid, start_ticks in known.items()
@@ -621,7 +679,7 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
         except OSError as exc:
             errors.append(f"cannot kill owned pid {identity.pid}: {exc}")
     time.sleep(0.05)
-    table = scan_proc()
+    table = safe_scan()
     remaining = [item for item in owned_identities(process.pid, table) if item.state != "Z"]
     remaining.extend(
         table[pid] for pid, start_ticks in known.items()
@@ -681,6 +739,9 @@ def sample_cgroup(path_value: str, expected_root_pid: int) -> dict[str, Any]:
 
 def preflight_cgroup(path_value: str, artifact_dir: Path) -> Path:
     contract, _ = load_contract()
+    if not isinstance(path_value, str) or not path_value:
+        raise RunnerError("dedicated cgroup v2 path is missing")
+    artifact_dir.mkdir(parents=True, exist_ok=True)
     path = Path(path_value).resolve()
     root = Path("/sys/fs/cgroup").resolve()
     if not path.is_relative_to(root) or path == root or not path.is_dir():
@@ -733,7 +794,9 @@ def _new_raw(manifest: dict[str, Any], synthetic: bool) -> dict[str, Any]:
         key: manifest.get(key) for key in
         ("task", "framework", "backend", "renderer", "cache_mode")
     }
-    workload["contract_workload"] = contract["workloads"].get(manifest.get("task"))
+    workload["scenario"] = manifest.get("scenario")
+    task = manifest.get("task")
+    workload["contract_workload"] = contract["workloads"].get(task) if isinstance(task, str) else None
     return {
         "schema": RUNNER_SCHEMA,
         "synthetic": synthetic,
@@ -743,6 +806,7 @@ def _new_raw(manifest: dict[str, Any], synthetic: bool) -> dict[str, Any]:
             "document_sha256": hashes["document_sha256"],
         },
         "run_id": str(uuid.uuid4()),
+        "started_utc": datetime.now(timezone.utc).isoformat(),
         "workload": workload,
         "expected_service_roles": manifest.get("expected_service_roles", []),
         "provenance": manifest.get("provenance"),
@@ -782,7 +846,7 @@ def _marker_valid(event: dict[str, Any]) -> tuple[str | None, str | None]:
     if name in {"input", "input_injected"}:
         if event.get("source") not in {"native-input", "supported-ui-api"}:
             return None, "input marker does not attest a supported UI input path"
-        if not isinstance(event.get("count"), int) or event["count"] < 1:
+        if type(event.get("count")) is not int or event["count"] < 1:
             return None, "input marker has no positive physical input count"
         return "input", None
     if name == "presentation":
@@ -835,7 +899,8 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         or reason.startswith("Tauri provenance") or
         "cache mode" in reason or "backend and renderer" in reason or
         "workload task" in reason or "framework is outside" in reason or
-        "paired block" in reason or "seeded paired" in reason
+        "paired block" in reason or "seeded paired" in reason or
+        "scenario identity" in reason or "scenario viewport" in reason
     )]
     blocking.extend(validate_clock_calibrations(manifest.get("clock_calibrations"), framework))
     blocking.extend(validate_observer(raw["observer"]))
@@ -846,7 +911,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         write_immutable(output, raw)
         return raw
     timeout_s = manifest.get("timeout_s")
-    if not isinstance(timeout_s, (int, float)) or timeout_s <= 0 or not _finite(timeout_s):
+    if type(timeout_s) not in (int, float) or timeout_s <= 0 or not _finite(timeout_s):
         reasons.append("positive finite per-run timeout is required")
         write_immutable(output, raw)
         return raw
@@ -924,6 +989,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
             "backend": manifest["backend"],
             "renderer": manifest["renderer"],
             "cache_mode": manifest["cache_mode"],
+            "scenario": raw["workload"]["scenario"],
             "block": manifest["block"],
             "session": manifest["session"],
             "paired_order": manifest["paired_order"],
@@ -993,7 +1059,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                 if group:
                     timestamp = event.get("timestamp_ns")
                     clock = event.get("clock_domain")
-                    if not isinstance(timestamp, int) or timestamp <= 0 or clock != CLOCK_DOMAIN:
+                    if type(timestamp) is not int or timestamp <= 0 or clock != CLOCK_DOMAIN:
                         reasons.append(f"{group} marker has invalid or uncalibrated clock provenance")
                         continue
                     if group == "presentation" and event.get("observer_kind") != raw["observer"].get("kind"):
@@ -1002,6 +1068,8 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                     recorded = {key: event[key] for key in (
                         "timestamp_ns", "clock_domain", "source", "count",
                         "observer_kind", "evidence_sha256", "oracle_pass", "durable_output",
+                        "expanded_trace_sha256", "dataset_sha256", "oracle_sha256",
+                        "counts", "exact_work",
                         "source_clock_domain", "clock_conversion_sha256", "clock_error_ms",
                     ) if key in event}
                     raw["markers"][group].append(recorded)
