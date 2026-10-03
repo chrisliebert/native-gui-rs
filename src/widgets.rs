@@ -261,6 +261,8 @@ pub enum WidgetProperty {
     TextSelection,
     /// Text completion/suggestion items (`TextInput`, INPUT-001).
     TextCompletion,
+    /// Placeholder/hint text (`TextInput`, B-806).
+    PlaceholderText,
     /// Container stacking direction (`Container`, `GroupBox`, `SplitPane`).
     ContainerDirection,
     /// Container scroll flags (`Container`, `GroupBox`, `SplitPane`).
@@ -371,6 +373,7 @@ impl WidgetProperty {
         WidgetProperty::LabelAlignment,
         WidgetProperty::LabelWrap,
         WidgetProperty::RichTextRuns,
+        WidgetProperty::PlaceholderText,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -468,6 +471,7 @@ impl WidgetProperty {
             | WidgetProperty::CalendarSelectionMode => &[WidgetKind::Calendar],
             WidgetProperty::LabelAlignment | WidgetProperty::LabelWrap => &[WidgetKind::Label],
             WidgetProperty::RichTextRuns => &[WidgetKind::RichText],
+            WidgetProperty::PlaceholderText => &[WidgetKind::TextInput],
         }
     }
 
@@ -529,6 +533,7 @@ impl WidgetProperty {
             WidgetProperty::LabelAlignment => "set_label_alignment",
             WidgetProperty::LabelWrap => "set_label_wrap",
             WidgetProperty::RichTextRuns => "set_rich_text_runs",
+            WidgetProperty::PlaceholderText => "set_placeholder_text",
         }
     }
 
@@ -1303,6 +1308,8 @@ pub struct WidgetSpec {
     /// current text (case-insensitive prefix by default) and own their
     /// popup. Empty means completion is off.
     pub completion_items: Vec<String>,
+    /// Optional placeholder/hint text (`TextInput`, B-806).
+    pub placeholder_text: Option<String>,
     /// Parent widget, if attached.
     pub parent: Option<WidgetId>,
     /// Container orientation (only meaningful for `WidgetKind::Container`).
@@ -1492,6 +1499,7 @@ impl WidgetSpec {
             label_alignment: LabelAlignment::default(),
             label_wrap: LabelWrap::default(),
             rich_text_runs: Vec::new(),
+            placeholder_text: None,
         }
     }
 
@@ -1836,6 +1844,12 @@ impl WidgetSpec {
     /// Sets the styled text runs for rich text widgets (MD-003a, B-795).
     pub fn with_rich_text_runs(mut self, runs: impl IntoIterator<Item = TextRun>) -> Self {
         self.rich_text_runs = runs.into_iter().collect();
+        self
+    }
+
+    /// Sets the placeholder/hint text (`TextInput`, B-806).
+    pub fn with_placeholder_text(mut self, text: impl Into<String>) -> Self {
+        self.placeholder_text = Some(text.into());
         self
     }
 }
@@ -2373,6 +2387,7 @@ mod tests {
             WidgetProperty::LabelAlignment => 51,
             WidgetProperty::LabelWrap => 52,
             WidgetProperty::RichTextRuns => 53,
+            WidgetProperty::PlaceholderText => 54,
         }
     }
 

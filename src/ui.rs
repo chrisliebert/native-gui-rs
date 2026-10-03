@@ -17,7 +17,7 @@ use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::widgets::{
     diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    ImageFit, LabelAlignment, LabelWrap, RowDelta, RowKey, RowSet, TreeItem, WidgetId, WidgetKind,
+    ImageFit, LabelAlignment, LabelWrap, RowDelta, RowKey, RowSet, TextRun, TreeItem, WidgetId, WidgetKind,
     WidgetProperty, WidgetSpec,
 };
 
@@ -942,6 +942,20 @@ pub trait Backend: TextMeasure {
             "set_resizable".to_owned(),
         ))
     }
+
+    /// Sets placeholder/hint text on a text input widget (B-806).
+    fn set_placeholder_text(&mut self, _widget_id: WidgetId, _text: &str) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "set_placeholder_text".to_owned(),
+        ))
+    }
+
+    /// Sets styled text runs for a rich text widget (MD-003a, B-795).
+    fn set_rich_text_runs(&mut self, _widget_id: WidgetId, _runs: &[TextRun]) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "set_rich_text_runs".to_owned(),
+        ))
+    }
 }
 
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
@@ -1537,6 +1551,32 @@ impl<B: Backend> Ui<B> {
             spec.completion_items = items.to_vec();
         }
         Ok(())
+    }
+
+    /// Sets placeholder/hint text on a `TextInput` widget (B-806).
+    pub fn set_placeholder_text(
+        &mut self,
+        widget_id: WidgetId,
+        text: &str,
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::PlaceholderText)?;
+        spec.placeholder_text = if text.is_empty() {
+            None
+        } else {
+            Some(text.to_owned())
+        };
+        self.backend.set_placeholder_text(widget_id, text)
+    }
+
+    /// Sets styled text runs on a `RichText` widget (MD-003a, B-795).
+    pub fn set_rich_text_runs(
+        &mut self,
+        widget_id: WidgetId,
+        runs: &[TextRun],
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::RichTextRuns)?;
+        spec.rich_text_runs = runs.to_vec();
+        self.backend.set_rich_text_runs(widget_id, runs)
     }
 
     /// Updates checked state for a widget that supports it.
