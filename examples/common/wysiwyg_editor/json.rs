@@ -49,6 +49,7 @@ pub fn kind_name(kind: WidgetKind) -> &'static str {
         WidgetKind::Toolbar => "Toolbar",
         WidgetKind::Calendar => "Calendar",
         WidgetKind::RichText => "RichText",
+        _ => "Unknown",
     }
 }
 

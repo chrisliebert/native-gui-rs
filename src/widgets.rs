@@ -88,6 +88,7 @@ pub enum GpuDegradationPolicy {
 }
 
 /// Cross-platform widget kinds supported by the abstraction layer.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WidgetKind {
     Window,

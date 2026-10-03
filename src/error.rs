@@ -1,5 +1,6 @@
 use std::fmt::{Display, Formatter};
 
+#[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GuiError {
     WidgetNotFound(u64),

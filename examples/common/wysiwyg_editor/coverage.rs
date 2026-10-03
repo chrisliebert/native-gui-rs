@@ -84,6 +84,7 @@ fn row_index(kind: WidgetKind) -> usize {
         WidgetKind::Toolbar => 29,
         WidgetKind::Calendar => 30,
         WidgetKind::RichText => 31,
+        _ => usize::MAX,
     }
 }
 
