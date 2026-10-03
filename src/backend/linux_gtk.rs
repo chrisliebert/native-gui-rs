@@ -112,6 +112,27 @@ fn iso_date_from_calendar(calendar: &gtk::Calendar) -> String {
     )
 }
 
+fn gtk_datetime_from_calendar_date(
+    date: crate::widgets::CalendarDate,
+) -> GuiResult<gtk::glib::DateTime> {
+    if !date.is_valid() {
+        return Err(GuiError::Backend(format!(
+            "Invalid calendar date: {}-{}-{}",
+            date.year, date.month, date.day
+        )));
+    }
+    gtk::glib::DateTime::new(
+        &gtk::glib::TimeZone::local(),
+        date.year,
+        date.month as i32,
+        date.day as i32,
+        0,
+        0,
+        0.0,
+    )
+    .map_err(|_| GuiError::UnsupportedCapability("calendar_date_range".to_owned()))
+}
+
 /// Maps a GDK monitor to the portable display metrics (CAP-005, B-383).
 ///
 /// GDK exposes no persistent monitor id, so the ordinal (1-based) is used as
@@ -1603,7 +1624,7 @@ enum NativeWidget {
     DataGrid(NativeDataGrid),
     Canvas(gtk::DrawingArea),
     Toolbar(NativeToolbar),
-    Calendar(gtk::Calendar),
+    Calendar(NativeCalendar),
 }
 
 /// One recorded entry in a menu's slot order (MENU-002b/B-542).
@@ -1651,6 +1672,11 @@ fn menu_accelerator(shortcut: Option<&str>) -> GuiResult<Option<String>> {
 struct NativeDatePicker {
     button: gtk::MenuButton,
     calendar: gtk::Calendar,
+}
+
+struct NativeCalendar {
+    calendar: gtk::Calendar,
+    last_selected_date: Rc<Cell<crate::widgets::CalendarDate>>,
 }
 
 impl NativeWidget {
@@ -1727,7 +1753,7 @@ impl NativeWidget {
             NativeWidget::DataGrid(value) => value.area.upcast_ref(),
             NativeWidget::Canvas(value) => value.upcast_ref(),
             NativeWidget::Toolbar(value) => value.root.upcast_ref(),
-            NativeWidget::Calendar(value) => value.upcast_ref(),
+            NativeWidget::Calendar(value) => value.calendar.upcast_ref(),
         }
     }
 }
@@ -3650,22 +3676,67 @@ impl Backend for GtkBackend {
                 let cal = gtk::Calendar::new();
                 let (width, height) = spec.size.unwrap_or((280, 200));
                 cal.set_size_request(width, height);
+                if spec.calendar_selection_mode
+                    != crate::widgets::CalendarSelectionMode::Single
+                {
+                    return Err(GuiError::UnsupportedCapability(
+                        "calendar_selection_mode".to_owned(),
+                    ));
+                }
+                if spec.calendar_min_date.is_some() || spec.calendar_max_date.is_some() {
+                    return Err(GuiError::UnsupportedCapability(
+                        "calendar_bounds".to_owned(),
+                    ));
+                }
+                if spec.calendar_first_day_of_week
+                    != crate::widgets::CalendarFirstDayOfWeek::LocaleDefault
+                {
+                    return Err(GuiError::UnsupportedCapability(
+                        "calendar_first_day_of_week".to_owned(),
+                    ));
+                }
+                let date = cal.date();
+                let last_selected_date = Rc::new(Cell::new(crate::widgets::CalendarDate::new(
+                    date.year(),
+                    date.month() as u32,
+                    date.day_of_month() as u32,
+                )));
+                if let Some(selected_date) = spec.calendar_selected_dates.first().copied() {
+                    if spec.calendar_selected_dates.len() > 1 {
+                        return Err(GuiError::UnsupportedCapability(
+                            "calendar_multiple_selection".to_owned(),
+                        ));
+                    }
+                    let selected = gtk_datetime_from_calendar_date(selected_date)?;
+                    cal.select_day(&selected);
+                    last_selected_date.set(selected_date);
+                }
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let last_selected = Rc::clone(&last_selected_date);
                 cal.connect_day_selected(move |c| {
                     let date = c.date();
+                    let selected_date = crate::widgets::CalendarDate::new(
+                        date.year(),
+                        date.month() as u32,
+                        date.day_of_month() as u32,
+                    );
+                    if last_selected.get() == selected_date {
+                        return;
+                    }
+                    last_selected.set(selected_date);
                     events
                         .borrow_mut()
                         .push_back(UiEvent::CalendarDateSelected {
                             widget_id,
-                            date: crate::widgets::CalendarDate::new(
-                                date.year(),
-                                date.month() as u32,
-                                date.day_of_month() as u32,
-                            ),
+                            date: selected_date,
+                            selected_dates: vec![selected_date],
                         });
                 });
-                NativeWidget::Calendar(cal)
+                NativeWidget::Calendar(NativeCalendar {
+                    calendar: cal,
+                    last_selected_date,
+                })
             }
         };
 
@@ -4180,7 +4251,8 @@ impl Backend for GtkBackend {
             | NativeWidget::DataList(_)
             | NativeWidget::DataGrid(_)
             | NativeWidget::Canvas(_)
-            | NativeWidget::Toolbar(_) => {
+            | NativeWidget::Toolbar(_)
+            | NativeWidget::Calendar(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
         }
@@ -5254,6 +5326,80 @@ impl Backend for GtkBackend {
         }
 
         Err(GuiError::UnsupportedWidget("set_date_value"))
+    }
+
+    fn set_calendar_selected_dates(
+        &mut self,
+        widget_id: WidgetId,
+        dates: &[crate::widgets::CalendarDate],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::CalendarDates)?;
+        let NativeWidget::Calendar(calendar) = widget else {
+            return Err(GuiError::UnsupportedWidget("calendar"));
+        };
+        let [date] = dates else {
+            return Err(GuiError::UnsupportedCapability(
+                "calendar_single_date_selection".to_owned(),
+            ));
+        };
+        let native_date = gtk_datetime_from_calendar_date(*date)?;
+        calendar.last_selected_date.set(*date);
+        calendar.calendar.select_day(&native_date);
+        Ok(())
+    }
+
+    fn set_calendar_bounds(
+        &mut self,
+        widget_id: WidgetId,
+        _min_date: Option<crate::widgets::CalendarDate>,
+        _max_date: Option<crate::widgets::CalendarDate>,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::CalendarBounds)?;
+        Err(GuiError::UnsupportedCapability(
+            "calendar_bounds".to_owned(),
+        ))
+    }
+
+    fn set_calendar_first_day_of_week(
+        &mut self,
+        widget_id: WidgetId,
+        first_day: crate::widgets::CalendarFirstDayOfWeek,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::CalendarFirstDayOfWeek)?;
+        if first_day == crate::widgets::CalendarFirstDayOfWeek::LocaleDefault {
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedCapability(
+                "calendar_first_day_of_week".to_owned(),
+            ))
+        }
+    }
+
+    fn set_calendar_selection_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: crate::widgets::CalendarSelectionMode,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::CalendarSelectionMode)?;
+        if mode == crate::widgets::CalendarSelectionMode::Single {
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedCapability(
+                "calendar_selection_mode".to_owned(),
+            ))
+        }
     }
 
     fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
@@ -6902,6 +7048,58 @@ mod tests {
             is_active(&backend, second),
             "the other parent's group is independent"
         );
+    }
+
+    #[test]
+    fn calendar_selection_is_single_date_and_reports_selected_dates() {
+        let mut backend = backend();
+        let widget_id = create(&mut backend, 70, WidgetKind::Calendar, None);
+        let selected = crate::widgets::CalendarDate::new(2026, 3, 6);
+
+        backend
+            .set_calendar_selected_dates(widget_id, &[selected])
+            .unwrap();
+        assert!(
+            events(&mut backend)
+                .iter()
+                .all(|event| !matches!(event, UiEvent::CalendarDateSelected { .. })),
+            "programmatic selection does not emit a user event"
+        );
+
+        let calendar = match backend.widgets.get(&widget_id).unwrap() {
+            NativeWidget::Calendar(native) => native.calendar.clone(),
+            _ => panic!("calendar widget maps to GtkCalendar"),
+        };
+        let date = calendar.date();
+        assert_eq!(
+            (date.year(), date.month() as u32, date.day_of_month() as u32),
+            (selected.year, selected.month, selected.day)
+        );
+
+        let changed = crate::widgets::CalendarDate::new(2026, 3, 9);
+        let changed_native = gtk_datetime_from_calendar_date(changed).unwrap();
+        calendar.select_day(&changed_native);
+        assert!(pumped_events(&mut backend).iter().any(|event| matches!(
+            event,
+            UiEvent::CalendarDateSelected {
+                widget_id: event_widget,
+                date,
+                selected_dates,
+            } if *event_widget == widget_id && *date == changed && selected_dates == &[changed]
+        )));
+        assert!(matches!(
+            backend.set_calendar_selected_dates(widget_id, &[]),
+            Err(GuiError::UnsupportedCapability(capability))
+                if capability == "calendar_single_date_selection"
+        ));
+        assert!(matches!(
+            backend.set_calendar_selection_mode(
+                widget_id,
+                crate::widgets::CalendarSelectionMode::Multiple
+            ),
+            Err(GuiError::UnsupportedCapability(capability))
+                if capability == "calendar_selection_mode"
+        ));
     }
 
     /// B-351: the GTK date picker is the roadmap's date-chooser mapping - a
@@ -8832,8 +9030,6 @@ mod tests {
     /// while explicitly sized containers remain rigid (hexpand/vexpand false, propagate false).
     #[test]
     fn container_sizing_rigid_panes_do_not_expand() {
-        use gtk::prelude::*;
-
         let mut backend = backend();
         let window = create(&mut backend, 80, WidgetKind::Window, Some("Panes"));
         let flexible = create(&mut backend, 81, WidgetKind::Container, None);
@@ -8845,19 +9041,19 @@ mod tests {
             panic!("flexible container");
         };
         assert!(
-            flex_c.scroller.hexpand(),
+            flex_c.scroller.hexpands(),
             "unconstrained container must hexpand"
         );
         assert!(
-            flex_c.scroller.vexpand(),
+            flex_c.scroller.vexpands(),
             "unconstrained container must vexpand"
         );
         assert!(
-            flex_c.scroller.propagate_natural_width(),
+            flex_c.scroller.propagates_natural_width(),
             "unconstrained container propagates width"
         );
         assert!(
-            flex_c.scroller.propagate_natural_height(),
+            flex_c.scroller.propagates_natural_height(),
             "unconstrained container propagates height"
         );
 
@@ -8865,19 +9061,19 @@ mod tests {
             panic!("rigid container");
         };
         assert!(
-            !rigid_c.scroller.hexpand(),
+            !rigid_c.scroller.hexpands(),
             "rigid container must not hexpand"
         );
         assert!(
-            !rigid_c.scroller.vexpand(),
+            !rigid_c.scroller.vexpands(),
             "rigid container must not vexpand"
         );
         assert!(
-            !rigid_c.scroller.propagate_natural_width(),
+            !rigid_c.scroller.propagates_natural_width(),
             "rigid container must not propagate width"
         );
         assert!(
-            !rigid_c.scroller.propagate_natural_height(),
+            !rigid_c.scroller.propagates_natural_height(),
             "rigid container must not propagate height"
         );
     }
@@ -8886,8 +9082,6 @@ mod tests {
     /// so positioned direct children layout cleanly across the window area.
     #[test]
     fn window_content_layer_fixed_expands_to_window() {
-        use gtk::prelude::*;
-
         let mut backend = backend();
         let window = create(&mut backend, 90, WidgetKind::Window, Some("Fixed Layer"));
         let button = create(&mut backend, 91, WidgetKind::Button, Some("Direct"));
@@ -8899,8 +9093,8 @@ mod tests {
             .window_content_layers
             .get(&window)
             .expect("fixed content layer");
-        assert!(fixed.hexpand(), "window fixed content layer must hexpand");
-        assert!(fixed.vexpand(), "window fixed content layer must vexpand");
+        assert!(fixed.hexpands(), "window fixed content layer must hexpand");
+        assert!(fixed.vexpands(), "window fixed content layer must vexpand");
 
         let button_widget = backend.widgets.get(&button).unwrap().widget();
         assert_eq!(
