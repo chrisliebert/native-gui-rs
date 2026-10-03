@@ -22,6 +22,7 @@ pub enum AccessibleNotification {
     Announcement(String),
 }
 
+#[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiEvent {
     Clicked {
