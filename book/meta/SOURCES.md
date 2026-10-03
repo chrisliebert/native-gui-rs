@@ -44,7 +44,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 38 Debugging & Diagnostics | SRC `src/ui.rs`, `src/error.rs`, `src/backend/mock.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`, `src/async_ui.rs` |
 | 40 Security Considerations | SRC `src/ui.rs`, `src/widgets.rs`, `src/declarative.rs`, `src/async_ui.rs`, DOC `docs/quality/v1-security-and-sbom-audit.md`, `docs/quality/safety-evidence.md`, EX `examples/common/file_manager_core.rs` |
 | 29 File Manager | DOC `docs/prds/prd-file-manager.md`, EX `examples/gui_file_manager.rs`, `examples/mock_file_manager.rs`, `examples/common/file_manager_*.rs` |
-| 30 Paint | DOC `docs/prds/prd-paint-app.md`, EX `examples/gui_paint.rs`, `examples/mock_paint.rs` |
+| 30 Paint | DOC `docs/prds/prd-paint-app.md`, EX `examples/gui_paint.rs`, `examples/mock_paint.rs`, `examples/common/paint_core.rs` |
 | 31 Photo Gallery | DOC `docs/prds/prd-photo-gallery.md`, EX `examples/gui_photo_gallery.rs`, `examples/mock_photo_gallery.rs` |
 | 32 WYSIWYG Builder | DOC `docs/design/wysiwyg-editor-design.md`, `docs/design/wysiwyg-coverage.md`, `docs/guides/designer-export.md`, EX `examples/gui_wysiwyg_editor.rs`, `examples/mock_wysiwyg_editor.rs`, `examples/common/wysiwyg_editor/`, `examples/common/design_export/`, TEST `tests/design_export.rs` |
 | 33 Migration | DOC `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`, DOC `docs/audits/the-webview-tax.md`, DOC `docs/benchmarks/comparison.md` |

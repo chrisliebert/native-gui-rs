@@ -694,7 +694,7 @@ impl TextTypography {
     /// Checks if this typography requests a monospace font.
     pub fn is_monospace(&self) -> bool {
         let lower = self.font_family.to_lowercase();
-        lower.contains("mono") || lower.contains("console") || lower.contains("courier")
+        lower.contains("mono") || lower.contains("consol") || lower.contains("courier")
     }
 
     /// Line height in pixels for this typography.
@@ -1685,12 +1685,14 @@ impl PaintDocument {
             PaintTool::Text => {
                 if let TextInsertionState::Active { bounding_box, .. } = self.text_insertion {
                     if bounding_box.contains(x, y) {
+                        self.stroke = Some(Stroke::new(PaintTool::Text, (x, y)));
                         return StrokeOutcome::Started;
                     }
                 }
                 let _ = self.commit_text_insertion();
                 let typo = TextTypography::default().with_color(self.primary);
                 let _ = self.begin_text_insertion(x, y, typo);
+                self.stroke = Some(Stroke::new(PaintTool::Text, (x, y)));
                 StrokeOutcome::Started
             }
             tool => {

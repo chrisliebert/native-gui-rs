@@ -337,6 +337,17 @@ pub trait Backend: TextMeasure {
         let _ = (widget_id, index);
         Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
     }
+    /// Reports whether the last row of a row widget is currently visible
+    /// (follow-tail detection, B-737): `true` when the lane can observe the
+    /// scroll position and the bottom-most row lies inside the viewport.
+    ///
+    /// Same capability contract as [`Self::visible_anchor_index`]: a lane
+    /// without the `"scroll_anchor"` capability reports the typed refusal,
+    /// and a widget with no rows answers `false` (nothing is at the end).
+    fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let _ = widget_id;
+        Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
+    }
     /// Sets row-major cell data for a data grid widget (legacy string matrix).
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
     /// Sets a virtual data model for a data grid widget.
@@ -1766,7 +1777,11 @@ impl<B: Backend> Ui<B> {
 
         // Read the pre-apply scroll anchor through the lane's capability
         // before touching rows; a refusal skips re-anchoring.
-        let anchor_key = self.visible_anchor(widget_id).ok().flatten();
+        let anchor_key = match self.visible_anchor(widget_id) {
+            Ok(anchor) => anchor,
+            Err(GuiError::UnsupportedCapability(_)) => None,
+            Err(error) => return Err(error),
+        };
         let anchor_old_index =
             anchor_key.and_then(|key| previous.iter().position(|row| row.key == key));
 
@@ -1833,22 +1848,6 @@ impl<B: Backend> Ui<B> {
             }
         }
 
-        // Re-anchor the topmost visible row: by key when it survived, else
-        // clamped from its previous index; a lane that refuses the scroll is
-        // tolerated (the anchor query already proved the capability).
-        if let Some(key) = anchor_key {
-            if !rows.is_empty() {
-                let new_index = rows
-                    .iter()
-                    .position(|row| row.key == key)
-                    .or(anchor_old_index)
-                    .map(|index| index.min(rows.len() - 1));
-                if let Some(index) = new_index {
-                    let _ = self.backend.scroll_to_row(widget_id, index);
-                }
-            }
-        }
-
         self.keyed_rows.insert(widget_id, rows.to_vec());
         let surviving: Vec<RowKey> = selection_keys
             .iter()
@@ -1859,6 +1858,26 @@ impl<B: Backend> Ui<B> {
             self.keyed_selection.remove(&widget_id);
         } else {
             self.keyed_selection.insert(widget_id, surviving);
+        }
+
+        // Re-anchor the topmost visible row: by key when it survived, else
+        // clamped from its previous index. A lane that refuses the scroll is
+        // reported (B-737) instead of dropped. The keyed model already
+        // reflects the rows applied above if this native scroll fails.
+        if let Some(key) = anchor_key {
+            if !rows.is_empty() {
+                let new_index = rows
+                    .iter()
+                    .position(|row| row.key == key)
+                    .or(anchor_old_index)
+                    .map(|index| index.min(rows.len() - 1));
+                if let Some(index) = new_index {
+                    // B-737: a refused restoration is reported, not dropped -
+                    // the apply otherwise left rows written and the viewport
+                    // silently off-anchor.
+                    self.backend.scroll_to_row(widget_id, index)?;
+                }
+            }
         }
         Ok(delta)
     }
@@ -1911,6 +1930,21 @@ impl<B: Backend> Ui<B> {
                 .and_then(|rows| rows.get(index))
                 .map(|row| row.key)
         }))
+    }
+
+    /// Reports whether the last row of a keyed row widget is currently
+    /// visible (follow-tail detection, B-737).
+    ///
+    /// Forwarded to the backend's [`Backend::rows_end_visible`] capability
+    /// (the same `"scroll_anchor"` family as
+    /// [`Self::visible_anchor`]): a lane that cannot observe its scroll
+    /// position reports the typed [`GuiError::UnsupportedCapability`]
+    /// refusal, and a widget whose rows are all above the viewport answers
+    /// `false`.
+    pub fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::VisibleAnchor)?;
+        self.backend.rows_end_visible(widget_id)
     }
 
     /// Returns the keyed selection of a row widget, if any (DX-009).

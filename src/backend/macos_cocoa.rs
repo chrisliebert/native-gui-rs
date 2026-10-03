@@ -7792,6 +7792,22 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::VisibleAnchor)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; the table is backend-owned and both selectors return scalar geometry/count values.
+        unsafe {
+            let count: i64 = msg_send![table, numberOfRows];
+            if count <= 0 {
+                return Ok(false);
+            }
+            let visible: NSRect = msg_send![table, visibleRect];
+            let rows: NSRange = msg_send![table, rowsInRect: visible];
+            Ok(rows.location.saturating_add(rows.length) >= count as usize)
+        }
+    }
+
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DataGridRows)?;
