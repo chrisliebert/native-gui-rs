@@ -4,6 +4,11 @@
 **Canonical offer:** [nrg Assurance](nrg-assurance.md).
 **Execution:** [Sales and launch playbook](nrg-assurance-sales-playbook.md).
 
+**Founder:** Chris Liebert.
+**Live inquiry CTA:** [Email Chris about nrg Assurance](mailto:nrglife825@gmail.com).
+Use this contact route until a separate public landing page is deployed. Do not
+interpret a working email link as staffed contractual support.
+
 This kit contains two availability modes. **Exploratory copy is the default.**
 Use launch copy only after the playbook's publication gates pass. Neither mode
 creates contractual commitments. Prices remain quote-based; there are no
@@ -323,7 +328,8 @@ If your team is evaluating nrg or planning a desktop release, start a conversati
 about your target platforms, essential workflows, and timeline. Engagements are
 quoted and subject to scope and capacity.
 
-**CTA:** Discuss your support needs. See the [offer definition](nrg-assurance.md)
+**CTA:** [Discuss your support needs with Chris Liebert](mailto:nrglife825@gmail.com).
+See the [offer definition](nrg-assurance.md)
 and inspect the [platform evidence](../quality/testing-matrix.md).
 
 ## 6. Outreach email sequence
@@ -349,7 +355,9 @@ If native Rust desktop work is relevant to [company], would a short discussion
 about your required platforms and workflows be useful?
 
 Best,
-[sender name and role]
+Chris Liebert
+nrg maintainer / nrg Assurance
+[nrglife825@gmail.com](mailto:nrglife825@gmail.com)
 
 If this is not relevant, let me know and I will not follow up.
 
@@ -369,7 +377,8 @@ It is not a promise of complete platform parity.
 If helpful, send your target environments and one essential workflow. We can
 discuss whether a review would fit.
 
-[sender signature]
+Chris Liebert
+[nrglife825@gmail.com](mailto:nrglife825@gmail.com)
 
 ### Email 3: Close the loop
 
@@ -382,7 +391,8 @@ to fund a particular capability, we can discuss requirements and capacity.
 
 You can evaluate and use the MIT core without an Assurance subscription.
 
-[sender signature]
+Chris Liebert
+[nrglife825@gmail.com](mailto:nrglife825@gmail.com)
 
 ### Inbound acknowledgment
 
@@ -415,7 +425,7 @@ If your team needs a defined escalation path or help validating a desktop releas
 we would like to learn which environments and workflows matter to you.
 
 Service availability and terms will be confirmed before an engagement.
-Learn more: [approved Assurance page URL].
+Contact Chris Liebert: [nrglife825@gmail.com](mailto:nrglife825@gmail.com).
 
 ### X: four-post exploratory thread
 
@@ -430,7 +440,7 @@ Learn more: [approved Assurance page URL].
    rather than promising parity by subscription.
 4. Building a desktop app with nrg? Tell us your required platforms, workflows,
    and timeline. We are exploring service fit before committing terms:
-   [approved Assurance page URL].
+   Contact Chris Liebert at nrglife825@gmail.com.
 
 ### Rust community post
 
@@ -456,7 +466,7 @@ current matrix rather than treating this proposal as a new parity claim.
 nrg Assurance is available by agreement for scoped desktop engineering support,
 release guidance, and sponsored development. The nrg core remains MIT; no
 Assurance subscription is required to use it. Request a consultation:
-[approved Assurance page URL].
+[Email Chris Liebert](mailto:nrglife825@gmail.com).
 
 ## 8. One-page buyer brief
 
@@ -486,6 +496,8 @@ Response commitments require a signed agreement.
 terms. Dependency obligations remain separate from the nrg MIT license.
 
 **Next step:** Discuss your application requirements and service fit.
+
+**Contact:** Chris Liebert, [nrglife825@gmail.com](mailto:nrglife825@gmail.com).
 
 ## 9. Contact-form and CTA microcopy
 
@@ -518,8 +530,8 @@ The public core remains MIT; third-party license obligations still apply.
 
 ## 10. Editorial and publishing rules
 
-- Replace `[first name]`, `[company]`, signatures, and approved-page placeholders
-  before publishing or sending. None is a live contact address.
+- Replace `[first name]` and `[company]` before sending. Chris's contact email
+  is supplied; any future web-page placeholders still need verified destinations.
 - Website links above are repository-relative authoring references. Retarget
   them to verified public destinations when deploying the page.
 - Use exploratory availability language until commercial launch approval.

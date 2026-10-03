@@ -3,6 +3,12 @@
 **Status:** Internal planning, 2026-10-03 UTC. No approved prices, booked capacity,
 customer results, or live SLA are asserted.
 
+**Owner/contact:** Chris Liebert,
+[nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+Use the [founder operating plan](nrg-assurance-business-plan.md) for business
+setup and capacity, and the [donations runbook](donations-and-sponsorship.md)
+for voluntary support that does not create service entitlements.
+
 Use the [offer definition](nrg-assurance.md) for scope and licensing boundaries,
 and the [marketing kit](nrg-assurance-marketing-kit.md) for customer-facing copy.
 These documents take precedence over older proposed software-subscription tiers
