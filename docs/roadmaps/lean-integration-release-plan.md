@@ -47,13 +47,13 @@ The linker removes code that is **statically unreachable**. It cannot remove cod
 
 ### 2.1 Profiles we document and ship
 
-Cargo profiles are set by the **final application**, not by libraries. nrg therefore documents these profiles (and uses them in its own size lane) rather than imposing them:
+Cargo profiles are set by the **final application**, not by libraries. nrg therefore documents these profiles rather than imposing them. They are also defined in the workspace `Cargo.toml`, so nrg's own examples and size lane use them (`cargo build --profile release-small`):
 
 ```toml
-# Smallest binary on stable Rust.
+# Documented default for shipping apps (D7): small, still fast.
 [profile.release-small]
 inherits = "release"
-opt-level = "z"        # "s" is ~5% larger and usually faster; measure both
+opt-level = "s"        # "z" measured ~5% smaller (690 vs 729 KB) but slower
 lto = "fat"
 codegen-units = 1
 panic = "abort"
@@ -221,7 +221,7 @@ The facade maps `gtk`, `win32`, and `cocoa` to optional dependencies on the back
 4. **B-823: `full`/`developer` feature sets, module features, then widget-family features** (section 3). These go family by family, each with Mock + GTK + Win32 parity and a size-lane measurement.
 5. **B-824: packaging gates.** `cargo package --list` allowlist per published crate, `cargo publish --dry-run` across the workspace, and deletion of the shim crates (decision D3).
 6. **B-826 and B-827:** size lane with committed budgets, then the embedding guide.
-7. **B-831: `theme_listener.rs` cleanup.** Independent; any time.
+7. **B-831: `theme_listener.rs` cleanup** (done), then **B-832: high-contrast detection**. Independent; any time.
 
 Budget targets, to be re-baselined after each step and committed in B-826:
 
@@ -247,12 +247,14 @@ Budget targets, to be re-baselined after each step and committed in B-826:
 | D1 | Default features | **Full library** (`default = ["full"]`); minimal = `default-features = false` |
 | D2 | `#[non_exhaustive]` on `UiEvent`/`WidgetKind`/`GuiError` | **Yes**, before first publish |
 | D3 | Publish the `native-gui-rs` shim | **No.** Delete `crates/nrg_shim` and `crates/native-gui-rs` after migrating `tests/csv_interaction.rs` and B-705 off the `native_gui_rs` alias |
-| D4 | `src/theme_listener.rs` | **Recommended: delete, then salvage** the high-contrast presets and detection into the shipped CAP-004c contract (section 7.1). Awaiting confirmation |
+| D4 | `src/theme_listener.rs` | **Decided 2026-10-03: deleted.** The four presets now ship as `HighContrastPreset` + `Theme::high_contrast` in `theme.rs` (B-831, done). High-contrast detection follows as B-832 |
 | D5 | Builder as its own crate | **Yes**: `apps/nrg-builder`, in this repository |
 | D6 | Repository strategy | **One repository, multi-crate Cargo workspace.** The git-submodule proposal from revision 2 is withdrawn |
-| D7 | Default build profile in docs | **Proposed:** `release-small` with `opt-level="s"`; `release-fast` documented alongside; nightly ultra as opt-in |
+| D7 | Default build profile in docs | **Decided 2026-10-03:** `release-small` with `opt-level="s"`; `release-fast` documented alongside; nightly ultra as opt-in. Both profiles are defined in the workspace `Cargo.toml` |
 
 ### 7.1 Background on `src/theme_listener.rs` (D4)
+
+**Outcome (2026-10-03):** the module is deleted and the presets are salvaged into `theme.rs` (B-831). Detection is B-832. The notes below record the reasoning.
 
 - **It is a 1.7k-line module from B-609/B-621 that has never been compiled:** no `mod theme_listener;` exists, so its 19 tests have never run in CI.
 - **It duplicates shipped code:**
@@ -275,4 +277,5 @@ Budget targets, to be re-baselined after each step and committed in B-826:
 | B-824 | P1 | Per-crate packaging allowlists, workspace `publish --dry-run`, shim deletion |
 | B-826 | P2 | Size/speed lanes, feature matrix, dependency snapshot, budgets |
 | B-827 | P2 | Embedding guide (profiles, ultra recipe, feature table, per-OS Cargo snippets), README, book, claim-ledger row |
-| B-831 | P2 | `theme_listener.rs` cleanup and high-contrast salvage (pending D4 confirmation) |
+| B-831 | P2 | `theme_listener.rs` deleted; presets salvaged into `theme.rs` (done) |
+| B-832 | P2 | System high-contrast detection through the CAP-004c contract, Mock + GTK + Win32 |

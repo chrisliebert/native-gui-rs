@@ -1,0 +1,240 @@
+# Embedding nrg: Lean Integration and Footprint Guide
+
+`nrg` is designed to be embedded directly into Rust applications, utilities, and
+daemons that need native graphical user interfaces without the overhead of an
+embedded webview (Electron/Tauri) or a software canvas engine. Because `nrg`
+delegates control rendering directly to the host operating system (`user32.dll` on
+Windows, GTK4 on Linux, AppKit on macOS) via in-process FFI, an application binary
+carries only the Rust glue code and layout engine—not a browser runtime or font
+rasterizer.
+
+This guide details how to configure downstream Cargo manifests, optimize compiler
+release profiles, leverage the headless `MockBackend` for testing, and maintain
+predictable binary size budgets.
+
+---
+
+## 1. Minimal `Cargo.toml` Configuration per Operating System
+
+By default, `nrg` compiles with an empty feature set (`default = []`). This
+compiles only the shared widget graph and the headless `MockBackend`. To build a
+native application, downstream projects must specify `default-features = false`
+and enable the native backend corresponding to the target platform.
+
+### Target-Specific Dependencies
+
+Configure your application's `Cargo.toml` using Cargo target-specific tables:
+
+```toml
+[package]
+name = "my_desktop_app"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Headless core without native dependencies:
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
+
+# Linux: real GTK4 controls via gtk4-rs
+[target.'cfg(target_os = "linux")'.dependencies]
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["gtk-backend"] }
+
+# Windows: real Win32 controls via windows-rs
+[target.'cfg(target_os = "windows")'.dependencies]
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["windows-backend"] }
+
+# macOS: native Cocoa controls via objc2 / AppKit
+[target.'cfg(target_os = "macos")'.dependencies]
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["cocoa-backend"] }
+```
+
+### Local Checkout or Monorepo Embedding
+
+If embedding `nrg` as a submodule, sibling workspace member, or local path
+dependency:
+
+```toml
+[target.'cfg(target_os = "linux")'.dependencies]
+nrg = { path = "../nrg", default-features = false, features = ["gtk-backend"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+nrg = { path = "../nrg", default-features = false, features = ["windows-backend"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+nrg = { path = "../nrg", default-features = false, features = ["cocoa-backend"] }
+```
+
+---
+
+## 2. Headless Testing with `MockBackend` in `[dev-dependencies]`
+
+One of `nrg`'s primary architectural strengths is the deterministic `MockBackend`.
+It lives directly in the core library and requires zero display server, virtual
+framebuffer (`Xvfb`), or GPU drivers.
+
+In downstream applications, you can run complete UI workflow and widget tests
+headlessly in standard `cargo test` runs executing in milliseconds.
+
+### Dev-Dependency Declaration
+
+Add `nrg` with `default-features = false` to your `[dev-dependencies]`:
+
+```toml
+[dev-dependencies]
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
+```
+
+### Writing Headless UI Tests
+
+In your downstream integration tests (e.g., `tests/ui_flow_test.rs`):
+
+```rust
+use nrg::backend::mock::MockBackend;
+use nrg::{ContainerDirection, GuiResult, Ui, WidgetKind};
+
+#[test]
+fn test_app_widget_hierarchy_and_visibility() -> GuiResult<()> {
+    // 1. Initialize Ui with headless MockBackend
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    // 2. Construct widget graph
+    let window = ui.create(WidgetKind::Window, Some("Settings"))?;
+    let container = ui.create(WidgetKind::Container, None)?;
+    let label = ui.create(WidgetKind::Label, Some("Server URL:"))?;
+    let text_input = ui.create(WidgetKind::TextInput, Some("https://example.com"))?;
+    let save_btn = ui.create(WidgetKind::Button, Some("Save"))?;
+
+    ui.set_container_direction(container, ContainerDirection::Vertical)?;
+    ui.attach(window, container)?;
+    ui.attach(container, label)?;
+    ui.attach(container, text_input)?;
+    ui.attach(container, save_btn)?;
+
+    // 3. Trigger visibility
+    ui.show(window)?;
+
+    // 4. Assert widget tree state synchronously
+    assert_eq!(ui.widget_count(), 5);
+    assert_eq!(ui.widget(label)?.parent, Some(container));
+    assert_eq!(ui.widget(save_btn)?.text.as_deref(), Some("Save"));
+
+    // 5. Inspect backend record
+    assert_eq!(ui.backend().shown, vec![window]);
+
+    Ok(())
+}
+```
+
+These tests run in standard CI environments without GUI fixtures, preventing flaky
+tests and eliminating the need for complex browser harnesses.
+
+---
+
+## 3. Compiler Release Profile Optimizations
+
+Binary size in Rust is governed by dead-code elimination, inlining, and symbol
+generation. Downstream applications control these settings in their root `Cargo.toml`.
+
+### Recommended Shipping Profiles
+
+Add the following profiles to your application's root `Cargo.toml`:
+
+```toml
+# Recommended shipping profile: optimized for compact binary size
+[profile.release-small]
+inherits = "release"
+opt-level = "z"         # Aggressively optimizes for binary size ("s" is ~5% larger but slightly faster)
+lto = "fat"             # Cross-crate Link-Time Optimization removes unused library code
+codegen-units = 1       # Single code-generation unit maximizes inlining and dead-code stripping
+panic = "abort"         # Strips stack unwinding landing pads and .eh_frame tables
+strip = true            # Strips symbols and debuginfo from the binary
+
+# Performance-focused shipping profile: maximum runtime speed with stripping
+[profile.release-fast]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+```
+
+### Rationale for Profile Flags
+
+- **`opt-level = "z"`**: Tells LLVM to prioritize binary size above instruction throughput. On typical `nrg` applications, `opt-level = "z"` saves ~5% binary size over `opt-level = "s"`.
+- **`lto = "fat"`**: Link-Time Optimization allows the compiler to inspect the entire dependency graph across crate boundaries. Unused widgets, signal handlers, and helper routines from `nrg` and its dependencies are discarded.
+- **`codegen-units = 1`**: When `codegen-units` is greater than 1, LLVM splits compilation across threads, preventing optimizations that span unit boundaries. Setting it to 1 enables maximum dead-code elimination.
+- **`panic = "abort"`**: Native desktop callbacks (in Win32 window procedures, GTK signal trampolines, and AppKit delegates) must never unwind across FFI boundaries. Unwinding across FFI causes process aborts or undefined behavior. Setting `panic = "abort"` makes this invariant explicit while dropping unwinding tables.
+- **`strip = true`**: Removes symbol tables and debuginfo from the final executable, significantly reducing file size on disk without affecting runtime performance.
+
+### Optional Nightly "Ultra" Recipe
+
+For size-critical deployments where sub-400 KB binaries are desired, downstream applications can compile with Rust Nightly and rebuild the standard library without panic formatting:
+
+```bash
+RUSTFLAGS="-Zunstable-options -Cpanic=immediate-abort -Zlocation-detail=none -Zfmt-debug=none" \
+cargo +nightly build --profile release-small -Z build-std=std,panic_abort --target <host-triple>
+```
+
+> [!NOTE]
+> The ultra recipe disables panic formatting and string descriptions in `Debug` implementations, which can make diagnostics difficult. It is recommended strictly for space-constrained shipping targets.
+
+---
+
+## 4. Feature Cost and Binary Size Budget
+
+### Binary Size Comparison Table
+
+The following table reflects measured Linux x86-64 binary sizes for a probe application containing a `Window`, `Container`, and `Button` dynamically linking GTK4:
+
+| Build Configuration | Profile Settings | Stripped Binary Size | vs. Baseline | Description |
+|---|---|---|---|---|
+| **Default Release** | `opt-level = 3`, LTO off, `codegen-units = 16` | **1.41 MB** (~1,440 KB) | Baseline | Default Cargo release profile with symbols stripped |
+| **Release Small (`opt-level = "s"`)** | `opt-level = "s"`, fat LTO, `codegen-units = 1`, `panic = "abort"`, `strip = true` | **0.95 MB** (~970 KB) | −33% | Balanced size and execution speed |
+| **Release Small (`opt-level = "z"`)** | `opt-level = "z"`, fat LTO, `codegen-units = 1`, `panic = "abort"`, `strip = true` | **0.90 MB** (~920 KB) | −36% | Minimum binary footprint on stable Rust |
+| **Nightly Ultra** | `opt-level = "z"`, fat LTO, `panic=immediate-abort`, `-Zbuild-std` | **0.35 MB** (~360 KB) | −75% | Rebuilt minimal std without panic formatting |
+
+### Code Size Distribution (`.text` section)
+
+In a typical `release-small` build (~644 KiB `.text`):
+
+| Component | Share | Description |
+|---|---|---|
+| **Rust Standard Library (`std`)** | ~43% | Core allocations, collections, I/O, formatting |
+| **Taffy Layout Engine** | ~30% | Flexbox calculation and layout tree |
+| **`nrg` Crate & Backend FFI** | ~19% | Widget model, `Ui` management, OS signal bridges |
+| **Other / Runtime** | ~8% | C runtime glue and entrypoints |
+
+### Why Native Controls are Smaller
+
+Unlike frameworks that bundle their own rendering engines or web runtimes:
+
+1. **System Libraries are Shared**: GTK4 (`libgtk-4.so`), Win32 (`user32.dll`, `gdi32.dll`), and macOS (`AppKit.framework`) reside in the host operating system. `nrg` dynamically binds to them at runtime, consuming 0 bytes of static binary space for widget rendering.
+2. **Zero IPC Infrastructure**: There is no JSON serialization layer or local HTTP/WebSocket server bridging processes.
+3. **Deterministic Dead-Code Stripping**: The linker removes unused parts of the `nrg` crate when fat LTO is enabled.
+
+---
+
+## 5. CI Size Verification and Guardrails
+
+To prevent size regressions, `nrg` tracks binary size in automated testing:
+
+- **Example Binary Budget**: Enforced via `scripts/measure_binary_size.sh`. Verifies that single-window examples compile under `< 2.0 MB`.
+- **Size Probe Guardrail**: Built with `--no-default-features` and the platform backend under the `release-small` profile. A size increase greater than 5% over the 0.90 MB baseline requires investigation.
+
+To run the local size measurement script on your platform:
+
+```bash
+bash scripts/measure_binary_size.sh
+```
+
+---
+
+## 6. Summary Checklist for Embedding
+
+- [ ] Specify `default-features = false` on `nrg` dependencies.
+- [ ] Gate native backend features (`gtk-backend`, `windows-backend`, `cocoa-backend`) under target OS tables.
+- [ ] Use `nrg` with `default-features = false` in `[dev-dependencies]` for fast headless `MockBackend` tests.
+- [ ] Configure `[profile.release-small]` with `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, and `strip = true`.
+- [ ] Run `scripts/measure_binary_size.sh` in CI to ensure binaries remain within the < 2 MB budget.

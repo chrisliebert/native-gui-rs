@@ -266,3 +266,8 @@
 - Verification: `python scripts/check_book.py`; `cargo test --example
   mock_photo_gallery` (110 passed); GTK Xvfb resize run at 1100x740,
   1800x1000 and 1000x650.
+
+- 2026-10-03 (B-831, lean plan D4/D7): `part-2-building-applications/ch-12-themes-styling-artprov.md`
+  now covers `Theme::high_contrast` / `HighContrastPreset`, which were salvaged from the
+  deleted, never-compiled `src/theme_listener.rs`. It points to B-832 for OS high-contrast
+  detection. Verification: `cargo test --lib` (338 passed), `python scripts/check_book.py`.

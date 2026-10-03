@@ -6,6 +6,22 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+- `HighContrastPreset` (`BlackOnWhite`, `WhiteOnBlack`, `Desert`, `NightSky`)
+  and `Theme::high_contrast(preset)` in `src/theme.rs`. Unit tests verify that
+  every text, accent, border, warning, and error token meets WCAG 2.1 AAA
+  (at least 7:1) against the background and surface (B-831).
+- `release-small` (`opt-level = "s"`, fat LTO, `codegen-units = 1`,
+  `panic = "abort"`, stripped) and `release-fast` (`opt-level = 3`, same
+  settings) Cargo profiles. They implement lean-integration decision D7;
+  `release-small` is the documented default for shipping apps.
+
+### Removed
+- `src/theme_listener.rs` (decision D4). The module was never part of the
+  public API and duplicated the shipped CAP-004c system-theme contract. Its
+  palettes now live in `theme.rs`; system high-contrast detection is tracked as
+  B-832. The accessibility conformance recipe now uses the shipped API.
+
 ### Documentation
 - Added the lean integration release plan
   (`docs/roadmaps/lean-integration-release-plan.md`, revision 3). Everything

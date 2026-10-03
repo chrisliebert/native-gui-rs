@@ -65,6 +65,14 @@ theme.colors.accent = Color::rgb(0x7A, 0x1F, 0x89);   // your brand
 ui.set_theme(theme)?;
 ```
 
+For low-vision users, `Theme::high_contrast(preset)` returns one of four built-in
+high-contrast token sets: `HighContrastPreset::BlackOnWhite`, `WhiteOnBlack`,
+`Desert`, and `NightSky`. They are modeled on the Windows contrast themes and GTK's
+`HighContrast`/`HighContrastInverse`. Unit tests check every foreground token
+against `background` and `surface` at WCAG 2.1 AAA (at least 7:1). Offer the presets
+as an explicit user setting for now. The backends report only the system light/dark
+preference; detecting the OS high-contrast switch is backlog item B-832.
+
 Spacing and typography scales are similarly direct (`ThemeSpacing { xs, sm, md, lg,
 xl }`, `ThemeTypography { body_size, label_size, title_size, heading_size }`); use
 them in your layout code instead of magic numbers and a rebrand becomes a

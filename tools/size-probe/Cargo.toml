@@ -1,0 +1,39 @@
+[package]
+name = "size-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+nrg = { path = "../..", default-features = false }
+
+[features]
+default = []
+gtk-backend = ["nrg/gtk-backend"]
+windows-backend = ["nrg/windows-backend"]
+cocoa-backend = ["nrg/cocoa-backend"]
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release-small]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release-fast]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
