@@ -131,6 +131,7 @@ fn parse_widget_kind(label: &str) -> WidgetKind {
         "ComboBox" => WidgetKind::ComboBox,
         "ProgressBar" => WidgetKind::ProgressBar,
         "Calendar" => WidgetKind::Calendar,
+        "RichText" => WidgetKind::RichText,
         _ => WidgetKind::Label,
     }
 }
@@ -173,6 +174,7 @@ fn kind_name(kind: WidgetKind) -> &'static str {
         WidgetKind::FontDialog => "FontDialog",
         WidgetKind::Toolbar => "Toolbar",
         WidgetKind::Calendar => "Calendar",
+        WidgetKind::RichText => "RichText",
     }
 }
 
