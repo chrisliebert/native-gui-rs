@@ -2,6 +2,19 @@
 
 ## Maintenance updates
 
+### Dev-cycle Wave 1–2 closeout: Cocoa pickers, Calendar, dynamic accessibility, async shutdown (2026-10-03 UTC)
+
+- Trigger: `/dev-cycle` 2026-10-03, rows B-688, B-690, B-691, B-716, B-718.
+- Chapter 21:
+  - Cocoa now maps `ColorDialog` and `FontDialog` to `NSColorPanel` and `NSFontPanel` push buttons.
+  - The `Calendar` row (`NSDatePicker`) was added.
+  - The stale refusal rows were removed from Table 21.3, and the "in development" list was trimmed.
+- Chapter 11 and Appendix A: picker honesty callouts now separate the Cocoa mapping from the GTK/Win32 rows B-095/B-097. Calendar status and example were added.
+- Chapter 17: picker-setter refusal is now per lane.
+- Chapter 37: added `AccessibleNotification` / `post_accessible_notification` as automatic item 5 with an honesty callout, plus a gap-matrix row (GTK B-720, Win32 B-721).
+- Chapter 15: the "closed means stop" rule now covers discarded queued commands and `Ui::shutdown`.
+- Verified against `src/events.rs`, `src/ui.rs` and `src/backend/macos_cocoa.rs` (selectors and the multi-date refusal). `check_book.py` reports 0 issues. OUTLINE pages refreshed for ch-11, 15, 21, 37 and ap-a. Chapter 17 is unchanged at 10.3 pp.
+
 ### Reconcile CAP-026 design claims with shipped GPU behavior (2026-10-03 UTC)
 
 - Trigger: B-715 / CAP-026 implementation-status reconciliation.

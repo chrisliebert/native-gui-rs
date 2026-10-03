@@ -42,8 +42,8 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `VulkanCanvas` | GPU host surface on Win32/GTK4; Cocoa returns `UnsupportedWidget` | `set_size`, `draw_demo_cube`, `vulkan_canvas_handle` | pointer/key where supported | custom class / `DrawingArea`+native window / proposed `NSView`+`CAMetalLayer` (CAP-026, not implemented; [decision](../../docs/decisions/cap-026-gpu-surface-contract.md)) |
 | `FileChooserDialog` | Native file/folder picker | `set_text` (label), `set_file_chooser_mode`†, `set_icon` | `SelectionChanged` (path or cancel) | `GetOpenFileName`-family / `FileDialog` / `NSOpenPanel` |
 | `AlertDialog` | Native alert with severity | `set_text`, `set_alert_level` | (none — fire and forget) | `MessageBoxW` / `AlertDialog` / `NSAlert` |
-| `ColorDialog` | Portable colour picker (RGBA) | `set_color_dialog_data` (initial colour, custom palette, flags) | `ColorChanged` (live, capability-gated), `ColorSelected` (accept/cancel) | native mappings tracked as B-095; Mock reference today |
-| `FontDialog` | Portable font picker | `set_font_dialog_data` (descriptor, effects, size range) | `FontChanged` (live, clamped), `FontSelected` (accept/cancel), `HelpRequested` where supported | native mappings tracked as B-097; Mock reference today |
+| `ColorDialog` | Portable colour picker (RGBA) | `set_color_dialog_data` (initial colour, custom palette, flags) | `ColorChanged` (live, capability-gated), `ColorSelected` (accept/cancel) | Mock reference; Cocoa `NSColorPanel` (B-691); GTK/Win32 mappings tracked as B-095 |
+| `FontDialog` | Portable font picker | `set_font_dialog_data` (descriptor, effects, size range) | `FontChanged` (live, clamped), `FontSelected` (accept/cancel), `HelpRequested` where supported | Mock reference; Cocoa `NSFontPanel` (B-691); GTK/Win32 mappings tracked as B-097 |
 | `Toolbar` | Tool strip with stable tool ids and art-provider icons (`IconRole`) | `set_toolbar_items`, `set_toolbar_orientation`, `update_tool`, `set_tool_state` (silent, radio-exclusive) | `ToolActivated`, `ToolToggled`, `ToolDropdown`, `ToolHovered`, `ToolContext` | `TOOLBARCLASSNAME` + `ILC_COLOR32` icon image list (B-390/B-483) / `Box` composition with `gtk::Image` icons (B-435/B-483) / `NSToolbar` (horizontal only) |
 
 † Capability-guarded setter: lanes without support return
@@ -54,8 +54,8 @@ representative control per lane; exact mappings live in Chapters 18–21.
 Captured kinds rendered as the native control the reference lane draws, grouped by the
 same categories the Controls Lab catalog uses. The captures are the repository's
 own Windows Win32 screenshots (the full per-lane set lives in
-`docs/screenshot-gallery.md`); ColorDialog and FontDialog rows state the missing
-native mappings instead of showing placeholders. Calendar has a dedicated `gui_widget_calendar` example (B-716); its
+`docs/screenshot-gallery.md`); ColorDialog and FontDialog rows state the remaining
+GTK/Win32 mappings instead of showing placeholders. Calendar has a dedicated `gui_widget_calendar` example (B-716); its
 macOS capture lands with the next capture run, and it remains a partial native contract; see its
 [reference entry](../../docs/reference/widget-reference.md#calendar).
 
