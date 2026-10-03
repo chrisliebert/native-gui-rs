@@ -83,6 +83,7 @@ fn row_index(kind: WidgetKind) -> usize {
         WidgetKind::FontDialog => 28,
         WidgetKind::Toolbar => 29,
         WidgetKind::Calendar => 30,
+        WidgetKind::RichText => 31,
     }
 }
 
@@ -367,6 +368,15 @@ pub const COVERAGE: &[KindCoverage] = &[
         preview: true,
         builder: true,
         justification: "",
+    },
+    KindCoverage {
+        kind: WidgetKind::RichText,
+        palette_group: None,
+        scene: SceneSupport::FrameAndLabel,
+        inspector: &["geometry"],
+        preview: true,
+        builder: true,
+        justification: "Shared model only until native backend implementations (B-796..B-798) land; not placeable from the palette yet.",
     },
 ];
 
