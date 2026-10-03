@@ -5,8 +5,8 @@
 #   1. the window of the launched process is located by enumeration (never the
 #      foreground window, which may belong to the editor or another app),
 #      console host windows are never selected (a console-subsystem example
-#      also owns one, and it is often larger than the real GUI window), and a
-#      window whose class starts with "NativeGuiRs" is preferred,
+#      also owns one, and it is often larger than the real GUI window), and
+#      only windows whose class starts with "NativeGuiRs" are eligible,
 #   2. window rectangles are read as physical pixels (thread DPI awareness),
 #      so the crop matches the on-screen window exactly,
 #   3. the window is raised above overlapping windows before the region is
@@ -184,12 +184,10 @@ public class Win32Capture {
 
     /// <summary>
     /// Largest visible, titled, non-tool top-level window of the process.
-    /// Console host windows are never candidates: a console-subsystem example
-    /// also owns one, and it is often larger than the real GUI window. A
-    /// window whose class starts with "NativeGuiRs" is preferred over the
-    /// plain largest-window pick so the example frame always wins.
+    /// Console host windows are never candidates. When supplied, expectedClass
+    /// restricts selection to the example's known native window class.
     /// </summary>
-    public static IntPtr FindWindowForProcess(uint processId) {
+    public static IntPtr FindWindowForProcess(uint processId, string expectedClass) {
         IntPtr best = IntPtr.Zero;
         long bestArea = 0;
         IntPtr bestNative = IntPtr.Zero;
@@ -203,6 +201,7 @@ public class Win32Capture {
             if (GetWindowTextLength(hWnd) == 0) { return true; }
             string className = GetWindowClassName(hWnd);
             if (IsConsoleWindowClass(className)) { return true; }
+            if (!String.IsNullOrEmpty(expectedClass) && !className.Equals(expectedClass, StringComparison.OrdinalIgnoreCase)) { return true; }
             RECT rect;
             if (!GetWindowRect(hWnd, out rect)) { return true; }
             long width = rect.Right - rect.Left;
@@ -210,12 +209,15 @@ public class Win32Capture {
             if (width < 80 || height < 80) { return true; }
             long area = width * height;
             if (area > bestArea) { bestArea = area; best = hWnd; }
-            if (className.StartsWith("NativeGuiRs", StringComparison.OrdinalIgnoreCase) && area > bestNativeArea) {
-                bestNativeArea = area;
-                bestNative = hWnd;
+            if (area > bestNativeArea) {
+                if (className.StartsWith("NativeGuiRs", StringComparison.OrdinalIgnoreCase)) {
+                    bestNativeArea = area;
+                    bestNative = hWnd;
+                }
             }
             return true;
         }, IntPtr.Zero);
+        if (!String.IsNullOrEmpty(expectedClass)) { return best; }
         return bestNative != IntPtr.Zero ? bestNative : best;
     }
 
@@ -648,13 +650,14 @@ foreach ($ex in $TargetExamples) {
     try {
         # Locate the example's own top-level window. The foreground window is
         # never used: it may belong to the editor or another application.
+        $expectedClass = if ($ex -eq 'gui_artprov') { 'NativeGuiRsArtprov' } else { '' }
         $hWnd = [IntPtr]::Zero
         $deadline = (Get-Date).AddSeconds($WindowTimeout)
         while ((Get-Date) -lt $deadline) {
             Start-Sleep -Milliseconds 250
             $proc.Refresh()
             if ($proc.HasExited) { break }
-            $hWnd = [Win32Capture]::FindWindowForProcess([uint32]$proc.Id)
+            $hWnd = [Win32Capture]::FindWindowForProcess([uint32]$proc.Id, $expectedClass)
             if ($hWnd -ne [IntPtr]::Zero) { break }
         }
 
@@ -851,4 +854,3 @@ Write-Host "========================================================" -Foregroun
 
 Write-Host "`nUpdating cross-platform gallery and manifest..." -ForegroundColor Cyan
 python scripts/update_screenshot_gallery.py
-

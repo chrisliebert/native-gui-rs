@@ -2047,7 +2047,14 @@ pub struct GtkBackend {
 
 impl GtkBackend {
     pub fn new(app_id: &str) -> Self {
-        let app = gtk::Application::builder().application_id(app_id).build();
+        // B-809: NON_UNIQUE makes every process its own primary instance
+        // (Win32/Cocoa parity). A unique app launched while another process
+        // owns the id registers as a *remote* instance, and creating a
+        // window on it segfaults inside GTK.
+        let app = gtk::Application::builder()
+            .application_id(app_id)
+            .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
+            .build();
         app.connect_activate(|_| {});
         // PERF-005b/B-540: keep the registration result instead of dropping
         // it. A `GApplication` that failed to register (a colliding id, a
@@ -4684,8 +4691,21 @@ impl Backend for GtkBackend {
             NativeWidget::DatePicker(value) => value.button.set_label(text),
             NativeWidget::LinkLabel(value) => value.set_label(text),
             NativeWidget::AlertDialog(value) => value.set_label(text),
-            NativeWidget::TextInput(value) => value.set_text(text),
-            NativeWidget::TextArea(value) => value.buffer().set_text(text),
+            // B-809: rewriting identical text resets the cursor to 0, so an
+            // app that echoes `TextChanged` back through `set_text` would
+            // insert each keystroke at the start ("fish" -> "hsif").
+            NativeWidget::TextInput(value) => {
+                if value.text() != text {
+                    value.set_text(text);
+                }
+            }
+            NativeWidget::TextArea(value) => {
+                let buffer = value.buffer();
+                let (start, end) = buffer.bounds();
+                if buffer.text(&start, &end, true) != text {
+                    buffer.set_text(text);
+                }
+            }
             NativeWidget::Checkbox(value) => value.set_label(Some(text)),
             NativeWidget::GroupBox(value) => {
                 let Some(frame) = &value.label_frame else {

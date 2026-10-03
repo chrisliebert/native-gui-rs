@@ -6290,6 +6290,12 @@ impl Backend for Win32Backend {
         let old_text =
         // SAFETY: The edit HWND is live on the UI thread; text and UTF-16 buffers remain valid through synchronous control calls and selection offsets are clamped to current text length.
         unsafe { window_text(widget.hwnd) };
+        // B-809: SetWindowTextW on an edit control moves the caret to 0, so
+        // echoing unchanged text from a TextChanged handler would reverse
+        // typed input; identical text is a no-op.
+        if old_text == text {
+            return Ok(());
+        }
         let text_w = to_wide(&text);
 
         // SAFETY: The edit HWND is live on the UI thread; text and UTF-16 buffers remain valid through synchronous control calls and selection offsets are clamped to current text length.
