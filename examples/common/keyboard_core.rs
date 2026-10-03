@@ -12,7 +12,7 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 /// Widgets created by [`KeyboardDemo::build`].
 #[derive(Debug, Clone, Copy)]
@@ -69,6 +69,8 @@ impl KeyboardDemo {
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.attach(window, root)?;
+        ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.set_flex_grow(root, 1.0)?;
 
         let heading = ui.create(
             WidgetKind::Label,
@@ -127,7 +129,8 @@ impl KeyboardDemo {
         let log_list = ui.create(WidgetKind::DataList, None)?;
         ui.attach(root, log_list)?;
         ui.set_position(log_list, 20, 198)?;
-        ui.set_size(log_list, 760, 230)?;
+        ui.set_min_size(log_list, 480, 180)?;
+        ui.set_flex_grow(log_list, 1.0)?;
 
         // Contract notes: the rules the stream above demonstrates. These are
         // documentation, not fabricated events.

@@ -1,0 +1,246 @@
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts/benchmarks/runner"))
+import runner  # noqa: E402
+
+
+def provenance() -> dict:
+    return {
+        "repo_commit": "a" * 40,
+        "tree_state": "clean",
+        "tree_sha256": "0" * 64,
+        "adapter_source_sha256": "1" * 64,
+        "dependency_lock_sha256": "2" * 64,
+        "toolchain": "fixture-only",
+        "build_flags": [],
+        "jobs": 1,
+        "framework_version": "fixture-only",
+        "backend_version": "fixture-only",
+        "renderer_version": "fixture-only",
+        "host": {
+            "cpu": "fixture-only",
+            "gpu": {"status": "unavailable", "reason": "synthetic test"},
+            "ram_bytes": 1024,
+            "architecture": "x86_64",
+            "os": "Linux fixture",
+            "kernel": "fixture-only",
+            "driver": {"status": "unavailable", "reason": "synthetic test"},
+            "power_profile": {"status": "unavailable", "reason": "synthetic test"},
+            "display_refresh_hz": {"status": "unavailable", "reason": "synthetic test"},
+            "display_scale": {"status": "unavailable", "reason": "synthetic test"},
+            "font_sha256": "3" * 64,
+        },
+    }
+
+
+def manifest(command: list[str]) -> dict:
+    mode = "process-cold/warm-filesystem-cache"
+    return {
+        "task": "W1",
+        "framework": "nrg",
+        "backend": "gtk4",
+        "renderer": "native-gtk",
+        "cache_mode": mode,
+        "cache_evidence": {
+            "mode": mode, "method": "fixture-only", "reason": "synthetic test",
+        },
+        "block": 0,
+        "session": 0,
+        "paired_order": runner.paired_order("W1", 0, 0),
+        "timeout_s": 0.3,
+        "command": command,
+        "provenance": provenance(),
+        "observer": {
+            "status": "calibrated",
+            "kind": "external-changed-region",
+            "calibration_evidence_sha256": "4" * 64,
+            "calibration": {
+                "status": "calibrated",
+                "error_samples_ms": [1.0],
+                "observer_cost_ns": 1_000_000,
+                "task_duration_ns": 100_000_000,
+                "resolution_ns": 1_000_000,
+                "claimed_effect_ns": 2_000_000,
+            },
+        },
+    }
+
+
+def marker_script(*, include_complete: bool = True) -> str:
+    events = [
+        ("ready", {}),
+        ("input", {"source": "supported-ui-api", "count": 1}),
+        ("presentation", {
+            "observer_kind": "external-changed-region",
+            "evidence_sha256": "5" * 64,
+        }),
+    ]
+    if include_complete:
+        events.append(("complete", {"oracle_pass": True, "durable_output": True}))
+    return (
+        "import json,time\n"
+        "request=json.loads(input())\n"
+        "now=lambda:time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)\n"
+        f"events={events!r}\n"
+        "for name,extra in events:\n"
+        " event={'event':name,'timestamp_ns':now(),'clock_domain':'CLOCK_MONOTONIC_RAW',**extra}\n"
+        " print(json.dumps(event),flush=True)\n"
+    )
+
+
+class RunnerTests(unittest.TestCase):
+    def test_paired_order_is_reproducible_and_task_specific(self) -> None:
+        first = runner.paired_order("W1", 7, 1)
+        self.assertEqual(first, runner.paired_order("W1", 7, 1))
+        self.assertEqual(set(first), {"nrg", "eframe", "iced", "slint", "fltk-rs", "tauri"})
+        self.assertEqual(
+            set(runner.paired_order("W5", 7, 1)),
+            {"nrg", "tauri"},
+        )
+        self.assertNotEqual(first, runner.paired_order("W1", 7, 2))
+
+    def test_observer_calibration_accepts_exact_limits_and_rejects_excess(self) -> None:
+        at_limits = runner.calibrate_observer(
+            error_samples_ms=[1.0], observer_cost_ns=1_000_000,
+            task_duration_ns=100_000_000, resolution_ns=1_000_000,
+            claimed_effect_ns=2_000_000,
+        )
+        self.assertEqual(at_limits["status"], "calibrated")
+        over_limits = runner.calibrate_observer(
+            error_samples_ms=[1.0001], observer_cost_ns=1_010_000,
+            task_duration_ns=100_000_000, resolution_ns=2_000_000,
+            claimed_effect_ns=2_000_000,
+        )
+        self.assertEqual(over_limits["status"], "invalid")
+        self.assertEqual(len(over_limits["reasons"]), 3)
+
+    def test_fixture_launch_protocol_records_markers_but_stays_unscored(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "fixture.json"
+            config = manifest([sys.executable, "-c", marker_script()])
+            raw = runner.run_manifest(config, output, synthetic=True)
+            self.assertEqual(raw["status"], "invalid")
+            self.assertFalse(raw["complete"])
+            self.assertEqual(
+                [len(raw["markers"][name]) for name in
+                 ("ready", "input", "presentation", "complete")],
+                [1, 1, 1, 1],
+            )
+            self.assertTrue(any("attribution" in reason for reason in raw["reasons"]))
+            self.assertEqual(json.loads(output.read_text()), raw)
+
+    def test_timeout_records_failure_and_cleans_owned_process_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            pid_file = Path(directory) / "child.pid"
+            command = [
+                sys.executable, "-c",
+                "import subprocess,sys,time; "
+                "p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']); "
+                f"open({str(pid_file)!r},'w').write(str(p.pid)); time.sleep(30)",
+            ]
+            config = manifest(command)
+            config["timeout_s"] = 0.15
+            raw = runner.run_manifest(config, Path(directory) / "timeout.json", synthetic=True)
+            self.assertEqual(raw["status"], "failed")
+            self.assertTrue(raw["process"]["timed_out"])
+            self.assertTrue(raw["process"]["cleanup_verified"])
+            child_pid = int(pid_file.read_text())
+            deadline = time.monotonic() + 2
+            while Path(f"/proc/{child_pid}").exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertFalse(Path(f"/proc/{child_pid}").exists())
+
+    def test_early_exit_is_failed_and_not_complete(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            raw = runner.run_manifest(
+                manifest([sys.executable, "-c", "pass"]),
+                Path(directory) / "early.json",
+                synthetic=True,
+            )
+            self.assertEqual(raw["status"], "failed")
+            self.assertFalse(raw["complete"])
+            self.assertTrue(any("before its completion marker" in reason
+                                for reason in raw["reasons"]))
+
+    def test_cleanup_signal_failure_is_reported(self) -> None:
+        process = subprocess.Popen(
+            [sys.executable, "-c", "import time;time.sleep(30)"],
+            start_new_session=True,
+        )
+        try:
+            identity = runner.read_proc_identity(process.pid)
+            self.assertIsNotNone(identity)
+            with mock.patch.object(runner.os, "killpg", side_effect=PermissionError("denied")), \
+                    mock.patch.object(runner.os, "kill", side_effect=PermissionError("denied")):
+                ok, errors = runner.terminate_owned(
+                    process, identity.start_ticks, {process.pid: identity.start_ticks},
+                    grace_s=0,
+                )
+            self.assertFalse(ok)
+            self.assertTrue(errors)
+        finally:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait(timeout=2)
+
+    def test_incomplete_tauri_process_and_service_attribution_is_rejected(self) -> None:
+        evidence = {
+            "status": "complete",
+            "provider": "linux-cgroup-v2",
+            "inventory_complete": False,
+            "unattributed_services": ["WebKitNetworkProcess"],
+            "processes": [{"pid": 10, "start_ticks": 20, "role": "app"}],
+            "cgroup_pids": [10],
+            "service_registrations": [],
+        }
+        reasons = runner.validate_attribution(
+            evidence, "tauri", ["webview", "renderer", "utility"],
+        )
+        self.assertTrue(any("inventory is incomplete" in reason for reason in reasons))
+        self.assertTrue(any("unattributed" in reason for reason in reasons))
+        self.assertTrue(any("role inventory" in reason for reason in reasons))
+
+    def test_raw_schema_provenance_and_incomplete_artifact_rejection(self) -> None:
+        raw = runner._new_raw(manifest(["fixture"]), synthetic=True)
+        raw["status"] = "invalid"
+        raw["complete"] = True
+        raw["reasons"] = []
+        raw["provenance"]["tree_sha256"] = "not-a-hash"
+        raw["unexpected"] = True
+        reasons = runner.validate_raw(raw)
+        self.assertTrue(any("non-measured result cannot be complete" in reason
+                            for reason in reasons))
+        self.assertTrue(any("tree_sha256" in reason for reason in reasons))
+        self.assertTrue(any("unknown keys" in reason for reason in reasons))
+
+    def test_raw_artifact_is_immutable_and_published_atomically(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "raw.json"
+            runner.write_immutable(path, {"complete": False, "status": "invalid"})
+            self.assertEqual(path.stat().st_mode & 0o777, 0o444)
+            with self.assertRaises(runner.RunnerError):
+                runner.write_immutable(path, {"complete": True, "status": "measured"})
+            self.assertEqual(
+                json.loads(path.read_text()),
+                {"complete": False, "status": "invalid"},
+            )
+            self.assertEqual(list(Path(directory).glob("*.pending")), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

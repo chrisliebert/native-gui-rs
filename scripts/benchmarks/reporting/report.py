@@ -75,9 +75,10 @@ def keys(value: Any, expected: set[str], where: str) -> None:
             f"unknown={sorted(actual - expected)}")
 
 
-def number(value: Any, where: str, maximum: float | None = None) -> float:
+def number(value: Any, where: str, maximum: float | None = None,
+           signed: bool = False) -> float:
     if (isinstance(value, bool) or not isinstance(value, (int, float))
-            or not math.isfinite(value) or value < 0
+            or not math.isfinite(value) or (value < 0 and not signed)
             or (maximum is not None and value > maximum)):
         raise ValidationError(f"{where}: expected finite nonnegative number")
     return float(value)
@@ -165,6 +166,16 @@ def nearest_rank(values: list[float], probability: float) -> float:
     if not values:
         raise ValidationError("empty action samples")
     return sorted(values)[math.ceil(probability * len(values)) - 1]
+
+
+def lifecycle_slope(values: list[float]) -> float:
+    if len(values) != 100:
+        raise ValidationError("lifecycle slope requires 100 quiescent cycle samples")
+    center = (len(values) - 1) / 2
+    mean = statistics.mean(values)
+    return math.fsum((index - center) * (value - mean)
+                     for index, value in enumerate(values)) / math.fsum(
+                         (index - center) ** 2 for index in range(len(values)))
 
 
 def metrics(nrg: float, comparator: float, kpi: dict[str, Any]) -> dict[str, Any]:
@@ -348,8 +359,11 @@ def validate_cell(cell: Any, contract: dict[str, Any], artifacts: Artifacts) -> 
     kpi = kpis[cell["kpi"]]
     if cell["unit"] != kpi["unit"] or cell["endpoint"] != kpi["endpoint"]:
         raise ValidationError("KPI unit/endpoint mismatch")
-    if cell["statistic"] not in {"median", "p50", "p95", "p99", "exact"}:
+    if cell["statistic"] not in {"median", "p50", "p95", "p99", "exact", "slope"}:
         raise ValidationError("unknown launch estimator")
+    if ((cell["kpi"] == "lifecycle_slope") != (cell["statistic"] == "slope")
+            or (cell["kpi"] == "lifecycle_slope" and base != "W6")):
+        raise ValidationError("lifecycle slope requires W6 cycle-curve estimator")
     if kpi["direction"] == "exact" and cell["statistic"] != "exact":
         raise ValidationError("shipping requires exact named artifact bytes")
     config = cell["config"]
@@ -459,7 +473,8 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
     if attempt["reason"] is not None:
         raise ValidationError("measured attempt has failure reason")
     value = number(attempt["value"], "KPI value",
-                   1 if cell["kpi"] == "miss_rate" else None)
+                   1 if cell["kpi"] == "miss_rate" else None,
+                   signed=cell["kpi"] == "lifecycle_slope")
     if not all(attempt[name] for name in ("complete", "oracle_pass", "visible_pass")):
         raise ValidationError("incomplete/incorrect/invisible measured attempt")
     utc(attempt["started_utc"], "attempt.started_utc")
@@ -503,7 +518,7 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
     raw = artifacts.json(attempt["raw"])
     keys(raw, {"run_id", "session", "block", "framework", "scenario", "kpi",
                "unit", "endpoint", "sample_ids", "samples", "summary",
-               "peak_memory_bytes", "disk_bytes"},
+               "peak_memory_bytes", "disk_bytes", "order_position"},
          "raw samples")
     if raw["run_id"] != attempt["run_id"]:
         raise ValidationError("raw run identity mismatch")
@@ -525,13 +540,16 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
     samples = [number(item, "raw sample") for item in raw["samples"]]
     if cell["statistic"] in {"p50", "p95", "p99"}:
         summary = nearest_rank(samples, int(cell["statistic"][1:]) / 100)
+    elif cell["statistic"] == "slope":
+        summary = lifecycle_slope(samples)
     elif cell["statistic"] == "exact":
         if len(samples) != 1:
             raise ValidationError("exact shipping bytes require one artifact")
         summary = samples[0]
     else:
         summary = statistics.median(samples)
-    if value != summary or number(raw["summary"], "raw summary") != summary:
+    if value != summary or number(raw["summary"], "raw summary",
+                                  signed=cell["kpi"] == "lifecycle_slope") != summary:
         raise ValidationError("summary not derived from immutable samples")
     calibration = artifacts.json(attempt["calibration"])
     keys(calibration, {"method", "error_ms", "resolution_ms", "overhead_fraction",
@@ -633,6 +651,15 @@ def generate(bundle: dict[str, Any], root: Path,
                         or attempt["session"] not in sessions
                         or attempt["block"] >= contract["sampling"]["blocks"]):
                     raise ValidationError("duplicate/unknown run/session/block identity")
+                if attempt["status"] == "measured":
+                    session = sessions[attempt["session"]]
+                    order_key = "pair_orders" if cell["scenario"].split("/")[0] in {
+                        "W5", "W6"} else "orders"
+                    order = session[order_key][attempt["block"]]
+                    raw = artifacts.json(attempt["raw"])
+                    if cell["framework"] not in order or raw["order_position"] != order.index(
+                            cell["framework"]):
+                        raise ValidationError("recorded launch order differs from frozen paired order")
                 seen_pairs.add(pair_id)
                 run_ids.add(attempt["run_id"])
             except (ValidationError, KeyError) as error:
@@ -693,7 +720,9 @@ def generate(bundle: dict[str, Any], root: Path,
                 expected = set(range(contract["sampling"]["blocks"]))
                 if any(set(entries) != expected for entries in paired):
                     reasons.append("inadequate independent paired blocks")
-                if reasons:
+                fatal_reasons = [reason for reason in reasons
+                                 if not reason.startswith("tail is exploratory:")]
+                if fatal_reasons:
                     continue
                 pairs = [(paired[0][block]["record"]["value"],
                           paired[1][block]["record"]["value"])
@@ -708,7 +737,7 @@ def generate(bundle: dict[str, Any], root: Path,
                     effect = abs(result["absolute_delta"])
                     if effect and resolution >= effect:
                         reasons.append("observer resolution not finer than claimed effect")
-                row["verdict"] = "inconclusive"
+                row["verdict"] = "exploratory" if reasons else "inconclusive"
     for session_id in sessions:
         family = {row["id"]: row["statistics"]["p_value"]
                   if row["statistics"] and not row["reasons"] else 1.0
@@ -754,6 +783,7 @@ def generate(bundle: dict[str, Any], root: Path,
         del detail["cell"]
     return {
         "schema": "BENCH-005/report/1", "contract_id": CONTRACT_ID,
+        "generator_sha256": digest(Path(__file__).read_bytes()),
         "contract_hashes": FROZEN_HASHES, "input_sha256": input_hash,
         "synthetic": bundle["synthetic"], "publishable": False,
         "evidence_boundary": "Synthetic conformance only; not performance evidence."
@@ -782,24 +812,28 @@ def markdown(report: dict[str, Any]) -> bytes:
              "", "## Validation", ""]
     lines.extend(f"- {escape(issue)}" for issue in report["global_issues"])
     lines.extend(["", "## Comparisons", "",
-                  "| Scenario / KPI / session | Comparator | N-C | Signed % | Duration speedup | Verdict | Reasons |",
-                  "|---|---|---:|---:|---:|---|---|"])
+                  "| Scenario / KPI / operation / session | Comparator | N-C | Signed % | Duration speedup | Benefit 95% CI | Holm p | Verdict | Reasons |",
+                  "|---|---|---:|---:|---:|---|---:|---|---|"])
     for row in report["comparisons"]:
         stats = row["statistics"] or {}
         lines.append("| " + " | ".join([
-            escape(f"{row['scenario']} / {row['kpi']} / {row['session']}"),
+            escape(f"{row['scenario']} / {row['kpi']} / {row['operation']} / {row['session']}"),
             escape(row["comparator"]), display(stats.get("absolute_delta")),
             display(stats.get("signed_percent_delta")), display(stats.get("speedup")),
+            escape(stats.get("intervals", {}).get("benefit")),
+            display(row.get("holm", {}).get("adjusted_p")),
             escape(row["verdict"]), escape("; ".join(row["reasons"]))]) + " |")
         if stats:
             lines.append("")
-            lines.append(f"<!-- {escape(row['id'])}: paired intervals "
-                         f"{json.dumps(stats['intervals'], sort_keys=True)}; "
-                         f"p={stats['p_value']}; Holm={json.dumps(row.get('holm'), sort_keys=True)} -->")
+            lines.append(f"Paired intervals for `{escape(row['id'])}`: "
+                         f"`{json.dumps(stats['intervals'], sort_keys=True)}`; "
+                         f"p={stats['p_value']}; practical margin={stats.get('practical_margin')}.")
+            lines.append("")
     lines.extend(["", "## Attempts (failures are retained)", ""])
     for cell in report["cells"]:
         lines.append(f"- {escape(cell['id'])}: statuses={json.dumps(cell['counts'], sort_keys=True)}; "
                      f"missing={cell['missing_count']}; censored={cell['censored_count']}; "
+                     f"validation-invalid={cell['validation_invalid_count']}; "
                      f"issues={escape('; '.join(cell['issues']))}")
         for item in cell["attempts"]:
             if item["issues"]:
@@ -811,7 +845,9 @@ def markdown(report: dict[str, Any]) -> bytes:
                      f"{escape(cell['reason'] or ', '.join(cell['cells']))}")
     lines.extend(["", "## Immutable provenance", ""])
     for name, checksum in sorted(report["artifacts"].items()):
-        lines.append(f"- `{escape(name)}`: `{checksum}`")
+        from urllib.parse import quote
+
+        lines.append(f"- [{escape(name)}]({quote(name)}): `{checksum}`")
     lines.extend(["", report["family_policy"], ""])
     return "\n".join(lines).encode("utf-8")
 
@@ -835,8 +871,10 @@ def main(argv: list[str] | None = None) -> int:
         for output in paths[1:]:
             if output.exists():
                 raise ValidationError(f"refusing to overwrite immutable output: {output}")
-        args.json.write_bytes(canonical(report))
-        args.markdown.write_bytes(markdown(report))
+        with args.json.open("xb") as output:
+            output.write(canonical(report))
+        with args.markdown.open("xb") as output:
+            output.write(markdown(report))
     except (ValidationError, OSError, ValueError, KeyError, TypeError) as error:
         print(f"BENCH-005 rejected: {error}", file=sys.stderr)
         return 2

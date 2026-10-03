@@ -34,6 +34,7 @@ fn main() {
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, label).expect("attach label");
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

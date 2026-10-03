@@ -56,6 +56,10 @@ fn main() {
     ui.attach(container, combo_box).expect("attach combo box");
     ui.attach(container, progress_bar)
         .expect("attach progress bar");
+    ui.set_min_size(text_area, 360, 140)
+        .expect("text area minimum size");
+    ui.set_flex_grow(text_area, 1.0)
+        .expect("text area should grow");
 
     ui.set_background_color(window, Color::rgb(28, 30, 36))
         .expect("set window background");
@@ -74,6 +78,7 @@ fn main() {
     ui.set_background_color(progress_bar, Color::rgb(152, 97, 126))
         .expect("set progress bar background");
 
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

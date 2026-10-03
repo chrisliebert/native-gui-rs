@@ -35,6 +35,10 @@ fn main() {
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, list_view).expect("attach list view");
+    ui.set_min_size(list_view, 320, 180)
+        .expect("list view minimum size");
+    ui.set_flex_grow(list_view, 1.0)
+        .expect("list view should grow");
     ui.set_data_list_items(
         list_view,
         &["One".to_owned(), "Two".to_owned(), "Three".to_owned()],
@@ -42,6 +46,7 @@ fn main() {
     .expect("set list view items");
     ui.set_selected_index(list_view, 1)
         .expect("set list view selection");
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

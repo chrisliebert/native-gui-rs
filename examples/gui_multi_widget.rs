@@ -11,7 +11,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Ui, WidgetKind};
+use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -48,6 +48,15 @@ fn main() {
         .create(WidgetKind::ProgressBar, None)
         .expect("progress bar should be created");
 
+    ui.set_size(window, 640, 420)
+        .expect("window size should be set");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("container direction should be set");
+    ui.set_min_size(text_area, 420, 180)
+        .expect("text area minimum size should be set");
+    ui.set_flex_grow(text_area, 1.0)
+        .expect("text area should grow");
+
     ui.attach(window, container)
         .expect("attach window->container");
     ui.attach(container, label)
@@ -65,6 +74,7 @@ fn main() {
 
     ui.set_checked(checkbox, true)
         .expect("checkbox should be checkable");
+    ui.set_layout_root(window).expect("register layout root");
     ui.show(window).expect("show window");
 
     platform_backend::run_event_loop(ui).expect("event loop should run");

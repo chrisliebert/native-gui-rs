@@ -99,25 +99,21 @@ fn add_button_row(
     theme: &Theme,
 ) {
     let gap = theme.spacing.sm as f32;
-    let mut row_node = Container::horizontal()
-        .size(286.0, 36.0)
-        .gap(gap, gap)
-        .flex_grow(1.0);
+    let mut row_node = Container::horizontal().gap(gap, gap).flex_grow(1.0);
     let row_id = ui.render(&mut row_node).expect("row should render");
     ui.attach(parent, row_id).expect("row should attach");
-    let _ = ui.set_size(row_id, 286, 36);
+    let _ = ui.set_min_size(row_id, 286, 36);
 
     for &(label, token, width) in buttons {
         let mut btn_id = WidgetId(0);
         let mut btn_node = DeclButton::new(label)
             .bind_id(&mut btn_id)
-            .size(width as f32, 36.0)
             .flex_grow(width as f32) // Use width as a flex weight
             .bg_color(button_color(label, theme.mode));
 
         ui.render(&mut btn_node).expect("button should render");
         ui.attach(row_id, btn_id).expect("button should attach");
-        let _ = ui.set_size(btn_id, width, 36);
+        let _ = ui.set_min_size(btn_id, width, 36);
         button_map.insert(btn_id, token.to_owned());
     }
 }
@@ -161,7 +157,6 @@ fn main() {
                 .child(
                     Label::new("0")
                         .bind_id(&mut display_id)
-                        .size(286.0, 48.0)
                         .flex_grow(0.22)
                         .bg_color(face),
                 )
@@ -169,13 +164,11 @@ fn main() {
                     // Status line: transient menu feedback lives here, never
                     // in the calculator display (B-036).
                     Container::horizontal()
-                        .size(286.0, 20.0)
                         .flex_grow(0.08)
                         .bg_color(chrome)
                         .child(
                             Label::new("")
                                 .bind_id(&mut status_id)
-                                .size(286.0, 20.0)
                                 .flex_grow(1.0)
                                 .bg_color(face),
                         ),
@@ -183,7 +176,6 @@ fn main() {
                 .child(
                     Container::vertical()
                         .bind_id(&mut keypad_id)
-                        .size(286.0, 168.0)
                         .flex_grow(0.7)
                         .gap(spacing.md as f32, spacing.md as f32)
                         .bg_color(chrome),
@@ -193,9 +185,9 @@ fn main() {
     ui.render(&mut app)
         .expect("failed to render declarative UI");
 
-    let _ = ui.set_size(display_id, 286, 48);
-    let _ = ui.set_size(status_id, 286, 20);
-    let _ = ui.set_size(keypad_id, 286, 168);
+    let _ = ui.set_min_size(display_id, 286, 48);
+    let _ = ui.set_min_size(status_id, 286, 20);
+    let _ = ui.set_min_size(keypad_id, 286, 168);
 
     // Heading typography from the theme scale (portable `FontSize`
     // override; per-widget padding stays out - typed Win32/Cocoa refusal).

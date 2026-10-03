@@ -31,19 +31,16 @@ fn main() {
         .size(520.0, 160.0)
         .child(
             Container::vertical()
+                .percent_size(1.0, 1.0)
                 .padding(18.0)
                 .gap(0.0, 10.0)
-                .child(Label::new("Welcome to the 10x declarative rewrite!").size(484.0, 26.0))
+                .child(Label::new("Welcome to the 10x declarative rewrite!"))
                 .child(
                     Button::new("Increment Counter")
                         .size(200.0, 36.0)
                         .bind_id(&mut button_id),
                 )
-                .child(
-                    Label::new("Counter: 0")
-                        .size(484.0, 26.0)
-                        .bind_id(&mut counter_label),
-                ),
+                .child(Label::new("Counter: 0").bind_id(&mut counter_label)),
         );
 
     // Render the declarative tree into raw native WidgetIds

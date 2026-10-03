@@ -35,6 +35,10 @@ fn main() {
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, tree).expect("attach tree view");
+    ui.set_min_size(tree, 320, 180)
+        .expect("tree view minimum size");
+    ui.set_flex_grow(tree, 1.0).expect("tree view should grow");
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

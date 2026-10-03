@@ -43,6 +43,7 @@ fn main() {
     ui.attach(window, container).expect("attach container");
     ui.attach(container, file_chooser)
         .expect("attach file chooser");
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
 
     println!("Click the button to open the system file chooser dialog.");

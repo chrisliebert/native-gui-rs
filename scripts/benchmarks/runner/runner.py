@@ -150,20 +150,23 @@ def validate_attribution(evidence: dict[str, Any], framework: str,
     if not isinstance(identities, list) or not identities:
         reasons.append("attribution has no process identity inventory")
         identities = []
-    pids: set[int] = set()
-    start_ticks_by_pid: dict[int, int] = {}
+    identities_seen: set[tuple[int, int]] = set()
     for item in identities:
         if not isinstance(item, dict) or not isinstance(item.get("pid"), int) \
                 or not isinstance(item.get("start_ticks"), int) \
                 or not isinstance(item.get("role"), str) or not item["role"]:
             reasons.append("attribution contains an incomplete process identity")
             continue
-        pids.add(item["pid"])
-        start_ticks_by_pid[item["pid"]] = item["start_ticks"]
-    if len(pids) != len(identities):
+        identities_seen.add((item["pid"], item["start_ticks"]))
+    if len(identities_seen) != len(identities):
         reasons.append("attribution contains duplicate or invalid process identities")
     cgroup_pids = evidence.get("cgroup_pids")
-    if not isinstance(cgroup_pids, list) or set(cgroup_pids) != pids:
+    cgroup_identities = {
+        (item.get("pid"), item.get("start_ticks")) for item in cgroup_pids
+        if isinstance(item, dict)
+    } if isinstance(cgroup_pids, list) else set()
+    if not isinstance(cgroup_pids, list) or cgroup_identities != identities_seen \
+            or len(cgroup_identities) != len(cgroup_pids):
         reasons.append("cgroup inventory does not exactly match recorded process identities")
     if framework == "tauri":
         registrations = evidence.get("service_registrations")
@@ -172,8 +175,7 @@ def validate_attribution(evidence: dict[str, Any], framework: str,
         registered: set[str] = set()
         for item in registrations:
             if isinstance(item, dict) and isinstance(item.get("role"), str) \
-                    and item.get("pid") in pids \
-                    and start_ticks_by_pid.get(item.get("pid")) == item.get("start_ticks"):
+                    and (item.get("pid"), item.get("start_ticks")) in identities_seen:
                 registered.add(item["role"])
             else:
                 reasons.append("Tauri service registration has no verified process identity")

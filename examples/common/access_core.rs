@@ -74,6 +74,7 @@ impl AccessDemo {
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.attach(window, root)?;
+        ui.set_flex_grow(root, 1.0)?;
 
         let heading = ui.create(
             WidgetKind::Label,
@@ -81,17 +82,17 @@ impl AccessDemo {
         )?;
         ui.attach(root, heading)?;
         ui.set_position(heading, 20, 14)?;
-        ui.set_size(heading, 840, 20)?;
+        ui.set_min_size(heading, 840, 20)?;
 
         let name_label = ui.create(WidgetKind::Label, Some("User name"))?;
         ui.attach(root, name_label)?;
         ui.set_position(name_label, 20, 48)?;
-        ui.set_size(name_label, 120, 20)?;
+        ui.set_min_size(name_label, 120, 20)?;
 
         let name_input = ui.create(WidgetKind::TextInput, Some("Ada Lovelace"))?;
         ui.attach(root, name_input)?;
         ui.set_position(name_input, 150, 46)?;
-        ui.set_size(name_input, 320, 26)?;
+        ui.set_min_size(name_input, 320, 26)?;
         apply_metadata(
             ui,
             name_input,
@@ -102,7 +103,7 @@ impl AccessDemo {
         let subscribe = ui.create(WidgetKind::Checkbox, Some("Send release notes"))?;
         ui.attach(root, subscribe)?;
         ui.set_position(subscribe, 150, 80)?;
-        ui.set_size(subscribe, 320, 24)?;
+        ui.set_min_size(subscribe, 320, 24)?;
         ui.set_checked(subscribe, true)?;
         apply_metadata(
             ui,
@@ -114,12 +115,12 @@ impl AccessDemo {
         let volume_label = ui.create(WidgetKind::Label, Some("Volume"))?;
         ui.attach(root, volume_label)?;
         ui.set_position(volume_label, 20, 116)?;
-        ui.set_size(volume_label, 120, 20)?;
+        ui.set_min_size(volume_label, 120, 20)?;
 
         let volume = ui.create(WidgetKind::Slider, None)?;
         ui.attach(root, volume)?;
         ui.set_position(volume, 150, 112)?;
-        ui.set_size(volume, 320, 30)?;
+        ui.set_min_size(volume, 320, 30)?;
         ui.set_range(volume, 0, 100)?;
         ui.set_value(volume, 40)?;
         apply_metadata(
@@ -132,12 +133,12 @@ impl AccessDemo {
         let progress_label = ui.create(WidgetKind::Label, Some("Import progress"))?;
         ui.attach(root, progress_label)?;
         ui.set_position(progress_label, 20, 152)?;
-        ui.set_size(progress_label, 120, 20)?;
+        ui.set_min_size(progress_label, 120, 20)?;
 
         let progress = ui.create(WidgetKind::ProgressBar, None)?;
         ui.attach(root, progress)?;
         ui.set_position(progress, 150, 150)?;
-        ui.set_size(progress, 320, 22)?;
+        ui.set_min_size(progress, 320, 22)?;
         ui.set_value(progress, 65)?;
         apply_metadata(
             ui,
@@ -149,12 +150,13 @@ impl AccessDemo {
         let plan_label = ui.create(WidgetKind::Label, Some("Plan"))?;
         ui.attach(root, plan_label)?;
         ui.set_position(plan_label, 20, 186)?;
-        ui.set_size(plan_label, 120, 20)?;
+        ui.set_min_size(plan_label, 120, 20)?;
 
         let favorites = ui.create(WidgetKind::DataList, None)?;
         ui.attach(root, favorites)?;
         ui.set_position(favorites, 150, 184)?;
-        ui.set_size(favorites, 320, 78)?;
+        ui.set_min_size(favorites, 320, 78)?;
+        ui.set_flex_grow(favorites, 0.45)?;
         ui.set_data_list_items(
             favorites,
             &[
@@ -174,7 +176,7 @@ impl AccessDemo {
         let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
         ui.attach(root, save_button)?;
         ui.set_position(save_button, 150, 274)?;
-        ui.set_size(save_button, 150, 30)?;
+        ui.set_min_size(save_button, 150, 30)?;
         // ARTPROV-UI-005 (B-586): the action buttons carry stock art beside
         // their labels.
         ui.set_icon(save_button, Some(IconRole::Save))?;
@@ -188,7 +190,7 @@ impl AccessDemo {
         let delete_button = ui.create(WidgetKind::Button, Some("Delete"))?;
         ui.attach(root, delete_button)?;
         ui.set_position(delete_button, 320, 274)?;
-        ui.set_size(delete_button, 150, 30)?;
+        ui.set_min_size(delete_button, 150, 30)?;
         ui.set_icon(delete_button, Some(IconRole::Delete))?;
         ui.set_enabled(delete_button, false)?;
         apply_metadata(
@@ -201,7 +203,7 @@ impl AccessDemo {
         let disable_delete = ui.create(WidgetKind::Checkbox, Some("Disable Delete button"))?;
         ui.attach(root, disable_delete)?;
         ui.set_position(disable_delete, 150, 312)?;
-        ui.set_size(disable_delete, 340, 24)?;
+        ui.set_min_size(disable_delete, 340, 24)?;
         ui.set_checked(disable_delete, true)?;
         apply_metadata(
             ui,
@@ -214,19 +216,21 @@ impl AccessDemo {
             ui.create(WidgetKind::Label, Some("Accessibility inspector (live)"))?;
         ui.attach(root, readout_heading)?;
         ui.set_position(readout_heading, 20, 348)?;
-        ui.set_size(readout_heading, 400, 20)?;
+        ui.set_min_size(readout_heading, 400, 20)?;
 
         let readout_list = ui.create(WidgetKind::DataList, None)?;
         ui.attach(root, readout_list)?;
         ui.set_position(readout_list, 20, 372)?;
-        ui.set_size(readout_list, 860, 160)?;
+        ui.set_min_size(readout_list, 860, 160)?;
+        ui.set_flex_grow(readout_list, 1.0)?;
         ui.set_focusable(readout_list, false)?;
         ui.set_accessible_name(readout_list, "Inspector readout")?;
 
         let status = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(root, status)?;
         ui.set_position(status, 20, 544)?;
-        ui.set_size(status, 840, 20)?;
+        ui.set_min_size(status, 840, 20)?;
+        ui.set_layout_root(window)?;
 
         let widgets = AccessDemoWidgets {
             window,

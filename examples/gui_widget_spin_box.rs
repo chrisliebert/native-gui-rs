@@ -38,6 +38,7 @@ fn main() {
     ui.set_range(spin_box, 1, 10).expect("set range");
     ui.set_step(spin_box, 1).expect("set step");
     ui.set_value(spin_box, 4).expect("set value");
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

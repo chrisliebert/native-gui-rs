@@ -37,6 +37,11 @@ fn main() {
     ui.set_container_direction(group_box, ContainerDirection::Vertical)
         .expect("set group box direction");
     ui.attach(group_box, checkbox).expect("attach checkbox");
+    ui.set_min_size(group_box, 320, 120)
+        .expect("group box minimum size");
+    ui.set_flex_grow(group_box, 1.0)
+        .expect("group box should grow");
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

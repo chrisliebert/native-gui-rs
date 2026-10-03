@@ -70,6 +70,10 @@ fn main() {
         .expect("attach vertical container");
     ui.attach(root, horizontal)
         .expect("attach horizontal container");
+    ui.set_flex_grow(vertical, 1.0)
+        .expect("vertical container should grow");
+    ui.set_flex_grow(horizontal, 1.0)
+        .expect("horizontal container should grow");
 
     ui.attach(vertical, v_title).expect("attach vertical title");
     ui.attach(vertical, v_one)
@@ -84,6 +88,7 @@ fn main() {
     ui.attach(horizontal, h_two)
         .expect("attach horizontal button two");
 
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }
