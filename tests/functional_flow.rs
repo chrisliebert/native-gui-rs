@@ -2918,3 +2918,36 @@ fn functional_shutdown_reports_discarded_commands() {
     ui.drain_task_commands();
     assert_eq!(ui.shutdown(), 0);
 }
+
+#[test]
+fn functional_rich_text_widget_spec_and_lifecycle() {
+    use nrg::widgets::{TextRun, TextStyle};
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("MarkPad")).unwrap();
+    let rich_text = ui
+        .create(WidgetKind::RichText, Some("# Heading\nBody text"))
+        .unwrap();
+    ui.attach(window, rich_text).unwrap();
+
+    let style = TextStyle::new()
+        .bold(true)
+        .scale(1.4)
+        .link("https://example.com");
+    let run = TextRun::new(0..9, style);
+
+    let spec = ui.widget(rich_text).expect("rich_text widget spec");
+    assert_eq!(spec.kind, WidgetKind::RichText);
+    assert_eq!(spec.text.as_deref(), Some("# Heading\nBody text"));
+    assert!(spec.rich_text_runs.is_empty());
+
+    let modified_spec = spec.clone().with_rich_text_runs(vec![run.clone()]);
+    assert_eq!(modified_spec.rich_text_runs.len(), 1);
+    assert_eq!(modified_spec.rich_text_runs[0].range, 0..9);
+    assert!(modified_spec.rich_text_runs[0].style.bold);
+
+    ui.show(window).unwrap();
+    assert_eq!(ui.backend().shown, vec![window]);
+}
