@@ -100,7 +100,7 @@ the resolved Git revision:
 
 ```toml
 [dependencies]
-nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
 
 [features]
 default = []

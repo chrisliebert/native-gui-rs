@@ -5,7 +5,7 @@
 
 ## Dissertation Under Review
 
-**Project:** native-gui-rs
+**Project:** nrg
 **Thesis:** A compile-time backend-polymorphic architecture for genuinely native cross-platform desktop GUI in Rust
 **Review Date:** 2026-09-15
 **Review Type:** Independent second-board examination after the original defense and remediation review
@@ -28,7 +28,7 @@ This report is intentionally independent from the prior defense committee. It ac
 
 ## Executive Verdict
 
-The independent board agrees that native-gui-rs is a serious and unusually well-evidenced systems project. Its strongest contributions are the shared `Ui<B: Backend>` model, the Mock backend as a headless semantic reference, a disciplined typed error surface, and a test culture that has grown beyond ordinary library expectations.
+The independent board agrees that nrg is a serious and unusually well-evidenced systems project. Its strongest contributions are the shared `Ui<B: Backend>` model, the Mock backend as a headless semantic reference, a disciplined typed error surface, and a test culture that has grown beyond ordinary library expectations.
 
 The board does not recommend architectural reversal. It does, however, finds that the next risk is not invention; it is governance. The project now has enough capabilities, examples, generated docs, screenshots, backlog rows, and book chapters that drift itself has become a technical risk. A strong system can still lose adopter trust if public pages overstate platform parity, if generated evidence cannot be reproduced cleanly, or if the backlog and book contain visible encoding damage.
 
@@ -128,4 +128,4 @@ This board sees a broader pattern risk. Example galleries, PRDs, and coverage le
 
 The project should continue. The architecture is defensible, the implementation is substantial, and the existing remediation pace is high. The next phase should be less about adding another dozen capabilities and more about making the evidence system impossible to misread.
 
-The board's central recommendation is simple: every public claim should carry its evidence level, and every evidence artifact should be reproducible by an external maintainer. If that discipline holds, native-gui-rs can move from impressive research prototype toward a credible production library without losing the honesty that made the earlier defense strong.
+The board's central recommendation is simple: every public claim should carry its evidence level, and every evidence artifact should be reproducible by an external maintainer. If that discipline holds, nrg can move from impressive research prototype toward a credible production library without losing the honesty that made the earlier defense strong.

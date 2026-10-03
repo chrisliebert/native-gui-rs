@@ -3,7 +3,7 @@
 //! `apply` and `invert` mirror each other exactly: `invert` is `apply` over
 //! the swapped fields, so undo/redo can never drift from the document.
 
-use super::document::{DesignDocument, DesignNode, Direction, NodeId, Rgb};
+use super::document::{DesignDocument, DesignNode, Direction, LayoutProps, NodeId, Rgb};
 
 /// A rectangle in design coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,6 +105,11 @@ pub enum EditorCommand {
         old_z: u32,
         new_z: u32,
     },
+    SetLayout {
+        id: NodeId,
+        old: LayoutProps,
+        new: LayoutProps,
+    },
 }
 
 impl EditorCommand {
@@ -164,6 +169,11 @@ impl EditorCommand {
                     node.z = *new_z;
                 }
             }
+            EditorCommand::SetLayout { id, new, .. } => {
+                if let Some(node) = doc.find_node_mut(*id) {
+                    node.layout = new.clone();
+                }
+            }
         }
     }
 
@@ -216,6 +226,11 @@ impl EditorCommand {
                 id: *id,
                 old_z: *new_z,
                 new_z: *old_z,
+            },
+            EditorCommand::SetLayout { id, old, new } => EditorCommand::SetLayout {
+                id: *id,
+                old: new.clone(),
+                new: old.clone(),
             },
         }
     }
@@ -819,5 +834,41 @@ mod tests {
             }
             other => panic!("expected ResizeNode, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn set_layout_apply_and_invert_round_trip() {
+        let mut doc = DesignDocument::new("Layout");
+        let id = doc.add_node(DesignNode::new(
+            NodeId(0),
+            nrg::WidgetKind::Button,
+            doc.window_node().map(|w| w.id),
+        ));
+        let old_layout = LayoutProps::Absolute {
+            x: 10,
+            y: 20,
+            width: 100,
+            height: 30,
+        };
+        let new_layout = LayoutProps::Flow {
+            flex_direction: Some(Direction::Horizontal),
+            flex_grow: 1.0,
+            gap: (8.0, 8.0),
+            padding: 4.0,
+            margin: 2.0,
+        };
+        doc.find_node_mut(id).unwrap().layout = old_layout.clone();
+
+        let cmd = EditorCommand::SetLayout {
+            id,
+            old: old_layout.clone(),
+            new: new_layout.clone(),
+        };
+        cmd.apply(&mut doc);
+        assert_eq!(doc.find_node(id).unwrap().layout, new_layout);
+
+        let inv = cmd.invert();
+        inv.apply(&mut doc);
+        assert_eq!(doc.find_node(id).unwrap().layout, old_layout);
     }
 }

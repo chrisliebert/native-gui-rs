@@ -1292,7 +1292,7 @@ mod tests {
     #[test]
     fn summarize_extracts_cargo_test_failures() {
         let log = "\
-   Compiling native-gui-rs v0.1.1
+   Compiling nrg v0.1.1
     Finished `test` profile
 running 3 tests
 test alpha ... ok

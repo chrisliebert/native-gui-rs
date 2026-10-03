@@ -20,7 +20,7 @@ package name in `Cargo.toml` and `src/main.rs`. The template uses the GitHub
 dependency below because `nrg` is not yet published on crates.io:
 
 ```toml
-nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
 ```
 
 Cargo.lock records the resolved Git revision. While developing against a local

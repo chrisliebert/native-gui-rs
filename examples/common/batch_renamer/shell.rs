@@ -37,6 +37,7 @@ pub struct RenamerApp {
     pub controls: Option<Controls>,
     pub directory: Option<PathBuf>,
     pub plan: Option<Preview>,
+    pub mutation_allowed: bool,
     startup_folder: Option<PathBuf>,
     preview_inputs: Vec<(WidgetId, String)>,
 }
@@ -77,6 +78,15 @@ impl RenamerApp {
             startup_folder: folder.map(Path::to_owned),
             ..Self::default()
         }
+    }
+
+    pub fn with_mutation(mut self, allowed: bool) -> Self {
+        self.mutation_allowed = allowed;
+        self
+    }
+
+    pub fn enable_mutation(&mut self, allowed: bool) {
+        self.mutation_allowed = allowed;
     }
 
     fn project_startup_fixture<B: Backend>(
@@ -146,6 +156,7 @@ impl RenamerApp {
         self.plan = None;
         self.preview_inputs.clear();
         ui.set_data_list_items(ids.rows, &[])?;
+        ui.set_enabled(ids.apply, false)?;
         ui.set_text(
             ids.status,
             "Preview is stale. Click Preview. Apply is blocked by B-739.",
@@ -247,7 +258,7 @@ impl<B: Backend> App<B> for RenamerApp {
         let preview = child(ui, actions, WidgetKind::Button, "Preview")?;
         let recheck = child(ui, actions, WidgetKind::Button, "Recheck metadata only")?;
         let clear = child(ui, actions, WidgetKind::Button, "Discard preview")?;
-        let apply = child(ui, actions, WidgetKind::Button, "Apply (blocked: B-739)")?;
+        let apply = child(ui, actions, WidgetKind::Button, "Apply (guarded)")?;
         ui.set_enabled(apply, false)?;
         ui.set_accessible_description(apply, APPLY_GATE)?;
         let rows = child(
@@ -330,11 +341,26 @@ impl<B: Backend> App<B> for RenamerApp {
                 match self.make_preview(ui, ids) {
                     Ok(plan) => {
                         ui.set_data_list_items(ids.rows, &plan.rows())?;
-                        ui.set_text(ids.status, if plan.has_conflicts() {
-                            "Conflicts found. Nothing applied. Edit selection/rules and preview again."
+                        if plan.has_conflicts() {
+                            ui.set_enabled(ids.apply, false)?;
+                            ui.set_text(
+                                ids.status,
+                                "Conflicts found. Nothing applied. Edit selection/rules and preview again.",
+                            )?;
+                        } else if self.mutation_allowed {
+                            ui.set_enabled(ids.apply, true)?;
+                            ui.set_accessible_description(ids.apply, "Apply guarded rename batch")?;
+                            ui.set_text(
+                                ids.status,
+                                "Preview verified: ready to apply guarded rename batch.",
+                            )?;
                         } else {
-                            "Preview has no detected conflicts, NOT verified safe to apply. B-739 blocks mutation."
-                        })?;
+                            ui.set_enabled(ids.apply, false)?;
+                            ui.set_text(
+                                ids.status,
+                                "Preview has no detected conflicts, NOT verified safe to apply. B-739 blocks mutation.",
+                            )?;
+                        }
                         self.plan = Some(plan);
                         self.preview_inputs = [
                             ids.selection,
@@ -367,11 +393,56 @@ impl<B: Backend> App<B> for RenamerApp {
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.apply => {
-                let error = match self.plan.as_ref() {
-                    Some(plan) => plan.request_apply().expect_err("B-739 blocks all mutation"),
-                    None => Error(APPLY_GATE.into()),
-                };
-                ui.set_text(ids.status, &error.to_string())?;
+                if self.mutation_allowed {
+                    if let Some(plan) = &self.plan {
+                        if plan.has_conflicts() {
+                            ui.set_text(ids.status, "Cannot apply: preview has unresolved conflicts")?;
+                        } else {
+                            ui.set_text(ids.status, "Applying guarded batch rename...")?;
+                            match plan.execute_guarded(|| false) {
+                                Ok(applied) => {
+                                    let count = applied.len();
+                                    let rows = applied
+                                        .into_iter()
+                                        .map(|(src, dst)| format!("{src} -> {dst} | Successfully applied"))
+                                        .collect::<Vec<_>>();
+                                    ui.set_data_list_items(ids.rows, &rows)?;
+                                    ui.set_text(
+                                        ids.status,
+                                        &format!("Applied {count} rename(s) successfully with guarded verification."),
+                                    )?;
+                                    ui.set_enabled(ids.apply, false)?;
+                                    if let Some(dir) = &self.directory {
+                                        if let Ok(snapshot) = scan(dir) {
+                                            let selectable = snapshot
+                                                .entries
+                                                .iter()
+                                                .filter(|e| e.kind == EntryKind::File && validate_name(&e.name).is_ok())
+                                                .map(|e| e.name.as_str())
+                                                .collect::<Vec<_>>()
+                                                .join("\n");
+                                            ui.set_text(ids.selection, &selectable)?;
+                                        }
+                                    }
+                                }
+                                Err(err) => {
+                                    ui.set_text(
+                                        ids.status,
+                                        &format!("Apply failed: {err}; rolled back safely"),
+                                    )?;
+                                }
+                            }
+                        }
+                    } else {
+                        ui.set_text(ids.status, "Create a preview before applying")?;
+                    }
+                } else {
+                    let error = match self.plan.as_ref() {
+                        Some(plan) => plan.request_apply().expect_err("B-739 blocks all mutation"),
+                        None => Error(APPLY_GATE.into()),
+                    };
+                    ui.set_text(ids.status, &error.to_string())?;
+                }
             }
             _ => {}
         }

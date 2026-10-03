@@ -140,6 +140,7 @@ pub fn apply_preview<B: Backend>(
 
     if let Some(window) = doc.window_node() {
         if let Some(widget) = ids.get(&window.id).copied() {
+            let _ = ui.compute_layout(widget, doc.window.width as f32, doc.window.height as f32);
             ui.show(widget)?;
         }
     }
@@ -387,6 +388,20 @@ pub fn patch_ops(commands: &[EditorCommand]) -> Vec<PatchOp> {
             // `z` is not projected: the full build stacks widgets in document
             // order too, so a reorder changes nothing in the preview.
             EditorCommand::ReorderZ { .. } => {}
+            EditorCommand::SetLayout {
+                id,
+                new: LayoutProps::Absolute { .. },
+                ..
+            } => {
+                push_set(
+                    &mut sets,
+                    &mut set_keys,
+                    PatchOp::SetPosition { node_id: *id },
+                );
+                push_set(&mut sets, &mut set_keys, PatchOp::SetSize { node_id: *id });
+            }
+            // Flow-layout metadata has no corresponding shared Ui setter yet.
+            EditorCommand::SetLayout { .. } => {}
         }
     }
 
@@ -952,6 +967,35 @@ mod tests {
             patch_ops(&commands),
             vec![PatchOp::SetPosition { node_id: id }],
             "the whole gesture is one set_position"
+        );
+    }
+
+    #[test]
+    fn patch_ops_project_absolute_set_layout_changes() {
+        let mut doc = DesignDocument::new("Patch");
+        let (id, _) = place_node(&mut doc, WidgetKind::Button, 16, 16);
+        let command = EditorCommand::SetLayout {
+            id,
+            old: LayoutProps::Absolute {
+                x: 16,
+                y: 16,
+                width: 120,
+                height: 32,
+            },
+            new: LayoutProps::Absolute {
+                x: 24,
+                y: 28,
+                width: 140,
+                height: 40,
+            },
+        };
+
+        assert_eq!(
+            patch_ops(&[command]),
+            vec![
+                PatchOp::SetPosition { node_id: id },
+                PatchOp::SetSize { node_id: id },
+            ]
         );
     }
 

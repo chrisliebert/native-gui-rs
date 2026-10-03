@@ -11,7 +11,7 @@ Tracks NRG `1.0.0` · Last synced 2026-10-03
 ---
 
 *Companion volume to the NRG source repository:
-`github.com/chrisliebert/native-gui-rs`*
+`github.com/chrisliebert/nrg`*
 
 ---
 

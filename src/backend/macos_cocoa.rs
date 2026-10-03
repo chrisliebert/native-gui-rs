@@ -86,6 +86,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+#[path = "grid_selection.rs"]
+mod grid_selection;
+
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
@@ -287,7 +290,7 @@ const NS_COMPOSITING_OPERATION_SOURCE_OVER: i64 = 2;
 /// Pasteboard type for plain UTF-8 text (`NSPasteboardTypeString`).
 const PASTEBOARD_TYPE_STRING: &str = "public.utf8-plain-text";
 /// Custom pasteboard type carrying one dragged row index per pasteboard item.
-const ROW_PASTEBOARD_TYPE: &str = "rs.native-gui-rs.table-row";
+const ROW_PASTEBOARD_TYPE: &str = "rs.nrg.table-row";
 /// `NSDragOperation` values used by the row drag/drop bridge.
 const NS_DRAG_OPERATION_NONE: u64 = 0;
 const NS_DRAG_OPERATION_MOVE: u64 = 16;
@@ -3416,7 +3419,7 @@ struct CollectionEntry {
     drag_source: bool,
     drag_target: bool,
     selection: HashSet<(usize, usize)>,
-    selection_gesture: super::grid_selection::GridSelectionGesture,
+    selection_gesture: grid_selection::GridSelectionGesture,
 }
 
 impl CollectionEntry {
@@ -3969,14 +3972,14 @@ unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, noti
                     if entry.selection.len() == 1 && entry.selection.contains(&(r, c)) {
                         return (
                             Some(text),
-                            super::grid_selection::ordered_cells(&entry.selection),
+                            grid_selection::ordered_cells(&entry.selection),
                             false,
                         );
                     }
                     entry.selection.clear();
                     entry.selection.insert((r, c));
                     entry.selection_gesture.reset(&entry.selection);
-                    let ordered = super::grid_selection::ordered_cells(&entry.selection);
+                    let ordered = grid_selection::ordered_cells(&entry.selection);
                     (Some(text), ordered, true)
                 });
                 if changed {
@@ -4159,7 +4162,7 @@ unsafe extern "C-unwind" fn table_should_select_column(
                 entry.selection.insert((r, col));
             }
             entry.selection_gesture.reset(&entry.selection);
-            (true, super::grid_selection::ordered_cells(&entry.selection))
+            (true, grid_selection::ordered_cells(&entry.selection))
         });
         if is_grid {
             push_bridged_event(UiEvent::GridSelectionChanged {
@@ -4219,7 +4222,8 @@ unsafe extern "C-unwind" fn table_handle_click(this: id, _cmd: Sel, sender: id) 
             }
             let text = entry.rows.cell(r, 0);
             entry.selection_gesture.begin(&mut entry.selection, (r, c), ctrl, shift);
-            let ordered = super::grid_selection::ordered_cells(&entry.selection);
+            entry.selection_gesture.end();
+            let ordered = grid_selection::ordered_cells(&entry.selection);
             Some((text, ordered))
         });
 
@@ -10586,5 +10590,50 @@ mod tests {
         );
 
         worker.join().expect("worker should join");
+    }
+
+    /// DataGrid cell selection is tracked transactionally and sorted in canonical
+    /// (row, col) order for `GridSelectionChanged` parity.
+    #[test]
+    fn data_grid_selection_tracking_and_gesture_order() {
+        let mut entry = CollectionEntry::new(
+            nil,
+            CollectionRows::Grid {
+                rows: vec![
+                    vec!["A1".to_owned(), "B1".to_owned(), "C1".to_owned()],
+                    vec!["A2".to_owned(), "B2".to_owned(), "C2".to_owned()],
+                    vec!["A3".to_owned(), "B3".to_owned(), "C3".to_owned()],
+                ],
+                model: None,
+            },
+        );
+
+        assert!(entry.selection.is_empty());
+        entry.selection.insert((1, 2));
+        entry.selection.insert((0, 1));
+        entry.selection.insert((2, 0));
+        assert_eq!(
+            grid_selection::ordered_cells(&entry.selection),
+            vec![(0, 1), (1, 2), (2, 0)]
+        );
+
+        // Gesture begins on (0, 0), extending to (1, 1) selects a 2x2 box.
+        entry.selection.clear();
+        entry
+            .selection_gesture
+            .begin(&mut entry.selection, (0, 0), false, false);
+        entry.selection_gesture.extend(&mut entry.selection, (1, 1));
+        assert_eq!(
+            grid_selection::ordered_cells(&entry.selection),
+            vec![(0, 0), (0, 1), (1, 0), (1, 1)]
+        );
+
+        // Retaining in-bounds selection when grid dimensions shrink.
+        entry.selection.retain(|&(r, c)| r < 1 && c < 2);
+        entry.selection_gesture.reset(&entry.selection);
+        assert_eq!(
+            grid_selection::ordered_cells(&entry.selection),
+            vec![(0, 0), (0, 1)]
+        );
     }
 }

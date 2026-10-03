@@ -66,7 +66,7 @@ decision should add both commands only after at least one standalone sample exis
 
 ## History: the first draft and the 20-pass cadence
 
-The first draft was written against `native-gui-rs 0.1.1` (2026-09-14) and then
+The first draft was written against `nrg 0.1.1` (2026-09-14) and then
 polished through twenty recorded passes (`meta/polish-log.md`, passes 1–20), each
 with a single focus — structure, terminology, voice, sample accuracy, cross-refs,
 diagrams, chapter endings, fact-checking, platform notes, backend depth, testing

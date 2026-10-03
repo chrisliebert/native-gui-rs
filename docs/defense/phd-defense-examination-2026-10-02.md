@@ -5,11 +5,11 @@
 
 ## Dissertation: *Heterogeneous Native Toolkit Convergence: A Zero-Cost Unified Retained-Declarative Abstract Machine for Cross-Platform Desktop Graphical Interfaces*
 
-**Candidate:** The `native-gui-rs` (`nrg`) Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `nrg` (`nrg`) Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science (Systems Architecture & Graphical Systems Engineering)  
 **Date of Examination:** October 2, 2026  
-**Context:** Formal doctoral dissertation defense evaluating the theoretical foundations, retained-declarative layout calculus, multi-root propagation, and cross-platform native realization of [`native-gui-rs`](file:///Users/chris/Documents/native-gui-rs/README.md). This examination incorporates the findings of the Milestone 15 layout refactor ([B-646](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), [B-647](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), [B-648](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)) and establishes the comprehensive review board remediation mandate for the Wave 5 visual audit defects ([B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)–[B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)).
+**Context:** Formal doctoral dissertation defense evaluating the theoretical foundations, retained-declarative layout calculus, multi-root propagation, and cross-platform native realization of [`nrg`](file:///Users/chris/Documents/nrg/README.md). This examination incorporates the findings of the Milestone 15 layout refactor ([B-646](file:///Users/chris/Documents/nrg/docs/backlog.md), [B-647](file:///Users/chris/Documents/nrg/docs/backlog.md), [B-648](file:///Users/chris/Documents/nrg/docs/backlog.md)) and establishes the comprehensive review board remediation mandate for the Wave 5 visual audit defects ([B-650](file:///Users/chris/Documents/nrg/docs/backlog.md)–[B-655](file:///Users/chris/Documents/nrg/docs/backlog.md)).
 
 ---
 
@@ -104,11 +104,11 @@ flowchart TD
 
 ## Chapter I: The Semantic Substrate & Bisimulation Contract
 
-The foundational architectural contribution of [`native-gui-rs`](file:///Users/chris/Documents/native-gui-rs/README.md) is the strict decoupling of the semantic widget model ([`src/widgets.rs`](file:///Users/chris/Documents/native-gui-rs/src/widgets.rs)) from host runtime controls via an affine, state-transitioning [`Backend`](file:///Users/chris/Documents/native-gui-rs/src/ui.rs) trait contract.
+The foundational architectural contribution of [`nrg`](file:///Users/chris/Documents/nrg/README.md) is the strict decoupling of the semantic widget model ([`src/widgets.rs`](file:///Users/chris/Documents/nrg/src/widgets.rs)) from host runtime controls via an affine, state-transitioning [`Backend`](file:///Users/chris/Documents/nrg/src/ui.rs) trait contract.
 
 ### 1.1 The Homomorphic Graph Mapping
 
-Let $G = (V, E, \lambda)$ represent the abstract widget tree where $V \subset \mathbb{N}$ denotes unique [`WidgetId`](file:///Users/chris/Documents/native-gui-rs/src/widgets.rs) handles, $E \subset V \times V$ defines parent-child containment edges, and $\lambda : V \to \mathcal{S}$ maps nodes to their declarative specifications ([`WidgetSpec`](file:///Users/chris/Documents/native-gui-rs/src/widgets.rs)).
+Let $G = (V, E, \lambda)$ represent the abstract widget tree where $V \subset \mathbb{N}$ denotes unique [`WidgetId`](file:///Users/chris/Documents/nrg/src/widgets.rs) handles, $E \subset V \times V$ defines parent-child containment edges, and $\lambda : V \to \mathcal{S}$ maps nodes to their declarative specifications ([`WidgetSpec`](file:///Users/chris/Documents/nrg/src/widgets.rs)).
 
 For each supported operating system target $T \in \{\text{Win32}, \text{Cocoa}, \text{GTK4}, \text{Mock}\}$, the backend realization function $\Phi_T$ is an operational homomorphism:
 
@@ -138,7 +138,7 @@ $$ \forall u, v \in V, \; (u, v) \in E_G \implies (\Phi_T(u), \Phi_T(v)) \in E_{
 
 Unlike reactive virtual-DOM paradigms that continuously re-create and diff transient graph fragments, `nrg` enforces a retained-imperative forward mutation discipline:
 
-1. State mutations target the central coordinator [`Ui<B>`](file:///Users/chris/Documents/native-gui-rs/src/ui.rs).
+1. State mutations target the central coordinator [`Ui<B>`](file:///Users/chris/Documents/nrg/src/ui.rs).
 2. The abstract spec in `self.widgets` is validated against static `WidgetProperty` applicability matrices (`ensure_property`).
 3. Upon validation, the mutation is forwarded directly to `self.backend.set_*(id, ...)`.
 4. The corresponding Taffy layout node style is invalidated.
@@ -190,26 +190,26 @@ Main Window Root        Layout Roots Set: HashSet<WidgetId>
 (Auto-resized)          (Independent multi-root propagation, B-648)
 ```
 
-### 2.1 Multi-Root Dynamic Propagation ([B-648](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md))
+### 2.1 Multi-Root Dynamic Propagation ([B-648](file:///Users/chris/Documents/nrg/docs/backlog.md))
 
 Prior to Milestone 15, the library operated under a single-layout-root invariant ($R \in \operatorname{Option}\langle\text{WidgetId}\rangle$). When secondary dialogs (e.g., Delete Confirmation, Prompt, Properties modals) were launched, geometry recalculations suffered from root-clobbering:
 
 - Resizing a secondary modal window clobbered the main window's registered layout root.
 - Secondary dialogs lacked automatic layout cascades, causing child controls to default to $(0, 0)$ or degenerate uncomputed dimensions.
 
-As formalized and implemented in [B-648](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), the layout calculus was generalized to a concurrent layout-root set:
+As formalized and implemented in [B-648](file:///Users/chris/Documents/nrg/docs/backlog.md), the layout calculus was generalized to a concurrent layout-root set:
 
 $$ R \subseteq V_{\text{Windows}}, \quad \forall r \in R : \Delta_{\text{Resize}}(r, w, h) \Longrightarrow \operatorname{ComputeLayout}(r, w, h) $$
 
 This allows multiple top-level and secondary surfaces to independently recompute Taffy-driven flexbox layout graphs without cross-window state contamination or layout cache invalidation cascades.
 
-### 2.2 Modal Geometry Stabilization & Text Reflow ([B-646](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) / [B-647](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md))
+### 2.2 Modal Geometry Stabilization & Text Reflow ([B-646](file:///Users/chris/Documents/nrg/docs/backlog.md) / [B-647](file:///Users/chris/Documents/nrg/docs/backlog.md))
 
 In interactive secondary windows, text labels (such as *"Move 1 item(s) to the trash?"* in file managers) vary dynamically in line count and glyph width across platforms and localization catalogs. Without proactive layout synchronization, leaf controls overlap sibling action buttons:
 
 $$ \operatorname{Box}(L_{\text{message}}) \cap \operatorname{Box}(B_{\text{Cancel}}) \neq \emptyset $$
 
-The solution introduced in [B-646](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) establishes an explicit, two-stage pre-show reflow calculus:
+The solution introduced in [B-646](file:///Users/chris/Documents/nrg/docs/backlog.md) establishes an explicit, two-stage pre-show reflow calculus:
 
 1. **Content Width Constraint:**
    $$ W_{\text{content}} = W_{\text{window}} - 2 \cdot P_{\text{padding}} $$
@@ -218,7 +218,7 @@ The solution introduced in [B-646](file:///Users/chris/Documents/native-gui-rs/d
 3. **Rigid Invariant Button Rhythm:**
    $$ X_{\text{Cancel}} = W_{\text{content}} - W_{\text{button}}, \quad X_{\text{OK}} = X_{\text{Cancel}} - (W_{\text{button}} + G_{\text{gap}}) $$
 
-This mathematical guarantee eliminates accidental overlapping across arbitrary DPI scales and user-supplied string lengths. The reusable `LayoutVerifier` suite introduced in [B-647](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) ([`tests/dialog_layout_regression.rs`](file:///Users/chris/Documents/native-gui-rs/tests/dialog_layout_regression.rs)) validates non-overlap, parent containment, and positive bounds across all secondary modal dialog configurations.
+This mathematical guarantee eliminates accidental overlapping across arbitrary DPI scales and user-supplied string lengths. The reusable `LayoutVerifier` suite introduced in [B-647](file:///Users/chris/Documents/nrg/docs/backlog.md) ([`tests/dialog_layout_regression.rs`](file:///Users/chris/Documents/nrg/tests/dialog_layout_regression.rs)) validates non-overlap, parent containment, and positive bounds across all secondary modal dialog configurations.
 
 ---
 
@@ -248,7 +248,7 @@ Desktop operating systems impose a strict thread-affinity invariant: UI controls
 
 ### 3.1 Lossless Task Scheduling
 
-`native-gui-rs` implements cross-thread synchronization via [`UiProxy`](file:///Users/chris/Documents/native-gui-rs/src/ui.rs) and `TaskToken`. Background workers post state transformations into a bounded FIFO queue without acquiring locks on the main UI thread.
+`nrg` implements cross-thread synchronization via [`UiProxy`](file:///Users/chris/Documents/nrg/src/ui.rs) and `TaskToken`. Background workers post state transformations into a bounded FIFO queue without acquiring locks on the main UI thread.
 
 When the queue approaches capacity (`DEFAULT_TASK_QUEUE_CAPACITY = 256`), the system transitions from lock-free enqueueing to a non-dropping backpressure mechanism (`TaskSendError::Full`), preventing silent loss of user events or background worker completions while guaranteeing memory boundedness.
 
@@ -278,13 +278,13 @@ let _: () = msg_send![pool, drain];
 
 ## Chapter IV: Empirical Parity & The Verification Calculus (RBE-004)
 
-Academic rigor demands that architectural assertions be falsifiable. The project enforces this via the Claim-Evidence Ledger ([`docs/quality/claim-evidence-ledger.md`](file:///Users/chris/Documents/native-gui-rs/docs/quality/claim-evidence-ledger.md)) and a 5-tier testing taxonomy:
+Academic rigor demands that architectural assertions be falsifiable. The project enforces this via the Claim-Evidence Ledger ([`docs/quality/claim-evidence-ledger.md`](file:///Users/chris/Documents/nrg/docs/quality/claim-evidence-ledger.md)) and a 5-tier testing taxonomy:
 
 | Tier | Designator | Scope | Verification Execution | Host Requirements |
 |---|---|---|---|---|
 | **L0** | Static & Syntax | Type correctness, lint hygiene, format compliance | `cargo check --all-targets`, `clippy -D warnings`, `git diff --check` | Universal |
 | **L1** | Headless Unit | Widget spec state, event dispatch logic, layout maths | `MockBackend`, `cargo test --lib` (336 unit tests) | Universal |
-| **L2** | Functional Flow | Complete stateful user scenarios, keyboard contracts | [`tests/functional_flow.rs`](file:///Users/chris/Documents/native-gui-rs/tests/functional_flow.rs), [`tests/dialog_layout_regression.rs`](file:///Users/chris/Documents/native-gui-rs/tests/dialog_layout_regression.rs) (58 tests) | Universal |
+| **L2** | Functional Flow | Complete stateful user scenarios, keyboard contracts | [`tests/functional_flow.rs`](file:///Users/chris/Documents/nrg/tests/functional_flow.rs), [`tests/dialog_layout_regression.rs`](file:///Users/chris/Documents/nrg/tests/dialog_layout_regression.rs) (58 tests) | Universal |
 | **L3** | Native Lib/Contract | Platform-native control compilation & bridging | `cargo test --features <backend> --lib` | Platform-gated |
 | **L4** | Live Visual Runtime | True window rendering, OS composite screenshots | `scripts/capture_macos_screenshots.sh`, `scripts/update_screenshot_gallery.py` | Display + OS runtime |
 
@@ -316,26 +316,26 @@ Having defended the structural foundation, the defense must address empirical de
 +---------------------------------------------------------------------------------------+
 ```
 
-### 1. The Container Frame Degeneracy Paradox ([B-653](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), [B-652](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md))
+### 1. The Container Frame Degeneracy Paradox ([B-653](file:///Users/chris/Documents/nrg/docs/backlog.md), [B-652](file:///Users/chris/Documents/nrg/docs/backlog.md))
 
 In the Cocoa backend, while top-level containers compute Taffy geometry accurately, child controls inside nested `ContainerDirection::Vertical` containers frequently collapse onto the same $(x, y)$ coordinate or receive $(0, 0)$ frames.
 
 - **Manifestation:** In `gui_event_dispatch` and `gui_multi_widget`, controls overlap in a single tangled clump. In `gui_widget_separator`, the separator registers zero logical height, causing the bounding "Above" and "Below" labels to overlap. In `gui_widget_data_grid`, the status line collides with the header row.
-- **Mechanism:** In [`src/backend/macos_cocoa.rs`](file:///Users/chris/Documents/native-gui-rs/src/backend/macos_cocoa.rs), `apply_frame` updates the immediate `NSView` frame, but subview layout passes do not properly convert between top-down Taffy coordinates and Cocoa's native flipped-coordinate responder tree for nested custom container views (`NRGContainerView`).
+- **Mechanism:** In [`src/backend/macos_cocoa.rs`](file:///Users/chris/Documents/nrg/src/backend/macos_cocoa.rs), `apply_frame` updates the immediate `NSView` frame, but subview layout passes do not properly convert between top-down Taffy coordinates and Cocoa's native flipped-coordinate responder tree for nested custom container views (`NRGContainerView`).
 
-### 2. Complex Control Native Realization ([B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), [B-654](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md))
+### 2. Complex Control Native Realization ([B-650](file:///Users/chris/Documents/nrg/docs/backlog.md), [B-654](file:///Users/chris/Documents/nrg/docs/backlog.md))
 
 Certain composite leaf controls fail to instantiate or properly enclose their native child subviews:
 
-- **SpinBox ([B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)):** The native AppKit stepper control (`NSStepper`) is instantiated, but its sibling numerical display (`NSTextField`) is missing or unattached, rendering an isolated pair of up/down arrows without a readable value.
-- **TreeView & DataList ([B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), [B-654](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)):** The native `NSOutlineView` / `NSTableView` controls instantiate their scroll enclosures, but fail to populate row cells upon initial attachment because the datasource binding delegates are evaluated prior to cell frame layout.
-- **Canvas / Paint ([B-654](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)):** Custom-drawn views fail to trigger `drawRect:` cycles when enclosed within nested containers without explicit layer-backing (`wantsUpdateLayer: YES` or `setWantsLayer: YES`).
+- **SpinBox ([B-650](file:///Users/chris/Documents/nrg/docs/backlog.md)):** The native AppKit stepper control (`NSStepper`) is instantiated, but its sibling numerical display (`NSTextField`) is missing or unattached, rendering an isolated pair of up/down arrows without a readable value.
+- **TreeView & DataList ([B-650](file:///Users/chris/Documents/nrg/docs/backlog.md), [B-654](file:///Users/chris/Documents/nrg/docs/backlog.md)):** The native `NSOutlineView` / `NSTableView` controls instantiate their scroll enclosures, but fail to populate row cells upon initial attachment because the datasource binding delegates are evaluated prior to cell frame layout.
+- **Canvas / Paint ([B-654](file:///Users/chris/Documents/nrg/docs/backlog.md)):** Custom-drawn views fail to trigger `drawRect:` cycles when enclosed within nested containers without explicit layer-backing (`wantsUpdateLayer: YES` or `setWantsLayer: YES`).
 
-### 3. Visual Affordance & Asset Pipeline Defects ([B-651](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), [B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md))
+### 3. Visual Affordance & Asset Pipeline Defects ([B-651](file:///Users/chris/Documents/nrg/docs/backlog.md), [B-655](file:///Users/chris/Documents/nrg/docs/backlog.md))
 
-- **LinkLabel Styling ([B-651](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)):** `LinkLabel` renders on macOS as plain monochromatic text, lacking the standard `NSLinkAttributeName` or blue/underline attributed string affordance and pointing cursor expected by Apple Human Interface Guidelines.
-- **Toolbar Icon Mapping ([B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)):** In `gui_widget_toolbar`, buttons render as empty circles. The `IconRole` $\to$ `NSImage` resolver returns `nil` for standard navigation glyphs on newer macOS versions where system symbol images require fallback to SF Symbols (`imageWithSystemSymbolName:accessibilityDescription:`).
-- **Corrupt Asset ([B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)):** `gui_spin_control.png` exists as a solid-black 21 KB capture due to off-screen window clipping during capture execution.
+- **LinkLabel Styling ([B-651](file:///Users/chris/Documents/nrg/docs/backlog.md)):** `LinkLabel` renders on macOS as plain monochromatic text, lacking the standard `NSLinkAttributeName` or blue/underline attributed string affordance and pointing cursor expected by Apple Human Interface Guidelines.
+- **Toolbar Icon Mapping ([B-655](file:///Users/chris/Documents/nrg/docs/backlog.md)):** In `gui_widget_toolbar`, buttons render as empty circles. The `IconRole` $\to$ `NSImage` resolver returns `nil` for standard navigation glyphs on newer macOS versions where system symbol images require fallback to SF Symbols (`imageWithSystemSymbolName:accessibilityDescription:`).
+- **Corrupt Asset ([B-655](file:///Users/chris/Documents/nrg/docs/backlog.md)):** `gui_spin_control.png` exists as a solid-black 21 KB capture due to off-screen window clipping during capture execution.
 
 ---
 
@@ -345,11 +345,11 @@ The Examination Board convenes to question the Candidate Working Group and issue
 
 ### Inquiry 1 (Prof. Alistair Vance — OS Runtimes & Layout Architecture)
 
-> **Prof. Vance:** "Candidate, in Chapter II you presented the multi-root layout engine as an elegant solution to dialog overlap. Yet the visual audit reveals that in `gui_event_dispatch` and `gui_multi_widget` ([B-653](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)), children of simple vertical containers still collapse onto identical coordinates. Is your homomorphic mapping fundamentally flawed when handling recursive container nesting?"
+> **Prof. Vance:** "Candidate, in Chapter II you presented the multi-root layout engine as an elegant solution to dialog overlap. Yet the visual audit reveals that in `gui_event_dispatch` and `gui_multi_widget` ([B-653](file:///Users/chris/Documents/nrg/docs/backlog.md)), children of simple vertical containers still collapse onto identical coordinates. Is your homomorphic mapping fundamentally flawed when handling recursive container nesting?"
 
 **Candidate Rebuttal:**
 
-"No, Professor Vance. The abstract layout calculus in Taffy is mathematically sound; the defect is located squarely in the translation boundary inside [`src/backend/macos_cocoa.rs::apply_frame`](file:///Users/chris/Documents/native-gui-rs/src/backend/macos_cocoa.rs). When Taffy computes nested boxes:
+"No, Professor Vance. The abstract layout calculus in Taffy is mathematically sound; the defect is located squarely in the translation boundary inside [`src/backend/macos_cocoa.rs::apply_frame`](file:///Users/chris/Documents/nrg/src/backend/macos_cocoa.rs). When Taffy computes nested boxes:
 
 $$ B_{\text{parent}} = (X_p, Y_p, W_p, H_p), \quad B_{\text{child}} = (X_c, Y_c, W_c, H_c) $$
 
@@ -359,7 +359,7 @@ Furthermore, when container frames are written, `apply_frame` must perform a top
 
 $$ \forall c \in \operatorname{Children}(p) : \operatorname{ApplyFrame}(c) $$
 
-In current code, `apply_frame` writes only the invalidated node's frame without recursively guaranteeing that its native subviews re-query their relative positions. Remediation item [B-653](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) will enforce `isFlipped` across all `NRGContainerView` AppKit subclasses and propagate origin offsets down the view hierarchy."
+In current code, `apply_frame` writes only the invalidated node's frame without recursively guaranteeing that its native subviews re-query their relative positions. Remediation item [B-653](file:///Users/chris/Documents/nrg/docs/backlog.md) will enforce `isFlipped` across all `NRGContainerView` AppKit subclasses and propagate origin offsets down the view hierarchy."
 
 ---
 
@@ -382,29 +382,29 @@ To ensure this bisimulation holds across heterogeneous threading models:
 
 ### Inquiry 3 (Dr. Sarah Chen — Native Platform Realization & Controls)
 
-> **Dr. Chen:** "Let us examine [B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) and [B-654](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md). The macOS screenshot gallery shows `gui_widget_spin_box` rendering stepper arrows without a text field, and `gui_notepad` rendering a stark blank white rectangle where an `NSTextView` should be. In an industrial production environment, shipping blank controls is a catastrophic failure. Why are these views vanishing?"
+> **Dr. Chen:** "Let us examine [B-650](file:///Users/chris/Documents/nrg/docs/backlog.md) and [B-654](file:///Users/chris/Documents/nrg/docs/backlog.md). The macOS screenshot gallery shows `gui_widget_spin_box` rendering stepper arrows without a text field, and `gui_notepad` rendering a stark blank white rectangle where an `NSTextView` should be. In an industrial production environment, shipping blank controls is a catastrophic failure. Why are these views vanishing?"
 
 **Candidate Rebuttal:**
 
 "Dr. Chen's assessment is entirely justified. The disappearance of these controls stems from two distinct AppKit lifecycle defects:
 
-1. **SpinBox Compound Construction:** In Win32 and GTK, a spin button is a single unified control (`UPDOWN_CLASS` or `GtkSpinButton`). In AppKit, a spin box requires a composite structure: an `NSTextField` paired with an `NSStepper`. In [`macos_cocoa.rs`](file:///Users/chris/Documents/native-gui-rs/src/backend/macos_cocoa.rs), the stepper was allocated and attached to the container, but the sibling `NSTextField` was either attached to the window root or failed to receive an explicit frame due to a missing compound container wrapper.
+1. **SpinBox Compound Construction:** In Win32 and GTK, a spin button is a single unified control (`UPDOWN_CLASS` or `GtkSpinButton`). In AppKit, a spin box requires a composite structure: an `NSTextField` paired with an `NSStepper`. In [`macos_cocoa.rs`](file:///Users/chris/Documents/nrg/src/backend/macos_cocoa.rs), the stepper was allocated and attached to the container, but the sibling `NSTextField` was either attached to the window root or failed to receive an explicit frame due to a missing compound container wrapper.
 2. **Scroll-Enclosed Views (`NSTextView` and `NSTableView`):** In Cocoa, an `NSTextView` or `NSTableView` cannot simply be added as a direct subview of an arbitrary container; it must be wrapped inside an `NSScrollView` with an `NSClipView`. When `flex_grow: 1.0` was applied in `gui_notepad.rs`, Taffy assigned the scroll view a positive computed frame, but the inner document view (`documentView`) was never sized to match the clip view's bounds. As a result, the document view collapsed to $(0, 0)$, rendering the control invisible.
 
-Both issues are actively tracked under [B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) and [B-654](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), with explicit architectural fixes detailed in the Remediation Plan."
+Both issues are actively tracked under [B-650](file:///Users/chris/Documents/nrg/docs/backlog.md) and [B-654](file:///Users/chris/Documents/nrg/docs/backlog.md), with explicit architectural fixes detailed in the Remediation Plan."
 
 ---
 
 ### Inquiry 4 (Prof. Marcus Thorne — Typography, Affordance & Accessibility)
 
-> **Prof. Thorne:** "In your presentation, you boasted of zero uncanny-valley defects. Yet in [B-651](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), your `LinkLabel` renders as flat gray non-clickable text, and in [B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), your toolbar buttons look like blank poker chips because icon loading silently failed. How can you claim native fidelity when basic affordances are broken?"
+> **Prof. Thorne:** "In your presentation, you boasted of zero uncanny-valley defects. Yet in [B-651](file:///Users/chris/Documents/nrg/docs/backlog.md), your `LinkLabel` renders as flat gray non-clickable text, and in [B-655](file:///Users/chris/Documents/nrg/docs/backlog.md), your toolbar buttons look like blank poker chips because icon loading silently failed. How can you claim native fidelity when basic affordances are broken?"
 
 **Candidate Rebuttal:**
 
 "Prof. Thorne identifies an essential distinction between structural parity and perceptual affordance parity.
 
-- **LinkLabel ([B-651](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)):** In GTK and Win32, `LinkLabel` uses system hyper-link controls (`GtkLinkButton` / `SysLink`). On macOS, an `NSTextField` was used without populating an `NSAttributedString` containing `NSLinkAttributeName`. The remediation is straightforward: we will construct an attributed string with `NSColor.linkColor` and single-underline style, paired with a tracking area to change the mouse cursor to `NSCursor.pointingHandCursor`.
-- **Toolbar Icons ([B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)):** The toolbar items in `gui_widget_toolbar.rs` use the abstract `IconRole` system. On macOS 11+, Apple transitioned from legacy raster template names (e.g., `NSImageNameFollowLinkFreelyTemplate`) to SF Symbols. The icon bridge fell back to `nil` when resolving legacy names. Remediation [B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) updates `resolve_native_stock_icon` to query `[NSImage imageWithSystemSymbolName:accessibilityDescription:]` on modern runtimes with graceful fallback to standard system glyphs."
+- **LinkLabel ([B-651](file:///Users/chris/Documents/nrg/docs/backlog.md)):** In GTK and Win32, `LinkLabel` uses system hyper-link controls (`GtkLinkButton` / `SysLink`). On macOS, an `NSTextField` was used without populating an `NSAttributedString` containing `NSLinkAttributeName`. The remediation is straightforward: we will construct an attributed string with `NSColor.linkColor` and single-underline style, paired with a tracking area to change the mouse cursor to `NSCursor.pointingHandCursor`.
+- **Toolbar Icons ([B-655](file:///Users/chris/Documents/nrg/docs/backlog.md)):** The toolbar items in `gui_widget_toolbar.rs` use the abstract `IconRole` system. On macOS 11+, Apple transitioned from legacy raster template names (e.g., `NSImageNameFollowLinkFreelyTemplate`) to SF Symbols. The icon bridge fell back to `nil` when resolving legacy names. Remediation [B-655](file:///Users/chris/Documents/nrg/docs/backlog.md) updates `resolve_native_stock_icon` to query `[NSImage imageWithSystemSymbolName:accessibilityDescription:]` on modern runtimes with graceful fallback to standard system glyphs."
 
 ---
 
@@ -437,24 +437,24 @@ The Examination Board certifies that the Candidate has passed the defense with *
 
 ## Remediation Work Orders
 
-### Work Order 1: Layout Engine Propagation ([B-653](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) & [B-652](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md))
-- **Target Files:** [`src/backend/macos_cocoa.rs`](file:///Users/chris/Documents/native-gui-rs/src/backend/macos_cocoa.rs), [`examples/gui_event_dispatch.rs`](file:///Users/chris/Documents/native-gui-rs/examples/gui_event_dispatch.rs), [`examples/gui_multi_widget.rs`](file:///Users/chris/Documents/native-gui-rs/examples/gui_multi_widget.rs), [`examples/gui_widget_separator.rs`](file:///Users/chris/Documents/native-gui-rs/examples/gui_widget_separator.rs).
+### Work Order 1: Layout Engine Propagation ([B-653](file:///Users/chris/Documents/nrg/docs/backlog.md) & [B-652](file:///Users/chris/Documents/nrg/docs/backlog.md))
+- **Target Files:** [`src/backend/macos_cocoa.rs`](file:///Users/chris/Documents/nrg/src/backend/macos_cocoa.rs), [`examples/gui_event_dispatch.rs`](file:///Users/chris/Documents/nrg/examples/gui_event_dispatch.rs), [`examples/gui_multi_widget.rs`](file:///Users/chris/Documents/nrg/examples/gui_multi_widget.rs), [`examples/gui_widget_separator.rs`](file:///Users/chris/Documents/nrg/examples/gui_widget_separator.rs).
 - **Action:**
   1. Audit `NRGContainerView` in `macos_cocoa.rs`. Ensure `isFlipped` returns `YES` unconditionally so subviews follow identical top-down ($y = 0$ at top) coordinates as Taffy.
   2. In `apply_frame`, after setting the parent container frame, iterate over all child views in `children_index` and invoke `apply_frame` to re-synchronize local bounds.
   3. Ensure `WidgetKind::Separator` enforces a minimum natural height of $1\,\text{pt}$ (horizontal) or width of $1\,\text{pt}$ (vertical) with appropriate container padding.
 - **Success Criteria:** Zero sibling overlap in `gui_event_dispatch`, `gui_multi_widget`, and `gui_widget_separator`.
 
-### Work Order 2: Composite & Scrollable Controls ([B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) & [B-654](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md))
-- **Target Files:** [`src/backend/macos_cocoa.rs`](file:///Users/chris/Documents/native-gui-rs/src/backend/macos_cocoa.rs), [`examples/gui_widget_spin_box.rs`](file:///Users/chris/Documents/native-gui-rs/examples/gui_widget_spin_box.rs), [`examples/gui_notepad.rs`](file:///Users/chris/Documents/native-gui-rs/examples/gui_notepad.rs), [`examples/gui_calendar_planner.rs`](file:///Users/chris/Documents/native-gui-rs/examples/gui_calendar_planner.rs).
+### Work Order 2: Composite & Scrollable Controls ([B-650](file:///Users/chris/Documents/nrg/docs/backlog.md) & [B-654](file:///Users/chris/Documents/nrg/docs/backlog.md))
+- **Target Files:** [`src/backend/macos_cocoa.rs`](file:///Users/chris/Documents/nrg/src/backend/macos_cocoa.rs), [`examples/gui_widget_spin_box.rs`](file:///Users/chris/Documents/nrg/examples/gui_widget_spin_box.rs), [`examples/gui_notepad.rs`](file:///Users/chris/Documents/nrg/examples/gui_notepad.rs), [`examples/gui_calendar_planner.rs`](file:///Users/chris/Documents/nrg/examples/gui_calendar_planner.rs).
 - **Action:**
   1. Re-architect `WidgetKind::SpinBox` on Cocoa into a compound view consisting of an `NSTextField` and an `NSStepper` bound via Cocoa target-action bindings.
   2. In `WidgetKind::TextArea` and `WidgetKind::DataList`, ensure the parent `NSScrollView` assigns `documentView.frame = clipView.bounds` upon layout computation, enabling full scroll and resize tracking.
   3. In `WidgetKind::Canvas`, ensure the custom `NSView` enables layer-backing (`setWantsLayer: YES`) and correctly marks dirty rectangles on redraw requests.
 - **Success Criteria:** `gui_widget_spin_box` displays numerical text alongside steppers; `gui_notepad` displays editable multi-line text; `gui_calendar_planner` displays rendered list rows.
 
-### Work Order 3: Native Affordances & Modern Icon Resolvers ([B-651](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) & [B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md))
-- **Target Files:** [`src/backend/macos_cocoa.rs`](file:///Users/chris/Documents/native-gui-rs/src/backend/macos_cocoa.rs), [`examples/gui_widget_link_label.rs`](file:///Users/chris/Documents/native-gui-rs/examples/gui_widget_link_label.rs), [`examples/gui_widget_toolbar.rs`](file:///Users/chris/Documents/native-gui-rs/examples/gui_widget_toolbar.rs).
+### Work Order 3: Native Affordances & Modern Icon Resolvers ([B-651](file:///Users/chris/Documents/nrg/docs/backlog.md) & [B-655](file:///Users/chris/Documents/nrg/docs/backlog.md))
+- **Target Files:** [`src/backend/macos_cocoa.rs`](file:///Users/chris/Documents/nrg/src/backend/macos_cocoa.rs), [`examples/gui_widget_link_label.rs`](file:///Users/chris/Documents/nrg/examples/gui_widget_link_label.rs), [`examples/gui_widget_toolbar.rs`](file:///Users/chris/Documents/nrg/examples/gui_widget_toolbar.rs).
 - **Action:**
   1. Implement `set_link_url` on Cocoa using `NSMutableAttributedString` with `NSLinkAttributeName`, underline style, and system link blue coloring.
   2. Implement SF Symbols resolution in `make_toolbar_item`:
@@ -467,11 +467,11 @@ The Examination Board certifies that the Candidate has passed the defense with *
 - **Success Criteria:** Link labels visually present as clickable links; toolbar items render crisp native vector glyphs; `gui_spin_control.png` exhibits full window chrome and control rendering.
 
 ### Work Order 4: Formal Safety, Monograph & Claim Ledger Synchronization
-- **Target Files:** `book/`, [`docs/quality/claim-evidence-ledger.md`](file:///Users/chris/Documents/native-gui-rs/docs/quality/claim-evidence-ledger.md), [`CHANGELOG.md`](file:///Users/chris/Documents/native-gui-rs/CHANGELOG.md).
+- **Target Files:** `book/`, [`docs/quality/claim-evidence-ledger.md`](file:///Users/chris/Documents/nrg/docs/quality/claim-evidence-ledger.md), [`CHANGELOG.md`](file:///Users/chris/Documents/nrg/CHANGELOG.md).
 - **Action:**
   1. Update *The Native Contract* (`book/part-2-building-applications/ch-08-state-lifecycle-layout.md` and `book/part-3-backends/ch-21-cocoa-backend.md`) to document multi-root dynamic layout sets and compound AppKit controls.
-  2. Append verified test outputs to [`docs/quality/claim-evidence-ledger.md`](file:///Users/chris/Documents/native-gui-rs/docs/quality/claim-evidence-ledger.md) reflecting resolved [B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)–[B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) evidence.
-  3. Record Wave 5 architecture milestone in [`CHANGELOG.md`](file:///Users/chris/Documents/native-gui-rs/CHANGELOG.md).
+  2. Append verified test outputs to [`docs/quality/claim-evidence-ledger.md`](file:///Users/chris/Documents/nrg/docs/quality/claim-evidence-ledger.md) reflecting resolved [B-650](file:///Users/chris/Documents/nrg/docs/backlog.md)–[B-655](file:///Users/chris/Documents/nrg/docs/backlog.md) evidence.
+  3. Record Wave 5 architecture milestone in [`CHANGELOG.md`](file:///Users/chris/Documents/nrg/CHANGELOG.md).
 
 ---
 
@@ -481,12 +481,12 @@ The Examination Board certifies that the Candidate has passed the defense with *
 +---------------------------------------------------------------------------------------+
 |                                    DEFENSE VERDICT                                    |
 +---------------------------------------------------------------------------------------+
-|  CANDIDATE: The native-gui-rs (nrg) Core Architecture & Systems Working Group         |
+|  CANDIDATE: The nrg (nrg) Core Architecture & Systems Working Group         |
 |  DEGREE: Doctor of Philosophy in Computer Science                                     |
 |  VERDICT: PASS WITH MAJOR REVISIONS (UNANIMOUS APPROVAL WITH COMMENDATION)             |
 |  SCORE: 4.68 / 5.00                                                                   |
 |                                                                                       |
-|  "The candidate codebase native-gui-rs has proved that cross-platform native GUI      |
+|  "The candidate codebase nrg has proved that cross-platform native GUI      |
 |  programming in Rust is not only viable, but capable of outperforming legacy C/C++     |
 |  frameworks in type-safety, testability, and zero-cost abstraction. Upon execution   |
 |  of the Wave 5 Remediation Roadmap (B-650 through B-655), the doctoral degree         |

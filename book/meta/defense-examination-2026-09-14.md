@@ -1,8 +1,8 @@
 # Doctoral Defense Examination — *The Native Contract*
 
-## Manuscript: *The Native Contract — Building cross-platform desktop applications in Rust with native-gui-rs*
+## Manuscript: *The Native Contract — Building cross-platform desktop applications in Rust with nrg*
 
-**Candidate:** The native-gui-rs book maintainers
+**Candidate:** The nrg book maintainers
 **Date of Defense:** September 14, 2026
 **Institution:** Department of Computer Science, Systems Programming Division
 **Degree Sought:** Doctor of Philosophy in Computer Science (Technical Documentation track)
@@ -24,7 +24,7 @@
 
 ## I. Manuscript Abstract
 
-> This manuscript documents `native-gui-rs`, a compile-time backend-polymorphic GUI
+> This manuscript documents `nrg`, a compile-time backend-polymorphic GUI
 > library for Rust, as a maintained technical book. The central claim is that a
 > library whose architecture is an explicit contract deserves documentation shaped
 > by that contract: the book teaches the shared model first, opens the seam second,
@@ -36,7 +36,7 @@
 > `meta/STYLE.md` conventions, `meta/SOURCES.md` chapter-to-source mapping, and
 > `meta/polish-log.md` revision history including a completed 20-pass cadence). It is
 > plain Markdown, mdBook-compatible in layout, and versioned against the library
-> snapshot it documents (`native-gui-rs 0.1.1`).
+> snapshot it documents (`nrg 0.1.1`).
 >
 > Every chapter carries a problem statement, a Summary, verifiable Try-it exercises,
 > and a Sources line. Capability claims are graded with the repository's evidence

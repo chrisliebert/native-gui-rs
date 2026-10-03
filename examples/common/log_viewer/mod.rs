@@ -1,5 +1,6 @@
 //! Bounded log-viewer foundation, not a shipped native live-tail application.
 //!
+#![allow(dead_code)]
 //! Records are newline terminated; whitespace-prefixed lines continue the
 //! previous record. EOF keeps an unfinished physical line for the next poll.
 //! Oversized/invalid UTF-8 lines are rejected, not lossily decoded. Continuations
