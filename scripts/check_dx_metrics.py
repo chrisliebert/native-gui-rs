@@ -67,7 +67,8 @@ COOKBOOK = Path("docs/guides/cookbook.md")
 EXAMPLES_INDEX = Path("docs/examples-index.md")
 
 DEPENDENCY_PIN = re.compile(
-    r'(?P<pkg>nrg|native-gui-rs)\s*=\s*\{(?P<body>[^}]+)\}'
+    r'^(?P<pkg>nrg|native-gui-rs)\s*=\s*\{(?P<body>[^}]+)\}',
+    re.MULTILINE,
 )
 
 
@@ -168,23 +169,58 @@ def render_manifest(text: str, repo_root: Path) -> str:
             raise ValueError(" / ".join(issues))
     rendered = text.replace(PROJECT_PLACEHOLDER, PROJECT_NAME)
 
-    def _replace_dep(match: re.Match[str]) -> str:
-        pkg = match.group("pkg")
+    def local_dependency(pkg: str, dep: dict) -> dict:
         if pkg == "nrg":
             target_path = Path(repo_root)
         else:
             shim_dir = Path(repo_root) / "crates" / "nrg_shim"
             target_path = shim_dir if shim_dir.is_dir() else Path(repo_root)
-        body = re.sub(
-            r'\b(?:git|version)\s*=\s*"[^"]+"',
-            lambda _: f'path = "{target_path.resolve().as_posix()}"',
-            match.group("body"),
-            count=1,
-        )
-        body = re.sub(r',\s*(?:rev|branch|tag)\s*=\s*"[^"]+"', "", body)
-        return f"{pkg} = {{{body}}}"
+        return {
+            "path": target_path.resolve().as_posix(),
+            **{
+                key: value
+                for key, value in dep.items()
+                if key not in {"git", "version", "rev", "branch", "tag"}
+            },
+        }
 
-    return DEPENDENCY_PIN.sub(_replace_dep, rendered, count=1)
+    def _replace_dep(match: re.Match[str]) -> str:
+        pkg = match.group("pkg")
+        dep = tomllib.loads(f"dep = {{{match.group('body')}}}")["dep"]
+        body = ", ".join(
+            f"{key} = {json.dumps(value)}"
+            for key, value in local_dependency(pkg, dep).items()
+        )
+        return f"{pkg} = {{ {body} }}"
+
+    def _replace_section(match: re.Match[str]) -> str:
+        return match.group(1) + DEPENDENCY_PIN.sub(
+            _replace_dep, match.group(2), count=1
+        )
+
+    rendered = re.sub(
+        r"^(\[dependencies\][^\S\n]*\n)(.*?)(?=^\[|\Z)",
+        _replace_section,
+        rendered,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+
+    def _replace_table(match: re.Match[str]) -> str:
+        pkg = match.group("pkg")
+        dep = tomllib.loads(match.group("body"))
+        body = "\n".join(
+            f"{key} = {json.dumps(value)}"
+            for key, value in local_dependency(pkg, dep).items()
+        )
+        return f"[dependencies.{pkg}]\n{body}\n\n"
+
+    return re.sub(
+        r"^\[dependencies\.(?P<pkg>nrg|native-gui-rs)\][^\S\n]*\n"
+        r"(?P<body>.*?)(?=^\[|\Z)",
+        _replace_table,
+        rendered,
+        flags=re.MULTILINE | re.DOTALL,
+    )
 
 
 def render_template(repo_root: Path, dest: Path) -> Path:
