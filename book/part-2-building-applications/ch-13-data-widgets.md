@@ -154,6 +154,27 @@ The headless twin (`mock_spreadsheet`) walks ten scenarios over the same rules.
 walkthrough drives the app-side copy directly — the same copy the native twin keeps
 beside the backend's rendering model.
 
+The shell in `examples/common/spreadsheet_app.rs` keeps a separate selection
+line below the grid, so an edit or copy message cannot hide the selected addresses
+and unique cell count. On GTK4 and Win32, click selects one cell, Shift-click
+extends a rectangle, Ctrl-click toggles individual cells, and dragging selects
+a rectangle. `GridSelectionChanged` supplies the complete cell set. A rectangle
+is displayed as `A2:C3`; disconnected cells are listed individually.
+
+Use **Copy cells** or **Ctrl+C** while the grid has focus to export that selection
+as quoted TSV. Tabs separate columns and CRLF separates rows; embedded quotes,
+tabs and newlines are escaped. For disconnected selections, blank fields preserve
+the gaps inside the bounding rectangle. Copy reads current model values,
+including computed totals. Empty selections and clipboard errors produce a
+status message without overwriting the selection line.
+
+> **Platform note.** GTK mouse gestures and exact clipboard text are verified by
+> the ignored X11 test in `tests/spreadsheet_selection.rs` (run explicitly under
+> Xvfb with xdotool). Win32 is cross-target compile-checked on Linux; its native
+> runtime check remains a Windows-host task. Cocoa still selects whole rows and
+> the shell says so rather than presenting row highlights as cell selection
+> (B-818).
+
 The CSV workbench example pair (`gui_csv_editor` and `mock_csv_editor`) uses a
 disk-backed document core in `examples/common/csv_editor/`. It previews a
 bounded import before confirmation, pages a bounded number of records into the

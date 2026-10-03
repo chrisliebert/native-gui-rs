@@ -34,7 +34,7 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 
 | `WidgetKind` | GTK4 widget | Event wiring |
 |---|---|---|
-| `Window` | `gtk::ApplicationWindow` | `close-request` → `WindowClosed`; frame-clock allocation changes → `WindowResized` |
+| `Window` | `gtk::ApplicationWindow` | unguarded `close-request` → `WindowClosed`; guarded request → `CloseRequested` and stop; frame-clock allocation changes → `WindowResized` |
 | `Container` | `gtk::Box` in a `gtk::ScrolledWindow` | — (scroll flags applied to the scrolled window) |
 | `GroupBox` | `gtk::Frame` wrapping a `gtk::Box` | — |
 | `SplitPane` | `gtk::Paned` | — |
@@ -71,6 +71,9 @@ GTK's `GtkWindow` allocation is sampled from its frame clock. The backend emits
 later changes; `notify::width` and `notify::height` are not reliable allocation
 notifications. Registering the window with `Ui::set_layout_root` therefore
 replaces the construction-time size seed with the actual client dimensions.
+When `Ui::set_close_guard` is active, the same `close-request` signal instead
+queues `CloseRequested` and stops GTK's default close action; without the guard,
+the native close proceeds and reports `WindowClosed`.
 
 Taffy layout output is distinct from an app's explicit size/position requests.
 The GTK backend applies computed expansion flags to native widgets, and leaves
@@ -293,10 +296,20 @@ integration surface in one table (verified against `linux_gtk.rs`):
 | `activate` | Entry | `TextSubmitted { text }` |
 | `switch-page` | Notebook (Tabs) | `SelectionChanged { index }` |
 | `row-selected` / `row-activated` | ListBox (lists, trees, data lists) | `SelectionChanged` / `Activated` |
-| `close-request` | ApplicationWindow | `WindowClosed` (after teardown) |
+| `close-request` | ApplicationWindow | `WindowClosed` (unguarded) or `CloseRequested` (guarded; default close stopped) |
 | `notify::default-width` / `notify::default-height` | ApplicationWindow | `WindowResized` |
 | gesture controllers (`GestureClick`, focus controllers) | DrawingArea (Canvas), grid views | `PointerDown/Move/Up`, `KeyDown/KeyUp`, focus transitions |
 | drop/drag controllers | row widgets with `set_row_drag` | `DragStarted` / `Dropped` |
+
+The row-drag controllers handle a GTK detail that is easy to miss. A
+`GtkListBox` selects a row on button *release*, and a drag cancels that
+release, so a drag source that only reads the current selection never starts
+from an unselected row. The lane's `prepare` handler selects the row under the
+pointer first. Row contents carry the exact-index drop targets, and a
+list-level target catches drops below the last row or onto an empty list. That
+target reports the row count, which appends. Per-widget background CSS skips
+`row` children (`.cls > *:not(row)`), and the theme paints `row:selected` with
+the accent color, so a filled list still shows its selection (B-811).
 
 Two habits keep this table accurate as the lane grows:
 

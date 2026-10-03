@@ -32,11 +32,7 @@ impl GridSelectionGesture {
         }
     }
 
-    pub(super) fn extend(
-        &mut self,
-        cells: &mut HashSet<(usize, usize)>,
-        cell: (usize, usize),
-    ) {
+    pub(super) fn extend(&mut self, cells: &mut HashSet<(usize, usize)>, cell: (usize, usize)) {
         if !self.dragging || self.last == Some(cell) {
             return;
         }
@@ -53,6 +49,13 @@ impl GridSelectionGesture {
     }
 
     pub(super) fn end(&mut self) {
+        self.dragging = false;
+    }
+
+    pub(super) fn reset(&mut self, cells: &HashSet<(usize, usize)>) {
+        self.anchor = cells.iter().copied().min();
+        self.base.clear();
+        self.last = None;
         self.dragging = false;
     }
 }
@@ -88,5 +91,8 @@ mod tests {
         assert_eq!(ordered_cells(&cells), [(0, 0), (3, 2)]);
         gesture.extend(&mut cells, (0, 1));
         assert_eq!(ordered_cells(&cells), [(0, 0), (0, 1), (3, 2)]);
+        gesture.reset(&cells);
+        gesture.begin(&mut cells, (1, 1), false, true);
+        assert_eq!(ordered_cells(&cells), [(0, 0), (0, 1), (1, 0), (1, 1)]);
     }
 }

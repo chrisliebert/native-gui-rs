@@ -427,7 +427,11 @@ impl ScratchFile {
         Ok(())
     }
 
-    fn read_exact_at(&mut self, offset: u64, output: &mut [u8]) -> Result<(), StorageError> {
+    pub(super) fn read_exact_at(
+        &mut self,
+        offset: u64,
+        output: &mut [u8],
+    ) -> Result<(), StorageError> {
         let end = offset
             .checked_add(u64::try_from(output.len()).map_err(|_| StorageError::OffsetOverflow)?)
             .ok_or(StorageError::OffsetOverflow)?;

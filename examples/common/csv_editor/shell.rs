@@ -14,8 +14,8 @@ use native_gui_rs::{
 
 use super::document::{CellEdit, CsvEditorDocument};
 use super::interaction::{
-    copy_selection, editor_command, paste_selection, EditorCommand, GridPosition, GridSelection,
-    NavigationKey,
+    EditorCommand, GridPosition, GridSelection, NavigationKey, copy_selection, editor_command,
+    paste_selection,
 };
 use super::parser::{
     CsvRecord, CsvSource, Dialect, ImportChoice, ImportProposal, IndexStatus, ParserLimits,

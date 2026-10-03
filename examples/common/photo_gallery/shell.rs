@@ -1133,7 +1133,8 @@ impl ShellState {
             .unwrap_or_else(|| self.model.page.saturating_mul(self.tiles_per_page.max(1)));
         self.columns = columns;
         self.tiles_per_page = tiles_per_page;
-        self.model.page = layout::clamp_page(anchor / tiles_per_page, visible.len(), tiles_per_page);
+        self.model.page =
+            layout::clamp_page(anchor / tiles_per_page, visible.len(), tiles_per_page);
         true
     }
 
@@ -1326,7 +1327,10 @@ mod tests {
 
         state.model.page = 1;
         state.apply(&ratings, ShellCommand::SelectPageRow(3));
-        assert_eq!(state.model.selected().map(Photo::file_name), Some("07.jpg".to_owned()));
+        assert_eq!(
+            state.model.selected().map(Photo::file_name),
+            Some("07.jpg".to_owned())
+        );
 
         // Growing to a 3x3 page keeps photo 07 on screen (page 2 of 9-tile pages).
         assert!(state.set_grid_shape(&ratings, 3, 9));

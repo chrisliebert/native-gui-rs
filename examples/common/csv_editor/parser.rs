@@ -172,10 +172,9 @@ impl fmt::Display for ParseError {
                 f,
                 "record exceeds the {limit}-byte record limit at {location}"
             ),
-            Self::TooManyColumns { location, limit } => write!(
-                f,
-                "record exceeds the {limit}-column limit at {location}"
-            ),
+            Self::TooManyColumns { location, limit } => {
+                write!(f, "record exceeds the {limit}-column limit at {location}")
+            }
             Self::ConfirmationRequired { delimiter, header } => write!(
                 f,
                 "explicit confirmation required (delimiter: {delimiter}, header: {header})"
@@ -776,13 +775,13 @@ impl Scanner {
                     return Err(ParseError::RecordTooLarge {
                         location: tracker.location(start),
                         limit: record_limit,
-                    })
+                    });
                 }
                 ReadRecordResult::OutputEndsFull => {
                     return Err(ParseError::TooManyColumns {
                         location: tracker.location(start),
                         limit: self.limits.max_columns,
-                    })
+                    });
                 }
                 ReadRecordResult::End => return Ok(ScanEvent::Eof),
                 ReadRecordResult::Record => {
@@ -1100,11 +1099,7 @@ impl CsvSource {
     }
 
     pub fn data_start(&self) -> u64 {
-        if self.bom {
-            UTF8_BOM.len() as u64
-        } else {
-            0
-        }
+        if self.bom { UTF8_BOM.len() as u64 } else { 0 }
     }
 
     pub fn accounted_memory_bytes(&self) -> Result<usize, ParseError> {
@@ -1537,7 +1532,7 @@ impl CsvDocument {
         match &self.status {
             IndexStatus::Complete { .. } => return Ok(self.status.clone()),
             IndexStatus::Failed { reason, .. } => {
-                return Err(ParseError::IndexFailed(reason.clone()))
+                return Err(ParseError::IndexFailed(reason.clone()));
             }
             IndexStatus::Provisional { .. } => {}
         }
