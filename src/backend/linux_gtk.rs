@@ -5648,6 +5648,19 @@ impl Backend for GtkBackend {
                 label.set_ellipsize(gtk::pango::EllipsizeMode::End);
             }
         }
+        if let NativeWidget::Button(button) = widget {
+            if let Some(parent) = button.parent() {
+                if let Ok(box_parent) = parent.downcast::<gtk::Box>() {
+                    if box_parent.orientation() == gtk::Orientation::Vertical {
+                        // B-791: in a vertical container / form, buttons keep their natural
+                        // width on the cross axis instead of stretching across the full container width.
+                        button.set_size_request(-1, height);
+                        self.refresh_fixed_parent_extent(widget_id);
+                        return Ok(());
+                    }
+                }
+            }
+        }
         widget.widget().set_size_request(width, height);
         self.refresh_fixed_parent_extent(widget_id);
         Ok(())
