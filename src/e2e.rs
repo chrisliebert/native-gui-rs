@@ -2181,11 +2181,18 @@ mod tests {
                 index: Some(1),
             }]
         );
+        );
 
         let input_elem = driver.expect_one(&Locator::id(input)).unwrap();
         input_elem.select_text(&mut driver, 0, 5).expect("select text");
         assert_eq!(
-            driver.ui().widget(input).unwrap().text_selection,
+            driver
+                .ui()
+                .backend()
+                .created
+                .get(&input)
+                .unwrap()
+                .text_selection,
             Some((0, 5))
         );
     }
