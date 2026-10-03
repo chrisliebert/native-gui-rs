@@ -8,12 +8,14 @@
 //! - Log streaming and buffer capacity bounding.
 //! - Headless Mock UI layout creation, interaction, and widget updates.
 
+#![allow(unused_imports)]
+
 #[path = "common/job_runner.rs"]
 mod job_runner;
 
 use job_runner::*;
 use nrg::backend::mock::MockBackend;
-use nrg::{GuiResult, Ui};
+use nrg::{Color, GuiResult, Ui};
 use std::thread;
 use std::time::{Duration, Instant};
 

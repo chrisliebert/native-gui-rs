@@ -172,7 +172,7 @@ use crate::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
     ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId,
-    TextRun, TextStyle, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    TextRun, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -727,8 +727,10 @@ const EM_EXSETSEL: u32 = 0x0437;
 const EM_SETCHARFORMAT: u32 = 0x0444;
 const EM_SETPARAFORMAT: u32 = 0x0447;
 const EM_SETBKGNDCOLOR: u32 = 0x0443;
+#[allow(dead_code)]
 const EM_SETEVENTMASK: u32 = 0x0445;
 const SCF_SELECTION: u32 = 0x0001;
+#[allow(dead_code)]
 const SCF_ALL: u32 = 0x0004;
 const ENM_CHANGE: isize = 0x0001;
 const ENM_SELCHANGE: isize = 0x0008_0000;
@@ -738,6 +740,7 @@ const CFM_BOLD: u32 = 0x0000_0001;
 const CFM_ITALIC: u32 = 0x0000_0002;
 const CFM_UNDERLINE: u32 = 0x0000_0004;
 const CFM_STRIKEOUT: u32 = 0x0000_0008;
+#[allow(dead_code)]
 const CFM_LINK: u32 = 0x0000_0020;
 const CFM_SIZE: u32 = 0x8000_0000;
 const CFM_COLOR: u32 = 0x4000_0000;
@@ -750,6 +753,7 @@ const CFE_BOLD: u32 = 0x0000_0001;
 const CFE_ITALIC: u32 = 0x0000_0002;
 const CFE_UNDERLINE: u32 = 0x0000_0004;
 const CFE_STRIKEOUT: u32 = 0x0000_0008;
+#[allow(dead_code)]
 const CFE_LINK: u32 = 0x0000_0020;
 
 const CFU_UNDERLINE: u8 = 1;
@@ -757,12 +761,14 @@ const PFM_STARTINDENT: u32 = 0x0000_0001;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
+#[allow(non_snake_case)]
 struct CHARRANGE {
     cpMin: i32,
     cpMax: i32,
 }
 
 #[repr(C)]
+#[allow(non_snake_case)]
 struct CHARFORMAT2W {
     cbSize: u32,
     dwMask: u32,
@@ -787,6 +793,7 @@ struct CHARFORMAT2W {
 }
 
 #[repr(C)]
+#[allow(non_snake_case)]
 struct PARAFORMAT {
     cbSize: u32,
     dwMask: u32,
@@ -6175,15 +6182,13 @@ impl Backend for Win32Backend {
             }
 
             if spec.kind == WidgetKind::RichText {
-                // SAFETY: EM_SETEVENTMASK enables EN_CHANGE and EN_SELCHANGE notifications from the RichEdit control.
-                unsafe {
-                    let _ = SendMessageW(
-                        hwnd,
-                        EM_SETEVENTMASK,
-                        Some(WPARAM(0)),
-                        Some(LPARAM(ENM_CHANGE | ENM_SELCHANGE)),
-                    );
-                }
+                // EM_SETEVENTMASK enables EN_CHANGE and EN_SELCHANGE notifications from the RichEdit control.
+                let _ = SendMessageW(
+                    hwnd,
+                    EM_SETEVENTMASK,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(ENM_CHANGE | ENM_SELCHANGE)),
+                );
                 if !spec.rich_text_runs.is_empty() {
                     self.set_rich_text_runs(spec.id, &spec.rich_text_runs)?;
                 }
