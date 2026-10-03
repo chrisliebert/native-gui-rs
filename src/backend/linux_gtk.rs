@@ -9039,7 +9039,7 @@ mod tests {
     #[test]
     fn container_sizing_rigid_panes_do_not_expand() {
         let mut backend = backend();
-        let window = create(&mut backend, 80, WidgetKind::Window, Some("Panes"));
+        let _window = create(&mut backend, 80, WidgetKind::Window, Some("Panes"));
         let flexible = create(&mut backend, 81, WidgetKind::Container, None);
         let rigid = create(&mut backend, 82, WidgetKind::Container, None);
 
