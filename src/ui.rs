@@ -3129,6 +3129,31 @@ impl<B: Backend> Ui<B> {
             .expect("task channel initialized above")
     }
 
+    /// Tears the `Ui` down explicitly and returns how many queued
+    /// background-task commands were discarded unapplied.
+    ///
+    /// Dropping a `Ui` (or [`Ui::into_backend`]) has the same effect — `Ui`
+    /// deliberately has no `Drop` impl so `into_backend` can move the backend
+    /// out; the channel receiver drops with it (see the drop contract in
+    /// [`crate::async_ui`]): the command channel closes, every
+    /// [`UiProxy`] clone then reports [`crate::TaskSendError::Closed`], and
+    /// commands still queued are discarded without being applied. Call
+    /// `shutdown` after the final [`Ui::drain_task_commands`] when you need
+    /// to know whether any worker commit was lost.
+    pub fn shutdown(mut self) -> usize {
+        self.discard_pending_tasks()
+    }
+
+    fn discard_pending_tasks(&mut self) -> usize {
+        let mut discarded = 0;
+        if let Some((_, receiver)) = self.task_channel.take() {
+            while receiver.try_recv().is_ok() {
+                discarded += 1;
+            }
+        }
+        discarded
+    }
+
     /// Applies queued background-task commands in FIFO order.
     ///
     /// Widget commands go through the same `set_*` paths as direct calls, so

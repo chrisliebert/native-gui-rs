@@ -41,6 +41,12 @@
 //!   without bound;
 //! - once the owning [`crate::Ui`] is dropped, posts fail with
 //!   [`TaskSendError::Closed`], so stale workers stop deterministically;
+//! - drop contract: dropping a `Ui` (or calling [`crate::Ui::shutdown`])
+//!   closes the channel immediately. Commands already accepted but not yet
+//!   drained are discarded unapplied — a post that returned `Ok(())` before
+//!   teardown is *accepted*, not *applied*; call
+//!   [`crate::Ui::drain_task_commands`] first, and use the count returned by
+//!   [`crate::Ui::shutdown`] to detect lost commits;
 //! - commands that target removed widgets are rejected (counted in
 //!   [`TaskDrainReport::rejected`]) and never panic; every rejected command
 //!   also surfaces as [`TaskEvent::Aborted`], so a teardown race cannot
@@ -104,7 +110,7 @@ impl fmt::Display for TaskId {
 /// A command posted from a worker thread to the UI thread.
 ///
 /// Widget commands mutate a widget exactly like the matching
-/// [`crate::Ui::set_*`] call; lifecycle commands produce
+/// `Ui::set_*` call; lifecycle commands produce
 /// [`crate::UiEvent::Task`] notifications instead of touching natives.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TaskCommand {

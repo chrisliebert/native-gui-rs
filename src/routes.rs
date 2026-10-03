@@ -49,7 +49,7 @@
 //!
 //! # Callback-versus-routes precedence
 //!
-//! [`Ui::run_routed`] and [`Ui::dispatch_routed`] build on the handler
+//! [`Ui::run_routed`](crate::Ui::run_routed) and [`Ui::dispatch_routed`](crate::Ui::dispatch_routed) build on the handler
 //! runners, so the ordering contract is unchanged: layout-root recompute,
 //! focus bookkeeping, then the callbacks registered through `Ui::on_*` run
 //! first, and only then is the event translated. A callback and a matching
