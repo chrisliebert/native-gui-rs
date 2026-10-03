@@ -123,6 +123,14 @@ letting the queue drain (Chapter 15).
 
 ## Window properties: crossing the static-procedure boundary
 
+The Win32 source now requires explicit unsafe scopes inside unsafe functions
+and adjacent operation-specific `// SAFETY:` rationales (B-717). The shared
+checker accepts `--backend win32`, and CI checks both native sources. The
+annotation audit covers 686 blocks; a strict Windows cross-target compile
+reports no unsafe-operation diagnostics. These are review aids, not proof of
+soundness: native lifetime, callback and thread behavior still need Windows
+runtime evidence.
+
 Static procedures cannot read the backend struct, so state that a procedure needs
 travels as **window properties** (`SetPropW`/`GetPropW`), per widget, with cleanup
 on destroy:
@@ -250,6 +258,7 @@ implementation:
 | Focus a hidden or disabled widget | Typed error from `set_focus` | Visibility/enablement are prerequisites; check state before focusing |
 | Disabled control clicked | No event reaches the app | The OS eats input on disabled controls — disable is not just visual |
 | Canvas scene containing an image | `UnsupportedWidget("canvas_image")` | GDI limitation, declared not hidden (Chapter 14) |
+| Create a Calendar | `UnsupportedWidget("calendar")` | Explicit refusal restores cross-target compilation (B-743); native Calendar parity remains B-723 |
 | Tooltip after `remove` | Tooltip control destroyed with the owner | Per-widget tooltip controls are owned children |
 | Background on a standard control | Parent answers `WM_CTLCOLOR*` with the child's brush | Child controls with their own painting (e.g. lists) tint only partially |
 | Context menu on any widget | `NGRS_CONTEXT_MENU` property + `TrackPopupMenuW` | The menu fires through the same `MenuItemSelected` path as the menu bar |

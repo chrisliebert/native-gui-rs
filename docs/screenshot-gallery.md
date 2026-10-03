@@ -25,9 +25,9 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 53 / 61 | 86.9% |
-| **macOS** | Cocoa | In Development | 56 / 61 | 91.8% |
-| **Linux** | GTK4 | Live Reference | 59 / 61 | 96.7% |
+| **Windows** | Win32 | Live / In-Progress | 53 / 62 | 85.5% |
+| **macOS** | Cocoa | In Development | 56 / 62 | 90.3% |
+| **Linux** | GTK4 | Live Reference | 60 / 62 | 96.8% |
 
 ## Application Examples Matrix
 
@@ -35,6 +35,7 @@ Full-fledged native desktop applications built on top of `native-gui-rs`, exerci
 
 | Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
 |---|---|---|---|---|
+| [Batch Renamer Preview](examples-index.md#app-style-applications)<br/>`gui_batch_renamer` | Bounded, non-mutating rename preview with conflict feedback; Apply and recovery remain gated on guarded filesystem operations. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [![Batch Renamer Preview Linux](screenshots/linux/apps/gui_batch_renamer.png)](screenshots/linux/apps/gui_batch_renamer.png) |
 | [Calculator](examples-index.md#app-style-applications)<br/>`gui_calculator` | Arithmetic and scientific calculation engine with button grid layout, memory registers, keyboard input, and transient status display. | [![Calculator Windows](screenshots/windows/apps/gui_calculator.png)](screenshots/windows/apps/gui_calculator.png) | [![Calculator macOS](screenshots/macos/apps/gui_calculator.png)](screenshots/macos/apps/gui_calculator.png) | [![Calculator Linux](screenshots/linux/apps/gui_calculator.png)](screenshots/linux/apps/gui_calculator.png) |
 | [Controls Lab](examples-index.md#app-style-applications)<br/>`gui_controls_lab` | Searchable, categorized browser of the shared widget set with a live preview, inspector controls, a reset action, and an event log. | [![Controls Lab Windows](screenshots/windows/apps/gui_controls_lab.png)](screenshots/windows/apps/gui_controls_lab.png) | [![Controls Lab macOS](screenshots/macos/apps/gui_controls_lab.png)](screenshots/macos/apps/gui_controls_lab.png) | [![Controls Lab Linux](screenshots/linux/apps/gui_controls_lab.png)](screenshots/linux/apps/gui_controls_lab.png) |
 | [File Manager](prds/prd-file-manager.md)<br/>`gui_file_manager` | Dual-pane desktop file browser with folder navigation tree, path breadcrumbs, file operations, and bookmark bar. | [![File Manager Windows](screenshots/windows/apps/gui_file_manager.png)](screenshots/windows/apps/gui_file_manager.png) | [![File Manager macOS](screenshots/macos/apps/gui_file_manager.png)](screenshots/macos/apps/gui_file_manager.png) | [![File Manager Linux](screenshots/linux/apps/gui_file_manager.png)](screenshots/linux/apps/gui_file_manager.png) |
@@ -152,4 +153,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-03T10:33:31.851807+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-03T16:10:45.812415+00:00 UTC.*

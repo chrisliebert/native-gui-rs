@@ -985,8 +985,8 @@ impl<B: Backend> Ui<B> {
         } else {
             GpuSurfaceCapabilities::none()
         };
-        let gpu_degraded = spec.kind == WidgetKind::VulkanCanvas
-            && !gpu_capabilities.vulkan_surface;
+        let gpu_degraded =
+            spec.kind == WidgetKind::VulkanCanvas && !gpu_capabilities.vulkan_surface;
         if gpu_degraded {
             match self.gpu_degradation_policy {
                 GpuDegradationPolicy::StrictFail => {
@@ -8222,7 +8222,8 @@ mod tests {
         assert!(ui.is_visible(item1));
         assert!(ui.is_visible(item2));
 
-        ui.compute_layout(window, 400.0, 300.0).expect("layout pass");
+        ui.compute_layout(window, 400.0, 300.0)
+            .expect("layout pass");
 
         // Hidden chooser must have zero dimension
         assert_eq!(
@@ -8236,8 +8237,16 @@ mod tests {
         assert_eq!(chooser_layout.size.height, 0.0);
 
         // item2 must not be displaced by the hidden chooser
-        let item1_y = ui.widget(item1).and_then(|spec| spec.position).map(|pos| pos.1).unwrap_or(0);
-        let item2_y = ui.widget(item2).and_then(|spec| spec.position).map(|pos| pos.1).unwrap_or(0);
+        let item1_y = ui
+            .widget(item1)
+            .and_then(|spec| spec.position)
+            .map(|pos| pos.1)
+            .unwrap_or(0);
+        let item2_y = ui
+            .widget(item2)
+            .and_then(|spec| spec.position)
+            .map(|pos| pos.1)
+            .unwrap_or(0);
         assert_eq!(item1_y, 0);
         assert_eq!(
             item2_y, 30,
@@ -8247,14 +8256,19 @@ mod tests {
         // Re-showing the chooser restores its layout participation
         ui.show(chooser).expect("show chooser");
         assert!(ui.is_visible(chooser));
-        ui.compute_layout(window, 400.0, 300.0).expect("layout pass");
+        ui.compute_layout(window, 400.0, 300.0)
+            .expect("layout pass");
 
         assert_eq!(
             ui.widget(chooser).and_then(|spec| spec.size),
             Some((200, 40)),
             "visible chooser restores its size"
         );
-        let item2_y_after = ui.widget(item2).and_then(|spec| spec.position).map(|pos| pos.1).unwrap_or(0);
+        let item2_y_after = ui
+            .widget(item2)
+            .and_then(|spec| spec.position)
+            .map(|pos| pos.1)
+            .unwrap_or(0);
         assert_eq!(
             item2_y_after, 70,
             "item2 must now be placed after item1 (30) + chooser (40)"
@@ -8282,9 +8296,13 @@ mod tests {
         ui.attach(column, tabs).expect("attach tabs");
         ui.attach(column, following).expect("attach following");
 
-        ui.compute_layout(window, 500.0, 400.0).expect("layout pass");
+        ui.compute_layout(window, 500.0, 400.0)
+            .expect("layout pass");
 
-        let tabs_size = ui.widget(tabs).and_then(|spec| spec.size).expect("tabs size");
+        let tabs_size = ui
+            .widget(tabs)
+            .and_then(|spec| spec.size)
+            .expect("tabs size");
         assert!(
             tabs_size.1 >= MIN_TABS_HEIGHT as i32,
             "childless tabs must preserve minimum height ({}), got {}",
@@ -8299,7 +8317,11 @@ mod tests {
             MIN_TABS_HEIGHT,
             tabs_layout.size.height
         );
-        let following_y = ui.widget(following).and_then(|spec| spec.position).map(|p| p.1).unwrap_or(0);
+        let following_y = ui
+            .widget(following)
+            .and_then(|spec| spec.position)
+            .map(|p| p.1)
+            .unwrap_or(0);
         assert!(
             following_y >= MIN_TABS_HEIGHT as i32,
             "following widget y offset must be >= tabs minimum height, got {}",
@@ -8312,16 +8334,24 @@ mod tests {
         ui.attach(tabs, page1).expect("attach page1");
         ui.attach(tabs, page2).expect("attach page2");
 
-        ui.compute_layout(window, 500.0, 400.0).expect("layout pass with empty pages");
+        ui.compute_layout(window, 500.0, 400.0)
+            .expect("layout pass with empty pages");
 
-        let tabs_size_pages = ui.widget(tabs).and_then(|spec| spec.size).expect("tabs size with pages");
+        let tabs_size_pages = ui
+            .widget(tabs)
+            .and_then(|spec| spec.size)
+            .expect("tabs size with pages");
         assert!(
             tabs_size_pages.1 >= MIN_TABS_HEIGHT as i32,
             "tabs with empty container pages must preserve minimum height ({}), got {}",
             MIN_TABS_HEIGHT,
             tabs_size_pages.1
         );
-        let following_y_pages = ui.widget(following).and_then(|spec| spec.position).map(|p| p.1).unwrap_or(0);
+        let following_y_pages = ui
+            .widget(following)
+            .and_then(|spec| spec.position)
+            .map(|p| p.1)
+            .unwrap_or(0);
         assert!(
             following_y_pages >= MIN_TABS_HEIGHT as i32,
             "following widget y offset must remain >= tabs minimum height with empty pages, got {}",
@@ -8355,7 +8385,8 @@ mod tests {
             known_dimensions: taffy::geometry::Size<Option<f32>>,
             available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
         ) -> Option<taffy::geometry::Size<f32>> {
-            self.inner.measure_text(widget_id, known_dimensions, available_space)
+            self.inner
+                .measure_text(widget_id, known_dimensions, available_space)
         }
     }
 
@@ -8393,7 +8424,8 @@ mod tests {
             text: &str,
             shortcut: Option<&str>,
         ) -> GuiResult<()> {
-            self.inner.create_menu_item(menu_id, item_id, text, shortcut)
+            self.inner
+                .create_menu_item(menu_id, item_id, text, shortcut)
         }
         fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
             self.inner.attach_menu_to_window(window_id, menu_id)
@@ -8422,10 +8454,19 @@ mod tests {
         fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
             self.inner.set_tab_items(widget_id, items)
         }
-        fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
+        fn set_selected_indices(
+            &mut self,
+            widget_id: WidgetId,
+            indices: &[usize],
+        ) -> GuiResult<()> {
             self.inner.set_selected_indices(widget_id, indices)
         }
-        fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
+        fn set_row_drag(
+            &mut self,
+            widget_id: WidgetId,
+            source: bool,
+            target: bool,
+        ) -> GuiResult<()> {
             self.inner.set_row_drag(widget_id, source, target)
         }
         fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
@@ -8434,7 +8475,11 @@ mod tests {
         fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
             self.inner.set_data_list_items(widget_id, items)
         }
-        fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        fn set_data_grid_rows(
+            &mut self,
+            widget_id: WidgetId,
+            rows: &[Vec<String>],
+        ) -> GuiResult<()> {
             self.inner.set_data_grid_rows(widget_id, rows)
         }
         fn set_data_grid_model(
@@ -8509,7 +8554,8 @@ mod tests {
             vertical: bool,
             horizontal: bool,
         ) -> GuiResult<()> {
-            self.inner.set_container_scroll(widget_id, vertical, horizontal)
+            self.inner
+                .set_container_scroll(widget_id, vertical, horizontal)
         }
         fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
             self.inner.set_container_gap(widget_id, gap)
@@ -8603,9 +8649,13 @@ mod tests {
         assert_eq!(ui.min_tabs_height(tabs), 44.0);
         assert_eq!(ui.tabs_min_height(tabs), 44.0);
 
-        ui.compute_layout(window, 500.0, 400.0).expect("layout pass");
+        ui.compute_layout(window, 500.0, 400.0)
+            .expect("layout pass");
 
-        let tabs_size = ui.widget(tabs).and_then(|spec| spec.size).expect("tabs size");
+        let tabs_size = ui
+            .widget(tabs)
+            .and_then(|spec| spec.size)
+            .expect("tabs size");
         assert!(
             tabs_size.1 >= 44,
             "tabs with natural height 44px must preserve dynamic floor (got {})",
@@ -8618,7 +8668,11 @@ mod tests {
             "taffy layout height must respect 44.0 floor instead of clamping to 30.0 (got {})",
             tabs_layout.size.height
         );
-        let following_y = ui.widget(following).and_then(|spec| spec.position).map(|p| p.1).unwrap_or(0);
+        let following_y = ui
+            .widget(following)
+            .and_then(|spec| spec.position)
+            .map(|p| p.1)
+            .unwrap_or(0);
         assert!(
             following_y >= 44,
             "following widget y offset must be >= 44 (got {})",
@@ -8632,8 +8686,11 @@ mod tests {
         };
         let mut ui36 = Ui::new(backend36);
         let window36 = ui36.create(WidgetKind::Window, Some("w")).expect("window");
-        let column36 = ui36.create(WidgetKind::Container, Some("col")).expect("column");
-        ui36.set_container_direction(column36, ContainerDirection::Vertical).expect("vertical");
+        let column36 = ui36
+            .create(WidgetKind::Container, Some("col"))
+            .expect("column");
+        ui36.set_container_direction(column36, ContainerDirection::Vertical)
+            .expect("vertical");
 
         let tabs36 = ui36.create(WidgetKind::Tabs, None).expect("tabs");
         let page1 = ui36.create(WidgetKind::Container, None).expect("page1");
@@ -8641,23 +8698,34 @@ mod tests {
         ui36.attach(tabs36, page1).expect("attach page1");
         ui36.attach(tabs36, page2).expect("attach page2");
 
-        let following36 = ui36.create(WidgetKind::Label, Some("below")).expect("label");
+        let following36 = ui36
+            .create(WidgetKind::Label, Some("below"))
+            .expect("label");
         ui36.set_size(following36, 200, 20).expect("following size");
 
         ui36.attach(window36, column36).expect("attach column");
         ui36.attach(column36, tabs36).expect("attach tabs");
-        ui36.attach(column36, following36).expect("attach following");
+        ui36.attach(column36, following36)
+            .expect("attach following");
 
         assert_eq!(ui36.min_tabs_height(tabs36), 36.0);
-        ui36.compute_layout(window36, 500.0, 400.0).expect("layout pass 36");
+        ui36.compute_layout(window36, 500.0, 400.0)
+            .expect("layout pass 36");
 
-        let tabs36_size = ui36.widget(tabs36).and_then(|spec| spec.size).expect("tabs size");
+        let tabs36_size = ui36
+            .widget(tabs36)
+            .and_then(|spec| spec.size)
+            .expect("tabs size");
         assert!(
             tabs36_size.1 >= 36,
             "tabs with empty pages and 36px natural height must preserve 36px floor (got {})",
             tabs36_size.1
         );
-        let following36_y = ui36.widget(following36).and_then(|spec| spec.position).map(|p| p.1).unwrap_or(0);
+        let following36_y = ui36
+            .widget(following36)
+            .and_then(|spec| spec.position)
+            .map(|p| p.1)
+            .unwrap_or(0);
         assert!(
             following36_y >= 36,
             "following widget y offset must be >= 36 (got {})",

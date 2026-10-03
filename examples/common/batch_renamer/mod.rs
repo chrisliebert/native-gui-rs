@@ -1,0 +1,363 @@
+//! Read-only B-714 foundation. No mutation is permitted until B-739 lands.
+//!
+//! Rules operate on the entire filename: literal replacement, prefix,
+//! optional appended number, then suffix. Numbering follows selection order.
+//! Portable MVP names are ASCII only; Unicode equivalence/case folding is
+//! deliberately not approximated. Metadata snapshots are advisory, not stable
+//! identities or protection against concurrent pathname replacement.
+
+pub mod shell;
+
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use std::time::SystemTime;
+
+pub const MAX_ENTRIES: usize = 4096;
+pub const APPLY_GATE: &str =
+    "Not applied: B-739 guarded no-replace/identity prerequisite is missing. No files changed.";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error(pub String);
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Error {}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Rules {
+    pub prefix: String,
+    pub suffix: String,
+    pub replacement: Option<(String, String)>,
+    pub numbering: Option<Numbering>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Numbering {
+    pub start: u64,
+    pub width: usize,
+}
+
+impl Rules {
+    pub fn destination(&self, source: &str, index: usize) -> Result<String, Error> {
+        if self
+            .replacement
+            .as_ref()
+            .is_some_and(|(from, _)| from.is_empty())
+        {
+            return Err(Error(
+                "Literal replacement must have nonempty search text".into(),
+            ));
+        }
+        let replaced = match &self.replacement {
+            Some((from, to)) => source.replace(from, to),
+            None => source.to_owned(),
+        };
+        let number = match &self.numbering {
+            Some(number) => {
+                if number.width > 20 {
+                    return Err(Error("Number width must be between 0 and 20".into()));
+                }
+                let value = number
+                    .start
+                    .checked_add(u64::try_from(index).map_err(|_| Error("Index overflow".into()))?)
+                    .ok_or_else(|| Error("Numbering overflow".into()))?;
+                format!("{value:0width$}", width = number.width)
+            }
+            None => String::new(),
+        };
+        Ok(format!("{}{replaced}{number}{}", self.prefix, self.suffix))
+    }
+}
+
+pub fn validate_name(name: &str) -> Result<(), Error> {
+    let invalid = name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.len() > 255
+        || !name.is_ascii()
+        || name.ends_with(['.', ' '])
+        || name
+            .chars()
+            .any(|ch| ch.is_ascii_control() || "<>:\"/\\|?*".contains(ch));
+    let base = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_ascii_uppercase();
+    let reserved = matches!(
+        base.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || (base.len() == 4
+        && (base.starts_with("COM") || base.starts_with("LPT"))
+        && matches!(base.as_bytes()[3], b'1'..=b'9'));
+    if invalid || reserved {
+        return Err(Error(format!(
+            "Invalid portable filename {name:?}: use a non-reserved ASCII basename (1-255 bytes), no separators, controls, <>:\"|?*, or trailing dot/space"
+        )));
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EntryKind {
+    File,
+    Directory,
+    Symlink,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub name: String,
+    pub kind: EntryKind,
+    pub len: u64,
+    pub modified: SystemTime,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+    pub directory: PathBuf,
+    pub entries: Vec<Entry>,
+}
+
+fn io_error(action: &str, path: &Path, error: std::io::Error) -> Error {
+    Error(format!("{action} {}: {error}", path.display()))
+}
+
+fn check_directory_path(directory: &Path) -> Result<(), Error> {
+    if !directory.is_absolute() {
+        return Err(Error("Choose an absolute directory path".into()));
+    }
+    let mut ancestor = PathBuf::new();
+    for component in directory.components() {
+        if matches!(component, Component::ParentDir | Component::CurDir) {
+            return Err(Error(
+                "Directory path must not contain dot components".into(),
+            ));
+        }
+        ancestor.push(component);
+        let metadata = fs::symlink_metadata(&ancestor)
+            .map_err(|error| io_error("Inspect directory", &ancestor, error))?;
+        if metadata.file_type().is_symlink() || !metadata.is_dir() {
+            return Err(Error(format!(
+                "Refusing symlink or non-directory component: {}",
+                ancestor.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Checks cancellation before each directory entry. Only enumerates names and
+/// lstat-style metadata; never opens file contents, traverses children or writes.
+/// Ancestor checks are advisory: pathname races still require B-739.
+pub fn scan_with_cancel(
+    directory: &Path,
+    mut cancelled: impl FnMut() -> bool,
+) -> Result<Snapshot, Error> {
+    if cancelled() {
+        return Err(Error("Preview cancelled; no files changed".into()));
+    }
+    check_directory_path(directory)?;
+    let listing =
+        fs::read_dir(directory).map_err(|error| io_error("List directory", directory, error))?;
+    let mut entries = Vec::new();
+    for item in listing {
+        if cancelled() {
+            return Err(Error("Preview cancelled; no files changed".into()));
+        }
+        if entries.len() == MAX_ENTRIES {
+            return Err(Error(format!(
+                "Directory exceeds preview limit of {MAX_ENTRIES} entries"
+            )));
+        }
+        let item = item.map_err(|error| io_error("Read directory entry", directory, error))?;
+        let path = item.path();
+        let name = item.file_name().into_string().map_err(|_| {
+            Error("Directory contains a non-UTF-8 name; preview cannot safely represent it".into())
+        })?;
+        let metadata =
+            fs::symlink_metadata(&path).map_err(|error| io_error("Inspect entry", &path, error))?;
+        let kind = if metadata.file_type().is_symlink() {
+            EntryKind::Symlink
+        } else if metadata.is_file() {
+            EntryKind::File
+        } else if metadata.is_dir() {
+            EntryKind::Directory
+        } else {
+            EntryKind::Other
+        };
+        entries.push(Entry {
+            name,
+            kind,
+            len: metadata.len(),
+            modified: metadata
+                .modified()
+                .map_err(|error| io_error("Read metadata", &path, error))?,
+        });
+    }
+    entries.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(Snapshot {
+        directory: directory.to_owned(),
+        entries,
+    })
+}
+
+pub fn scan(directory: &Path) -> Result<Snapshot, Error> {
+    scan_with_cancel(directory, || false)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Operation {
+    pub source: String,
+    pub destination: String,
+    pub conflicts: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Preview {
+    pub snapshot: Snapshot,
+    pub operations: Vec<Operation>,
+}
+
+impl Preview {
+    pub fn has_conflicts(&self) -> bool {
+        self.operations.iter().any(|op| !op.conflicts.is_empty())
+    }
+
+    pub fn rows(&self) -> Vec<String> {
+        self.operations
+            .iter()
+            .map(|op| {
+                let status = if op.conflicts.is_empty() {
+                    if op.source == op.destination {
+                        "Unchanged (not applied)".to_owned()
+                    } else {
+                        "Preview only; guarded staging required".to_owned()
+                    }
+                } else {
+                    op.conflicts.join("; ")
+                };
+                format!("{} -> {} | {status}", op.source, op.destination)
+            })
+            .collect()
+    }
+
+    /// Detects observable inventory/metadata changes only, NOT stable identity.
+    pub fn recheck_advisory(&self) -> Result<(), Error> {
+        let current = scan(&self.snapshot.directory)?;
+        if current != self.snapshot {
+            return Err(Error(
+                "Directory inventory/metadata changed; discard preview and rescan".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Fail closed even for a conflict-free or unchanged preview.
+    pub fn request_apply(&self) -> Result<(), Error> {
+        Err(Error(APPLY_GATE.into()))
+    }
+}
+
+pub fn preview(snapshot: Snapshot, selected: &[String], rules: &Rules) -> Result<Preview, Error> {
+    let mut targets = Vec::new();
+    for (index, source) in selected.iter().enumerate() {
+        targets.push((source.clone(), rules.destination(source, index)?));
+    }
+    preview_targets(snapshot, &targets)
+}
+
+/// Explicit mappings also permit swap/cycle planning tests; this does not move
+/// anything or promise that a later guarded executor can safely apply the plan.
+pub fn preview_targets(snapshot: Snapshot, targets: &[(String, String)]) -> Result<Preview, Error> {
+    if targets.is_empty() {
+        return Err(Error(
+            "Select at least one file in the chosen directory".into(),
+        ));
+    }
+    if targets.len() > MAX_ENTRIES {
+        return Err(Error("Selection exceeds preview limit".into()));
+    }
+    let mut selected = HashMap::new();
+    let mut destination_counts = HashMap::new();
+    for (source, destination) in targets {
+        validate_name(source)?;
+        if selected
+            .insert(source.as_str(), destination.as_str())
+            .is_some()
+        {
+            return Err(Error(format!("Source selected more than once: {source}")));
+        }
+        *destination_counts
+            .entry(destination.to_ascii_lowercase())
+            .or_insert(0usize) += 1;
+    }
+    let mut occupied: HashMap<String, Vec<&Entry>> = HashMap::new();
+    for entry in &snapshot.entries {
+        occupied
+            .entry(entry.name.to_ascii_lowercase())
+            .or_default()
+            .push(entry);
+    }
+    let valid_sources: HashSet<&str> = snapshot
+        .entries
+        .iter()
+        .filter(|entry| entry.kind == EntryKind::File && selected.contains_key(entry.name.as_str()))
+        .map(|entry| entry.name.as_str())
+        .collect();
+    let mut operations = Vec::new();
+    for (source, destination) in targets {
+        let mut conflicts = Vec::new();
+        if let Err(error) = validate_name(destination) {
+            conflicts.push(error.to_string());
+        }
+        match snapshot.entries.iter().find(|entry| entry.name == *source) {
+            None => conflicts.push("Source is missing; rescan".into()),
+            Some(entry) if entry.kind != EntryKind::File => conflicts.push(
+                "Source must be a regular file, never a symlink/directory/special file".into(),
+            ),
+            Some(_) => {}
+        }
+        if occupied
+            .get(&source.to_ascii_lowercase())
+            .is_some_and(|entries| entries.len() > 1)
+        {
+            conflicts.push("Case-insensitive source ambiguity".into());
+        }
+        if destination_counts[&destination.to_ascii_lowercase()] > 1 {
+            conflicts.push("Case-insensitive duplicate destination".into());
+        }
+        if let Some(entries) = occupied.get(&destination.to_ascii_lowercase()) {
+            for entry in entries {
+                let is_self = entry.name == *source && entry.kind == EntryKind::File;
+                let vacates = valid_sources.contains(entry.name.as_str())
+                    && selected
+                        .get(entry.name.as_str())
+                        .is_some_and(|target| *target != entry.name);
+                if !is_self && !vacates {
+                    conflicts.push(format!(
+                        "Existing destination {} is not a selected file being vacated",
+                        entry.name
+                    ));
+                }
+            }
+        }
+        operations.push(Operation {
+            source: source.clone(),
+            destination: destination.clone(),
+            conflicts,
+        });
+    }
+    Ok(Preview {
+        snapshot,
+        operations,
+    })
+}

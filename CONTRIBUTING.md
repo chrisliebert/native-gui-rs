@@ -24,7 +24,8 @@ Leave a comment on the issue saying you'd like to work on it, and the maintainer
 
 Install Git, a stable Rust toolchain through [rustup](https://rustup.rs/), and
 Python 3 for the repository's documentation and capture scripts. Include Rust's
-`rustfmt` and `clippy` components; `cargo-nextest` is optional for local testing:
+`rustfmt` and `clippy` components; `cargo-nextest` is optional for Mock-only
+testing, but required for process-isolated GTK tests:
 
 ```bash
 rustup component add rustfmt clippy
@@ -78,8 +79,39 @@ The script always uses Xvfb, even from a graphical desktop, and captures the
 example window rather than the desktop. Its Xvfb re-execution invokes the script
 directly; if a checkout has lost its executable bit, restore it with
 `chmod +x scripts/capture_linux_screenshots.sh` before running. This command
-captures one example but also regenerates shared gallery metadata; coordinate
-ownership before running it and remove only your own timestamp-only churn.
+captures one example into a scratch directory without regenerating canonical
+gallery metadata. Canonical capture runs do update the shared gallery;
+coordinate ownership for those runs.
+
+Use isolated GTK test processes:
+
+```bash
+xvfb-run -a cargo nextest run --profile ci --features gtk-backend -j 1
+```
+
+Serial `cargo test` threads are not sufficient for GTK's per-process thread
+affinity. The capture continuation on this host uses a window manager inside
+the owned Xvfb display; if bare Xvfb exposes no mapped window, follow the
+capture runbook rather than capturing the whole display.
+
+### Native unsafe review guard
+
+Both Cocoa and Win32 require an immediately adjacent, operation-specific
+`// SAFETY:` rationale for unsafe blocks and impls. Explain the relevant
+thread, handle/pointer lifetime and nullability invariants rather than writing
+a generic assertion of safety. CI checks adjacency:
+
+```bash
+python3 scripts/check_safety_comments.py
+python3 scripts/check_safety_comments.py --backend win32
+python3 scripts/check_safety_comments.py --self-test
+```
+
+Win32 also enables `unsafe_op_in_unsafe_fn`; cross-target review can promote
+it to an error with `RUSTFLAGS='-Dunsafe_op_in_unsafe_fn' cargo check --target
+x86_64-pc-windows-msvc --features windows-backend --lib --examples --tests`.
+Passing annotations and compilation are not a soundness proof or Windows
+runtime evidence.
 
 ### Windows / Win32
 

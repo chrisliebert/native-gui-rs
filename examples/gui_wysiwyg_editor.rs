@@ -34,8 +34,8 @@ use std::rc::Rc;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, IconRole, ToolDisplay,
-    ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
+    CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, FileChooserMode, IconRole,
+    ToolDisplay, ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 /// Stable editor tool ids (NPC-008e, B-394): application-owned values shared
@@ -86,6 +86,14 @@ mod platform_backend;
 ))]
 #[path = "common/wysiwyg_editor/mod.rs"]
 mod wysiwyg_editor;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+#[path = "common/design_export/mod.rs"]
+mod design_export;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -160,12 +168,30 @@ fn main() {
             Some(&localizer.tr(keys::BTN_OPEN)),
         )
         .expect("open chooser");
+    let rust_export_folder = ui
+        .create(
+            WidgetKind::FileChooserDialog,
+            Some("Choose Rust export folder"),
+        )
+        .expect("create Rust export folder chooser");
+    ui.set_file_chooser_mode(rust_export_folder, FileChooserMode::PickFolder)
+        .expect("configure Rust export folder chooser");
+    let project_export_folder = ui
+        .create(
+            WidgetKind::FileChooserDialog,
+            Some("Choose project export parent folder"),
+        )
+        .expect("create project export folder chooser");
+    ui.set_file_chooser_mode(project_export_folder, FileChooserMode::PickFolder)
+        .expect("configure project export folder chooser");
     // Tab strip (PLAN-005): placeholder pages keep the native tab items
     // visible (B-349: labels follow attached pages in attach order).
     let tab_strip = ui.create(WidgetKind::Tabs, None).expect("create tab strip");
 
     let split = ui
-        .create(WidgetKind::SplitPane, None)
+        .create_with(WidgetKind::SplitPane, |spec| {
+            spec.split_ratio = Some(wysiwyg_editor::layout::SPLIT_RATIO);
+        })
         .expect("create split");
     let left_col = ui
         .create(WidgetKind::Container, None)
@@ -187,8 +213,10 @@ fn main() {
         .expect("create center");
     ui.set_container_direction(center, ContainerDirection::Vertical)
         .expect("center direction");
+    let canvas_viewport = ui
+        .create(WidgetKind::Container, None)
+        .expect("create canvas viewport");
     let canvas = ui.create(WidgetKind::Canvas, None).expect("create canvas");
-    ui.set_size(canvas, 720, 480).expect("canvas size");
 
     let inspector = ui
         .create(
@@ -221,6 +249,14 @@ fn main() {
     ui.attach(column, toolbar).expect("attach toolbar");
     ui.attach(column, open_button).expect("attach open chooser");
     ui.hide(open_button).expect("hide the programmatic chooser");
+    ui.attach(column, rust_export_folder)
+        .expect("attach Rust export folder chooser");
+    ui.hide(rust_export_folder)
+        .expect("hide Rust export folder chooser");
+    ui.attach(column, project_export_folder)
+        .expect("attach project export folder chooser");
+    ui.hide(project_export_folder)
+        .expect("hide project export folder chooser");
     ui.attach(column, tab_strip).expect("attach tab strip");
     ui.attach(column, split).expect("attach split");
     ui.attach(split, left_col).expect("attach left column");
@@ -228,7 +264,9 @@ fn main() {
     ui.attach(left_col, tree_list).expect("attach widget tree");
     ui.attach(left_col, recents_list).expect("attach recents");
     ui.attach(split, center).expect("attach center");
-    ui.attach(center, canvas).expect("attach canvas");
+    ui.attach(center, canvas_viewport)
+        .expect("attach canvas viewport");
+    ui.attach(canvas_viewport, canvas).expect("attach canvas");
     ui.attach(center, inspector).expect("attach inspector");
     ui.attach(center, inspector_input)
         .expect("attach inspector input");
@@ -242,18 +280,32 @@ fn main() {
     ui.set_size(window, 960, 600).expect("set size");
 
     let (mut editor_width, mut editor_height) = (960, 600);
-    let (left_w, _, _, split_h) =
-        wysiwyg_editor::layout::compute_split_dimensions(editor_width, editor_height);
-    let _ = wysiwyg_editor::layout::apply_left_col_layout(
-        &mut ui,
-        left_col,
+    let editor_widgets = wysiwyg_editor::layout::EditorWidgets {
+        window,
+        column,
+        toolbar,
+        tabs: tab_strip,
+        split,
+        left: left_col,
         palette,
-        tree_list,
-        recents_list,
-        left_w,
-        split_h,
-    );
-    let _ = ui.compute_layout(window, editor_width as f32, editor_height as f32);
+        tree: tree_list,
+        recents: recents_list,
+        center,
+        canvas_viewport,
+        canvas,
+        inspector,
+        input: inspector_input,
+        apply: inspector_apply,
+        toggle: inspector_toggle,
+        status,
+    };
+    wysiwyg_editor::layout::apply_editor_layout(
+        &mut ui,
+        editor_widgets,
+        editor_width,
+        editor_height,
+    )
+    .expect("lay out editor");
 
     // --- Menu bar ------------------------------------------------------
     let menu = ui.create_menu().expect("create menu");
@@ -269,6 +321,12 @@ fn main() {
     let mi_save = ui
         .add_menu_item(file, &localizer.tr(keys::MENU_SAVE))
         .expect("add Save");
+    let mi_export_rust = ui
+        .add_menu_item(file, "Export Rust source…")
+        .expect("add Export Rust");
+    let mi_export_project = ui
+        .add_menu_item(file, "Export runnable project…")
+        .expect("add Export project");
     let mi_close_tab = ui
         .add_menu_item(file, &localizer.tr(keys::MENU_CLOSE_TAB))
         .expect("add Close Tab");
@@ -685,6 +743,12 @@ fn main() {
         ToggleInspectorChecked,
         OpenChooser,
         Load(PathBuf),
+        ChooseExportFolder(design_export::ExportKind),
+        ExportFolderSelected {
+            kind: design_export::ExportKind,
+            path: PathBuf,
+        },
+        WriteExport(design_export::ExportPreview),
         Save,
         New,
         Exit,
@@ -692,7 +756,10 @@ fn main() {
         RecoverJournal,
         DiscardJournal,
         LaterJournal,
-        DialogResponse { token: u64, confirmed: bool },
+        DialogResponse {
+            token: u64,
+            confirmed: bool,
+        },
         RunPreview,
         PreviewWindowClosed,
         SelectTab(usize),
@@ -702,7 +769,10 @@ fn main() {
         NewFromTemplate(usize),
         TutorialTip,
         SetLocale(usize),
-        WindowResized { width: i32, height: i32 },
+        WindowResized {
+            width: i32,
+            height: i32,
+        },
     }
 
     rebuild_tree(&mut ui, tree_list, &workspace.active_shell().doc);
@@ -715,15 +785,13 @@ fn main() {
         recents_list,
         &empty_recents,
     );
-    let _ = wysiwyg_editor::layout::apply_left_col_layout(
+    wysiwyg_editor::layout::apply_editor_layout(
         &mut ui,
-        left_col,
-        palette,
-        tree_list,
-        recents_list,
-        left_w,
-        split_h,
-    );
+        editor_widgets,
+        editor_width,
+        editor_height,
+    )
+    .expect("lay out initial document");
     ui.set_canvas_scene(canvas, &workspace.active_shell().scene())
         .expect("seed canvas scene");
 
@@ -847,6 +915,20 @@ fn main() {
                         if let Some(path) = selected {
                             actions.push(Action::Load(PathBuf::from(path)));
                         }
+                    } else if widget_id == rust_export_folder {
+                        if let Some(path) = selected {
+                            actions.push(Action::ExportFolderSelected {
+                                kind: design_export::ExportKind::Rust,
+                                path: PathBuf::from(path),
+                            });
+                        }
+                    } else if widget_id == project_export_folder {
+                        if let Some(path) = selected {
+                            actions.push(Action::ExportFolderSelected {
+                                kind: design_export::ExportKind::Project,
+                                path: PathBuf::from(path),
+                            });
+                        }
                     }
                 }
                 UiEvent::PointerDown {
@@ -878,6 +960,12 @@ fn main() {
                         actions.push(Action::Redo);
                     } else if item_id == mi_save {
                         actions.push(Action::Save);
+                    } else if item_id == mi_export_rust {
+                        actions.push(Action::ChooseExportFolder(design_export::ExportKind::Rust));
+                    } else if item_id == mi_export_project {
+                        actions.push(Action::ChooseExportFolder(
+                            design_export::ExportKind::Project,
+                        ));
                     } else if item_id == mi_open {
                         actions.push(Action::OpenChooser);
                     } else if item_id == mi_new {
@@ -1046,6 +1134,82 @@ fn main() {
                 Action::OpenChooser => {
                     let _ = ui.activate(open_button);
                 }
+                Action::ChooseExportFolder(kind) => {
+                    let chooser = match kind {
+                        design_export::ExportKind::Rust => rust_export_folder,
+                        design_export::ExportKind::Project => project_export_folder,
+                    };
+                    if let Err(error) = ui.activate(chooser) {
+                        let _ = ui.set_text(
+                            status,
+                            &format!("Cannot open export destination chooser: {error}"),
+                        );
+                    }
+                }
+                Action::ExportFolderSelected { kind, path } => {
+                    let title = &workspace.active_shell().doc.window.title;
+                    let stem = design_export::project_name(title);
+                    let planned = match kind {
+                        design_export::ExportKind::Rust => {
+                            let target = path.join(format!("{stem}.rs"));
+                            design_export::preview_rust(&workspace.active_shell().doc, &target)
+                        }
+                        design_export::ExportKind::Project => {
+                            let target = path.join(&stem);
+                            design_export::preview_project(
+                                &workspace.active_shell().doc,
+                                &target,
+                                std::path::Path::new(env!("CARGO_MANIFEST_DIR")),
+                            )
+                        }
+                    };
+                    match planned {
+                        Ok(export) => {
+                            let dialog_title = match kind {
+                                design_export::ExportKind::Rust => "Confirm Rust export",
+                                design_export::ExportKind::Project => "Confirm project export",
+                            };
+                            let message = export.confirmation_text();
+                            match ui.show_confirm_dialog(dialog_title, &message) {
+                                Ok(token) => {
+                                    confirm_token = Some(token);
+                                    confirm_action = Some(Action::WriteExport(export));
+                                    let _ = ui.set_text(
+                                        status,
+                                        &format!("Export preview ready for {}", path.display()),
+                                    );
+                                }
+                                Err(error) => {
+                                    let _ = ui.set_text(
+                                        status,
+                                        &format!("Cannot confirm export: {error}"),
+                                    );
+                                }
+                            }
+                        }
+                        Err(error) => {
+                            let _ = ui.set_text(status, &format!("Export preview failed: {error}"));
+                        }
+                    }
+                }
+                Action::WriteExport(export) => match design_export::write(&export) {
+                    Ok(()) => {
+                        let _ = ui.set_text(
+                            status,
+                            &format!(
+                                "Exported {} to {}",
+                                match export.kind {
+                                    design_export::ExportKind::Rust => "Rust source",
+                                    design_export::ExportKind::Project => "project",
+                                },
+                                export.destination.display()
+                            ),
+                        );
+                    }
+                    Err(error) => {
+                        let _ = ui.set_text(status, &format!("Export failed: {error}"));
+                    }
+                },
                 Action::Load(path) => {
                     // Opening loads into a new tab, so it never discards the
                     // current document and needs no dirty guard (PLAN-005).
@@ -1375,18 +1539,15 @@ fn main() {
                 Action::WindowResized { width, height } => {
                     editor_width = width;
                     editor_height = height;
-                    let (left_w, _, _, split_h) =
-                        wysiwyg_editor::layout::compute_split_dimensions(editor_width, editor_height);
-                    let _ = wysiwyg_editor::layout::apply_left_col_layout(
+                    if let Err(error) = wysiwyg_editor::layout::apply_editor_layout(
                         &mut ui,
-                        left_col,
-                        palette,
-                        tree_list,
-                        recents_list,
-                        left_w,
-                        split_h,
-                    );
-                    let _ = ui.compute_layout(window, editor_width as f32, editor_height as f32);
+                        editor_widgets,
+                        editor_width,
+                        editor_height,
+                    ) {
+                        let _ =
+                            ui.set_text(status, &format!("Editor resize layout failed: {error}"));
+                    }
                 }
             }
         }
@@ -1402,17 +1563,6 @@ fn main() {
                 &empty_recents,
             );
             rebuild_tree(&mut ui, tree_list, &workspace.active_shell().doc);
-            let (left_w, _, _, split_h) =
-                wysiwyg_editor::layout::compute_split_dimensions(editor_width, editor_height);
-            let _ = wysiwyg_editor::layout::apply_left_col_layout(
-                &mut ui,
-                left_col,
-                palette,
-                tree_list,
-                recents_list,
-                left_w,
-                split_h,
-            );
             let inspector_body = inspector_text(
                 &mut localizer,
                 &workspace.active_shell().doc,
@@ -1428,6 +1578,14 @@ fn main() {
             let tabs = localizer.trn(keys::STATUS_SUMMARY_TABS, workspace.len() as i64);
             let _ = ui.set_text(status, &format!("{nodes} · {undoable} · {tabs}"));
             let _ = validate_structure(&shell.doc); // commands mirror exactly
+            if let Err(error) = wysiwyg_editor::layout::apply_editor_layout(
+                &mut ui,
+                editor_widgets,
+                editor_width,
+                editor_height,
+            ) {
+                let _ = ui.set_text(status, &format!("Editor document layout failed: {error}"));
+            }
             tree_dirty = false;
         }
 

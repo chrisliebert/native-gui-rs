@@ -108,3 +108,123 @@ Prior defenses proved properties *inside* the repository: layout invariants, wak
 | B-696 | P2 | Win32 (5) / GTK (1) gallery cells pending | gated: Windows + Linux hosts |
 
 **Verdict:** *Pass with minor corrections.* The runtime and parity theses stand: the baseline is green and the Cocoa refusal paths are honest and typed. The distribution thesis fails until B-692 and B-693 land. Conferral is conditional on Propositions 1–3 holding at the next examination.
+
+---
+
+# Wave 15 Continuation Examination (Linux, 2026-10-03)
+
+> **Synthetic AI Adversarial Review Notice:** The four examiners below are
+> fictional AI evaluation personas, not people, universities or degree proceedings.
+> This supplement preserves the earlier same-day examination rather than
+> replacing its historical evidence.
+
+## 1. Scope and candidate thesis
+
+The whole-project contract is examined, weighted to changes since `6b64d7a`:
+validated designer export, bounded CSV storage and log streaming foundations,
+non-mutating rename preview, native unsafe-site annotations, GTK allocation
+and capture automation. Thesis: the shared model provides a useful desktop
+seam, but only measured native observations justify toolkit allocation and
+application integrity claims.
+
+## 2. Empirical matrix
+
+| Evidence | Reproduced result |
+|---|---|
+| Default `cargo test`; `cargo check --examples` | pass, including generated-project compilation and Mock execution |
+| `xvfb-run -a cargo nextest run --profile ci --features gtk-backend -j 1` | 563/563 pass; per-test processes preserve GTK thread affinity |
+| GTK examples | compile; existing GTK 4.12 deprecation warnings |
+| Windows cross-target lib/examples/tests with `RUSTFLAGS=-Dunsafe-op-in-unsafe-fn` | pass; runtime not exercised |
+| Cocoa cross-target lib/examples/tests and all-target clippy `-D warnings` | pass; linking/runtime not exercised |
+| Workspace formatting and both native SAFETY guards | pass; five guard fixtures pass |
+| Backlog, book, claims, mojibake, examples and DX checks | zero issues; 12 declared example-coverage warnings |
+| Serialized designer/preview and renamer captures | 960x600 editor with complete footer; 420x320 seeded preview; renamer Apply disabled |
+
+Artifacts: [editor](../screenshots/linux/apps/gui_wysiwyg_editor.png),
+[preview](../screenshots/linux/apps/gui_wysiwyg_editor_preview.png),
+[rename preview](../screenshots/linux/apps/gui_batch_renamer.png).
+Other-host screenshots remain historical, not evidence of this Linux pass.
+
+## 3. Defect taxonomy and source evidence
+
+- **Native layout realization:** Mock status bounds were correct while GTK's
+  notebook exceeded its 30px request and clipped the footer. B-744/B-746
+  repair bounded allocation and measure native toolbar/notebook chrome.
+  The final capture, not metadata alone, falsifies the original failure.
+- **Failure observability (W15-F1):** `write_project`/`write_new_file` in
+  `examples/common/design_export/mod.rs` discard cleanup errors. The original
+  export error is visible, but residual output is not. File B-747.
+- **Claim currency (W15-F2):** `docs/README.md` still hard-codes Cocoa capture
+  counts and calls implemented CAP-026 APIs proposed. File B-748; do not
+  infer complete GPU parity from an implemented refusal/degradation contract.
+- **Unclosed application capabilities:** B-737 already owns viewport-end
+  observation and discarded anchor-restoration errors; B-738 already owns
+  verified log-file identity; B-739 already owns guarded rename races.
+  Deduplication checked active backlog and completed archive. No duplicate
+  row or unsafe pathname-based workaround is justified.
+
+## 4. Adversarial cross-examination
+
+**Vance (OS runtimes):** Does a 960x600 Mock tree prove a 960x600 GTK window?
+
+**Candidate:** No. Native child minima, menu allocation and scroll policies
+are additional constraints. The first capture grew to 1401px; another kept
+600px but clipped the footer. Explicit viewport bounds, a flexible outer root
+and measured notebook/toolbar heights remove the reproduced failures.
+
+**Rostova (formal methods):** Does a bounded cache imply bounded CSV application
+memory, or source snapshot metadata imply portable identity?
+
+**Candidate:** No. B-736 bounds its configured buffers/index scratch usage;
+parser/model/save allocations must budget independently. Unix handle identity
+does not prove Windows replacement detection. B-707/B-708 and B-738 remain
+open. No 50GiB performance claim is made with only 27GiB free.
+
+**Thorne (HCI):** Is a generated project a usable adopter journey if failure
+leaves unexplained files, or if the hub disagrees with the support matrix?
+
+**Candidate:** Generated code does compile/run on Mock and diagnosed projection
+omissions are explicit. Cleanup diagnostics and hub status are nevertheless
+defects, assigned B-747/B-748. Complete native parity is not the verdict.
+
+**Chen (native platform engineering):** Do 686 operation-specific Win32
+annotations and successful Cocoa compilation prove runtime safety? Can Apply
+be enabled after advisory rename metadata checks?
+
+**Candidate:** Neither conclusion follows. Annotations/strict compilation
+provide auditable boundaries, not handle-lifetime proofs. The renamer remains
+preview-only; B-739 requires anchored no-replace/source-identity operations
+and adversarial race tests before mutation.
+
+## 5. Formalization and rebuttal
+
+For a content allocation $H$, reserve measured chrome $h_i$ and gaps $g$:
+$$H_{split} = H - h_{toolbar} - h_{tabs} - h_{status} - 3g.$$
+This is sufficient only when each allocated native height does not exceed
+its budget. Mock non-overlap is a model invariant, not a toolkit theorem.
+
+For export failure $E$ and cleanup failures $C$:
+$$Result = Error(E, C), \quad C \ne \emptyset \Rightarrow ResidualPathsVisible.$$
+Current cleanup violates the implication; B-747 must preserve both error sets.
+
+For this examination, supported evidence means the named tested contract,
+not universal observational bisimulation:
+$$Supported(f,T) \Rightarrow Tested(f,T) \land NoKnownOpenDefect(f,T).$$
+Compile-only evidence cannot satisfy $Tested$ for runtime events/layout.
+
+## 6. Work orders
+
+| Finding | Row | Target/action | Measurable acceptance |
+|---|---|---|---|
+| W15-F1 | B-747, P2 | Export writer: aggregate original and rollback errors with residual paths | Deterministic cleanup-failure fixture; status includes both causes; create-new refusal preserved |
+| W15-F2 | B-748, P1 | Documentation hub: remove stale counts/proposed CAP-026 wording | Current contract/matrix/gallery links; no overstated native support; hygiene clean |
+| Existing gates | B-737/B-738/B-739/B-741 | Viewport, identity, mutation and native acceptance | Their existing contracts remain authoritative; parents B-712/B-714 stay open |
+
+## 7. Verdict and archive gate
+
+**Conditional pass for the tested foundations and GTK adoption path.**
+Not a release approval for CSV/log/rename apps or other-host runtime parity.
+Continue with full serialized Linux capture/gallery review, then dependency-safe
+waves. B-747/B-748 are dispatchable remediation, not excuses to weaken existing
+acceptance. This supplement is indexed in the defense archive and docs hub;
+backlog and UTF-8 validators run after filing.

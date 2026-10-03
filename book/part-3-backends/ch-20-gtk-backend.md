@@ -77,14 +77,46 @@ The GTK backend applies computed expansion flags to native widgets, and leaves
 child ordering/placement to GTK flow containers rather than translating each
 computed offset into another margin. Explicit `set_size` and `set_position`
 calls are intended to preserve manual geometry, and the focused Notepad
-regression checks the mapped root and editor allocations under Xvfb. Fresh
-gallery captures nevertheless found seven examples whose top-level frames grow
+regression checks the mapped root and editor allocations under Xvfb. The later
+B-734 regression covered seven examples whose top-level frames grew
 to the Xvfb display height despite smaller requested sizes:
 `gui_calculator`, `gui_access`, `gui_taborder`, `gui_keyboard`,
 `gui_controls_lab`, `gui_todo_board`, and `gui_file_manager` (B-734).
-Top-level allocation and positioned/flex compositions remain an open
-verification surface; the focused regression does not replace GTK's native
-allocation rules.
+The backend now separates computed expansion from minimum-size requests,
+uses a lazy `GtkFixed` overlay for explicitly positioned children, and wraps
+explicitly sized data lists in scroll containers. Canonical recaptures confirm
+the requested sizes, including the 318x322 calculator and 960x600 File Manager.
+These checks cover the named compositions, not every GTK allocation rule.
+
+The full isolated GTK test matrix subsequently exposed two flow-root
+regressions (B-740). Unpositioned window-root containers now live in the native
+flow host; the fixed layer is installed only when manual children need it.
+This lets Notepad's editor absorb its window allocation without treating
+computed sizes as permanent minimums. Explicitly positioning a root moves it
+to the fixed layer. Keyed row restoration waits until a rendered frame,
+because an idle callback can still see the adjustment range before relayout.
+
+The designer capture exposed another minimum-size feedback loop (B-744).
+Computed containers use bounded viewports without adding scrollbars, and
+computed DataList dimensions activate the same scrolling wrapper as explicit
+sizes. Tabs retain their page, label and selection; split panes retain their
+slot. Manual unsized widgets keep natural sizing. Frame sampling also excludes
+the menu bar's real allocation when the fixed layer is absent, so flow roots
+receive the content dimensions rather than menu-inclusive window dimensions.
+Exact mapped-window tests and a fresh 960-by-600 designer capture verify this
+allocation fix. The adaptive designer shell reserves inspector/actions/status
+outside its scrollable canvas, with native notebook/toolbar preferred-size
+measurement through `Backend::natural_size` (B-746). GTK4 adoption captures
+verify the complete footer at 960x600; this does not establish Win32/Cocoa
+runtime parity.
+
+The next fresh-gallery pass found a narrower allocation boundary: authored
+button width requests could exceed computed keypad widths, clipping Clear
+even when the window had the requested size (B-749). Computed GTK widths now
+cap oversized requests and reduce button padding only when native minima
+exceed the available width. Unsized sliders reserve a usable track, and
+manual split panes fill their parent so both child labels appear (B-750).
+Native geometry tests and serial re-captures cover those named regressions.
 
 A few mappings deserve a note because they reveal design decisions:
 
@@ -93,8 +125,13 @@ A few mappings deserve a note because they reveal design decisions:
   `gtk::TreeView`/`TreeStore` or an expander-based list is tracked in the roadmap
   (`FS-006`). The shared model does not pretend the first cut is a full tree widget
   — but the *contract* (selection by index, `set_tree_items` content) holds today.
-  A fresh File Manager capture also found near-white TreeView and ListView row
-  text against white backgrounds (B-735); native row contrast remains an open issue.
+  B-735 corrected Dark-mode row contrast: GTK4 uses the `list` CSS node for
+  these controls, not the obsolete `listbox` selector. Theme tokens now reach
+  the list surface and text; the recaptured File Manager shows readable light
+  text on a dark background.
+  Button tokens also pair text with a surface and remove the native light
+  gradient (B-742), retaining hover, active and disabled cues instead of
+  leaving light captions on white buttons.
 - **`DataGrid` paints its own `gtk::DrawingArea`** from the shared `DataGridModel`
   (the `TextView`-era grid is gone), with gesture-based cell mapping; the lane
   deliberately refuses the per-cell metric setters with the typed `data_grid_metrics`

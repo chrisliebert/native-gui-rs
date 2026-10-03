@@ -371,6 +371,11 @@ does not imply every backend supports every option.
   - `Ui::attach(parent, child)`
 - Events: none container-specific.
 - Layout mapping (DX-006b): the model keeps the taffy tree in sync on both axes; GTK maps the gap to the container box's `spacing` and the padding to a per-widget CSS rule, the Win32 planner replaces its default 8 px flow gap and insets the content box, and position-driven lanes honour the computed layout. `SplitPane` keeps its ratio semantics and refuses both setters with the typed `UnsupportedWidget` guard.
+- GTK computed-layout note (B-744): non-scrolling container viewports bound
+  descendant minima without showing scrollbars; explicitly enabled scrolling
+  retains its native policy. Manual unsized containers keep natural sizing.
+  `WindowResized` samples the content allocation below the native menu bar,
+  including when an unpositioned flow root needs no fixed layer.
 - Example: [gui_widget_container.rs](../../examples/gui_widget_container.rs)
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
@@ -922,6 +927,10 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Examples: [gui_widget_data_list.rs](../../examples/gui_widget_data_list.rs);
   [File Manager](../../examples/gui_file_manager.rs) and
   [Photo Gallery](../../examples/gui_photo_gallery.rs) (keyed sidebars, B-571).
+- GTK size requests and computed layout bounds both activate a bounded
+  `GtkScrolledWindow` viewport (B-744). Wrapping retains fixed/flow placement,
+  split-pane slots and tab labels/current selection; it emits no user
+  selection event. Unconstrained, unsized lists retain natural sizing.
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
 |---|---|---|

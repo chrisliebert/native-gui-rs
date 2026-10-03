@@ -72,3 +72,24 @@ mechanically checked, with semantic soundness and the Win32 half explicitly
 outside that proof. The project-wide defense remains conditional on B-686,
 B-717, and the GTK compile/runtime gates; this re-examination does not upgrade
 those claims.
+
+## Linux continuation re-examination after Waves 15/16
+
+The same fictional evaluation personas rechecked the continuation's named
+P0/P1 findings without replacing the earlier host-specific record.
+
+| Finding | Evidence | Verdict |
+|---|---|---|
+| B-740/B-744 GTK allocation | Isolated GTK geometry/parent/menu regressions; final591/591 suite | Resolved on GTK |
+| B-745 formatting baseline | Workspace fmt; adjacent Cocoa/Win32 guards; Wave15 cross-target compile/lint | Resolved formatting/annotation gate, not a runtime-safety proof |
+| B-746 designer footer | Native960x600 shell with complete footer and420x320 seeded preview | Resolved named GTK adoption failure |
+| B-747 cleanup diagnostics |75 export tests including injected write/remove failure | Original and cleanup causes/residual paths retained |
+| B-748 hub currency | Gallery/matrix/claims references replace stale counts/proposed wording | Resolved without promoting GPU parity |
+| B-749/B-750 gallery defects | Native bounds assertions and serial Calculator/Slider/SplitPane captures | Named clipping/missing-affordance defects resolved |
+
+**Verdict:** Conditional pass for these repaired contracts. The shared host
+fell to about1.3GiB free. B-752 blocks further waves, the full affected-lane
+post-fix capture sweep and final cross-target rerun after CSV dependencies.
+The initial full Linux sweep and final scoped re-captures are distinct evidence.
+B-751 retains current Win32/Cocoa designer runtime acceptance. Application,
+huge-file, source-identity and guarded-rename gates remain open.
