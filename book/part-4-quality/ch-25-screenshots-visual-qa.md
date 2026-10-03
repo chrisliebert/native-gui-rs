@@ -122,19 +122,22 @@ then use the recorded paths and statuses across the three desktop lanes
 
 ## The gallery
 
-One gallery plus two text companions, each for a different reader:
+One generated gallery plus focused companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
 | `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, and Linux |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
+| `docs/reference/widget-reference.md` | API users | Hand-maintained visual reference with captioned previews reusing canonical screenshot assets |
 | `docs/quality/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with the capture workflow this chapter's pipeline feeds |
 
 `scripts/update_screenshot_gallery.py` regenerates the gallery and the examples
 index tables along with the manifests. The gallery is generated in full;
 the examples index also contains hand-maintained guidance outside its
 `BEGIN GENERATED` / `END GENERATED` markers. Edit that guidance directly,
-but regenerate the tables rather than changing their rows. Screenshots live in exactly one document; the gallery marks a
+but regenerate the tables rather than changing their rows. The widget reference
+embeds selected canonical assets alongside API details without duplicating files
+or maintaining a second capture inventory. The gallery marks a
 missing capture (`Pending Capture`) separately from backend maturity
 (`In Development (Cocoa)`). Use `docs/quality/testing-matrix.md` for support claims, and
 use the gallery only to choose an example or inspect committed visual evidence.

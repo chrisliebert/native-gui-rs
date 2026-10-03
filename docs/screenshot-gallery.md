@@ -18,8 +18,8 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 - A linked thumbnail means the capture is committed under `docs/screenshots/<platform>/`.
 - *Pending Capture (lane)* means the example exists but that lane has no committed image yet.
 - *In Development (Cocoa)* describes backend maturity, not a failed capture.
-- Widget rows link to `widget-reference.md` sections; screenshots live only in this gallery,
-  and other documents link here instead of embedding images of their own.
+- Widget rows link to `widget-reference.md` sections; that reference reuses selected captures
+  as inline previews. This gallery remains the complete generated capture inventory.
 
 ## Platform Coverage Overview
 
@@ -149,4 +149,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-03T00:09:58.845939+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-03T00:47:05.818958+00:00 UTC.*
