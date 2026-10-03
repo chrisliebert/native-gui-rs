@@ -57,4 +57,27 @@ fn gtk_native_contract_invariants() {
         1,
         "Remove cascade must leave only the slider in the native record"
     );
+
+    let label = ui
+        .create(WidgetKind::Label, Some("before"))
+        .expect("create label");
+    let proxy = ui.task_proxy();
+    let token = proxy.start_task();
+
+    let worker_proxy = proxy.clone();
+    let worker = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        worker_proxy
+            .set_text(label, "finished")
+            .expect("post text update");
+        worker_proxy.finish(&token).expect("post task completion");
+    });
+
+    ui.wait_event().expect("worker completion wakes GTK event loop");
+    worker.join().expect("worker completes");
+    assert_eq!(
+        ui.widget(label).expect("label remains registered").text.as_deref(),
+        Some("finished"),
+        "queued worker mutation is applied while wait_event is blocked"
+    );
 }

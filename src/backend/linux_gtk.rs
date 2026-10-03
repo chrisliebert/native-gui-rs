@@ -1817,6 +1817,7 @@ pub struct GtkBackend {
     button_labels: HashMap<WidgetId, String>,
     /// ARTPROV-UI-005 (B-586): stock-art role per icon-capable button.
     button_icons: HashMap<WidgetId, IconRole>,
+    wake_flag: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// B-572: depth counter for the backend's own writes. While it is
     /// non-zero, the selection/toggle bridges drop the notifications a
     /// `set_*` call raises synchronously (the widget echoing the write
@@ -1893,6 +1894,7 @@ impl GtkBackend {
             list_columns: HashMap::new(),
             button_labels: HashMap::new(),
             button_icons: HashMap::new(),
+            wake_flag: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             echo_suppression: Rc::new(Cell::new(0)),
         }
     }
@@ -5989,6 +5991,12 @@ impl Backend for GtkBackend {
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        if self
+            .wake_flag
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Ok(Some(UiEvent::TasksPending));
+        }
         let context = gtk::glib::MainContext::default();
         // Poll the fds once before checking `pending()`: GDK's X source only
         // becomes observable after a poll, so `pending()` alone would starve
@@ -5998,14 +6006,40 @@ impl Backend for GtkBackend {
         while context.pending() {
             context.iteration(false);
         }
+        if self
+            .wake_flag
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Ok(Some(UiEvent::TasksPending));
+        }
         Ok(self.events.borrow_mut().pop_front())
+    }
+
+    fn wake_handle(&self) -> Option<std::sync::Arc<dyn Fn() + Send + Sync>> {
+        let wake_flag = std::sync::Arc::clone(&self.wake_flag);
+        Some(std::sync::Arc::new(move || {
+            wake_flag.store(true, std::sync::atomic::Ordering::SeqCst);
+            gtk::glib::MainContext::default().wakeup();
+        }))
     }
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         let context = gtk::glib::MainContext::default();
         loop {
+            if self
+                .wake_flag
+                .swap(false, std::sync::atomic::Ordering::SeqCst)
+            {
+                return Ok(UiEvent::TasksPending);
+            }
             while context.pending() {
                 context.iteration(false);
+            }
+            if self
+                .wake_flag
+                .swap(false, std::sync::atomic::Ordering::SeqCst)
+            {
+                return Ok(UiEvent::TasksPending);
             }
             if let Some(event) = self.events.borrow_mut().pop_front() {
                 return Ok(event);
