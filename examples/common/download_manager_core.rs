@@ -46,6 +46,9 @@ pub const LOSSLESS_TIMEOUT: Duration = Duration::from_secs(5);
 pub const MAX_COMPLETED: usize = 20;
 /// Suffix for the in-flight partial file (removed on cancel/failure).
 pub const PART_SUFFIX: &str = ".part";
+/// Hint shown beside the download URL field in the native example.
+pub const DOWNLOAD_HINT: &str =
+    "Demo files: /payload-1.bin, /payload-2.bin, /notes.txt. Any http:// URL works (no TLS).";
 
 // ---------------------------------------------------------------------------
 // Transport contract

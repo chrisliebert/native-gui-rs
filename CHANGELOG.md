@@ -7,6 +7,12 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Proposed nrg Assurance services model and complete commercial content suite:
+  offer/coverage boundaries, landing and pricing-page copy, FAQs, launch article,
+  email and social campaigns, buyer brief, discovery/proposal templates, delivery
+  handoff, metrics, and publication gates. Kept MIT use independent of service
+  subscriptions, prices quote-based, and support commitments subject to approved
+  capacity and written agreement; linked the business hub and synchronized the book.
 - `dev-cycle` agent skill (`.github/skills/dev-cycle/`, mirrored in
   `.agents/skills/dev-cycle/`): orchestrates a preflight baseline, `phd-review`,
   serialized screenshot collection, `gallery-review`, backlog triage/gating, and

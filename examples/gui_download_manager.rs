@@ -113,12 +113,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         ui.set_position(start, 664, 36)?;
         ui.set_size(start, 100, 28)?;
 
-        let hint = ui.create(
-            WidgetKind::Label,
-            Some(
-                "Demo server files: /payload-1.bin (3 MiB), /payload-2.bin (1 MiB), /notes.txt — or paste any http:// URL (the client builds without TLS).",
-            ),
-        )?;
+        let hint = ui.create(WidgetKind::Label, Some(download_manager_core::DOWNLOAD_HINT))?;
         ui.attach(window, hint)?;
         ui.set_position(hint, 16, 72)?;
         ui.set_size(hint, 748, 22)?;
