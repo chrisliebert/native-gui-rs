@@ -103,6 +103,11 @@ The format is based on Keep a Changelog.
     as B-721 (B-690).
 
 ### Fixed
+- GTK4 `Toolbar` now renders as a native tool strip (B-787): the root carries
+  the theme `toolbar` style class, tools are `flat` buttons, and tool icons
+  come from the desktop icon theme (symbolic first, portable raster fallback).
+  The WYSIWYG designer toolbar gives every tool stock art (New/Open/Close,
+  Undo/Redo) with a separator between the file and history groups.
 - GTK computed width requests no longer force Calculator's trailing Clear
   button beyond its viewport; unsized Slider and SplitPane controls retain
   a usable track and visible children (B-749/B-750).

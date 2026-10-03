@@ -35,7 +35,7 @@ use std::rc::Rc;
 ))]
 use native_gui_rs::{
     CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, FileChooserMode, IconRole,
-    ToolDisplay, ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
+    ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 /// Stable editor tool ids (NPC-008e, B-394): application-owned values shared
@@ -138,8 +138,8 @@ fn main() {
 
     // NPC-008e toolbar adoption (B-394): undo/redo/open/new-tab/close-tab are
     // a real `WidgetKind::Toolbar` with stable tool ids. Undo, redo, and open
-    // carry art-provider icons (ARTPROV-UI-003); the tab tools stay text-only
-    // because no shipped role describes tab management. The native file
+    // carry art-provider icons (ARTPROV-UI-003); the tab tools use the
+    // New/Close roles (B-787) so every tool shows native art. The native file
     // chooser stays a widget of its own (the toolbar model carries tools and
     // separators, not embedded controls): it is hidden and driven
     // programmatically by the Open tool and the File menu, keeping its
@@ -147,15 +147,21 @@ fn main() {
     let icon_tool = |id: ToolId, label: String, role: IconRole| {
         ToolbarItem::Tool(ToolSpec::new(id, label).with_icon(role))
     };
-    let text_tool = |id: ToolId, label: String| {
-        ToolbarItem::Tool(ToolSpec::new(id, label).with_display(ToolDisplay::TextOnly))
-    };
     let toolbar_items = vec![
+        icon_tool(
+            TOOL_NEW_TAB,
+            localizer.tr(keys::MENU_NEW_TAB),
+            IconRole::New,
+        ),
+        icon_tool(TOOL_OPEN, localizer.tr(keys::BTN_OPEN), IconRole::Open),
+        icon_tool(
+            TOOL_CLOSE_TAB,
+            localizer.tr(keys::MENU_CLOSE_TAB),
+            IconRole::Close,
+        ),
+        ToolbarItem::Separator,
         icon_tool(TOOL_UNDO, localizer.tr(keys::BTN_UNDO), IconRole::Undo),
         icon_tool(TOOL_REDO, localizer.tr(keys::BTN_REDO), IconRole::Redo),
-        icon_tool(TOOL_OPEN, localizer.tr(keys::BTN_OPEN), IconRole::Open),
-        text_tool(TOOL_NEW_TAB, localizer.tr(keys::MENU_NEW_TAB)),
-        text_tool(TOOL_CLOSE_TAB, localizer.tr(keys::MENU_CLOSE_TAB)),
     ];
     let toolbar = ui
         .create_with(WidgetKind::Toolbar, |spec| {
