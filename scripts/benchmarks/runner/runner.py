@@ -518,8 +518,29 @@ def owned_identities(root_pid: int, process_table: dict[int, ProcIdentity]) -> l
 
 
 def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
-                    known: dict[int, int], grace_s: float = 0.5) -> tuple[bool, list[str]]:
+                    known: dict[int, int], grace_s: float = 0.5,
+                    cgroup_path: str | None = None) -> tuple[bool, list[str]]:
     errors: list[str] = []
+
+    def refresh_cgroup_identities() -> None:
+        if not cgroup_path:
+            return
+        try:
+            members = (Path(cgroup_path) / "cgroup.procs").read_text().split()
+        except OSError as exc:
+            errors.append(f"cannot inspect owned cgroup during cleanup: {exc}")
+            return
+        for value in members:
+            try:
+                pid = int(value)
+            except ValueError:
+                errors.append("owned cgroup contains an invalid process id")
+                continue
+            identity = read_proc_identity(pid)
+            if identity is not None:
+                known[pid] = identity.start_ticks
+
+    refresh_cgroup_identities()
     root_now = read_proc_identity(process.pid)
     if root_now is not None and root_now.start_ticks != root_start_ticks:
         return False, ["root PID identity changed; refusing to signal a reused PID"]
@@ -532,6 +553,7 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
         errors.append(f"cannot terminate owned process group: {exc}")
     deadline = time.monotonic() + grace_s
     while time.monotonic() < deadline:
+        refresh_cgroup_identities()
         table = scan_proc()
         live = [item for item in owned_identities(process.pid, table) if item.state != "Z"]
         live.extend(
@@ -581,6 +603,13 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
     )
     if remaining:
         errors.append("owned process identities remain after termination")
+    if cgroup_path:
+        refresh_cgroup_identities()
+        try:
+            if (Path(cgroup_path) / "cgroup.procs").read_text().strip():
+                errors.append("owned cgroup still contains processes after cleanup")
+        except OSError as exc:
+            errors.append(f"cannot verify owned cgroup cleanup: {exc}")
     return not errors and not remaining, errors
 
 
@@ -808,6 +837,8 @@ def run_manifest(manifest: dict[str, Any], output: Path,
     last_sample = 0
     last_process_scan = 0
     cgroup_path = manifest.get("cgroup_path")
+    cgroup_sampling = bool(cgroup_path)
+    cgroup_inventory_failed = False
     early_exit = False
     if not synthetic and not cgroup_path:
         reasons.append("real task launch requires a dedicated cgroup v2 resource scope")
@@ -875,7 +906,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                 except RunnerError as exc:
                     reasons.append(str(exc))
                 last_process_scan = now_ns
-            if cgroup_path and now_ns - last_sample >= 50_000_000:
+            if cgroup_sampling and now_ns - last_sample >= 50_000_000:
                 try:
                     sample = sample_cgroup(cgroup_path, root_pid)
                     raw["samples"].append(sample)
@@ -893,7 +924,8 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                         "cgroup_pids": [],
                         "service_registrations": [],
                     }
-                    cgroup_path = None
+                    cgroup_sampling = False
+                    cgroup_inventory_failed = True
                 last_sample = now_ns
             try:
                 line = messages.get(timeout=0.02)
@@ -959,7 +991,9 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         reasons.append(f"launch/protocol failure: {exc}")
     finally:
         if process is not None and root_start_ticks is not None:
-            cleanup, cleanup_reasons = terminate_owned(process, root_start_ticks, known)
+            cleanup, cleanup_reasons = terminate_owned(
+                process, root_start_ticks, known, cgroup_path=cgroup_path,
+            )
             raw["process"]["cleanup_verified"] = cleanup
             reasons.extend(cleanup_reasons)
             try:
@@ -979,7 +1013,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
     raw["process"]["stderr_tail"] = list(stderr_lines)
     if process is not None and process.poll() is not None:
         raw["process"]["exit_code"] = process.returncode
-    if raw["samples"] and cgroup_path:
+    if raw["samples"] and cgroup_path and not cgroup_inventory_failed:
         sampled: dict[tuple[int, int], dict[str, Any]] = {}
         for sample in raw["samples"]:
             for item in sample["processes"]:

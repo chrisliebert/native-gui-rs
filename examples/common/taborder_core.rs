@@ -189,10 +189,17 @@ impl TabOrderDemo {
         ui.set_position(log_heading, 20, 458)?;
         ui.set_min_size(log_heading, 0, 20)?;
 
+        let log_panel = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(log_panel, ContainerDirection::Vertical)?;
+        ui.attach(root, log_panel)?;
+        ui.set_min_size(log_panel, 0, 76)?;
+        ui.set_flex_grow(log_panel, 1.0)?;
+        ui.set_background_color(log_panel, Color::rgb(0xFF, 0xFF, 0xFF))?;
+
         let log_list = ui.create(WidgetKind::DataList, None)?;
-        ui.attach(root, log_list)?;
+        ui.attach(log_panel, log_list)?;
         ui.set_position(log_list, 20, 482)?;
-        ui.set_min_size(log_list, 0, 76)?;
+        ui.set_min_size(log_list, 0, 0)?;
         ui.set_flex_grow(log_list, 1.0)?;
         ui.set_background_color(log_list, Color::rgb(0xFF, 0xFF, 0xFF))?;
         ui.set_focusable(log_list, false)?;
