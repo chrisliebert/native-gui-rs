@@ -125,7 +125,7 @@ implementation rows are completed history, not remaining open work.
 Modernization to `objc2` 0.6+ (B-632) resolved the clippy and deprecation
 lanes, completely removing legacy `cocoa`/`objc` dependencies.
 
-### Session status (2026-10-02; M1 shipped / verified)
+### Session status (2026-10-03; M1 shipped / verified)
 
 The M1 backend-parity milestone is shipped / verified. This milestone status
 does not claim that every shared capability maps to Cocoa or that Cocoa is
@@ -134,15 +134,14 @@ generally feature-complete; unsupported capabilities remain explicit.
 - **B-632 (DONE)**: Modernized `src/backend/macos_cocoa.rs` to modern `objc2` (0.6.4),
   `objc2-foundation` (0.3.2), and `objc2-app-kit` (0.3.2), completely removing the
   deprecated `cocoa 0.26` and `objc 0.2` dependencies.
-- **Screenshot lane (B-630..B-641 DONE)**: Eliminated all unisolated whole-desktop
-  captures. All 56 supported examples now have validated, window-scoped Retina PNGs
-  in `docs/screenshots/macos/` (56/58 captured, 0 in-development, 2 unsupported
-  Vulkan examples). CoreGraphics window discovery (.optionAll) and bounds validation
-  guarantee window isolation.
+- **Screenshot lane**: Eliminated the unisolated whole-desktop captures. The current
+  gallery has 56/61 Cocoa screenshot examples captured; the two Vulkan examples are
+  unsupported and three newer captures remain pending (B-696). CoreGraphics window
+  discovery and bounds validation provide window-scoped Retina captures.
 - **Native runtime verification (B-645 DONE)**: Full test suite passing on macOS Apple
-  Silicon (330 unit tests + 37 functional flow + 11 doc tests = 378 tests passed,
-  0 failed); live AppKit window execution, event loops, and control interactions
-  verified across core and collection widgets.
+  Silicon; live AppKit window execution, event loops, and control interactions were
+  verified across core and collection widgets. Consult MATRIX-007 for the current
+  verification commands rather than relying on an old aggregate test count.
 - **Off-Mac verification (B-452 resolved)**: the `--lib`, `--examples`,
   and `--tests` cross-checks all run from Windows/Linux hosts; Criterion moved
   behind the optional `bench` feature, so example/test graphs no longer need a

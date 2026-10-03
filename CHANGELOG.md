@@ -7,6 +7,11 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- GTK worker posts now wake a blocked GLib main-context wait and drain through
+  the internal `TasksPending` marker (B-686).
+- Added a current nrg press release and prominent README links to the proposed
+  Assurance service and donation/sponsorship status; refreshed Cocoa evidence
+  wording without claiming an activated donation checkout.
 - Platform-specific contributor setup guidance: Linux GTK4 build dependencies
   plus Xvfb, xauth, xdotool, and ImageMagick for headless review; Windows MSVC/SDK
   prerequisites; macOS Xcode and capture permissions. Added capture-tool
@@ -55,6 +60,16 @@ The format is based on Keep a Changelog.
   - GTK and Win32 implementations are tracked as B-720 and B-721 (B-690).
 
 ### Fixed
+- Linux app/demo captures now launch each example with a fresh temporary HOME
+  and isolated XDG config/data/cache/state/runtime directories, with cleanup on
+  success, failure, and interruption (B-731). File Manager uses synthetic files,
+  Todo Board uses its first-run sample tasks, and Photo Gallery fixtures no longer
+  share persisted settings. Scratch output keeps local logs and skips canonical
+  gallery/manifest generation; focused shell regression tests cover isolation
+  and cleanup. Canonical recapture remains gated on B-730 coordination.
+- The legacy GTK screenshot verifier accepts only the two GTK-unsupported
+  dialog cells as pending without images and the bare Window capture only at
+  exactly 640x480; all other manifest checks remain strict (B-730).
 - Cocoa `set_clipboard_text` no longer aborts. `clearContents` returns
   `NSInteger`, and it was decoded as `()`. All 327 void `msg_send!` sites were
   audited, and a pasteboard round-trip test was added (B-697).

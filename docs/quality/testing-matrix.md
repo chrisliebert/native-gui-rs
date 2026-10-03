@@ -22,7 +22,7 @@ Canonical current platform/backend test matrix for `native-gui-rs`. This documen
 | MATRIX-004 | windows-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Live |
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
-| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; native contract verification in `tests/cocoa_contracts.rs` covering flow layout, affordances, stacking, split panes, and surface boundaries, B-650..B-655; window-scoped Retina screenshots captured for 56/58 examples in `docs/screenshots/macos/`, B-639/B-640/B-650..B-656) |
+| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; native contract verification in `tests/cocoa_contracts.rs` covering layout, affordances, stacking, split panes, and surface boundaries, B-650..B-655; 56/61 window-scoped screenshot examples captured as of 2026-10-03; two Vulkan cells unsupported and three captures pending, B-696) |
 
 ### GPU surface capability status
 
@@ -381,10 +381,11 @@ generated from `docs/screenshots/manifest.json`. To add or re-capture one, see
 
 Rules:
 
-- Every `gui_widget_*.rs` example has exactly one entry with `status == "captured"` after the L4 step runs.
-- Every `screenshot` path must resolve to an existing PNG.
+- Every `gui_widget_*.rs` example has exactly one manifest entry. After the L4 step, all GTK-supported cells are `captured` with an existing PNG.
+- The GTK-unsupported `gui_widget_color_dialog` and `gui_widget_font_dialog` cells may remain `pending` without an image; no other pending cell is accepted.
+- The intentionally bare `gui_widget_window` capture may be uniform or smaller than 200 bytes only when its decoded PNG dimensions are exactly 640x480.
 - Every image reference in the [Screenshot Gallery](../screenshot-gallery.md) must resolve to a manifest entry.
-- `scripts/verify_screenshot_manifest.sh` enforces all three and exits non-zero on any mismatch.
+- `scripts/verify_screenshot_manifest.sh` enforces these exceptions and all other manifest checks strictly.
 - Content drift (a capture that still exists but no longer matches its blessed baseline) is enforced separately by the [Visual Regression Policy](visual-regression.md) and the `visual-regression` CI job (`scripts/visual_regression.py`).
 
 ## How to add a feature screenshot

@@ -46,6 +46,11 @@ Options:
 Requires xvfb-run (the script refuses to capture on a live desktop), xdotool or
 wmctrl (to locate the example's own window by PID), and imagemagick (import) or
 scrot (to capture that window).
+
+Each example runs with a fresh temporary HOME and XDG profile, removed after
+the process stops. File Manager and Photo Gallery use synthetic fixtures;
+Todo Board starts with its built-in sample tasks. Noncanonical --output-dir
+runs keep logs there and never regenerate the canonical gallery or manifests.
 EOF
 }
 
@@ -105,9 +110,9 @@ if [[ -z "${NGRS_SCREENSHOT_UNDER_XVFB:-}" ]]; then
   if command -v xvfb-run >/dev/null 2>&1; then
     export NGRS_SCREENSHOT_UNDER_XVFB=1
     if [[ "${#ORIGINAL_ARGS[@]}" -gt 0 ]]; then
-      exec xvfb-run "${XVFB_ARGS[@]}" "$0" "${ORIGINAL_ARGS[@]}"
+      exec xvfb-run "${XVFB_ARGS[@]}" bash "$0" "${ORIGINAL_ARGS[@]}"
     fi
-    exec xvfb-run "${XVFB_ARGS[@]}" "$0"
+    exec xvfb-run "${XVFB_ARGS[@]}" bash "$0"
   fi
   echo "Refusing to capture: xvfb-run was not found and this script is not running under Xvfb." >&2
   echo "Install xvfb (e.g. 'sudo apt-get install -y xvfb') so captures cannot pick up the live desktop." >&2
@@ -117,6 +122,12 @@ fi
 if [[ -z "${DISPLAY:-}" ]]; then
   echo "Running under Xvfb but DISPLAY is not set. Refusing to capture." >&2
   exit 1
+fi
+
+OUTPUT_DIR="$(realpath -m "${OUTPUT_DIR}")"
+CANONICAL_OUTPUT_DIR="$(realpath -m "${ROOT_DIR}/docs/screenshots/linux")"
+if [[ "${OUTPUT_DIR}" != "${CANONICAL_OUTPUT_DIR}" ]]; then
+  LOG_DIR="${OUTPUT_DIR}/logs"
 fi
 
 mkdir -p "${OUTPUT_DIR}/widgets"
@@ -245,7 +256,7 @@ largest_window_for_pid() {
       fi
     done < <(xdotool search --onlyvisible --pid "${pid}" 2>/dev/null || true)
   else
-    # wmctrl -lG columns: id desktop pid x y width height client title
+    # wmctrl -lpG columns: id desktop pid x y width height client title
     while read -r wid _desktop wpid _x _y width height _rest; do
       [[ "${wpid}" == "${pid}" ]] || continue
       if [[ ! "${width}" =~ ^[0-9]+$ || ! "${height}" =~ ^[0-9]+$ ]]; then
@@ -259,7 +270,7 @@ largest_window_for_pid() {
         best_area="${area}"
         best=$((wid))
       fi
-    done < <(wmctrl -lG 2>/dev/null || true)
+    done < <(wmctrl -lpG 2>/dev/null || true)
   fi
 
   printf '%s' "${best}"
@@ -298,7 +309,7 @@ capture_window() {
       if [[ "${WINDOW_TOOL}" == "xdotool" ]]; then
         geometry="$(xdotool getwindowgeometry --shell "${wid}")"
       else
-        geometry="$(wmctrl -lG 2>/dev/null | awk -v id="${hex_wid}" '$1 == id { print "X=" $4 "\nY=" $5 "\nWIDTH=" $6 "\nHEIGHT=" $7 }')"
+        geometry="$(wmctrl -lpG 2>/dev/null | awk -v id="${hex_wid}" '$1 == id { print "X=" $4 "\nY=" $5 "\nWIDTH=" $6 "\nHEIGHT=" $7 }')"
       fi
       x="$(printf '%s\n' "${geometry}" | sed -n 's/^X=//p')"
       y="$(printf '%s\n' "${geometry}" | sed -n 's/^Y=//p')"
@@ -453,17 +464,60 @@ graceful_stop() {
 }
 
 failures=0
+profile_dir=""
+app_pid=""
+
+cleanup_run() {
+  if [[ -n "${app_pid}" ]]; then
+    graceful_stop "${app_pid}"
+    wait "${app_pid}" >/dev/null 2>&1 || true
+    app_pid=""
+  fi
+  if [[ -n "${profile_dir}" ]]; then
+    # Only remove the private directory allocated by this run's mktemp.
+    if [[ "${profile_dir}" != /tmp/ngrs-linux-capture.* || ! -d "${profile_dir}" || -L "${profile_dir}" ]]; then
+      echo "Refusing cleanup of unexpected capture profile: ${profile_dir}" >&2
+      return 1
+    fi
+    rm -rf -- "${profile_dir}"
+    profile_dir=""
+  fi
+}
+trap cleanup_run EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+prepare_profile() {
+  profile_dir="$(mktemp -d /tmp/ngrs-linux-capture.XXXXXXXX)"
+  mkdir -p "${profile_dir}"/{home,config,data,cache,state,runtime}
+  chmod 700 "${profile_dir}/runtime"
+  profile_env=(
+    "HOME=${profile_dir}/home"
+    "XDG_CONFIG_HOME=${profile_dir}/config"
+    "XDG_DATA_HOME=${profile_dir}/data"
+    "XDG_CACHE_HOME=${profile_dir}/cache"
+    "XDG_STATE_HOME=${profile_dir}/state"
+    "XDG_RUNTIME_DIR=${profile_dir}/runtime"
+    "GSETTINGS_BACKEND=memory"
+  )
+}
+
+prepare_file_manager_fixture() {
+  local fixture="${profile_dir}/home"
+  mkdir -p "${fixture}/Documents" "${fixture}/Projects"
+  printf 'Synthetic screenshot sample. No personal files.\n' >"${fixture}/Readme.txt"
+  printf 'Example project notes.\n' >"${fixture}/Documents/Notes.txt"
+  printf 'task,status\nExample task,Done\n' >"${fixture}/Projects/Tasks.csv"
+  find "${fixture}" -exec touch -t 202401010000.00 {} +
+}
 
 # GALLERY-021/B-450: `gui_photo_gallery` scans a folder pinned through
 # `NGRS_GALLERY_FOLDER`; seed the same deterministic sample set the Windows
 # lane uses (B-363) so the Linux cell shows the gallery instead of the
-# empty-library state. XDG homes are pinned under target/ so persisted
-# ratings and settings stay out of the real profile.
-GALLERY_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/b243-samples"
-GALLERY_APPDATA_DIR="${ROOT_DIR}/target/capture-appdata"
+# empty-library state. Fixtures and persisted settings are private per run.
 prepare_gallery_fixture() {
-  rm -rf "${GALLERY_FIXTURE_DIR}"
-  mkdir -p "${GALLERY_FIXTURE_DIR}" "${GALLERY_APPDATA_DIR}/data" "${GALLERY_APPDATA_DIR}/config"
+  GALLERY_FIXTURE_DIR="${profile_dir}/gallery-samples"
+  mkdir -p "${GALLERY_FIXTURE_DIR}"
   local index=0 color
   for color in "#c0392b" "#e67e22" "#f1c40f" "#2ecc71" "#1abc9c" "#3498db" "#9b59b6" "#34495e" "#e74c3c" "#16a085" "#8e44ad" "#d35400"; do
     index=$((index + 1))
@@ -485,16 +539,6 @@ for example in "${examples[@]}"; do
     auto_open_file_chooser="1"
   fi
 
-  gallery_env=()
-  if [[ "${example}" == "gui_photo_gallery" ]]; then
-    prepare_gallery_fixture
-    gallery_env=(
-      "NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}"
-      "XDG_DATA_HOME=${GALLERY_APPDATA_DIR}/data"
-      "XDG_CONFIG_HOME=${GALLERY_APPDATA_DIR}/config"
-    )
-  fi
-
   echo "[build] cargo build --features ${FEATURE} --example ${example}"
   if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
     echo "[fail] ${example}: build failed (see ${log_file})"
@@ -509,6 +553,16 @@ for example in "${examples[@]}"; do
     continue
   fi
 
+  prepare_profile
+  fixture_env=()
+  if [[ "${example}" == "gui_file_manager" ]]; then
+    prepare_file_manager_fixture
+    fixture_env+=("NGRS_FILE_MANAGER_FOLDER=${profile_dir}/home")
+  elif [[ "${example}" == "gui_photo_gallery" ]]; then
+    prepare_gallery_fixture
+    fixture_env+=("NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}")
+  fi
+
   # Launch the binary directly so its PID owns the window we capture. The
   # subshell keeps the working directory at the repo root and 'exec' keeps the
   # PID identical to the example process.
@@ -516,15 +570,14 @@ for example in "${examples[@]}"; do
   (
     cd "${ROOT_DIR}"
     export NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
-    exec env "${gallery_env[@]}" "${exe}"
+    exec env "${profile_env[@]}" "${fixture_env[@]}" "${exe}"
   ) >"${log_file}" 2>&1 &
   app_pid=$!
 
   if ! wid="$(wait_for_window "${app_pid}")"; then
     echo "[fail] ${example}: no visible example window within ${WINDOW_TIMEOUT}s (see ${log_file})"
     failures=$((failures + 1))
-    graceful_stop "${app_pid}"
-    wait "${app_pid}" >/dev/null 2>&1 || true
+    cleanup_run
     continue
   fi
 
@@ -541,12 +594,13 @@ for example in "${examples[@]}"; do
     capture_preview "${example}" "${app_pid}" "${wid}" "${dest_file}"
   fi
 
-  graceful_stop "${app_pid}"
-  wait "${app_pid}" >/dev/null 2>&1 || true
+  cleanup_run
 done
 
 # Update cross-platform matrix gallery and manifest
-if command -v python3 >/dev/null 2>&1; then
+if [[ "${OUTPUT_DIR}" != "${CANONICAL_OUTPUT_DIR}" ]]; then
+  echo "Scratch output: skipping canonical gallery and manifest generation."
+elif command -v python3 >/dev/null 2>&1; then
   echo "Updating cross-platform screenshot gallery..."
   python3 "${ROOT_DIR}/scripts/update_screenshot_gallery.py"
 elif command -v python >/dev/null 2>&1; then

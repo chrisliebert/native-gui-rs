@@ -46,9 +46,10 @@ unfinished platform program.
 - **M1 — Shipped:** the AppKit Cocoa backend implementation in `src/backend/macos_cocoa.rs`
   is complete with modern `objc2` (0.6.4), `objc2-foundation` (0.3.2), and
   `objc2-app-kit` (0.3.2) (B-632). B-645 verified live execution and
-  interactions for core and collection controls on Apple Silicon (378 tests
-  pass); the supported native examples launched and have window-scoped Retina
-  captures. Captures establish rendering, not interaction coverage. This
+  interactions for core and collection controls on Apple Silicon; the current
+  gallery has 56/61 window-scoped captures (two Vulkan cells unsupported, three
+  captures pending; B-696). Captures establish rendering, not interaction
+  coverage. This
   milestone does not mean every shared capability maps to Cocoa: for example,
   `VulkanCanvas` remains unsupported pending the [CAP-026 cross-platform GPU bridge degradation contract](../decisions/cap-026-gpu-surface-contract.md)
   (capability discovery via `ui.supports_capability("vulkan_surface")`, typed `GuiError::UnsupportedCapability`,
@@ -143,7 +144,9 @@ Deliverables:
 
 Acceptance criteria:
 
-- cargo test passes with macOS-specific test suite (378 tests pass).
+- The Cocoa feature test suite and AppKit contracts pass on the native macOS runner; use MATRIX-007 for the current verification commands and evidence.
+- Live Apple Silicon runtime evidence is recorded in MATRIX-007 (B-645); use that
+  matrix for current test and capture evidence rather than a historical aggregate.
 - At least 10 representative examples run on the macOS backend (B-645 reports
   native execution across all 56 supported examples); screenshot captures are
   visual evidence and do not substitute for interaction checks.

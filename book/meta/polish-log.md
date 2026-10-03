@@ -1,6 +1,74 @@
 # Polish Log
 
 ## Maintenance updates
+### Linux capture profile isolation (2026-10-03 UTC)
+
+- Trigger: B-731; app captures must not load operator files or persisted boards.
+- Updated Chapter 25 and its source map with per-example temporary HOME/XDG
+  isolation, synthetic fixtures, memory-backed GSettings, safe cleanup, and
+  scratch-only generation behavior.
+- Verification: shell regression tests pass; native File Manager and Todo Board
+  scratch captures inspected. Two full Todo Board captures differ by zero pixels
+  and show all four synthetic tasks, including Done. Canonical recapture and
+  gallery verification are gated on coordinator confirmation that B-730 is done.
+- Measurement: Chapter 25 7.6 pages; book 109,401 words / 364.7 pages.
+  Book and backlog hygiene checks report zero issues.
+
+### Legacy GTK screenshot-manifest exceptions (2026-10-03 UTC)
+
+- Trigger: B-730; the legacy verifier rejected GTK-unsupported pending dialogs
+  and the intentional bare Window capture.
+- Limited the no-image pending exception to the Color and Font Dialog GTK cells,
+  and the bare Window exception to a 640x480 PNG. Added subprocess regression
+  fixtures for both accepted cases and nearby rejected inputs, and documented
+  the policy in the testing matrix and Chapter 25.
+- Verification: `python3 scripts/verify_screenshot_manifest_test.py`,
+  `bash scripts/verify_screenshot_manifest.sh`, `python scripts/check_book.py`,
+  and `git diff --check`.
+
+### Press release and current platform-evidence sync (2026-10-03 UTC)
+
+- Trigger: user request for a docs press release, prominent Assurance/support
+  links, and current documentation status.
+- Added `docs/business/press-release.md`, linked it to the README and docs hubs,
+  and marked the older launch article as a historical draft. Updated current
+  Cocoa status and 56/61 capture evidence across the README, matrix, platform
+  runbook, claim ledger, roadmap, competitive research, and Chapters 21, 24, 35
+  plus Appendix C. Dated defense/backlog snapshots remain historical.
+- Support copy links to the donation/sponsorship status guide; no public checkout
+  is claimed because the GitHub Sponsors page has no verified checkout.
+- Measurement: Chapter 21 16.1 pages, Chapter 24 15.7, Chapter 35 7.2,
+  Appendix C 2.9; book 109,109 words / 363.7 pages.
+- Verification: book, claims, backlog, mojibake, Markdown diagnostics, and
+  whitespace checks.
+
+### GTK worker-task event-loop wake (2026-10-03 UTC)
+
+### GTK worker-task event-loop wake (2026-10-03 UTC)
+
+- Trigger: B-686; GTK worker posts could remain queued while `wait_event` blocked.
+- Updated Chapter 20 to describe the atomic wake marker, GLib context wake, and
+  `TasksPending` drainage path. The existing source map already covers the GTK
+  backend and native contract test.
+- Verification: GTK feature compile and examples compile pass; the Xvfb GTK
+  contract test passes. The full GTK unit harness still exposes existing
+  cross-thread `gtk::init()` failures; the two examples that exceeded the
+  two-second smoke window both pass with an eight-second window.
+- Measurement: Chapter 20 remains 7.8 pages; the book is 109,109 words / 363.7
+  pages after subsequent documentation updates.
+
+### Platform-specific developer environment setup (2026-10-03 UTC)
+
+- Trigger: contributor request after the single-example GTK notepad review.
+- Added Linux GTK4 build and capture prerequisites (Xvfb, xauth, xdotool,
+  ImageMagick), command checks, executable-bit and window-discovery caveats,
+  Windows MSVC/SDK setup, and macOS Xcode/capture permissions to CONTRIBUTING.
+  Linked README quick start and synchronized Chapter 34; updated CHANGELOG.
+- Verification: book checker reports 0 issues, mojibake checker reports 270
+  files clean, and `git diff --check` passes. Local GTK4 pkg-config, xvfb-run,
+  xauth, and import checks pass; xdotool is not yet available on this host.
+  Windows/macOS commands were checked against capture scripts, not executed
+  on Linux. Chapter 34 is 6.3 pages; book totals are 109,051 words / 363.5 pages.
 
 ### GTK Calendar single-date repair and honest capability boundary (2026-10-03 UTC)
 

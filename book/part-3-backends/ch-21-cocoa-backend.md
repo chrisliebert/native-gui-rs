@@ -89,9 +89,9 @@ The operational reality of the backend is summarized in Table 21.1:
 |---|---|---|
 | Backend module | `src/backend/macos_cocoa.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
 | Dependencies | `objc2 = "0.6.4"`, `objc2-foundation = "0.3.2"`, `objc2-app-kit = "0.3.2"` (migrated in `B-632`; deprecated `cocoa`/`objc` removed) | `B-150`, `B-632` |
-| Widget coverage | 24 of 27 `WidgetKind` variants instantiate real native views; 3 variants return structured `UnsupportedWidget` | `B-179`, `B-190` |
-| Evidence level | `MATRIX-007` covers `L0`–`L4`: compile checks, headless unit/bridge suites, live AppKit contract tests (`tests/cocoa_contracts.rs`), and 56/58 window-scoped Retina captures | `MATRIX-007`, `B-645`, `B-650` |
-| Parity gate | Active development lane; verified on Apple Silicon hardware with live contracts and 56/58 Retina captures | `CONTRIBUTING.md`, `B-645` |
+| Widget coverage | Cocoa core and collection controls map to native views; support remains capability-specific, with current gaps listed in the testing matrix | `MATRIX-007`, `B-719` |
+| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`tests/cocoa_contracts.rs`), and 56/61 screenshot examples captured | `MATRIX-007`, `B-645`, `B-696` |
+| Parity gate | Core shipped and verified on Apple Silicon; two Vulkan cells are unsupported and three screenshot cells remain pending | `MATRIX-007`, `B-696`, `B-719` |
 | Documentation | `docs/platforms/macos.md` (normative spec, AppKit mappings, test plan, bounty ledger) | `B-152` |
 
 When documentation or release notes state that a control is supported on macOS, it means the
@@ -669,8 +669,8 @@ in PR descriptions and backlog claims.
 
 - The Cocoa backend (`src/backend/macos_cocoa.rs`) implements real AppKit controls behind the
   optional `cocoa-backend` Cargo feature, powered by modern `objc2`.
-- 24 of 27 `WidgetKind` variants map to authentic AppKit views (`NSButton`, `NSTextField`,
-  `NSSlider`, `NSTabView`, `NSTableView`, `NSOutlineView`, etc.).
+- Cocoa maps core and collection controls to authentic AppKit views; support is
+  capability-specific, and unsupported surfaces remain explicit in `MATRIX-007`.
 - Event handling uses four registered Objective-C classes (`NRGActionTarget`, `NRGWindowDelegate`,
   `NRGTableBridge`, `NRGAppearanceObserver`) that stage callbacks into a thread-local queue to
   prevent re-entrancy deadlocks.

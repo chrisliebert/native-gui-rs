@@ -18,7 +18,8 @@ But the session surfaced **three gaps between the commercial story and the produ
 
 1. **Branding split (adoption blocker).** The published crate is [`nrg`](../../Cargo.toml) v1.0.0, but the DX-008 starter template, the marketing launch kit, and the webview-tax page all still point users at the deprecated `native-gui-rs` name. A first-time user following the "first-run success" path is steered to the wrong crate.
 2. **The anchor product is not built.** The two controls that drive ~90% of enterprise willingness-to-pay — `DataGrid` (5.0/5.0) and `PropertyGrid` (4.7/5.0) — are **empty feature placeholders** in [`Cargo.toml`](../../Cargo.toml). The commercial deck sells them as the Enterprise anchor; the code does not yet ship them.
-3. **macOS status is inconsistent across surfaces.** The roadmap marks M1 "Shipped" (B-632/B-645, 378 tests pass), but the README still says "in active development." macOS is the #1 objection in the validation study, so the public status must be accurate and consistent.
+3. **macOS status was inconsistent across surfaces at audit time.** B-676 reconciled the README to shipped Cocoa core status. The current gallery is 56/61, with two Vulkan cells unsupported and three captures pending (B-696); the testing matrix is the current evidence source. macOS remains an adoption question in the validation study, so public status and capability boundaries must stay aligned.
+	- Reconciles public macOS status with the shipped core; refreshes older evidence totals to the current 56/61 gallery count (B-676, B-696).
 
 The plan below sequences fixes in the order that maximizes adoption and conversion per unit of effort: **trust/branding → first-run DX → anchor controls → macOS proof → enterprise packaging.**
 
@@ -85,8 +86,9 @@ The crate was rebranded to `nrg` v1.0.0, with a deprecated shim left for migrati
 
 ### 3.2 macOS status inconsistency — **trust issue (P1)**
 
-- [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md) marks **M1 macOS backend parity: Shipped** (B-632, B-645, 378 tests pass, 56 examples run).
-- [`README.md`](../../README.md) still says *"macOS — Cocoa backend in active development (compile-verified plus a headless unit/bridge suite on CI; live runtime smoke evidence in progress)."*
+- [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md) marks **M1 Cocoa core: Shipped** (B-632, B-645).
+- The earlier 378-test/56-example total was a dated snapshot. Current matrix evidence records 56/61 screenshot examples, with two unsupported Vulkan cells and three captures pending (B-696).
+- The README's shipped-core wording and current gallery count follow the same matrix evidence.
 
 macOS is the **#1 objection** in the validation study (§8.2: *"macOS support must be first-class"*). An inconsistent public status undermines the exact claim enterprise buyers are testing. The README should reflect the shipped state (with the honest caveat that `VulkanCanvas`/Metal bridging is still pending under CAP-026), and the two documents should cite the same evidence.
 

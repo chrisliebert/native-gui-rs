@@ -13,6 +13,7 @@ Dependency and platform-asset obligations remain separate from the MIT license.
 
 | Document | Purpose |
 |---|---|
+| [Current nrg press release](press-release.md) | Project announcement, GitHub installation route, current platform status, and support links |
 | [Offer and commercial boundaries](nrg-assurance.md) | Readiness Review, Team, Release, and Sponsored Engineering; quote-based pricing, coverage, licensing, and delivery limits |
 | [Complete marketing content kit](nrg-assurance-marketing-kit.md) | Landing page, SEO, pricing page, FAQ, launch article, email sequence, social posts, buyer brief, and form microcopy |
 | [Sales and launch playbook](nrg-assurance-sales-playbook.md) | Discovery, qualification, objection handling, proposal template, delivery handoff, campaign, metrics, and publication gates |
@@ -94,7 +95,7 @@ The commercial strategy is documented across five comprehensive deliverables:
   - **The 4-Point Defensible Wedge:** `nrg`'s defensibility lies in the intersection of real OS controls + headless `Mock` backend + MIT license + zero-IPC direct FFI.
   - **Positioning Audit Remediations:**
     - Resolves the legacy `native-gui-rs` branding split across starter templates and marketing collateral to point cleanly to `nrg` 1.0.0.
-    - Synchronizes public macOS status with shipped engine parity (378 tests pass, 56/58 visual captures).
+    - Synchronizes public macOS status with shipped core evidence; the current matrix now records 56/61 screenshot examples, while older test/capture totals remain historical.
     - Formulates dated, gated delivery commitments for Enterprise anchor controls (`DataGrid` and `PropertyGrid`).
   - Prioritized P0 (Immediate unblockers), P1 (Marketing wedge elevation), and P2 (Enterprise anchor delivery) execution backlog.
 

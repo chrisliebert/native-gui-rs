@@ -12,7 +12,7 @@ It provides one shared desktop widget API backed by each platform's native contr
 
 - 🪟 **Windows** — real Win32 controls via `windows-rs`
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
-- 🍎 **macOS** — Cocoa backend (shipped core with live Apple Silicon execution verified, 378 tests pass, 56/58 Retina captures; `VulkanCanvas` still returns `UnsupportedWidget`; proposed CAP-026 degradation APIs are not implemented; [decision](docs/decisions/cap-026-gpu-surface-contract.md); B-632, B-645, B-650..B-656)
+- 🍎 **macOS** — Cocoa core shipped with live Apple Silicon runtime evidence; 56/61 screenshot examples captured (two Vulkan examples unsupported, three captures pending); `VulkanCanvas` still returns `UnsupportedWidget`; proposed CAP-026 degradation APIs are not implemented; [decision](docs/decisions/cap-026-gpu-surface-contract.md); B-632, B-645, B-650..B-656
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server
 
 Android, iOS, and mobile targets are permanently out of scope. `nrg` focuses exclusively on desktop workstation controls, fidelity, and native OS integration.
@@ -29,6 +29,10 @@ implemented APIs, native runtime evidence, and remaining capability gaps.
 release guidance, and sponsored development with **Chris Liebert**.
 [Discuss your project](mailto:nrglife825@gmail.com).
 Engagements are subject to scope and capacity; the public core stays MIT.
+
+**Project announcement:** [Read the nrg press release](docs/business/press-release.md).
+For voluntary project support, see the [donation and sponsorship status](docs/business/donations-and-sponsorship.md).
+No public donation checkout is verified or active yet.
 
 ### Why nrg?
 

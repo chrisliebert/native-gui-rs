@@ -123,9 +123,11 @@ call stack.
   sleep — with no pointer or keyboard input at all; the canvas surface evidence lane
   (`B-303`, Chapter 25) surfaced the starvation and this release fixes it. The
   blocking and polling paths now differ only in whether they wait.
-- **Waking.** The wake hook requests a main-context wakeup, so a worker's
-  `UiProxy` post interrupts a parked loop (Chapter 15). This is the GTK half of the
-  `B-149` condvar/wake design that Mock also implements.
+- **Waking.** `wake_handle` sets an atomic pending marker and calls
+  `MainContext::wakeup()`. A blocked `wait_event` then returns the internal
+  `TasksPending` marker, which `Ui` consumes while draining worker-posted
+  `UiProxy` commands (Chapter 15; B-686). The GTK contract test covers this path
+  without requiring an organic input event.
 
 ## Styling: CSS instead of brushes
 

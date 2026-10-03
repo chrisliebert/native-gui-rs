@@ -63,8 +63,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 15.6 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 6.6 | polished* |
+| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 15.7 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 7.6 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 6.3 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
@@ -85,8 +85,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 5.5 | polished* |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.1 | current |
+| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 6.3 | current |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.2 | current |
 
 ## Appendices
 
@@ -99,7 +99,10 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-10-03 after Cocoa unsafe-site checker documentation (B-687), the CAP-026 implementation-status reconciliation,
+Measured 2026-10-03 after Linux capture profile isolation (B-731),
+platform-specific contributor setup guidance,
+GTK Calendar documentation (B-722/B-725), GTK worker-task wake behavior (B-686),
+Cocoa unsafe-site checker documentation (B-687), the CAP-026 implementation-status reconciliation,
 proposed nrg Assurance service-model,
 founder operating-plan, and donation-guidance updates,
 the visual widget-reference polish and Cocoa evidence
@@ -108,7 +111,7 @@ WYSIWYG and accessibility synchronization (B-671), ten-pass documentation
 polish (B-673), and the Road Ahead / Platform Matrix synchronization with Cocoa
 convergence, B-666 wake hooks, dynamic tab height, and CAP-026 GPU contract (B-678):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-108,640 words ≈ **362.1 pages** (`python scripts/check_book.py --pages` is
+109,401 words ≈ **364.7 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -120,12 +123,12 @@ above.
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 36.8 |
 | Part II | 138 | 119.3 |
-| Part III | 104 | 64.7 |
-| Part IV | 68 | 56.1 |
+| Part III | 104 | 65.4 |
+| Part IV | 68 | 57.1 |
 | Part V | 74 | 41.1 |
-| Part VI | 26 | 13.3 |
+| Part VI | 26 | 14.2 |
 | Appendices | 35 | 23.1 |
-| **Total** | **523** | **362.1** |
+| **Total** | **523** | **364.7** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
