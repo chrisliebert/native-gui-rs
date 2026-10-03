@@ -8,7 +8,10 @@
   theme instead of the application's theme.
 - Targeted the `GtkPopoverMenuBar` `menubar` CSS node and documented the GTK
   selector detail in Chapter 20.
-- Verification: pending focused GTK test and book hygiene checks.
+- Verification: GTK example check, focused menu-theme test, File Manager Xvfb
+  smoke, book hygiene, and `git diff --check` pass. The broader GTK test suite
+  still crashes during display initialization in this environment; the
+  all-target test run also hits pre-existing non-exhaustive property fixtures.
 
 ### Keyed-row viewport end detection (2026-10-03 UTC)
 
@@ -17,8 +20,13 @@
 - Added `Backend::rows_end_visible` implementations and Mock fixtures; keyed
   updates now return restoration errors. Updated Chapters 13 and 17, the widget
   reference, and the source map.
-- Verification: pending full Mock, GTK, Win32 cross-target, Cocoa cross-target,
-  book, and backlog checks.
+- Verification: `cargo test --lib` (326 passed), `cargo test --test keyed_rows`
+  (2 passed), GTK keyed-row Xvfb test (1 passed), default examples, GTK library
+  and examples checks, Win32 cross-target library check, book/backlog checks,
+  and `git diff --check` pass. Full `cargo test` is currently blocked by the
+  separate B-805 `functional_flow::setter_for` match gap; the current Cocoa
+  cross-target build is blocked by separate in-progress Cocoa and icon-role
+  changes.
 
 ### File Manager dialog geometry after layout (2026-10-03 UTC)
 

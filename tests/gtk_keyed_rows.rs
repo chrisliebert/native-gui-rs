@@ -67,9 +67,7 @@ fn rows(keys: impl IntoIterator<Item = u64>) -> Vec<RowSet> {
 #[test]
 fn keyed_rows_anchor_and_clear_on_gtk() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new(
-        "com.nrg.tests.gtk_keyed_rows_smoke",
-    ));
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_keyed_rows_smoke"));
 
     let window = ui
         .create(WidgetKind::Window, Some("GTK keyed rows smoke"))
@@ -144,8 +142,11 @@ fn keyed_rows_anchor_and_clear_on_gtk() {
         "clear_selection must report the reset once: {seen:?}"
     );
 
-    ui.set_rows_keyed(list, &[RowSet::new(10, &["Ten"]), RowSet::new(11, &["Eleven"])])
-        .expect("shrink to rows that fit");
+    ui.set_rows_keyed(
+        list,
+        &[RowSet::new(10, &["Ten"]), RowSet::new(11, &["Eleven"])],
+    )
+    .expect("shrink to rows that fit");
     assert!(
         wait_until(&mut ui, 2_000, |ui| {
             ui.rows_end_visible(list).unwrap_or(false)
