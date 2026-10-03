@@ -45,6 +45,9 @@ use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
 use windows::Win32::System::Ole::{SafeArrayCreateVector, SafeArrayDestroy, SafeArrayPutElement};
+use windows::Win32::System::SystemServices::{
+    SS_CENTER, SS_ENDELLIPSIS, SS_LEFT, SS_RIGHT,
+};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::System::Variant::{
     VariantClear, VARIANT, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_EMPTY, VT_I4, VT_UNKNOWN,
@@ -168,8 +171,8 @@ use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation}
 use crate::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
-    ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, WidgetId,
-    WidgetKind, WidgetProperty, WidgetSpec,
+    ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId,
+    UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -565,6 +568,175 @@ unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
             None
         }
     }
+}
+
+fn wrap_label_text(
+    text: &str,
+    width: i32,
+    wrap: LabelWrap,
+    mut measure_width: impl FnMut(&str) -> GuiResult<i32>,
+) -> GuiResult<String> {
+    let normalized = to_multiline_text(text);
+    if wrap == LabelWrap::None {
+        return Ok(normalized);
+    }
+
+    let limit = width.max(1);
+    let mut output = Vec::new();
+    for paragraph in normalized.split("\r\n") {
+        let mut line = String::new();
+        let mut pending_space = String::new();
+        let mut tokens: Vec<(bool, String)> = Vec::new();
+        for character in paragraph.chars() {
+            let whitespace = character.is_whitespace();
+            if let Some((last_whitespace, token)) = tokens.last_mut()
+                && *last_whitespace == whitespace
+            {
+                token.push(character);
+            } else {
+                tokens.push((whitespace, character.to_string()));
+            }
+        }
+
+        if wrap == LabelWrap::Char {
+            append_label_chars(
+                paragraph,
+                &mut line,
+                &mut output,
+                limit,
+                &mut measure_width,
+            )?;
+            output.push(line);
+            continue;
+        }
+
+        for (whitespace, token) in tokens {
+            if whitespace {
+                pending_space.push_str(&token);
+                continue;
+            }
+            let candidate = format!("{line}{pending_space}{token}");
+            if !line.is_empty() && measure_width(&candidate)? > limit {
+                output.push(std::mem::take(&mut line));
+                pending_space.clear();
+                match wrap {
+                    LabelWrap::Word => line = token,
+                    LabelWrap::WordChar => {
+                        if measure_width(&token)? > limit {
+                            append_label_chars(
+                                &token,
+                                &mut line,
+                                &mut output,
+                                limit,
+                                &mut measure_width,
+                            )?;
+                        } else {
+                            line = token;
+                        }
+                    }
+                    LabelWrap::Char => unreachable!("character wrapping handled the paragraph"),
+                    LabelWrap::None => unreachable!("no-wrap returned before tokenizing"),
+                }
+            } else if wrap == LabelWrap::WordChar
+                && line.is_empty()
+                && measure_width(&token)? > limit
+            {
+                let word = format!("{pending_space}{token}");
+                append_label_chars(
+                    &word,
+                    &mut line,
+                    &mut output,
+                    limit,
+                    &mut measure_width,
+                )?;
+                pending_space.clear();
+            } else if wrap == LabelWrap::Char {
+                unreachable!("character wrapping handled the paragraph");
+            } else {
+                line = candidate;
+                pending_space.clear();
+            }
+        }
+        line.push_str(&pending_space);
+        output.push(line);
+    }
+    Ok(output.join("\r\n"))
+}
+
+fn append_label_chars(
+    text: &str,
+    line: &mut String,
+    output: &mut Vec<String>,
+    limit: i32,
+    measure_width: &mut impl FnMut(&str) -> GuiResult<i32>,
+) -> GuiResult<()> {
+    for character in text.chars() {
+        let candidate = format!("{line}{character}");
+        if !line.is_empty() && measure_width(&candidate)? > limit {
+            output.push(std::mem::take(line));
+        }
+        line.push(character);
+    }
+    Ok(())
+}
+
+fn label_static_style_bits(alignment: LabelAlignment, wrap: LabelWrap) -> u32 {
+    let alignment_style = match alignment {
+        LabelAlignment::Left => SS_LEFT.0,
+        LabelAlignment::Center => SS_CENTER.0,
+        LabelAlignment::Right => SS_RIGHT.0,
+    };
+    alignment_style
+        | if wrap == LabelWrap::None {
+            SS_ENDELLIPSIS.0
+        } else {
+            0
+        }
+}
+
+fn apply_label_static_style(
+    hwnd: HWND,
+    alignment: LabelAlignment,
+    wrap: LabelWrap,
+) -> GuiResult<()> {
+    // The low five style bits select the STATIC alignment; SS_ENDELLIPSIS is
+    // independently managed to keep no-wrap labels from expanding.
+    let managed = 0x1f | SS_ENDELLIPSIS.0;
+    // SAFETY: `hwnd` is a live label control owned by this backend; style reads/writes and frame recalculation run synchronously on the UI thread.
+    unsafe {
+        let current = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
+        let next = (current & !managed) | label_static_style_bits(alignment, wrap);
+        if next != current {
+            SetLastError(WIN32_ERROR(0));
+            let previous = SetWindowLongPtrW(hwnd, GWL_STYLE, next as isize);
+            if previous == 0 {
+                let error = GetLastError();
+                if error.0 != 0 {
+                    return Err(windows_error("SetWindowLongPtrW(label style)", error.0));
+                }
+            }
+            SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            )
+            .map_err(|error| GuiError::Backend(error.to_string()))?;
+        }
+    }
+    Ok(())
+}
+
+fn render_label_text(hwnd: HWND, text: &str, width: i32, wrap: LabelWrap) -> GuiResult<String> {
+    wrap_label_text(text, width, wrap, |candidate| {
+        // SAFETY: `hwnd` is the live label control being laid out; GDI selects its current font only for the duration of measurement.
+        unsafe { measure_text(hwnd, candidate) }
+            .map(|(measured, _)| measured)
+            .ok_or_else(|| GuiError::Backend("failed to measure label text with GDI".to_owned()))
+    })
 }
 
 fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
@@ -969,6 +1141,10 @@ pub struct Win32Backend {
     /// pages attached later pick their label up and by the removal path so
     /// the list stays index-aligned with the strip.
     tab_items: HashMap<WidgetId, Vec<String>>,
+    /// Original label content and presentation settings. The native static
+    /// receives inserted line breaks for measured wrapping, but the source
+    /// text remains intact for later width/text changes.
+    label_states: HashMap<WidgetId, NativeLabelState>,
     /// Advanced family hosts recorded by `host_advanced_control` (ADV-002b).
     #[cfg(feature = "property-grid")]
     property_grid_hosts: HashSet<WidgetId>,
@@ -1057,6 +1233,14 @@ struct ToolbarState {
     /// so a rebuild can destroy the previous one; `None` when no tool renders
     /// an icon.
     image_list: Option<HIMAGELIST>,
+}
+
+#[derive(Debug, Clone)]
+struct NativeLabelState {
+    text: String,
+    width: i32,
+    alignment: LabelAlignment,
+    wrap: LabelWrap,
 }
 
 impl Win32Backend {
@@ -1150,6 +1334,7 @@ impl Win32Backend {
                 spin_buddies: HashMap::new(),
                 tab_pages: HashMap::new(),
                 tab_items: HashMap::new(),
+                label_states: HashMap::new(),
                 menus: HashMap::new(),
                 popup_menus: HashSet::new(),
                 menu_item_shortcuts: HashMap::new(),
@@ -14118,6 +14303,7 @@ mod tests {
     use crate::{CanvasRect, Ui};
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Accessibility::AccessibleObjectFromWindow;
+    use windows::Win32::UI::Controls::LVM_GETCOLUMNW;
 
     fn query_accessible(hwnd: HWND) -> IAccessible {
         let mut raw: *mut core::ffi::c_void = null_mut();
@@ -21778,7 +21964,7 @@ mod tests {
         ui.set_text(input, "Updated text").expect("set text");
 
         // Dynamic focus transition emits FocusChanged notification
-        ui.set_focus(input).expect("set focus");
+        ui.focus(input).expect("set focus");
 
         // Programmatic assistive technology announcement
         ui.backend_mut()

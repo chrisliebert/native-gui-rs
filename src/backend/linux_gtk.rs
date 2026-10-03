@@ -21,7 +21,8 @@ use crate::VulkanCanvasHandle;
 use crate::{
     AccessibleNotification, AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene,
     CanvasSurface, Color, ColumnSpec, ContainerDirection, FileChooserMode, GpuSurfaceCapabilities,
-    ImageFit, MenuId, MenuItemId, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, UiEvent, WidgetId, WidgetKind,
+    WidgetProperty, WidgetSpec,
 };
 
 /// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
@@ -2160,6 +2161,9 @@ pub struct GtkBackend {
     /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
     /// and updated by `set_tab_items`; consumed when a page is attached.
     tab_items: HashMap<WidgetId, Vec<String>>,
+    /// Label wrapping modes, retained so later geometry updates cannot
+    /// silently replace an application's requested mode.
+    label_wrap_modes: HashMap<WidgetId, LabelWrap>,
     /// INPUT-001a (B-532): completion wiring per `TextInput`, replaced by
     /// `set_text_completion_items` and dropped on `remove`.
     completions: HashMap<WidgetId, text_completion::NativeCompletion>,
@@ -2293,6 +2297,7 @@ impl GtkBackend {
             row_drop_targets: HashSet::new(),
             row_list_drop_targets: HashMap::new(),
             tab_items: HashMap::new(),
+            label_wrap_modes: HashMap::new(),
             completions: HashMap::new(),
             canvas_scenes: HashMap::new(),
             canvas_surfaces: HashMap::new(),
@@ -3140,6 +3145,31 @@ fn apply_image_fit(picture: &gtk::Picture, fit: ImageFit) -> GuiResult<()> {
     Ok(())
 }
 
+fn apply_gtk_label_wrap(label: &gtk::Label, wrap: LabelWrap) {
+    match wrap {
+        LabelWrap::None => {
+            label.set_wrap(false);
+            label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        }
+        LabelWrap::Word => {
+            label.set_wrap(true);
+            label.set_wrap_mode(gtk::pango::WrapMode::Word);
+            label.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        }
+        LabelWrap::Char => {
+            label.set_wrap(true);
+            label.set_wrap_mode(gtk::pango::WrapMode::Char);
+            label.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        }
+        LabelWrap::WordChar => {
+            label.set_wrap(true);
+            label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            label.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        }
+    }
+}
+
 /// Loads a source image synchronously into a GTK picture (B-459).
 ///
 /// `GtkPicture::set_filename` loads asynchronously, and the default
@@ -3408,14 +3438,18 @@ impl Backend for GtkBackend {
             WidgetKind::Label => {
                 let label = gtk::Label::new(spec.text.as_deref());
                 let xalign = match spec.label_alignment {
-                    crate::widgets::LabelAlignment::Left => 0.0,
-                    crate::widgets::LabelAlignment::Center => 0.5,
-                    crate::widgets::LabelAlignment::Right => 1.0,
+                    LabelAlignment::Left => 0.0,
+                    LabelAlignment::Center => 0.5,
+                    LabelAlignment::Right => 1.0,
                 };
                 label.set_xalign(xalign);
-                if spec.label_alignment == crate::widgets::LabelAlignment::Left {
-                    label.set_halign(gtk::Align::Start);
-                }
+                label.set_halign(if spec.label_alignment == LabelAlignment::Left {
+                    gtk::Align::Start
+                } else {
+                    gtk::Align::Fill
+                });
+                apply_gtk_label_wrap(&label, spec.label_wrap);
+                self.label_wrap_modes.insert(spec.id, spec.label_wrap);
                 NativeWidget::Label(label)
             }
             WidgetKind::Button => {
@@ -5090,6 +5124,44 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn set_label_alignment(
+        &mut self,
+        widget_id: WidgetId,
+        alignment: LabelAlignment,
+    ) -> GuiResult<()> {
+        let Some(NativeWidget::Label(label)) = self.widgets.get(&widget_id) else {
+            return if self.widgets.contains_key(&widget_id) {
+                Err(GuiError::UnsupportedWidget("set_label_alignment"))
+            } else {
+                Err(GuiError::WidgetNotFound(widget_id.0))
+            };
+        };
+        label.set_xalign(match alignment {
+            LabelAlignment::Left => 0.0,
+            LabelAlignment::Center => 0.5,
+            LabelAlignment::Right => 1.0,
+        });
+        label.set_halign(if alignment == LabelAlignment::Left {
+            gtk::Align::Start
+        } else {
+            gtk::Align::Fill
+        });
+        Ok(())
+    }
+
+    fn set_label_wrap(&mut self, widget_id: WidgetId, wrap: LabelWrap) -> GuiResult<()> {
+        let Some(NativeWidget::Label(label)) = self.widgets.get(&widget_id) else {
+            return if self.widgets.contains_key(&widget_id) {
+                Err(GuiError::UnsupportedWidget("set_label_wrap"))
+            } else {
+                Err(GuiError::WidgetNotFound(widget_id.0))
+            };
+        };
+        apply_gtk_label_wrap(label, wrap);
+        self.label_wrap_modes.insert(widget_id, wrap);
+        Ok(())
+    }
+
     fn set_text_selection(
         &mut self,
         widget_id: WidgetId,
@@ -5637,16 +5709,13 @@ impl Backend for GtkBackend {
         if let NativeWidget::Image(picture) = widget {
             picture.set_can_shrink(true);
         }
-        // B-813: like a Win32 STATIC, an explicitly sized label wraps inside
-        // its box and is clipped (ellipsized) there. Otherwise GTK's minimum
-        // width is the whole text, so growing text widens the parent and the
-        // window (a resize -> log -> longer label feedback loop).
+        // Preserve the caller-selected mode while keeping an explicit width
+        // from propagating the label's natural text width to its parent.
         if let NativeWidget::Label(label) = widget {
-            if width > 0 {
-                label.set_wrap(true);
-                label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-                label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            }
+            let wrap = self.label_wrap_modes.get(&widget_id).copied().ok_or_else(|| {
+                GuiError::Backend(format!("missing label wrap mode for widget {}", widget_id.0))
+            })?;
+            apply_gtk_label_wrap(label, wrap);
         }
         if let NativeWidget::Button(button) = widget {
             if let Some(parent) = button.parent() {
@@ -7167,6 +7236,7 @@ impl Backend for GtkBackend {
         self.window_content_layers.remove(&widget_id);
         // INPUT-001a (B-532): the completion wiring goes with the widget.
         self.completions.remove(&widget_id);
+        self.label_wrap_modes.remove(&widget_id);
         // WINWIDGET-012 (B-563): the column record goes with the widget.
         self.list_columns.remove(&widget_id);
         // ARTPROV-UI-005 (B-586): the button presentation record dies with

@@ -167,6 +167,7 @@ windows = { version = "0.62.2", optional = true, features = [
   "Win32_System_Ole",
   "Win32_System_Com",
   "Win32_System_Variant",
+  "Win32_System_SystemServices",
   "Win32_System_ApplicationInstallationAndServicing",
   "Win32_UI_Accessibility",
   "Win32_UI_HiDpi",
