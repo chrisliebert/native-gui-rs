@@ -1580,6 +1580,27 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-10-03 — Visual widget reference and evidence boundaries (B-695)
+
+- Trigger: requested screenshot, diagram, and navigation polish of
+  `docs/reference/widget-reference.md`; B-695 tracked stale Cocoa evidence notes.
+- Files: Chapter 5, Chapter 25, Appendix A, `book/meta/OUTLINE.md`, and this log.
+- Changes: linked the visual reference's task-oriented chooser and native
+  previews; documented reuse of gallery assets without a second capture
+  inventory; corrected the vocabulary to 31 kinds and included Calendar's
+  partial native contract. Distinguished proposed CAP-026 GPU APIs from shipped
+  methods. The reference also gained composition, lifecycle, and event-flow
+  diagrams, example links, and per-host run commands; no new support claim was
+  inferred from a screenshot.
+- Verification: book hygiene and four checker fixtures pass; documentation
+  encoding guard is clean. Reference checks cover all 31 widget entries,
+  local links/anchors, manifest-backed images, and gallery-generator output
+  (excluding its generation timestamp). No Rust implementation changed in this
+  documentation pass. Measured book total: 107,782 words, approximately 359.3 pages.
+- Follow-ups: B-715 tracks CAP-026 implementation/claim reconciliation; B-716
+  tracks native Calendar parity and a dedicated example/capture. GTK grid text
+  overlap is already tracked as B-670, so the reference uses the Win32 grid preview.
+
 ### 2026-10-02 — macOS capture discovery and toolbar evidence (B-655)
 
 - Files: `CHANGELOG.md`, Chapter 21, `book/meta/OUTLINE.md`, and this log.

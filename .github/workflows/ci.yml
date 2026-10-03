@@ -149,6 +149,12 @@ jobs:
         # `bench` keeps the Criterion bench targets in the lint graph (B-452).
         run: cargo clippy --all-targets --features bench,${{ matrix.features }} -- -D warnings
 
+      - name: Rustdoc (warnings are errors)
+        if: matrix.backend == 'mock'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps
+
       - name: Run doctests
         if: matrix.backend == 'mock' && runner.os == 'Linux'
         run: cargo test --doc

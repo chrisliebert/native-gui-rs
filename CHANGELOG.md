@@ -18,7 +18,8 @@ The format is based on Keep a Changelog.
   native screenshot previews, a three-platform button comparison, composition,
   lifecycle, and event-flow diagrams, linked examples, and host-specific run
   commands. Added the missing Calendar entry and distinguished proposed CAP-026
-  GPU APIs from shipped behavior; corrected selection-setter event notes.
+  GPU APIs from shipped behavior; corrected selection-setter event notes and
+  stale Cocoa evidence/toolbar status (B-695).
 - Ten-pass documentation polish (`B-673`): tightened desktop-only positioning and
   support boundaries, corrected tutorial dependency/features and contributor
   commands, improved documentation navigation, refreshed GTK/Cocoa backend

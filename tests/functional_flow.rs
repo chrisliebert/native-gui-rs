@@ -2871,3 +2871,39 @@ fn functional_async_proxy_start_task_contention_and_token_completion() {
     // 5. Verify mailbox is completely empty
     assert_eq!(ui.poll_event().expect("poll empty"), None);
 }
+
+#[test]
+fn functional_dropping_ui_closes_task_proxies() {
+    use nrg::{TaskSendError, WidgetKind};
+
+    let mut ui = Ui::new(MockBackend::default());
+    let label = ui.create(WidgetKind::Label, Some("x")).unwrap();
+    let proxy = ui.task_proxy();
+    proxy.set_text(label, "queued").expect("open while Ui lives");
+    drop(ui);
+
+    assert_eq!(proxy.set_text(label, "late"), Err(TaskSendError::Closed));
+    let worker_proxy = proxy.clone();
+    let worker = std::thread::spawn(move || worker_proxy.set_value(label, 1));
+    assert_eq!(worker.join().unwrap(), Err(TaskSendError::Closed));
+}
+
+#[test]
+fn functional_shutdown_reports_discarded_commands() {
+    use nrg::WidgetKind;
+
+    let mut ui = Ui::new(MockBackend::default());
+    let label = ui.create(WidgetKind::Label, Some("x")).unwrap();
+    let proxy = ui.task_proxy();
+    proxy.set_text(label, "a").unwrap();
+    proxy.set_text(label, "b").unwrap();
+    assert_eq!(ui.shutdown(), 2);
+    assert!(proxy.set_text(label, "c").is_err());
+
+    let mut ui = Ui::new(MockBackend::default());
+    let label = ui.create(WidgetKind::Label, Some("x")).unwrap();
+    let proxy = ui.task_proxy();
+    proxy.set_text(label, "a").unwrap();
+    ui.drain_task_commands();
+    assert_eq!(ui.shutdown(), 0);
+}
