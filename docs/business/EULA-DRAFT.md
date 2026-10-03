@@ -6,6 +6,13 @@
 
 > **⚠️ IMPORTANT: This is a DRAFT prepared for internal review. It is NOT a binding legal document. Retain qualified legal counsel to review, adapt, and finalize these terms before any commercial use.**
 
+> **nrg Assurance is a services offering, not this software license.** Use the
+> [Assurance offer and boundaries](nrg-assurance.md) and a separately reviewed
+> services agreement/SOW. Prices, premium-feature lists, SLAs, and the CLA summary
+> below are draft planning, not approved Assurance terms or evidence of contributor
+> assent. Already-public MIT code remains governed by MIT; Assurance does not
+> retroactively restrict it.
+
 ---
 
 ## Preamble: Relationship to the MIT-Licensed Core
@@ -382,4 +389,3 @@ By submitting a contribution (pull request, patch, or other code submission) to 
 ### Q: Is there a free tier for small businesses or startups?
 
 **A:** The MIT Core Library is free for everyone, including commercial use. We are evaluating a startup/small-business discount for the Pro tier (similar to Qt's Small Business program). Contact us for current offers.
-

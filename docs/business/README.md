@@ -2,7 +2,30 @@
 
 Welcome to the `nrg` business and commercial documentation hub. This directory contains the complete commercialization strategy, enterprise market research, customer discovery validation, competitive intelligence, launch playbooks, and legal licensing frameworks for `nrg`.
 
-`nrg` is built upon a distinct commercial thesis: **genuine native OS controls (Win32 `HWND`, GTK4 `GtkWidget`, macOS Cocoa `NSView`), an instant headless `Mock` backend for CI, zero-IPC direct FFI performance, and an unencumbered MIT-licensed core.** This unique intersection escapes both the "Webview Tax" (RAM/binary bloat and IPC bottlenecks of Electron and Tauri) and the "Uncanny Valley" (accessibility and theming failures of custom-rendered canvas frameworks like egui, iced, and Slint).
+`nrg` combines native desktop controls, a headless `Mock` backend for application-flow
+tests, and an MIT-licensed public core. The proposed **nrg Assurance** business
+model sells scoped engineering services, not permission to use the library.
+Dependency and platform-asset obligations remain separate from the MIT license.
+
+## Start here: nrg Assurance
+
+**The library is MIT. The partnership is commercial.**
+
+| Document | Purpose |
+|---|---|
+| [Offer and commercial boundaries](nrg-assurance.md) | Readiness Review, Team, Release, and Sponsored Engineering; quote-based pricing, coverage, licensing, and delivery limits |
+| [Complete marketing content kit](nrg-assurance-marketing-kit.md) | Landing page, SEO, pricing page, FAQ, launch article, email sequence, social posts, buyer brief, and form microcopy |
+| [Sales and launch playbook](nrg-assurance-sales-playbook.md) | Discovery, qualification, objection handling, proposal template, delivery handoff, campaign, metrics, and publication gates |
+
+**Status:** Proposed offering, not a claim of staffed support or approved SLAs.
+Use exploratory copy until the publication gates pass.
+
+The older strategy suite below remains background planning. Its dollar prices,
+per-developer tiers, market estimates, interview assertions, premium-feature lists,
+certification language, and delivery promises are not approved Assurance terms or
+proof of current commercial availability. Do not reuse them in Assurance campaigns
+without separate verification and approval. The software EULA draft does not govern
+Assurance services, and public MIT functionality is not retroactively paywalled.
 
 ---
 
@@ -92,9 +115,13 @@ flowchart TD
     end
 
     subgraph Revenue Model
-        E["Community Tier<br>(Free / Open Source)"] --> F["Pro Tier ($49/mo)<br>(Theming, Async, Support)"]
-        F --> G["Enterprise Tier ($1,999/yr)<br>(DataGrid, PropertyGrid, Escrow, Zero-Telemetry)"]
-        G --> H["Consortium ($50k+/yr)<br>(Roadmap Steering, Dedicated Eng)"]
+        E["MIT Core<br>(No Assurance subscription required)"]
+        F["Assurance Readiness Review<br>(Fixed-scope quote)"]
+        G["Assurance Team / Release<br>(Scoped recurring services)"]
+        H["Sponsored Engineering<br>(Milestones and acceptance evidence)"]
+        E --- F
+        E --- G
+        E --- H
     end
 
     subgraph Target Verticals

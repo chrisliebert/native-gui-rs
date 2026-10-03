@@ -98,11 +98,26 @@ While the dispatchable set is non-empty and no stop condition fires:
    - Cocoa/AppKit backend → `cocoa-backend` (+ `macos-verify` for checks)
    - book or user-visible doc change → `book-update`
    - capture or visual re-verification → `gallery-review` conventions; captures stay serialized across lanes
-2. Wait for every lane to finish or release its rows. Do not start the next wave while any lane row is still `claimed` by a live session.
+2. Wait for every lane to finish or release its rows. Do not start the next wave while any lane row is still `claimed` by a live session. **Wait productively, never blindly** (see *Time discipline* below).
 3. Run the **between-wave gate** (Phase 6) before computing the next dispatchable set.
 4. Append the wave's result to the cycle section: rows closed, rows released, new rows split off, gate result.
 
 **Cross-cutting rows** (multiple lane scopes) are excluded from a wave by `dispatch-wave`; give them a dedicated single-lane wave once their siblings land, so they do not starve.
+
+### Time discipline (while lanes run)
+
+The coordinator's wall-clock time is the scarcest resource in a cycle. Idle blocking is a defect.
+
+- **No long blind sleeps.** Never `sleep` for more than ~60 s in one command, and never chain sleeps just to pass time. A status check is one fast backlog sweep (`nrg-backlog_query` or the `dispatch-wave` sweep one-liner), not a timed wait.
+- **Do coordinator work between checks.** These are all lane-safe because they touch files outside the lane scopes:
+  - run the Phase 6 gate incrementally on rows already `done`;
+  - draft the next wave's lane briefs and dependency splits;
+  - review finished lanes' diffs (`git diff -- <lane scope>`);
+  - stage `CHANGELOG.md` and book notes for closed rows;
+  - triage rows filed mid-cycle.
+- **Prefer notifications to polling.** If the harness delivers completion notifications for sessions or background shells, start long commands (tests, captures) as background/async and continue working. Re-check the backlog only when you run out of independent work.
+- **Bounded patience.** For claim confirmation, check at about 2 min and about 4 min. Re-dispatch silent lanes with a reworded prompt. Do not wait out a lane's whole runtime in one call.
+- **If truly nothing is left to do,** use short waits of 60 s or less. Report progress to the user between them so they can redirect.
 
 ## Phase 6 — Between-wave gate
 

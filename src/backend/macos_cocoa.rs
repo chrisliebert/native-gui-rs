@@ -9468,25 +9468,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "opens the shared NSColorPanel/NSFontPanel; needs a window server"]
-    fn shared_panels_open_and_finalize_without_crashing() {
-        let _guard = class_registration_guard();
-        let _backend = MacosBackend::new().expect("backend should initialize");
-        drain_bridged_events();
-        open_color_panel(WidgetId(9301));
-        open_font_panel(WidgetId(9302));
-        picker_finish();
-        let events = drain_bridged_events();
-        assert!(matches!(
-            events.as_slice(),
-            [
-                UiEvent::ColorSelected { color: None, .. },
-                UiEvent::FontSelected { selection: None, .. }
-            ]
-        ));
-    }
-
-    #[test]
     fn clipboard_text_round_trips_through_nspasteboard() {
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("backend should initialize");

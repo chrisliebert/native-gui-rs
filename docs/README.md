@@ -151,6 +151,9 @@ python scripts/update_screenshot_gallery.py
 
 ## 💼 Commercial, Business & Launch
 
+- [nrg Assurance](business/nrg-assurance.md) — Proposed scoped support and engineering services alongside the MIT core; coverage and commercial boundaries.
+- [Assurance Marketing Kit](business/nrg-assurance-marketing-kit.md) — Complete website, pricing, FAQ, outreach, launch, social, and buyer copy.
+- [Assurance Sales Playbook](business/nrg-assurance-sales-playbook.md) — Discovery, proposals, delivery, metrics, and publication gates; no approved prices or live SLA implied.
 - [Launch Blog Post](business/launch-blog-post.md) — Public launch announcement, visual product story, and architectural positioning.
 - [Marketing Launch Kit](business/marketing-launch-kit.md) — Positioning statements, social media launch copy, and community outreach templates.
 - [Brand Guidelines](business/brand-guidelines.md) — Visual identity, logos, color palette, typography, and messaging rules.

@@ -12,6 +12,7 @@ merely imagined. Read it as an adoption brief.
 - Desktop perfection: why mobile targets are permanently excluded.
 - The advanced-controls and builder programs, in maturity order.
 - Capacity: the real constraint, in engineer-years.
+- The proposed nrg Assurance service model and its MIT boundary.
 - Risks, named.
 - An adoption checklist grounded in evidence.
 
@@ -121,6 +122,38 @@ own roadmap shows the capacity math lets you calibrate your dependence on unship
 features exactly as well as on shipped ones. Prefer committing to what the matrix
 shows; treat roadmap features as options with schedules, not entitlements.
 
+## Commercial assistance without a license gate
+
+You can use the public nrg core commercially under its
+[MIT license](../../LICENSE) without purchasing support. Preserve its required
+notices and assess the separate licenses of dependencies, native toolkits, and
+platform assets. MIT licensing of the library does not relicense OS artwork or
+provide legal clearance for your distribution.
+
+The proposed [nrg Assurance offer](../../docs/business/nrg-assurance.md) separates
+that permission from paid engineering assistance. Its four offers are a
+Readiness Review, Team support, Release support, and Sponsored Engineering.
+You buy an agreed service scope, not permission to develop or distribute an app.
+Your MIT rights continue if a service subscription ends.
+
+For adoption planning, require a coverage record that names the nrg release,
+features, OS versions, architectures, required workflows, contacts, and available
+engineering capacity. An initial-response commitment is not a promised fix.
+Release assistance does not establish all-platform parity, indefinite maintenance,
+regulatory certification, or store acceptance. New development needs explicit
+milestones and acceptance criteria; sponsored library work is normally intended
+for upstream MIT publication, subject to review and contributor rights.
+
+> **Honesty.** Assurance is a proposed commercial service, not evidence of staffed
+> support or an active SLA. Prices remain quote-based. The
+> [sales playbook](../../docs/business/nrg-assurance-sales-playbook.md#publication-gates)
+> requires delivery capacity, reviewed contracts, and working inquiry processes
+> before commercial launch. Older software-tier proposals do not define its terms.
+
+The [marketing kit](../../docs/business/nrg-assurance-marketing-kit.md) supplies
+exploratory and approved-launch copy separately. Neither copy nor a service
+subscription changes a capability's evidence level in the testing matrix.
+
 ## Risks, named
 
 - **Capacity** (above): the dominant risk. Long horizons with small teams slip;
@@ -189,6 +222,8 @@ know exactly what that contract is, what it covers, and what it does not.
   — anything not in the backlog with a source is imagination.
 - Capacity is the dominant constraint and is published; the reduced plan sequences
   families instead of over-promising.
+- Assurance proposes scoped commercial assistance alongside MIT, not a paid
+  permission-to-use gate; availability and commitments require operational approval.
 - Five named risks, each paired with the structure that contains it.
 - Adoption checklist: run examples, read matrix tiers, prototype the hardest screen,
   budget platform differences, pin versions, engage the backlog.
@@ -209,6 +244,8 @@ know exactly what that contract is, what it covers, and what it does not.
 `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`,
+`docs/business/nrg-assurance.md`, `docs/business/nrg-assurance-marketing-kit.md`,
+`docs/business/nrg-assurance-sales-playbook.md`,
 `prd.md`, `CHANGELOG.md`, `docs/backlog.md`. Tracker rows behind this chapter:
 `GH-001`…`GH-019+` (the `prd.md` story set), `M1` (macOS parity), `M14` (window state),
 `M15` (threading contract), `M17` (GPU surface), `B-068` (the advanced-controls
