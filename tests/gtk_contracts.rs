@@ -245,4 +245,211 @@ fn gtk_native_contract_invariants() {
             .is_some_and(|(width, height)| width > 600 && height > 420),
         "the editor must expand with the GTK client area"
     );
+
+    gtk_window_size_caps_vertical_flex_natural_height();
+    gtk_vertical_container_positions_do_not_accumulate_into_window_minimum();
+    gtk_positioned_data_list_content_does_not_expand_window_minimum();
+}
+
+fn gtk_window_size_caps_vertical_flex_natural_height() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new(&format!(
+        "dev.nrg.tests.gtk_sizing.t{}",
+        std::process::id()
+    )));
+    let mut window_id = WidgetId(0);
+    let mut root_id = WidgetId(0);
+    let mut keypad_id = WidgetId(0);
+    let mut app = DeclarativeWindow::new("GTK sizing contract")
+        .size(318.0, 322.0)
+        .bind_id(&mut window_id)
+        .child(
+            Container::vertical()
+                .bind_id(&mut root_id)
+                .size(286.0, 274.0)
+                .percent_size(1.0, 1.0)
+                .padding(8.0)
+                .gap(8.0, 8.0)
+                .child(Label::new("Display").size(286.0, 48.0).flex_grow(0.22))
+                .child(
+                    Container::vertical()
+                        .bind_id(&mut keypad_id)
+                        .size(286.0, 168.0)
+                        .flex_grow(0.7)
+                        .gap(8.0, 8.0)
+                        .child(
+                            Container::horizontal()
+                                .size(286.0, 36.0)
+                                .flex_grow(1.0)
+                                .child(Button::new("First").size(80.0, 36.0)),
+                        )
+                        .child(
+                            Container::horizontal()
+                                .size(286.0, 36.0)
+                                .flex_grow(1.0)
+                                .child(Button::new("Second").size(80.0, 36.0)),
+                        )
+                        .child(
+                            Container::horizontal()
+                                .size(286.0, 36.0)
+                                .flex_grow(1.0)
+                                .child(Button::new("Third").size(80.0, 36.0)),
+                        ),
+                ),
+        );
+    ui.render(&mut app).expect("render GTK sizing contract");
+    ui.set_size(window_id, 318, 322)
+        .expect("set requested window size");
+    ui.compute_layout(window_id, 318.0, 322.0)
+        .expect("compute requested window layout");
+    ui.set_layout_root(window_id)
+        .expect("register sizing layout root");
+    let menu = ui.create_menu().expect("create sizing menu");
+    let section = ui.add_submenu(menu, "Window").expect("add sizing menu");
+    ui.add_menu_item(section, "Action")
+        .expect("add sizing menu item");
+    ui.attach_menu_to_window(window_id, menu)
+        .expect("attach sizing menu");
+    ui.show(window_id).expect("show GTK sizing contract");
+
+    let mut largest_height = 0;
+    for _ in 0..20 {
+        ui.dispatch_events(|event| {
+            if let native_gui_rs::UiEvent::WindowResized {
+                widget_id, height, ..
+            } = event
+            {
+                if widget_id == window_id {
+                    largest_height = largest_height.max(height);
+                }
+            }
+        })
+        .expect("dispatch GTK window allocations");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    assert!(
+        largest_height > 0,
+        "the mapped GTK window must report its allocated height"
+    );
+    assert!(
+        largest_height <= 360,
+        "vertical flex must fit the 322px requested window, not expand it to {largest_height}px"
+    );
+    assert!(
+        ui.widget(keypad_id)
+            .and_then(|spec| spec.size)
+            .is_some_and(|(_, height)| height > 0),
+        "the flex keypad remains laid out"
+    );
+    assert!(ui.widget(root_id).is_some(), "the root remains registered");
+}
+
+fn gtk_vertical_container_positions_do_not_accumulate_into_window_minimum() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new(&format!(
+        "dev.nrg.tests.gtk_position_sizing.t{}",
+        std::process::id()
+    )));
+    let window = ui
+        .create(WidgetKind::Window, Some("GTK position sizing"))
+        .expect("create window");
+    let root = ui
+        .create(WidgetKind::Container, None)
+        .expect("create root container");
+    ui.attach(window, root).expect("attach root container");
+    for index in 0..11 {
+        let label = ui
+            .create(WidgetKind::Label, Some("Positioned row"))
+            .expect("create positioned row");
+        ui.attach(root, label).expect("attach positioned row");
+        ui.set_position(label, 20, 10 + index * 50)
+            .expect("position row");
+        ui.set_size(label, 300, 20).expect("size row");
+    }
+
+    ui.set_size(window, 900, 600)
+        .expect("set requested window size");
+    ui.show(window).expect("show GTK position sizing contract");
+
+    let mut largest_height = 0;
+    for _ in 0..20 {
+        ui.dispatch_events(|event| {
+            if let native_gui_rs::UiEvent::WindowResized {
+                widget_id, height, ..
+            } = event
+            {
+                if widget_id == window {
+                    largest_height = largest_height.max(height);
+                }
+            }
+        })
+        .expect("dispatch GTK window allocations");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    assert!(
+        largest_height > 0,
+        "the mapped window reports its allocation"
+    );
+    assert!(
+        largest_height <= 620,
+        "absolute child y positions should fit the 600px window, not sum to {largest_height}px"
+    );
+}
+
+fn gtk_positioned_data_list_content_does_not_expand_window_minimum() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new(&format!(
+        "dev.nrg.tests.gtk_list_sizing.t{}",
+        std::process::id()
+    )));
+    let window = ui
+        .create(WidgetKind::Window, Some("GTK list sizing"))
+        .expect("create window");
+    let root = ui
+        .create(WidgetKind::Container, None)
+        .expect("create root container");
+    let list = ui
+        .create(WidgetKind::DataList, None)
+        .expect("create data list");
+    ui.attach(window, root).expect("attach root container");
+    ui.attach(root, list).expect("attach list");
+    ui.set_data_list_items(
+        list,
+        &(0..32)
+            .map(|index| format!("Scrollable row {index}"))
+            .collect::<Vec<_>>(),
+    )
+    .expect("populate data list");
+    ui.set_position(list, 20, 60).expect("position list");
+    ui.set_size(list, 400, 180).expect("size list");
+    ui.set_size(window, 900, 600)
+        .expect("set requested window size");
+    ui.show(window).expect("show GTK list sizing contract");
+
+    let mut largest_height = 0;
+    for _ in 0..20 {
+        ui.dispatch_events(|event| {
+            if let native_gui_rs::UiEvent::WindowResized {
+                widget_id, height, ..
+            } = event
+            {
+                if widget_id == window {
+                    largest_height = largest_height.max(height);
+                }
+            }
+        })
+        .expect("dispatch GTK window allocations");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    assert!(
+        largest_height > 0,
+        "the mapped window reports its allocation"
+    );
+    assert!(
+        largest_height <= 620,
+        "a scrollable list must not force its full natural row height into the window ({largest_height}px)"
+    );
 }

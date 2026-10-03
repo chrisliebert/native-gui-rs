@@ -135,12 +135,15 @@ unit tests (the editor's `hit_test` and 3 px drag threshold live in
 ## The GPU boundary: `VulkanCanvas`
 
 For genuinely GPU-rendered content, `VulkanCanvas` is a native *host surface* beside
-ordinary controls on the Win32 and GTK4 lanes that provide Vulkan surfaces — not a
-custom renderer for the whole app. Cocoa currently rejects it with
-`UnsupportedWidget("vulkan_canvas")`. The proposed CAP-026 capability discovery and
-degradation APIs are **not implemented**; see the
-[decision record](../../docs/decisions/cap-026-gpu-surface-contract.md) and
-[current testing matrix](../../docs/quality/testing-matrix.md#gpu-surface-capability-status).
+ordinary controls on the Win32 and GTK4 lanes — not a custom renderer for the whole
+app. Query `ui.gpu_surface_capabilities()` or
+`ui.supports_capability("vulkan_surface")` before creating one. Cocoa reports the
+surface unavailable and returns `UnsupportedCapability("vulkan_surface")`, rather
+than treating the known `WidgetKind` as unsupported. CAP-026 also provides
+`GpuDegradationPolicy`; only Mock currently simulates placeholder and 2D fallback
+creation. Native fallback renderers and the Apple Metal path remain unimplemented.
+See the [decision record](../../docs/decisions/cap-026-gpu-surface-contract.md)
+and [current testing matrix](../../docs/quality/testing-matrix.md#gpu-surface-capability-status).
 
 ```rust
 let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;
@@ -159,8 +162,9 @@ match ui.vulkan_canvas_handle(canvas)? {
 *Figure 14.2: High-performance Vulkan canvas embedded alongside native desktop controls on Windows Win32 (gui_vulkan_paint).*
 
 The handle enum is the chapter's other big idea: **platform differences as data.**
-Your surface-creation code matches once and owns one `#[cfg]`-free branch per
-variant; on Mock you get a token and can test everything except pixels. The
+Your surface-creation code matches once and owns one branch per native variant;
+check `gpu_surface_capabilities` first, since not every backend can vend a handle.
+On Mock you get a token and can test everything except pixels. The
 repository ships a full animated-cube demo behind the `vulkan-demo` feature
 (`gui_widget_vulkan_canvas`), including the ash setup, so the wiring is copyable
 rather than approximate.
@@ -179,7 +183,7 @@ resizes and window redraws.
 |---|---|---|
 | Charts, diagrams, wireframes, selection UI | `CanvasScene` | Retained data; consistent across lanes; cheap updates |
 | Bitmap underlays, rendered buffers, photo content | `CanvasSurface` (+ scene overlays) | Raw pixels with vector on top |
-| Animated GPU content, 3D, video-ish pipelines | `VulkanCanvas` (Win32/GTK4 only) | Native surface where provided; Cocoa currently returns `UnsupportedWidget` |
+| Animated GPU content, 3D, video-ish pipelines | `VulkanCanvas` (Win32/GTK4 only) | Native surface where provided; Cocoa reports `UnsupportedCapability("vulkan_surface")` |
 | Everything else | Native widgets | That is the whole point of the library |
 
 A pragmatic ordering for most apps: start with native widgets; add a scene when you
@@ -195,9 +199,10 @@ designed so you never pay one before you need it.
   without support refuse loudly.
 - Pointer (`Down/Move/Up` with capture) and keyboard events make canvases
   interactive; event ordering is contract-tested.
-- `VulkanCanvas` exposes Win32/GTK4 native handles and a Mock token; Cocoa currently
-  rejects it. CAP-026 proposes capability discovery and graceful degradation but is
-  not implemented.
+- `VulkanCanvas` exposes Win32/GTK4 native handles and a Mock token; query
+  `Ui::gpu_surface_capabilities` before creation. CAP-026 classifies Cocoa's
+  unavailable surface with `UnsupportedCapability`; non-strict fallbacks are
+  currently Mock simulations, not native renderers.
 - Lane gaps (like Win32 scene images) are typed rejections, not silent drops; check
   the matrix for your feature set.
 

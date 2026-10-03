@@ -10,8 +10,9 @@ use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffect
 use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
-    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, LoopFlow, MenuId, MenuItemId, Ui,
-    UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy,
+    GpuSurfaceCapabilities, ImageFit, LoopFlow, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
+    WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// One frame of the scripted modal-loop stack (TEST-006, B-520).
@@ -75,6 +76,11 @@ pub struct MockBackend {
     pub displays: Vec<crate::DisplayInfo>,
     /// Display capability flags reported by `display_capabilities`.
     pub display_capabilities: crate::DisplayCapabilities,
+    /// Optional GPU capability profile; the default is the fully enabled
+    /// deterministic Mock profile.
+    pub gpu_surface_capabilities_override: Option<GpuSurfaceCapabilities>,
+    /// Degraded Vulkan canvas policies recorded by `create_gpu_fallback`.
+    pub gpu_fallbacks: HashMap<WidgetId, GpuDegradationPolicy>,
     pub events: VecDeque<UiEvent>,
     /// Accessibility notification requests made by `Ui`, in call order.
     pub posted_accessible_notifications: Vec<(WidgetId, AccessibleNotification)>,
@@ -133,6 +139,11 @@ pub struct MockBackend {
 }
 
 impl MockBackend {
+    /// Replaces the default GPU capability profile for a deterministic test.
+    pub fn set_gpu_surface_capabilities(&mut self, capabilities: GpuSurfaceCapabilities) {
+        self.gpu_surface_capabilities_override = Some(capabilities);
+    }
+
     /// Queues an event for the outer (flat) pump.
     ///
     /// While a scripted modal loop is open the queue is parked: the nested
@@ -1105,10 +1116,41 @@ impl Backend for MockBackend {
     }
 
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if self.gpu_fallbacks.contains_key(&widget_id) {
+            return Err(GuiError::UnsupportedCapability(
+                "vulkan_surface".to_owned(),
+            ));
+        }
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.ensure_property(WidgetProperty::DrawDemoCube)?;
+        Ok(())
+    }
+
+    fn create_gpu_fallback(
+        &mut self,
+        spec: &WidgetSpec,
+        policy: GpuDegradationPolicy,
+    ) -> GuiResult<()> {
+        if spec.kind != WidgetKind::VulkanCanvas {
+            return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
+        }
+        let capabilities = self.gpu_surface_capabilities();
+        let supported = match policy {
+            GpuDegradationPolicy::StrictFail => false,
+            GpuDegradationPolicy::DiagnosticPlaceholder => {
+                capabilities.diagnostic_placeholder
+            }
+            GpuDegradationPolicy::Canvas2DFallback => capabilities.headless_emulation,
+        };
+        if !supported {
+            return Err(GuiError::UnsupportedCapability(
+                "gpu_degradation_fallback".to_owned(),
+            ));
+        }
+        self.created.insert(spec.id, spec.clone());
+        self.gpu_fallbacks.insert(spec.id, policy);
         Ok(())
     }
 
@@ -1120,7 +1162,12 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        spec.ensure_property(WidgetProperty::CanvasScene)?;
+        if spec.kind != WidgetKind::VulkanCanvas
+            || self.gpu_fallbacks.get(&widget_id)
+                != Some(&GpuDegradationPolicy::Canvas2DFallback)
+        {
+            spec.ensure_property(WidgetProperty::CanvasScene)?;
+        }
         spec.canvas_scene = Some(scene.clone());
         self.last_canvas_scene = Some(scene.clone());
         Ok(())
@@ -1145,6 +1192,11 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.ensure_property(WidgetProperty::NativeHandle)?;
+        if self.gpu_fallbacks.contains_key(&widget_id) {
+            return Err(GuiError::UnsupportedCapability(
+                "vulkan_surface".to_owned(),
+            ));
+        }
 
         Ok(widget_id.0 as usize)
     }
@@ -1180,6 +1232,7 @@ impl Backend for MockBackend {
         self.created
             .remove(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        self.gpu_fallbacks.remove(&widget_id);
         self.shown.retain(|&id| id != widget_id);
         Ok(())
     }
@@ -1479,6 +1532,11 @@ impl Backend for MockBackend {
 
     fn display_capabilities(&self) -> crate::DisplayCapabilities {
         self.display_capabilities
+    }
+
+    fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
+        self.gpu_surface_capabilities_override
+            .unwrap_or_else(GpuSurfaceCapabilities::all)
     }
 
     fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {

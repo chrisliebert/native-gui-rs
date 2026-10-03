@@ -34,4 +34,7 @@ pub use crate::menus::{MenuId, MenuItemId};
 pub use crate::routes::Routes;
 pub use crate::state::Signal;
 pub use crate::ui::{Backend, LoopFlow, Ui};
-pub use crate::widgets::{AlertLevel, Color, ContainerDirection, WidgetId, WidgetKind};
+pub use crate::widgets::{
+    AlertLevel, Color, ContainerDirection, GpuDegradationPolicy, GpuSurfaceCapabilities, WidgetId,
+    WidgetKind,
+};

@@ -13,6 +13,7 @@ and the project's single most load-bearing quality instrument.
 - The widget graph it maintains and how tests inspect it.
 - Event injection: `push_event` and the dispatch paths under test.
 - Feature behaviors: context-menu associations, confirm requests, wake hook.
+- GPU capability profiles and deterministic degradation simulation (CAP-026).
 - What Mock proves (and what only a real lane can prove).
 - The repository's testing idioms, from unit tests to mock walkthroughs.
 
@@ -41,6 +42,14 @@ Its internal model is deliberately simple and inspectable:
 
 The mock backend's own docs describe the philosophy in one line: *treat Mock as the
 semantic oracle — when backends disagree, the Mock test is the contract.*
+
+For CAP-026, Mock reports every GPU capability by default; a test can replace
+that profile with `set_gpu_surface_capabilities`. When a fixture disables
+`vulkan_surface`, `Ui::set_gpu_degradation_policy` selects strict failure,
+diagnostic-placeholder simulation, or 2D-canvas simulation. The fallback policy
+is recorded per widget, `Ui::is_gpu_degraded` reports successful degradation,
+and the 2D path accepts `set_canvas_scene`. This proves shared control flow; it
+does not prove native placeholder pixels or a native GPU driver.
 
 ## The testing idioms
 

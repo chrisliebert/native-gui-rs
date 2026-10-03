@@ -34,7 +34,7 @@ flowchart TB
 *Figure 17.1: The backend contract is the one shared-model boundary to every backend lane.*
 
 The `Backend` trait is long — between its required methods and its provided
-defaults, it carries eighty methods across thirteen subsystems (the index lives in
+defaults, it carries ninety-one methods across thirteen subsystems (the index lives in
 the trait's own doc comment, so `cargo doc` shows what this chapter shows). That
 length is a feature: the trait answers, statically
 and completely, the question *what can a platform do in this library?* There is no
@@ -68,7 +68,7 @@ The thirteen subsystems and the eight sections that teach them:
 | Clipboard & data directory | 3 | §5 |
 | Focus & accessibility | 4 | §6 |
 | Theming & stock art | 7 | §6 |
-| Canvas, GPU & displays | 7 | §7 |
+| Canvas, GPU & displays | 9 | §7 |
 | Events, tasks & advanced hosting | 4 | §8 |
 
 ### 1. Construction and composition
@@ -378,8 +378,9 @@ look when a lane misbehaves:
   `set_accessible_name`\*, `set_accessible_description`\*, `set_theme`\*,
   `set_theme_override`\*, `clear_theme_overrides`\*, `theme_capabilities`,
   `system_theme_mode`, `art_capabilities`, `native_stock_icon`\*.
-- **Canvas/GPU (4):** `set_canvas_scene`, `set_canvas_surface`\*,
-  `draw_demo_cube`, `get_vulkan_canvas_handle`.
+- **Canvas/GPU (6):** `set_canvas_scene`, `set_canvas_surface`\*,
+  `draw_demo_cube`, `native_handle`, `create_gpu_fallback`\*,
+  `gpu_surface_capabilities`.
 - **Events/tasks/advanced (4):** `poll_event`, `wait_event`, `wake_handle`,
   `host_advanced_control`\*.
 

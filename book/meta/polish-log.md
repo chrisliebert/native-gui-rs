@@ -1,6 +1,38 @@
 # Polish Log
 
 ## Maintenance updates
+### Linux GTK screenshot re-triage and gallery coverage (2026-10-03 UTC)
+
+- Trigger: Wave 13 rows B-667, B-732, and the Linux portion of B-696; update the
+  book after screenshot changes and record current GTK visual findings.
+- Documented the two stale GTK captures that were refreshed, Socket Chat and
+  Calendar's new Linux captures, and the Windows captures still outstanding.
+  Recorded current-code GTK sizing overflow (B-734) and File Manager row contrast
+  (B-735) without implying that either backend issue is fixed.
+- Updated Chapters 20 and 25, the source map, and the page ledger.
+- Verification: `python scripts/check_book.py --pages` reported 0 issues;
+  `python scripts/check_backlog.py` reported 0 issues and 0 warnings; and
+  `git diff --check` passed. Gallery and legacy manifest verification passed
+  after the captures.
+
+### CAP-026 GPU capability and degradation contract (2026-10-03 UTC)
+
+- Trigger: B-719; make GPU host-surface discovery and VulkanCanvas degradation
+  explicit across the shared API and backend contract.
+- Added typed capability discovery and strict/diagnostic/2D policy routing.
+  Mock now deterministically exercises both fallback modes; GTK/Win32 report
+  existing host surfaces, while Cocoa returns the typed
+  `UnsupportedCapability("vulkan_surface")` refusal. Native fallbacks and Metal
+  remain planned.
+- Updated Chapters 5, 14, and 17-22, Chapter 35, Appendices A/C, their source
+  mappings, and the page ledger.
+- Verification: `cargo test`, default example checks, GTK library/example
+  checks, Clippy, and Cocoa `aarch64-apple-darwin` library/example/test checks
+  passed. Claims, book, backlog, Cocoa safety-comment, and diff-whitespace
+  checks passed. The Cocoa result is compile-only; native runtime behavior
+  remains unverified on this Linux host.
+- The book measures 110,252 words / 367.5 pages.
+
 ### GTK DataGrid clipping capture (2026-10-03 UTC)
 
 - Trigger: B-733; verify the B-670 per-cell clipping fix in a fresh canonical

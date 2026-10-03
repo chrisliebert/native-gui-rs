@@ -80,12 +80,14 @@ evidence rules. The families you will meet in this book and the docs:
 | `CAP-002` (incl. `-c`) | Focus, tab order, keyboard/IME semantics | Implemented (`src/focus.rs`; `KeyDown`/`Char`/`CompositionChanged` contracts) | Native focus application per lane (`B-224`), IME behavior per lane |
 | `CAP-004` (incl. `-c`, `-d`) | Theming and stock art | Tokens, modes, capability queries, art provider implemented | Native theme application per lane (`B-230`); native art tier per lane |
 | `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors) | Implemented (`src/displays.rs`: capability query + typed `display_metrics` error) | Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` shipped with runtime tests; GTK/Cocoa lanes pending (`B-383`) |
+| `CAP-026` | GPU host-surface discovery and degradation policy | Implemented baseline (`GpuSurfaceCapabilities`, strict/diagnostic/2D policy) | Win32/GTK4 advertise existing Vulkan hosts; Cocoa reports no surface; fallback execution is Mock-only; native fallback and Metal remain planned |
 | `PA-101` (`a`, `f`, …) | Paint-app workstream: canvas surfaces, close guards, and friends | Implemented pieces | Per-lane as designed |
 | `ADV-*` / `PG-*` | Advanced-control families (PropertyGrid, StyledText, WebView) | Gated; see Chapter 28 | Mixed: Mock + Win32 proven so far |
 
 Two conventions make this system work, and they are the ones to copy:
 
-**Queries answer directly.** `theme_capabilities()`, `art_capabilities()`, and the
+**Queries answer directly.** `theme_capabilities()`, `art_capabilities()`,
+`Ui::gpu_surface_capabilities()` / `Ui::supports_capability()`, and the
 advanced-controls `AdvancedHostCapabilities`/`EngineInfo` records tell you what a
 lane *actually* does — version numbers, flags, supported sub-features. A "none"
 beats aspirational "yes."

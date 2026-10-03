@@ -16,8 +16,8 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::widgets::{
     diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
-    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, RowDelta, RowKey, RowSet, TreeItem,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
+    ImageFit, RowDelta, RowKey, RowSet, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
@@ -51,7 +51,7 @@ pub enum LoopFlow {
 ///
 /// # Method Groups
 ///
-/// The trait's 89 methods fall into thirteen subsystems. The counts are a
+/// The trait's 91 methods fall into thirteen subsystems. The counts are a
 /// snapshot of the tracked version; the groups are stable, and a new method
 /// joins an existing group or argues for a new one (see
 /// `docs/guides/backend-development.md` section 10 for the expansion governance and
@@ -70,7 +70,7 @@ pub enum LoopFlow {
 /// | Clipboard & data directory | 3 | clipboard text and the app data directory |
 /// | Focus & accessibility | 4 | focus application and accessible name/description |
 /// | Theming & stock art | 7 | theme application, capability queries, native icons |
-/// | Canvas, GPU & displays | 7 | scenes, surfaces, demo cube, Vulkan handle, display metrics |
+/// | Canvas, GPU & displays | 9 | scenes, surfaces, demo cube, Vulkan handle, GPU capabilities, display metrics |
 /// | Events, tasks & advanced hosting | 4 | event polling/blocking, wake hook, advanced-control hosting |
 ///
 /// # Operational contract (Pre / Post / Inv)
@@ -510,6 +510,17 @@ pub trait Backend: TextMeasure {
     fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()>;
     /// Draws a built-in colored 3D cube demo into a Vulkan canvas widget.
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()>;
+    /// Creates a backend-native degraded replacement for an unavailable
+    /// Vulkan canvas. Backends must refuse rather than fabricate a fallback.
+    fn create_gpu_fallback(
+        &mut self,
+        _spec: &WidgetSpec,
+        _policy: GpuDegradationPolicy,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "gpu_degradation_fallback".to_owned(),
+        ))
+    }
     /// Sets the scene content for a `WidgetKind::Canvas` widget.
     fn set_canvas_scene(
         &mut self,
@@ -683,6 +694,14 @@ pub trait Backend: TextMeasure {
     /// (no detection) instead of the typed error used by setters.
     fn display_capabilities(&self) -> DisplayCapabilities {
         DisplayCapabilities::none()
+    }
+    /// Reports host GPU surface and degradation support (CAP-026).
+    ///
+    /// The default advertises no GPU integration. A capability means the
+    /// backend can provide its documented host contract, not that a
+    /// third-party renderer or device driver is installed.
+    fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
+        GpuSurfaceCapabilities::none()
     }
     /// Enumerates connected displays (CAP-005).
     ///
@@ -863,6 +882,10 @@ pub struct Ui<B: Backend> {
     layout_roots: HashSet<WidgetId>,
     /// Widgets currently hidden via `hide` or `set_visible` (B-657).
     hidden_widgets: HashSet<WidgetId>,
+    /// Degradation mode selected when a Vulkan canvas was created without a
+    /// native surface.
+    gpu_degraded: HashMap<WidgetId, GpuDegradationPolicy>,
+    gpu_degradation_policy: GpuDegradationPolicy,
     pub taffy: taffy::TaffyTree,
     pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>,
     /// Lifecycle events produced by `drain_task_commands`; the event
@@ -900,6 +923,8 @@ impl<B: Backend> Ui<B> {
             on_window_resize: HashMap::new(),
             layout_roots: HashSet::new(),
             hidden_widgets: HashSet::new(),
+            gpu_degraded: HashMap::new(),
+            gpu_degradation_policy: GpuDegradationPolicy::StrictFail,
             on_menu_item_selected: HashMap::new(),
             clipboard: None,
             focused: None,
@@ -955,7 +980,31 @@ impl<B: Backend> Ui<B> {
         // exactly like an `attach` would (B-525).
         let configured_parent = spec.parent;
 
-        self.backend.create_widget(&spec)?;
+        let gpu_capabilities = if spec.kind == WidgetKind::VulkanCanvas {
+            self.backend.gpu_surface_capabilities()
+        } else {
+            GpuSurfaceCapabilities::none()
+        };
+        let gpu_degraded = spec.kind == WidgetKind::VulkanCanvas
+            && !gpu_capabilities.vulkan_surface;
+        if gpu_degraded {
+            match self.gpu_degradation_policy {
+                GpuDegradationPolicy::StrictFail => {
+                    return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
+                }
+                policy => {
+                    if !gpu_capabilities.supports("gpu_degradation_fallback") {
+                        return Err(GuiError::UnsupportedCapability(
+                            "gpu_degradation_fallback".to_owned(),
+                        ));
+                    }
+                    self.backend.create_gpu_fallback(&spec, policy)?;
+                    self.gpu_degraded.insert(id, policy);
+                }
+            }
+        } else {
+            self.backend.create_widget(&spec)?;
+        }
         self.widgets.insert(id, spec);
 
         if let Some(parent) = configured_parent {
@@ -1832,7 +1881,15 @@ impl<B: Backend> Ui<B> {
             ));
         }
 
-        let spec = self.require_property(widget_id, WidgetProperty::CanvasScene)?;
+        let gpu_canvas_fallback =
+            self.gpu_degraded.get(&widget_id) == Some(&GpuDegradationPolicy::Canvas2DFallback);
+        let spec = self
+            .widgets
+            .get_mut(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if !(spec.kind == WidgetKind::VulkanCanvas && gpu_canvas_fallback) {
+            spec.ensure_property(WidgetProperty::CanvasScene)?;
+        }
         spec.canvas_scene = Some(scene.clone());
         self.backend.set_canvas_scene(widget_id, scene)
     }
@@ -2931,6 +2988,7 @@ impl<B: Backend> Ui<B> {
         }
         self.children_index.remove(&widget_id);
         self.widgets.remove(&widget_id);
+        self.gpu_degraded.remove(&widget_id);
         self.taffy_nodes.remove(&widget_id);
         self.layout_dirty.remove(&widget_id);
         self.keyed_rows.remove(&widget_id);
@@ -3140,6 +3198,29 @@ impl<B: Backend> Ui<B> {
     /// Returns the backend's system theme detection capabilities (CAP-004c).
     pub fn theme_capabilities(&self) -> ThemeCapabilities {
         self.backend.theme_capabilities()
+    }
+
+    /// Reports the active backend's GPU host-surface capabilities (CAP-026).
+    pub fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
+        self.backend.gpu_surface_capabilities()
+    }
+
+    /// Tests a standard CAP-026 capability identifier. Unknown identifiers
+    /// return `false`.
+    pub fn supports_capability(&self, capability: &str) -> bool {
+        self.gpu_surface_capabilities().supports(capability)
+    }
+
+    /// Selects the policy for future Vulkan canvas creations whose backend
+    /// does not advertise a Vulkan surface.
+    pub fn set_gpu_degradation_policy(&mut self, policy: GpuDegradationPolicy) {
+        self.gpu_degradation_policy = policy;
+    }
+
+    /// Returns whether `widget_id` was created through a GPU degradation
+    /// path. Unknown ids and native Vulkan canvases return `false`.
+    pub fn is_gpu_degraded(&self, widget_id: WidgetId) -> bool {
+        self.gpu_degraded.contains_key(&widget_id)
     }
 
     /// Returns the backend's display-metric capabilities (CAP-005).
@@ -3992,6 +4073,101 @@ mod tests {
             .expect_err("non-vulkan widget should be rejected");
 
         assert_eq!(err, GuiError::UnsupportedWidget("native_handle"));
+    }
+
+    #[test]
+    fn gpu_capabilities_are_queryable_and_unknown_names_are_false() {
+        let ui = Ui::new(MockBackend::default());
+        let capabilities = ui.gpu_surface_capabilities();
+
+        assert_eq!(capabilities, GpuSurfaceCapabilities::all());
+        assert!(ui.supports_capability("vulkan_surface"));
+        assert!(ui.supports_capability("gpu_surface"));
+        assert!(ui.supports_capability("gpu_degradation_fallback"));
+        assert!(!ui.supports_capability("unknown_gpu_capability"));
+    }
+
+    #[test]
+    fn unavailable_vulkan_canvas_strictly_fails_with_typed_capability_error() {
+        let mut backend = MockBackend::default();
+        let mut capabilities = GpuSurfaceCapabilities::all();
+        capabilities.vulkan_surface = false;
+        backend.set_gpu_surface_capabilities(capabilities);
+        let mut ui = Ui::new(backend);
+
+        assert_eq!(
+            ui.create(WidgetKind::VulkanCanvas, None),
+            Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()))
+        );
+        assert_eq!(ui.widget_count(), 0);
+        assert!(!ui.is_gpu_degraded(WidgetId(1)));
+    }
+
+    #[test]
+    fn gpu_diagnostic_placeholder_policy_is_deterministic_in_mock() {
+        let mut backend = MockBackend::default();
+        let mut capabilities = GpuSurfaceCapabilities::all();
+        capabilities.vulkan_surface = false;
+        backend.set_gpu_surface_capabilities(capabilities);
+        let mut ui = Ui::new(backend);
+        ui.set_gpu_degradation_policy(GpuDegradationPolicy::DiagnosticPlaceholder);
+
+        let canvas = ui
+            .create(WidgetKind::VulkanCanvas, None)
+            .expect("Mock should simulate a diagnostic placeholder");
+        assert!(ui.is_gpu_degraded(canvas));
+        assert_eq!(
+            ui.backend().gpu_fallbacks.get(&canvas),
+            Some(&GpuDegradationPolicy::DiagnosticPlaceholder)
+        );
+        assert_eq!(
+            ui.vulkan_canvas_handle(canvas),
+            Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()))
+        );
+        assert_eq!(
+            ui.draw_demo_cube(canvas),
+            Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()))
+        );
+        ui.remove(canvas).expect("remove degraded widget");
+        assert!(!ui.is_gpu_degraded(canvas));
+    }
+
+    #[test]
+    fn gpu_canvas_fallback_accepts_canvas_scenes_and_refuses_without_support() {
+        let mut backend = MockBackend::default();
+        let mut capabilities = GpuSurfaceCapabilities::all();
+        capabilities.vulkan_surface = false;
+        backend.set_gpu_surface_capabilities(capabilities);
+        let mut ui = Ui::new(backend);
+        ui.set_gpu_degradation_policy(GpuDegradationPolicy::Canvas2DFallback);
+
+        let canvas = ui
+            .create(WidgetKind::VulkanCanvas, None)
+            .expect("Mock should simulate the 2D fallback");
+        let scene = crate::CanvasScene {
+            logical_width: 80.0,
+            logical_height: 60.0,
+            primitives: Vec::new(),
+        };
+        ui.set_canvas_scene(canvas, &scene)
+            .expect("the 2D fallback accepts a canvas scene");
+        assert_eq!(ui.backend().last_canvas_scene(), Some(&scene));
+
+        let mut no_fallback = GpuSurfaceCapabilities::all();
+        no_fallback.vulkan_surface = false;
+        no_fallback.diagnostic_placeholder = false;
+        no_fallback.headless_emulation = false;
+        let mut backend = MockBackend::default();
+        backend.set_gpu_surface_capabilities(no_fallback);
+        let mut ui = Ui::new(backend);
+        ui.set_gpu_degradation_policy(GpuDegradationPolicy::Canvas2DFallback);
+        assert_eq!(
+            ui.create(WidgetKind::VulkanCanvas, None),
+            Err(GuiError::UnsupportedCapability(
+                "gpu_degradation_fallback".to_owned()
+            ))
+        );
+        assert_eq!(ui.widget_count(), 0);
     }
 
     #[test]
@@ -8343,6 +8519,16 @@ mod tests {
         }
         fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
             self.inner.draw_demo_cube(widget_id)
+        }
+        fn create_gpu_fallback(
+            &mut self,
+            spec: &WidgetSpec,
+            policy: GpuDegradationPolicy,
+        ) -> GuiResult<()> {
+            self.inner.create_gpu_fallback(spec, policy)
+        }
+        fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
+            self.inner.gpu_surface_capabilities()
         }
         fn set_canvas_scene(
             &mut self,

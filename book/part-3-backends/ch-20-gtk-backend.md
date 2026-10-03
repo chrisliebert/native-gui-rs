@@ -59,7 +59,7 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `ComboBox` | `gtk::DropDown` over a `StringList` | `selected` notify → `SelectionChanged` (with index) |
 | `ProgressBar` | `gtk::ProgressBar` | — |
 | `Canvas` | `gtk::DrawingArea` | drawing func replays the scene; controllers emit pointer/key events |
-| `VulkanCanvas` | `gtk::DrawingArea` + native window handle | handle surfaced for Wayland/X11 surface creation; `draw_demo_cube` paints a cairo fallback cube on the area's draw func and hides the host child window while it owns the canvas |
+| `VulkanCanvas` | `gtk::DrawingArea` + native window handle | CAP-026 reports `vulkan_surface`; handles are surfaced for Wayland/X11 surface creation; `draw_demo_cube` paints a cairo fallback cube on the area's draw func and hides the host child window while it owns the canvas |
 | `FileChooserDialog` | `gtk::Button` opening `gtk::FileDialog` (`open`/`select_folder`) | selection → `SelectionChanged` |
 | `AlertDialog` | `gtk::Button` opening `gtk::AlertDialog` | severity title becomes the dialog heading, the message its body |
 | `Toolbar` | `gtk::Box` of `ToggleButton`s + cross-axis `Separator`s, tool icons from the portable art provider (`gtk::Image` over the resolved raster, B-483) | clicks → `ToolActivated`/`ToolToggled` (radio exclusivity via the shared model), hover → `ToolHovered`, right-click → `ToolContext` (B-391); `ToolDisplay` picks icon, label, or both; an orientation switch re-lays the box (B-435) |
@@ -76,8 +76,15 @@ Taffy layout output is distinct from an app's explicit size/position requests.
 The GTK backend applies computed expansion flags to native widgets, and leaves
 child ordering/placement to GTK flow containers rather than translating each
 computed offset into another margin. Explicit `set_size` and `set_position`
-calls retain their existing manual behavior. The focused Notepad regression
-checks the mapped root and editor allocations under Xvfb.
+calls are intended to preserve manual geometry, and the focused Notepad
+regression checks the mapped root and editor allocations under Xvfb. Fresh
+gallery captures nevertheless found seven examples whose top-level frames grow
+to the Xvfb display height despite smaller requested sizes:
+`gui_calculator`, `gui_access`, `gui_taborder`, `gui_keyboard`,
+`gui_controls_lab`, `gui_todo_board`, and `gui_file_manager` (B-734).
+Top-level allocation and positioned/flex compositions remain an open
+verification surface; the focused regression does not replace GTK's native
+allocation rules.
 
 A few mappings deserve a note because they reveal design decisions:
 
@@ -86,6 +93,8 @@ A few mappings deserve a note because they reveal design decisions:
   `gtk::TreeView`/`TreeStore` or an expander-based list is tracked in the roadmap
   (`FS-006`). The shared model does not pretend the first cut is a full tree widget
   — but the *contract* (selection by index, `set_tree_items` content) holds today.
+  A fresh File Manager capture also found near-white TreeView and ListView row
+  text against white backgrounds (B-735); native row contrast remains an open issue.
 - **`DataGrid` paints its own `gtk::DrawingArea`** from the shared `DataGridModel`
   (the `TextView`-era grid is gone), with gesture-based cell mapping; the lane
   deliberately refuses the per-cell metric setters with the typed `data_grid_metrics`
@@ -287,6 +296,6 @@ layout hooks), `Cargo.toml`,
 `docs/guides/backend-development.md`,
 `.github/skills/add-widget/SKILL.md` (mapping table),
 `scripts/run_widget_examples_headless.sh`, `docs/backlog.md` (`B-205`,
-`B-720`, `B-727`).
+`B-720`, `B-727`, `B-734`, `B-735`).
 
 **Next:** [Chapter 21 — Cocoa: The Road to macOS](ch-21-cocoa-backend.md) →

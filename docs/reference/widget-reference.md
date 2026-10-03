@@ -829,21 +829,30 @@ Sources: [native example](../../examples/gui_widget_toolbar.rs) /
   - `Ui::vulkan_canvas_handle(...)`
   - `Ui::draw_demo_cube(...)`
 - Current platform boundary: Cocoa rejects creation with
-  `GuiError::UnsupportedWidget("vulkan_canvas")`; a MoltenVK-backed Cocoa
-  surface is not implemented. Handle access and cube rendering can also return
-  errors on other lanes, so propagate or handle their `GuiResult`.
-- Proposed (CAP-026, not implemented): the [decision record](../decisions/cap-026-gpu-surface-contract.md)
-  specifies `supports_capability`, `gpu_surface_capabilities`, a
-  `GpuDegradationPolicy`, diagnostic placeholders, and a 2D fallback. These
-  remain design proposals, not callable `Ui` APIs in the current source.
-  Until implemented, an application must explicitly choose its own fallback
-  (for example, a separate [Canvas](#canvas)) after handling the backend error.
+  `GuiError::UnsupportedCapability("vulkan_surface")`; a MoltenVK-backed
+  Cocoa surface is not implemented. GTK4 and Win32 expose host handles;
+  handle access can still fail until the native widget is shown. These flags
+  describe host-surface integration, not whether a Vulkan SDK or device driver
+  is installed.
+- CAP-026 discovery: `Ui::gpu_surface_capabilities()` returns
+  `GpuSurfaceCapabilities`; `Ui::supports_capability("vulkan_surface")`
+  checks a named capability. The Mock profile defaults to all capabilities and
+  can be replaced with `MockBackend::set_gpu_surface_capabilities(...)`.
+- Degradation: `Ui::set_gpu_degradation_policy(...)` selects
+  `StrictFail` (default), `DiagnosticPlaceholder`, or `Canvas2DFallback` for
+  future Vulkan canvas creation. `Ui::is_gpu_degraded(widget_id)` reports a
+  successful fallback. Mock deterministically simulates both fallback modes;
+  native backends currently advertise no automatic fallback renderer and
+  refuse those policies with `UnsupportedCapability("gpu_degradation_fallback")`.
+  A Mock 2D fallback accepts `Ui::set_canvas_scene(...)`; it does not imply a
+  native fallback is shipped. See the [decision record](../decisions/cap-026-gpu-surface-contract.md)
+  for the capability boundary and remaining native work.
 - Events: none canvas-specific.
 - Example: [gui_widget_vulkan_canvas.rs](../../examples/gui_widget_vulkan_canvas.rs)
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
 |---|---|---|
-| [<img src="../screenshots/windows/widgets/gui_widget_vulkan_canvas.png" alt="Win32 VulkanCanvas demo showing a colored cube" width="240">](../screenshots/windows/widgets/gui_widget_vulkan_canvas.png) | [<img src="../screenshots/linux/widgets/gui_widget_vulkan_canvas.png" alt="GTK4 VulkanCanvas demo showing a colored cube" width="240">](../screenshots/linux/widgets/gui_widget_vulkan_canvas.png) | Not captured: Cocoa returns `UnsupportedWidget("vulkan_canvas")` |
+| [<img src="../screenshots/windows/widgets/gui_widget_vulkan_canvas.png" alt="Win32 VulkanCanvas demo showing a colored cube" width="240">](../screenshots/windows/widgets/gui_widget_vulkan_canvas.png) | [<img src="../screenshots/linux/widgets/gui_widget_vulkan_canvas.png" alt="GTK4 VulkanCanvas demo showing a colored cube" width="240">](../screenshots/linux/widgets/gui_widget_vulkan_canvas.png) | Not captured: Cocoa reports `UnsupportedCapability("vulkan_surface")` |
 
 *Preview: The cube demonstration (Windows Win32 and Linux GTK4; `gui_widget_vulkan_canvas`).
 The manifest records the Cocoa cell as unsupported, so there is no macOS capture.

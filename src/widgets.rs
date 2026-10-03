@@ -12,6 +12,83 @@ use crate::toolbar::{ToolbarItem, ToolbarOrientation};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WidgetId(pub u64);
 
+/// Host GPU surfaces that a backend can expose to an external renderer.
+///
+/// These flags describe host-surface integration, not the presence of a
+/// Vulkan SDK, device, or driver. `raw_window_handle` is true only when the
+/// backend returns descriptors compatible with `raw-window-handle`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct GpuSurfaceCapabilities {
+    pub vulkan_surface: bool,
+    pub metal_surface: bool,
+    pub directx_surface: bool,
+    pub raw_window_handle: bool,
+    pub diagnostic_placeholder: bool,
+    pub headless_emulation: bool,
+}
+
+impl GpuSurfaceCapabilities {
+    /// Returns a capability set with all flags cleared.
+    pub const fn none() -> Self {
+        Self {
+            vulkan_surface: false,
+            metal_surface: false,
+            directx_surface: false,
+            raw_window_handle: false,
+            diagnostic_placeholder: false,
+            headless_emulation: false,
+        }
+    }
+
+    /// Returns a capability set with every currently defined flag enabled.
+    pub const fn all() -> Self {
+        Self {
+            vulkan_surface: true,
+            metal_surface: true,
+            directx_surface: true,
+            raw_window_handle: true,
+            diagnostic_placeholder: true,
+            headless_emulation: true,
+        }
+    }
+
+    /// Tests a standard CAP-026 capability identifier. Unknown identifiers
+    /// return `false`.
+    pub fn supports(self, capability: &str) -> bool {
+        match capability {
+            "vulkan_surface" => self.vulkan_surface,
+            "metal_surface" => self.metal_surface,
+            "directx_surface" => self.directx_surface,
+            "raw_window_handle" => self.raw_window_handle,
+            "diagnostic_placeholder" => self.diagnostic_placeholder,
+            "headless_emulation" => self.headless_emulation,
+            "gpu_degradation_fallback" => {
+                self.diagnostic_placeholder || self.headless_emulation
+            }
+            "gpu_surface" => self.vulkan_surface || self.metal_surface || self.directx_surface,
+            _ => false,
+        }
+    }
+}
+
+impl Default for GpuSurfaceCapabilities {
+    fn default() -> Self {
+        Self::none()
+    }
+}
+
+/// Behavior requested when a Vulkan canvas cannot obtain a host surface.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum GpuDegradationPolicy {
+    /// Return `GuiError::UnsupportedCapability("vulkan_surface")`.
+    #[default]
+    StrictFail,
+    /// Substitute a diagnostic placeholder when the backend implements it.
+    DiagnosticPlaceholder,
+    /// Substitute a 2D canvas when the backend implements it.
+    Canvas2DFallback,
+}
+
 /// Cross-platform widget kinds supported by the abstraction layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WidgetKind {
