@@ -5512,6 +5512,253 @@ impl Default for MacosBackend {
     }
 }
 
+const NS_EVENT_TYPE_KEY_DOWN: usize = 10;
+const NS_EVENT_TYPE_KEY_UP: usize = 11;
+
+/// Maps a key name or single character to Cocoa virtual key code, characters string, and unmoderated characters.
+fn key_name_to_cocoa_key_code(key: &str) -> (u16, String, String) {
+    match key {
+        "Return" | "Enter" => (36, "\r".to_string(), "\r".to_string()),
+        "Tab" => (48, "\t".to_string(), "\t".to_string()),
+        "Space" | " " => (49, " ".to_string(), " ".to_string()),
+        "Backspace" | "Delete" => (51, "\x7f".to_string(), "\x7f".to_string()),
+        "Escape" => (53, "\x1b".to_string(), "\x1b".to_string()),
+        "Up" => (126, "\u{F700}".to_string(), "\u{F700}".to_string()),
+        "Down" => (125, "\u{F701}".to_string(), "\u{F701}".to_string()),
+        "Left" => (123, "\u{F702}".to_string(), "\u{F702}".to_string()),
+        "Right" => (124, "\u{F703}".to_string(), "\u{F703}".to_string()),
+        "Home" => (115, "\u{F729}".to_string(), "\u{F729}".to_string()),
+        "End" => (119, "\u{F72B}".to_string(), "\u{F72B}".to_string()),
+        "PageUp" => (116, "\u{F72C}".to_string(), "\u{F72C}".to_string()),
+        "PageDown" => (121, "\u{F72D}".to_string(), "\u{F72D}".to_string()),
+        s if s.chars().count() == 1 => {
+            let ch = s.chars().next().unwrap();
+            let code = match ch.to_ascii_lowercase() {
+                'a' => 0,
+                's' => 1,
+                'd' => 2,
+                'f' => 3,
+                'h' => 4,
+                'g' => 5,
+                'z' => 6,
+                'x' => 7,
+                'c' => 8,
+                'v' => 9,
+                'b' => 11,
+                'q' => 12,
+                'w' => 13,
+                'e' => 14,
+                'r' => 15,
+                'y' => 16,
+                't' => 17,
+                '1' => 18,
+                '2' => 19,
+                '3' => 20,
+                '4' => 21,
+                '6' => 22,
+                '5' => 23,
+                '=' => 24,
+                '9' => 25,
+                '7' => 26,
+                '-' => 27,
+                '8' => 28,
+                '0' => 29,
+                ']' => 30,
+                'o' => 31,
+                'u' => 32,
+                '[' => 33,
+                'i' => 34,
+                'p' => 35,
+                'l' => 37,
+                'j' => 38,
+                '\'' => 39,
+                'k' => 40,
+                ';' => 41,
+                '\\' => 42,
+                ',' => 43,
+                '/' => 44,
+                'n' => 45,
+                'm' => 46,
+                '.' => 47,
+                _ => 0,
+            };
+            (code, s.to_string(), ch.to_ascii_lowercase().to_string())
+        }
+        other => (0, other.to_string(), other.to_string()),
+    }
+}
+
+/// Synthesizes an AppKit `NSEvent` key event with characters and modifiers.
+unsafe fn create_cocoa_key_event(
+    event_type: usize,
+    key: &str,
+    modifiers: NSEventModifierFlags,
+    window_num: isize,
+) -> id {
+    let (code, chars, unmod_chars) = key_name_to_cocoa_key_code(key);
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let ns_chars = make_nsstring(&chars);
+        let ns_unmod = make_nsstring(&unmod_chars);
+        let location = NSPoint::new(0.0, 0.0);
+        let event: id = msg_send![
+            class!(NSEvent),
+            keyEventWithType: event_type,
+            location: location,
+            modifierFlags: modifiers,
+            timestamp: 0.0f64,
+            windowNumber: window_num,
+            context: nil,
+            characters: ns_chars,
+            charactersIgnoringModifiers: ns_unmod,
+            isARepeat: NO,
+            keyCode: code
+        ];
+        release_object(ns_chars);
+        release_object(ns_unmod);
+        event
+    }
+}
+
+/// In-process capture of any AppKit view to top-down RGBA pixels.
+unsafe fn capture_view_rgba_internal(view: id) -> GuiResult<(u32, u32, Vec<u8>)> {
+    if view == nil {
+        return Err(GuiError::Backend("Cocoa capture: nil view".into()));
+    }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let bounds: NSRect = msg_send![view, bounds];
+        let width = bounds.size.width.max(1.0).round() as u32;
+        let height = bounds.size.height.max(1.0).round() as u32;
+
+        let cached_rep: id = msg_send![view, bitmapImageRepForCachingDisplayInRect: bounds];
+        let rep = if cached_rep != nil {
+            cached_rep
+        } else {
+            let space = make_nsstring("NSDeviceRGBColorSpace");
+            let uninit: id = msg_send![class!(NSBitmapImageRep), alloc];
+            let custom_rep: id = msg_send![
+                uninit,
+                initWithBitmapDataPlanes: std::ptr::null_mut::<*mut u8>(),
+                pixelsWide: width as isize,
+                pixelsHigh: height as isize,
+                bitsPerSample: 8isize,
+                samplesPerPixel: 4isize,
+                hasAlpha: YES,
+                isPlanar: NO,
+                colorSpaceName: space,
+                bytesPerRow: (width * 4) as isize,
+                bitsPerPixel: 32isize
+            ];
+            release_object(space);
+            custom_rep
+        };
+
+        if rep == nil {
+            return Err(GuiError::Backend(
+                "Cocoa capture: failed to create NSBitmapImageRep".into(),
+            ));
+        }
+
+        let _: () = msg_send![view, cacheDisplayInRect: bounds, toBitmapImageRep: rep];
+
+        let actual_w: isize = msg_send![rep, pixelsWide];
+        let actual_h: isize = msg_send![rep, pixelsHigh];
+        let bytes_per_row: isize = msg_send![rep, bytesPerRow];
+        let bits_per_pixel: isize = msg_send![rep, bitsPerPixel];
+        let samples_per_pixel: isize = msg_send![rep, samplesPerPixel];
+        let bitmap_format: usize = msg_send![rep, bitmapFormat];
+        let data: *mut u8 = msg_send![rep, bitmapData];
+
+        if data.is_null() || actual_w <= 0 || actual_h <= 0 {
+            if rep != cached_rep {
+                release_object(rep);
+            }
+            return Err(GuiError::Backend(
+                "Cocoa capture: bitmapData is null or invalid dimensions".into(),
+            ));
+        }
+
+        let w = actual_w as u32;
+        let h = actual_h as u32;
+        let mut buffer = vec![0u8; (w * h * 4) as usize];
+        let alpha_first = (bitmap_format & 1) != 0;
+        let bytes_per_pixel = (bits_per_pixel as usize / 8).max(3);
+
+        for y in 0..h {
+            let row_src = data.add(y as usize * bytes_per_row as usize);
+            let row_dst_offset = (y * w * 4) as usize;
+            for x in 0..w {
+                let src_px = row_src.add(x as usize * bytes_per_pixel);
+                let dst_offset = row_dst_offset + (x as usize * 4);
+                if bits_per_pixel == 32 && samples_per_pixel == 4 {
+                    if alpha_first {
+                        let a = *src_px;
+                        let r = *src_px.add(1);
+                        let g = *src_px.add(2);
+                        let b = *src_px.add(3);
+                        buffer[dst_offset] = r;
+                        buffer[dst_offset + 1] = g;
+                        buffer[dst_offset + 2] = b;
+                        buffer[dst_offset + 3] = a;
+                    } else {
+                        buffer[dst_offset] = *src_px;
+                        buffer[dst_offset + 1] = *src_px.add(1);
+                        buffer[dst_offset + 2] = *src_px.add(2);
+                        buffer[dst_offset + 3] = *src_px.add(3);
+                    }
+                } else if samples_per_pixel == 3 {
+                    buffer[dst_offset] = *src_px;
+                    buffer[dst_offset + 1] = *src_px.add(1);
+                    buffer[dst_offset + 2] = *src_px.add(2);
+                    buffer[dst_offset + 3] = 255;
+                } else {
+                    buffer[dst_offset] = *src_px;
+                    buffer[dst_offset + 1] = *src_px.add(1);
+                    buffer[dst_offset + 2] = *src_px.add(2);
+                    buffer[dst_offset + 3] = 255;
+                }
+            }
+        }
+
+        if rep != cached_rep {
+            release_object(rep);
+        }
+
+        Ok((w, h, buffer))
+    }
+}
+
+/// In-process capture of an AppKit window handle (window, panel, or sheet).
+unsafe fn capture_window_handle_rgba_internal(
+    window: id,
+    frame_inclusive: bool,
+) -> GuiResult<(u32, u32, Vec<u8>)> {
+    if window == nil {
+        return Err(GuiError::Backend("Cocoa capture: nil window".into()));
+    }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let content_view: id = msg_send![window, contentView];
+        if content_view == nil {
+            return Err(GuiError::Backend(
+                "Cocoa capture: window has no content view".into(),
+            ));
+        }
+        let target_view = if frame_inclusive {
+            let frame_view: id = msg_send![content_view, superview];
+            if frame_view != nil {
+                frame_view
+            } else {
+                content_view
+            }
+        } else {
+            content_view
+        };
+        capture_view_rgba_internal(target_view)
+    }
+}
+
 impl MacosBackend {
     fn not_implemented(operation: &str) -> GuiError {
         GuiError::Backend(format!("macOS backend: {operation} is not implemented yet"))

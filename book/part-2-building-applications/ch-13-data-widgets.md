@@ -66,8 +66,12 @@ matrix — an empty column list keeps the shipped single-column contract, missin
 trailing cells render empty, and extras are ignored (`B-528`). **Keyed updates**
 run the other way: `Ui::set_rows_keyed` diffs a keyed `RowSet` (`RowKey`
 identity), forwards only the changed rows, and returns a `RowDelta`; the
-companion reads `clear_selection`, `visible_anchor`, and `selected_row_key` keep
-selection and scroll position observable across the patch (`B-396`). Native
+companion reads `clear_selection`, `visible_anchor`, `rows_end_visible`, and
+`selected_row_key` keep selection and scroll position observable across the patch
+(`B-396`, B-737). `rows_end_visible` lets a live log or chat decide whether new
+rows should follow the tail. If native scroll restoration fails after a keyed
+write, `set_rows_keyed` returns that error rather than silently discarding it;
+the row model still reflects the rows already applied. Native
 mappings are live across Win32 (`B-568`), GTK4 (`B-569`), and Cocoa (`B-570`),
 with in-place patches on same-length updates, native scroll anchoring, and
 real-app adoption in the file manager and photo gallery (`B-571`).

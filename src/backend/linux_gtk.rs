@@ -823,16 +823,19 @@ fn list_visible_anchor(list: &gtk::ListBox) -> Option<usize> {
 fn list_rows_end_visible(list: &gtk::ListBox) -> Option<bool> {
     let scroller = scrolled_ancestor(list.upcast_ref())?;
     let mut child = list.first_child();
-    let mut has_rows = false;
+    let mut last_row = None;
     while let Some(row) = child {
         child = row.next_sibling();
-        has_rows |= row.is::<gtk::ListBoxRow>();
+        if row.is::<gtk::ListBoxRow>() {
+            last_row = Some(row);
+        }
     }
-    if !has_rows {
+    let Some(last_row) = last_row else {
         return Some(false);
-    }
-    let adjustment = scroller.vadjustment();
-    Some(adjustment.value() + adjustment.page_size() >= adjustment.upper() - 0.5)
+    };
+    let bounds = last_row.compute_bounds(&scroller)?;
+    let viewport_height = scroller.height() as f32;
+    Some(bounds.y() < viewport_height && bounds.y() + bounds.height() > 0.0)
 }
 
 /// Scrolls a list's scrolled ancestor so `index` is its topmost visible row
@@ -913,8 +916,10 @@ fn grid_rows_end_visible(grid: &NativeDataGrid) -> Option<bool> {
     if row_count == 0 {
         return Some(false);
     }
-    let adjustment = scroller.vadjustment();
-    Some(adjustment.value() + adjustment.page_size() >= adjustment.upper() - 0.5)
+    let bounds = grid.area.compute_bounds(&scroller)?;
+    let last_row_bottom = bounds.y() + row_count as f32 * DATA_GRID_ROW_HEIGHT as f32;
+    let viewport_height = scroller.height() as f32;
+    Some(bounds.y() < viewport_height && last_row_bottom > 0.0)
 }
 
 /// Scrolls a grid's scrolled ancestor so `index` is its topmost visible row
@@ -1379,9 +1384,9 @@ fn theme_css(theme: &Theme) -> String {
             // B-812: chrome the base GTK theme paints itself (menubar,
             // popover menus, toolbar box) must follow the tokens too, or a
             // light desktop theme leaves themed text on a light background.
-            "popovermenubar, .toolbar {{ background-color: {background}; background-image: none; color: {text}; }}\n",
-            "popovermenubar > item {{ color: {text}; }}\n",
-            "popovermenubar > item:hover, popovermenubar > item:selected {{ background-color: {selection}; }}\n",
+            "menubar, .toolbar {{ background-color: {background}; background-image: none; color: {text}; }}\n",
+            "menubar > item {{ color: {text}; }}\n",
+            "menubar > item:hover, menubar > item.active {{ background-color: {selection}; }}\n",
             "popover > contents, popover > arrow {{ background-color: {surface}; color: {text}; }}\n",
             "popover modelbutton {{ color: {text}; }}\n",
             "popover modelbutton:hover, popover modelbutton:selected {{ background-color: {selection}; }}\n",
@@ -9528,6 +9533,26 @@ mod tests {
         assert!(
             !css.contains("listbox"),
             "theme CSS must not target the obsolete GtkListBox node name"
+        );
+    }
+
+    #[test]
+    fn theme_applies_tokens_to_gtk_menu_bar_nodes() {
+        let theme = Theme::dark();
+        let css = theme_css(&theme);
+        let selection = format!(
+            "rgba({}, {}, {}, 0.45)",
+            theme.colors.accent.r, theme.colors.accent.g, theme.colors.accent.b
+        );
+
+        assert!(css.contains("menubar, .toolbar {"));
+        assert!(css.contains("menubar > item {"));
+        assert!(css.contains(&format!(
+            "menubar > item:hover, menubar > item.active {{ background-color: {selection}; }}"
+        )));
+        assert!(
+            !css.contains("popovermenubar"),
+            "GtkPopoverMenuBar uses the `menubar` CSS node"
         );
     }
 

@@ -148,6 +148,9 @@ have not).
 
 ```rust
 fn set_data_list_items(&mut self, id: WidgetId, items: &[String]) -> GuiResult<()>;
+fn visible_anchor_index(&self, id: WidgetId) -> GuiResult<Option<usize>>;
+fn scroll_to_row(&mut self, id: WidgetId, index: usize) -> GuiResult<()>;
+fn rows_end_visible(&self, id: WidgetId) -> GuiResult<bool>; // default: UnsupportedCapability
 fn set_data_grid_rows(&mut self, id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
 fn set_data_grid_model(&mut self, id: WidgetId, model: Box<dyn DataGridModel>) -> GuiResult<()>;
 fn set_data_grid_row_height(&mut self, id: WidgetId, row: usize, height: i32) -> GuiResult<()>;
@@ -160,6 +163,10 @@ fn set_tree_items(&mut self, id: WidgetId, items: &[TreeItem]) -> GuiResult<()>;
 Note the model variant: `Box<dyn DataGridModel>` crosses the seam — a rare
 exception to the "data, not behavior" rule, justified because grid virtualization is
 meaningful only if the model stays on the lane's side of the call (Chapter 13).
+The scroll methods form one capability family: `visible_anchor_index` and
+`rows_end_visible` observe the viewport, while `scroll_to_row` restores an anchor.
+The default refuses with `GuiError::UnsupportedCapability`; a backend must not
+report a guessed end position or swallow a failed restoration.
 
 ### 4. Menus
 
