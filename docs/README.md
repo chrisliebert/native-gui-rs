@@ -105,6 +105,7 @@ python scripts/update_screenshot_gallery.py
 - [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
 - [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
 - [WYSIWYG Builder Five-Year Plan](roadmaps/wysiwyg-builder-five-year-plan.md) — 2026-2031 strategy for the visual designer: feature-ingestion pipeline, UI/UX quality program, templates, and capacity model.
+- [Lean Integration Release Plan](roadmaps/lean-integration-release-plan.md) — Pre-publish plan to keep embedding apps small: crate packaging allowlist, taffy/serde trim, default-on feature slicing, embedding guide, and CI size/package/dependency guardrails (B-823–B-827).
 - [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) — Multi-agent workstreams, quarterly horizons, file ownership boundaries, and capacity gates across desktop, Canvas, and advanced controls.
 - [Advanced Controls Five-Year Plan](roadmaps/advanced-controls-five-year-plan.md) — 2026-2031 strategy for complex native controls (PropertyGrid, StyledText, RichText, and WebView wrappers).
 - [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) — RFC detailing control lifecycle and cross-platform contracts for advanced widgets (ADV-002).

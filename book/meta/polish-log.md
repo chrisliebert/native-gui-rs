@@ -2,6 +2,19 @@
 
 ## Maintenance updates
 
+### Label alignment and wrapping (2026-10-03 UTC)
+
+- Trigger: source change adding shared `LabelAlignment` and `LabelWrap` setters
+  with Mock, GTK4, and Win32 mappings; Cocoa remains explicitly unsupported.
+- Updated Chapters 5, 7, 17, 19, 20, and 25, the source map, and page estimates.
+  Chapter 19 now maps the portable measured-wrapping helper.
+- Verification: `cargo test --workspace`, `cargo test --examples`, default and
+  GTK example checks, Win32 library and `functional_flow` cross-target checks,
+  focused GTK Xvfb test, Mock Example Browser walkthrough, book/claim/example
+  coverage/mojibake checks, and `git diff --check` pass. The complete GTK library
+  suite was attempted serially but remains blocked by the test harness trying to
+  initialize GTK from different test threads.
+
 ### Rolling backlog dispatch (2026-10-03 UTC)
 
 - Trigger: make `/dispatch-wave` refill freed lanes with newly added and unblocked
