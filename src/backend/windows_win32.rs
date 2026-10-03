@@ -642,6 +642,7 @@ const WM_BRIDGED_TOOLBAR_CONTEXT: u32 = 0x801C;
 /// activation instead of arming a drag; the pump resolves the widget from the
 /// message target and builds `DragStarted` from its current selection.
 const WM_BRIDGED_DRAG_START: u32 = 0x801D;
+const WM_BRIDGED_GRID_CELLS: u32 = 0x801E;
 /// `WM_DPICHANGED` itself; module scope so `window_proc` and the runtime
 /// tests share one definition.
 const WM_DPICHANGED: u32 = 0x02E0;
@@ -682,6 +683,7 @@ pub struct DataGridState {
     pub frozen_rows: usize,
     pub frozen_cols: usize,
     pub selection: std::collections::HashSet<(usize, usize)>,
+    selection_gesture: super::grid_selection::GridSelectionGesture,
     pub active_editor: Option<(usize, usize, windows::Win32::Foundation::HWND)>,
     /// Per-row height overrides in device pixels (`set_data_grid_row_height`,
     /// GALLERY-012/B-362); absent rows use the DPI-scaled default.
@@ -832,6 +834,7 @@ unsafe fn grid_state_or_create(
             frozen_rows: 0,
             frozen_cols: 0,
             selection: std::collections::HashSet::new(),
+            selection_gesture: Default::default(),
             active_editor: None,
             row_heights: std::collections::HashMap::new(),
             col_widths: std::collections::HashMap::new(),
@@ -4772,6 +4775,7 @@ impl NrgUiaGridRow {
                 if self.row < state.model.row_count() {
                     state.selection.clear();
                     state.selection.insert((self.row, 0));
+                    state.selection_gesture.reset(&state.selection);
                     self.announce_selection();
                 }
             }
@@ -6909,6 +6913,7 @@ impl Backend for Win32Backend {
                 unsafe {
                     let state = grid_state_or_create(hwnd)?;
                     (*state).selection.clear();
+                    (*state).selection_gesture.reset(&(*state).selection);
                     let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
                 }
             }
@@ -7139,6 +7144,7 @@ impl Backend for Win32Backend {
                 frozen_rows,
                 frozen_cols,
                 selection,
+                selection_gesture: Default::default(),
                 active_editor: None,
                 row_heights,
                 col_widths,
@@ -7253,6 +7259,7 @@ impl Backend for Win32Backend {
                 for &(r, c) in selection {
                     state.selection.insert((r, c));
                 }
+                state.selection_gesture.reset(&state.selection);
                 let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
         }
@@ -10908,6 +10915,7 @@ impl Win32Backend {
             }
 
             if msg.message == WM_BRIDGED_GRID_SELECT
+                || msg.message == WM_BRIDGED_GRID_CELLS
                 || msg.message == WM_BRIDGED_GRID_ACTIVATE
                 || msg.message == WM_BRIDGED_GRID_EDIT_FINISHED
             {
@@ -10915,11 +10923,52 @@ impl Win32Backend {
                 if let Some((widget_id, kind)) = self.find_widget_by_hwnd(msg.hwnd) {
                     let index = Some(msg.wParam.0);
                     if msg.message == WM_BRIDGED_GRID_SELECT {
+                        if kind.kind == WidgetKind::DataGrid {
+                            let ptr = windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(
+                                msg.hwnd,
+                                windows::Win32::UI::WindowsAndMessaging::GWLP_USERDATA,
+                            ) as *mut DataGridState;
+                            if !ptr.is_null() {
+                                let state = &*ptr;
+                                self.pending_events.push_back(UiEvent::GridCellClicked {
+                                    widget_id,
+                                    row: msg.wParam.0,
+                                    col: msg.lParam.0 as usize,
+                                });
+                                self.pending_events
+                                    .push_back(UiEvent::GridSelectionChanged {
+                                        widget_id,
+                                        selected_ranges: super::grid_selection::ordered_cells(
+                                            &state.selection,
+                                        ),
+                                    });
+                                return Some(UiEvent::SelectionChanged {
+                                    widget_id,
+                                    selected: Some(state.model.value_at(msg.wParam.0, 0)),
+                                    index,
+                                });
+                            }
+                        }
                         return Some(UiEvent::SelectionChanged {
                             widget_id,
                             selected: Some(edit_line_text(msg.hwnd, msg.wParam.0)),
                             index,
                         });
+                    }
+                    if msg.message == WM_BRIDGED_GRID_CELLS {
+                        let ptr = windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(
+                            msg.hwnd,
+                            windows::Win32::UI::WindowsAndMessaging::GWLP_USERDATA,
+                        ) as *mut DataGridState;
+                        if !ptr.is_null() {
+                            return Some(UiEvent::GridSelectionChanged {
+                                widget_id,
+                                selected_ranges: super::grid_selection::ordered_cells(
+                                    &(*ptr).selection,
+                                ),
+                            });
+                        }
+                        return None;
                     }
                     if msg.message == WM_BRIDGED_GRID_EDIT_FINISHED {
                         let mut new_value = String::new();
@@ -13008,10 +13057,22 @@ unsafe extern "system" fn data_grid_window_proc(
         if msg == WM_LBUTTONDOWN {
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
             if !ptr.is_null() {
-                let state = &*ptr;
-                let x = ((lparam.0 as u32) & 0xFFFF) as i32;
-                let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
+                let state = &mut *ptr;
+                if state.model.row_count() == 0 || state.model.col_count() == 0 {
+                    return LRESULT(0);
+                }
+                let x = ((lparam.0 as u32) & 0xFFFF) as i16 as i32;
+                let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i16 as i32;
                 let (r, c) = data_grid_cell_at(hwnd, state, x, y);
+                state.selection_gesture.begin(
+                    &mut state.selection,
+                    (r, c),
+                    wparam.0 & 0x0008 != 0,
+                    wparam.0 & 0x0004 != 0,
+                );
+                let _ = SetFocus(Some(hwnd));
+                let _ = SetCapture(hwnd);
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
                 let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
                     Some(hwnd),
                     WM_BRIDGED_GRID_SELECT,
@@ -13019,6 +13080,42 @@ unsafe extern "system" fn data_grid_window_proc(
                     windows::Win32::Foundation::LPARAM(c as isize),
                 );
             }
+            return LRESULT(0);
+        }
+
+        if msg == 0x0200 && wparam.0 & 0x0001 != 0 {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                let state = &mut *ptr;
+                if state.model.row_count() > 0 && state.model.col_count() > 0 {
+                    let x = (lparam.0 as u32 & 0xFFFF) as i16 as i32;
+                    let y = ((lparam.0 as u32 >> 16) & 0xFFFF) as i16 as i32;
+                    let cell = data_grid_cell_at(hwnd, state, x, y);
+                    let previous = state.selection.clone();
+                    state.selection_gesture.extend(&mut state.selection, cell);
+                    if state.selection != previous {
+                        let _ =
+                            windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                            Some(hwnd),
+                            WM_BRIDGED_GRID_CELLS,
+                            WPARAM(0),
+                            LPARAM(0),
+                        );
+                    }
+                }
+            }
+            return LRESULT(0);
+        }
+        if msg == 0x0202 || msg == 0x0215 {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                (*ptr).selection_gesture.end();
+            }
+            if msg == 0x0202 {
+                let _ = ReleaseCapture();
+            }
+            return LRESULT(0);
         }
 
         const WM_LBUTTONDBLCLK: u32 = 0x0203;

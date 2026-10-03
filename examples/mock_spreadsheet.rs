@@ -8,7 +8,7 @@ mod spreadsheet_core;
 
 use native_gui_rs::backend::mock::MockBackend;
 use native_gui_rs::widgets::{DataGridModel, GridCellEditor};
-use native_gui_rs::{Ui, UiEvent, WidgetKind};
+use native_gui_rs::{Backend, Ui, UiEvent, WidgetKind};
 use spreadsheet_core::{
     EditOutcome, Sheet, COL_COUNT, COL_ITEM, COL_PRICE, COL_QTY, COL_TAXABLE, COL_TOTAL,
 };
@@ -163,6 +163,10 @@ fn main() {
     assert!(sheet.message().contains("B3 selected"));
     sheet.select_range(&[(2, 0), (2, 1), (2, 2)]);
     assert!(sheet.message().contains("3 cells selected"));
+    assert!(sheet.message().contains("A3:C3"));
+    let copied = sheet.selected_tsv().expect("selection has cells");
+    ui.backend_mut().set_clipboard_text(&copied).expect("copy TSV");
+    assert_eq!(ui.backend_mut().clipboard_text().expect("read clipboard"), Some(copied));
 
     // 10. Activating the totals row explains that it is computed.
     scenarios += 1;

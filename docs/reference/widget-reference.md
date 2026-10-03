@@ -106,6 +106,7 @@ removing destroys the widget subtree. This is a usage guide, not a formal state 
 
 Most widgets can use these shared APIs:
 - `Ui::set_size(widget_id, width, height)`
+- `Ui::set_flex_grow(widget_id, grow)` — share of the parent container's spare main-axis space on each layout pass (imperative twin of `Node::flex_grow`, B-810); a `set_size` request becomes the basis, so pinned panes still grow when a layout-root window is enlarged
 - `Ui::set_position(widget_id, x, y)`
 - `Ui::set_background_color(widget_id, Color::rgb(r, g, b))` — GTK paints via CSS, Win32 paints child controls via `WM_CTLCOLOR*` brush props (B-011) and flips push buttons to owner-draw so the face actually paints (B-360), Mock records the color.
 - `Ui::set_text(widget_id, text)`
@@ -339,7 +340,7 @@ does not imply every backend supports every option.
   - `Ui::attach_context_menu(widget_id, menu_id)` — right-click popup menu on any widget (Mock/GTK/Win32); selections emit `UiEvent::MenuItemSelected`
   - `Ui::set_menu_item_enabled(item_id, enabled)` — enables/disables a menu item so state-dependent commands (Undo/Redo/Clear) grey out; Mock/GTK/Win32/Cocoa mappings, typed `UnsupportedCapability` elsewhere
   - `Ui::set_menu_item_text(item_id, text)`, `Ui::insert_menu_item(menu_id, index, text)`, `Ui::insert_menu_item_with_shortcut(...)`, `Ui::remove_menu_item(item_id)`, and `Ui::remove_submenu(menu_id)` — mutable menu rows for session-driven lists; Mock and Win32 implement the full contract (B-395), GTK updates its live `gio::Menu` models in place (B-542: a relabel is a remove + insert at the same slot with the row's action and accelerator kept, an insert lands at the requested index with a past-the-end append, a remove drops the row plus its action, and `remove_submenu` detaches the subtree and its actions), and Cocoa still returns `UnsupportedCapability("dynamic_menu_items")` until B-466 lands
-  - `Ui::set_row_drag(widget_id, source, target)` — row drag-source/drop-target on `ListView`/`DataList`/`DataGrid`/`TreeView`; drags emit `UiEvent::DragStarted`, drops emit `UiEvent::Dropped`. A drag starts on press plus pointer movement past the system drag threshold, so double-click stays a pure activation (`UiEvent::Activated`) on every backend (FS-311/B-485); the Win32 release resolves the drop target under the pointer, so rows drag across controls (grid → tree/places)
+  - `Ui::set_row_drag(widget_id, source, target)` — row drag-source/drop-target on `ListView`/`DataList`/`DataGrid`/`TreeView`; drags emit `UiEvent::DragStarted`, drops emit `UiEvent::Dropped`. A drag starts on press plus pointer movement past the system drag threshold, so double-click stays a pure activation (`UiEvent::Activated`) on every backend (FS-311/B-485); the Win32 release resolves the drop target under the pointer, so rows drag across controls (grid → tree/places). On GTK4, the drag carries the row under the pointer, selecting it first. Drops onto a row report that row's index, and drops below the last row or onto an empty list report the row count, which appends (B-811)
   - `Ui::set_file_drop_target(widget_id, enabled)` — enables external file drops from the native OS shell (Explorer, Finder, Nautilus); drops emit `UiEvent::FilesDropped { widget_id, paths }`
   - `Ui::show_confirm_dialog(title, message) -> token` — modal Yes/No dialog; the answer arrives as `UiEvent::DialogResponse { token, confirmed }`
   - `Ui::reparent(widget_id, new_parent)` — moves a widget under another parent without destroying it (self- and cycle-parenting are rejected)
@@ -950,6 +951,22 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Events: `UiEvent::SelectionChanged` (click a line — `index` = row position, `selected` = first column) and `UiEvent::Activated` (double-click a line).
 - Backend coverage: Mock stores the rows; GTK/Win32 draw a custom 2D grid (frozen panes, cell selection; Win32 cells render in the system message font - theme typography when a theme is set - and per-cell attribute fonts derive from that family at DPI-scaled sizes, B-500); Cocoa maps the grid to a multi-column `NSTableView` (`NGRSTableBridge` data source/delegate) where frozen leading rows float as group rows — frozen columns and cell-range `set_data_grid_selection` return a typed `GuiError::UnsupportedCapability` because `NSTableView` selects whole rows (B-200; captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../tests/cocoa_contracts.rs)). Win32 lane note (DX-009a, B-568, 2026-09-25): `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the vertical scroll offset to the row band at the effective (override-aware) row heights; a changed rows apply preserves the scroll position. GTK lane note (DX-009b, B-569, 2026-09-25): `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the 24-pixel row band and re-anchor through it.
 - Example: [gui_widget_data_grid.rs](../../examples/gui_widget_data_grid.rs)
+
+**Spreadsheet selection and copy (B-814).** In
+[gui_spreadsheet](../../examples/gui_spreadsheet.rs), click a cell, drag a
+rectangle, Shift-click to extend from the anchor, or Ctrl-click to toggle cells.
+GTK4 and Win32 emit `GridCellClicked` followed by `GridSelectionChanged` (unique
+cells in row-major order); dragging emits selection changes without extra clicks.
+The bottom selection line shows addresses such as `A2:C3` and the cell count,
+independently of edit/copy messages. Use **Copy cells** or **Ctrl+C** with the grid
+focused to copy quoted TSV: columns are separated by tabs, rows by CRLF, embedded
+tabs/newlines/quotes are quoted, and unselected gaps inside the bounding rectangle
+stay blank. An empty selection or clipboard failure is reported in the status
+line. Cocoa currently selects/copies whole rows and displays that limitation;
+cell-range parity is tracked in B-818. GTK mouse gestures and clipboard content
+are covered by `gtk_mouse_selection_and_clipboard` in
+[spreadsheet_selection.rs](../../tests/spreadsheet_selection.rs); Win32 is
+cross-target compile-checked, not runtime-verified on Linux.
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
 |---|---|---|

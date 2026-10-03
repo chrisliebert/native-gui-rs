@@ -231,11 +231,20 @@ pub struct Selection {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
     AddTask(String),
-    MoveTask { task_id: u64, to: Column },
+    MoveTask {
+        task_id: u64,
+        to: Column,
+    },
     /// Drag and drop: move a task into `to` before position `index`
     /// (clamped; `index == len` appends). Same-column drops reorder.
-    DropTask { task_id: u64, to: Column, index: usize },
-    DeleteTask { task_id: u64 },
+    DropTask {
+        task_id: u64,
+        to: Column,
+        index: usize,
+    },
+    DeleteTask {
+        task_id: u64,
+    },
     ClearDone,
     Quit,
 }

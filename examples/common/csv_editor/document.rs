@@ -5,7 +5,8 @@ use std::error::Error;
 use std::fmt;
 
 use super::parser::{
-    CsvDocument, CsvRecord, HeaderMode, IndexStatus, ParseError, RecordTotal, WidthStats,
+    CsvDocument, CsvRecord, FormatMetadata, HeaderMode, IndexStatus, ParseError, RecordTotal,
+    WidthStats,
 };
 use super::storage::{CancellationToken, RecordId};
 
@@ -156,6 +157,10 @@ impl CsvEditorDocument {
 
     pub fn header_mode(&self) -> HeaderMode {
         self.source.import().header
+    }
+
+    pub fn format(&self) -> FormatMetadata {
+        self.source.format()
     }
 
     pub fn width_stats(&self) -> WidthStats {

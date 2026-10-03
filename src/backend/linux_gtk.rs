@@ -1695,6 +1695,44 @@ fn move_resize_x11_child_window(
 
 const GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH: i32 = 120;
 
+fn grid_cell_at(
+    area: &gtk::Widget,
+    x: f64,
+    y: f64,
+    frozen_rows: usize,
+    frozen_cols: usize,
+    model: &dyn crate::widgets::DataGridModel,
+) -> Option<(usize, usize)> {
+    if x < 0.0 || y < 0.0 {
+        return None;
+    }
+    let scroller = area
+        .ancestor(gtk::ScrolledWindow::static_type())
+        .and_then(|widget| widget.downcast::<gtk::ScrolledWindow>().ok());
+    let (scroll_x, scroll_y) = scroller.map_or((0.0, 0.0), |scroller| {
+        (
+            scroller.hadjustment().value(),
+            scroller.vadjustment().value(),
+        )
+    });
+    let axis = |position: f64, scroll: f64, frozen: usize, size: f64| {
+        let position = if position < scroll + frozen as f64 * size {
+            position - scroll
+        } else {
+            position
+        };
+        (position.max(0.0) / size) as usize
+    };
+    let row = axis(y, scroll_y, frozen_rows, 24.0);
+    let col = axis(
+        x,
+        scroll_x,
+        frozen_cols,
+        f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
+    );
+    (row < model.row_count() && col < model.col_count()).then_some((row, col))
+}
+
 #[cfg(test)]
 mod data_grid_render_tests {
     use super::*;
@@ -1838,6 +1876,7 @@ struct NativeDataGrid {
     frozen_rows: Rc<Cell<usize>>,
     frozen_cols: Rc<Cell<usize>>,
     selection: Rc<RefCell<std::collections::HashSet<(usize, usize)>>>,
+    selection_gesture: Rc<RefCell<super::grid_selection::GridSelectionGesture>>,
 }
 
 struct NativeDataList {
@@ -2011,7 +2050,9 @@ impl NativeWidget {
             NativeWidget::ListView(value) | NativeWidget::TreeView(value) if value.scrolling => {
                 value.scroller.upcast_ref()
             }
-            NativeWidget::ListView(value) | NativeWidget::TreeView(value) => value.list.upcast_ref(),
+            NativeWidget::ListView(value) | NativeWidget::TreeView(value) => {
+                value.list.upcast_ref()
+            }
             NativeWidget::FileChooserDialog(value) => value.upcast_ref(),
             NativeWidget::AlertDialog(value) => value.upcast_ref(),
             NativeWidget::TextInput(value) => value.upcast_ref(),
@@ -2026,6 +2067,17 @@ impl NativeWidget {
             NativeWidget::Canvas(value) => value.upcast_ref(),
             NativeWidget::Toolbar(value) => value.root.upcast_ref(),
             NativeWidget::Calendar(value) => value.calendar.upcast_ref(),
+        }
+    }
+
+    /// The lazily wrapped scroller of a row list (B-812), which carries the
+    /// list's show/hide state into the wrap.
+    fn row_list_scroller(&self) -> Option<&gtk::ScrolledWindow> {
+        match self {
+            NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list)
+            | NativeWidget::DataList(list) => Some(&list.scroller),
+            _ => None,
         }
     }
 
@@ -2417,11 +2469,13 @@ impl GtkBackend {
 
         let list = data_list.list.clone();
         let scroller = data_list.scroller.clone();
-        // The scroller becomes the widget `show`/`hide` toggle, so it takes
-        // over the list's visibility (B-812: a list hidden before its first
-        // layout pass must not leave an empty, space-taking scroller).
-        scroller.set_visible(list.is_visible());
-        list.set_visible(true);
+        // The scroller becomes the widget `show`/`hide` toggle; `hide` on an
+        // unwrapped list also hid the scroller, so the list itself turns
+        // visible here (B-812: a list hidden before its first layout pass
+        // must not leave an empty, space-taking scroller).
+        if !scroller.get_visible() {
+            list.set_visible(true);
+        }
         match list.parent() {
             Some(parent) if parent.is::<gtk::Fixed>() => {
                 let fixed = parent
@@ -4043,13 +4097,39 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let selection_events = Rc::clone(&events);
                 let click_model = Rc::clone(&model_ref);
+                let click_selection = Rc::clone(&selection);
+                let click_f_rows = Rc::clone(&frozen_rows);
+                let click_f_cols = Rc::clone(&frozen_cols);
+                let gesture_state = Rc::new(RefCell::new(
+                    super::grid_selection::GridSelectionGesture::default(),
+                ));
+                let selection_gesture = Rc::clone(&gesture_state);
+                let pressed_state = Rc::clone(&gesture_state);
                 let click = gtk::GestureClick::new();
-                click.connect_released(move |_gesture, _n_press, x, y| {
-                    let r = (y / 24.0) as usize;
-                    let c = (x / 120.0) as usize;
+                click.set_button(1);
+                click.connect_pressed(move |gesture, _n_press, x, y| {
+                    let Some(area) = gesture.widget() else {
+                        return;
+                    };
                     let model_opt = click_model.borrow();
                     if let Some(model) = model_opt.as_ref() {
-                        if r < model.row_count() {
+                        if let Some((r, c)) = grid_cell_at(
+                            &area,
+                            x,
+                            y,
+                            click_f_rows.get(),
+                            click_f_cols.get(),
+                            model.as_ref(),
+                        ) {
+                            area.grab_focus();
+                            let modifiers = gesture.current_event_state();
+                            let mut cells = click_selection.borrow_mut();
+                            pressed_state.borrow_mut().begin(
+                                &mut cells,
+                                (r, c),
+                                modifiers.contains(gtk::gdk::ModifierType::CONTROL_MASK),
+                                modifiers.contains(gtk::gdk::ModifierType::SHIFT_MASK),
+                            );
                             let text = if model.col_count() > 0 {
                                 model.value_at(r, 0)
                             } else {
@@ -4069,18 +4149,87 @@ impl Backend for GtkBackend {
                                     row: r,
                                     col: c,
                                 });
+                            selection_events
+                                .borrow_mut()
+                                .push_back(UiEvent::GridSelectionChanged {
+                                    widget_id,
+                                    selected_ranges: super::grid_selection::ordered_cells(&cells),
+                                });
+                            area.queue_draw();
                         }
                     }
                 });
+                let released_state = Rc::clone(&gesture_state);
+                click.connect_released(move |_, _, _, _| released_state.borrow_mut().end());
+                let motion = gtk::EventControllerMotion::new();
+                let motion_model = Rc::clone(&model_ref);
+                let motion_selection = Rc::clone(&selection);
+                let motion_events = Rc::clone(&events);
+                let motion_f_rows = Rc::clone(&frozen_rows);
+                let motion_f_cols = Rc::clone(&frozen_cols);
+                motion.connect_motion(move |controller, x, y| {
+                    if !controller
+                        .current_event_state()
+                        .contains(gtk::gdk::ModifierType::BUTTON1_MASK)
+                    {
+                        gesture_state.borrow_mut().end();
+                        return;
+                    }
+                    let Some(area) = controller.widget() else {
+                        return;
+                    };
+                    let model = motion_model.borrow();
+                    let Some(model) = model.as_ref() else {
+                        return;
+                    };
+                    let Some(cell) = grid_cell_at(
+                        &area,
+                        x,
+                        y,
+                        motion_f_rows.get(),
+                        motion_f_cols.get(),
+                        model.as_ref(),
+                    ) else {
+                        return;
+                    };
+                    let mut cells = motion_selection.borrow_mut();
+                    let previous = cells.clone();
+                    gesture_state.borrow_mut().extend(&mut cells, cell);
+                    if *cells != previous {
+                        motion_events
+                            .borrow_mut()
+                            .push_back(UiEvent::GridSelectionChanged {
+                                widget_id,
+                                selected_ranges: super::grid_selection::ordered_cells(&cells),
+                            });
+                        area.queue_draw();
+                    }
+                });
+                area.add_controller(motion);
 
                 let activated_events = Rc::clone(&events);
                 let double_click_model = Rc::clone(&model_ref);
+                let edit_f_rows = Rc::clone(&frozen_rows);
+                let edit_f_cols = Rc::clone(&frozen_cols);
                 click.connect_pressed(move |gesture, n_press, x, y| {
                     if n_press != 2 {
                         return;
                     }
-                    let r = (y / 24.0) as usize;
-                    let c = (x / 120.0) as usize;
+                    let Some(area) = gesture.widget() else {
+                        return;
+                    };
+                    let Some((r, c)) = double_click_model.borrow().as_ref().and_then(|model| {
+                        grid_cell_at(
+                            &area,
+                            x,
+                            y,
+                            edit_f_rows.get(),
+                            edit_f_cols.get(),
+                            model.as_ref(),
+                        )
+                    }) else {
+                        return;
+                    };
 
                     let is_editable = {
                         let model_opt = double_click_model.borrow();
@@ -4154,6 +4303,7 @@ impl Backend for GtkBackend {
                     frozen_rows,
                     frozen_cols,
                     selection,
+                    selection_gesture,
                 })
             }
             WidgetKind::Canvas => {
@@ -5670,6 +5820,9 @@ impl Backend for GtkBackend {
             Ok(())
         } else if let NativeWidget::DataGrid(grid) = widget {
             grid.selection.borrow_mut().clear();
+            grid.selection_gesture
+                .borrow_mut()
+                .reset(&grid.selection.borrow());
             grid.area.queue_draw();
             Ok(())
         } else {
@@ -5833,6 +5986,9 @@ impl Backend for GtkBackend {
             set.insert((r, c));
         }
         *grid.selection.borrow_mut() = set;
+        grid.selection_gesture
+            .borrow_mut()
+            .reset(&grid.selection.borrow());
         grid.area.queue_draw();
 
         Ok(())
@@ -6831,6 +6987,9 @@ impl Backend for GtkBackend {
         }
 
         widget.widget().set_visible(true);
+        if let Some(scroller) = widget.row_list_scroller() {
+            scroller.set_visible(true);
+        }
         Ok(())
     }
 
@@ -6840,6 +6999,9 @@ impl Backend for GtkBackend {
         };
 
         widget.widget().set_visible(false);
+        if let Some(scroller) = widget.row_list_scroller() {
+            scroller.set_visible(false);
+        }
         Ok(())
     }
 
@@ -7126,7 +7288,9 @@ mod tests {
         };
 
         backend.set_row_drag(id, true, true).expect("enable drag");
-        backend.set_row_drag(id, true, true).expect("re-enable drag");
+        backend
+            .set_row_drag(id, true, true)
+            .expect("re-enable drag");
         assert_eq!(controllers_of::<gtk::DragSource>(&list), 1);
         assert_eq!(controllers_of::<gtk::DropTarget>(&list), 1);
         assert_eq!(
@@ -7135,7 +7299,9 @@ mod tests {
             "rows seeded before the flag gain a row drop target"
         );
 
-        backend.set_row_drag(id, false, false).expect("disable drag");
+        backend
+            .set_row_drag(id, false, false)
+            .expect("disable drag");
         assert_eq!(controllers_of::<gtk::DragSource>(&list), 0);
         assert_eq!(controllers_of::<gtk::DropTarget>(&list), 0);
         assert_eq!(controllers_of::<gtk::DropTarget>(&first_row_content()), 0);
@@ -7149,6 +7315,78 @@ mod tests {
         assert!(css.contains(".x > *:not(row)"), "{css}");
         let theme = theme_css(&Theme::dark());
         assert!(theme.contains("list > row:selected"), "{theme}");
+    }
+
+    /// B-813: the flow `content` overlay of a positioning container must not
+    /// swallow pointer input meant for the positioned children underneath,
+    /// yet stays targetable while it hosts flow children.
+    #[test]
+    fn positioned_container_children_receive_pointer_picks() {
+        let mut backend = backend();
+        let window = create(&mut backend, 1, WidgetKind::Window, Some("pick"));
+        let root = create(&mut backend, 2, WidgetKind::Container, None);
+        let button = create(&mut backend, 3, WidgetKind::Button, Some("Hit me"));
+        backend.add_child(window, root).expect("attach root");
+        backend.add_child(root, button).expect("attach button");
+        backend.set_position(button, 40, 60).expect("position button");
+        backend.set_size(button, 120, 32).expect("size button");
+        let content = match &backend.widgets[&root] {
+            NativeWidget::Container(container) => container.content.clone(),
+            _ => panic!("root is not a container"),
+        };
+        assert!(
+            !content.can_target(),
+            "an empty flow overlay must let clicks through"
+        );
+
+        backend.set_size(window, 400, 300).expect("size window");
+        backend.show(window).expect("present window");
+        let native_window = backend.widgets[&window].widget().clone();
+        let native_button = backend.widgets[&button].widget().clone();
+        let context = gtk::glib::MainContext::default();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while native_button.width() == 0 && std::time::Instant::now() < deadline {
+            context.iteration(true);
+        }
+        let center = native_button
+            .compute_point(
+                &native_window,
+                &gtk::graphene::Point::new(60.0, 16.0),
+            )
+            .expect("button is inside the window");
+        let picked = native_window
+            .pick(
+                f64::from(center.x()),
+                f64::from(center.y()),
+                gtk::PickFlags::DEFAULT,
+            )
+            .expect("something is under the button center");
+        assert!(
+            picked == native_button || picked.is_ancestor(&native_button),
+            "pick hit {} instead of the positioned button",
+            picked.type_().name()
+        );
+
+        let flow = create(&mut backend, 4, WidgetKind::Label, Some("flow"));
+        backend.add_child(root, flow).expect("attach flow child");
+        assert!(content.can_target(), "flow children stay clickable");
+        backend.remove(flow).expect("remove flow child");
+        assert!(!content.can_target());
+    }
+
+    /// B-813: an explicitly sized label wraps/ellipsizes inside its box like
+    /// a Win32 STATIC instead of demanding its full text width, which grew
+    /// the window whenever the text did.
+    #[test]
+    fn sized_label_minimum_width_does_not_follow_long_text() {
+        let mut backend = backend();
+        let long = "event ".repeat(200);
+        let label = create(&mut backend, 1, WidgetKind::Label, Some(&long));
+        backend.set_size(label, 120, 20).expect("size label");
+        let (minimum, _, _, _) = backend.widgets[&label]
+            .widget()
+            .measure(gtk::Orientation::Horizontal, -1);
+        assert_eq!(minimum, 120);
     }
 
     #[test]
@@ -10354,6 +10592,53 @@ mod tests {
             0,
             "margin_top migrated to fixed coord"
         );
+    }
+
+    /// B-812: computed bounds wrap TreeView/ListView rows in a scroller like
+    /// DataList, so an all-rows natural height cannot overflow the parent box
+    /// and starve siblings; a list hidden before the wrap stays hidden, and
+    /// re-attaching a box child moves it instead of a GTK-critical append.
+    #[test]
+    fn computed_row_lists_scroll_keep_hidden_state_and_reattach_moves() {
+        let mut backend = backend();
+        let column = create(&mut backend, 300, WidgetKind::Container, None);
+        let rows = (0..60)
+            .map(|index| format!("Folder {index}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let tree = create(&mut backend, 301, WidgetKind::TreeView, Some(&rows));
+        let list = create(&mut backend, 302, WidgetKind::ListView, Some(&rows));
+        let label = create(&mut backend, 303, WidgetKind::Label, Some("Tail"));
+        for child in [tree, list, label] {
+            backend.add_child(column, child).unwrap();
+        }
+        backend.hide(list).unwrap();
+        backend.set_layout_size(tree, 200, 120, true, true).unwrap();
+        backend.set_layout_size(list, 200, 120, true, true).unwrap();
+
+        for id in [tree, list] {
+            let (NativeWidget::TreeView(rows) | NativeWidget::ListView(rows)) =
+                &backend.widgets[&id]
+            else {
+                panic!("row list");
+            };
+            assert!(rows.scrolling, "computed bounds need a scroll viewport");
+            assert!(rows.list.is_ancestor(&rows.scroller));
+            assert!(!rows.scroller.propagates_natural_height());
+            assert!(rows.list.get_visible(), "the scroller owns visibility");
+            assert_eq!(rows.scroller.get_visible(), id == tree);
+        }
+        backend.show(list).unwrap();
+        assert!(backend.widgets[&list].widget().get_visible());
+
+        let NativeWidget::Container(container) = &backend.widgets[&column] else {
+            panic!("container");
+        };
+        let content = container.content.clone();
+        let tree_native = backend.widgets[&tree].widget().clone();
+        backend.add_child(column, tree).unwrap();
+        assert_eq!(content.last_child().as_ref(), Some(&tree_native));
+        assert_eq!(tree_native.parent().as_ref(), Some(content.upcast_ref()));
     }
 
     #[test]

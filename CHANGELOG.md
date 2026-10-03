@@ -7,6 +7,11 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Spreadsheet: persistent selected-cell addresses/ranges and count below the
+  grid; **Copy cells** and Ctrl+C export current selected values as quoted TSV.
+  GTK4/Win32 grids now report click, Shift-click, Ctrl-click and drag selection;
+  GTK mouse/clipboard regression coverage is included. Cocoa explicitly falls
+  back to whole-row selection/copy until cell-range parity lands (B-814/B-818).
 - `set_close_guard` interception now has GTK4 and Cocoa implementations alongside
   Mock and Win32. Guarded native close requests reach the app and keep the window
   open until it explicitly approves closure.
@@ -141,6 +146,36 @@ The format is based on Keep a Changelog.
     as B-721 (B-690).
 
 ### Fixed
+- GTK: absolutely positioned children of a `Container` were unclickable
+  (B-813). The container's flow box sat as a full-size overlay above the
+  positioned layer, and GTK4 targets an empty box, so it swallowed every
+  click (Controls Lab lists, checkboxes, slider, button, and inspector input
+  were all dead). The flow overlay now accepts input only while it hosts flow
+  children. An explicitly sized GTK `Label` now wraps and ellipsizes inside
+  its box like a Win32 `STATIC`, instead of demanding its full text width,
+  which grew the window and fed a resize → log → longer-label loop.
+- GTK File Manager rendering glitches (B-812). Each tab-bar rebuild now
+  removes the previous `+` button instead of piling up new ones. GTK
+  `TreeView`/`ListView` now scroll inside their computed bounds the way
+  `DataList` already did. Before this, an all-rows tree overflowed the
+  sidebar and squeezed the places list into a strip it overlapped. A list
+  hidden before its first layout stays hidden and takes no space.
+  Re-attaching an attached box child now moves it, so the toolbar leads its
+  row and no `gtk_box_append` critical fires. The theme CSS now also styles
+  the menubar, popover menus, and toolbar box, so menu labels stay readable
+  on light desktop themes.
+- Task Board drag and drop and selection feedback (B-811). `gui_todo_board`
+  now enables `set_row_drag` on every column list. You can drag a task
+  between columns, or within one column to reorder it. The dropped task stays
+  selected where it lands, and `mock_todo_board` covers both moves. On GTK4,
+  `set_row_drag` now drags the row under the pointer. Before, it read the
+  existing selection, but `GtkListBox` only selects on button release, which a
+  drag cancels. A list-level drop target now catches drops below the last row
+  and onto an empty list, and re-enabling the flag replaces its controllers
+  instead of stacking new ones. Clicked rows were also invisible: per-widget
+  background CSS (`.cls > *`) painted every `row` solid over `row:selected`.
+  Background fills now skip `row` children, and the theme draws an accent
+  selected-row highlight.
 - GTK4 Task Board (`gui_todo_board`) layout and text entry (B-809). Typing
   "fish" entered "hsif": apps that echo their draft back through
   `Bindings::text` called `Entry::set_text`, which reset the cursor to 0 on
@@ -158,7 +193,8 @@ The format is based on Keep a Changelog.
   grid column, sidebar tree, status bar and viewer grow with the window, and
   the thumbnail grid re-fits its column/row count and tile size to the live
   viewport (keeping the selection on screen) instead of staying a fixed 4 x 3
-  block. New `Ui::set_flex_grow`/`Ui::flex_grow` give imperative code the
+  block; the inspector column follows the window height so its slideshow
+  controls are no longer clipped. New `Ui::set_flex_grow`/`Ui::flex_grow` give imperative code the
   `Node::flex_grow` behavior, so `set_size`-pinned panes can absorb spare
   space on Mock, GTK and Win32 alike.
 - GTK: a background color on a container or group box no longer paints its

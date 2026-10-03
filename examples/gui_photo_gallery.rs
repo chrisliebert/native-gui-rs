@@ -173,11 +173,11 @@ fn main() {
             }
             // The inspector keeps its budgeted width but follows the content
             // row's height, so its bottom controls stay visible.
-            if let (Some((_, row_height)), Some((inspector_width, inspector_height))) =
+            if let (Some((_, row_height)), Some((_, inspector_height))) =
                 (computed(ui, content_row), computed(ui, inspector))
             {
                 if row_height != inspector_height {
-                    let _ = ui.set_size(inspector, inspector_width, row_height);
+                    let _ = ui.set_size(inspector, INSPECTOR_WIDTH, row_height);
                     stable = false;
                 }
             }
@@ -191,6 +191,9 @@ fn main() {
     /// Tile colors: every tile gets the neutral cell color and the selection
     /// the accent color (there is no border API, so selection is a
     /// background change).
+    /// Inspector column width budget (B-461); its height follows the
+    /// content row (B-810).
+    const INSPECTOR_WIDTH: i32 = 226;
     const CELL_COLOR: Color = Color::rgb(0x20, 0x24, 0x2A);
     const SELECTED_COLOR: Color = Color::rgb(0x3D, 0x6E, 0xA5);
     /// Inspector preview letterbox while no thumbnail is available.
@@ -532,7 +535,8 @@ fn main() {
     // buttons and the counts line there). Its height is re-pinned to the
     // content row by `relayout` (B-810) so the slideshow controls at the
     // bottom are not clipped when the window grows.
-    ui.set_size(inspector, 226, 620).expect("inspector size");
+    ui.set_size(inspector, INSPECTOR_WIDTH, 620)
+        .expect("inspector size");
 
     let toolbar = ui
         .create(WidgetKind::Container, None)
@@ -595,12 +599,8 @@ fn main() {
         let mut row_tiles = Vec::with_capacity(shell::MAX_GRID_COLUMNS);
         for _ in 0..shell::MAX_GRID_COLUMNS {
             let tile = ui.create(WidgetKind::Image, None).expect("create tile");
-            ui.set_size(
-                tile,
-                shell::TILE_SIZE.0 as i32,
-                shell::TILE_SIZE.1 as i32,
-            )
-            .expect("tile size");
+            ui.set_size(tile, shell::TILE_SIZE.0 as i32, shell::TILE_SIZE.1 as i32)
+                .expect("tile size");
             ui.set_focusable(tile, true).expect("tiles opt into focus");
             ui.attach(row, tile).expect("attach tile");
             ui.hide(tile).expect("tiles start hidden");
@@ -1572,10 +1572,7 @@ fn main() {
                                     .position(|id| id.as_ref() == Some(&result.id))
                                 {
                                     let tile = tile_grid.active[index];
-                                    let _ = ui.set_image_source(
-                                        tile,
-                                        &path.display().to_string(),
-                                    );
+                                    let _ = ui.set_image_source(tile, &path.display().to_string());
                                     let _ = ui.show(tile);
                                 }
                                 if state.model.selection.as_ref() == Some(&result.id) {
@@ -1667,8 +1664,8 @@ fn main() {
         }
         // A resize, or the grid/viewer swap, changes the space the grid and
         // the viewer image get (B-810).
-        if relayout_pending || viewer_dirty {
-            if relayout(
+        if (relayout_pending || viewer_dirty)
+            && relayout(
                 &mut ui,
                 window,
                 window_size,
@@ -1679,10 +1676,10 @@ fn main() {
                 (content_row, inspector),
                 &mut state,
                 &store,
-            ) {
-                tile_ids = vec![None; tile_grid.active.len()];
-                dirty = true;
-            }
+            )
+        {
+            tile_ids = vec![None; tile_grid.active.len()];
+            dirty = true;
         }
         if dirty {
             render_grid(
