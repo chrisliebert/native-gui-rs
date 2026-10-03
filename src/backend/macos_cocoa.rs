@@ -136,9 +136,9 @@ impl ClassDecl {
     where
         T: objc2::Message + ?Sized,
         F: objc2::runtime::MethodImplementation<Callee = T>,
-    {
+    { unsafe {
         self.builder.add_method(sel, func);
-    }
+    }}
 
     fn register(self) -> &'static AnyClass {
         self.builder.register()
@@ -151,7 +151,7 @@ trait IvarExt {
 }
 
 impl IvarExt for AnyObject {
-    unsafe fn get_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str) -> &T {
+    unsafe fn get_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str) -> &T { unsafe {
         let c_name = std::ffi::CString::new(name).expect("valid ivar name");
         let cls = self.class() as *const AnyClass as *mut AnyClass;
         let ivar = class_getInstanceVariable(cls, c_name.as_ptr());
@@ -159,9 +159,9 @@ impl IvarExt for AnyObject {
         let offset = ivar_getOffset(ivar);
         let ptr = (self as *const AnyObject as *const u8).offset(offset) as *const T;
         &*ptr
-    }
+    }}
 
-    unsafe fn set_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str, value: T) {
+    unsafe fn set_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str, value: T) { unsafe {
         let c_name = std::ffi::CString::new(name).expect("valid ivar name");
         let cls = self.class() as *const AnyClass as *mut AnyClass;
         let ivar = class_getInstanceVariable(cls, c_name.as_ptr());
@@ -169,19 +169,19 @@ impl IvarExt for AnyObject {
         let offset = ivar_getOffset(ivar);
         let ptr = (self as *const AnyObject as *mut u8).offset(offset) as *mut T;
         *ptr = value;
-    }
+    }}
 }
 
 impl IvarExt for *mut AnyObject {
-    unsafe fn get_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str) -> &T {
+    unsafe fn get_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str) -> &T { unsafe {
         let obj = &**self;
         <AnyObject as IvarExt>::get_ivar(obj, name)
-    }
+    }}
 
-    unsafe fn set_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str, value: T) {
+    unsafe fn set_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str, value: T) { unsafe {
         let obj = &**self;
         <AnyObject as IvarExt>::set_ivar(obj, name, value)
-    }
+    }}
 }
 
 extern "C" {
@@ -726,7 +726,7 @@ fn role_override_for_kind(kind: WidgetKind) -> Option<&'static str> {
 /// `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
 /// `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
 /// where [`role_override_for_kind`] returns one.
-unsafe fn apply_accessible_metadata(view: id, spec: &WidgetSpec) {
+unsafe fn apply_accessible_metadata(view: id, spec: &WidgetSpec) { unsafe {
     if let Some(name) = &spec.accessibility.name {
         let value = make_nsstring(name);
         let _: () = msg_send![view, setAccessibilityLabel: value];
@@ -748,7 +748,7 @@ unsafe fn apply_accessible_metadata(view: id, spec: &WidgetSpec) {
         // applied label/role are actually exposed to VoiceOver.
         let _: () = msg_send![view, setAccessibilityElement: YES];
     }
-}
+}}
 
 thread_local! {
     /// Events pushed by Objective-C target/action and delegate callbacks.
@@ -1499,7 +1499,7 @@ unsafe fn resolve_text_target(view: id) -> id {
 }
 
 /// Applies a system font size to an AppKit control/text view.
-unsafe fn apply_control_font(view: id, point_size: f32) {
+unsafe fn apply_control_font(view: id, point_size: f32) { unsafe {
     let target = resolve_text_target(view);
     let sel = sel!(setFont:);
     let responds: bool = msg_send![target, respondsToSelector: sel];
@@ -1507,10 +1507,10 @@ unsafe fn apply_control_font(view: id, point_size: f32) {
         let font: id = msg_send![class!(NSFont), systemFontOfSize: f64::from(point_size)];
         let _: () = msg_send![target, setFont: font];
     }
-}
+}}
 
 /// Restores the default control font after `clear_theme_overrides`.
-unsafe fn reset_control_font(view: id) {
+unsafe fn reset_control_font(view: id) { unsafe {
     let target = resolve_text_target(view);
     let sel = sel!(setFont:);
     let responds: bool = msg_send![target, respondsToSelector: sel];
@@ -1519,20 +1519,20 @@ unsafe fn reset_control_font(view: id) {
         let font: id = msg_send![class!(NSFont), systemFontOfSize: size];
         let _: () = msg_send![target, setFont: font];
     }
-}
+}}
 
-unsafe fn apply_control_text_color(view: id, color: id) {
+unsafe fn apply_control_text_color(view: id, color: id) { unsafe {
     let target = resolve_text_target(view);
     let sel = sel!(setTextColor:);
     let responds: bool = msg_send![target, respondsToSelector: sel];
     if responds {
         let _: () = msg_send![target, setTextColor: color];
     }
-}
+}}
 
 /// Applies the Aqua/Dark Aqua app appearance that switches AppKit's own
 /// control rendering (CAP-004b).
-unsafe fn apply_app_appearance(app: id, mode: ThemeMode) {
+unsafe fn apply_app_appearance(app: id, mode: ThemeMode) { unsafe {
     let name = match mode {
         ThemeMode::Dark => "NSAppearanceNameDarkAqua",
         ThemeMode::Light => "NSAppearanceNameAqua",
@@ -1543,21 +1543,21 @@ unsafe fn apply_app_appearance(app: id, mode: ThemeMode) {
     if appearance != nil {
         let _: () = msg_send![app, setAppearance: appearance];
     }
-}
+}}
 
 /// Sets the current fill or stroke color for canvas drawing.
-unsafe fn apply_ns_color(color: Color, for_stroke: bool) {
+unsafe fn apply_ns_color(color: Color, for_stroke: bool) { unsafe {
     let ns_color = make_ns_color(color);
     if for_stroke {
         let _: () = msg_send![ns_color, setStroke];
     } else {
         let _: () = msg_send![ns_color, setFill];
     }
-}
+}}
 
 /// Draws a `CanvasSurface` at the view origin (PA-101a). The bitmap rep is
 /// filled with premultiplied RGB (AppKit requirement); alpha is preserved.
-unsafe fn draw_canvas_surface(surface: &crate::CanvasSurface) {
+unsafe fn draw_canvas_surface(surface: &crate::CanvasSurface) { unsafe {
     let width = surface.width() as isize;
     let height = surface.height() as isize;
     let bytes_per_row = width * 4;
@@ -1613,7 +1613,7 @@ unsafe fn draw_canvas_surface(surface: &crate::CanvasSurface) {
     ];
     release_object(image);
     release_object(rep);
-}
+}}
 
 /// Replays a canvas scene into the current graphics context (called from the
 /// flipped canvas view's `drawRect:`).
@@ -2943,7 +2943,7 @@ unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(
 /// back to a plain item otherwise; their menu stays empty because the shared
 /// contract composes dropdown content in the application after
 /// `UiEvent::ToolDropdown`.
-unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
+unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id { unsafe {
     let class: &Class = if tool.dropdown {
         class_get("NSMenuToolbarItem").unwrap_or_else(|| class!(NSToolbarItem))
     } else {
@@ -3009,7 +3009,7 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
     // The delegate returns a +0 object; the toolbar retains what it keeps.
     let _: id = msg_send![item, autorelease];
     item
-}
+}}
 
 /// Rebuilds the native `NSToolbar` items from the shared rows (NPC-008c):
 /// every current item is removed, then one insertion per row - tool rows
@@ -3437,12 +3437,12 @@ unsafe fn index_set_values(indexes: id) -> Vec<usize> {
 }
 
 /// Teaches the table to accept the row pasteboard type.
-unsafe fn register_row_drag_type(table: id) {
+unsafe fn register_row_drag_type(table: id) { unsafe {
     let type_string = make_nsstring(ROW_PASTEBOARD_TYPE);
     let types: id = msg_send![class!(NSArray), arrayWithObject: type_string];
     release_object(type_string);
     let _: () = msg_send![table, registerForDraggedTypes: types];
-}
+}}
 
 /// Row indices carried by a dragging pasteboard (one item per dragged row).
 unsafe fn pasteboard_row_indices(info: id) -> Vec<usize> {
@@ -3575,10 +3575,10 @@ unsafe fn sync_columns(widget_id: WidgetId, table: id) {
 }
 
 /// Refreshes the columns and reloads the row data.
-unsafe fn refresh_columns(widget_id: WidgetId, table: id) {
+unsafe fn refresh_columns(widget_id: WidgetId, table: id) { unsafe {
     sync_columns(widget_id, table);
     let _: () = msg_send![table, reloadData];
-}
+}}
 
 /// Shows the table header while the columned list contract is active (the
 /// header renders the `ColumnSpec` titles) and removes it otherwise, keeping
@@ -3603,9 +3603,9 @@ unsafe fn sync_header_view(table: id, show: bool) {
 }
 
 /// Rebuilds the grid columns (the column count may have changed) and reloads.
-unsafe fn reload_grid(widget_id: WidgetId, table: id) {
+unsafe fn reload_grid(widget_id: WidgetId, table: id) { unsafe {
     refresh_columns(widget_id, table);
-}
+}}
 
 /// The contiguous middle range that differs between two flat row models
 /// (DX-009 keyed applies arrive through the population setters): the common
@@ -4440,7 +4440,7 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
 /// Wires the native event bridge for a freshly created widget: buttons and
 /// check/radio buttons get an action target, windows get a delegate. The
 /// returned object is retained by the caller (AppKit targets/delegates are not).
-unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
+unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> { unsafe {
     match spec.kind {
         WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
             let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
@@ -4559,7 +4559,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
         }
         _ => Ok(None),
     }
-}
+}}
 
 /// Replaces the object values of an `NSComboBox`.
 unsafe fn populate_combo_items(combo: id, items: &[String]) {
@@ -4594,7 +4594,7 @@ unsafe fn set_native_image_fit(image_view: id, fit: ImageFit) {
 
 /// Loads `source` into an `NSImageView`; missing or undecodable files leave
 /// the view empty (standard `NSImage` semantics).
-unsafe fn apply_image_source(image_view: id, source: &str) {
+unsafe fn apply_image_source(image_view: id, source: &str) { unsafe {
     let path = make_nsstring(source);
     let image: id = msg_send![class!(NSImage), alloc];
     let image: id = msg_send![image, initWithContentsOfFile: path];
@@ -4603,7 +4603,7 @@ unsafe fn apply_image_source(image_view: id, source: &str) {
         let _: () = msg_send![image_view, setImage: image];
         release_object(image);
     }
-}
+}}
 
 /// Applies an ISO `YYYY-MM-DD` date to an `NSDatePicker`.
 unsafe fn ns_date_from_iso(iso_date: &str) -> id {
@@ -4621,12 +4621,12 @@ unsafe fn ns_date_from_iso(iso_date: &str) -> id {
     date
 }
 
-unsafe fn apply_date_value(picker: id, iso_date: &str) {
+unsafe fn apply_date_value(picker: id, iso_date: &str) { unsafe {
     let date = ns_date_from_iso(iso_date);
     if date != nil {
         let _: () = msg_send![picker, setDateValue: date];
     }
-}
+}}
 
 fn calendar_date_to_iso(date: CalendarDate) -> String {
     format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
@@ -4657,7 +4657,7 @@ unsafe fn calendar_date_from_picker(picker: id) -> Option<CalendarDate> {
     (parts.next().is_none() && date.is_valid()).then_some(date)
 }
 
-unsafe fn appkit_calendar_date(date: CalendarDate) -> GuiResult<id> {
+unsafe fn appkit_calendar_date(date: CalendarDate) -> GuiResult<id> { unsafe {
     if !date.is_valid() {
         return Err(GuiError::Backend(format!(
             "invalid calendar date: {}-{}-{}",
@@ -4672,7 +4672,7 @@ unsafe fn appkit_calendar_date(date: CalendarDate) -> GuiResult<id> {
         )));
     }
     Ok(native)
-}
+}}
 
 unsafe fn apply_calendar_first_day(picker: id, first_day: CalendarFirstDayOfWeek) -> GuiResult<()> {
     let current: id = msg_send![class!(NSCalendar), currentCalendar];
@@ -4706,7 +4706,7 @@ unsafe fn apply_calendar_first_day(picker: id, first_day: CalendarFirstDayOfWeek
     Ok(())
 }
 
-unsafe fn handle_calendar_action(widget_id: WidgetId, picker: id) {
+unsafe fn handle_calendar_action(widget_id: WidgetId, picker: id) { unsafe {
     let Some(date) = calendar_date_from_picker(picker) else {
         return;
     };
@@ -4728,7 +4728,7 @@ unsafe fn handle_calendar_action(widget_id: WidgetId, picker: id) {
         date,
         selected_dates: vec![date],
     });
-}
+}}
 
 /// Splits a shared-menu shortcut (`"Ctrl+Shift+H"`) into `(key, modifiers)`.
 /// The shared API spells the platform-primary modifier `Ctrl`; on macOS that
@@ -5862,13 +5862,13 @@ unsafe fn make_nsstring(value: &str) -> id {
     Retained::into_raw(s) as id
 }
 
-unsafe fn post_appkit_accessibility_notification(element: id, notification: &str) {
+unsafe fn post_appkit_accessibility_notification(element: id, notification: &str) { unsafe {
     let name = make_nsstring(notification);
     appkit_post_accessibility_notification(element, name);
     release_object(name);
-}
+}}
 
-unsafe fn post_appkit_announcement(element: id, text: &str) {
+unsafe fn post_appkit_announcement(element: id, text: &str) { unsafe {
     let notification = make_nsstring("NSAccessibilityAnnouncementRequestedNotification");
     let key = make_nsstring("NSAccessibilityAnnouncementKey");
     let announcement = make_nsstring(text);
@@ -5880,7 +5880,7 @@ unsafe fn post_appkit_announcement(element: id, text: &str) {
     release_object(announcement);
     release_object(key);
     release_object(notification);
-}
+}}
 
 /// Releases an Objective-C object owned by the backend.
 unsafe fn release_object(object: id) {
