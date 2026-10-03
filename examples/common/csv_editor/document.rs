@@ -210,6 +210,12 @@ impl CsvEditorDocument {
             .any(|state| state.current != state.original)
     }
 
+    pub fn mark_saved(&mut self) {
+        for state in self.cells.values_mut() {
+            state.original = state.current.clone();
+        }
+    }
+
     pub fn undo_depth(&self) -> usize {
         self.undo.len()
     }

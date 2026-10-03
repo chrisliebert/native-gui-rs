@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
@@ -11,7 +11,7 @@ use std::time::SystemTime;
 use csv::{Terminator, WriterBuilder};
 
 use super::document::{CsvEditorDocument, DocumentError};
-use super::parser::{FormatMetadata, HeaderMode, NewlineStyle, RecordTotal};
+use super::parser::{FormatMetadata, NewlineStyle, RecordTotal};
 use super::storage::{CancellationToken, RecordId, StorageError};
 
 static NEXT_TMP_ID: AtomicU64 = AtomicU64::new(1);
@@ -474,10 +474,14 @@ mod tests {
         let (fixture, _scratch, mut doc) = open_test_doc(b"name,qty\napples,2\npears,3\n");
         let cancellation = CancellationToken::new();
 
-        let original_fingerprint = compute_source_fingerprint(&fixture.csv_path(), &cancellation).unwrap();
+        // Create a separate destination file that will be modified externally
+        let dest_path = fixture.0.join("target_file.csv");
+        fs::write(&dest_path, b"initial,target\n").unwrap();
 
-        // Simulate external modification to file
-        fs::write(fixture.csv_path(), b"name,qty\napples,999\npears,3\nexternal,1\n").unwrap();
+        let original_fingerprint = compute_source_fingerprint(&dest_path, &cancellation).unwrap();
+
+        // Simulate external modification to target file
+        fs::write(&dest_path, b"name,qty\napples,999\npears,3\nexternal,1\n").unwrap();
 
         // Try to save with original expected fingerprint without overwrite allowed
         let options = SaveOptions {
@@ -486,14 +490,14 @@ mod tests {
             spreadsheet_safe: false,
         };
 
-        let result = save_document_atomic(&mut doc, &fixture.csv_path(), &options, &cancellation);
+        let result = save_document_atomic(&mut doc, &dest_path, &options, &cancellation);
         assert!(matches!(
             result,
             Err(PersistenceError::ExternalModificationDetected { .. })
         ));
 
         // Original file on disk survives intact!
-        let content = fs::read_to_string(fixture.csv_path()).unwrap();
+        let content = fs::read_to_string(&dest_path).unwrap();
         assert!(content.contains("external,1"));
 
         // Now save with explicit overwrite
@@ -502,7 +506,12 @@ mod tests {
             allow_external_overwrite: true,
             spreadsheet_safe: false,
         };
-        assert!(save_document_atomic(&mut doc, &fixture.csv_path(), &options, &cancellation).is_ok());
+        let save_res = save_document_atomic(&mut doc, &dest_path, &options, &cancellation);
+        assert!(save_res.is_ok());
+
+        let overwritten = fs::read_to_string(&dest_path).unwrap();
+        assert!(overwritten.contains("apples,2"));
+        assert!(overwritten.contains("pears,3"));
     }
 
     #[test]
