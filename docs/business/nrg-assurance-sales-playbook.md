@@ -174,7 +174,7 @@ tracking to the MIT library to measure service marketing. Website analytics,
 if used, require appropriate privacy review and must not expose customer
 application details.
 
-## 8. Publication gates
+## Publication gates
 
 ### Required for exploratory publication
 

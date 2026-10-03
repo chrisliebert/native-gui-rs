@@ -86,7 +86,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 5.5 | polished* |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 5.7 | polished* |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 6.7 | current |
 
 ## Appendices
 
@@ -99,13 +99,14 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-10-03 after the visual widget-reference polish and Cocoa evidence
+Measured 2026-10-03 after the proposed nrg Assurance service-model update,
+the visual widget-reference polish and Cocoa evidence
 refresh (B-695), the Cocoa and test-matrix synchronization (B-665),
 WYSIWYG and accessibility synchronization (B-671), ten-pass documentation
 polish (B-673), and the Road Ahead / Platform Matrix synchronization with Cocoa
 convergence, B-666 wake hooks, dynamic tab height, and CAP-026 GPU contract (B-678):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-107,782 words ≈ **359.3 pages** (`python scripts/check_book.py --pages` is
+108,059 words ≈ **360.2 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -120,9 +121,9 @@ above.
 | Part III | 104 | 64.2 |
 | Part IV | 68 | 56.1 |
 | Part V | 74 | 41.1 |
-| Part VI | 26 | 11.9 |
+| Part VI | 26 | 12.9 |
 | Appendices | 35 | 22.9 |
-| **Total** | **523** | **359.3** |
+| **Total** | **523** | **360.2** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
