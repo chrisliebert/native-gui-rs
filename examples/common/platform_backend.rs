@@ -61,23 +61,13 @@ pub fn make_backend(_app_id: &str) -> GuiResult<NativeBackend> {
     MacosBackend::new()
 }
 
-#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-#[allow(dead_code)]
-pub fn run_event_loop(ui: Ui<NativeBackend>) -> GuiResult<()> {
-    ui.into_backend().run();
-    Ok(())
-}
-
-#[cfg(all(target_os = "windows", feature = "windows-backend"))]
-#[allow(dead_code)]
-pub fn run_event_loop(_ui: Ui<NativeBackend>) -> GuiResult<()> {
-    Win32Backend::run_message_loop()
-}
-
-#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+/// Runs a single-window example until its window closes.
+///
+/// Every backend drives the shared `Ui` event pump rather than a raw native
+/// loop, so layout roots re-run their layout on resize (B-819) and callbacks
+/// registered through `Ui::on_*` fire. `run_until_closed` blocks in
+/// `wait_event` until the backend has an event (no polling).
 #[allow(dead_code)]
 pub fn run_event_loop(mut ui: Ui<NativeBackend>) -> GuiResult<()> {
-    // The Cocoa backend drives AppKit through the shared `Ui` event pump;
-    // `run_until_closed` blocks until the window reports `WindowClosed`.
     ui.run_until_closed(|_event| {})
 }

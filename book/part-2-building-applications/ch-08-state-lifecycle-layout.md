@@ -261,6 +261,16 @@ grow into a layout language. Imperative code reaches `flex_grow` through
 size as its flex basis and absorbs its share of the parent's spare main-axis space on
 every layout pass, which is how `gui_photo_gallery` lets its grid column, tile grid,
 and viewer fill an enlarged window instead of freezing at the default budget.
+Its companion `ui.set_min_size(id, width, height)?` (B-819) records a floor rather
+than a pin, so a pane can keep its designed footprint when the window shrinks and
+still stretch on both axes when it grows. These setters only matter if the shared
+layout pass runs, and that only happens when `Ui` drives the event loop.
+`platform_backend::run_event_loop(ui)` therefore goes through
+`ui.run_until_closed(..)` on every backend now; it no longer hands a dropped `Ui`
+to the native loop. In addition, `show`, `hide` and the other setters that
+invalidate a layout root now re-run that root's layout at its last size before
+the next poll, so a panel that is revealed lays out without a resize. The rules
+every example follows are collected in `docs/guides/resize-guidelines.md`.
 `gap`/`padding` are the exception because the shared
 model now owns them: uniform logical pixels on flow containers (`Container`,
 `GroupBox`), with the taffy tree kept in sync so computed layouts agree, GTK box

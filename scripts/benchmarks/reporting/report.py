@@ -1,0 +1,847 @@
+#!/usr/bin/env python3
+"""Deterministic BENCH-005 analysis; no measurement or adapter execution."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import itertools
+import json
+import math
+import random
+import statistics
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+CONTRACT_ID = "BENCH-001/1.0.0"
+FROZEN_HASHES = {
+    "contract-v1.md": "1f14cd4bfd3b0c0f6bf070bdaaca473e06595e81e63f6358f6b4f2fdba27986c",
+    "contract-v1.json": "4613a9ba65fa484da4e51db07442976a1942f341453c55c9ff2390b017764961",
+}
+ROOT = Path(__file__).resolve().parents[3]
+SLOTS = (
+    ("W1", "startup", "median", "startup", "resident", "process-cold/warm-filesystem"),
+    ("W1", "task", "median", "full-trace", "resident", "process-cold/warm-filesystem"),
+    ("W2/10000x8", "task", "median", "full-trace", "resident", "process-cold/warm-filesystem"),
+    ("W2/100000x8", "task", "median", "full-trace", "resident", "process-cold/warm-filesystem"),
+    ("W3/100000", "visible_latency", "p95", "loaded-probe", "resident", "process-cold/warm-filesystem"),
+    ("W3/1000000", "visible_latency", "p95", "loaded-probe", "resident", "process-cold/warm-filesystem"),
+)
+PROVENANCE = {
+    "repo_commit", "tree", "source", "dependency_lock", "toolchain",
+    "framework_version", "backend_version", "renderer_version", "component",
+    "release_date", "official_docs", "license", "admission", "tauri",
+}
+HOST = {
+    "id", "cpu", "gpu", "ram_bytes", "architecture", "emulation", "os",
+    "kernel", "driver", "power", "display", "refresh_hz", "scale", "font",
+}
+ATTEMPT = {
+    "session", "block", "run_id", "status", "reason", "value", "sample_count",
+    "counts", "complete", "oracle_pass", "visible_pass", "censored",
+    "censor_boundary", "started_utc", "timestamps", "raw", "oracle",
+    "checkpoint", "calibration", "ownership", "loss", "queue_peak",
+}
+CONFIG = {
+    "workload", "geometry", "limits", "sampling", "seed", "operation",
+    "profile", "cache", "optimization", "fixture", "trace", "oracle",
+}
+CELL = {
+    "id", "framework", "scenario", "kpi", "unit", "endpoint", "statistic",
+    "config", "renderer", "admitted_renderer", "provenance", "attempts",
+}
+
+
+class ValidationError(ValueError):
+    """An explicit rejected artifact, not an empty successful report."""
+
+
+def canonical(value: Any) -> bytes:
+    return (json.dumps(value, sort_keys=True, indent=2, ensure_ascii=True,
+                       allow_nan=False) + "\n").encode("utf-8")
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def keys(value: Any, expected: set[str], where: str) -> None:
+    if not isinstance(value, dict) or set(value) != expected:
+        actual = set(value) if isinstance(value, dict) else set()
+        raise ValidationError(
+            f"{where}: schema keys missing={sorted(expected - actual)} "
+            f"unknown={sorted(actual - expected)}")
+
+
+def number(value: Any, where: str, maximum: float | None = None) -> float:
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value < 0
+            or (maximum is not None and value > maximum)):
+        raise ValidationError(f"{where}: expected finite nonnegative number")
+    return float(value)
+
+
+def integer(value: Any, where: str, minimum: int = 0) -> int:
+    if type(value) is not int or value < minimum:
+        raise ValidationError(f"{where}: expected integer >= {minimum}")
+    return value
+
+
+def text(value: Any, where: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError(f"{where}: required nonempty string")
+    return value
+
+
+def utc(value: Any, where: str) -> None:
+    from datetime import datetime
+
+    text(value, where)
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValidationError(f"{where}: invalid UTC timestamp") from error
+    if stamp.utcoffset() is None or stamp.utcoffset().total_seconds() != 0:
+        raise ValidationError(f"{where}: timestamp must be UTC")
+
+
+def load_contract(directory: Path) -> dict[str, Any]:
+    for name, expected in FROZEN_HASHES.items():
+        if digest((directory / name).read_bytes()) != expected:
+            raise ValidationError(f"{name}: frozen contract hash mismatch")
+    return json.loads((directory / "contract-v1.json").read_bytes())
+
+
+def expanded_order(frameworks: list[str], block: int, session: int) -> list[str]:
+    mask = (1 << 64) - 1
+    state = ((770 ^ ((block * 6364136223846793005) & mask))
+             + session * 1442695040888963407) & 0xFFFFFFFF
+    result = list(frameworks)
+    for index in range(len(result) - 1, 0, -1):
+        state = (1664525 * state + 1013904223) & 0xFFFFFFFF
+        other = state % (index + 1)
+        result[index], result[other] = result[other], result[index]
+    return result
+
+
+def w1_trace() -> bytes:
+    records = []
+    for tick in range(250):
+        group = tick % 10
+        records.extend([
+            ["text", 4 * group, "" if tick % 5 == 0 else f" v{tick} "],
+            ["toggle", 4 * group + 1],
+            ["integer", 4 * group + 2, -1 if tick % 7 == 0 else tick % 101],
+            ["choice", 4 * group + 3, tick % 3],
+        ])
+    for group in range(10):
+        records.extend([["text", 4 * group, f" final{group} "],
+                        ["integer", 4 * group + 2, group]])
+    records.append(["focus", 0])
+    records.extend(["tab", field] for field in range(1, 41))
+    records.extend([["shift-tab", 39], ["resize", 960, 640],
+                    ["resize", 1200, 800], ["save", 40]])
+    return b"".join((json.dumps(record, separators=(",", ":"), ensure_ascii=False)
+                     + "\n").encode("utf-8") for record in records)
+
+
+def track(cell: dict[str, Any]) -> tuple[Any, ...]:
+    config = cell.get("config", {})
+    return tuple(cell.get(name) for name in ("scenario", "kpi", "statistic")) + tuple(
+        config.get(name) for name in ("operation", "profile", "cache"))
+
+
+def quantile(values: list[float], probability: float) -> float:
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * probability
+    lower = math.floor(position)
+    fraction = position - lower
+    return ordered[lower] * (1 - fraction) + ordered[math.ceil(position)] * fraction
+
+
+def nearest_rank(values: list[float], probability: float) -> float:
+    if not values:
+        raise ValidationError("empty action samples")
+    return sorted(values)[math.ceil(probability * len(values)) - 1]
+
+
+def metrics(nrg: float, comparator: float, kpi: dict[str, Any]) -> dict[str, Any]:
+    delta = nrg - comparator
+    direction = kpi["direction"]
+    benefit = comparator - nrg if direction == "lower" else delta
+    duration = kpi["id"] in {"startup", "visible_latency", "task",
+                             "delivery_age", "reopen", "build"}
+    return {
+        "nrg": nrg, "comparator": comparator, "absolute_delta": delta,
+        "signed_percent_delta": 100 * delta / comparator if comparator else None,
+        "benefit": benefit if direction in {"lower", "higher"} else None,
+        "relative_benefit": (benefit / comparator if comparator else None)
+        if direction in {"lower", "higher"} else None,
+        "speedup": comparator / nrg if duration and nrg else None,
+        "undefined": ([ "percent: zero comparator" ] if not comparator else [])
+        + ([ "speedup: zero nrg duration" ] if duration and not nrg else [])
+        + ([ "speedup: not an equivalent-task duration" ] if not duration else []),
+    }
+
+
+def paired_statistics(pairs: list[tuple[float, float]], kpi: dict[str, Any],
+                      policy: dict[str, Any]) -> dict[str, Any]:
+    """Resample independent whole pairs, never actions or unpaired launches."""
+    nrg = statistics.median(pair[0] for pair in pairs)
+    comparator = statistics.median(pair[1] for pair in pairs)
+    point = metrics(nrg, comparator, kpi)
+    if kpi["direction"] == "exact":
+        point.update(intervals={key: None for key in (
+            "absolute_delta", "signed_percent_delta", "benefit", "relative_benefit", "speedup")},
+                     p_value=None, randomization="not-applicable: deterministic bytes",
+                     paired_blocks=len(pairs))
+        return point
+    samples: dict[str, list[float]] = {
+        key: [] for key in ("absolute_delta", "signed_percent_delta", "benefit",
+                           "relative_benefit", "speedup")
+    }
+    rng = random.Random(policy["seed"])
+    for _ in range(policy["bootstrap_resamples"]):
+        selected = [pairs[rng.randrange(len(pairs))] for _ in pairs]
+        result = metrics(statistics.median(p[0] for p in selected),
+                         statistics.median(p[1] for p in selected), kpi)
+        for key in samples:
+            if result[key] is not None:
+                samples[key].append(result[key])
+    tail = (1 - policy["confidence"]) / 2
+    point["intervals"] = {
+        key: [quantile(values, tail), quantile(values, 1 - tail)]
+        if len(values) == policy["bootstrap_resamples"] else None
+        for key, values in samples.items()
+    }
+    differences = [left - right for left, right in pairs]
+    observed = abs(math.fsum(differences))
+    nonzero = [value for value in differences if value != 0]
+    if len(nonzero) <= 16:
+        flips = itertools.product((-1, 1), repeat=len(nonzero))
+        trials = 1 << len(nonzero)
+        method = "exact-sign-enumeration/add-one"
+    else:
+        rng = random.Random(policy["seed"])
+        trials = policy["bootstrap_resamples"]
+        flips = (tuple(rng.choice((-1, 1)) for _ in nonzero)
+                 for _ in range(trials))
+        method = "seeded-sign-flips/add-one"
+    extreme = sum(abs(math.fsum(sign * value for sign, value in zip(flip, nonzero)))
+                  >= observed for flip in flips)
+    point["p_value"] = (extreme + 1) / (trials + 1)
+    point["randomization"] = method
+    point["paired_blocks"] = len(pairs)
+    return point
+
+
+def holm(p_values: dict[str, float], alpha: float) -> dict[str, Any]:
+    ordered = sorted(p_values, key=lambda key: (p_values[key], key))
+    result = {}
+    running = 0.0
+    for index, key in enumerate(ordered):
+        running = max(running, (len(ordered) - index) * p_values[key])
+        adjusted = min(1.0, running)
+        result[key] = {"adjusted_p": adjusted, "reject": adjusted <= alpha}
+    return result
+
+
+def practical(result: dict[str, Any], kpi: dict[str, Any]) -> str:
+    if kpi["direction"] not in {"lower", "higher"}:
+        return "descriptive" if kpi["direction"] == "exact" else "exploratory"
+    if not result["comparator"]:
+        return "inconclusive"
+    absolute = kpi["absolute_floor"]
+    relative = kpi["relative_floor"]
+    margin = max(absolute, relative * result["comparator"])
+    result["practical_margin"] = margin
+    interval = result["intervals"]["benefit"]
+    relative_interval = result["intervals"]["relative_benefit"]
+    if interval is None or relative_interval is None:
+        return "inconclusive"
+    if interval[0] > margin and relative_interval[0] > relative:
+        return "win"
+    if interval[1] < -margin and relative_interval[1] < -relative:
+        return "loss"
+    if interval[0] >= -margin and interval[1] <= margin:
+        return "practical-equivalence"
+    return "inconclusive"
+
+
+class Artifacts:
+    def __init__(self, root: Path, manifest: Any):
+        if not isinstance(manifest, dict):
+            raise ValidationError("artifacts: expected checksum manifest")
+        self.root = root.resolve()
+        self.manifest = manifest
+        self.cache: dict[str, bytes] = {}
+        for name in sorted(manifest):
+            self.read(name)
+
+    def read(self, name: Any) -> bytes:
+        text(name, "artifact reference")
+        if name not in self.manifest:
+            raise ValidationError(f"artifact not in immutable manifest: {name}")
+        if name in self.cache:
+            return self.cache[name]
+        path = (self.root / name).resolve()
+        if Path(name).is_absolute() or not path.is_relative_to(self.root):
+            raise ValidationError(f"artifact escapes bundle: {name}")
+        expected = self.manifest[name]
+        if (not isinstance(expected, str) or len(expected) != 64
+                or any(char not in "0123456789abcdef" for char in expected)):
+            raise ValidationError(f"invalid SHA-256: {name}")
+        try:
+            data = path.read_bytes()
+        except OSError as error:
+            raise ValidationError(f"unreadable artifact {name}: {error}") from error
+        if digest(data) != expected:
+            raise ValidationError(f"artifact SHA-256 mismatch: {name}")
+        self.cache[name] = data
+        return data
+
+    def json(self, name: Any) -> Any:
+        try:
+            return parse_json(self.read(name))
+        except (ValueError, UnicodeError) as error:
+            raise ValidationError(f"invalid JSON artifact {name}: {error}") from error
+
+
+def parse_json(data: bytes) -> Any:
+    def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValidationError(f"duplicate JSON key: {key}")
+            result[key] = value
+        return result
+
+    def invalid(value: str) -> None:
+        raise ValidationError(f"nonfinite JSON constant: {value}")
+
+    return json.loads(data, object_pairs_hook=unique, parse_constant=invalid)
+
+
+def scenario_workload(scenario: str, contract: dict[str, Any]) -> str:
+    base = scenario.split("/")[0]
+    if base not in contract["workloads"] and base != "idle":
+        raise ValidationError(f"unknown scenario: {scenario}")
+    allowed = {entry["task"] for entry in contract["base_feasibility"]}
+    allowed.update(f"W2-L/{entry['rows']}x{entry['columns']}/{entry['profile']}"
+                   for entry in contract["grid_feasibility"])
+    if scenario not in allowed or base == "W4":
+        raise ValidationError(f"scenario is not frozen/scored: {scenario}")
+    return base
+
+
+def validate_cell(cell: Any, contract: dict[str, Any], artifacts: Artifacts) -> None:
+    keys(cell, CELL, "cell")
+    text(cell["id"], "cell.id")
+    if cell["framework"] not in contract["frameworks"]:
+        raise ValidationError("unknown framework")
+    base = scenario_workload(cell["scenario"], contract)
+    kpis = {kpi["id"]: kpi for kpi in contract["kpis"]}
+    if cell["kpi"] not in kpis:
+        raise ValidationError("unknown KPI")
+    kpi = kpis[cell["kpi"]]
+    if cell["unit"] != kpi["unit"] or cell["endpoint"] != kpi["endpoint"]:
+        raise ValidationError("KPI unit/endpoint mismatch")
+    if cell["statistic"] not in {"median", "p50", "p95", "p99", "exact"}:
+        raise ValidationError("unknown launch estimator")
+    if kpi["direction"] == "exact" and cell["statistic"] != "exact":
+        raise ValidationError("shipping requires exact named artifact bytes")
+    config = cell["config"]
+    keys(config, CONFIG, "config")
+    for name in ("geometry", "limits", "sampling"):
+        if config[name] != contract[name]:
+            raise ValidationError(f"frozen {name} mismatch")
+    expected_workload = contract["workloads"].get(base, {"idle_s": 30})
+    if config["workload"] != expected_workload:
+        raise ValidationError("frozen workload mismatch")
+    if config["seed"] != contract["seeds"].get(base):
+        raise ValidationError("fixture seed mismatch")
+    for name in ("operation", "profile", "cache"):
+        text(config[name], f"config.{name}")
+    if config["cache"] not in {"process-cold/warm-filesystem", "cold-cache", "offscreen"}:
+        raise ValidationError("undeclared cache track")
+    if base == "W2-L" and config["profile"] != cell["scenario"].split("/")[-1]:
+        raise ValidationError("grid profile mismatch")
+    keys(config["optimization"], {"opt_level", "lto", "codegen_units", "jobs",
+                                  "incremental"}, "optimization")
+    if config["optimization"] != {
+            "opt_level": 3, "lto": False, "codegen_units": 16,
+            "jobs": 4, "incremental": False}:
+        raise ValidationError("optimization mismatch")
+    for name in ("fixture", "trace", "oracle"):
+        artifacts.read(config[name])
+    trace_data = artifacts.read(config["trace"])
+    try:
+        records = [parse_json(line) for line in trace_data.splitlines()]
+    except (ValueError, UnicodeError) as error:
+        raise ValidationError(f"expanded trace is not JSONL: {error}") from error
+    if (not records or not trace_data.endswith(b"\n")
+            or any(not isinstance(record, list) or not record for record in records)):
+        raise ValidationError("expanded trace requires nonempty semantic JSON-array records")
+    if base == "W1" and config["operation"] == "full-trace" and trace_data != w1_trace():
+        raise ValidationError("expanded W1 trace differs from frozen 1065 records")
+    if (base == "W3" and config["operation"] == "loaded-probe"
+            and len(records) != contract["workloads"]["W3"]["probes"]):
+        raise ValidationError("loaded-probe trace must contain 240 probes")
+    text(cell["renderer"], "renderer")
+    if cell["renderer"] != cell["admitted_renderer"]:
+        raise ValidationError("renderer differs from admitted manifest")
+    provenance = cell["provenance"]
+    keys(provenance, PROVENANCE, "provenance")
+    commit = provenance["repo_commit"]
+    if (not isinstance(commit, str) or len(commit) != 40
+            or any(char not in "0123456789abcdef" for char in commit)):
+        raise ValidationError("repo commit must be exact 40-character SHA")
+    for name in ("tree", "source", "dependency_lock", "toolchain", "admission"):
+        artifacts.read(provenance[name])
+    for name in ("framework_version", "backend_version", "renderer_version",
+                 "component", "release_date", "official_docs", "license"):
+        text(provenance[name], f"provenance.{name}")
+    if provenance["release_date"] > "2026-10-03":
+        raise ValidationError("framework release exceeds freeze cutoff")
+    admission = artifacts.json(provenance["admission"])
+    keys(admission, {"framework", "renderer", "source", "dependency_lock",
+                     "reviewers"}, "admission")
+    for name in ("framework", "renderer"):
+        if admission[name] != cell[name]:
+            raise ValidationError(f"admission {name} mismatch")
+    for name in ("source", "dependency_lock"):
+        if admission[name] != provenance[name]:
+            raise ValidationError(f"admission {name} mismatch")
+    keys(admission["reviewers"],
+         {"common_core", "native_ui", "licenses_versions",
+          "resource_ownership", "independent_equivalence", "author"}, "reviewers")
+    for role, identity in admission["reviewers"].items():
+        text(identity, f"reviewer.{role}")
+    if admission["reviewers"]["independent_equivalence"] == admission["reviewers"]["author"]:
+        raise ValidationError("equivalence reviewer must not be adapter author")
+    if cell["framework"] == "tauri":
+        keys(provenance["tauri"],
+             {"frontend", "cli", "plugins", "assets", "webview", "package_manager"},
+             "tauri")
+        for name in ("frontend", "plugins", "assets"):
+            artifacts.read(provenance["tauri"][name])
+        for name in ("cli", "webview", "package_manager"):
+            text(provenance["tauri"][name], f"tauri.{name}")
+    elif provenance["tauri"] is not None:
+        raise ValidationError("Tauri provenance on non-Tauri cell")
+    if not isinstance(cell["attempts"], list):
+        raise ValidationError("attempts: expected list")
+
+
+def validate_attempt(attempt: Any, cell: dict[str, Any],
+                     artifacts: Artifacts, contract: dict[str, Any]) -> list[str]:
+    keys(attempt, ATTEMPT, "attempt")
+    text(attempt["run_id"], "run_id")
+    integer(attempt["block"], "block")
+    if attempt["status"] not in contract["statuses"]:
+        raise ValidationError("unknown attempt status")
+    for flag in ("complete", "oracle_pass", "visible_pass", "censored"):
+        if type(attempt[flag]) is not bool:
+            raise ValidationError(f"{flag}: expected boolean")
+    if attempt["censored"]:
+        number(attempt["censor_boundary"], "censor boundary")
+        if attempt["status"] != "failed":
+            raise ValidationError("right-censored attempt must be failed")
+    elif attempt["censor_boundary"] is not None:
+        raise ValidationError("uncensored attempt has censor boundary")
+    if attempt["status"] != "measured":
+        text(attempt["reason"], "non-measured reason")
+        if attempt["value"] is not None:
+            raise ValidationError("non-measured KPI must be null, never boundary/zero")
+        return [f"{attempt['status']}: {attempt['reason']}"]
+    if attempt["reason"] is not None:
+        raise ValidationError("measured attempt has failure reason")
+    value = number(attempt["value"], "KPI value",
+                   1 if cell["kpi"] == "miss_rate" else None)
+    if not all(attempt[name] for name in ("complete", "oracle_pass", "visible_pass")):
+        raise ValidationError("incomplete/incorrect/invisible measured attempt")
+    utc(attempt["started_utc"], "attempt.started_utc")
+    times = attempt["timestamps"]
+    keys(times, {"start_ns", "end_ns"}, "timestamps")
+    if integer(times["end_ns"], "end_ns") <= integer(times["start_ns"], "start_ns"):
+        raise ValidationError("nonmonotonic raw timestamps")
+    counts = attempt["counts"]
+    keys(counts, {"input", "accepted", "applied", "visible", "expected"}, "counts")
+    for name, count in counts.items():
+        integer(count, f"counts.{name}", 1)
+    if len(set(counts.values())) != 1:
+        raise ValidationError("incomplete input/accepted/applied/visible counts")
+    trace_count = len(artifacts.read(cell["config"]["trace"]).splitlines())
+    if counts["expected"] != trace_count:
+        raise ValidationError("semantic count differs from expanded trace")
+    integer(attempt["sample_count"], "sample_count", 1)
+    if integer(attempt["loss"], "loss") != 0:
+        raise ValidationError("lost work")
+    if integer(attempt["queue_peak"], "queue_peak") > contract["limits"]["queue_batches"]:
+        raise ValidationError("queue bound exceeded")
+    oracle = artifacts.json(attempt["oracle"])
+    keys(oracle, {"expected_sha256", "actual_sha256", "pass"}, "oracle evidence")
+    if (oracle["pass"] is not True
+            or oracle["actual_sha256"] != artifacts.manifest[cell["config"]["oracle"]]
+            or oracle["expected_sha256"] != oracle["actual_sha256"]):
+        raise ValidationError("oracle evidence mismatch")
+    artifacts.read(attempt["checkpoint"])
+    ownership = artifacts.json(attempt["ownership"])
+    keys(ownership, {"verified", "processes", "services", "counter_semantics",
+                     "unresolved", "double_counted"}, "ownership")
+    if (ownership["verified"] is not True or ownership["unresolved"]
+            or ownership["double_counted"] or not ownership["processes"]):
+        raise ValidationError("unresolved/double-counted resource attribution")
+    text(ownership["counter_semantics"], "OS counter semantics")
+    for process in ownership["processes"] + ownership["services"]:
+        keys(process, {"pid", "created", "role"}, "owned process")
+        integer(process["pid"], "pid", 1)
+        text(process["created"], "process creation identity")
+        text(process["role"], "process role")
+    raw = artifacts.json(attempt["raw"])
+    keys(raw, {"run_id", "session", "block", "framework", "scenario", "kpi",
+               "unit", "endpoint", "sample_ids", "samples", "summary",
+               "peak_memory_bytes", "disk_bytes"},
+         "raw samples")
+    if raw["run_id"] != attempt["run_id"]:
+        raise ValidationError("raw run identity mismatch")
+    for name in ("session", "block"):
+        if raw[name] != attempt[name]:
+            raise ValidationError(f"raw {name} identity mismatch")
+    for name in ("framework", "scenario", "kpi", "unit", "endpoint"):
+        if raw[name] != cell[name]:
+            raise ValidationError(f"raw {name} identity mismatch")
+    if (number(raw["peak_memory_bytes"], "peak memory") > contract["limits"]["memory_bytes"]
+            or number(raw["disk_bytes"], "disk") > contract["limits"]["disk_bytes"]):
+        raise ValidationError("resource ceiling exceeded")
+    if not isinstance(raw["samples"], list):
+        raise ValidationError("raw samples must be an array")
+    if len(raw["samples"]) != attempt["sample_count"]:
+        raise ValidationError("raw sample count mismatch")
+    if raw["sample_ids"] != list(range(attempt["sample_count"])):
+        raise ValidationError("incomplete/duplicate action sample identities")
+    samples = [number(item, "raw sample") for item in raw["samples"]]
+    if cell["statistic"] in {"p50", "p95", "p99"}:
+        summary = nearest_rank(samples, int(cell["statistic"][1:]) / 100)
+    elif cell["statistic"] == "exact":
+        if len(samples) != 1:
+            raise ValidationError("exact shipping bytes require one artifact")
+        summary = samples[0]
+    else:
+        summary = statistics.median(samples)
+    if value != summary or number(raw["summary"], "raw summary") != summary:
+        raise ValidationError("summary not derived from immutable samples")
+    calibration = artifacts.json(attempt["calibration"])
+    keys(calibration, {"method", "error_ms", "resolution_ms", "overhead_fraction",
+                       "warmup_launches", "real_display"}, "calibration")
+    error = number(calibration["error_ms"], "observer error")
+    resolution = number(calibration["resolution_ms"], "observer resolution")
+    overhead = number(calibration["overhead_fraction"], "observer overhead")
+    issues = []
+    if overhead > contract["sampling"]["observer_max_overhead_fraction"]:
+        issues.append("observer overhead exceeds 1%")
+    if error > contract["sampling"]["observer_max_error_ms"]:
+        issues.append("clock/observer error exceeds 1 ms")
+    if (calibration["method"] not in {"compositor-confirmed", "external-changed-region"}
+            or calibration["real_display"] is not True):
+        issues.append("presentation observation unresolved/offscreen")
+    if calibration["warmup_launches"] != contract["sampling"]["warmup_launches"]:
+        issues.append("warmup policy mismatch")
+    if cell["statistic"] in {"p95", "p99"}:
+        tail = 100 - int(cell["statistic"][1:])
+        if attempt["sample_count"] < 1000 or attempt["sample_count"] * tail < 1000:
+            issues.append("tail is exploratory: inadequate per-launch observations")
+    if resolution == 0:
+        issues.append("observer resolution must be positive")
+    return issues
+
+
+def generate(bundle: dict[str, Any], root: Path,
+             contract: dict[str, Any], input_hash: str) -> dict[str, Any]:
+    keys(bundle, {"schema", "synthetic", "contract_id", "contract_hashes",
+                  "artifacts", "host", "sessions", "commands", "cells"}, "bundle")
+    if bundle["schema"] != "BENCH-005/report-input/1":
+        raise ValidationError("unknown reporting-local input schema")
+    if type(bundle["synthetic"]) is not bool:
+        raise ValidationError("synthetic: expected boolean")
+    global_issues = []
+    if bundle["contract_id"] != CONTRACT_ID or bundle["contract_hashes"] != FROZEN_HASHES:
+        global_issues.append("contract identity/hash provenance mismatch")
+    artifacts = Artifacts(root, bundle["artifacts"])
+    keys(bundle["host"], HOST, "host")
+    for name, value in bundle["host"].items():
+        if name in {"ram_bytes", "refresh_hz", "scale"}:
+            number(value, f"host.{name}")
+        elif name == "font":
+            artifacts.read(value)
+        else:
+            text(value, f"host.{name}")
+    keys(bundle["commands"], {"build", "replay", "analyze"}, "commands")
+    for name, command in bundle["commands"].items():
+        text(command, f"commands.{name}")
+    if not isinstance(bundle["sessions"], list) or not isinstance(bundle["cells"], list):
+        raise ValidationError("sessions/cells must be arrays")
+    sessions = {}
+    dates = set()
+    ordinals = set()
+    for session in bundle["sessions"]:
+        keys(session, {"id", "ordinal", "started_utc", "orders", "pair_orders"}, "session")
+        text(session["id"], "session.id")
+        utc(session["started_utc"], "session.started_utc")
+        ordinal = integer(session["ordinal"], "session.ordinal")
+        if session["id"] in sessions or ordinal in ordinals:
+            raise ValidationError("duplicate session identity/ordinal")
+        sessions[session["id"]] = session
+        ordinals.add(ordinal)
+        dates.add(session["started_utc"])
+        for name, frameworks in (("orders", contract["frameworks"]),
+                                 ("pair_orders", ["nrg", "tauri"])):
+            expected = [expanded_order(frameworks, block, ordinal)
+                        for block in range(contract["sampling"]["blocks"])]
+            if session[name] != expected:
+                global_issues.append(f"{session['id']}: expanded {name} mismatch")
+    if (len(sessions) != contract["sampling"]["sessions"]
+            or len(dates) != contract["sampling"]["sessions"] or ordinals != {0, 1}):
+        global_issues.append("requires two distinct sessions, ordinals 0 and 1")
+    cells = {}
+    details = []
+    run_ids: set[str] = set()
+    for cell in bundle["cells"]:
+        issues: list[str] = []
+        records = []
+        try:
+            validate_cell(cell, contract, artifacts)
+        except ValidationError as error:
+            issues.append(str(error))
+        if not isinstance(cell, dict):
+            raise ValidationError("cell is not an object")
+        identity = track(cell) + (cell.get("framework"),)
+        if identity in cells:
+            raise ValidationError(f"duplicate cell identity: {identity}")
+        counts: Counter[str] = Counter()
+        censored = 0
+        invalid_count = 0
+        seen_pairs = set()
+        for attempt in cell.get("attempts", []):
+            attempt_issues = []
+            try:
+                attempt_issues = validate_attempt(attempt, cell, artifacts, contract)
+                pair_id = (attempt["session"], attempt["block"])
+                if (pair_id in seen_pairs or attempt["run_id"] in run_ids
+                        or attempt["session"] not in sessions
+                        or attempt["block"] >= contract["sampling"]["blocks"]):
+                    raise ValidationError("duplicate/unknown run/session/block identity")
+                seen_pairs.add(pair_id)
+                run_ids.add(attempt["run_id"])
+            except (ValidationError, KeyError) as error:
+                attempt_issues.append(str(error))
+                invalid_count += 1
+            status = attempt.get("status", "invalid")
+            counts[status] += 1
+            censored += attempt.get("censored") is True
+            records.append({"record": attempt, "issues": attempt_issues})
+        expected_count = contract["sampling"]["blocks"] * contract["sampling"]["sessions"]
+        missing = max(0, expected_count - len(seen_pairs))
+        detail = {"id": cell.get("id"), "identity": list(identity),
+                  "issues": issues, "counts": dict(sorted(counts.items())),
+                  "censored_count": censored, "missing_count": missing,
+                  "validation_invalid_count": invalid_count,
+                  "attempts": records, "cell": cell}
+        cells[identity] = detail
+        details.append(detail)
+    comparisons = []
+    # Include the entire frozen headline family, even when no cell was supplied.
+    slots = set(SLOTS)
+    slots.update(identity[:6] for identity in cells)
+    for scenario, kpi_id, statistic, operation, profile, cache in sorted(slots):
+        kpi = next((k for k in contract["kpis"] if k["id"] == kpi_id), None)
+        for comparator in contract["frameworks"][1:]:
+            identity = (scenario, kpi_id, statistic, operation, profile, cache)
+            left = cells.get(identity + ("nrg",))
+            right = cells.get(identity + (comparator,))
+            for session_id in sorted(sessions):
+                identifier = ":".join((*identity, comparator, session_id))
+                reasons = list(global_issues)
+                row = {"id": identifier, "scenario": scenario, "kpi": kpi_id,
+                       "statistic": statistic, "comparator": comparator,
+                       "operation": operation, "profile": profile, "cache": cache,
+                       "session": session_id, "family": "primary"
+                       if identity in SLOTS else "exploratory",
+                       "reasons": reasons, "statistics": None,
+                       "practical": None, "verdict": "unscorable", "claim": False}
+                comparisons.append(row)
+                if not left or not right or kpi is None:
+                    reasons.append("missing nrg/comparator cell")
+                    continue
+                reasons.extend(left["issues"] + right["issues"])
+                if left["cell"].get("config") != right["cell"].get("config"):
+                    reasons.append("unequal workload/fixture/trace/profile/cache/optimization")
+                if left["cell"].get("config", {}).get("cache") != "process-cold/warm-filesystem":
+                    reasons.append("diagnostic cache track, not primary")
+                paired = []
+                for detail in (left, right):
+                    entries = {item["record"].get("block"): item
+                               for item in detail["attempts"]
+                               if item["record"].get("session") == session_id}
+                    paired.append(entries)
+                    for item in entries.values():
+                        reasons.extend(item["issues"])
+                        if item["record"].get("status") != "measured":
+                            reasons.append("non-measured/failed attempt retained")
+                expected = set(range(contract["sampling"]["blocks"]))
+                if any(set(entries) != expected for entries in paired):
+                    reasons.append("inadequate independent paired blocks")
+                if reasons:
+                    continue
+                pairs = [(paired[0][block]["record"]["value"],
+                          paired[1][block]["record"]["value"])
+                         for block in sorted(expected)]
+                result = paired_statistics(pairs, kpi, contract["sampling"])
+                row["statistics"] = result
+                row["practical"] = practical(result, kpi)
+                if kpi["unit"] == "ms":
+                    resolution = max(
+                        artifacts.json(item["record"]["calibration"])["resolution_ms"]
+                        for entries in paired for item in entries.values())
+                    effect = abs(result["absolute_delta"])
+                    if effect and resolution >= effect:
+                        reasons.append("observer resolution not finer than claimed effect")
+                row["verdict"] = "inconclusive"
+    for session_id in sessions:
+        family = {row["id"]: row["statistics"]["p_value"]
+                  if row["statistics"] and not row["reasons"] else 1.0
+                  for row in comparisons
+                  if row["session"] == session_id and row["family"] == "primary"}
+        corrections = holm(family, contract["sampling"]["holm_alpha"])
+        for row in comparisons:
+            if row["id"] in corrections:
+                row["holm"] = corrections[row["id"]]
+    for row in comparisons:
+        peers = [other for other in comparisons if all(
+            other[key] == row[key] for key in (
+                "scenario", "kpi", "statistic", "operation", "profile", "cache", "comparator"))]
+        candidate = row["practical"]
+        if row["statistics"] and not row["reasons"]:
+            row["verdict"] = candidate if candidate in {"exploratory", "descriptive"} else "inconclusive"
+        gate = (candidate in {"win", "loss", "practical-equivalence"}
+                and len(peers) == contract["sampling"]["sessions"]
+                and not global_issues and row["family"] == "primary"
+                and all(not peer["reasons"] and peer["practical"] == candidate
+                        and (candidate == "practical-equivalence"
+                             or peer.get("holm", {}).get("reject", False))
+                        for peer in peers))
+        if gate:
+            row["verdict"] = candidate
+            row["claim"] = not bundle["synthetic"]
+        if bundle["synthetic"]:
+            row["claim"] = False
+    feasibility = []
+    scenarios = [entry["task"] for entry in contract["base_feasibility"]]
+    scenarios.extend(f"W2-L/{entry['rows']}x{entry['columns']}/{entry['profile']}"
+                     for entry in contract["grid_feasibility"])
+    for scenario in scenarios:
+        for framework in contract["frameworks"]:
+            available = [detail for identity, detail in cells.items()
+                         if identity[0] == scenario and identity[6] == framework]
+            feasibility.append({
+                "scenario": scenario, "framework": framework,
+                "cells": [detail["id"] for detail in available],
+                "reason": None if available else "missing artifact; no evidence inferred",
+            })
+    for detail in details:
+        del detail["cell"]
+    return {
+        "schema": "BENCH-005/report/1", "contract_id": CONTRACT_ID,
+        "contract_hashes": FROZEN_HASHES, "input_sha256": input_hash,
+        "synthetic": bundle["synthetic"], "publishable": False,
+        "evidence_boundary": "Synthetic conformance only; not performance evidence."
+        if bundle["synthetic"] else
+        "Validated submitted artifacts, not independent reproduction or publication approval.",
+        "global_issues": global_issues, "host": bundle["host"],
+        "commands": bundle["commands"], "artifacts": bundle["artifacts"],
+        "policy": contract["sampling"], "cells": sorted(details, key=lambda x: str(x["id"])),
+        "feasibility": feasibility, "comparisons": comparisons,
+        "family_policy": "30 predeclared primary tests per OS/session; absent tests use p=1. "
+        "No exploratory-family correction or headline authorization is inferred.",
+        "winner": None,
+    }
+
+
+def markdown(report: dict[str, Any]) -> bytes:
+    def escape(value: Any) -> str:
+        return str(value).replace("|", "\\|").replace("\n", " ")
+
+    def display(value: Any) -> str:
+        return "undefined" if value is None else f"{value:.8g}"
+
+    lines = ["# BENCH-005 generated report", "", report["evidence_boundary"], "",
+             f"Input SHA-256: `{report['input_sha256']}`",
+             f"Contract: `{CONTRACT_ID}`", "", "No framework-wide winner is computed.",
+             "", "## Validation", ""]
+    lines.extend(f"- {escape(issue)}" for issue in report["global_issues"])
+    lines.extend(["", "## Comparisons", "",
+                  "| Scenario / KPI / session | Comparator | N-C | Signed % | Duration speedup | Verdict | Reasons |",
+                  "|---|---|---:|---:|---:|---|---|"])
+    for row in report["comparisons"]:
+        stats = row["statistics"] or {}
+        lines.append("| " + " | ".join([
+            escape(f"{row['scenario']} / {row['kpi']} / {row['session']}"),
+            escape(row["comparator"]), display(stats.get("absolute_delta")),
+            display(stats.get("signed_percent_delta")), display(stats.get("speedup")),
+            escape(row["verdict"]), escape("; ".join(row["reasons"]))]) + " |")
+        if stats:
+            lines.append("")
+            lines.append(f"<!-- {escape(row['id'])}: paired intervals "
+                         f"{json.dumps(stats['intervals'], sort_keys=True)}; "
+                         f"p={stats['p_value']}; Holm={json.dumps(row.get('holm'), sort_keys=True)} -->")
+    lines.extend(["", "## Attempts (failures are retained)", ""])
+    for cell in report["cells"]:
+        lines.append(f"- {escape(cell['id'])}: statuses={json.dumps(cell['counts'], sort_keys=True)}; "
+                     f"missing={cell['missing_count']}; censored={cell['censored_count']}; "
+                     f"issues={escape('; '.join(cell['issues']))}")
+        for item in cell["attempts"]:
+            if item["issues"]:
+                lines.append(f"  - {escape(item['record'].get('run_id'))}: "
+                             f"{escape('; '.join(item['issues']))}")
+    lines.extend(["", "## Feasibility / missing cells", ""])
+    for cell in report["feasibility"]:
+        lines.append(f"- {escape(cell['scenario'])} / {escape(cell['framework'])}: "
+                     f"{escape(cell['reason'] or ', '.join(cell['cells']))}")
+    lines.extend(["", "## Immutable provenance", ""])
+    for name, checksum in sorted(report["artifacts"].items()):
+        lines.append(f"- `{escape(name)}`: `{checksum}`")
+    lines.extend(["", report["family_policy"], ""])
+    return "\n".join(lines).encode("utf-8")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", required=True, type=Path)
+    parser.add_argument("--json", required=True, type=Path)
+    parser.add_argument("--markdown", required=True, type=Path)
+    parser.add_argument("--contract-dir", type=Path,
+                        default=ROOT / "docs/prds/competitive-task-benchmarks")
+    args = parser.parse_args(argv)
+    try:
+        paths = [args.input.resolve(), args.json.resolve(), args.markdown.resolve()]
+        if len(set(paths)) != 3:
+            raise ValidationError("input and output paths must be distinct")
+        data = args.input.read_bytes()
+        bundle = parse_json(data)
+        contract = load_contract(args.contract_dir)
+        report = generate(bundle, args.input.parent, contract, digest(data))
+        for output in paths[1:]:
+            if output.exists():
+                raise ValidationError(f"refusing to overwrite immutable output: {output}")
+        args.json.write_bytes(canonical(report))
+        args.markdown.write_bytes(markdown(report))
+    except (ValidationError, OSError, ValueError, KeyError, TypeError) as error:
+        print(f"BENCH-005 rejected: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

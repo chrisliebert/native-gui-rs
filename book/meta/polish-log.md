@@ -127,6 +127,18 @@
 - Verification: `python scripts/check_book.py`; `cargo run --example
   mock_todo_board` (PASS).
 
+### Resize guidelines, `Ui::set_min_size`, Ui-driven example loop (2026-10-03 UTC)
+
+- Trigger: B-819. Most `gui_*` examples ignored window resizes. Three causes:
+  they had no layout root, they pinned panes with `set_size`, and
+  `run_event_loop` dropped the `Ui`. Added `Ui::set_min_size`. Layout roots
+  now flush pending invalidations before each event poll. The guidelines
+  live in `docs/guides/resize-guidelines.md`, and
+  `scripts/audit_example_resize.py` audits them.
+- Updated `part-2-building-applications/ch-08-state-lifecycle-layout.md`
+  (paragraph after the `set_flex_grow` one).
+- Verification: `python scripts/check_book.py`; `cargo test --lib`.
+
 ### Photo gallery resize re-layout and `Ui::set_flex_grow` (2026-10-03 UTC)
 
 - Trigger: B-810. `gui_photo_gallery` ignored window resizes because every

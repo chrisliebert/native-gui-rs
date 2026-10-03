@@ -1,0 +1,12 @@
+{
+  "label": "Immutable synthetic conformance specification, not benchmark evidence",
+  "sessions": ["synthetic-session-0", "synthetic-session-1"],
+  "scenario": "W1",
+  "kpi": "task",
+  "statistic": "median",
+  "nrg_sample": 80,
+  "comparator_sample": 100,
+  "semantic_records": 1065,
+  "independent_blocks_per_session": 30,
+  "sample_count_per_launch": 1
+}

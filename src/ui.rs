@@ -894,6 +894,12 @@ pub struct Ui<B: Backend> {
     layout_roots: HashSet<WidgetId>,
     /// Widgets currently hidden via `hide` or `set_visible` (B-657).
     hidden_widgets: HashSet<WidgetId>,
+    /// Last client size each layout root was laid out at (B-819), so
+    /// pending invalidations can be flushed before the next event wait.
+    layout_root_sizes: HashMap<WidgetId, (f32, f32)>,
+    /// Layout minimums recorded by `set_min_size` (B-819); `seed_branch`
+    /// re-applies them on every pass.
+    min_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Degradation mode selected when a Vulkan canvas was created without a
     /// native surface.
     gpu_degraded: HashMap<WidgetId, GpuDegradationPolicy>,
@@ -935,6 +941,8 @@ impl<B: Backend> Ui<B> {
             on_window_resize: HashMap::new(),
             layout_roots: HashSet::new(),
             hidden_widgets: HashSet::new(),
+            min_sizes: HashMap::new(),
+            layout_root_sizes: HashMap::new(),
             gpu_degraded: HashMap::new(),
             gpu_degradation_policy: GpuDegradationPolicy::StrictFail,
             on_menu_item_selected: HashMap::new(),
@@ -1580,6 +1588,43 @@ impl<B: Backend> Ui<B> {
             .style(*node)
             .map(|style| style.flex_grow)
             .map_err(|err| GuiError::Backend(format!("layout error: {err}")))
+    }
+
+    /// Sets the smallest size layout passes may give a widget (B-819).
+    ///
+    /// Unlike [`Self::set_size`], which pins both axes, a minimum leaves the
+    /// widget free to stretch across its parent's cross axis and, with
+    /// [`Self::set_flex_grow`], along the main axis - the usual way to keep a
+    /// designed size for a pane while letting it fill a larger window. A `0`
+    /// component leaves that axis unconstrained; `(0, 0)` clears the minimum.
+    /// Applies on the next [`Self::compute_layout`] or layout-root resize.
+    pub fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        if width < 0 || height < 0 {
+            return Err(GuiError::Backend(
+                "Minimum size must not be negative".to_owned(),
+            ));
+        }
+        if !self.widgets.contains_key(&widget_id) || !self.taffy_nodes.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        let previous = if width == 0 && height == 0 {
+            self.min_sizes.remove(&widget_id)
+        } else {
+            self.min_sizes.insert(widget_id, (width, height))
+        };
+        if previous.unwrap_or((0, 0)) != (width, height) {
+            self.invalidate_layout(widget_id);
+        }
+        Ok(())
+    }
+
+    /// Returns the minimum recorded by [`Self::set_min_size`], `(0, 0)` when
+    /// none is set (B-819).
+    pub fn min_size(&self, widget_id: WidgetId) -> GuiResult<(i32, i32)> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Ok(self.min_sizes.get(&widget_id).copied().unwrap_or((0, 0)))
     }
 
     /// Returns backend-native handle information for a Vulkan canvas widget.
@@ -2430,6 +2475,9 @@ impl<B: Backend> Ui<B> {
         let Some(root_node) = self.taffy_nodes.get(&root_id).copied() else {
             return Err(GuiError::WidgetNotFound(root_id.0));
         };
+        if self.layout_roots.contains(&root_id) {
+            self.layout_root_sizes.insert(root_id, (width, height));
+        }
         // Root sizing: write only when the values change, so a pass with an
         // unchanged window size does not clear the taffy caches below the
         // root (PERF-006).
@@ -2768,15 +2816,20 @@ impl<B: Backend> Ui<B> {
                 next.display = expected_display;
                 changed = true;
             }
-            if next.min_size.width != taffy::style::LengthPercentageAuto::length(0.0) {
-                next.min_size.width = taffy::style::LengthPercentageAuto::length(0.0);
+            // App minimums (`set_min_size`, B-819) survive the reset.
+            let (app_min_width, app_min_height) =
+                self.min_sizes.get(&id).copied().unwrap_or((0, 0));
+            let min_width = app_min_width as f32;
+            if next.min_size.width != taffy::style::LengthPercentageAuto::length(min_width) {
+                next.min_size.width = taffy::style::LengthPercentageAuto::length(min_width);
                 changed = true;
             }
             let min_height = if self.widgets.get(&id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
                 self.min_tabs_height(id)
             } else {
                 0.0
-            };
+            }
+            .max(app_min_height as f32);
             if next.min_size.height != taffy::style::LengthPercentageAuto::length(min_height) {
                 next.min_size.height = taffy::style::LengthPercentageAuto::length(min_height);
                 changed = true;
@@ -3058,6 +3111,8 @@ impl<B: Backend> Ui<B> {
         self.keyed_selection.remove(&widget_id);
         self.layout_roots.remove(&widget_id);
         self.hidden_widgets.remove(&widget_id);
+        self.min_sizes.remove(&widget_id);
+        self.layout_root_sizes.remove(&widget_id);
         if self.focused == Some(widget_id) {
             self.focused = None;
         }
@@ -3559,6 +3614,7 @@ impl<B: Backend> Ui<B> {
     pub fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
             self.drain_task_commands();
+            self.flush_layout_roots();
             if let Some(event) = self.pending_events.pop_front() {
                 return Ok(event);
             }
@@ -3587,6 +3643,7 @@ impl<B: Backend> Ui<B> {
     pub fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         loop {
             self.drain_task_commands();
+            self.flush_layout_roots();
             if let Some(event) = self.pending_events.pop_front() {
                 return Ok(Some(event));
             }
@@ -3866,6 +3923,34 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
+    /// Re-runs layout for every layout root that has pending invalidations
+    /// (B-819).
+    ///
+    /// Called before each event poll/wait, so widgets shown, hidden,
+    /// re-sized or re-attached since the last pass - inside a handler or
+    /// after `dispatch_events` returned - are laid out at the root's last
+    /// known size instead of waiting for the next window resize. Free when
+    /// nothing is scheduled; roots that were never laid out are skipped.
+    fn flush_layout_roots(&mut self) {
+        if self.layout_dirty.is_empty() {
+            return;
+        }
+        let pending: Vec<(WidgetId, (f32, f32))> = self
+            .layout_root_sizes
+            .iter()
+            .filter(|(root, _)| self.layout_roots.contains(root))
+            .filter(|(root, _)| {
+                self.layout_dirty
+                    .iter()
+                    .any(|widget_id| self.chain_reaches_root(*widget_id, **root))
+            })
+            .map(|(root, size)| (*root, *size))
+            .collect();
+        for (root, (width, height)) in pending {
+            let _ = self.compute_layout(root, width, height);
+        }
+    }
+
     /// Removes a window from the set of registered layout roots (B-648).
     /// Returns `true` if the window was registered.
     pub fn remove_layout_root(&mut self, window_id: WidgetId) -> bool {
@@ -3966,6 +4051,11 @@ impl<B: Backend> Ui<B> {
     /// Returns a widget specification by identifier.
     pub fn widget(&self, widget_id: WidgetId) -> Option<&WidgetSpec> {
         self.widgets.get(&widget_id)
+    }
+
+    #[cfg(feature = "e2e")]
+    pub(crate) fn e2e_widget_specs(&self) -> impl Iterator<Item = &WidgetSpec> {
+        self.widgets.values()
     }
 
     /// Returns the number of known widgets.
@@ -4699,6 +4789,87 @@ mod tests {
             ui.set_flex_grow(WidgetId(9_999), 1.0),
             Err(GuiError::WidgetNotFound(9_999))
         );
+    }
+
+    #[test]
+    fn set_min_size_keeps_a_floor_while_panes_stretch_with_the_window() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        let row = ui.create(WidgetKind::Container, None).expect("row");
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .expect("row direction");
+        let sidebar = ui.create(WidgetKind::Container, None).expect("sidebar");
+        let content = ui.create(WidgetKind::Container, None).expect("content");
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, row).expect("attach row");
+        ui.attach(row, sidebar).expect("attach sidebar");
+        ui.attach(row, content).expect("attach content");
+        ui.set_min_size(sidebar, 180, 0).expect("sidebar min");
+        ui.set_min_size(content, 300, 200).expect("content min");
+        ui.set_flex_grow(row, 1.0).expect("row grows");
+        ui.set_flex_grow(content, 1.0).expect("content grows");
+        assert_eq!(ui.min_size(content), Ok((300, 200)));
+        ui.set_layout_root(window).expect("layout root");
+
+        // No pin: the row stretches across the column and the content pane
+        // takes the width the sidebar's floor leaves.
+        ui.compute_layout(window, 900.0, 500.0).expect("layout");
+        assert_eq!(ui.widget(sidebar).and_then(|spec| spec.size), Some((180, 500)));
+        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((720, 500)));
+
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window,
+            width: 1400,
+            height: 800,
+        });
+        ui.dispatch_events(|_| {}).expect("dispatch");
+        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((1220, 800)));
+
+        // Shrinking below the floors keeps them instead of collapsing panes.
+        ui.compute_layout(window, 300.0, 100.0).expect("shrunk");
+        assert_eq!(ui.widget(sidebar).and_then(|spec| spec.size.map(|s| s.0)), Some(180));
+        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((300, 200)));
+
+        ui.set_min_size(sidebar, 0, 0).expect("clear");
+        assert_eq!(ui.min_size(sidebar), Ok((0, 0)));
+        assert!(ui.set_min_size(sidebar, -1, 0).is_err());
+        assert_eq!(
+            ui.set_min_size(WidgetId(9_999), 1, 1),
+            Err(GuiError::WidgetNotFound(9_999))
+        );
+    }
+
+    #[test]
+    fn layout_roots_flush_pending_invalidations_before_the_next_event_wait() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        let panel = ui.create(WidgetKind::Container, None).expect("panel");
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, panel).expect("attach panel");
+        ui.set_flex_grow(panel, 1.0).expect("panel grows");
+        ui.hide(panel).expect("hide panel");
+        ui.set_layout_root(window).expect("layout root");
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window,
+            width: 500,
+            height: 300,
+        });
+        ui.dispatch_events(|_| {}).expect("dispatch");
+        assert_eq!(ui.widget(panel).and_then(|spec| spec.size), Some((0, 0)));
+
+        // Revealing the panel outside any handler schedules a pass that the
+        // next pump runs at the root's last size - no resize needed.
+        ui.show(panel).expect("show panel");
+        ui.dispatch_events(|_| {}).expect("dispatch");
+        assert_eq!(ui.widget(panel).and_then(|spec| spec.size), Some((500, 300)));
+
+        // A window that is not a layout root keeps the opt-in behavior.
+        ui.remove_layout_root(window);
+        ui.hide(panel).expect("hide again");
+        ui.dispatch_events(|_| {}).expect("dispatch");
+        assert_eq!(ui.widget(panel).and_then(|spec| spec.size), Some((500, 300)));
     }
 
     #[test]

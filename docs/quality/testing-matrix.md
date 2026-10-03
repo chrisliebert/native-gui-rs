@@ -12,6 +12,16 @@ Canonical current platform/backend test matrix for `native-gui-rs`. This documen
 | L3 | Native backend smoke | Compile with the native feature + headless launch-to-completion of `gui_*` examples |
 | L4 | Screenshot capture | One screenshot per `gui_widget_*` feature, validated against the manifest |
 
+## In-process E2E driver
+
+The opt-in `e2e` feature currently provides a Mock-only in-process driver for
+shared-graph locators, session-bound element handles, bounded waits, and
+simulated click, text insertion, and checkbox actions. Run its focused tests
+with `cargo test --features e2e e2e::tests`. This is additional Mock evidence,
+not a new platform-matrix cell: it does not verify native input, capture,
+dialogs, visual assertions, or process isolation. Those capabilities remain
+open under B-756 through B-767.
+
 ## Platform/backend matrix
 
 | Matrix Cell ID | OS Runner | Backend | Feature Flag | Test Level | Commands | Artifact | Status |
