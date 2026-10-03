@@ -173,7 +173,8 @@ Three painting stories coexist:
 
 `draw_demo_cube` exists for the Vulkan demo path and paints on demand; real GPU work
 goes through the `VulkanCanvasHandle::Win32 { hwnd, hinstance }` surface handle
-(Chapter 14).
+(Chapter 14). CAP-026 reports `vulkan_surface` and `directx_surface` for this
+host-handle integration; it does not claim a Vulkan SDK or renderer is installed.
 
 ## Accessibility
 

@@ -20,8 +20,8 @@ use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation}
 use crate::VulkanCanvasHandle;
 use crate::{
     AccessibleNotification, AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene,
-    CanvasSurface, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, MenuId,
-    MenuItemId, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    CanvasSurface, Color, ColumnSpec, ContainerDirection, FileChooserMode, GpuSurfaceCapabilities,
+    ImageFit, MenuId, MenuItemId, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
@@ -1296,7 +1296,8 @@ fn theme_css(theme: &Theme) -> String {
     format!(
         concat!(
             "window {{ background-color: {background}; color: {text}; font-size: {body}pt; padding: {xs}px; }}\n",
-            "entry, spinbutton, textview, listbox, treeview, columnview {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
+            "entry, spinbutton, textview, columnview {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
+            "list {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
             "button {{ color: {text}; padding: {sm}px; }}\n",
             "label {{ color: {text}; }}\n",
             "separator {{ background-color: {border}; }}\n",
@@ -1371,6 +1372,19 @@ fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
     }
 }
 
+fn window_content_allocation(window: &gtk::ApplicationWindow) -> (i32, i32) {
+    if let Some(host) = window.child() {
+        let mut child = host.first_child();
+        while let Some(current) = child {
+            child = current.next_sibling();
+            if let Ok(content) = current.downcast::<gtk::Fixed>() {
+                return (content.width(), content.height());
+            }
+        }
+    }
+    (window.width(), window.height())
+}
+
 /// Widget kinds that fill their parent box's cross axis, mirroring the Win32
 /// `layout_plan` rule (`fills_cross_axis`): layout containers and the row
 /// widgets stretch across the box, every other kind keeps its natural cross
@@ -1437,6 +1451,9 @@ fn set_container_scroll_policy(container: &NativeContainer, vertical: bool, hori
 struct NativeContainer {
     scroller: gtk::ScrolledWindow,
     content: gtk::Box,
+    positioned_layer: gtk::Fixed,
+    overlay: gtk::Overlay,
+    positioning_enabled: bool,
     /// GroupBox caption frame (`None` for plain containers); `set_text`
     /// updates its label so the kind matches Win32/Cocoa parity (B-411).
     label_frame: Option<gtk::Frame>,
@@ -1743,6 +1760,12 @@ struct NativeDataGrid {
     selection: Rc<RefCell<std::collections::HashSet<(usize, usize)>>>,
 }
 
+struct NativeDataList {
+    scroller: gtk::ScrolledWindow,
+    list: gtk::ListBox,
+    scrolling: bool,
+}
+
 enum NativeWidget {
     Window(gtk::ApplicationWindow),
     Container(NativeContainer),
@@ -1768,7 +1791,7 @@ enum NativeWidget {
     Checkbox(gtk::CheckButton),
     ComboBox(gtk::DropDown),
     ProgressBar(gtk::ProgressBar),
-    DataList(gtk::ListBox),
+    DataList(NativeDataList),
     DataGrid(NativeDataGrid),
     Canvas(gtk::DrawingArea),
     Toolbar(NativeToolbar),
@@ -1897,11 +1920,20 @@ impl NativeWidget {
             NativeWidget::Checkbox(value) => value.upcast_ref(),
             NativeWidget::ComboBox(value) => value.upcast_ref(),
             NativeWidget::ProgressBar(value) => value.upcast_ref(),
-            NativeWidget::DataList(value) => value.upcast_ref(),
+            NativeWidget::DataList(value) if value.scrolling => value.scroller.upcast_ref(),
+            NativeWidget::DataList(value) => value.list.upcast_ref(),
             NativeWidget::DataGrid(value) => value.area.upcast_ref(),
             NativeWidget::Canvas(value) => value.upcast_ref(),
             NativeWidget::Toolbar(value) => value.root.upcast_ref(),
             NativeWidget::Calendar(value) => value.calendar.upcast_ref(),
+        }
+    }
+
+    fn list_box(&self) -> Option<&gtk::ListBox> {
+        match self {
+            NativeWidget::ListView(list) | NativeWidget::TreeView(list) => Some(list),
+            NativeWidget::DataList(list) => Some(&list.list),
+            _ => None,
         }
     }
 }
@@ -1946,6 +1978,8 @@ pub struct GtkBackend {
     /// window children the same way).
     window_hosts: HashMap<WidgetId, gtk::Box>,
     window_content_layers: HashMap<WidgetId, gtk::Fixed>,
+    /// Explicit positions kept separate from flow layout in `GtkBox` parents.
+    widget_positions: HashMap<WidgetId, (i32, i32)>,
     /// Radio-group leader per parent (B-339): GTK draws the radio indicator
     /// only for a `CheckButton` that belongs to a group, so every attached
     /// `RadioButton` joins the (never parented) leader of its parent's
@@ -2037,6 +2071,7 @@ impl GtkBackend {
             theme_provider: None,
             window_hosts: HashMap::new(),
             window_content_layers: HashMap::new(),
+            widget_positions: HashMap::new(),
             radio_groups: HashMap::new(),
             display_bridges: HashMap::new(),
             list_columns: HashMap::new(),
@@ -2211,6 +2246,132 @@ impl GtkBackend {
         self.window_hosts.insert(window_id, host.clone());
         self.window_content_layers.insert(window_id, fixed);
         host
+    }
+
+    fn positioned_layer_for_content(&mut self, content: &gtk::Box) -> Option<gtk::Fixed> {
+        self.widgets.values_mut().find_map(|widget| match widget {
+            NativeWidget::Container(container) | NativeWidget::GroupBox(container)
+                if container.content == *content =>
+            {
+                if !container.positioning_enabled {
+                    if let Some(frame) = &container.label_frame {
+                        frame.set_child(gtk::Widget::NONE);
+                    } else {
+                        container.scroller.set_child(gtk::Widget::NONE);
+                    }
+                    container
+                        .overlay
+                        .set_child(Some(&container.positioned_layer));
+                    container.overlay.add_overlay(&container.content);
+                    container
+                        .overlay
+                        .set_measure_overlay(&container.content, true);
+                    container.content.set_hexpand(true);
+                    container.content.set_vexpand(true);
+                    container.content.set_halign(gtk::Align::Fill);
+                    container.content.set_valign(gtk::Align::Fill);
+                    container.positioned_layer.set_hexpand(true);
+                    container.positioned_layer.set_vexpand(true);
+                    if let Some(frame) = &container.label_frame {
+                        frame.set_child(Some(&container.overlay));
+                    } else {
+                        container.scroller.set_child(Some(&container.overlay));
+                    }
+                    container.positioning_enabled = true;
+                }
+                Some(container.positioned_layer.clone())
+            }
+            _ => None,
+        })
+    }
+
+    fn enable_data_list_scrolling(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(NativeWidget::DataList(data_list)) = self.widgets.get(&widget_id) else {
+            return Ok(());
+        };
+        if data_list.scrolling {
+            return Ok(());
+        }
+
+        let list = data_list.list.clone();
+        let scroller = data_list.scroller.clone();
+        match list.parent() {
+            Some(parent) if parent.is::<gtk::Fixed>() => {
+                let fixed = parent
+                    .downcast::<gtk::Fixed>()
+                    .expect("checked fixed parent");
+                let (x, y) = self
+                    .widget_positions
+                    .get(&widget_id)
+                    .map(|(x, y)| (*x as f64, *y as f64))
+                    .unwrap_or_else(|| fixed.child_position(&list));
+                fixed.remove(&list);
+                scroller.set_child(Some(&list));
+                fixed.put(&scroller, x, y);
+                self.refresh_fixed_content_extent(&fixed);
+            }
+            Some(parent) if parent.is::<gtk::Box>() => {
+                let content = parent.downcast::<gtk::Box>().expect("checked box parent");
+                let previous = list.prev_sibling();
+                content.remove(&list);
+                scroller.set_child(Some(&list));
+                content.insert_child_after(&scroller, previous.as_ref());
+            }
+            Some(_) => {
+                return Err(GuiError::Backend(
+                    "data list has an unsupported parent while enabling scrolling".to_owned(),
+                ));
+            }
+            None => scroller.set_child(Some(&list)),
+        }
+
+        let Some(NativeWidget::DataList(data_list)) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        data_list.scrolling = true;
+        Ok(())
+    }
+
+    fn refresh_fixed_content_extent(&self, fixed: &gtk::Fixed) {
+        let mut width = 0;
+        let mut height = 0;
+        let mut child = fixed.first_child();
+        while let Some(native) = child {
+            child = native.next_sibling();
+            let stored_position = self.widgets.iter().find_map(|(id, widget)| {
+                (widget.widget() == &native)
+                    .then(|| self.widget_positions.get(id).copied())
+                    .flatten()
+            });
+            let (x, y) = stored_position
+                .map(|(x, y)| (x as f64, y as f64))
+                .unwrap_or_else(|| fixed.child_position(&native));
+            let (minimum_width, _, _, _) = native.measure(gtk::Orientation::Horizontal, -1);
+            let (minimum_height, _, _, _) = native.measure(gtk::Orientation::Vertical, -1);
+            width = width.max(
+                (x.ceil() as i32).saturating_add(native.width_request().max(minimum_width).max(0)),
+            );
+            height = height.max(
+                (y.ceil() as i32)
+                    .saturating_add(native.height_request().max(minimum_height).max(0)),
+            );
+        }
+        if width == 0 && height == 0 {
+            fixed.set_size_request(-1, -1);
+        } else {
+            fixed.set_size_request(width, height);
+        }
+    }
+
+    fn refresh_fixed_parent_extent(&self, widget_id: WidgetId) {
+        if let Some(fixed) = self
+            .widgets
+            .get(&widget_id)
+            .and_then(|widget| widget.widget().parent())
+            .and_then(|parent| parent.downcast::<gtk::Fixed>().ok())
+        {
+            self.refresh_fixed_content_extent(&fixed);
+        }
     }
 
     /// Rebuilds a toolbar's native composition (NPC-008b / B-435). Shared by
@@ -2781,7 +2942,7 @@ impl Backend for GtkBackend {
                 let last_size = Cell::new((0, 0));
                 let resize_events = Rc::clone(&events);
                 win.add_tick_callback(move |window, _clock| {
-                    let size = (window.width(), window.height());
+                    let size = window_content_allocation(window);
                     if size.0 > 0 && size.1 > 0 && size != last_size.get() {
                         last_size.set(size);
                         resize_events
@@ -2801,11 +2962,16 @@ impl Backend for GtkBackend {
                     .container_direction
                     .unwrap_or(ContainerDirection::Vertical);
                 let content = gtk::Box::new(gtk_orientation(direction), 6);
+                let overlay = gtk::Overlay::new();
+                let positioned_layer = gtk::Fixed::new();
                 let scroller = gtk::ScrolledWindow::new();
                 scroller.set_child(Some(&content));
                 let container = NativeContainer {
                     scroller,
                     content,
+                    positioned_layer,
+                    overlay,
+                    positioning_enabled: false,
                     label_frame: None,
                 };
                 set_container_scroll_policy(
@@ -2828,6 +2994,8 @@ impl Backend for GtkBackend {
                     .container_direction
                     .unwrap_or(ContainerDirection::Vertical);
                 let content = gtk::Box::new(gtk_orientation(direction), 6);
+                let overlay = gtk::Overlay::new();
+                let positioned_layer = gtk::Fixed::new();
                 let frame = gtk::Frame::new(spec.text.as_deref());
                 frame.set_child(Some(&content));
                 let scroller = gtk::ScrolledWindow::new();
@@ -2835,6 +3003,9 @@ impl Backend for GtkBackend {
                 let container = NativeContainer {
                     scroller,
                     content,
+                    positioned_layer,
+                    overlay,
+                    positioning_enabled: false,
                     label_frame: Some(frame),
                 };
                 set_container_scroll_policy(
@@ -3425,6 +3596,10 @@ impl Backend for GtkBackend {
             WidgetKind::DataList => {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
+                let scroller = gtk::ScrolledWindow::new();
+                scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+                scroller.set_propagate_natural_height(false);
+                scroller.set_propagate_natural_width(false);
                 let items = data_list_items(spec);
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 set_data_list_widget_items(&list, &items, drop_config);
@@ -3432,7 +3607,11 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
 
-                NativeWidget::DataList(list)
+                NativeWidget::DataList(NativeDataList {
+                    scroller,
+                    list,
+                    scrolling: false,
+                })
             }
             WidgetKind::DataGrid => {
                 let area = gtk::DrawingArea::new();
@@ -4656,9 +4835,13 @@ impl Backend for GtkBackend {
                 self.without_echo(|| combo_box.set_selected(index as u32));
                 Ok(())
             }
-            NativeWidget::DataList(list)
-            | NativeWidget::ListView(list)
-            | NativeWidget::TreeView(list) => {
+            NativeWidget::DataList(data_list) => {
+                if let Some(row) = data_list.list.row_at_index(index as i32) {
+                    data_list.list.select_row(Some(&row));
+                }
+                Ok(())
+            }
+            NativeWidget::ListView(list) | NativeWidget::TreeView(list) => {
                 if let Some(row) = list.row_at_index(index as i32) {
                     list.select_row(Some(&row));
                 }
@@ -4701,9 +4884,20 @@ impl Backend for GtkBackend {
         widget.ensure_property(WidgetProperty::SelectedIndices)?;
 
         match widget {
-            NativeWidget::DataList(list)
-            | NativeWidget::ListView(list)
-            | NativeWidget::TreeView(list) => {
+            NativeWidget::DataList(data_list) => {
+                let list = &data_list.list;
+                if !indices.is_empty() {
+                    list.set_selection_mode(gtk::SelectionMode::Multiple);
+                }
+                list.unselect_all();
+                for index in indices {
+                    if let Some(row) = list.row_at_index(*index as i32) {
+                        list.select_row(Some(&row));
+                    }
+                }
+                Ok(())
+            }
+            NativeWidget::ListView(list) | NativeWidget::TreeView(list) => {
                 if !indices.is_empty() {
                     list.set_selection_mode(gtk::SelectionMode::Multiple);
                 }
@@ -4726,12 +4920,7 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::RowDrag)?;
 
-        let Some(list) = (match widget {
-            NativeWidget::ListView(list)
-            | NativeWidget::DataList(list)
-            | NativeWidget::TreeView(list) => Some(list.clone()),
-            _ => None,
-        }) else {
+        let Some(list) = widget.list_box().cloned() else {
             return Err(GuiError::UnsupportedWidget("set_row_drag"));
         };
 
@@ -4809,6 +4998,7 @@ impl Backend for GtkBackend {
     }
 
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        self.enable_data_list_scrolling(widget_id)?;
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -4836,6 +5026,7 @@ impl Backend for GtkBackend {
             picture.set_can_shrink(true);
         }
         widget.widget().set_size_request(width, height);
+        self.refresh_fixed_parent_extent(widget_id);
         Ok(())
     }
 
@@ -4860,7 +5051,18 @@ impl Backend for GtkBackend {
         }
 
         let native = widget.widget();
-        native.set_size_request(width, height);
+        let width_request = if expand_width {
+            native.width_request()
+        } else {
+            width
+        };
+        let height_request = if expand_height {
+            native.height_request()
+        } else {
+            height
+        };
+        native.set_size_request(width_request, height_request);
+        self.refresh_fixed_parent_extent(widget_id);
         native.set_hexpand(expand_width);
         native.set_vexpand(expand_height);
         native.set_halign(if expand_width {
@@ -4927,30 +5129,29 @@ impl Backend for GtkBackend {
             .contains(&widget_id)
             .then(|| (Rc::clone(&self.events), widget_id));
 
-        match widget {
-            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
-                // DX-009/B-569: splice against what the rows currently render
-                // (cell-wise, B-563) so a keyed apply reuses row widgets
-                // instead of rebuilding and keeps the native selection and
-                // the scroll metrics the anchor capability observes.
-                let (columns, groups) = self.list_column_record(widget_id);
-                let previous = row_contents(list);
-                let rows: Vec<Vec<String>> = items.iter().map(|text| vec![text.clone()]).collect();
-                splice_list_rows(
-                    list,
-                    &previous,
-                    &rows,
-                    &columns,
-                    &groups,
-                    drop_config.as_ref(),
-                );
-                if !columns.is_empty() {
-                    update_list_headers(list, &columns, &groups);
-                }
-                Ok(())
-            }
-            _ => Err(GuiError::UnsupportedWidget("set_data_list_items")),
+        let list = match widget {
+            NativeWidget::DataList(data_list) => &data_list.list,
+            NativeWidget::ListView(list) => list,
+            _ => return Err(GuiError::UnsupportedWidget("set_data_list_items")),
+        };
+        // DX-009/B-569: splice against what the rows currently render
+        // (cell-wise, B-563) so a keyed apply reuses row widgets instead
+        // of rebuilding and keeps the native selection and scroll metrics.
+        let (columns, groups) = self.list_column_record(widget_id);
+        let previous = row_contents(list);
+        let rows: Vec<Vec<String>> = items.iter().map(|text| vec![text.clone()]).collect();
+        splice_list_rows(
+            list,
+            &previous,
+            &rows,
+            &columns,
+            &groups,
+            drop_config.as_ref(),
+        );
+        if !columns.is_empty() {
+            update_list_headers(list, &columns, &groups);
         }
+        Ok(())
     }
 
     fn set_list_columns(&mut self, widget_id: WidgetId, columns: &[ColumnSpec]) -> GuiResult<()> {
@@ -5046,19 +5247,15 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::ClearSelection)?;
 
-        match widget {
-            NativeWidget::DataList(list)
-            | NativeWidget::ListView(list)
-            | NativeWidget::TreeView(list) => {
-                list.unselect_all();
-                Ok(())
-            }
-            NativeWidget::DataGrid(grid) => {
-                grid.selection.borrow_mut().clear();
-                grid.area.queue_draw();
-                Ok(())
-            }
-            _ => Err(GuiError::UnsupportedWidget("clear_selection")),
+        if let Some(list) = widget.list_box() {
+            list.unselect_all();
+            Ok(())
+        } else if let NativeWidget::DataGrid(grid) = widget {
+            grid.selection.borrow_mut().clear();
+            grid.area.queue_draw();
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget("clear_selection"))
         }
     }
 
@@ -5067,12 +5264,12 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        match widget {
-            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
-                Ok(list_visible_anchor(list))
-            }
-            NativeWidget::DataGrid(grid) => Ok(grid_visible_anchor(grid)),
-            _ => Ok(None),
+        if let Some(list) = widget.list_box() {
+            Ok(list_visible_anchor(list))
+        } else if let NativeWidget::DataGrid(grid) = widget {
+            Ok(grid_visible_anchor(grid))
+        } else {
+            Ok(None)
         }
     }
 
@@ -5081,16 +5278,14 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        match widget {
-            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
-                scroll_list_to_row(list, index);
-                Ok(())
-            }
-            NativeWidget::DataGrid(grid) => {
-                scroll_grid_to_row(grid, index);
-                Ok(())
-            }
-            _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
+        if let Some(list) = widget.list_box() {
+            scroll_list_to_row(list, index);
+            Ok(())
+        } else if let NativeWidget::DataGrid(grid) = widget {
+            scroll_grid_to_row(grid, index);
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
         }
     }
 
@@ -5246,18 +5441,35 @@ impl Backend for GtkBackend {
     }
 
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        let child_native = widget.widget();
+        let child_native = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+            .widget()
+            .clone();
+        self.widget_positions.insert(widget_id, (x, y));
         if let Some(parent) = child_native.parent() {
-            if let Ok(fixed) = parent.downcast::<gtk::Fixed>() {
-                fixed.move_(child_native, x as f64, y as f64);
+            if let Some(fixed) = parent.downcast_ref::<gtk::Fixed>() {
+                fixed.move_(&child_native, x as f64, y as f64);
+                self.refresh_fixed_content_extent(fixed);
+                return Ok(());
+            }
+            if let Some(content) = parent.downcast_ref::<gtk::Box>() {
+                if let Some(positioned_layer) = self.positioned_layer_for_content(content) {
+                    content.remove(&child_native);
+                    child_native.set_margin_start(0);
+                    child_native.set_margin_top(0);
+                    positioned_layer.put(&child_native, x as f64, y as f64);
+                    self.refresh_fixed_content_extent(&positioned_layer);
+                }
                 return Ok(());
             }
         }
 
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         apply_widget_position(widget, x, y);
         Ok(())
     }
@@ -5267,10 +5479,14 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        if self.widget_positions.contains_key(&widget_id) {
+            return Ok(());
+        }
         let child_native = widget.widget();
         if let Some(parent) = child_native.parent() {
             if let Ok(fixed) = parent.downcast::<gtk::Fixed>() {
                 fixed.move_(child_native, x as f64, y as f64);
+                self.refresh_fixed_content_extent(&fixed);
             }
         }
         Ok(())
@@ -5376,6 +5592,17 @@ impl Backend for GtkBackend {
 
     fn display_capabilities(&self) -> crate::DisplayCapabilities {
         crate::DisplayCapabilities::all()
+    }
+
+    fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
+        GpuSurfaceCapabilities {
+            vulkan_surface: true,
+            metal_surface: false,
+            directx_surface: false,
+            raw_window_handle: false,
+            diagnostic_placeholder: false,
+            headless_emulation: false,
+        }
     }
 
     fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
@@ -5926,8 +6153,8 @@ impl Backend for GtkBackend {
                 });
             }
 
-            return Err(GuiError::Backend(
-                "Unsupported GTK display backend for VulkanCanvas handle extraction".to_owned(),
+            return Err(GuiError::UnsupportedCapability(
+                "vulkan_surface".to_owned(),
             ));
         }
 
@@ -6025,18 +6252,34 @@ impl Backend for GtkBackend {
                 // per-window host box so every child survives (B-449).
                 let _host = self.ensure_window_host(parent, &window);
                 if let Some(fixed) = self.window_content_layers.get(&parent) {
-                    let x = child_native.margin_start();
-                    let y = child_native.margin_top();
+                    let (x, y) = self
+                        .widget_positions
+                        .get(&child)
+                        .copied()
+                        .unwrap_or((child_native.margin_start(), child_native.margin_top()));
                     child_native.set_margin_start(0);
                     child_native.set_margin_top(0);
                     fixed.put(&child_native, x as f64, y as f64);
+                    self.refresh_fixed_content_extent(fixed);
                 }
             }
             Attach::Container(content) => {
-                content.append(&child_native);
-                // GALLERY-005b (B-567): leaves stop filling the cross axis of
-                // a horizontal box, matching the Win32 layout plan.
-                apply_box_child_cross_alignment(&content, &child_native, child_widget.kind());
+                if let Some((x, y)) = self.widget_positions.get(&child).copied() {
+                    let Some(positioned_layer) = self.positioned_layer_for_content(&content) else {
+                        return Err(GuiError::Backend(
+                            "container positioning layer was not initialized".to_owned(),
+                        ));
+                    };
+                    child_native.set_margin_start(0);
+                    child_native.set_margin_top(0);
+                    positioned_layer.put(&child_native, x as f64, y as f64);
+                    self.refresh_fixed_content_extent(&positioned_layer);
+                } else {
+                    content.append(&child_native);
+                    // GALLERY-005b (B-567): leaves stop filling the cross axis of
+                    // a horizontal box, matching the Win32 layout plan.
+                    apply_box_child_cross_alignment(&content, &child_native, child_widget.kind());
+                }
             }
             Attach::Tabs(notebook) => {
                 let position = notebook.n_pages() as usize;
@@ -6109,6 +6352,9 @@ impl Backend for GtkBackend {
         };
 
         let child = widget.widget().clone();
+        let parent_fixed = child
+            .parent()
+            .and_then(|parent| parent.downcast::<gtk::Fixed>().ok());
         if let Some(parent) = child.parent() {
             if let Some(parent_box) = parent.downcast_ref::<gtk::Box>() {
                 parent_box.remove(&child);
@@ -6130,6 +6376,10 @@ impl Backend for GtkBackend {
         }
 
         self.widgets.remove(&widget_id);
+        self.widget_positions.remove(&widget_id);
+        if let Some(parent) = parent_fixed {
+            self.refresh_fixed_content_extent(&parent);
+        }
         self.window_hosts.remove(&widget_id);
         self.window_content_layers.remove(&widget_id);
         // INPUT-001a (B-532): the completion wiring goes with the widget.
@@ -8212,6 +8462,28 @@ mod tests {
     }
 
     #[test]
+    fn theme_applies_surface_and_text_tokens_to_gtk_list_nodes() {
+        let theme = Theme::dark();
+        let css = theme_css(&theme);
+        let list_rule = format!(
+            "list {{ background-color: {}; color: {}; border-color: {}; padding: {}px; }}",
+            rgb(theme.colors.surface),
+            rgb(theme.colors.text),
+            rgb(theme.colors.border),
+            theme.spacing.sm,
+        );
+
+        assert!(
+            css.contains(&list_rule),
+            "GtkListBox uses the `list` CSS node and must receive theme surface/text tokens"
+        );
+        assert!(
+            !css.contains("listbox"),
+            "theme CSS must not target the obsolete GtkListBox node name"
+        );
+    }
+
+    #[test]
     fn invalid_setters_return_typed_errors() {
         let mut backend = backend();
         let id = create(&mut backend, 15, WidgetKind::Label, Some("Label"));
@@ -8340,8 +8612,9 @@ mod tests {
             let NativeWidget::DataList(native) = backend.widgets.get(&list).unwrap() else {
                 panic!()
             };
-            assert_eq!(native.selection_mode(), gtk::SelectionMode::Multiple);
+            assert_eq!(native.list.selection_mode(), gtk::SelectionMode::Multiple);
             let selected: Vec<i32> = native
+                .list
                 .selected_rows()
                 .iter()
                 .map(|row| row.index())
@@ -9374,6 +9647,39 @@ mod tests {
         assert!(
             !rigid_c.scroller.propagates_natural_height(),
             "rigid container must not propagate height"
+        );
+    }
+
+    #[test]
+    fn window_root_containers_do_not_propagate_descendant_natural_size() {
+        let mut backend = backend();
+        let window = create(&mut backend, 83, WidgetKind::Window, Some("Window sizing"));
+        let root = create(&mut backend, 84, WidgetKind::Container, None);
+        let content = create(&mut backend, 85, WidgetKind::Label, Some("Root content"));
+        backend.add_child(root, content).unwrap();
+
+        {
+            let NativeWidget::Container(container) = backend.widgets.get(&root).unwrap() else {
+                panic!("root container");
+            };
+            assert!(
+                container.scroller.propagates_natural_height(),
+                "unattached containers keep natural-size propagation"
+            );
+        }
+
+        backend.add_child(window, root).unwrap();
+
+        let NativeWidget::Container(container) = backend.widgets.get(&root).unwrap() else {
+            panic!("root container");
+        };
+        assert!(
+            !container.scroller.propagates_natural_width(),
+            "a window root must not make the window wider than its requested size"
+        );
+        assert!(
+            !container.scroller.propagates_natural_height(),
+            "a window root must not make the window taller than its requested size"
         );
     }
 

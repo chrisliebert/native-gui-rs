@@ -86,8 +86,9 @@ synthetic files, and cleanup on success, failed launch, and SIGTERM without GTK.
 Inspect the native images separately: deterministic state does not prove that
 every column fits the virtual display. In the B-731 scratch review, a larger
 2560-by-1600 Xvfb display was needed to show all three Todo Board columns; its
-two captures had zero differing pixels. Canonical replacement and gallery
-verification remain pending the B-730 coordinator gate.
+two captures had zero differing pixels. After the B-730 gate, the canonical
+Todo Board and File Manager frames were refreshed and the gallery checks passed;
+the larger display is still necessary for complete visual inspection.
 
 The B-727 canonical Linux `gui_notepad` recapture was made after the GTK
 allocation and layout regressions passed. Visual inspection confirmed that the
@@ -103,6 +104,22 @@ inside their cells and adjacent Owner values remain readable; GTK still uses
 uniform grid metrics, so this capture does not claim custom column-width support.
 The full-resolution evidence is
 [the Linux GTK DataGrid capture](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png).
+
+The Wave 13 B-667 re-triage built and scratch-captured all 14 requested GTK
+examples before comparing them with the stored images. Only
+`gui_folder_watcher` and `gui_process_monitor` were stale and recaptured. The
+other frames were not overwritten to disguise current-code issues: seven
+examples show top-level sizing/vertical allocation overflow (B-734), and the
+File Manager's TreeView/ListView rows have near-white text on white backgrounds
+(B-735). Both findings remain open for backend work.
+
+B-732 added `gui_socket_chat` to the Linux demo allowlist and captured a clean
+native frame: the connected echo server, welcome transcript, and controls are
+visible without contamination or clipping. B-696's Linux calendar cell was
+also captured; the Linux lane now has 59 of 61 examples, with the two GTK
+dialogs still pending. The Windows lane's six outstanding captures remain
+outside this Linux pass. The Socket Chat frame is
+[the Linux GTK Socket Chat capture](../../docs/screenshots/linux/widgets/gui_socket_chat.png).
 
 The verifying script then enforces the manifest's invariants in both directions:
 

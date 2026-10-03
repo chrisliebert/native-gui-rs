@@ -7,6 +7,13 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- CAP-026 GPU surface discovery and degradation policy APIs (B-719):
+  `GpuSurfaceCapabilities`, `Ui::supports_capability`,
+  `Ui::gpu_surface_capabilities`, and configurable strict/placeholder/2D
+  fallback policy; GTK4 and Win32 report host Vulkan handles, Cocoa reports a
+  typed `UnsupportedCapability("vulkan_surface")`, and Mock tests simulate both
+  degradation paths. Native placeholder rendering, 2D fallback renderers, and
+  Metal surfaces remain unsupported.
 - GTK worker posts now wake a blocked GLib main-context wait and drain through
   the internal `TasksPending` marker (B-686).
 - Added a current nrg press release and prominent README links to the proposed
@@ -63,6 +70,20 @@ The format is based on Keep a Changelog.
     as B-721 (B-690).
 
 ### Fixed
+- GTK top-level windows no longer overflow to the display's full height on
+  fresh captures. GTK was treating computed flex-child allocations as
+  minimum-size requests on expandable axes, using `GtkBox` margins as if they
+  were absolute positioning, and letting explicitly sized `DataList`s
+  propagate their natural height; expandable-axis sizing is now fixed, a lazy
+  `GtkFixed` overlay with tracked extents positions only explicitly placed
+  children, and explicitly sized `DataList`s scroll instead of growing
+  (`gui_calculator`, `gui_access`, `gui_taborder`, `gui_keyboard`,
+  `gui_controls_lab`, `gui_todo_board`, `gui_file_manager`; B-734).
+- GTK list/tree rows no longer render unreadable near-white text on a white
+  surface in Dark mode. The shared theme CSS targeted the obsolete `listbox`
+  selector while GTK4's `GtkListBox`-backed TreeView/ListView widgets expose
+  the `list` node; theme tokens now target `list` directly (`gui_file_manager`;
+  B-735).
 - Linux app/demo captures now launch each example with a fresh temporary HOME
   and isolated XDG config/data/cache/state/runtime directories, with cleanup on
   success, failure, and interruption (B-731). File Manager uses synthetic files,

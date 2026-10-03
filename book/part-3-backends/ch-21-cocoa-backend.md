@@ -8,9 +8,11 @@ examples launch and render with window-scoped Retina captures under B-645), powe
 container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
 that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
 What remains in development: direct GPU surfaces,
-and continuous visual regression sweeps. Cocoa currently returns
-`UnsupportedWidget("vulkan_canvas")`; the degradation and discovery behavior proposed
-by [CAP-026](../../docs/decisions/cap-026-gpu-surface-contract.md) is not implemented.
+and continuous visual regression sweeps. Cocoa reports `vulkan_surface` unavailable
+through CAP-026 and returns `UnsupportedCapability("vulkan_surface")` when a
+`VulkanCanvas` is created. Native diagnostic/2D fallback rendering and Metal
+surfaces are not implemented; see the
+[CAP-026 decision record](../../docs/decisions/cap-026-gpu-surface-contract.md).
 
 Read this chapter as an architectural deep dive and an engineering runbook. We examine how a
 Rust GUI library communicates with the Objective-C runtime via modern `objc2`, how AppKit's
@@ -148,7 +150,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `DataList` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
 | `DataGrid` | `NSScrollView` + `NSTableView` | `setGridStyleMask:NS_TABLE_GRID_LINES`, `setHasHorizontalScroller:YES` | Tabular data grid with string matrix or virtual `DataGridModel`. |
 | `TreeView` | `NSScrollView` + `NSOutlineView` | Driven by `NRGTableBridge` (`NSOutlineViewDataSource`) | Hierarchical outline view with expandable tree nodes and node identities; indented `text` builds the tree when no `tree_items` are given, and the outline starts fully expanded (B-650). |
-| `VulkanCanvas` | *None* | *Returns typed error* | Returns `Err(GuiError::UnsupportedWidget("vulkan_canvas"))`. macOS lacks native Vulkan. |
+| `VulkanCanvas` | *None* | *Returns typed error* | Reports no `vulkan_surface` capability and returns `Err(GuiError::UnsupportedCapability("vulkan_surface"))`; native fallback and Metal remain planned. |
 | `ColorDialog` | `NSButton` + shared `NSColorPanel` | Button target-action opens the panel; panel `changeColor:` | Push button that opens the shared color panel. Emits live `ColorChanged`, then exactly one `ColorSelected` when the panel closes (`Some` if edited, else `None`) (B-691). |
 | `FontDialog` | `NSButton` + shared `NSFontPanel` | Button target-action opens the panel; `changeFont:` | Push button that opens the shared font panel. Emits live `FontChanged` (size clamped), then exactly one `FontSelected` when the panel closes (B-691). |
 | `Calendar` | `NSDatePicker` (graphical style) | `setDateValue:`, `setMinDate:`/`setMaxDate:` | Single selected date, bounds, and weekday convention. `CalendarDateSelected` fires on selection; `CalendarMonthChanged` fires only when the selection crosses a month. Multi-date selection is a typed refusal (B-716). |
@@ -626,7 +628,7 @@ Table 21.3 documents the exact capability boundary on macOS today:
 
 | Feature / Operation | Behavior on macOS | Underlying Technical Reason |
 |---|---|---|
-| `WidgetKind::VulkanCanvas` | `Err(GuiError::UnsupportedWidget("vulkan_canvas"))` | macOS has no native Vulkan driver; Metal is the platform standard. (MoltenVK is not bundled). |
+| `WidgetKind::VulkanCanvas` | `Err(GuiError::UnsupportedCapability("vulkan_surface"))` | Cocoa advertises no Vulkan host surface; MoltenVK is not bundled and no native Metal bridge exists. |
 | `ToolbarOrientation::Vertical` | `Err(GuiError::UnsupportedCapability("toolbar_vertical"))` | `NSToolbar` is strictly window-pinned and horizontal in AppKit. |
 | `DataGrid` Frozen Panes | `Err(GuiError::UnsupportedCapability("data_grid_frozen_panes"))` | `NSTableView` has no native frozen columns or split-pane pinning mechanism. |
 | `Canvas` IME Composition | Silent text commit | `CompositionChanged` preedit events await full `NSTextInputClient` conformance (B-155). |

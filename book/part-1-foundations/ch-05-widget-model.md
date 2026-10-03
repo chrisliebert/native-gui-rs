@@ -42,9 +42,9 @@ For current per-kind options and captioned native previews, use the
 Its chooser distinguishes similar controls, and its composition, lifecycle, and
 event-flow diagrams connect the catalog to application code. Previews reuse the
 gallery's assets; they are not evidence that every lane implements every option.
-In particular, Calendar's shared model is ahead of its native setter mappings,
-and the CAP-026 GPU discovery and degradation APIs remain proposals rather than
-callable methods.
+In particular, Calendar's shared model is ahead of its native setter mappings.
+CAP-026's GPU capability report and degradation policy are callable; native
+diagnostic and 2D fallback rendering remain unavailable outside Mock.
 
 The variant is more than a tag: it selects the native control (Part III documents
 each mapping), the setter surface that applies to the widget, the focusability

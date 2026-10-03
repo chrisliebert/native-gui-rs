@@ -11,8 +11,9 @@
 // the OS clipboard (`NSPasteboard`), `SplitPane` (`NSSplitView`),
 // `FileChooserDialog` (`NSOpenPanel`), `AlertDialog` (`NSAlert` by level), and
 // `Canvas` (an `NRGCanvasView` subclass that replays `CanvasScene`
-// primitives in `drawRect:`). `VulkanCanvas` returns a structured
-// `UnsupportedWidget` because macOS has no portable Vulkan equivalent.
+// primitives in `drawRect:`). CAP-026 reports that no Vulkan surface is
+// available and refuses `VulkanCanvas` with
+// `UnsupportedCapability("vulkan_surface")`.
 //
 // Display metrics (CAP-005c) enumerate the connected `NSScreen`s
 // (`frame`/`visibleFrame`/`backingScaleFactor`, with `NSScreenNumber` as the
@@ -63,7 +64,7 @@
 // tracked in `docs/backlog.md` B-200. Frozen panes and cell-range selection
 // have no plain `NSTableView` equivalent and fail with a typed
 // `GuiError::UnsupportedCapability` instead of silently doing nothing;
-// `VulkanCanvas` keeps its structured `UnsupportedWidget`.
+// `VulkanCanvas` reports the missing `vulkan_surface` capability.
 //
 // Coordinates: the shared model uses top-left coordinates, AppKit views use a
 // bottom-left origin. Each widget keeps its desired top-left frame
@@ -6533,9 +6534,9 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             view
         }
         WidgetKind::VulkanCanvas => {
-            // macOS has no portable Vulkan equivalent; report it honestly
-            // instead of faking a rendering surface.
-            return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
+            return Err(GuiError::UnsupportedCapability(
+                "vulkan_surface".to_owned(),
+            ));
         }
         WidgetKind::Calendar => {
             if spec.calendar_selection_mode != CalendarSelectionMode::Single {
@@ -8504,6 +8505,10 @@ impl Backend for MacosBackend {
         // `NSScreen.screens` enumerates and the screen-parameter observer
         // bridge reports transitions (CAP-005c).
         crate::DisplayCapabilities::all()
+    }
+
+    fn gpu_surface_capabilities(&self) -> crate::GpuSurfaceCapabilities {
+        crate::GpuSurfaceCapabilities::none()
     }
 
     fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {

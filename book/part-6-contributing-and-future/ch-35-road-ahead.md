@@ -96,10 +96,11 @@ capability models; async proxy; the file-manager, paint, gallery, and builder
 example programs at their documented scopes, including the shipped v1 WYSIWYG
 core.
 
-**In progress, with named gaps.** Embedded GPU surface capability degradation and
-Metal bridging (CAP-026, B-664) are proposed but not implemented: Cocoa currently
-returns `GuiError::UnsupportedWidget("vulkan_canvas")`, and neither
-`GuiError::UnsupportedCapability` mapping nor diagnostic placeholders are shipped.
+**In progress, with named gaps.** CAP-026 now ships the shared GPU capability
+report, `Ui::supports_capability`, and strict/diagnostic/2D degradation policy
+surface. Cocoa reports no Vulkan surface and returns
+`GuiError::UnsupportedCapability("vulkan_surface")`; Mock simulates the
+non-strict paths, but native placeholder/2D renderers are not shipped.
 See the [CAP-026 decision record](../../docs/decisions/cap-026-gpu-surface-contract.md)
 and the [testing matrix](../../docs/quality/testing-matrix.md#gpu-surface-capability-status).
 Native Apple Silicon `CAMetalLayer` bridging remains planned under M17;
@@ -185,14 +186,13 @@ without an appropriate legal basis.
   and shipped (M1; 56/61 screenshot examples captured; B-632, B-645, B-696,
   B-650..B-656). Three capture cells remain pending and two Vulkan cells are
   unsupported. The remaining platform disparity on macOS is embedded 3D acceleration:
-  Vulkan is absent, and
-  `WidgetKind::VulkanCanvas` currently returns
-  `GuiError::UnsupportedWidget("vulkan_canvas")`. CAP-026 proposes a
-  `GuiError::UnsupportedCapability` mapping and non-collapsing diagnostic
-  placeholders, but these are not implemented; see the
+  Vulkan is absent, and `WidgetKind::VulkanCanvas` returns
+  `GuiError::UnsupportedCapability("vulkan_surface")`. CAP-026 capability
+  discovery and policy APIs are implemented, but native diagnostic/2D fallback
+  rendering and Metal remain planned; see the
   [decision record](../../docs/decisions/cap-026-gpu-surface-contract.md).
   On macOS, plan core desktop controls as equal and verified, and treat GPU
-  degradation as unimplemented until the tracked work lands.
+  degradation as Mock-only until native fallback work lands.
 - **Toolkit drift.** GTK5, Windows UI evolution, and macOS redesigns will land
   eventually; the architecture's answer (one seam, per-lane adapters) contains the
   cost, but migration work is real.
