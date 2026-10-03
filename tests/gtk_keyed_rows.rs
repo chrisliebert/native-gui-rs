@@ -82,6 +82,8 @@ fn keyed_rows_anchor_and_clear_on_gtk() {
         .expect("create the list");
     ui.set_container_scroll(container, true, false)
         .expect("make the container scroll");
+    ui.set_size(container, 320, 220)
+        .expect("constrain the scroll viewport");
     ui.attach(window, container).expect("attach the container");
     ui.attach(container, list).expect("attach the list");
     ui.set_size(window, 320, 220).expect("size the window");
