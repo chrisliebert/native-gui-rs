@@ -29,7 +29,7 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `Tabs` | Page switcher | `set_tab_items`, `set_selected_index` | `SelectionChanged` | `SysTabControl32` / `Notebook` / `NSTabView` |
 | `Image` | Bitmap display | `set_image_source`, `set_image_fit`† | — | `STATIC (SS_BITMAP)` / `Picture` / `NSImageView` |
 | `DatePicker` | Date entry | `set_date_value` | `DateChanged` | `DATETIMEPICK_CLASS` / `Entry` (formatted) / `NSDatePicker` |
-| `Calendar` | Calendar-view date selection | `set_calendar_selected_dates`, `set_calendar_bounds`, `set_calendar_first_day_of_week`, `set_calendar_selection_mode`† | `CalendarDateSelected`, `CalendarMonthChanged` (shared vocabulary; native wiring lane-dependent) | partial native creation mappings; native setters still capability-gated |
+| `Calendar` | Calendar-view date selection | `set_calendar_selected_dates`, `set_calendar_bounds`, `set_calendar_first_day_of_week`, `set_calendar_selection_mode` | `CalendarDateSelected`, `CalendarMonthChanged` (shared vocabulary; native wiring lane-dependent) | partial native creation mappings; native setters currently return `UnsupportedWidget("calendar")` |
 | `LinkLabel` | Hyperlink text | `set_text`, `set_link_url` | `LinkActivated` | `SysLink`-class / `LinkButton` / `NSButton` (link style) |
 | `TextInput` | Single-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged`, `TextSubmitted` | `EDIT` (subclassed for Enter) / `Entry` / `NSTextField` |
 | `TextArea` | Multi-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged` | `EDIT (ES_MULTILINE)` / `TextView`+`ScrolledWindow` / `NSTextView` |
