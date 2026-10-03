@@ -82,6 +82,7 @@ examples=(
   gui_access
   gui_artprov
   gui_photo_gallery
+  gui_example_browser
   gui_paint
 )
 

@@ -42,7 +42,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 8.3 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 5.4 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.7 | polished* |
-| 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 6.1 | polished* |
+| 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 6.4 | polished* |
 | 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 8.6 | draft |
 | 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 9.6 | draft |
 

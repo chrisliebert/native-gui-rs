@@ -75,6 +75,8 @@ examples=(
   mock_paint
   mock_artprov
   mock_photo_gallery
+  mock_example_browser
+  mock_markpad
 )
 
 # Optional scoped run: explicit example names replace the full list.

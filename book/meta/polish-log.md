@@ -2,6 +2,17 @@
 
 ## Maintenance updates
 
+### CSV document model (2026-10-03 UTC)
+
+- Trigger: B-703, the CSV editor's stable-identity and transactional-history
+  phase.
+- Updated `part-2-building-applications/ch-16-persistence-settings.md` to
+  describe the immutable disk-backed source, edited-cell overlay, all-or-nothing
+  transactions, grouped undo/redo, and remaining native-editor/save/performance
+  gates. Added the new test and module paths to the chapter source list.
+- Verification: `cargo test --test csv_document` passed (4 tests); full suite,
+  default and GTK examples, and `python scripts/check_book.py` passed.
+
 ### Mobile-reference removal (2026-10-03 UTC)
 
 - Trigger: user request to remove all mobile/Android/iOS/tablet references from the

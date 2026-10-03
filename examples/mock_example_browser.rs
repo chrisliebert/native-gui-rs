@@ -1,0 +1,407 @@
+//! Headless walkthrough of the Example Browser (default features, no display).
+//!
+//! Loads the real catalog from this checkout, checks the shared model in
+//! `examples/common/example_browser_core.rs` (categories, search, doc
+//! headers, text wrapping, screenshot fallback, launch commands), then drives
+//! the same `App` that `gui_example_browser` runs natively on `MockBackend`
+//! with `dry_run` set: filter chips, search, row selection, the detail card,
+//! and launching (recorded rather than spawned).
+
+#[path = "common/example_browser_app.rs"]
+mod example_browser_app;
+#[path = "common/example_browser_core.rs"]
+mod example_browser_core;
+
+use example_browser_app::ExampleBrowser;
+use example_browser_core::{
+    about_without_summary, clamp_lines, doc_header, humanize, is_meaningful_diagnostic,
+    widget_kinds, wrap_text, Catalog, Category, ExampleEntry, Filter, LaunchPlan, Platform,
+    SELF_ID,
+};
+use native_gui_rs::app::App;
+use native_gui_rs::backend::mock::MockBackend;
+use native_gui_rs::{Ui, UiEvent};
+use std::path::{Path, PathBuf};
+
+struct Report {
+    passed: usize,
+    failed: usize,
+}
+
+impl Report {
+    fn check(&mut self, name: &str, ok: bool, detail: impl std::fmt::Display) {
+        if ok {
+            println!("[pass] {name} — {detail}");
+            self.passed += 1;
+        } else {
+            println!("[fail] {name} — {detail}");
+            self.failed += 1;
+        }
+    }
+}
+
+fn text(ui: &Ui<MockBackend>, id: native_gui_rs::WidgetId) -> String {
+    ui.widget(id)
+        .and_then(|spec| spec.text.clone())
+        .unwrap_or_default()
+}
+
+fn main() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let mut report = Report {
+        passed: 0,
+        failed: 0,
+    };
+
+    check_model(&root, &mut report);
+    check_app(&root, &mut report);
+
+    println!();
+    if report.failed == 0 {
+        println!("PASS mock_example_browser: {} checks passed", report.passed);
+    } else {
+        println!(
+            "FAIL mock_example_browser: {} passed, {} failed",
+            report.passed, report.failed
+        );
+        std::process::exit(1);
+    }
+}
+
+fn check_model(root: &Path, report: &mut Report) {
+    let catalog = Catalog::load(root);
+    let total = catalog.entries.len();
+    report.check("catalog loads", total >= 20, format!("{total} examples"));
+    report.check(
+        "browser does not list itself",
+        catalog.find(SELF_ID).is_none(),
+        SELF_ID,
+    );
+    report.check(
+        "only gui_* examples are listed",
+        catalog
+            .entries
+            .iter()
+            .all(|entry| entry.id.starts_with("gui_")),
+        "no mock_* or helper binaries",
+    );
+    let by_category: usize = Category::ALL
+        .iter()
+        .map(|category| catalog.count(Some(*category)))
+        .sum();
+    report.check(
+        "categories partition the catalog",
+        by_category == total && Category::ALL.iter().all(|c| catalog.count(Some(*c)) > 0),
+        Category::ALL
+            .iter()
+            .map(|c| format!("{} {}", catalog.count(Some(*c)), c.plural()))
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
+
+    let button = catalog.find("gui_widget_button");
+    report.check(
+        "manifest metadata merges in",
+        button.is_some_and(|entry| {
+            entry.category == Category::Widget
+                && !entry.summary.is_empty()
+                && entry.widgets.iter().any(|kind| kind == "Button")
+                && entry.mock_twin.as_deref() == Some("mock_widget_button")
+        }),
+        "gui_widget_button: widget, summary, Button kind, mock twin",
+    );
+
+    let widgets_only = catalog.filtered(&Filter {
+        category: Some(Category::Widget),
+        query: String::new(),
+    });
+    report.check(
+        "category filter",
+        widgets_only.len() == catalog.count(Some(Category::Widget))
+            && widgets_only
+                .iter()
+                .all(|&index| catalog.entries[index].category == Category::Widget),
+        format!("{} widget examples", widgets_only.len()),
+    );
+    let search = catalog.filtered(&Filter {
+        category: None,
+        query: "TEXT input".to_owned(),
+    });
+    report.check(
+        "search is case-insensitive and all-terms",
+        search
+            .iter()
+            .any(|&index| catalog.entries[index].id == "gui_widget_text_input"),
+        format!("\"TEXT input\" → {} matches", search.len()),
+    );
+    let none = catalog.filtered(&Filter {
+        category: None,
+        query: "zzz-no-such-example".to_owned(),
+    });
+    report.check("search with no matches", none.is_empty(), "empty result");
+
+    report.check(
+        "humanize ids",
+        humanize("gui_widget_text_input") == "Text Input"
+            && humanize("gui_todo_board") == "Todo Board",
+        "Text Input / Todo Board",
+    );
+    let source = "// filepath: x\n//! First line\n//! continues.\n//!\n//! Second.\n\nfn main() {}";
+    report.check(
+        "doc header paragraphs",
+        doc_header(source) == "First line continues.\n\nSecond.",
+        format!("{:?}", doc_header(source)),
+    );
+    report.check(
+        "widget kind scan",
+        widget_kinds(
+            "WidgetKind::Label; WidgetKind::Button; WidgetKind::Label; WidgetKind::default",
+        ) == ["Button", "Label"],
+        "Button, Label",
+    );
+    let wrapped = wrap_text("one two three four five six seven eight nine ten", 14);
+    report.check(
+        "wrap text to width",
+        wrapped.lines().all(|line| line.chars().count() <= 14) && wrapped.lines().count() > 1,
+        format!("{:?}", wrapped),
+    );
+    report.check(
+        "about drops a restated summary",
+        about_without_summary(
+            "Searchable browser of the widget set with a live preview.",
+            "Native lab: a searchable browser of the widget set with a live preview.\n\nMore.",
+        ) == "More."
+            && about_without_summary("Paint pixels.", "Unrelated opening.\n\nMore.")
+                == "Unrelated opening.\n\nMore.",
+        "restated paragraph removed, distinct one kept",
+    );
+    report.check(
+        "clamp lines adds an ellipsis",
+        clamp_lines("a\nb\nc", 2) == "a\nb …",
+        "a / b …",
+    );
+    report.check(
+        "status bar skips driver chatter",
+        !is_meaningful_diagnostic("libEGL warning: DRI3 unavailable")
+            && is_meaningful_diagnostic("thread 'main' panicked at src/main.rs")
+            && is_meaningful_diagnostic("error[E0425]: cannot find value"),
+        "libEGL ignored, panics/errors kept",
+    );
+
+    let fallback = ExampleEntry {
+        shots: vec![
+            example_browser_core::Shot {
+                platform: Platform::Windows,
+                status: "captured".to_owned(),
+                path: Some(PathBuf::from("windows.png")),
+            },
+            example_browser_core::Shot {
+                platform: Platform::Linux,
+                status: "pending".to_owned(),
+                path: None,
+            },
+        ],
+        ..button
+            .cloned()
+            .expect("gui_widget_button is in the catalog")
+    };
+    report.check(
+        "screenshot falls back across platforms",
+        fallback
+            .screenshot(Platform::Linux)
+            .is_some_and(|(shot, _)| shot.platform == Platform::Windows),
+        "Linux pending → Windows capture",
+    );
+
+    if let Some(vulkan) = catalog
+        .entries
+        .iter()
+        .find(|entry| entry.extra_features.iter().any(|f| f == "vulkan-demo"))
+    {
+        let plan = LaunchPlan::cargo(root, vulkan, Some("gtk-backend"), false);
+        report.check(
+            "launch plan adds extra features",
+            plan.command_line()
+                == format!(
+                    "cargo run --quiet --features gtk-backend,vulkan-demo --example {}",
+                    vulkan.id
+                ),
+            plan.command_line(),
+        );
+    }
+    if let Some(entry) = button {
+        let plan = LaunchPlan::cargo(root, entry, None, true);
+        report.check(
+            "launch plan without a backend feature",
+            plan.command_line() == "cargo run --quiet --release --example gui_widget_button",
+            plan.command_line(),
+        );
+    }
+}
+
+fn check_app(root: &Path, report: &mut Report) {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut browser = ExampleBrowser::new(root.to_path_buf());
+    browser.dry_run = true;
+    let window = match browser.build(&mut ui) {
+        Ok(window) => window,
+        Err(error) => {
+            report.check("app builds on Mock", false, error);
+            return;
+        }
+    };
+    let ids = browser.ids;
+    let total = browser.catalog.entries.len();
+    report.check(
+        "app builds on Mock",
+        ui.widget(window).is_some() && ui.widget_count() > 30,
+        format!("{} widgets", ui.widget_count()),
+    );
+
+    let rows = ui
+        .widget(ids.list)
+        .map(|spec| spec.list_rows.len())
+        .unwrap_or(0);
+    report.check(
+        "list shows every example",
+        rows == total && text(&ui, ids.count) == format!("Showing {total} of {total} examples"),
+        text(&ui, ids.count),
+    );
+    let first = browser.catalog.entries[browser.visible[0]].title.clone();
+    report.check(
+        "first row is selected on start",
+        browser.selected == Some(browser.visible[0]) && text(&ui, ids.detail_title) == first,
+        &first,
+    );
+
+    let send = |browser: &mut ExampleBrowser, ui: &mut Ui<MockBackend>, event: UiEvent| {
+        if let Err(error) = browser.update(ui, event) {
+            println!("[warn] update failed: {error}");
+        }
+    };
+
+    send(
+        &mut browser,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: ids.chips[3],
+        },
+    );
+    let widget_count = browser.catalog.count(Some(Category::Widget));
+    report.check(
+        "Widgets chip filters the list",
+        browser.visible.len() == widget_count
+            && ui.widget(ids.list).map(|spec| spec.list_rows.len()) == Some(widget_count),
+        text(&ui, ids.count),
+    );
+
+    send(
+        &mut browser,
+        &mut ui,
+        UiEvent::TextChanged {
+            widget_id: ids.search,
+            text: "button".to_owned(),
+        },
+    );
+    let row = browser
+        .visible
+        .iter()
+        .position(|&index| browser.catalog.entries[index].id == "gui_widget_button");
+    report.check(
+        "search narrows within the category",
+        row.is_some() && browser.visible.len() < widget_count,
+        text(&ui, ids.count),
+    );
+
+    if let Some(row) = row {
+        send(
+            &mut browser,
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.list,
+                selected: None,
+                index: Some(row),
+            },
+        );
+        report.check(
+            "selecting a row renders the card",
+            text(&ui, ids.detail_title) == "Button"
+                && text(&ui, ids.detail_meta).contains("gui_widget_button")
+                && !text(&ui, ids.summary).is_empty()
+                && text(&ui, ids.command).ends_with("--example gui_widget_button"),
+            text(&ui, ids.detail_meta),
+        );
+        report.check(
+            "caption reports screenshot lanes",
+            text(&ui, ids.caption).starts_with("Screenshots"),
+            text(&ui, ids.caption),
+        );
+
+        send(
+            &mut browser,
+            &mut ui,
+            UiEvent::Activated {
+                widget_id: ids.list,
+                index: Some(row),
+            },
+        );
+        report.check(
+            "activating a row launches exactly once",
+            browser.launched.len() == 1
+                && browser.launched[0].ends_with("--example gui_widget_button"),
+            browser.launched.join(" | "),
+        );
+        send(
+            &mut browser,
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.source,
+            },
+        );
+        report.check(
+            "View source opens the example file",
+            browser
+                .launched
+                .last()
+                .is_some_and(|line| line.ends_with("gui_widget_button.rs")),
+            browser.launched.last().cloned().unwrap_or_default(),
+        );
+    }
+
+    send(
+        &mut browser,
+        &mut ui,
+        UiEvent::TextChanged {
+            widget_id: ids.search,
+            text: "zzz-no-such-example".to_owned(),
+        },
+    );
+    report.check(
+        "empty search shows a friendly card",
+        browser.selected.is_none()
+            && text(&ui, ids.detail_title) == "No matching examples"
+            && ui.widget(ids.launch).and_then(|spec| spec.enabled) == Some(false),
+        text(&ui, ids.detail_title),
+    );
+
+    send(
+        &mut browser,
+        &mut ui,
+        UiEvent::TextChanged {
+            widget_id: ids.search,
+            text: String::new(),
+        },
+    );
+    send(
+        &mut browser,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: ids.chips[0],
+        },
+    );
+    report.check(
+        "All chip restores the full catalog",
+        browser.visible.len() == total,
+        text(&ui, ids.count),
+    );
+}

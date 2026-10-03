@@ -129,6 +129,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Composition-only multi-page setup flow with per-page validation, blocked forward navigation, conditional routing that skips billing, and a review page whose commit finishes the wizard.",
         "widget_doc": "examples-index.md#app-style-applications",
     },
+    "gui_example_browser": {
+        "title": "Example Browser",
+        "category": "application",
+        "description": "Branded launcher for every native example: browse by category or search, read each example's description and docs, preview its gallery screenshot, and launch it with one click.",
+        "widget_doc": "examples-index.md#app-style-applications",
+    },
 
     # Demonstrations & Composite Patterns
     "gui_multi_widget": {
