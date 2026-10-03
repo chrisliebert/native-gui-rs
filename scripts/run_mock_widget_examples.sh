@@ -30,6 +30,7 @@ examples=(
   mock_widget_tabs
   mock_widget_image
   mock_widget_date_picker
+  mock_widget_calendar
   mock_widget_link_label
   mock_widget_list_view
   mock_widget_tree_view

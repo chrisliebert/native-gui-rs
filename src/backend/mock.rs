@@ -454,7 +454,7 @@ impl MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        spec.ensure_property(WidgetProperty::CalendarDates)?;
+        spec.ensure_property(WidgetProperty::CalendarBounds)?;
         self.push_event(UiEvent::CalendarMonthChanged {
             widget_id,
             year,
@@ -1326,7 +1326,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        spec.ensure_property(WidgetProperty::CalendarDates)?;
+        spec.ensure_property(WidgetProperty::CalendarBounds)?;
         spec.calendar_min_date = min_date;
         spec.calendar_max_date = max_date;
         Ok(())
@@ -1340,7 +1340,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        spec.ensure_property(WidgetProperty::CalendarDates)?;
+        spec.ensure_property(WidgetProperty::CalendarFirstDayOfWeek)?;
         spec.calendar_first_day_of_week = first_day;
         Ok(())
     }

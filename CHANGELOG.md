@@ -38,6 +38,13 @@ The format is based on Keep a Changelog.
     `NSFontPanel`;
   - live `ColorChanged`/`FontChanged` events;
   - exactly one `ColorSelected`/`FontSelected` when the panel closes (B-691).
+- Dynamic accessibility notifications:
+  - new `AccessibleNotification` enum and a best-effort
+    `Backend::post_accessible_notification` default;
+  - `Ui` forwards successful text, value and focus changes, and announces shown
+    alert/confirm dialogs;
+  - Mock records the requests, and Cocoa posts AppKit notifications;
+  - GTK and Win32 implementations are tracked as B-720 and B-721 (B-690).
 
 ### Fixed
 - Cocoa `set_clipboard_text` no longer aborts. `clearContents` returns
@@ -64,6 +71,12 @@ The format is based on Keep a Changelog.
   APIs as shipped. Implementation is tracked as B-719 (B-715).
 - Cocoa Color and Font dialogs gained dedicated `gui_widget_color_dialog` and
   `gui_widget_font_dialog` examples with Mock twins (B-718).
+- Calendar setters and events:
+  - Mock property guards and events are covered;
+  - Cocoa `NSDatePicker` supports one selected date, bounds, the weekday
+    convention, date selection, and month-change events;
+  - there is a dedicated `gui_widget_calendar` example;
+  - GTK verification and Win32 parity are tracked as B-722 and B-723 (B-716).
 
 ### Changed
 - Polished the widget reference into a visual guide with a task-oriented chooser,
