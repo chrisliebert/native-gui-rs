@@ -2509,6 +2509,7 @@ impl GtkBackend {
                 }
                 ToolbarItem::Tool(tool) => {
                     let button = gtk::ToggleButton::new();
+                    button.add_css_class("flat");
                     button.set_child(Some(&toolbar_button_child(tool, mode)?));
                     // An icon-only tool keeps its label as the tooltip source
                     // (NPC-007 `ToolDisplay` contract).
@@ -2945,6 +2946,21 @@ fn load_image_texture(picture: &gtk::Picture, source: &str) -> GuiResult<()> {
 /// undersized raster, so a malformed art-provider raster becomes a typed
 /// error instead.
 fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> {
+    // B-787: prefer the desktop icon theme so tool art matches the rest of
+    // the GTK desktop (symbolic first, per the GNOME HIG for toolbars; it also
+    // recolors with light/dark themes). The portable raster remains the
+    // fallback for displays whose theme lacks the role.
+    if let Some(display) = gtk::gdk::Display::default() {
+        let theme = gtk::IconTheme::for_display(&display);
+        let symbolic = format!("{}-symbolic", role.xdg_name());
+        for name in [symbolic.as_str(), role.xdg_name()] {
+            if theme.has_icon(name) {
+                let image = gtk::Image::from_icon_name(name);
+                image.set_pixel_size(IconSize::Small.pixels() as i32);
+                return Ok(image);
+            }
+        }
+    }
     let icon = crate::artprov::render_stock_icon(role, IconSize::Small, mode, 1);
     let (width, height) = (icon.width as usize, icon.height as usize);
     if width == 0 || height == 0 || icon.pixels.len() != width * height * 4 {
@@ -4092,6 +4108,9 @@ impl Backend for GtkBackend {
                 // matching the Win32 mapping. Declarative rows are applied
                 // after registration.
                 let root = gtk::Box::new(gtk_toolbar_orientation(spec.toolbar_orientation), 4);
+                // B-787: the theme's tool-strip styling (padding, flat
+                // children) rather than a row of framed push buttons.
+                root.add_css_class("toolbar");
                 NativeWidget::Toolbar(NativeToolbar {
                     root,
                     orientation: spec.toolbar_orientation,
