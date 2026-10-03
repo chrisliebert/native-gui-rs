@@ -14,6 +14,11 @@ The format is based on Keep a Changelog.
   explicit stop rules, then re-capture and docs/book/changelog closeout.
 
 ### Changed
+- Polished the widget reference into a visual guide with a task-oriented chooser,
+  native screenshot previews, a three-platform button comparison, composition,
+  lifecycle, and event-flow diagrams, linked examples, and host-specific run
+  commands. Added the missing Calendar entry and distinguished proposed CAP-026
+  GPU APIs from shipped behavior; corrected selection-setter event notes.
 - Ten-pass documentation polish (`B-673`): tightened desktop-only positioning and
   support boundaries, corrected tutorial dependency/features and contributor
   commands, improved documentation navigation, refreshed GTK/Cocoa backend
