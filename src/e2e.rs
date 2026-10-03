@@ -1200,6 +1200,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                     .e2e_widget_specs()
                     .into_iter()
                     .filter(|s| s.parent == Some(element.widget_id) && self.ui.is_visible(s.id))
+                    .cloned()
                     .collect();
                 for (idx, child_spec) in children.iter().enumerate() {
                     let (cw, ch) = Self::mock_widget_dimensions(child_spec);
@@ -1296,6 +1297,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                             ))
                             && self.ui.is_visible(s.id)
                     })
+                    .cloned()
                     .collect();
 
                 let mut vp_w = 800u32;
@@ -1445,7 +1447,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
             let mut visited = HashSet::new();
             while let Some(parent_id) = cursor {
                 if parent_id == root_id {
-                    result.push(spec);
+                    result.push(spec.clone());
                     break;
                 }
                 if !visited.insert(parent_id) {
@@ -3046,5 +3048,33 @@ mod tests {
 
         driver.ui_mut().set_visible(button, false).unwrap();
         assert!(!elem.is_visible(&driver).unwrap());
+    }
+
+    #[test]
+    fn screenshot_captures_window_element_and_viewport() {
+        let (mut driver, win, button) = driver();
+        let win_img = driver
+            .screenshot(CaptureTarget::Window(win))
+            .expect("window screenshot");
+        assert!(win_img.width() > 0);
+        assert!(win_img.height() > 0);
+        assert_eq!(
+            win_img.data().len(),
+            (win_img.width() * win_img.height() * 4) as usize
+        );
+
+        let elem_img = driver
+            .screenshot(CaptureTarget::Element(Locator::id(button)))
+            .expect("element screenshot");
+        assert!(elem_img.width() > 0);
+        assert!(elem_img.height() > 0);
+
+        let vp_img = driver
+            .screenshot(CaptureTarget::Viewport)
+            .expect("viewport screenshot");
+        assert!(vp_img.width() > 0);
+        assert!(vp_img.height() > 0);
+        let png = vp_img.to_png().expect("to png");
+        assert!(!png.is_empty());
     }
 }

@@ -20,7 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use nrg::{
-    Backend, ContainerDirection, GuiError, GuiResult, TaskEvent, TaskToken, Ui, UiEvent, UiProxy,
+    Backend, ContainerDirection, GuiError, GuiResult, TaskEvent, TaskId, Ui, UiEvent,
     WidgetId, WidgetKind,
 };
 
@@ -1024,7 +1024,7 @@ fn handle_fixture_connection(
     }
 
     let mut parts = trimmed.split_whitespace();
-    let method = parts.next().unwrap_or("GET");
+    let _method = parts.next().unwrap_or("GET");
     let path = parts.next().unwrap_or("/");
 
     let mut headers = HashMap::new();
@@ -1232,7 +1232,7 @@ pub struct InspectorIds {
 
 /// Active in-flight request tracking handle.
 pub struct InFlightHandle {
-    pub token_id: u64,
+    pub token_id: TaskId,
     pub cancel_token: CancelToken,
     pub result_receiver: Arc<Mutex<Option<Result<HttpResponse, TransportError>>>>,
     pub join_handle: Option<thread::JoinHandle<()>>,
@@ -1646,14 +1646,14 @@ impl InspectorApp {
                     }
                 }
             }
-            UiEvent::Task(TaskEvent::Failed { task, error }) => {
+            UiEvent::Task(TaskEvent::Failed { task, message }) => {
                 if self.in_flight.as_ref().map(|f| f.token_id) == Some(*task) {
                     if let Some(mut flight) = self.in_flight.take() {
                         if let Some(h) = flight.join_handle.take() {
                             let _ = h.join();
                         }
                     }
-                    self.apply_failure(ui, error.to_string())?;
+                    self.apply_failure(ui, message.to_string())?;
                 }
             }
             _ => {}

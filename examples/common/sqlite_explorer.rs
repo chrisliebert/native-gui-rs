@@ -229,6 +229,10 @@ impl Database {
     }
 
     pub fn get_table(&self, name: &str) -> Option<&TableSchema> {
+        let raw = name.to_lowercase();
+        if let Some(t) = self.tables.get(&raw) {
+            return Some(t);
+        }
         let clean = unquote_identifier(name).to_lowercase();
         self.tables.get(&clean)
     }
@@ -431,14 +435,15 @@ pub fn unquote_identifier(name: &str) -> &str {
 pub fn check_mutation_forbidden(sql: &str) -> Result<(), SqlError> {
     let trimmed = sql.trim();
     let first_word = trimmed
-        .split_whitespace()
+        .split(|c: char| c.is_whitespace() || c == ';' || c == '(')
         .next()
         .unwrap_or("")
         .to_uppercase();
 
     match first_word.as_str() {
         "INSERT" | "UPDATE" | "DELETE" | "DROP" | "ALTER" | "CREATE" | "REPLACE"
-        | "TRUNCATE" | "VACUUM" | "ATTACH" | "DETACH" => {
+        | "TRUNCATE" | "VACUUM" | "ATTACH" | "DETACH" | "BEGIN" | "COMMIT" | "ROLLBACK"
+        | "REINDEX" => {
             Err(SqlError::ReadOnlyViolation(format!(
                 "Mutation statement '{first_word}' is forbidden in read-only mode"
             )))
@@ -1041,6 +1046,7 @@ fn execute_select(
 }
 
 fn find_joined_col_index(cols: &[JoinedCol], name: &str) -> Option<usize> {
+    let raw = name.to_lowercase();
     let clean = unquote_identifier(name).to_lowercase();
     if clean.contains('.') {
         let parts: Vec<&str> = clean.split('.').collect();
@@ -1048,11 +1054,19 @@ fn find_joined_col_index(cols: &[JoinedCol], name: &str) -> Option<usize> {
             let table = parts[0];
             let col = parts[1];
             return cols.iter().position(|c| {
-                c.table_name.to_lowercase() == table && c.col_name.to_lowercase() == col
+                let t_match = c.table_name.to_lowercase() == table
+                    || unquote_identifier(&c.table_name).to_lowercase() == table;
+                let c_match = c.col_name.to_lowercase() == col
+                    || unquote_identifier(&c.col_name).to_lowercase() == col;
+                t_match && c_match
             });
         }
     }
-    cols.iter().position(|c| c.col_name.to_lowercase() == clean)
+    cols.iter().position(|c| {
+        let c_raw = c.col_name.to_lowercase();
+        let c_clean = unquote_identifier(&c.col_name).to_lowercase();
+        c_raw == raw || c_raw == clean || c_clean == clean || c_clean == raw
+    })
 }
 
 fn evaluate_where(
@@ -1646,6 +1660,8 @@ impl SqliteExplorerApp {
 
         // Run initial query to populate results
         self.run_query_internal(ui)?;
+
+        ui.show(window)?;
 
         Ok(window)
     }

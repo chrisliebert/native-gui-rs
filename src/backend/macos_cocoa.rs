@@ -254,7 +254,7 @@ use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
     AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, CanvasPrimitive,
     CanvasRect, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, TextRun,
-    TextStyle, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// `NSButtonType` values used by checkbox/radio buttons.
@@ -5283,6 +5283,13 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 }
                 Ok(Some(bridge))
             }
+            WidgetKind::RichText => {
+                let doc: id = msg_send![view, documentView];
+                let text_view = if doc != nil { doc } else { view };
+                let delegate = make_rich_text_delegate(spec.id);
+                let _: () = msg_send![text_view, setDelegate: delegate];
+                Ok(Some(delegate))
+            }
             _ => Ok(None),
         }
     }
@@ -7298,7 +7305,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 bar
             }
-            WidgetKind::TextArea => {
+            WidgetKind::TextArea | WidgetKind::RichText => {
                 let scroll: id = msg_send![class!(NSScrollView), alloc];
                 let scroll: id = msg_send![scroll, initWithFrame: rect];
                 let _: () = msg_send![scroll, setHasVerticalScroller: YES];
@@ -8348,6 +8355,36 @@ impl Backend for MacosBackend {
             // Installing is idempotent: a re-set item list keeps the same
             // delegate, whose callbacks read the wiring map.
             let _: () = msg_send![view, setDelegate: delegate];
+        }
+        Ok(())
+    }
+
+    fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let entry = self.native(widget_id)?;
+        if entry.kind != WidgetKind::TextInput {
+            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+        }
+        let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let value = make_nsstring(text);
+            let _: () = msg_send![view, setPlaceholderString: value];
+            release_object(value);
+        }
+        Ok(())
+    }
+
+    fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
+        let entry = self.native(widget_id)?;
+        if entry.kind != WidgetKind::RichText {
+            return Err(GuiError::UnsupportedWidget("set_rich_text_runs"));
+        }
+        let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let doc_view: id = msg_send![view, documentView];
+            let text_view = if doc_view != nil { doc_view } else { view };
+            apply_rich_text_runs(text_view, runs);
         }
         Ok(())
     }
