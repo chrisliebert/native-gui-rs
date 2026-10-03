@@ -194,6 +194,91 @@ fn main() {
     assert_eq!(ui.widget(todo_list).unwrap().data_list_items.len(), 2);
     let _ = std::fs::remove_file(&path);
 
+    // Drag and drop (B-811): every column list is a row drag source and a
+    // drop target.
+    let done_list = board.widgets.column(Column::Done).list;
+    for col in Column::ALL {
+        let spec = ui.widget(board.widgets.column(col).list).unwrap();
+        assert!(spec.row_drag_source && spec.row_drop_target);
+    }
+    let mut drag = |ui: &mut Ui<MockBackend>, events: Vec<UiEvent>| {
+        for event in events {
+            ui.backend_mut().push_event(event);
+        }
+        let mut pending = Vec::new();
+        ui.dispatch_events(|event| pending.append(&mut board.handle_event(event)))
+            .expect("dispatch");
+        let result = board.apply(&pending);
+        board.render(ui).expect("render");
+        (result, board.selection.clone())
+    };
+
+    // Drag the second To Do task into the empty Done column.
+    let ((mutations, quit), selection) = drag(
+        &mut ui,
+        vec![
+            UiEvent::DragStarted {
+                widget_id: todo_list,
+                indices: vec![1],
+            },
+            UiEvent::Dropped {
+                widget_id: done_list,
+                target_index: 0,
+                source_indices: vec![1],
+            },
+        ],
+    );
+    assert_eq!((mutations, quit), (1, false));
+    assert_eq!(
+        ui.widget(todo_list).unwrap().data_list_items,
+        vec!["Ship 1.0".to_owned()]
+    );
+    assert_eq!(
+        ui.widget(done_list).unwrap().data_list_items,
+        vec!["New task from Enter".to_owned()]
+    );
+    // The dropped task stays selected where it landed.
+    assert_eq!(
+        selection[Column::Done.index()].as_ref().map(|s| s.index),
+        Some(0)
+    );
+    assert_eq!(ui.widget(done_list).unwrap().selected_index, Some(0));
+
+    // Reorder within a column: drop the first In Progress task past the end.
+    let ((mutations, _), _) = drag(
+        &mut ui,
+        vec![
+            UiEvent::DragStarted {
+                widget_id: in_progress_list,
+                indices: vec![0],
+            },
+            UiEvent::Dropped {
+                widget_id: in_progress_list,
+                target_index: 2,
+                source_indices: vec![0],
+            },
+        ],
+    );
+    assert_eq!(mutations, 1);
+    assert_eq!(
+        ui.widget(in_progress_list).unwrap().data_list_items,
+        vec![
+            "Ship 1.0".to_owned(),
+            "Design the backend contract".to_owned()
+        ]
+    );
+
+    // A drop with no preceding drag start (e.g. foreign data) is ignored.
+    let ((mutations, _), _) = drag(
+        &mut ui,
+        vec![UiEvent::Dropped {
+            widget_id: done_list,
+            target_index: 0,
+            source_indices: vec![0],
+        }],
+    );
+    assert_eq!(mutations, 0);
+
     // A foreign version is rejected, keeping defaults (R6).
     let path = std::env::temp_dir().join("ngrs_mock_todo_board_v99.json");
     std::fs::write(

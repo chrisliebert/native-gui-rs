@@ -6,7 +6,7 @@ mod csv_editor;
 use csv_editor::shell::CsvEditorApp;
 use native_gui_rs::app::App;
 use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{AppFlow, GuiResult, Ui, UiEvent, WidgetId};
+use native_gui_rs::{AppFlow, GuiResult, Ui, UiEvent};
 use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -23,26 +23,44 @@ fn dispatch(
 fn main() -> GuiResult<()> {
     let id = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!("nrg-mock-csv-{}-{id}.csv", std::process::id()));
-    fs::write(&path, "name,qty\napples,2\npears,3\n")
+    let mut sample = String::from("name,qty\napples,2\npears,3\n");
+    for number in 4..=20 {
+        sample.push_str(&format!("item-{number},{number}\n"));
+    }
+    fs::write(&path, sample)
         .map_err(|error| native_gui_rs::GuiError::Backend(error.to_string()))?;
 
     let mut ui = Ui::new(MockBackend::default());
     let mut app = CsvEditorApp::new();
     let window = app.build(&mut ui)?;
-    assert_eq!(window, WidgetId(1));
+    let ids = app
+        .widget_ids()
+        .ok_or_else(|| native_gui_rs::GuiError::Backend("CSV widgets were not built".into()))?;
+    assert_eq!(window, ids.window);
     assert_eq!(ui.backend().shown, vec![window]);
+    let initial_grid_size = ui.widget(ids.grid).and_then(|spec| spec.size);
+    ui.compute_layout(window, 1260.0, 900.0)?;
+    let resized_grid_size = ui.widget(ids.grid).and_then(|spec| spec.size);
+    assert!(
+        initial_grid_size.zip(resized_grid_size).is_some_and(
+            |((old_width, old_height), (new_width, new_height))| {
+                new_width > old_width && new_height > old_height
+            }
+        ),
+        "the data grid should expand with the resizable window"
+    );
 
     dispatch(
         &mut app,
         &mut ui,
         UiEvent::SelectionChanged {
-            widget_id: WidgetId(2),
+            widget_id: ids.open,
             selected: Some(path.display().to_string()),
             index: None,
         },
     )?;
     assert!(ui
-        .widget(WidgetId(13))
+        .widget(ids.status)
         .and_then(|spec| spec.text.as_deref())
         .is_some_and(|text| text.contains("Preview:")));
 
@@ -50,33 +68,33 @@ fn main() -> GuiResult<()> {
         &mut app,
         &mut ui,
         UiEvent::Clicked {
-            widget_id: WidgetId(3),
+            widget_id: ids.confirm_import,
         },
     )?;
     assert_eq!(
-        ui.widget(WidgetId(6)).map(|spec| spec.data_grid_rows.len()),
-        Some(3)
+        ui.widget(ids.grid).map(|spec| spec.data_grid_rows.len()),
+        Some(16)
     );
 
     dispatch(
         &mut app,
         &mut ui,
         UiEvent::GridCellClicked {
-            widget_id: WidgetId(6),
+            widget_id: ids.grid,
             row: 1,
             col: 0,
         },
     )?;
-    ui.set_text(WidgetId(7), "oranges")?;
+    ui.set_text(ids.inspector, "oranges")?;
     dispatch(
         &mut app,
         &mut ui,
         UiEvent::Clicked {
-            widget_id: WidgetId(8),
+            widget_id: ids.apply,
         },
     )?;
     assert_eq!(
-        ui.widget(WidgetId(6))
+        ui.widget(ids.grid)
             .and_then(|spec| spec.data_grid_rows.get(1))
             .and_then(|row| row.first())
             .map(String::as_str),
@@ -87,11 +105,11 @@ fn main() -> GuiResult<()> {
         &mut app,
         &mut ui,
         UiEvent::Clicked {
-            widget_id: WidgetId(9),
+            widget_id: ids.undo,
         },
     )?;
     assert_eq!(
-        ui.widget(WidgetId(6))
+        ui.widget(ids.grid)
             .and_then(|spec| spec.data_grid_rows.get(1))
             .and_then(|row| row.first())
             .map(String::as_str),
@@ -102,17 +120,132 @@ fn main() -> GuiResult<()> {
         &mut app,
         &mut ui,
         UiEvent::Clicked {
-            widget_id: WidgetId(11),
+            widget_id: ids.redo,
+        },
+    )?;
+    assert_eq!(
+        ui.widget(ids.grid)
+            .and_then(|spec| spec.data_grid_rows.get(1))
+            .and_then(|row| row.first())
+            .map(String::as_str),
+        Some("oranges")
+    );
+
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::KeyDown {
+            widget_id: ids.grid,
+            key: "z".to_owned(),
+            ctrl: true,
+            shift: false,
+            alt: false,
+        },
+    )?;
+    assert_eq!(
+        ui.widget(ids.grid)
+            .and_then(|spec| spec.data_grid_rows.get(1))
+            .and_then(|row| row.first())
+            .map(String::as_str),
+        Some("apples")
+    );
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::KeyDown {
+            widget_id: ids.grid,
+            key: "z".to_owned(),
+            ctrl: true,
+            shift: true,
+            alt: false,
+        },
+    )?;
+    assert_eq!(
+        ui.widget(ids.grid)
+            .and_then(|spec| spec.data_grid_rows.get(1))
+            .and_then(|row| row.first())
+            .map(String::as_str),
+        Some("oranges")
+    );
+
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::KeyDown {
+            widget_id: ids.grid,
+            key: "c".to_owned(),
+            ctrl: true,
+            shift: false,
+            alt: false,
         },
     )?;
     assert!(ui
         .backend()
         .clipboard
         .as_deref()
-        .is_some_and(|text| text.contains("apples")));
+        .is_some_and(|text| text.contains("oranges")));
+
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::GridCellClicked {
+            widget_id: ids.grid,
+            row: 15,
+            col: 0,
+        },
+    )?;
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::KeyDown {
+            widget_id: ids.grid,
+            key: "Down".to_owned(),
+            ctrl: false,
+            shift: false,
+            alt: false,
+        },
+    )?;
+    assert_eq!(
+        ui.widget(ids.grid).map(|spec| spec.data_grid_rows.len()),
+        Some(4),
+        "crossing the indexed page boundary should index and reveal the next page"
+    );
+    assert_eq!(
+        ui.widget(ids.grid)
+            .and_then(|spec| spec.data_grid_rows.first())
+            .and_then(|row| row.first())
+            .map(String::as_str),
+        Some("item-17")
+    );
+
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::CloseRequested {
+            widget_id: ids.window,
+        },
+    )?;
+    let (token, title) = ui
+        .backend()
+        .confirm_requests
+        .last()
+        .map(|(token, title, _)| (*token, title.clone()))
+        .ok_or_else(|| native_gui_rs::GuiError::Backend("dirty close was not confirmed".into()))?;
+    assert_eq!(title, "Discard CSV edits?");
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: false,
+        },
+    )?;
+    assert_eq!(ui.backend().shown, vec![window]);
+    assert_eq!(ui.backend().close_guards.get(&window), Some(&true));
+
     ui.show(window)?;
     println!(
-        "mock_csv_editor PASS — import preview, bounded grid, edit, undo and TSV clipboard; {} widgets",
+        "mock_csv_editor PASS — import, responsive paging, edit/history, keyboard/TSV clipboard and dirty-close guard; {} widgets",
         ui.widget_count()
     );
     drop(app);

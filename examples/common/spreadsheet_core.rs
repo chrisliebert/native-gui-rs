@@ -137,6 +137,7 @@ impl EditOutcome {
 pub struct Sheet {
     items: Vec<LineItem>,
     message: String,
+    selection: Vec<(usize, usize)>,
 }
 
 impl Sheet {
@@ -150,6 +151,7 @@ impl Sheet {
                 LineItem::new("Keyboard", 5, 59.00, false),
             ],
             message: "Double-click a cell to edit — Enter commits, Escape cancels".to_owned(),
+            selection: Vec::new(),
         }
     }
 
@@ -186,21 +188,66 @@ impl Sheet {
 
     /// Marks `(row, col)` as the clicked cell.
     pub fn select_cell(&mut self, row: usize, col: usize) {
-        self.message = format!("{} selected — double-click to edit", cell_name(row, col));
+        self.select_range(&[(row, col)]);
     }
 
-    /// Reports a multi-cell selection by its rectangle count.
+    /// Stores unique, in-bounds cells in row-major order.
     pub fn select_range(&mut self, cells: &[(usize, usize)]) {
-        self.message = match cells {
-            [] => "Selection cleared".to_owned(),
-            [only] => format!(
-                "{} selected — double-click to edit",
-                cell_name(only.0, only.1)
-            ),
-            _ => format!(
-                "{} cells selected — the totals column stays computed",
-                cells.len()
-            ),
+        self.selection = cells.iter().copied()
+            .filter(|&(row, col)| row < self.row_count() && col < self.col_count())
+            .collect();
+        self.selection.sort_unstable();
+        self.selection.dedup();
+        self.message = self.selection_status();
+    }
+
+    pub fn selection(&self) -> &[(usize, usize)] {
+        &self.selection
+    }
+
+    pub fn selection_status(&self) -> String {
+        let Some(&(first_row, first_col)) = self.selection.first() else {
+            return "No cells selected (0 cells)".to_owned();
+        };
+        let min_col = self.selection.iter().map(|cell| cell.1).min().unwrap();
+        let max_col = self.selection.iter().map(|cell| cell.1).max().unwrap();
+        let last_row = self.selection.last().unwrap().0;
+        let rectangular =
+            self.selection.len() == (last_row - first_row + 1) * (max_col - min_col + 1);
+        let addresses = if self.selection.len() == 1 {
+            cell_name(first_row, first_col)
+        } else if rectangular {
+            format!("{}:{}", cell_name(first_row, min_col), cell_name(last_row, max_col))
+        } else {
+            self.selection.iter()
+                .map(|&(row, col)| cell_name(row, col))
+                .collect::<Vec<_>>().join(", ")
+        };
+        format!("{addresses} selected — {} {} selected",
+            self.selection.len(), if self.selection.len() == 1 { "cell" } else { "cells" })
+    }
+
+    /// Quoted TSV of the bounding rectangle, with blanks for unselected cells.
+    pub fn selected_tsv(&self) -> Option<String> {
+        let first_row = self.selection.first()?.0;
+        let last_row = self.selection.last()?.0;
+        let min_col = self.selection.iter().map(|cell| cell.1).min()?;
+        let max_col = self.selection.iter().map(|cell| cell.1).max()?;
+        Some((first_row..=last_row).map(|row| {
+            (min_col..=max_col).map(|col| {
+                if self.selection.binary_search(&(row, col)).is_ok() {
+                    quote_tsv(&self.cell_text(row, col))
+                } else {
+                    String::new()
+                }
+            }).collect::<Vec<_>>().join("\t")
+        }).collect::<Vec<_>>().join("\r\n"))
+    }
+
+    pub fn copy_result(&mut self, result: Result<(), String>) {
+        self.message = match result {
+            Ok(()) => format!("Copied {} cells as TSV", self.selection.len()),
+            Err(error) => format!("Copy failed: {error}"),
         };
     }
 
@@ -354,6 +401,14 @@ impl Sheet {
             },
             _ => EditOutcome::ReadOnly { row, col },
         }
+    }
+}
+
+fn quote_tsv(value: &str) -> String {
+    if value.contains(['\t', '\r', '\n', '"']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_owned()
     }
 }
 

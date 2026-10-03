@@ -483,7 +483,8 @@ fn tab_bar_label(names: &[String], active: usize, index: usize) -> String {
 
 /// Replaces the tab-bar buttons. One button per tab (the active tab carries
 /// the `>` marker) plus a per-tab `x` close control (GH-026) and a trailing
-/// `+` button whose id is returned.
+/// `+` button whose id is written back to `plus` (the previous `+` is
+/// removed first so repeated rebuilds never accumulate buttons).
 ///
 /// The bar is a `Container` of `Button`s on purpose: the library `Tabs`
 /// widget has no label setter (B-042), so this is the documented interim
@@ -499,9 +500,13 @@ fn rebuild_tab_bar<B: native_gui_rs::Backend>(
     tab_bar: WidgetId,
     buttons: &mut Vec<WidgetId>,
     close_buttons: &mut Vec<WidgetId>,
+    plus: &mut Option<WidgetId>,
     tabs: &[file_manager_core::TabState],
     active: usize,
-) -> WidgetId {
+) {
+    if let Some(id) = plus.take() {
+        let _ = ui.remove(id);
+    }
     for id in buttons.drain(..) {
         let _ = ui.remove(id);
     }
@@ -522,11 +527,11 @@ fn rebuild_tab_bar<B: native_gui_rs::Backend>(
         }
     }
 
-    let plus = ui
+    let button = ui
         .create(WidgetKind::Button, Some("+"))
         .expect("create plus button");
-    let _ = ui.attach(tab_bar, plus);
-    plus
+    let _ = ui.attach(tab_bar, button);
+    *plus = Some(button);
 }
 
 /// Replaces the breadcrumb buttons for `dir`. One button per path component;
@@ -1222,11 +1227,13 @@ fn main() {
 
     let mut tab_buttons: Vec<WidgetId> = Vec::new();
     let mut tab_close_buttons: Vec<WidgetId> = Vec::new();
-    let mut plus_btn = rebuild_tab_bar(
+    let mut plus_btn: Option<WidgetId> = None;
+    rebuild_tab_bar(
         &mut ui,
         tab_bar,
         &mut tab_buttons,
         &mut tab_close_buttons,
+        &mut plus_btn,
         &tabs,
         active_tab,
     );
@@ -1341,7 +1348,7 @@ fn main() {
                         actions.push(Action::DialogOk);
                     } else if widget_id == dialog.cancel {
                         actions.push(Action::DialogCancel);
-                    } else if widget_id == plus_btn {
+                    } else if Some(widget_id) == plus_btn {
                         actions.push(Action::NewTab);
                     } else if let Some(index) =
                         tab_close_buttons.iter().position(|id| *id == widget_id)
@@ -2367,11 +2374,12 @@ fn main() {
             let _ = ui.set_tree_items(tree, &tree_items);
         }
         if tab_bar_dirty || dir_dirty {
-            plus_btn = rebuild_tab_bar(
+            rebuild_tab_bar(
                 &mut ui,
                 tab_bar,
                 &mut tab_buttons,
                 &mut tab_close_buttons,
+                &mut plus_btn,
                 &tabs,
                 active_tab,
             );

@@ -26,20 +26,20 @@ const PAGE_ROWS: usize = 16;
 const MAX_COLUMNS: usize = 4096;
 
 #[derive(Clone, Copy)]
-struct WidgetIds {
-    window: WidgetId,
-    open: WidgetId,
-    confirm_import: WidgetId,
-    previous: WidgetId,
-    next: WidgetId,
-    grid: WidgetId,
-    inspector: WidgetId,
-    apply: WidgetId,
-    undo: WidgetId,
-    redo: WidgetId,
-    copy: WidgetId,
-    paste: WidgetId,
-    status: WidgetId,
+pub struct WidgetIds {
+    pub window: WidgetId,
+    pub open: WidgetId,
+    pub confirm_import: WidgetId,
+    pub previous: WidgetId,
+    pub next: WidgetId,
+    pub grid: WidgetId,
+    pub inspector: WidgetId,
+    pub apply: WidgetId,
+    pub undo: WidgetId,
+    pub redo: WidgetId,
+    pub copy: WidgetId,
+    pub paste: WidgetId,
+    pub status: WidgetId,
 }
 
 #[derive(Clone, Default)]
@@ -113,6 +113,10 @@ impl Default for CsvEditorApp {
 impl CsvEditorApp {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn widget_ids(&self) -> Option<WidgetIds> {
+        self.ids
     }
 
     fn status_text(&self) -> String {
@@ -516,73 +520,107 @@ impl CsvEditorApp {
 
 impl<B: Backend> App<B> for CsvEditorApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-        let window = ui.create(WidgetKind::Window, Some("CSV Workbench"))?;
-        ui.set_size(window, 1040, 720)?;
+        let mut ids = WidgetIds {
+            window: WidgetId(0),
+            open: WidgetId(0),
+            confirm_import: WidgetId(0),
+            previous: WidgetId(0),
+            next: WidgetId(0),
+            grid: WidgetId(0),
+            inspector: WidgetId(0),
+            apply: WidgetId(0),
+            undo: WidgetId(0),
+            redo: WidgetId(0),
+            copy: WidgetId(0),
+            paste: WidgetId(0),
+            status: WidgetId(0),
+        };
+        let mut status = Label::new(self.status_text()).bind_id(&mut ids.status);
+        status.style.size.height = taffy::style::Dimension::length(24.0);
+        let mut root = Window::new("CSV Workbench")
+            .size(1040.0, 720.0)
+            .bind_id(&mut ids.window)
+            .child(
+                Container::vertical()
+                    .padding(12.0)
+                    .gap(8.0, 8.0)
+                    .flex_grow(1.0)
+                    .child(
+                        Container::horizontal()
+                            .gap(8.0, 0.0)
+                            .flex_wrap(taffy::style::FlexWrap::Wrap)
+                            .child(
+                                FileChooserDialog::new("Open CSV…")
+                                    .size(140.0, 34.0)
+                                    .bind_id(&mut ids.open),
+                            )
+                            .child(
+                                DeclarativeButton::new("Confirm import")
+                                    .size(150.0, 34.0)
+                                    .bind_id(&mut ids.confirm_import),
+                            )
+                            .child(
+                                DeclarativeButton::new("Previous page")
+                                    .size(125.0, 34.0)
+                                    .bind_id(&mut ids.previous),
+                            )
+                            .child(
+                                DeclarativeButton::new("Next / index")
+                                    .size(140.0, 34.0)
+                                    .bind_id(&mut ids.next),
+                            ),
+                    )
+                    .child(
+                        Node::new(WidgetKind::DataGrid)
+                            .flex_grow(1.0)
+                            .bind_id(&mut ids.grid),
+                    )
+                    .child(
+                        Container::horizontal()
+                            .gap(8.0, 0.0)
+                            .flex_wrap(taffy::style::FlexWrap::Wrap)
+                            .child(
+                                TextInput::new("")
+                                    .flex_grow(1.0)
+                                    .size(200.0, 32.0)
+                                    .bind_id(&mut ids.inspector),
+                            )
+                            .child(
+                                DeclarativeButton::new("Apply cell")
+                                    .size(105.0, 32.0)
+                                    .bind_id(&mut ids.apply),
+                            )
+                            .child(
+                                DeclarativeButton::new("Undo")
+                                    .size(70.0, 32.0)
+                                    .bind_id(&mut ids.undo),
+                            )
+                            .child(
+                                DeclarativeButton::new("Redo")
+                                    .size(70.0, 32.0)
+                                    .bind_id(&mut ids.redo),
+                            )
+                            .child(
+                                DeclarativeButton::new("Copy")
+                                    .size(70.0, 32.0)
+                                    .bind_id(&mut ids.copy),
+                            )
+                            .child(
+                                DeclarativeButton::new("Paste")
+                                    .size(70.0, 32.0)
+                                    .bind_id(&mut ids.paste),
+                            ),
+                    )
+                    .child(status),
+            );
+        let window = ui.render(&mut root)?;
+        ui.set_layout_root(window)?;
+        ui.compute_layout(window, 1040.0, 720.0)?;
         ui.set_close_guard(window, true)?;
 
-        let open = ui.create(WidgetKind::FileChooserDialog, Some("Open CSV…"))?;
-        ui.set_file_chooser_mode(open, FileChooserMode::OpenFile)?;
-        let confirm_import = ui.create(WidgetKind::Button, Some("Confirm import"))?;
-        let previous = ui.create(WidgetKind::Button, Some("Previous page"))?;
-        let next = ui.create(WidgetKind::Button, Some("Next / index"))?;
-        let grid = ui.create(WidgetKind::DataGrid, None)?;
-        let inspector = ui.create(WidgetKind::TextInput, Some(""))?;
-        let apply = ui.create(WidgetKind::Button, Some("Apply cell"))?;
-        let undo = ui.create(WidgetKind::Button, Some("Undo"))?;
-        let redo = ui.create(WidgetKind::Button, Some("Redo"))?;
-        let copy = ui.create(WidgetKind::Button, Some("Copy"))?;
-        let paste = ui.create(WidgetKind::Button, Some("Paste"))?;
-        let status = ui.create(WidgetKind::Label, Some(&self.status_text()))?;
-        let ids = WidgetIds {
-            window,
-            open,
-            confirm_import,
-            previous,
-            next,
-            grid,
-            inspector,
-            apply,
-            undo,
-            redo,
-            copy,
-            paste,
-            status,
-        };
-        for child in [
-            open,
-            confirm_import,
-            previous,
-            next,
-            grid,
-            inspector,
-            apply,
-            undo,
-            redo,
-            copy,
-            paste,
-            status,
-        ] {
-            ui.attach(window, child)?;
-        }
-        for (widget, x, y, width, height) in [
-            (open, 12, 12, 140, 34),
-            (confirm_import, 162, 12, 150, 34),
-            (previous, 322, 12, 125, 34),
-            (next, 457, 12, 140, 34),
-            (grid, 12, 56, 1016, 570),
-            (inspector, 12, 640, 580, 32),
-            (apply, 602, 640, 105, 32),
-            (undo, 717, 640, 70, 32),
-            (redo, 797, 640, 70, 32),
-            (copy, 877, 640, 70, 32),
-            (paste, 957, 640, 70, 32),
-            (status, 12, 680, 1016, 24),
-        ] {
-            ui.set_position(widget, x, y)?;
-            ui.set_size(widget, width, height)?;
-        }
-        ui.set_data_grid_model(grid, Box::new(CsvGridModel::default()))?;
-        self.metrics_note = match ui.set_data_grid_col_width(grid, 0, 260) {
+        ui.set_file_chooser_mode(ids.open, FileChooserMode::OpenFile)?;
+        ui.set_data_grid_model(ids.grid, Box::new(CsvGridModel::default()))?;
+        self.metrics_note = match ui.set_data_grid_col_width(ids.grid, 0, 260) {
             Ok(()) => None,
             Err(GuiError::UnsupportedCapability(_)) => {
                 Some("column widths use backend defaults".to_owned())
@@ -730,8 +768,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                             .is_ok()
                     }) {
                         self.status = "Cell edit committed".to_owned();
-                        self.refresh_page()
-                            .map_err(|error| GuiError::Backend(error))?;
+                        self.refresh_page().map_err(GuiError::Backend)?;
                         self.refresh_widgets(ui)?;
                     } else {
                         self.handle_error(ui, "Cell edit was rejected; no change was applied");
@@ -764,13 +801,34 @@ impl<B: Backend> App<B> for CsvEditorApp {
                         _ => None,
                     };
                     if let Some(navigation) = navigation {
-                        selection.move_focus(
-                            navigation,
-                            document.indexed_records(),
-                            document.width_stats().max,
-                            shift,
-                        );
+                        let old_row = selection.focus.record_id.get();
+                        let mut row_count = document.indexed_records();
+                        let column_count = document.width_stats().max;
+                        let complete = document.is_complete();
+                        selection.move_focus(navigation, row_count, column_count, shift);
+                        if navigation == NavigationKey::Down
+                            && selection.focus.record_id.get() == old_row
+                            && !complete
+                        {
+                            self.advance_index().map_err(GuiError::Backend)?;
+                            row_count = self
+                                .document
+                                .as_ref()
+                                .map_or(row_count, CsvEditorDocument::indexed_records);
+                            selection.move_focus(
+                                NavigationKey::Down,
+                                row_count,
+                                column_count,
+                                shift,
+                            );
+                        }
                         self.selection = Some(selection);
+                        let focus_row = selection.focus.record_id.get();
+                        let page_end = self.page_start.saturating_add(PAGE_ROWS as u64);
+                        if focus_row < self.page_start || focus_row >= page_end {
+                            self.page_start = focus_row / PAGE_ROWS as u64 * PAGE_ROWS as u64;
+                            self.refresh_page().map_err(GuiError::Backend)?;
+                        }
                         self.status = "Cell selection moved".to_owned();
                         self.refresh_widgets(ui)?;
                     }

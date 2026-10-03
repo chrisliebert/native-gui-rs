@@ -751,7 +751,6 @@ impl SourceReader {
     pub fn source_len(&self) -> u64 {
         self.source.len()
     }
-
 }
 
 fn allocate_buffer(bytes: usize) -> Result<Vec<u8>, StorageError> {

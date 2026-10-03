@@ -1,5 +1,12 @@
 pub mod mock;
 
+#[cfg(any(
+    test,
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend")
+))]
+mod grid_selection;
+
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 pub mod linux_gtk;
 

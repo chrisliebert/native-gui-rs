@@ -90,7 +90,10 @@ The core milestone (backlog B-178) replaced the earlier free-function stub with
 B-179 added native input translation and the menu/dialog/clipboard surface:
 runtime-declared Objective-C classes (`NGRSActionTarget`, `NGRSWindowDelegate`)
 push `Clicked`/`MenuItemSelected`/`WindowClosed`/`WindowResized` into a
-main-thread event queue drained by the pump; menus map to `NSMenu` (the attached
+main-thread event queue drained by the pump. The window delegate implements
+`windowShouldClose:` for `set_close_guard`: guarded requests emit
+`CloseRequested` and return `NO`, while unguarded requests proceed to
+`windowWillClose:` and emit `WindowClosed`. Menus map to `NSMenu` (the attached
 menu becomes the app menu bar through `NSApp.setMainMenu_`) with key-equivalent
 shortcut parsing; `show_confirm_dialog` uses app-modal `NSAlert.runModal`; the
 clipboard uses `NSPasteboard`.
@@ -198,8 +201,9 @@ step (doctests included, B-463). It covers:
   the typed `UnsupportedWidget(operation)` error rather than panicking.
 - **Signal-to-`UiEvent` translation:** the Objective-C target/action and window
   delegate classes are invoked through their registered selectors and must report
-  `Clicked`, `MenuItemSelected`, `LinkActivated`, `Activated`, and `WindowClosed`
-  (with the nil-notification resize guard) into the bridge queue.
+  `Clicked`, `MenuItemSelected`, `LinkActivated`, `Activated`, guarded
+  `CloseRequested`, and unguarded `WindowClosed` (with the nil-notification resize
+  guard) into the bridge queue.
 - **Accessibility mapping:** every portable role resolves to an AppKit role string.
 - **Coordinate Conversion (hardware lane):** the top-left to bottom-left flip math
   runs inside `apply_frame`, which needs a live window; include it in native

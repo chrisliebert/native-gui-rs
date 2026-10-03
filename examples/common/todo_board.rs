@@ -232,6 +232,9 @@ pub struct Selection {
 pub enum Action {
     AddTask(String),
     MoveTask { task_id: u64, to: Column },
+    /// Drag and drop: move a task into `to` before position `index`
+    /// (clamped; `index == len` appends). Same-column drops reorder.
+    DropTask { task_id: u64, to: Column, index: usize },
     DeleteTask { task_id: u64 },
     ClearDone,
     Quit,
@@ -266,6 +269,14 @@ pub enum BoardMessage {
     MoveRight(Column),
     /// Delete the selected task of `col`.
     Delete(Column),
+    /// A row drag began in `col`'s list.
+    DragStarted { col: Column, indices: Vec<usize> },
+    /// Rows were dropped onto `col`'s list before `target_index`.
+    Dropped {
+        col: Column,
+        target_index: usize,
+        source_indices: Vec<usize>,
+    },
 }
 
 pub struct TodoBoard {
@@ -274,6 +285,9 @@ pub struct TodoBoard {
     routes: Routes<BoardMessage>,
     /// Selection per column, by (title, index), mirrored from native events.
     pub selection: [Option<Selection>; 3],
+    /// Column the in-flight row drag started from: `Dropped` only carries
+    /// the target list, so the source comes from the preceding `DragStarted`.
+    pub drag_from: Option<Column>,
     /// Live draft text from the add-task input.
     pub draft: Option<String>,
     /// Transient feedback shown next to the status line (e.g. save errors).
@@ -368,6 +382,19 @@ fn build_routes(widgets: &Widgets) -> Routes<BoardMessage> {
                 col,
                 selected: selected.clone(),
                 index: *index,
+            }),
+            UiEvent::DragStarted { indices, .. } => Some(BoardMessage::DragStarted {
+                col,
+                indices: indices.clone(),
+            }),
+            UiEvent::Dropped {
+                target_index,
+                source_indices,
+                ..
+            } => Some(BoardMessage::Dropped {
+                col,
+                target_index: *target_index,
+                source_indices: source_indices.clone(),
             }),
             _ => None,
         });
@@ -548,6 +575,12 @@ impl TodoBoard {
         ui.set_tooltip(widgets.add_button, "Add the task from the input")?;
         ui.set_tooltip(widgets.clear_done_button, "Remove all completed tasks")?;
 
+        // Drag and drop: every column list is both a row drag source and a
+        // drop target, so tasks can be dragged between (and within) columns.
+        for col in Column::ALL {
+            ui.set_row_drag(widgets.column(col).list, true, true)?;
+        }
+
         // DX-004: route each widget/menu id to a typed message once, now that
         // the ids exist; `handle_event` then only translates and dispatches.
         let routes = build_routes(&widgets);
@@ -557,6 +590,7 @@ impl TodoBoard {
             widgets,
             routes,
             selection: [None, None, None],
+            drag_from: None,
             draft: None,
             note: None,
             bindings: Bindings::default(),
@@ -634,6 +668,26 @@ impl TodoBoard {
                     self.set_note("Select a task first");
                 }
             }
+            BoardMessage::DragStarted { col, .. } => self.drag_from = Some(col),
+            BoardMessage::Dropped {
+                col,
+                target_index,
+                source_indices,
+            } => {
+                let task_id = self.drag_from.take().and_then(|from| {
+                    source_indices
+                        .first()
+                        .and_then(|&index| self.state.task_id_at(from, index))
+                });
+                match task_id {
+                    Some(task_id) => actions.push(Action::DropTask {
+                        task_id,
+                        to: col,
+                        index: target_index,
+                    }),
+                    None => self.set_note("Drag a task from a column"),
+                }
+            }
         }
         actions
     }
@@ -671,6 +725,27 @@ impl TodoBoard {
                         self.selection[from.index()] = None;
                         self.selection[to.index()] = None;
                         mutations += 1;
+                    }
+                }
+                Action::DropTask { task_id, to, index } => {
+                    if let Some((from, current)) = self.state.locate(*task_id) {
+                        let task = self.state.column_mut(from).remove(current);
+                        // Removing first shifts later rows up by one within
+                        // the same column.
+                        let mut index = *index;
+                        if from == *to && current < index {
+                            index -= 1;
+                        }
+                        let target = self.state.column_mut(*to);
+                        let index = index.min(target.len());
+                        let title = task.title.clone();
+                        target.insert(index, task);
+                        // Keep the dropped task selected where it landed.
+                        self.selection[from.index()] = None;
+                        self.selection[to.index()] = Some(Selection { title, index });
+                        if from != *to || current != index {
+                            mutations += 1;
+                        }
                     }
                 }
                 Action::DeleteTask { task_id } => {

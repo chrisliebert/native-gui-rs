@@ -1025,6 +1025,20 @@ fn deserialize_row_indices(text: &str) -> Option<Vec<usize>> {
         .ok()
 }
 
+/// Number of `ListBoxRow` children: the append position for a drop below
+/// the last row (B-811).
+fn list_row_count(list: &gtk::ListBox) -> usize {
+    let mut count = 0;
+    let mut child = list.first_child();
+    while let Some(widget) = child {
+        if widget.is::<gtk::ListBoxRow>() {
+            count += 1;
+        }
+        child = widget.next_sibling();
+    }
+    count
+}
+
 fn selected_indices_of(widget: Option<&gtk::Widget>) -> Vec<usize> {
     widget
         .and_then(|value| value.downcast_ref::<gtk::ListBox>())
@@ -1161,7 +1175,9 @@ fn apply_widget_background_color(
     ) {
         format!(".{class}")
     } else {
-        format!(".{class}, .{class} > *")
+        // B-811: list rows stay transparent so the theme's `row:selected`
+        // highlight is not painted over by the list's own fill.
+        format!(".{class}, .{class} > *:not(row)")
     };
     let css = format!(
         "{selector} {{ background-color: rgb({r}, {g}, {b}); background-image: none; }}",
@@ -1323,12 +1339,23 @@ fn theme_css(theme: &Theme) -> String {
             "window {{ background-color: {background}; color: {text}; font-size: {body}pt; padding: {xs}px; }}\n",
             "entry, spinbutton, textview, columnview {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
             "list {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
+            "list > row:selected, list > row:selected:hover {{ background-color: {selection}; }}\n",
             "button {{ background-color: {surface}; background-image: none; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
             "button:hover {{ border-color: {accent}; }}\n",
             "button:active {{ background-color: {background}; }}\n",
             "button:disabled, button:disabled label {{ color: {muted}; }}\n",
             "label {{ color: {text}; }}\n",
             "separator {{ background-color: {border}; }}\n",
+            // B-812: chrome the base GTK theme paints itself (menubar,
+            // popover menus, toolbar box) must follow the tokens too, or a
+            // light desktop theme leaves themed text on a light background.
+            "popovermenubar, .toolbar {{ background-color: {background}; background-image: none; color: {text}; }}\n",
+            "popovermenubar > item {{ color: {text}; }}\n",
+            "popovermenubar > item:hover, popovermenubar > item:selected {{ background-color: {selection}; }}\n",
+            "popover > contents, popover > arrow {{ background-color: {surface}; color: {text}; }}\n",
+            "popover modelbutton {{ color: {text}; }}\n",
+            "popover modelbutton:hover, popover modelbutton:selected {{ background-color: {selection}; }}\n",
+            "popover modelbutton:disabled, popover modelbutton accelerator {{ color: {muted}; }}\n",
             ".ngrs-title {{ font-size: {title}pt; }}\n",
             ".ngrs-heading {{ font-size: {heading}pt; }}\n",
             ".ngrs-muted {{ color: {muted}; }}\n",
@@ -1344,6 +1371,10 @@ fn theme_css(theme: &Theme) -> String {
         text = rgb(colors.text),
         muted = rgb(colors.text_muted),
         accent = rgb(colors.accent),
+        selection = format!(
+            "rgba({}, {}, {}, 0.45)",
+            colors.accent.r, colors.accent.g, colors.accent.b
+        ),
         border = rgb(colors.border),
         warning = rgb(colors.warning),
         error = rgb(colors.error),
@@ -1374,7 +1405,7 @@ fn theme_override_class(widget_id: WidgetId, theme_override: ThemeOverride) -> S
 fn theme_override_css(class: &str, theme_override: ThemeOverride) -> String {
     match theme_override {
         ThemeOverride::Background(color) => format!(
-            ".{class}, .{class} > * {{ background-color: {}; background-image: none; }}",
+            ".{class}, .{class} > *:not(row) {{ background-color: {}; background-image: none; }}",
             rgb(color)
         ),
         ThemeOverride::Foreground(color) => {
@@ -1437,6 +1468,20 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
             | WidgetKind::DataGrid
             | WidgetKind::TreeView
     )
+}
+
+/// B-813: once positioning is enabled, a container's flow `content` box sits
+/// as a full-size `GtkOverlay` overlay above its positioned `GtkFixed` layer.
+/// GTK4 picks an empty box as the event target, so it would swallow every
+/// click meant for the positioned children underneath; it only accepts input
+/// while it actually hosts flow children.
+fn sync_overlay_content_targeting(content: &gtk::Box) {
+    if content
+        .parent()
+        .is_some_and(|parent| parent.is::<gtk::Overlay>())
+    {
+        content.set_can_target(content.first_child().is_some());
+    }
 }
 
 /// Applies the box cross-axis rule to one child (B-567, B-623): a non-filling child
@@ -1801,6 +1846,24 @@ struct NativeDataList {
     scrolling: bool,
 }
 
+impl NativeDataList {
+    /// A row list whose scroller is wrapped in lazily, once `set_size` or a
+    /// layout pass bounds it (B-812): an unbounded list keeps its natural
+    /// all-rows height, a bounded one scrolls inside its allocation instead
+    /// of overflowing its parent box and starving its siblings.
+    fn unscrolled(list: gtk::ListBox) -> Self {
+        let scroller = gtk::ScrolledWindow::new();
+        scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+        scroller.set_propagate_natural_height(false);
+        scroller.set_propagate_natural_width(false);
+        Self {
+            scroller,
+            list,
+            scrolling: false,
+        }
+    }
+}
+
 enum NativeWidget {
     Window(gtk::ApplicationWindow),
     Container(NativeContainer),
@@ -1816,8 +1879,8 @@ enum NativeWidget {
     Image(gtk::Picture),
     DatePicker(NativeDatePicker),
     LinkLabel(gtk::LinkButton),
-    ListView(gtk::ListBox),
-    TreeView(gtk::ListBox),
+    ListView(NativeDataList),
+    TreeView(NativeDataList),
     FileChooserDialog(gtk::Button),
     AlertDialog(gtk::Button),
     TextInput(gtk::Entry),
@@ -1945,8 +2008,10 @@ impl NativeWidget {
             NativeWidget::Image(value) => value.upcast_ref(),
             NativeWidget::DatePicker(value) => value.button.upcast_ref(),
             NativeWidget::LinkLabel(value) => value.upcast_ref(),
-            NativeWidget::ListView(value) => value.upcast_ref(),
-            NativeWidget::TreeView(value) => value.upcast_ref(),
+            NativeWidget::ListView(value) | NativeWidget::TreeView(value) if value.scrolling => {
+                value.scroller.upcast_ref()
+            }
+            NativeWidget::ListView(value) | NativeWidget::TreeView(value) => value.list.upcast_ref(),
             NativeWidget::FileChooserDialog(value) => value.upcast_ref(),
             NativeWidget::AlertDialog(value) => value.upcast_ref(),
             NativeWidget::TextInput(value) => value.upcast_ref(),
@@ -1966,8 +2031,9 @@ impl NativeWidget {
 
     fn list_box(&self) -> Option<&gtk::ListBox> {
         match self {
-            NativeWidget::ListView(list) | NativeWidget::TreeView(list) => Some(list),
-            NativeWidget::DataList(list) => Some(&list.list),
+            NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list)
+            | NativeWidget::DataList(list) => Some(&list.list),
             _ => None,
         }
     }
@@ -1990,6 +2056,9 @@ pub struct GtkBackend {
     context_gestures: HashMap<WidgetId, gtk::GestureClick>,
     row_drag_sources: HashMap<WidgetId, gtk::DragSource>,
     row_drop_targets: HashSet<WidgetId>,
+    /// B-811: list-level drop target per drop-enabled row widget, so drops
+    /// below the last row or onto an empty list still land.
+    row_list_drop_targets: HashMap<WidgetId, gtk::DropTarget>,
     /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
     /// and updated by `set_tab_items`; consumed when a page is attached.
     tab_items: HashMap<WidgetId, Vec<String>>,
@@ -1999,6 +2068,7 @@ pub struct GtkBackend {
     canvas_scenes: HashMap<WidgetId, Rc<RefCell<Option<CanvasScene>>>>,
     canvas_surfaces: HashMap<WidgetId, Rc<RefCell<Option<CanvasSurface>>>>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
+    close_guards: Rc<RefCell<HashSet<WidgetId>>>,
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     /// Picker mode per file chooser, read at dialog time (PG-103).
     file_chooser_modes: Rc<RefCell<HashMap<WidgetId, FileChooserMode>>>,
@@ -2104,11 +2174,13 @@ impl GtkBackend {
             context_gestures: HashMap::new(),
             row_drag_sources: HashMap::new(),
             row_drop_targets: HashSet::new(),
+            row_list_drop_targets: HashMap::new(),
             tab_items: HashMap::new(),
             completions: HashMap::new(),
             canvas_scenes: HashMap::new(),
             canvas_surfaces: HashMap::new(),
             events,
+            close_guards: Rc::new(RefCell::new(HashSet::new())),
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             file_chooser_modes: Rc::new(RefCell::new(HashMap::new())),
             css_providers: Vec::new(),
@@ -2323,6 +2395,7 @@ impl GtkBackend {
                     }
                     container.positioning_enabled = true;
                 }
+                sync_overlay_content_targeting(&container.content);
                 Some(container.positioned_layer.clone())
             }
             _ => None,
@@ -2330,7 +2403,12 @@ impl GtkBackend {
     }
 
     fn enable_data_list_scrolling(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let Some(NativeWidget::DataList(data_list)) = self.widgets.get(&widget_id) else {
+        let Some(
+            NativeWidget::DataList(data_list)
+            | NativeWidget::ListView(data_list)
+            | NativeWidget::TreeView(data_list),
+        ) = self.widgets.get(&widget_id)
+        else {
             return Ok(());
         };
         if data_list.scrolling {
@@ -2339,6 +2417,11 @@ impl GtkBackend {
 
         let list = data_list.list.clone();
         let scroller = data_list.scroller.clone();
+        // The scroller becomes the widget `show`/`hide` toggle, so it takes
+        // over the list's visibility (B-812: a list hidden before its first
+        // layout pass must not leave an empty, space-taking scroller).
+        scroller.set_visible(list.is_visible());
+        list.set_visible(true);
         match list.parent() {
             Some(parent) if parent.is::<gtk::Fixed>() => {
                 let fixed = parent
@@ -2405,7 +2488,12 @@ impl GtkBackend {
             None => scroller.set_child(Some(&list)),
         }
 
-        let Some(NativeWidget::DataList(data_list)) = self.widgets.get_mut(&widget_id) else {
+        let Some(
+            NativeWidget::DataList(data_list)
+            | NativeWidget::ListView(data_list)
+            | NativeWidget::TreeView(data_list),
+        ) = self.widgets.get_mut(&widget_id)
+        else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         data_list.scrolling = true;
@@ -3061,11 +3149,19 @@ impl Backend for GtkBackend {
                 }
                 let widget_id = spec.id;
                 let close_events = Rc::clone(&events);
+                let close_guards = Rc::clone(&self.close_guards);
                 win.connect_close_request(move |_| {
-                    close_events
-                        .borrow_mut()
-                        .push_back(UiEvent::WindowClosed { widget_id });
-                    gtk::glib::Propagation::Proceed
+                    let guarded = close_guards.borrow().contains(&widget_id);
+                    close_events.borrow_mut().push_back(if guarded {
+                        UiEvent::CloseRequested { widget_id }
+                    } else {
+                        UiEvent::WindowClosed { widget_id }
+                    });
+                    if guarded {
+                        gtk::glib::Propagation::Stop
+                    } else {
+                        gtk::glib::Propagation::Proceed
+                    }
                 });
                 let widget_id = spec.id;
                 // GtkWindow's allocated dimensions are not reliably notified
@@ -3464,7 +3560,7 @@ impl Backend for GtkBackend {
                     );
                 }
                 wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
-                NativeWidget::ListView(list)
+                NativeWidget::ListView(NativeDataList::unscrolled(list))
             }
             WidgetKind::TreeView => {
                 let list = gtk::ListBox::new();
@@ -3474,7 +3570,7 @@ impl Backend for GtkBackend {
                 set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
                 wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
-                NativeWidget::TreeView(list)
+                NativeWidget::TreeView(NativeDataList::unscrolled(list))
             }
             WidgetKind::FileChooserDialog => {
                 let label = spec
@@ -3514,6 +3610,7 @@ impl Backend for GtkBackend {
                     let (title, accept) = match mode {
                         FileChooserMode::OpenFile => ("Select File", "Open"),
                         FileChooserMode::PickFolder => ("Select Folder", "Select Folder"),
+                        FileChooserMode::SaveFile => ("Save As", "Save"),
                     };
                     let dialog = gtk::FileDialog::builder()
                         .title(title)
@@ -3543,6 +3640,11 @@ impl Backend for GtkBackend {
                             callback,
                         ),
                         FileChooserMode::PickFolder => dialog.select_folder(
+                            owner_window.as_ref(),
+                            None::<&gtk::gio::Cancellable>,
+                            callback,
+                        ),
+                        FileChooserMode::SaveFile => dialog.save(
                             owner_window.as_ref(),
                             None::<&gtk::gio::Cancellable>,
                             callback,
@@ -4360,11 +4462,8 @@ impl Backend for GtkBackend {
                 let _ = self.set_container_padding(spec.id, padding);
             }
         }
-        if spec.row_drop_target {
-            self.row_drop_targets.insert(spec.id);
-        }
-        if spec.row_drag_source {
-            let _ = self.set_row_drag(spec.id, true, false);
+        if spec.row_drag_source || spec.row_drop_target {
+            let _ = self.set_row_drag(spec.id, spec.row_drag_source, spec.row_drop_target);
         }
         if spec.file_drop_target {
             let _ = self.set_file_drop_target(spec.id, true);
@@ -4632,6 +4731,22 @@ impl Backend for GtkBackend {
 
         self.context_menus.insert(widget_id, menu_id);
         self.context_gestures.insert(widget_id, gesture);
+        Ok(())
+    }
+
+    fn set_close_guard(&mut self, widget_id: WidgetId, guarded: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(widget, NativeWidget::Window(_)) {
+            return Err(GuiError::UnsupportedWidget("set_close_guard"));
+        }
+        let mut close_guards = self.close_guards.borrow_mut();
+        if guarded {
+            close_guards.insert(widget_id);
+        } else {
+            close_guards.remove(&widget_id);
+        }
         Ok(())
     }
 
@@ -4998,7 +5113,8 @@ impl Backend for GtkBackend {
                 }
                 Ok(())
             }
-            NativeWidget::ListView(list) | NativeWidget::TreeView(list) => {
+            NativeWidget::ListView(NativeDataList { list, .. })
+            | NativeWidget::TreeView(NativeDataList { list, .. }) => {
                 if let Some(row) = list.row_at_index(index as i32) {
                     list.select_row(Some(&row));
                 }
@@ -5054,7 +5170,8 @@ impl Backend for GtkBackend {
                 }
                 Ok(())
             }
-            NativeWidget::ListView(list) | NativeWidget::TreeView(list) => {
+            NativeWidget::ListView(NativeDataList { list, .. })
+            | NativeWidget::TreeView(NativeDataList { list, .. }) => {
                 if !indices.is_empty() {
                     list.set_selection_mode(gtk::SelectionMode::Multiple);
                 }
@@ -5081,11 +5198,34 @@ impl Backend for GtkBackend {
             return Err(GuiError::UnsupportedWidget("set_row_drag"));
         };
 
+        // Re-enabling replaces the previous controllers instead of stacking
+        // a second drag source / drop target on the list.
+        if let Some(previous) = self.row_drag_sources.remove(&widget_id) {
+            list.remove_controller(&previous);
+        }
+        if let Some(previous) = self.row_list_drop_targets.remove(&widget_id) {
+            list.remove_controller(&previous);
+        }
+
         if source {
             let events = Rc::clone(&self.events);
             let drag_source = gtk::DragSource::new();
             drag_source.set_actions(gtk::gdk::DragAction::COPY | gtk::gdk::DragAction::MOVE);
-            drag_source.connect_prepare(move |source, _x, _y| {
+            drag_source.connect_prepare(move |source, _x, y| {
+                // B-811: `GtkListBox` selects on button release, which a drag
+                // cancels, so pressing an unselected row and dragging would
+                // find no selection. Drag the row under the pointer, selecting
+                // it first (a user selection: it reports `SelectionChanged`).
+                if let Some(list) = source
+                    .widget()
+                    .and_then(|widget| widget.downcast::<gtk::ListBox>().ok())
+                {
+                    if let Some(row) = list.row_at_y(y as i32) {
+                        if !row.is_selected() {
+                            list.select_row(Some(&row));
+                        }
+                    }
+                }
                 let indices = selected_indices_of(source.widget().as_ref());
                 if indices.is_empty() {
                     return None;
@@ -5106,14 +5246,63 @@ impl Backend for GtkBackend {
             });
             list.add_controller(drag_source.clone());
             self.row_drag_sources.insert(widget_id, drag_source);
-        } else {
-            self.row_drag_sources.remove(&widget_id);
         }
 
         if target {
             self.row_drop_targets.insert(widget_id);
+            // Row contents carry their own drop targets (exact row index);
+            // this list-level target catches drops on the empty area below
+            // the last row and on an empty list, appending at the end.
+            let drop_events = Rc::clone(&self.events);
+            let drop_target =
+                gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
+            drop_target.set_actions(gtk::gdk::DragAction::COPY | gtk::gdk::DragAction::MOVE);
+            drop_target.connect_drop(move |target, value, _x, y| {
+                let Ok(text) = value.get::<String>() else {
+                    return false;
+                };
+                let Some(source_indices) = deserialize_row_indices(&text) else {
+                    return false;
+                };
+                let Some(list) = target
+                    .widget()
+                    .and_then(|widget| widget.downcast::<gtk::ListBox>().ok())
+                else {
+                    return false;
+                };
+                let target_index = match list.row_at_y(y as i32) {
+                    Some(row) => row.index().max(0) as usize,
+                    None => list_row_count(&list),
+                };
+                drop_events.borrow_mut().push_back(UiEvent::Dropped {
+                    widget_id,
+                    target_index,
+                    source_indices,
+                });
+                true
+            });
+            list.add_controller(drop_target.clone());
+            self.row_list_drop_targets.insert(widget_id, drop_target);
         } else {
             self.row_drop_targets.remove(&widget_id);
+        }
+
+        // Rows built before this call carry the previous drop wiring;
+        // re-compose them so row-level targets match the new flag.
+        let (columns, groups) = self.list_column_record(widget_id);
+        let drop_config = target.then(|| (Rc::clone(&self.events), widget_id));
+        let mut row = list.first_child();
+        while let Some(child) = row {
+            let next = child.next_sibling();
+            if let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() {
+                if let Some(content) = list_row.child() {
+                    let cells = row_content_cells(&content);
+                    let replacement =
+                        new_row_content(&cells, &columns, &groups, drop_config.as_ref());
+                    list_row.set_child(Some(&replacement));
+                }
+            }
+            row = next;
         }
         Ok(())
     }
@@ -5156,7 +5345,28 @@ impl Backend for GtkBackend {
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let widget = self.widgets.get(&widget_id)?;
-        if !matches!(widget, NativeWidget::Tabs(_) | NativeWidget::Toolbar(_)) {
+        // B-746 measures notebook/toolbar chrome; B-809 adds the fixed-height
+        // leaf controls, which otherwise seed taffy with zero height so auto
+        // rows collapse and their flow boxes keep GTK's default expansion.
+        // Scrolling composites and containers stay unmeasured (`None`).
+        if !matches!(
+            widget,
+            NativeWidget::Tabs(_)
+                | NativeWidget::Toolbar(_)
+                | NativeWidget::Label(_)
+                | NativeWidget::LinkLabel(_)
+                | NativeWidget::Button(_)
+                | NativeWidget::FileChooserDialog(_)
+                | NativeWidget::Checkbox(_)
+                | NativeWidget::RadioButton(_)
+                | NativeWidget::TextInput(_)
+                | NativeWidget::ComboBox(_)
+                | NativeWidget::ProgressBar(_)
+                | NativeWidget::Slider(_)
+                | NativeWidget::SpinBox(_)
+                | NativeWidget::Separator(_)
+                | NativeWidget::DatePicker(_)
+        ) {
             return None;
         }
         let native = widget.widget();
@@ -5192,6 +5402,17 @@ impl Backend for GtkBackend {
         // request (B-459's no-collapse protection is the request itself).
         if let NativeWidget::Image(picture) = widget {
             picture.set_can_shrink(true);
+        }
+        // B-813: like a Win32 STATIC, an explicitly sized label wraps inside
+        // its box and is clipped (ellipsized) there. Otherwise GTK's minimum
+        // width is the whole text, so growing text widens the parent and the
+        // window (a resize -> log -> longer label feedback loop).
+        if let NativeWidget::Label(label) = widget {
+            if width > 0 {
+                label.set_wrap(true);
+                label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            }
         }
         widget.widget().set_size_request(width, height);
         self.refresh_fixed_parent_extent(widget_id);
@@ -5328,7 +5549,7 @@ impl Backend for GtkBackend {
 
         let list = match widget {
             NativeWidget::DataList(data_list) => &data_list.list,
-            NativeWidget::ListView(list) => list,
+            NativeWidget::ListView(data_list) => &data_list.list,
             _ => return Err(GuiError::UnsupportedWidget("set_data_list_items")),
         };
         // DX-009/B-569: splice against what the rows currently render
@@ -5358,7 +5579,7 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::ListViewColumns)?;
 
-        let NativeWidget::ListView(list) = widget else {
+        let NativeWidget::ListView(NativeDataList { list, .. }) = widget else {
             return Err(GuiError::UnsupportedWidget("set_list_columns"));
         };
         let list = list.clone();
@@ -5413,7 +5634,7 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::ListViewRows)?;
 
-        let NativeWidget::ListView(list) = widget else {
+        let NativeWidget::ListView(NativeDataList { list, .. }) = widget else {
             return Err(GuiError::UnsupportedWidget("set_list_rows"));
         };
         let drop_config = self
@@ -5624,7 +5845,7 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::TreeItems)?;
 
-        if let NativeWidget::TreeView(list) = widget {
+        if let NativeWidget::TreeView(NativeDataList { list, .. }) = widget {
             let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
             let drop_config = self
                 .row_drop_targets
@@ -5654,6 +5875,7 @@ impl Backend for GtkBackend {
             if let Some(content) = parent.downcast_ref::<gtk::Box>() {
                 if let Some(positioned_layer) = self.positioned_layer_for_content(content) {
                     content.remove(&child_native);
+                    sync_overlay_content_targeting(content);
                     child_native.set_margin_start(0);
                     child_native.set_margin_top(0);
                     positioned_layer.put(&child_native, x as f64, y as f64);
@@ -6207,6 +6429,35 @@ impl Backend for GtkBackend {
         )
     }
 
+    fn apply_flow_padding(&mut self, widget_id: WidgetId, padding: [i32; 4]) -> GuiResult<()> {
+        let content = match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Container(container) | NativeWidget::GroupBox(container)) => {
+                container.content.clone()
+            }
+            Some(_) => return Err(GuiError::UnsupportedWidget("apply_flow_padding")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        };
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::Backend(
+                "No default GTK display available".to_owned(),
+            ));
+        };
+        let class = format!("ngrs-flow-pad-{}", widget_id.0);
+        let [top, right, bottom, left] = padding.map(|side| side.max(0));
+        let provider = gtk::CssProvider::new();
+        provider.load_from_data(&format!(
+            ".{class} {{ padding: {top}px {right}px {bottom}px {left}px; }}"
+        ));
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+        content.add_css_class(&class);
+        self.css_providers.push(provider);
+        Ok(())
+    }
+
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -6503,7 +6754,25 @@ impl Backend for GtkBackend {
                     positioned_layer.put(&child_native, x as f64, y as f64);
                     self.refresh_fixed_content_extent(&positioned_layer);
                 } else {
-                    content.append(&child_native);
+                    // B-812: re-attaching an attached child moves it to the
+                    // end, matching the shared model's child order; a plain
+                    // `append` of a parented widget is a GTK critical no-op.
+                    match child_native.parent() {
+                        Some(old) if old == *content.upcast_ref::<gtk::Widget>() => {
+                            let last = content.last_child();
+                            if last.as_ref() != Some(&child_native) {
+                                content.reorder_child_after(&child_native, last.as_ref());
+                            }
+                        }
+                        Some(old) => {
+                            if let Ok(old_box) = old.downcast::<gtk::Box>() {
+                                old_box.remove(&child_native);
+                            }
+                            content.append(&child_native);
+                        }
+                        None => content.append(&child_native),
+                    }
+                    sync_overlay_content_targeting(&content);
                     // GALLERY-005b (B-567): leaves stop filling the cross axis of
                     // a horizontal box, matching the Win32 layout plan.
                     apply_box_child_cross_alignment(&content, &child_native, child_widget.kind());
@@ -6586,6 +6855,7 @@ impl Backend for GtkBackend {
         if let Some(parent) = child.parent() {
             if let Some(parent_box) = parent.downcast_ref::<gtk::Box>() {
                 parent_box.remove(&child);
+                sync_overlay_content_targeting(parent_box);
             } else if let Some(parent_fixed) = parent.downcast_ref::<gtk::Fixed>() {
                 parent_fixed.remove(&child);
             } else if let Some(window) = parent.downcast_ref::<gtk::Window>() {
@@ -6604,6 +6874,7 @@ impl Backend for GtkBackend {
         }
 
         self.widgets.remove(&widget_id);
+        self.close_guards.borrow_mut().remove(&widget_id);
         self.widget_positions.remove(&widget_id);
         if let Some(parent) = parent_fixed {
             self.refresh_fixed_content_extent(&parent);
@@ -6826,6 +7097,96 @@ mod tests {
             result.push(event);
         }
         result
+    }
+
+    fn controllers_of<T: IsA<gtk::EventController>>(widget: &impl IsA<gtk::Widget>) -> usize {
+        let model = widget.as_ref().observe_controllers();
+        (0..model.n_items())
+            .filter_map(|index| model.item(index))
+            .filter(|item| item.is::<T>())
+            .count()
+    }
+
+    /// B-811: row drag wiring is idempotent and complete: one drag source and
+    /// one list-level drop target per list (catching drops below the last row
+    /// and on an empty list), row-level targets on existing rows, and every
+    /// controller removed again when drag is disabled.
+    #[test]
+    fn row_drag_wiring_replaces_controllers_and_covers_existing_rows() {
+        let mut backend = backend();
+        let id = create(&mut backend, 1, WidgetKind::DataList, None);
+        backend
+            .set_data_list_items(id, &["a".to_owned(), "b".to_owned()])
+            .expect("seed rows");
+        let list = backend.widgets[&id].list_box().cloned().expect("list box");
+        let first_row_content = || {
+            list.row_at_index(0)
+                .and_then(|row| row.child())
+                .expect("row content")
+        };
+
+        backend.set_row_drag(id, true, true).expect("enable drag");
+        backend.set_row_drag(id, true, true).expect("re-enable drag");
+        assert_eq!(controllers_of::<gtk::DragSource>(&list), 1);
+        assert_eq!(controllers_of::<gtk::DropTarget>(&list), 1);
+        assert_eq!(
+            controllers_of::<gtk::DropTarget>(&first_row_content()),
+            1,
+            "rows seeded before the flag gain a row drop target"
+        );
+
+        backend.set_row_drag(id, false, false).expect("disable drag");
+        assert_eq!(controllers_of::<gtk::DragSource>(&list), 0);
+        assert_eq!(controllers_of::<gtk::DropTarget>(&list), 0);
+        assert_eq!(controllers_of::<gtk::DropTarget>(&first_row_content()), 0);
+    }
+
+    /// B-811: list fills must leave rows transparent so `row:selected`
+    /// shows, and the theme paints an explicit selected-row highlight.
+    #[test]
+    fn list_backgrounds_keep_the_selected_row_highlight_visible() {
+        let css = theme_override_css("x", ThemeOverride::Background(Color::rgb(1, 2, 3)));
+        assert!(css.contains(".x > *:not(row)"), "{css}");
+        let theme = theme_css(&Theme::dark());
+        assert!(theme.contains("list > row:selected"), "{theme}");
+    }
+
+    #[test]
+    fn guarded_close_stays_open_until_the_guard_is_removed() {
+        let mut backend = backend();
+        let id = create(&mut backend, 1, WidgetKind::Window, Some("close guard"));
+        let window = match backend.widgets.get(&id).expect("window exists") {
+            NativeWidget::Window(window) => window.clone(),
+            _ => panic!("created widget is not a window"),
+        };
+        backend.show(id).expect("present window");
+        backend
+            .set_close_guard(id, true)
+            .expect("guard a window close");
+
+        window.close();
+        let close_events = events(&mut backend);
+        assert!(
+            close_events.contains(&UiEvent::CloseRequested { widget_id: id }),
+            "guarded close should be delivered to the app: {close_events:?}"
+        );
+        assert!(
+            !close_events.contains(&UiEvent::WindowClosed { widget_id: id }),
+            "guarded close must not be reported as closed: {close_events:?}"
+        );
+        assert!(
+            window.is_visible(),
+            "guarded close must keep the window open"
+        );
+
+        backend
+            .set_close_guard(id, false)
+            .expect("remove the close guard");
+        window.close();
+        assert!(
+            events(&mut backend).contains(&UiEvent::WindowClosed { widget_id: id }),
+            "an unguarded close follows the native close path"
+        );
     }
 
     /// Pumps the main context until `condition` holds (or a deadline passes).
@@ -9596,7 +9957,7 @@ mod tests {
             )
             .expect("install rows");
 
-        let NativeWidget::ListView(list) = backend.widgets.get(&id).expect("the list") else {
+        let NativeWidget::ListView(NativeDataList { list, .. }) = backend.widgets.get(&id).expect("the list") else {
             panic!("the ListView keeps the composed ListBox contract");
         };
         let list = list.clone();
@@ -9658,7 +10019,7 @@ mod tests {
                 ],
             )
             .expect("update one cell");
-        let NativeWidget::ListView(list) = backend.widgets.get(&id).expect("the list") else {
+        let NativeWidget::ListView(NativeDataList { list, .. }) = backend.widgets.get(&id).expect("the list") else {
             panic!();
         };
         let reused = list.row_at_index(1).expect("row 1 survives the splice");
@@ -9681,7 +10042,7 @@ mod tests {
         backend
             .set_data_list_items(id, &["solo".to_owned()])
             .expect("plain items over the cleared contract");
-        let NativeWidget::ListView(list) = backend.widgets.get(&id).expect("the list") else {
+        let NativeWidget::ListView(NativeDataList { list, .. }) = backend.widgets.get(&id).expect("the list") else {
             panic!();
         };
         let row = list.row_at_index(0).expect("the single row");
@@ -10445,6 +10806,143 @@ mod tests {
         ui.set_size(window, 300, 322).unwrap();
         settle(&mut ui);
         assert_calculator_keys_inside_ancestors(&ui, &rows, "narrow 300x322");
+    }
+
+    /// B-809: a declarative Task Board tree (auto-height rows of labels,
+    /// entries, and buttons) must allocate natively where taffy computed it.
+    /// Unmeasured leaves used to seed zero heights, so every row kept GTK's
+    /// default expansion and the spare height was split into equal bands;
+    /// declarative padding never reached the native flow boxes either.
+    #[test]
+    fn declarative_auto_rows_match_computed_layout() {
+        use crate::declarative::{DeclarativeUi, Node};
+        use taffy::style::FlexDirection;
+
+        let mut ui = crate::Ui::new(backend());
+        let (mut window, mut header, mut add_row, mut input) =
+            (WidgetId(0), WidgetId(0), WidgetId(0), WidgetId(0));
+        let (mut board, mut actions, mut list, mut status) =
+            (WidgetId(0), WidgetId(0), WidgetId(0), WidgetId(0));
+        let row = || {
+            Node::new(WidgetKind::Container)
+                .flex_direction(FlexDirection::Row)
+                .gap(12.0, 12.0)
+        };
+        let mut header_node = row().bind_id(&mut header);
+        header_node
+            .children
+            .push(Node::new(WidgetKind::Label).text("Task Board").flex_grow(1.0));
+        header_node
+            .children
+            .push(Node::new(WidgetKind::ProgressBar).flex_grow(2.0));
+        let mut add_node = row().bind_id(&mut add_row);
+        add_node.children.push(
+            Node::new(WidgetKind::TextInput)
+                .flex_grow(1.0)
+                .bind_id(&mut input),
+        );
+        add_node
+            .children
+            .push(Node::new(WidgetKind::Button).text("Add Task"));
+        let mut actions_node = row().bind_id(&mut actions);
+        actions_node
+            .children
+            .push(Node::new(WidgetKind::Button).text("Delete"));
+        let mut column = Node::new(WidgetKind::Container)
+            .flex_direction(FlexDirection::Column)
+            .flex_grow(1.0)
+            .padding(12.0)
+            .gap(12.0, 12.0);
+        column
+            .children
+            .push(Node::new(WidgetKind::Label).text("To Do"));
+        column.children.push(actions_node);
+        column.children.push(
+            Node::new(WidgetKind::DataList)
+                .flex_grow(1.0)
+                .bind_id(&mut list),
+        );
+        let mut board_node = row().flex_grow(1.0).bind_id(&mut board);
+        board_node.children.push(column);
+        let mut root = Node::new(WidgetKind::Container)
+            .flex_direction(FlexDirection::Column)
+            .padding(16.0)
+            .gap(12.0, 12.0);
+        root.children.push(header_node);
+        root.children.push(add_node);
+        root.children.push(board_node);
+        root.children.push(
+            Node::new(WidgetKind::Label)
+                .text("status")
+                .bind_id(&mut status),
+        );
+        let mut app = Node::new(WidgetKind::Window)
+            .text("Task Board layout")
+            .bind_id(&mut window);
+        app.children.push(root);
+        ui.render(&mut app).expect("render task board tree");
+        ui.set_layout_root(window).expect("layout root");
+        ui.set_size(window, 980, 640).expect("size window");
+        ui.compute_layout(window, 980.0, 640.0)
+            .expect("compute layout");
+        ui.show(window).expect("show");
+        settle(&mut ui);
+
+        let window_native = ui.backend().widgets[&window].widget().clone();
+        let bounds = |id: WidgetId| {
+            let rect = ui.backend().widgets[&id]
+                .widget()
+                .compute_bounds(&window_native)
+                .expect("widget is allocated inside the window");
+            (rect.x(), rect.y(), rect.width(), rect.height())
+        };
+        let (_, header_y, _, header_h) = bounds(header);
+        let (_, add_y, _, add_h) = bounds(add_row);
+        let (_, board_y, _, board_h) = bounds(board);
+        let (input_x, _, input_w, _) = bounds(input);
+        let (_, actions_y, _, actions_h) = bounds(actions);
+        let (_, list_y, _, list_h) = bounds(list);
+        let (_, status_y, _, _) = bounds(status);
+        let report = format!(
+            "header y={header_y} h={header_h}; add y={add_y} h={add_h}; board y={board_y} \
+             h={board_h}; input x={input_x} w={input_w}; actions y={actions_y} h={actions_h}; \
+             list y={list_y} h={list_h}; status y={status_y}"
+        );
+
+        assert!(header_h > 0.0 && header_h < 60.0, "header keeps its natural height: {report}");
+        assert_eq!(header_y, 16.0, "root padding insets the first row: {report}");
+        assert!(
+            add_y > header_y + header_h && add_y < header_y + header_h + 20.0,
+            "the add row directly follows the header: {report}"
+        );
+        assert!(add_h < 80.0, "the add row does not absorb spare height: {report}");
+        assert_eq!(input_x, 16.0, "the input starts at the root padding: {report}");
+        assert!(input_w > 600.0, "flex_grow widens the input: {report}");
+        assert!(board_h > 400.0, "the growing board row takes the spare height: {report}");
+        assert!(actions_h < 80.0, "the column action row keeps its height: {report}");
+        assert!(list_h > 250.0, "the growing list takes the column's spare height: {report}");
+        assert!(status_y > board_y + board_h, "status follows the board: {report}");
+    }
+
+    /// B-809: echoing a text input's own text back through `set_text` (the
+    /// change-only bindings pattern) must not move the cursor, or typed text
+    /// lands at position 0 and reads backwards ("fish" -> "hsif").
+    #[test]
+    fn set_text_with_unchanged_text_keeps_the_cursor() {
+        let mut backend = backend();
+        let id = create(&mut backend, 1, WidgetKind::TextInput, None);
+        let NativeWidget::TextInput(entry) = &backend.widgets[&id] else {
+            unreachable!("text input maps to a GtkEntry")
+        };
+        let entry = entry.clone();
+        entry.set_text("fi");
+        entry.set_position(2);
+
+        backend.set_text(id, "fi").expect("echo unchanged text");
+        assert_eq!(entry.position(), 2, "an unchanged write keeps the cursor");
+
+        backend.set_text(id, "").expect("clear the input");
+        assert_eq!(entry.text(), "", "a changed write still replaces the text");
     }
 }
 

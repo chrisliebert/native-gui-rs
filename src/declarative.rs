@@ -188,6 +188,29 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
             let _ = self.taffy.set_style(taffy_node, node.style.clone());
         }
 
+        // B-809: lanes with native flow boxes (GTK) do not read the taffy
+        // style, so mirror non-default padding to them. Only auto-sized
+        // containers qualify: a fixed or percent budget already includes the
+        // padding in taffy, and native boxes cannot shrink controls below
+        // their minimum to absorb it.
+        let auto_sized = node.style.size.width.is_auto() && node.style.size.height.is_auto();
+        if auto_sized && matches!(node.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+            let length = |value: taffy::style::LengthPercentage| match value.expand() {
+                taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                _ => 0,
+            };
+            let style = &node.style;
+            let padding = [
+                length(style.padding.top),
+                length(style.padding.right),
+                length(style.padding.bottom),
+                length(style.padding.left),
+            ];
+            if padding != [0; 4] {
+                let _ = self.backend_mut().apply_flow_padding(id, padding);
+            }
+        }
+
         for child_node in &mut node.children {
             let child_id = self.render(child_node)?;
             self.attach(id, child_id)?;

@@ -87,7 +87,8 @@ use windows::Win32::UI::Accessibility::{
     UiaClientsAreListening, UiaDisconnectProvider, UiaRaiseAutomationPropertyChangedEvent, UiaRect,
 };
 use windows::Win32::UI::Controls::Dialogs::{
-    GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
+    GetOpenFileNameW, GetSaveFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT,
+    OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
     ImageList_Add, ImageList_Create, ImageList_Destroy, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
@@ -12470,6 +12471,7 @@ fn file_chooser_mode_code(mode: FileChooserMode) -> u32 {
     match mode {
         FileChooserMode::OpenFile => 0,
         FileChooserMode::PickFolder => 1,
+        FileChooserMode::SaveFile => 2,
     }
 }
 
@@ -12477,6 +12479,7 @@ fn file_chooser_mode_code(mode: FileChooserMode) -> u32 {
 fn file_chooser_mode_from_code(code: usize) -> FileChooserMode {
     match code {
         1 => FileChooserMode::PickFolder,
+        2 => FileChooserMode::SaveFile,
         _ => FileChooserMode::OpenFile,
     }
 }
@@ -12487,12 +12490,14 @@ fn file_chooser_mode_from_code(code: usize) -> FileChooserMode {
 enum FilePicker {
     OpenFile,
     Folder,
+    SaveFile,
 }
 
 fn picker_for_mode(mode: FileChooserMode) -> FilePicker {
     match mode {
         FileChooserMode::OpenFile => FilePicker::OpenFile,
         FileChooserMode::PickFolder => FilePicker::Folder,
+        FileChooserMode::SaveFile => FilePicker::SaveFile,
     }
 }
 
@@ -12502,7 +12507,43 @@ unsafe fn choose_file_with_dialog(owner_hint: HWND, mode: FileChooserMode) -> Op
         match picker_for_mode(mode) {
             FilePicker::OpenFile => choose_open_file(owner_hint),
             FilePicker::Folder => choose_folder(owner_hint),
+            FilePicker::SaveFile => choose_save_file(owner_hint),
         }
+    }
+}
+
+unsafe fn choose_save_file(owner_hint: HWND) -> Option<String> {
+    // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
+    unsafe {
+        let owner = top_level_window(owner_hint);
+        let mut file_buffer = vec![0u16; 4096];
+        let filter: Vec<u16> = "PNG Image\0*.png\0JPEG Image\0*.jpg\0All Files\0*.*\0\0"
+            .encode_utf16()
+            .collect();
+
+        let mut save = OPENFILENAMEW {
+            lStructSize: size_of::<OPENFILENAMEW>() as u32,
+            hwndOwner: owner,
+            lpstrFile: PWSTR(file_buffer.as_mut_ptr()),
+            nMaxFile: file_buffer.len() as u32,
+            lpstrFilter: PCWSTR(filter.as_ptr()),
+            Flags: OFN_EXPLORER | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST,
+            ..Default::default()
+        };
+
+        if !GetSaveFileNameW(&mut save).as_bool() {
+            return None;
+        }
+
+        let len = file_buffer
+            .iter()
+            .position(|value| *value == 0)
+            .unwrap_or(0);
+        if len == 0 {
+            return None;
+        }
+
+        Some(String::from_utf16_lossy(&file_buffer[..len]))
     }
 }
 
