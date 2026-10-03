@@ -7,6 +7,11 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Founder-led Assurance business/operating plan and donation/sponsorship runbook:
+  Chris Liebert's public commercial contact, capacity-based quote planning,
+  business setup, sales operations, Ko-fi/GitHub Sponsors onboarding, supporter
+  copy, and payment-verification gates. Added README Assurance promotion while
+  keeping optional donations separate from paid services and MIT permissions.
 - Proposed nrg Assurance services model and complete commercial content suite:
   offer/coverage boundaries, landing and pricing-page copy, FAQs, launch article,
   email and social campaigns, buyer brief, discovery/proposal templates, delivery
@@ -18,6 +23,31 @@ The format is based on Keep a Changelog.
   serialized screenshot collection, `gallery-review`, backlog triage/gating, and
   successive `dispatch-wave` cycles with between-wave verification gates and
   explicit stop rules, then re-capture and docs/book/changelog closeout.
+  Maintainer guide: `docs/guides/dev-cycle.md`. The coordinator and wave skills
+  now carry a time-discipline rule: no long blind sleeps, and lane-safe work
+  between status checks.
+- `Ui::shutdown(self) -> usize` releases async task channels deterministically
+  and reports how many in-flight tasks were discarded. The drop contract is
+  documented in the `async_ui` rustdoc (B-688).
+- CI rustdoc gate: `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` now runs in the
+  Mock lane (B-694).
+- 2026-10-03 adopter-contract defense record
+  (`docs/defense/phd-defense-examination-2026-10-03.md`).
+
+### Fixed
+- Cocoa `set_clipboard_text` no longer aborts. `clearContents` returns
+  `NSInteger`, and it was decoded as `()`. All 327 void `msg_send!` sites were
+  audited, and a pasteboard round-trip test was added (B-697).
+- A Taffy layout-node failure in `Ui::create_with` now returns
+  `GuiError::Backend` instead of panicking (B-689).
+- Four broken intra-doc links were fixed (B-694).
+- The install story no longer points at an unpublished crates.io crate.
+  README, the tutorial and the starter template use the GitHub source with an
+  unpublished notice, and the DX checker rejects crates.io pins (B-692).
+- The `cargo package` archive went from 826 files to 224 (about 1.3 MB) by
+  allowlisting shipped files and excluding the screenshot galleries (B-693).
+- `gui_artprov` fits the screen-constrained Cocoa window, and its dimensions
+  are labeled consistently in px (B-699).
 
 ### Changed
 - Polished the widget reference into a visual guide with a task-oriented chooser,
