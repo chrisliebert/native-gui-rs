@@ -1,7 +1,7 @@
 # Widget Reference
 
 Choose a native control, see what it looks like, and find the options and events
-you need. This reference covers all 30 shared `WidgetKind` variants in
+you need. This reference covers all 31 shared `WidgetKind` variants in
 `native-gui-rs`, from a push button to a retained drawing surface.
 
 **Start here:** [Choose a widget](#category-index) ·
@@ -31,7 +31,7 @@ where a capture exists.
 | Show text or trigger a command | [Label](#label), [Button](#button), [LinkLabel](#linklabel), [Toolbar](#toolbar) |
 | Edit text | [TextInput](#textinput) for one line; [TextArea](#textarea) for a document |
 | Make a choice | [Checkbox](#checkbox) for a boolean, [RadioButton](#radiobutton) for grouped options, [ComboBox](#combobox) for a drop-down |
-| Set a number or date | [Slider](#slider), [SpinBox](#spinbox), [DatePicker](#datepicker) |
+| Set a number or date | [Slider](#slider), [SpinBox](#spinbox), [DatePicker](#datepicker), [Calendar](#calendar) (partial native contract) |
 | Report task progress | [ProgressBar](#progressbar) |
 | Browse records | [DataList](#datalist) for simple rows, [ListView](#listview) for optional columns, [TreeView](#treeview) for hierarchy, [DataGrid](#datagrid) for cell-oriented tables |
 | Display or draw media | [Image](#image), [Canvas](#canvas), [VulkanCanvas](#vulkancanvas) (GPU/lane-dependent) |
@@ -525,6 +525,34 @@ does not imply every backend supports every option.
 
 *Preview: Date entry (Linux GTK4; `gui_widget_date_picker`).*
 
+### Calendar
+
+- Kind: `WidgetKind::Calendar`
+- Purpose: calendar-view date selection, distinct from the ISO-string
+  [DatePicker](#datepicker).
+- Key options: `calendar_selected_dates` (`Vec<CalendarDate>`),
+  `calendar_min_date`, `calendar_max_date`, `calendar_first_day_of_week`
+  (`LocaleDefault`/`Sunday`/`Monday`), and `calendar_selection_mode`
+  (`Single`/`Range`/`Multiple`).
+- Common APIs: `Ui::set_calendar_selected_dates(...)`,
+  `Ui::set_calendar_bounds(...)`, `Ui::set_calendar_first_day_of_week(...)`,
+  `Ui::set_calendar_selection_mode(...)`.
+- Validation: date and bounds setters reject invalid Gregorian dates;
+  bounds also reject a minimum after the maximum. Changing selection mode
+  clears the shared selected-date list.
+- Event vocabulary: `UiEvent::CalendarDateSelected { date, selected_dates, .. }`
+  and `UiEvent::CalendarMonthChanged { year, month, .. }`. Native event wiring
+  and option support must be verified per lane, not inferred from these variants.
+- Status: the shared model and Mock setters exist. GTK/Cocoa have creation
+  mappings, but the native calendar setters still use the backend's default
+  `UnsupportedCapability` responses; this is not a complete native calendar
+  contract.
+- Sources: [calendar model](../../src/widgets.rs),
+  [shared setters](../../src/ui.rs), [event definitions](../../src/events.rs).
+- Example/preview: no dedicated Calendar capture. The
+  [Calendar Planner](../../examples/gui_calendar_planner.rs) uses `DatePicker`
+  and collections; it is not evidence for `WidgetKind::Calendar`.
+
 ### LinkLabel
 
 - Kind: `WidgetKind::LinkLabel`
@@ -722,22 +750,22 @@ Sources: [native example](../../examples/gui_widget_toolbar.rs) /
 ### VulkanCanvas
 
 - Kind: `WidgetKind::VulkanCanvas`
-- Purpose: native drawable host for hardware-accelerated Vulkan rendering pipelines (Win32 HWND child swapchains, Linux GTK4 X11 Window / Wayland wl_surface, or macOS MoltenVK CAMetalLayer).
+- Purpose: drawable host for graphics demonstrations and native Vulkan handle
+  access where the backend supports it; not a portable guarantee of GPU availability.
 - Key options: `size`, `position`.
 - Common APIs:
   - `Ui::vulkan_canvas_handle(...)`
   - `Ui::draw_demo_cube(...)`
-  - `Ui::supports_capability("vulkan_surface")`
-  - `Ui::gpu_surface_capabilities()`
-  - `Ui::set_gpu_degradation_policy(...)`
-- Capability discovery & degradation contract (CAP-026, B-664):
-  - Pre-flight discovery protocol: Applications can query `ui.supports_capability("vulkan_surface")` or inspect strongly-typed capabilities via `ui.gpu_surface_capabilities()` (`vulkan_surface`, `metal_surface`, `directx_surface`, `raw_window_handle`, `diagnostic_placeholder`, `headless_emulation`) prior to UI instantiation to determine hardware acceleration availability across platforms.
-  - Explicit error taxonomy: Replaces ambiguous `GuiError::UnsupportedWidget` with `GuiError::UnsupportedCapability("vulkan_surface")` when Vulkan drivers or ICDs are unavailable in the host environment, cleanly distinguishing model taxonomy from runtime capability boundaries.
-  - Non-Vulkan platform degradation policies: On platforms without native Vulkan drivers (such as macOS Cocoa without MoltenVK runtime libraries installed), behavior is governed by `GpuDegradationPolicy` via `ui.set_gpu_degradation_policy(...)`:
-    - `StrictFail` (default): returns explicit `Err(GuiError::UnsupportedCapability("vulkan_surface"))` on canvas instantiation.
-    - `DiagnosticPlaceholder`: transparently substitutes the missing viewport with a theme-aware, non-collapsing diagnostic placeholder control detailing platform graphics status and remediation steps, preserving Taffy layout geometry and preventing window collapse.
-    - `Canvas2DFallback`: transparently instantiates a software 2D Canvas (`WidgetKind::Canvas`) allowing alternative 2D rendering paths.
-  - Metal architecture roadmap: CAP-026 establishes the architectural blueprint for native Apple Silicon Metal surface bridging (`MetalCanvas` / `CAMetalLayer` / `raw-window-handle` v0.6) on macOS AppKit under milestone M17.
+- Current platform boundary: Cocoa rejects creation with
+  `GuiError::UnsupportedWidget("vulkan_canvas")`; a MoltenVK-backed Cocoa
+  surface is not implemented. Handle access and cube rendering can also return
+  errors on other lanes, so propagate or handle their `GuiResult`.
+- Planned, not shipped: [CAP-026](../decisions/cap-026-gpu-surface-contract.md)
+  specifies `supports_capability`, `gpu_surface_capabilities`, a
+  `GpuDegradationPolicy`, diagnostic placeholders, and a 2D fallback.
+  These are design proposals, not callable `Ui` APIs in the current source.
+  Until implemented, an application must explicitly choose its own fallback
+  (for example, a separate [Canvas](#canvas)) after handling the backend error.
 - Events: none canvas-specific.
 - Example: [gui_widget_vulkan_canvas.rs](../../examples/gui_widget_vulkan_canvas.rs)
 

@@ -1,8 +1,11 @@
 # Appendix A — Widget Quick Reference
 
 One table for the whole vocabulary at the tracked version (`native-gui-rs 0.1.1`).
-For full per-widget detail see `docs/reference/widget-reference.md` in the repository (the
-canonical reference); for design intent see `docs/roadmaps/widget-expansion-roadmap.md`.
+For full per-widget detail, use the
+[visual Widget Reference](../../docs/reference/widget-reference.md), with its
+task-oriented chooser, native previews, composition diagrams, and runnable-example
+links. For design intent, see the
+[widget expansion roadmap](../../docs/roadmaps/widget-expansion-roadmap.md).
 
 **Reading the columns.** *Key setters* lists the `Ui::set_*` calls that apply to the
 kind (all setters guard their kind — Chapter 5). *Key events* names the `UiEvent`
@@ -26,6 +29,7 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `Tabs` | Page switcher | `set_tab_items`, `set_selected_index` | `SelectionChanged` | `SysTabControl32` / `Notebook` / `NSTabView` |
 | `Image` | Bitmap display | `set_image_source`, `set_image_fit`† | — | `STATIC (SS_BITMAP)` / `Picture` / `NSImageView` |
 | `DatePicker` | Date entry | `set_date_value` | `DateChanged` | `DATETIMEPICK_CLASS` / `Entry` (formatted) / `NSDatePicker` |
+| `Calendar` | Calendar-view date selection | `set_calendar_selected_dates`, `set_calendar_bounds`, `set_calendar_first_day_of_week`, `set_calendar_selection_mode`† | `CalendarDateSelected`, `CalendarMonthChanged` (shared vocabulary; native wiring lane-dependent) | partial native creation mappings; native setters still capability-gated |
 | `LinkLabel` | Hyperlink text | `set_text`, `set_link_url` | `LinkActivated` | `SysLink`-class / `LinkButton` / `NSButton` (link style) |
 | `TextInput` | Single-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged`, `TextSubmitted` | `EDIT` (subclassed for Enter) / `Entry` / `NSTextField` |
 | `TextArea` | Multi-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged` | `EDIT (ES_MULTILINE)` / `TextView`+`ScrolledWindow` / `NSTextView` |
@@ -47,11 +51,13 @@ representative control per lane; exact mappings live in Chapters 18–21.
 
 ## Visual atlas
 
-Every kind rendered as the native control the reference lane draws, grouped by the
+Captured kinds rendered as the native control the reference lane draws, grouped by the
 same categories the Controls Lab catalog uses. The captures are the repository's
 own Windows Win32 screenshots (the full per-lane set lives in
-`docs/screenshot-gallery.md`); two kinds have no native mapping yet, so their rows
-state that instead of showing a placeholder.
+`docs/screenshot-gallery.md`); ColorDialog and FontDialog rows state the missing
+native mappings instead of showing placeholders. Calendar has no dedicated
+capture and remains a partial native contract; see its
+[reference entry](../../docs/reference/widget-reference.md#calendar).
 
 ### Layout
 

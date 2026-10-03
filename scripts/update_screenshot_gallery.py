@@ -546,8 +546,8 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("- A linked thumbnail means the capture is committed under `docs/screenshots/<platform>/`.")
     lines.append("- *Pending Capture (lane)* means the example exists but that lane has no committed image yet.")
     lines.append("- *In Development (Cocoa)* describes backend maturity, not a failed capture.")
-    lines.append("- Widget rows link to `widget-reference.md` sections; screenshots live only in this gallery,")
-    lines.append("  and other documents link here instead of embedding images of their own.")
+    lines.append("- Widget rows link to `widget-reference.md` sections; that reference reuses selected captures")
+    lines.append("  as inline previews. This gallery remains the complete generated capture inventory.")
     lines.append("")
 
     # Summary table

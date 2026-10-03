@@ -18,7 +18,7 @@ specs, and expect typed answers.**
 
 ## The vocabulary: `WidgetKind`
 
-Thirty variants, no more. The list is closed on purpose: a shared vocabulary is only
+Thirty-one variants. The list is closed on purpose: a shared vocabulary is only
 shared if it is enumerated somewhere, and new kinds enter through a documented design
 process (Chapter 23) rather than by accretion.
 
@@ -28,7 +28,7 @@ process (Chapter 23) rather than by accretion.
 | Text | `Label`, `LinkLabel`, `TextInput`, `TextArea` |
 | Buttons & toggles | `Button`, `Checkbox`, `RadioButton` |
 | Numeric | `Slider`, `SpinBox`, `ProgressBar` |
-| Choices | `ComboBox`, `DatePicker` |
+| Choices | `ComboBox`, `DatePicker`, `Calendar` |
 | Data | `DataList`, `ListView`, `TreeView`, `DataGrid` |
 | Media & drawing | `Image`, `Canvas`, `VulkanCanvas` |
 | Tool strips | `Toolbar` |
@@ -36,6 +36,15 @@ process (Chapter 23) rather than by accretion.
 
 ![Inventory of native-gui-rs widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)
 *Figure 5.1: The core widget vocabulary rendered as native OS controls (blog/widget-vocabulary).*
+
+For current per-kind options and captioned native previews, use the
+[visual Widget Reference](../../docs/reference/widget-reference.md#category-index).
+Its chooser distinguishes similar controls, and its composition, lifecycle, and
+event-flow diagrams connect the catalog to application code. Previews reuse the
+gallery's assets; they are not evidence that every lane implements every option.
+In particular, Calendar's shared model is ahead of its native setter mappings,
+and the CAP-026 GPU discovery and degradation APIs remain proposals rather than
+callable methods.
 
 The variant is more than a tag: it selects the native control (Part III documents
 each mapping), the setter surface that applies to the widget, the focusability
