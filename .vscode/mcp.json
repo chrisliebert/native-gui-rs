@@ -1,15 +1,33 @@
 {
   "servers": {
+    // Previous macOS settings: replace the corresponding Linux entries below.
+    // "rustAnalyzer": {
+    //   "type": "stdio",
+    //   "command": "/Users/chris/.cargo/bin/rust-analyzer-mcp",
+    //   "cwd": "${workspaceFolder}"
+    // },
+    // "nrg": {
+    //   "type": "stdio",
+    //   "command": "cargo",
+    //   "args": ["run", "--quiet", "--manifest-path", "/Users/chris/Documents/native-gui-rs/tools/mcp/Cargo.toml"],
+    //   "cwd": "/Users/chris/Documents/native-gui-rs"
+    // },
     "rustAnalyzer": {
       "type": "stdio",
-      "command": "/Users/chris/.cargo/bin/rust-analyzer-mcp",
-      "cwd": "${workspaceFolder}"
+      "command": "/home/chris/.cargo/bin/rust-analyzer-mcp",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PATH": "/home/chris/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+      }
     },
     "nrg": {
       "type": "stdio",
-      "command": "cargo",
-      "args": ["run", "--quiet", "--manifest-path", "/Users/chris/Documents/native-gui-rs/tools/mcp/Cargo.toml"],
-      "cwd": "/Users/chris/Documents/native-gui-rs"
+      "command": "/usr/bin/cargo",
+      "args": ["run", "--quiet", "-p", "ngrs-mcp"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PATH": "/home/chris/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+      }
     }
   }
 }
