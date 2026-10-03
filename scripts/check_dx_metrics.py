@@ -11,8 +11,9 @@ check:
 3. The tutorial's first sample stays within the ~30-line budget (blank
    separator lines excluded, matching the tutorial's own counting) and carries
    no platform ``#[cfg]``.
-4. ``starter-template/`` renders (project placeholder + path dependency to this
-   checkout, because the published-crate pin cannot resolve before release),
+4. ``starter-template/`` declares the GitHub dependency (not an unpublished
+   crates.io version), then renders (project placeholder + path dependency to this
+   checkout for deterministic local verification),
    builds with default features, and — with ``--run`` — executes the headless
    Mock path and prints its banner.
 
@@ -40,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 PROJECT_PLACEHOLDER = "{{project-name}}"
@@ -58,12 +60,14 @@ COOKBOOK_SECTIONS = (
 EXAMPLES_INDEX_SECTION = "## Authoring styles: before and after"
 
 MAIN_RS = Path("starter-template/src/main.rs")
+MANIFEST = Path("starter-template/Cargo.toml")
+NRG_GIT_URL = "https://github.com/chrisliebert/native-gui-rs"
 TUTORIAL = Path("docs/guides/tutorial.md")
 COOKBOOK = Path("docs/guides/cookbook.md")
 EXAMPLES_INDEX = Path("docs/examples-index.md")
 
 DEPENDENCY_PIN = re.compile(
-    r'(?P<pkg>nrg|native-gui-rs) = \{ version = "[^"]+", default-features = false \}'
+    r'(?P<pkg>nrg|native-gui-rs)\s*=\s*\{(?P<body>[^}]+)\}'
 )
 
 
@@ -137,8 +141,31 @@ def scan_surfaces(cookbook: str, examples_index: str) -> list[str]:
     return issues
 
 
+def scan_manifest(text: str) -> list[str]:
+    """Validate the real dependency before local rendering can mask its source."""
+    try:
+        manifest = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as err:
+        return [f"{MANIFEST}: invalid TOML: {err}"]
+    dep = manifest.get("dependencies", {}).get("nrg")
+    if not isinstance(dep, dict):
+        return [f"{MANIFEST}: nrg must use the GitHub dependency, not a crates.io version"]
+    issues: list[str] = []
+    if "version" in dep or "registry" in dep:
+        issues.append(f"{MANIFEST}: nrg is unpublished; remove the crates.io version/registry requirement")
+    if dep.get("git") != NRG_GIT_URL or "path" in dep:
+        issues.append(f"{MANIFEST}: nrg must use git = \"{NRG_GIT_URL}\"")
+    if dep.get("default-features") is not False:
+        issues.append(f"{MANIFEST}: nrg must set default-features = false")
+    return issues
+
+
 def render_manifest(text: str, repo_root: Path) -> str:
-    """Substitute the project placeholder and point the pin at this checkout."""
+    """Substitute the project placeholder and point the Git source at this checkout."""
+    if "nrg" in tomllib.loads(text).get("dependencies", {}):
+        issues = scan_manifest(text)
+        if issues:
+            raise ValueError(" / ".join(issues))
     rendered = text.replace(PROJECT_PLACEHOLDER, PROJECT_NAME)
 
     def _replace_dep(match: re.Match[str]) -> str:
@@ -148,10 +175,14 @@ def render_manifest(text: str, repo_root: Path) -> str:
         else:
             shim_dir = Path(repo_root) / "crates" / "nrg_shim"
             target_path = shim_dir if shim_dir.is_dir() else Path(repo_root)
-        return (
-            f'{pkg} = {{ path = "{target_path.resolve().as_posix()}", '
-            "default-features = false }"
+        body = re.sub(
+            r'\b(?:git|version)\s*=\s*"[^"]+"',
+            lambda _: f'path = "{target_path.resolve().as_posix()}"',
+            match.group("body"),
+            count=1,
         )
+        body = re.sub(r',\s*(?:rev|branch|tag)\s*=\s*"[^"]+"', "", body)
+        return f"{pkg} = {{{body}}}"
 
     return DEPENDENCY_PIN.sub(_replace_dep, rendered, count=1)
 
@@ -191,13 +222,15 @@ def check_static(repo_root: Path) -> tuple[list[str], list[str]]:
     cookbook = repo_root / COOKBOOK
     examples_index = repo_root / EXAMPLES_INDEX
 
-    for path in (main_rs, tutorial, cookbook, examples_index):
+    manifest = repo_root / MANIFEST
+    for path in (main_rs, manifest, tutorial, cookbook, examples_index):
         if not path.exists():
             issues.append(f"missing required file: {path.relative_to(repo_root)}")
     if issues:
         return issues, warnings
 
     issues += scan_entry_point(main_rs.read_text(encoding="utf-8"))
+    issues += scan_manifest(manifest.read_text(encoding="utf-8"))
     issues += scan_tutorial(tutorial.read_text(encoding="utf-8"))
     issues += scan_surfaces(
         cookbook.read_text(encoding="utf-8"),
@@ -210,6 +243,9 @@ def check_cargo(repo_root: Path, *, run: bool) -> tuple[list[str], list[str]]:
     """Render the template and verify it builds (and optionally runs) on Mock."""
     issues: list[str] = []
     warnings: list[str] = []
+    issues += scan_manifest((repo_root / MANIFEST).read_text(encoding="utf-8"))
+    if issues:
+        return issues, warnings
     if shutil.which("cargo") is None:
         issues.append("cargo not found: cannot verify the rendered starter template")
         return issues, warnings

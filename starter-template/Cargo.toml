@@ -23,9 +23,9 @@ description = "A native GUI application built with nrg"
 [workspace]
 
 [dependencies]
-# Published crate; while working inside an nrg checkout, replace the
-# version with a path dependency: nrg = { path = "..", default-features = false }
-nrg = { version = "1.0", default-features = false }
+# nrg is not yet published on crates.io; Cargo.lock pins the Git revision.
+# Inside an nrg checkout, use: nrg = { path = "..", default-features = false }
+nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
 
 [features]
 default = []

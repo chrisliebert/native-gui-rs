@@ -94,12 +94,13 @@ cargo run --example first_app   # Mock lane: builds the graph and exits
 
 ### Wire the same app into your own crate
 
-For a new crate, use the current package name and expose backend features in
-your own manifest:
+For a new crate, use the Git dependency below and expose backend features in
+your own manifest. `nrg` is not yet published on crates.io; Cargo.lock records
+the resolved Git revision:
 
 ```toml
 [dependencies]
-nrg = { version = "1.0", default-features = false }
+nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
 
 [features]
 default = []
@@ -121,7 +122,7 @@ When switching its dependency to `nrg`, also change the import from
 `native_gui_rs::prelude::*` to `nrg::prelude::*` and retarget the forwarded
 backend features as shown above.
 Within this checkout, `nrg = { path = "..", default-features = false }` replaces
-the versioned dependency when the new crate is a direct child of the repository.
+the Git dependency when the new crate is a direct child of the repository.
 Use the appropriate relative path if you place it elsewhere.
 
 ## Keeping widgets in sync
