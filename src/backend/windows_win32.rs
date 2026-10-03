@@ -5721,7 +5721,7 @@ impl Backend for Win32Backend {
                 if let Some(date) = spec.calendar_selected_dates.first() {
                     let _ = apply_calendar_date(hwnd, *date);
                     self.calendar_visible_months.insert(spec.id, (date.year, date.month));
-                } else if let Some(date) = unsafe { read_calendar_date(hwnd) } {
+                } else if let Some(date) = read_calendar_date(hwnd) {
                     self.calendar_visible_months.insert(spec.id, (date.year, date.month));
                 }
                 if spec.calendar_min_date.is_some() || spec.calendar_max_date.is_some() {
