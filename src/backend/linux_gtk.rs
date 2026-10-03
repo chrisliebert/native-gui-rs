@@ -6135,8 +6135,12 @@ mod tests {
             .child()
             .and_then(|child| child.downcast::<gtk::Box>().ok())
             .expect("the window hosts a multi-child box");
+        let fixed = host
+            .first_child()
+            .and_then(|child| child.downcast::<gtk::Fixed>().ok())
+            .expect("the window host contains its fixed layout layer");
         let mut hosted = Vec::new();
-        let mut child = host.first_child();
+        let mut child = fixed.first_child();
         while let Some(widget) = child {
             child = widget.next_sibling();
             hosted.push(widget);
@@ -7830,6 +7834,7 @@ mod tests {
         spec.split_ratio = Some(30);
         backend.create_widget(&spec).unwrap();
         let split = spec.id;
+        backend.set_size(split, 600, 320).unwrap();
         let first = create(&mut backend, 64, WidgetKind::Label, Some("Left"));
         let second = create(&mut backend, 65, WidgetKind::Label, Some("Right"));
         backend.add_child(window, split).unwrap();
@@ -7837,20 +7842,23 @@ mod tests {
         backend.add_child(split, second).unwrap();
         backend.show(window).unwrap();
 
-        assert!(
-            pump_until(&mut backend, |backend| {
-                matches!(
-                    backend.widgets.get(&split),
-                    Some(NativeWidget::SplitPane(paned))
-                        if paned.width() > 0
-                            && (paned.position() - split_position(30, paned.width())).abs() <= 2
-                )
-            }),
-            "the divider lands at 30% of the paned allocation"
-        );
+        let landed = pump_until(&mut backend, |backend| {
+            matches!(
+                backend.widgets.get(&split),
+                Some(NativeWidget::SplitPane(paned))
+                    if paned.width() >= 300
+                        && (paned.position() - split_position(30, paned.width())).abs() <= 2
+            )
+        });
         let NativeWidget::SplitPane(paned) = backend.widgets.get(&split).unwrap() else {
             panic!()
         };
+        assert!(
+            landed,
+            "the divider lands at 30% of the paned allocation (width {}, position {})",
+            paned.width(),
+            paned.position()
+        );
         assert!(
             paned.width() >= 300,
             "the smoke window keeps its default width (got {})",
