@@ -2181,7 +2181,6 @@ mod tests {
                 index: Some(1),
             }]
         );
-        );
 
         let input_elem = driver.expect_one(&Locator::id(input)).unwrap();
         input_elem.select_text(&mut driver, 0, 5).expect("select text");
