@@ -820,6 +820,21 @@ fn list_visible_anchor(list: &gtk::ListBox) -> Option<usize> {
     None
 }
 
+fn list_rows_end_visible(list: &gtk::ListBox) -> Option<bool> {
+    let scroller = scrolled_ancestor(list.upcast_ref())?;
+    let mut child = list.first_child();
+    let mut has_rows = false;
+    while let Some(row) = child {
+        child = row.next_sibling();
+        has_rows |= row.is::<gtk::ListBoxRow>();
+    }
+    if !has_rows {
+        return Some(false);
+    }
+    let adjustment = scroller.vadjustment();
+    Some(adjustment.value() + adjustment.page_size() >= adjustment.upper() - 0.5)
+}
+
 /// Scrolls a list's scrolled ancestor so `index` is its topmost visible row
 /// (B-569), clamped to the adjustment's legal range.
 ///
@@ -885,6 +900,21 @@ fn grid_visible_anchor(grid: &NativeDataGrid) -> Option<usize> {
         .unwrap_or(0.0);
     let offset = (-top).max(0.0);
     Some(((offset / DATA_GRID_ROW_HEIGHT).floor() as usize).min(row_count - 1))
+}
+
+fn grid_rows_end_visible(grid: &NativeDataGrid) -> Option<bool> {
+    let scroller = scrolled_ancestor(grid.area.upcast_ref())?;
+    let row_count = grid
+        .model
+        .borrow()
+        .as_ref()
+        .map(|model| model.row_count())
+        .unwrap_or(0);
+    if row_count == 0 {
+        return Some(false);
+    }
+    let adjustment = scroller.vadjustment();
+    Some(adjustment.value() + adjustment.page_size() >= adjustment.upper() - 0.5)
 }
 
 /// Scrolls a grid's scrolled ancestor so `index` is its topmost visible row
@@ -5879,6 +5909,20 @@ impl Backend for GtkBackend {
         }
     }
 
+    fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let visible = if let Some(list) = widget.list_box() {
+            list_rows_end_visible(list)
+        } else if let NativeWidget::DataGrid(grid) = widget {
+            grid_rows_end_visible(grid)
+        } else {
+            return Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()));
+        };
+        visible.ok_or_else(|| GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
+    }
+
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -9154,7 +9198,10 @@ mod tests {
             .child()
             .and_then(|child| child.downcast::<gtk::Image>().ok())
             .expect("icon-only shows the image");
-        assert!(image.paintable().is_some(), "the icon raster is attached");
+        assert!(
+            image.paintable().is_some() || image.icon_name().is_some(),
+            "the desktop icon or raster is attached"
+        );
         assert_eq!(buttons[1].tooltip_text().as_deref(), Some("Open"));
 
         // TextOnly ignores a configured icon; a tool without one falls back

@@ -45,6 +45,10 @@ pub struct MockBackend {
     /// Fixture anchor index per keyed row widget (`visible_anchor_index`,
     /// DX-009); an absent entry means "no observable scroll position".
     pub scroll_anchors: HashMap<WidgetId, usize>,
+    /// Number of rows visible from the fixture anchor, for follow-tail tests.
+    pub visible_row_counts: HashMap<WidgetId, usize>,
+    /// Injected failures for keyed-row scroll restoration.
+    pub scroll_failures: HashMap<WidgetId, GuiError>,
     /// `scroll_to_row` calls recorded in order (DX-009).
     pub scroll_requests: Vec<(WidgetId, usize)>,
     /// Widget ids passed to `clear_selection`, in call order (DX-009).
@@ -958,11 +962,42 @@ impl Backend for MockBackend {
         if !self.created.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        if let Some(error) = self.scroll_failures.get(&widget_id) {
+            return Err(error.clone());
+        }
         // Model a lane that really scrolls: the topmost visible row becomes
         // `index`, so a later `visible_anchor_index` reports the moved anchor.
         self.scroll_anchors.insert(widget_id, index);
         self.scroll_requests.push((widget_id, index));
         Ok(())
+    }
+
+    fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let spec = self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let row_count = match spec.kind {
+            WidgetKind::DataList => spec.data_list_items.len(),
+            WidgetKind::ListView if spec.list_columns.is_empty() => spec.data_list_items.len(),
+            WidgetKind::ListView => spec.list_rows.len(),
+            WidgetKind::DataGrid => spec.data_grid_rows.len(),
+            _ => return Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
+        };
+        if row_count == 0 {
+            return Ok(false);
+        }
+        let top = self
+            .scroll_anchors
+            .get(&widget_id)
+            .copied()
+            .ok_or_else(|| GuiError::UnsupportedCapability("scroll_anchor".to_owned()))?;
+        let visible_rows = self
+            .visible_row_counts
+            .get(&widget_id)
+            .copied()
+            .unwrap_or(1);
+        Ok(top.saturating_add(visible_rows) >= row_count)
     }
 
     fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
