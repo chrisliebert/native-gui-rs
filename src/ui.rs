@@ -3133,23 +3133,37 @@ impl<B: Backend> Ui<B> {
                 next.display = expected_display;
                 changed = true;
             }
-            // App minimums (`set_min_size`, B-819) survive the reset.
+            // App minimums (`set_min_size`, B-819) and preferred width (`set_preferred_width`, B-817) survive the reset.
             let (app_min_width, app_min_height) =
                 self.min_sizes.get(&id).copied().unwrap_or((0, 0));
-            let min_width = app_min_width as f32;
+            let min_width = if let Some(&pref_w) = self.preferred_widths.get(&id) {
+                pref_w as f32
+            } else {
+                app_min_width as f32
+            };
             if next.min_size.width != taffy::style::LengthPercentageAuto::length(min_width) {
                 next.min_size.width = taffy::style::LengthPercentageAuto::length(min_width);
                 changed = true;
             }
-            let min_height = if self.widgets.get(&id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
-                self.min_tabs_height(id)
+            if self.preferred_widths.contains_key(&id)
+                && app_min_height == 0
+                && self.widgets.get(&id).map(|s| s.kind) != Some(WidgetKind::Tabs)
+            {
+                if next.min_size.height != taffy::style::LengthPercentageAuto::auto() {
+                    next.min_size.height = taffy::style::LengthPercentageAuto::auto();
+                    changed = true;
+                }
             } else {
-                0.0
-            }
-            .max(app_min_height as f32);
-            if next.min_size.height != taffy::style::LengthPercentageAuto::length(min_height) {
-                next.min_size.height = taffy::style::LengthPercentageAuto::length(min_height);
-                changed = true;
+                let min_height = if self.widgets.get(&id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
+                    self.min_tabs_height(id)
+                } else {
+                    0.0
+                }
+                .max(app_min_height as f32);
+                if next.min_size.height != taffy::style::LengthPercentageAuto::length(min_height) {
+                    next.min_size.height = taffy::style::LengthPercentageAuto::length(min_height);
+                    changed = true;
+                }
             }
             if let Some((natural_width, natural_height)) = natural {
                 if wants_width {
@@ -3429,6 +3443,9 @@ impl<B: Backend> Ui<B> {
         self.layout_roots.remove(&widget_id);
         self.hidden_widgets.remove(&widget_id);
         self.min_sizes.remove(&widget_id);
+        self.preferred_widths.remove(&widget_id);
+        self.window_min_sizes.remove(&widget_id);
+        self.window_resizable.remove(&widget_id);
         self.layout_root_sizes.remove(&widget_id);
         if self.focused == Some(widget_id) {
             self.focused = None;
@@ -4240,15 +4257,25 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
+    /// Returns whether any layout roots have pending layout invalidations (B-817).
+    pub fn has_dirty_layout(&self) -> bool {
+        !self.layout_dirty.is_empty()
+    }
+
+    /// Returns whether `widget_id` is in the pending layout invalidation schedule (B-817).
+    pub fn is_layout_dirty(&self, widget_id: WidgetId) -> bool {
+        self.layout_dirty.contains(&widget_id)
+    }
+
     /// Re-runs layout for every layout root that has pending invalidations
-    /// (B-819).
+    /// (B-817, B-819).
     ///
     /// Called before each event poll/wait, so widgets shown, hidden,
     /// re-sized or re-attached since the last pass - inside a handler or
     /// after `dispatch_events` returned - are laid out at the root's last
     /// known size instead of waiting for the next window resize. Free when
     /// nothing is scheduled; roots that were never laid out are skipped.
-    fn flush_layout_roots(&mut self) {
+    pub fn flush_layout_roots(&mut self) {
         if self.layout_dirty.is_empty() {
             return;
         }
@@ -4266,6 +4293,13 @@ impl<B: Backend> Ui<B> {
         for (root, (width, height)) in pending {
             let _ = self.compute_layout(root, width, height);
         }
+    }
+
+    /// Synchronously runs a layout pass on any layout roots with pending invalidations (B-817).
+    ///
+    /// Equivalent to [`Self::flush_layout_roots`].
+    pub fn compute_layout_if_dirty(&mut self) {
+        self.flush_layout_roots();
     }
 
     /// Removes a window from the set of registered layout roots (B-648).
@@ -5280,6 +5314,112 @@ mod tests {
             ui.widget(panel).and_then(|spec| spec.size),
             Some((500, 300))
         );
+    }
+
+    #[test]
+    fn show_hide_schedules_layout_pass() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let panel = ui.create(WidgetKind::Container, None).expect("panel");
+        ui.attach(window, panel).expect("attach panel");
+        ui.set_layout_root(window).expect("layout root");
+        ui.compute_layout(window, 500.0, 300.0).expect("initial layout");
+        assert!(!ui.has_dirty_layout(), "layout clean after compute");
+
+        // Hiding the panel marks layout dirty
+        ui.hide(panel).expect("hide panel");
+        assert!(ui.is_layout_dirty(panel));
+        assert!(ui.has_dirty_layout());
+
+        // Flushing recomputes and cleans dirty state
+        ui.compute_layout_if_dirty();
+        assert!(!ui.has_dirty_layout(), "layout clean after flush");
+
+        // Showing the panel marks layout dirty again
+        ui.show(panel).expect("show panel");
+        assert!(ui.is_layout_dirty(panel));
+        assert!(ui.has_dirty_layout());
+
+        // Flushing recomputes and cleans dirty state
+        ui.compute_layout_if_dirty();
+        assert!(!ui.has_dirty_layout(), "layout clean after second flush");
+    }
+
+    #[test]
+    fn set_preferred_width_constrains_width_only() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let root = ui.create(WidgetKind::Container, None).expect("root");
+        ui.set_container_direction(root, ContainerDirection::Horizontal).expect("row");
+        let inspector = ui.create(WidgetKind::Container, None).expect("inspector");
+        let content = ui.create(WidgetKind::Container, None).expect("content");
+        ui.attach(window, root).expect("attach root");
+        ui.attach(root, inspector).expect("attach inspector");
+        ui.attach(root, content).expect("attach content");
+        ui.set_flex_grow(content, 1.0).expect("content grows");
+
+        ui.set_preferred_width(inspector, 240).expect("set preferred width");
+        assert_eq!(ui.preferred_width(inspector), Ok(Some(240)));
+
+        ui.set_layout_root(window).expect("layout root");
+        ui.compute_layout(window, 800.0, 600.0).expect("compute layout");
+
+        let (inspector_w, inspector_h) = ui.widget(inspector).unwrap().size.unwrap();
+        assert_eq!(inspector_w, 240);
+        // Inspector height is not pinned; it stretches to the container height (600)
+        assert_eq!(inspector_h, 600);
+
+        // Window resize re-runs layout; inspector width stays 240, height stretches to 700 without re-pinning
+        ui.compute_layout(window, 1000.0, 700.0).expect("recompute layout");
+        let (inspector_w2, inspector_h2) = ui.widget(inspector).unwrap().size.unwrap();
+        assert_eq!(inspector_w2, 240);
+        assert_eq!(inspector_h2, 700);
+
+        // Clearing preferred width
+        ui.set_preferred_width(inspector, 0).expect("clear preferred width");
+        assert_eq!(ui.preferred_width(inspector), Ok(None));
+    }
+
+    #[test]
+    fn window_min_size_and_resizable_api() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let button = ui.create(WidgetKind::Button, Some("b")).expect("button");
+
+        // Reject non-window widgets
+        let err = ui.set_window_min_size(button, 400, 300).expect_err("non-window rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_window_min_size"));
+
+        let err = ui.window_min_size(button).expect_err("non-window rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_window_min_size"));
+
+        let err = ui.set_resizable(button, false).expect_err("non-window rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_resizable"));
+
+        let err = ui.is_resizable(button).expect_err("non-window rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_resizable"));
+
+        // Default resizable is true
+        assert_eq!(ui.is_resizable(window), Ok(true));
+        assert_eq!(ui.resizable(window), Ok(true));
+
+        // MockBackend returns UnsupportedCapability default stubs for both APIs
+        let res = ui.set_window_min_size(window, 400, 300);
+        assert_eq!(res, Err(GuiError::UnsupportedCapability("set_window_min_size".to_owned())));
+        assert_eq!(ui.explicit_window_min_size(window), Ok(Some((400, 300))));
+        assert_eq!(ui.window_min_size(window), Ok(Some((400, 300))));
+
+        let res = ui.set_resizable(window, false);
+        assert_eq!(res, Err(GuiError::UnsupportedCapability("set_resizable".to_owned())));
+        assert_eq!(ui.is_resizable(window), Ok(false));
+
+        // Derived content min size from layout root child
+        let window2 = ui.create(WidgetKind::Window, Some("w2")).expect("window 2");
+        let child = ui.create(WidgetKind::Container, None).expect("child");
+        ui.attach(window2, child).expect("attach child");
+        ui.set_min_size(child, 320, 240).expect("child min");
+        ui.set_layout_root(window2).expect("layout root");
+        assert_eq!(ui.window_min_size(window2), Ok(Some((320, 240))));
     }
 
     #[test]
