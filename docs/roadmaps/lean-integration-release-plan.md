@@ -1,151 +1,237 @@
 # Lean Integration Release Plan
 
-**Status:** Plan (2026-10-03). No code changes yet; tracked by the backlog rows listed in section 7.
-**Goal:** An application that embeds nrg gets the widget library and one native backend, and nothing else. No tooling, apps, examples, test harnesses, or unused layout engines go into its binary, and the published crate download stays small.
+**Status:** Plan, revised 2026-10-03 with maintainer decisions. No code changes yet. The work is tracked as backlog rows B-823 to B-827 and B-829 to B-831 (section 9).
 
-## 1. What actually reaches an embedding app today
+**Goal:** An application that embeds nrg gets the widget library and one native backend, and nothing else. No tooling, apps, examples, or test harnesses go into its binary or its download. Contributors who want everything get it with a single `git clone --recursive`.
 
-Measured on Linux on 2026-10-03 with a minimal consumer: one `Window`, a `Container`, a `Button`, `gtk-backend`, and a path dependency on nrg.
+## 1. Two feature sets
+
+| | **Minimal set** | **Developer set** |
+|---|---|---|
+| Who | Apps embedding nrg | nrg contributors, people learning from examples, tool and builder users |
+| Cargo | `nrg = { version = "1", default-features = false, features = ["gtk-backend"] }` | `nrg = { version = "1", features = ["developer", "gtk-backend"] }` |
+| Git | `git clone https://github.com/chrisliebert/nrg` | `git clone --recursive https://github.com/chrisliebert/nrg` |
+| Gets | Core widget API, layout, accessibility/focus, the chosen backend | Everything: full library, Mock, E2E automation, advanced controls, visual builder, app examples, MCP tooling, book, screenshots |
+
+Cargo features can only add things, never take them away. So the three layers stack like this:
+
+```toml
+[features]
+# Plain `nrg = "1"`: the full library API (decision D1).
+default = ["full"]
+# Full library surface; minimal users can re-enable pieces individually.
+full = ["serde", "window-state", "i18n", "async", "routes", "declarative", "art-provider", "mock"]
+# Everything a contributor or test author wants, in one switch.
+developer = ["full", "e2e", "advanced-controls"]
+# Minimal = default-features = false + one backend feature. No `minimal` feature exists,
+# because a feature that removes code is not expressible in Cargo.
+```
+
+The two sets are mirrored at the repository level. A plain clone is the minimal set: the core crate builds, tests, and runs its widget examples. `--recursive` adds the developer set (section 3).
+
+## 2. What reaches an embedding app today
+
+Baseline measured on Linux on 2026-10-03. The test app is one `Window` holding a `Container` with one `Button`, built with `gtk-backend` against a path dependency on nrg. GTK4 is dynamically linked and is not counted.
 
 | Profile | Binary size |
 |---|---|
 | `release` + `strip = true` | **1.41 MB** |
-| `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip = true` | **0.90 MB** |
+| `opt-level = "z"`, `lto`, `codegen-units = 1`, `panic = "abort"`, `strip` | **0.90 MB** |
 
-GTK4 itself is dynamically linked and excluded from both numbers. These figures are the baseline that every later step is measured against.
+Cargo already keeps a dependency's `examples/`, `src/bin/`, `tests/`, `benches/`, and `[dev-dependencies]` out of consumer builds. These items only cost download size and build time today:
 
-Cargo never builds a dependency's `examples/`, `src/bin/`, `tests/`, `benches/`, or `[dev-dependencies]`. Workspace members are separate packages. So the following **already stay out of an embedding app's binary** and only cost download size, build time, or confusion:
+- The published crate is about **7.2 MB across 275 files**, and 201 of those files are examples.
+- `src/bin/gui_builder_app.rs` is installed by `cargo install nrg`.
 
-| Item | Where | Effect on a consumer today |
-|---|---|---|
-| 135 examples + `examples/common/` apps (paint, MarkPad, CSV editor, download manager, …) | `examples/` | Shipped in the crate tarball (201 of 275 packaged files); never compiled |
-| Example-only dependencies: `image`, `ureq`, `pulldown-cmark`, `trash`, `open`, `dirs`, `csv` | `[dev-dependencies]` | Never resolved for consumers |
-| WYSIWYG builder | `src/bin/gui_builder_app.rs` | Shipped; built by `cargo install nrg` (the binary is not linked into apps) |
-| MCP server, compatibility shims | `tools/mcp`, `crates/nrg_shim`, `crates/native-gui-rs` | Separate workspace packages; not part of the `nrg` crate |
-| Criterion benches | `benches/`, `bench` feature | Opt-in only |
-| E2E automation surface | `src/e2e.rs` | Already behind the opt-in `e2e` feature |
-| Docs, book, screenshots | `docs/` (18 MB), `book/` (8.6 MB) | Excluded by `include`, except one file |
+What does reach the binary:
 
-The **published crate** is about 7.2 MB across 275 files.
+- **Library modules that are always compiled:** `i18n`, `artprov`, `async_ui`, `routes`, `bindings`, `declarative`, `window_state`, and the Mock backend.
+- **`serde` and `serde_json`**, which are required today.
+- **`taffy` with all of its default features.** nrg only uses `Display::Flex`, yet taffy's grid, block, float, and calc layouts and smallvec are all compiled in.
 
-The following **does reach the binary**, and the rest of this plan targets it:
+## 3. Repository layout with git submodules
 
-1. **Always-compiled library modules.** These include `i18n` (1.1k lines), `artprov` (1.5k), `async_ui`, `routes`, `bindings`, `declarative` (1.5k), `window_state`, `pickers`, `toolbar`, `advanced`, and the Mock backend (2.1k lines). Linker dead-code elimination removes some unused code, but trait-object vtables, `Ui` methods reached through generic dispatch, and serde derive impls tend to survive.
-2. **Required dependencies.** `serde`, `serde_json`, and `taffy` with **all default features**: grid, block, float, calc, content_size, `detailed_layout_info`, and smallvec. nrg only uses `Display::Flex`.
-3. **Orphan source.** [`src/theme_listener.rs`](../../src/theme_listener.rs) (1.7k lines) has no `mod` declaration, so it is never compiled. It still ships in the crate because of the `/src/**` include rule.
+The folder layout stays exactly as contributors know it. A few directories become submodules, each backed by its own repository.
 
-## 2. Targets for the release
-
-| Metric | Baseline | Target |
-|---|---|---|
-| Hello-button app, `release` + strip | 1.41 MB | ≤ 1.0 MB with `default-features = false` |
-| Hello-button app, size profile | 0.90 MB | ≤ 0.65 MB with `default-features = false` |
-| Published `nrg` crate files | 275 | < 80, with no app examples |
-| Dependencies a consumer must take besides the backend crate | serde, serde_json, taffy (full) | taffy (flexbox only); serde/serde_json opt-in |
-
-These targets are estimates and must be re-baselined after step P2. The CI size lane (P5) enforces whatever numbers we commit to, not these guesses.
-
-## 3. Phased plan
-
-### P1 — Package hygiene: the crate holds only the library
-
-- Narrow `include` to `/src/**`, `/build.rs`, `Cargo.toml`, `README.md`, `LICENSE*`, `CHANGELOG.md`, and **3–5 minimal examples**. Candidates are a hello window, a form, one declarative/`ui!` sample, and one Mock-backend test sample. Drop `tests/`, `benches/`, `examples/common/`, shaders, image assets, and `docs/design/wysiwyg-coverage.md`. That file is `include_str!`-ed only by `examples/common/wysiwyg_editor/coverage.rs`, so it leaves the crate together with the WYSIWYG example.
-- Move `src/bin/gui_builder_app.rs` into its own workspace package, for example `apps/nrg-builder`, depending on `nrg` by path, and set `autobins = false` on the root. The builder then ships and versions independently and `cargo install nrg` installs nothing.
-- Move app-scale examples (paint, MarkPad, CSV editor, download manager, photo gallery, todo board, …) and their dev-dependencies into an unpublished `apps/nrg-examples` package with `publish = false`. Keep `gui_widget_*` and `mock_widget_*` twins in the root `examples/` for the coverage checker, but leave them out of the published crate.
-- Set `publish = false` on `tools/mcp` and on the shim crates, unless the shim is meant to be published as the rename bridge (decision D3).
-- Delete or wire up `src/theme_listener.rs` (decision D4).
-- Gate: `cargo package --list` matches an allowlist. `cargo publish --dry-run` builds the packaged crate.
-
-### P2 — Trim required dependencies
-
-- `taffy = { version = "0.14", default-features = false, features = ["std", "flexbox", "taffy_tree"] }`. Add `content_size` or `calc` only if the compiler or a layout test requires them. Run the layout invariant tests and `layout_computation` benches before and after.
-- Make serde optional behind a `serde` feature (default on). Use `#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]` on `widgets.rs` types. `window_state` persistence and the JSON paths in `properties.rs` and `pickers.rs` move behind `serde`, or behind a `window-state` feature that implies `serde`.
-- Gate: `cargo tree -e normal --no-default-features` lists only `taffy` for the Mock-only build. Each backend build adds only its platform crate.
-
-### P3 — Feature-slice the library
-
-Introduce a **`default`-on convenience set** so existing users and the default CI lanes see no change. `default-features = false` then gives the lean core.
-
-```toml
-[features]
-default = ["serde", "window-state", "i18n", "async", "routes", "declarative", "art-provider", "mock"]
-serde = ["dep:serde", "dep:serde_json"]
-window-state = ["serde"]
-i18n = []
-async = []          # src/async_ui.rs
-routes = []
-declarative = []    # Node/ui!/Bindings
-art-provider = []   # src/artprov.rs stock icons
-mock = []           # MockBackend outside cfg(test)
-# Existing, unchanged: gtk-backend, windows-backend, cocoa-backend, e2e, property-grid,
-# styled-text, webview, advanced-controls, vulkan-demo, bench
+```
+nrg/                              core repo (chrisliebert/nrg) - always present
+├── src/  tests/  benches/        core crate and Mock-backend tests
+├── examples/                     gui_widget_* / mock_widget_* twins + common/platform_backend.rs
+├── docs/                         core docs, backlog, decisions, quality
+├── scripts/  .github/            core checks, CI, skills
+├── apps/
+│   ├── builder/        ⇢ submodule chrisliebert/nrg-builder    (published crate `nrg-builder`)
+│   └── examples/       ⇢ submodule chrisliebert/nrg-examples   (publish = false; app-scale gui_/mock_ pairs + their common/ cores)
+├── tools/
+│   └── mcp/            ⇢ submodule chrisliebert/nrg-mcp        (publish = false)
+├── book/               ⇢ submodule chrisliebert/nrg-book       (The Native Contract, 8.6 MB)
+└── docs/screenshots/   ⇢ submodule chrisliebert/nrg-screenshots (binary capture assets)
 ```
 
-Order the work by coupling, which was measured by grepping for inbound `crate::<module>` references:
+What moves out of the core repository:
+
+| Submodule | Contents today | Why |
+|---|---|---|
+| `apps/builder` | `src/bin/gui_builder_app.rs`, `examples/common/wysiwyg_editor/`, `examples/common/design_export/`, `docs/design/wysiwyg-coverage.md` | Becomes its own crate (decision D5) |
+| `apps/examples` | App-scale examples (paint, MarkPad, CSV editor, spreadsheet, download manager, photo gallery, file manager, todo board, socket chat, …) with their `examples/common/*` cores. Also the `image`, `ureq`, `pulldown-cmark`, `trash`, `open`, `dirs`, and `csv` dev-dependencies | Removes most of the example tree and every heavy dev-dependency from the core |
+| `tools/mcp` | `ngrs-mcp` server | Development tooling only |
+| `book/` | The book | Large; prose cadence differs from code |
+| `docs/screenshots/` | Captured PNGs and per-platform manifests | Binary weight; recaptures churn history |
+
+What stays in the core repository: per-widget `gui_widget_*` and `mock_widget_*` twins, `common/platform_backend.rs`, and Mock tests. Together these are the per-capability contract that the widget-coverage checker and CI enforce.
+
+### 3.1 Rules that keep a plain clone working
+
+1. **No submodule path in the root `[workspace] members`.** A submodule that has not been initialized is an empty directory, and Cargo fails on any workspace member without a `Cargo.toml`. Each submodule is therefore its own workspace root (an empty `[workspace]` table in its `Cargo.toml`). The root adds `exclude = ["apps", "tools", "book"]`.
+2. **Submodules depend on the core by path plus version:** `nrg = { path = "../..", version = "1", features = [...] }`. Inside the superproject the path wins. When `nrg-builder` is published, the version requirement is used. Submodules are developed inside the superproject; a standalone clone of a submodule repository is not a supported setup.
+3. **One shared build cache.** A root `.cargo/config.toml` with `[build] target-dir = "target"` applies to every nested workspace, so GTK4/windows-rs compile once instead of once per submodule.
+4. **Every script, skill, and editor config degrades gracefully when a submodule is absent.** They print `skipped: <path> not checked out (git submodule update --init <path>)` and exit 0; they never fail the run. This covers:
+   - `check_example_coverage.py`, `check_book.py`, `generate_audiobook.py`, `update_screenshot_gallery.py`, and the capture and verify scripts;
+   - the `gallery-review`, `book-update`, and `dispatch-wave` skills;
+   - `.vscode/mcp.json`, which switches to `--manifest-path tools/mcp/Cargo.toml` instead of `-p ngrs-mcp`.
+5. **Relative links from core docs into submodules are allowed** but are checked only when the target is present. Links from the book back into `src/` keep working because the folder layout is unchanged.
+
+### 3.2 Change flow across repositories
+
+- The superproject pins an exact commit of each submodule. Pointer bumps are ordinary commits in the core repository (`git submodule update --remote apps/examples && git commit`). Dependabot's `gitsubmodule` ecosystem can propose them on a schedule.
+- **Additive API change:** land it in core first, then the submodule commit that uses it, then the pointer bump.
+- **Breaking API change:** use a paired pull request. The core PR carries the pointer bump to the submodule PR's head, and both merge together.
+- **Backlog and claiming stay in core** (`docs/backlog.md`, `ngrs-mcp`). Dispatch lane briefs gain a scope line naming the submodule. Lanes still never commit; the coordinator commits inside the submodule first, then bumps the pointer in core. The lane-brief template must state this.
+
+### 3.3 Continuous integration
+
+| Lane | Checkout | Proves |
+|---|---|---|
+| **core** (new) | `submodules: false` | A plain clone builds, tests, runs `cargo check --examples`, and passes every script in skip mode. This is the guarantee that `--recursive` is optional |
+| **developer** | `submodules: recursive` | Today's full matrix: app examples, builder, MCP, book, gallery |
+| **submodule CI** (in each submodule repo) | Superproject `main` plus the submodule's own PR head | A submodule change works against current core before its pointer is bumped |
+| **pointer gate** | `recursive` | Every pinned submodule commit exists on that submodule's default branch |
+
+### 3.4 Migration (one serialized change, preserving history)
+
+1. Create the five repositories. **This step needs the maintainer.**
+2. For each path, split out its history: `git filter-repo --path <paths…>` into the new repository, or `git subtree split --prefix` when there is a single prefix. Scattered sources (builder, app examples) are first moved into `apps/builder/` and `apps/examples/` in the core repository, so the split is clean.
+3. In core: `git rm -r <path>`, then `git submodule add <url> <path>` at the **same path**, then update `.gitmodules`, the root `exclude`, and `.cargo/config.toml`.
+4. Fix the scripts, skills, CI, `AGENTS.md`, and `CONTRIBUTING.md` for rules 4 and 5. Add the core CI lane.
+5. Verify both clone modes from scratch in a temporary directory (`git clone` and `git clone --recursive`) before announcing the change.
+
+## 4. Package hygiene (crates.io)
+
+- Narrow `include` to `/src/**`, `/build.rs`, `Cargo.toml`, `README.md`, `LICENSE*`, `CHANGELOG.md`, and 3–5 minimal examples: a hello window, a form, a `ui!` sample, and a Mock test sample. With the builder moved out, set `autobins = false`.
+- **Delete the shim crates** (`crates/nrg_shim`, `crates/native-gui-rs`) and their workspace member entry (decision D3). Before deleting:
+  - migrate `tests/csv_interaction.rs` and the in-flight B-705 CSV editor off the `native_gui_rs` alias;
+  - remove `tests/compatibility_shim.rs` and the `native_gui_rs` mention in `src/backend/linux_gtk.rs`;
+  - point the migration note in `README.md` and `CHANGELOG.md` at "rename your dependency to `nrg`".
+- Gate: `cargo package --list` matches a checked-in allowlist (target: fewer than 80 files), and `cargo publish --dry-run` passes.
+
+## 5. Dependency trim
+
+- `taffy = { version = "0.14", default-features = false, features = ["std", "taffy_tree", "flexbox"] }`. Add `content_size` or `calc` only if compilation or a layout test requires them. Gate on the layout invariant tests and an unchanged `layout_computation` bench.
+- Make `serde` and `serde_json` optional behind the `serde` feature, which `full` enables. Change the derives to `#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]`. The JSON paths in `window_state`, `properties.rs`, and `pickers.rs` move behind `serde` or `window-state`.
+- Gate: `cargo tree -e normal --no-default-features` lists only `taffy`.
+
+## 6. Feature slicing and `#[non_exhaustive]`
+
+**Prerequisite (decision D2):** mark `UiEvent`, `WidgetKind`, and `GuiError` `#[non_exhaustive]` before the first publish. This means:
+
+- Downstream `match` statements need a `_` arm, so in-repo examples and tests gain wildcard arms.
+- Gated variants become safe to add or remove behind features without a semver break.
+- `tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show` must keep enumerating every variant explicitly, because it lives inside the crate.
+
+Slicing order, by measured coupling (count of inbound `crate::<module>` references):
 
 | Ease | Modules | Notes |
 |---|---|---|
 | Free | `i18n`, `bindings`, `window_state` | No inbound references from core or backends |
-| Small | `routes`, `async_ui`, `displays` | Referenced only from `ui.rs`/`events.rs`/`prelude.rs`; gate the referencing methods and `UiEvent` variants |
-| Medium | `declarative` | `ui.rs` plus GTK/Win32 backends call into it |
-| Hard, likely stay core | `artprov`, `toolbar`, `pickers`, `focus`, `access`, `properties`, `advanced` | Wired into `widgets.rs`, `ui.rs`, and every backend. `access`/`focus` are accessibility contracts and must **never** be optional |
-| Special | `mock` | Every `#[cfg(test)]` module and doctest uses `MockBackend`. Gate as `#[cfg(any(test, feature = "mock"))]` and keep `mock` in `default`. Downstream crates that test on Mock enable it in `[dev-dependencies]` |
+| Small | `routes`, `async_ui`, `displays` | Gate the referencing `Ui` methods and event producers |
+| Medium | `declarative` | `ui.rs` and the GTK/Win32 backends call into it |
+| Stay core | `artprov`, `toolbar`, `pickers`, `focus`, `access`, `properties`, `advanced` | Wired into `widgets.rs`, `ui.rs`, and every backend. `access`/`focus` are never optional |
+| Special | `mock` | Gated as `#[cfg(any(test, feature = "mock"))]`. Downstream crates testing on Mock add `features = ["mock"]` in `[dev-dependencies]` |
 
-Rules:
-- A feature may remove API but **must not change behavior** of what remains. Accessibility, focus, and the `Backend` contract are not gated.
-- Gated `UiEvent` variants are a semver hazard. Prefer keeping the variant and gating only the producers, or mark `UiEvent` `#[non_exhaustive]` before 1.x tags the enum as stable (decision D2).
-- Gate: `cargo hack check --each-feature --no-dev-deps` plus `--no-default-features --features <backend>` on each host lane.
+**Rule:** a feature may remove API but must not change the behavior of what remains. Gate: `cargo hack check --each-feature --no-dev-deps`, plus `--no-default-features --features <backend>` on each host lane.
 
-### P4 — Downstream guidance
+## 7. Guidance and guardrails
 
-- New guide `docs/guides/embedding-nrg.md`, and a book section in the packaging/distribution chapter, covering:
-  - The minimal `Cargo.toml` (`default-features = false, features = ["gtk-backend"]`, with `cfg`-targeted dependency tables per OS).
-  - A recommended size profile (`opt-level = "z"`/`"s"`, `lto`, `codegen-units = 1`, `panic = "abort"`, `strip`).
-  - How to test against Mock using `features = ["mock"]` in dev-dependencies.
-  - The feature table and what each feature costs.
-- Update `README.md` with a short "Lean embedding" note and the measured numbers. Add a ledger row in `docs/quality/claim-evidence-ledger.md` backed by the CI size lane, never by a hand-run number.
+- `docs/guides/embedding-nrg.md` should cover:
+  - the minimal `Cargo.toml` with per-OS `[target.'cfg(...)'.dependencies]`;
+  - the recommended size profile;
+  - Mock in dev-dependencies;
+  - a feature cost table;
+  - the two clone modes.
 
-### P5 — Keep it small: CI guardrails
+  Also add a README section "Minimal vs developer", a book update in the packaging chapter, and a claim-ledger row backed by the CI size lane.
+- CI size lane: `tools/size-probe` builds the hello-button app with `--no-default-features --features <backend>` in the size profile on Linux and Windows, and on macOS once that lane is live. It fails if the size is more than 5% over the committed budget.
+- The size-probe crate stays in **core** (not a submodule) so the core lane can enforce the budget.
+- Package-list allowlist diff, and a normal-dependency snapshot from `cargo tree`.
+- Targets, to be re-baselined after section 5:
 
-- **Size lane:** a `publish = false` workspace package (for example `tools/size-probe`) that builds the hello-button app under `--no-default-features --features <backend>` in the size profile on Linux and Windows. It also builds it on macOS when that lane is live. Fail if the size exceeds the committed budget by more than 5%. Record the numbers in `docs/benchmarks/`.
-- **Package lane:** `cargo package --list` diffed against a checked-in allowlist, so a new example or asset cannot silently enter the published crate.
-- **Dependency lane:** `cargo tree -e normal --no-default-features` snapshot. A new required dependency fails the lane until the snapshot is updated deliberately.
-- **Feature lane:** `cargo hack --each-feature` (P3 gate).
-- Optional: `cargo bloat --crates` output attached as a CI artifact for investigation (not a gate).
+  | Measure | Today | Target |
+  |---|---|---|
+  | Release + strip | 1.41 MB | ≤ 1.0 MB |
+  | Size profile | 0.90 MB | ≤ 0.65 MB |
 
-## 4. Release sequencing
+## 8. Decisions
 
-| Step | Must land before | Breaking for users? |
+| # | Question | Decision (2026-10-03) |
 |---|---|---|
-| P1 package hygiene | first crates.io publish | No. It only affects what the tarball contains |
-| P2 taffy trim | first publish | No, if layout tests stay green |
-| P2 serde optional + P3 features with `default` = today's surface | first publish, ideally | No. `default` keeps the full API |
-| P4 guide + README | same release as P3 | — |
-| P5 CI lanes | same release; budgets committed from the P2/P3 re-baseline | — |
-| Further slicing of "hard" modules | later minor releases, additive only | No, if done as default-on features |
+| D1 | `default` = full library or lean core? | **Full library** (`default = ["full"]`). Minimal = `default-features = false` |
+| D2 | `#[non_exhaustive]` on `UiEvent`, `WidgetKind`, `GuiError`? | **Yes**, before first publish |
+| D3 | Publish the `native-gui-rs` shim? | **No.** Delete both shim crates; the project is `nrg` |
+| D4 | `src/theme_listener.rs`: wire in or delete? | **Recommended: delete, then salvage the presets into the shipped theme contract** (section 8.1). Awaiting maintainer confirmation |
+| D5 | Builder as its own crate? | **Yes**, `nrg-builder`, in the `apps/builder` submodule |
+| D6 | How to separate developer material? | **Git submodules at the existing paths**; `--recursive` is optional (section 3) |
 
-Doing P1–P3 **before the first publish** matters. Once `default-features = false` users exist, moving any API into a new feature becomes a breaking change for them.
+### 8.1 Background on `src/theme_listener.rs` (D4)
 
-## 5. Open decisions
+**What it is.** A 1.7k-line module written on 2026-10-01 for B-609 and B-621. It contains:
 
-- **D1:** Should `default` be the full surface, which is compatible and friendly for first use, or the lean core, which is smaller for everyone but breaks existing examples and docs? *Recommendation: full surface; document `default-features = false` prominently.*
-- **D2:** Mark `UiEvent`, `WidgetKind`, and `GuiError` `#[non_exhaustive]` before publish so features can add or remove variants safely?
-- **D3:** Publish `native-gui-rs` as a compatibility shim crate, or `publish = false` everything under `crates/`?
-- **D4:** `src/theme_listener.rs`: wire it in behind a `theme-listener` feature or delete it.
-- **D5:** Should the WYSIWYG builder publish as a separate `nrg-builder` crate or binary, or ship only from the repository?
+- `SystemTheme` (Light/Dark/HighContrast) and `HighContrastMode`;
+- four high-contrast palette presets (BlackOnWhite, WhiteOnBlack, Desert, NightSky) with WCAG AAA 7:1 checks;
+- a `ThemeHookRegistry`;
+- a `ThemeListener` trait with a `MockThemeListener`.
 
-## 6. Non-goals
+**Why it is a problem as it stands.**
 
-- `no_std` support. nrg needs `std` and the native toolkits.
-- Statically linking or shrinking GTK4, user32/comctl32, or AppKit. They are system or dynamic libraries.
-- Removing accessibility, focus, or keyboard-navigation support to save bytes.
+- **It has never been compiled.** No `mod theme_listener;` exists, so Cargo never builds it and CI has never run its 19 tests. The "tests passing" in the B-609/B-621 closure notes came from standalone runs. Those `done` rows overstate what ships.
+- **It duplicates shipped types.** It defines its own `ThemeMode` and `Color`, which collide with [`theme::ThemeMode`](../../src/theme.rs) and `widgets::Color`.
+- **It duplicates a shipped contract.** System theme observation already ships under CAP-004c:
+  - `Backend::system_theme_mode` and `Ui::system_theme_mode`;
+  - `ThemeCapabilities`;
+  - `UiEvent::ThemeChanged`.
 
-## 7. Backlog rows
+  Wiring the module in would give apps two parallel ways to observe theme changes, plus a hook registry that bypasses the `UiEvent` loop.
+- **No backend implements it.** It is Mock-only, which violates "Mock first, then parity".
+- **Its contrast math already exists.** `FocusRingMetrics::relative_luminance` and `contrast_ratio` live in [`focus.rs`](../../src/focus.rs).
 
-Filed in [`docs/backlog.md`](../backlog.md) under the source tag `LEAN-REL`:
+**What is worth keeping.** High-contrast support is a real accessibility gap. The OS signals exist on every platform: Windows `SPI_GETHIGHCONTRAST`, the GTK high-contrast setting, and macOS `accessibilityDisplayShouldIncreaseContrast`. The four palette presets are useful theme data.
 
-- **B-824 (P1):** crate packaging allowlist, builder and apps moved to workspace packages, orphan cleanup
-- **B-825 (P1):** taffy feature trim and optional serde
-- **B-823 (P2):** default-on feature slicing of the core modules
-- **B-827 (P2):** embedding guide, README note, and book update
-- **B-826 (P2):** CI size, package, dependency, and feature-matrix lanes
+**Recommendation.**
+
+- Delete the file.
+- Move the presets into `theme.rs` as `Theme::high_contrast(preset)` constructors, reusing the `focus.rs` contrast math.
+- Extend the existing contract additively:
+  - `ThemeCapabilities::high_contrast_detection`;
+  - a `high_contrast: bool` on `ThemeChanged`, which is safe once D2 lands;
+  - `Ui::system_high_contrast()`.
+- Ship this with Mock + GTK + Win32 parity.
+- Annotate B-609/B-621 so the record matches reality.
+
+## 9. Backlog rows (`LEAN-REL`)
+
+| Row | Pri | Scope |
+|---|---|---|
+| B-824 | P1 | Crate packaging allowlist, `autobins = false`, delete shim crates (D3) |
+| B-825 | P1 | Trim taffy features; make serde optional |
+| B-831 | P1 | `#[non_exhaustive]` on `UiEvent`/`WidgetKind`/`GuiError` (D2), the prerequisite for B-823 |
+| B-830 | P1 | Submodule migration (section 3): create five repos, split history, re-add at the same paths, graceful-skip scripts and skills, core and developer CI lanes |
+| B-823 | P2 | `full`/`developer` feature sets and module slicing |
+| B-827 | P2 | Embedding guide, README "Minimal vs developer", book, claim-ledger row |
+| B-826 | P2 | CI size, package, dependency, and feature-matrix lanes |
+| B-829 | P2 | `theme_listener.rs` removal and salvage of high-contrast presets and detection into the CAP-004c contract (D4, pending confirmation) |
+
+**Release order:**
+
+1. Before the first crates.io publish: B-831, B-824, B-825, B-823, and the core CI lane.
+2. Then B-830: the submodule move is one serialized change while no dispatch wave is running.
+3. Then B-826 and B-827, with budgets committed from the post-B-825 re-baseline.
+4. B-829 is independent and can land at any time.
