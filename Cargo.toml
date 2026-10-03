@@ -250,3 +250,27 @@ level = "warn"
 check-cfg = ['cfg(test_standalone)']
 
 # Implemented open backlog items B-556 (unsafe audit) and B-554 (UIA) in this session.
+
+# Size/speed release profiles (lean integration plan, decision D7). Profiles
+# only apply to builds of this workspace (examples, size probe); apps that
+# embed nrg copy these into their own Cargo.toml. See
+# docs/roadmaps/lean-integration-release-plan.md section 2.
+#
+# `release-small`: documented default for shipping apps. opt-level "s" keeps
+# most of the speed; "z" measured about 5% smaller (690 KB vs 729 KB stripped
+# on the GTK hello-button probe) at a larger runtime cost.
+[profile.release-small]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# `release-fast`: best runtime speed, still LTO-linked and stripped.
+[profile.release-fast]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
