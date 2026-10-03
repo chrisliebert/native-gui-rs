@@ -7549,7 +7549,7 @@ impl Backend for MacosBackend {
                     "macOS backend: NSPasteboard is unavailable".to_owned(),
                 ));
             }
-            let _: () = msg_send![pasteboard, clearContents];
+            let _: isize = msg_send![pasteboard, clearContents];
             let value = make_nsstring(text);
             let type_name = make_nsstring(PASTEBOARD_TYPE_STRING);
             let _: bool = msg_send![pasteboard, setString: value, forType: type_name];
@@ -8920,6 +8920,20 @@ mod tests {
             assert!(drain_bridged_events().is_empty());
             release_object(delegate);
         }
+    }
+
+    #[test]
+    fn clipboard_text_round_trips_through_nspasteboard() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        let text = "nrg clipboard round trip \u{2713}";
+        backend
+            .set_clipboard_text(text)
+            .expect("set_clipboard_text should not panic or fail");
+        assert_eq!(
+            backend.clipboard_text().expect("clipboard read"),
+            Some(text.to_owned())
+        );
     }
 
     #[test]
