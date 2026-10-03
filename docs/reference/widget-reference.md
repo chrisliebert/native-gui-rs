@@ -8,6 +8,7 @@ you need. This reference covers all 31 shared `WidgetKind` variants in
 [Native appearance](#one-api-native-appearance) ·
 [Composition](#compose-a-widget-tree) ·
 [Shared APIs](#shared-option-model) ·
+[Layout Node Field Mapping](#layout-node-field-mapping-nrg--taffy--wxsizer-equivalent) ·
 [Widget details](#widget-details) ·
 [Run an example](#try-a-widget)
 
@@ -223,6 +224,36 @@ unshipped until the IME echo rules (B-016/B-225/B-228) settle. The todo board
 core is the reference adopter: its former per-column dirty flags are now
 `Bindings`, with `mock_todo_board` asserting zero idle writes before and after
 mutations.
+
+## Layout Node Field Mapping (nrg → taffy → wxSizer equivalent)
+
+The declarative layout API (`nrg::declarative::Node`, rendered via `DeclarativeUi::render`) combines flexbox and CSS Grid layout algorithms (backed by `taffy`) with native container property forwarding. Desktop developers familiar with wxWidgets sizers (`wxBoxSizer`, `wxWrapSizer`, `wxGridBagSizer`, `wxFlexGridSizer`) can map concepts directly to `Node` fields and builder methods:
+
+| nrg `Node` Builder / Field | Taffy `Style` Property | wxWidgets Equivalent | Description & Behavior |
+|---|---|---|---|
+| `.align_self(AlignSelf)` / `align_self` | `style.align_self` | `wxALIGN_NOT`, `wxALIGN_CENTER`, `wxALIGN_RIGHT`, `wxALIGN_BOTTOM`, `wxEXPAND` in `wxSizer::Add(..., flags)` | Overrides cross-axis alignment for an individual child within flexbox/grid containers. |
+| `.min_width(px)` / `min_width` | `style.min_size.width` + `Ui::set_min_size` | `wxWindow::SetMinSize(wxSize(w, -1))` / `wxSizer::SetItemMinSize` | Minimum width floor in logical pixels; forwarded to `Ui::set_min_size` so it survives layout resets and window shrinking. |
+| `.max_width(px)` / `max_width` | `style.max_size.width` | `wxWindow::SetMaxSize(wxSize(w, -1))` | Maximum width ceiling in logical pixels; child will not stretch beyond this width. |
+| `.min_height(px)` / `min_height` | `style.min_size.height` + `Ui::set_min_size` | `wxWindow::SetMinSize(wxSize(-1, h))` / `wxSizer::SetItemMinSize` | Minimum height floor in logical pixels; forwarded to `Ui::set_min_size` so it survives layout resets and window shrinking. |
+| `.max_height(px)` / `max_height` | `style.max_size.height` | `wxWindow::SetMaxSize(wxSize(-1, h))` | Maximum height ceiling in logical pixels; child will not stretch beyond this height. |
+| `.min_size(w, h)` | `style.min_size` + `Ui::set_min_size` | `wxWindow::SetMinSize(wxSize(w, h))` / `wxSizer::SetItemMinSize` | Sets both minimum width and minimum height in logical pixels. |
+| `.max_size(w, h)` | `style.max_size` | `wxWindow::SetMaxSize(wxSize(w, h))` | Sets both maximum width and maximum height in logical pixels. |
+| `.flex_grow(factor)` | `style.flex_grow` | `proportion` argument in `wxSizer::Add(child, proportion, flags, border)` | Proportion of excess main-axis space allocated to this item (0.0 = fixed/natural, >0.0 = expanding). |
+| `.flex_shrink(factor)` / `flex_shrink` | `style.flex_shrink` | `wxRESERVE_SPACE_EVEN_IF_HIDDEN` / proportional shrinking | Relative rate at which the child contracts when container space is constrained (default 1.0). |
+| `.flex_basis(dim)` / `flex_basis` | `style.flex_basis` | Initial item size before sizer distribution (`wxSizerItem::SetInitSize`) | Initial main-axis size before flex growth or shrinkage occurs. |
+| `.size(w, h)` | `style.size` | `wxWindow::SetInitialSize(wxSize(w, h))` | Target size in logical pixels on both axes. |
+| `.percent_size(w_pct, h_pct)` | `style.size` (`Dimension::percent`) | Proportional sizer sizing / percentage layouts | Size as a percentage of the parent container dimension. |
+| `.flex_direction(dir)` | `style.flex_direction` + `ContainerDirection` | `wxBoxSizer(wxVERTICAL)` / `wxBoxSizer(wxHORIZONTAL)` | Primary flow direction (Row or Column); aligns with native backend container orientation. |
+| `.flex_wrap(wrap)` | `style.flex_wrap` | `wxWrapSizer` | Wraps children onto subsequent lines when main-axis runs out of space (CAP-014). |
+| `.align_items(align)` | `style.align_items` | Sizer-wide default cross-axis alignment (`wxALIGN_*`) | Cross-axis alignment for all children in this container line. |
+| `.justify_content(justify)` | `style.justify_content` | Main-axis space distribution (e.g. `wxALIGN_CENTER_HORIZONTAL`) | Main-axis distribution across children (`SpaceBetween`, `Center`, `FlexStart`, etc.). |
+| `.align_content(align)` | `style.align_content` | Multi-line cross-axis distribution in `wxWrapSizer` | Cross-axis alignment of wrapped lines. |
+| `.gap(w, h)` / `gap` | `style.gap` + `Ui::set_container_gap` | `wxBoxSizer::AddSpacer` / `wxGridSizer::SetHGap`/`SetVGap` | Inter-item spacing in logical pixels; forwarded to native flow containers (e.g. `GtkBox` spacing). |
+| `.padding(val)` / `padding` | `style.padding` + `Ui::set_container_padding` | Sizer borders / margins (`wxALL`, border px) | Uniform inset around container children; forwarded to backend container CSS / insets. |
+| `.margin(val)` | `style.margin` | Per-item sizer border (`wxALL`, `wxTOP`, etc.) | Outer margin around an individual child node. |
+| `Spacer::new()` / `Node::spacer()` / `Node::stretch_spacer()` | `Container` with `flex_grow = 1.0` | `wxSizer::AddStretchSpacer(proportion)` | Expanding spacer that absorbs available container space to push adjacent controls apart. |
+| `Spacer::fixed(w, h)` | `Container` with `size(w, h)` | `wxSizer::AddSpacer(size)` | Non-expanding spacer with fixed logical pixel dimensions. |
+| `Grid::new()` / `Container::grid()` / `Node::grid()` | `Container` with `display = Display::Grid` | `wxGridBagSizer` / `wxFlexGridSizer` | CSS Grid container for tabular and cell-oriented layout structures. |
 
 ## Error contract
 

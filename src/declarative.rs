@@ -1,8 +1,10 @@
 #![allow(clippy::new_ret_no_self)]
 
 use crate::{Backend, Color, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
+pub use taffy::style::AlignSelf;
 use taffy::style::{
-    AlignContent, AlignItems, Dimension, FlexDirection, FlexWrap, JustifyContent, Style,
+    AlignContent, AlignItems, Dimension, Display, FlexDirection, FlexWrap, JustifyContent,
+    LengthPercentageAuto, Style,
 };
 
 /// A declarative representation of a UI widget tree.
@@ -16,6 +18,13 @@ pub struct Node<'a> {
     pub direction: Option<ContainerDirection>,
     pub gap: Option<i32>,
     pub padding: Option<i32>,
+    pub align_self: Option<AlignSelf>,
+    pub min_width: Option<f32>,
+    pub max_width: Option<f32>,
+    pub min_height: Option<f32>,
+    pub max_height: Option<f32>,
+    pub flex_shrink: Option<f32>,
+    pub flex_basis: Option<Dimension>,
 }
 
 impl<'a> Node<'a> {
@@ -30,6 +39,13 @@ impl<'a> Node<'a> {
             direction: None,
             gap: None,
             padding: None,
+            align_self: None,
+            min_width: None,
+            max_width: None,
+            min_height: None,
+            max_height: None,
+            flex_shrink: None,
+            flex_basis: None,
         }
     }
 
@@ -172,6 +188,96 @@ impl<'a> Node<'a> {
         };
         self
     }
+
+    /// Overrides cross-axis alignment for this child (equivalent to `wxALIGN_*` or `wxEXPAND`).
+    pub fn align_self(mut self, align: AlignSelf) -> Self {
+        self.align_self = Some(align);
+        self.style.align_self = Some(align);
+        self
+    }
+
+    /// Sets the minimum width in logical pixels (equivalent to `wxWindow::SetMinSize` / `wxSizer::SetItemMinSize`).
+    pub fn min_width(mut self, width: f32) -> Self {
+        self.min_width = Some(width);
+        self.style.min_size.width = LengthPercentageAuto::length(width);
+        self
+    }
+
+    /// Sets the maximum width in logical pixels (equivalent to `wxWindow::SetMaxSize`).
+    pub fn max_width(mut self, width: f32) -> Self {
+        self.max_width = Some(width);
+        self.style.max_size.width = LengthPercentageAuto::length(width);
+        self
+    }
+
+    /// Sets the minimum height in logical pixels (equivalent to `wxWindow::SetMinSize` / `wxSizer::SetItemMinSize`).
+    pub fn min_height(mut self, height: f32) -> Self {
+        self.min_height = Some(height);
+        self.style.min_size.height = LengthPercentageAuto::length(height);
+        self
+    }
+
+    /// Sets the maximum height in logical pixels (equivalent to `wxWindow::SetMaxSize`).
+    pub fn max_height(mut self, height: f32) -> Self {
+        self.max_height = Some(height);
+        self.style.max_size.height = LengthPercentageAuto::length(height);
+        self
+    }
+
+    /// Sets both minimum width and minimum height in logical pixels.
+    pub fn min_size(mut self, width: f32, height: f32) -> Self {
+        self.min_width = Some(width);
+        self.min_height = Some(height);
+        self.style.min_size.width = LengthPercentageAuto::length(width);
+        self.style.min_size.height = LengthPercentageAuto::length(height);
+        self
+    }
+
+    /// Sets both maximum width and maximum height in logical pixels.
+    pub fn max_size(mut self, width: f32, height: f32) -> Self {
+        self.max_width = Some(width);
+        self.max_height = Some(height);
+        self.style.max_size.width = LengthPercentageAuto::length(width);
+        self.style.max_size.height = LengthPercentageAuto::length(height);
+        self
+    }
+
+    /// Sets the flex shrink factor (relative rate at which item shrinks when space is constrained).
+    pub fn flex_shrink(mut self, shrink: f32) -> Self {
+        self.flex_shrink = Some(shrink);
+        self.style.flex_shrink = shrink;
+        self
+    }
+
+    /// Sets the initial main-axis size of the item before space distribution.
+    pub fn flex_basis(mut self, basis: Dimension) -> Self {
+        self.flex_basis = Some(basis);
+        self.style.flex_basis = basis;
+        self
+    }
+
+    /// Sets the layout display model (e.g. `Display::Flex` or `Display::Grid`).
+    pub fn display(mut self, display: Display) -> Self {
+        self.style.display = display;
+        self
+    }
+
+    /// Creates an expanding spacer (`Container` with `flex_grow = 1.0` and no children),
+    /// equivalent to `wxSizer::AddStretchSpacer()`.
+    pub fn spacer() -> Node<'static> {
+        Spacer::new()
+    }
+
+    /// Alias for [`Node::spacer`], equivalent to `wxSizer::AddStretchSpacer()`.
+    pub fn stretch_spacer() -> Node<'static> {
+        Spacer::new()
+    }
+
+    /// Creates a CSS Grid container (`Container` with `display = Display::Grid`),
+    /// equivalent to `wxGridBagSizer` or `wxFlexGridSizer`.
+    pub fn grid() -> Node<'static> {
+        Grid::new()
+    }
 }
 
 /// Helper builders for common widgets
@@ -189,6 +295,38 @@ impl Container {
     }
     pub fn horizontal<'a>() -> Node<'a> {
         Node::new(WidgetKind::Container).flex_direction(FlexDirection::Row)
+    }
+    /// Creates a container configured for CSS Grid layout (`display = Display::Grid`),
+    /// equivalent to `wxGridBagSizer` / `wxFlexGridSizer`.
+    pub fn grid<'a>() -> Node<'a> {
+        Grid::new()
+    }
+}
+
+/// Convenience builder for layout spacers (`wxSizer::AddStretchSpacer` / `wxSizer::AddSpacer`).
+pub struct Spacer;
+impl Spacer {
+    /// Creates an expanding spacer (`Container` with `flex_grow = 1.0` and no children),
+    /// equivalent to `wxSizer::AddStretchSpacer()`.
+    pub fn new<'a>() -> Node<'a> {
+        Node::new(WidgetKind::Container).flex_grow(1.0)
+    }
+
+    /// Creates a fixed-size spacer with the specified logical width and height,
+    /// equivalent to `wxSizer::AddSpacer(size)`.
+    pub fn fixed<'a>(width: f32, height: f32) -> Node<'a> {
+        Node::new(WidgetKind::Container).size(width, height)
+    }
+}
+
+/// Convenience builder for CSS Grid layout containers (`wxGridBagSizer` / `wxFlexGridSizer`).
+pub struct Grid;
+impl Grid {
+    /// Creates a container node configured for CSS Grid layout (`display = Display::Grid`).
+    pub fn new<'a>() -> Node<'a> {
+        let mut node = Node::new(WidgetKind::Container);
+        node.style.display = Display::Grid;
+        node
     }
 }
 
@@ -320,6 +458,36 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
             if let Some(pad) = flow_padding {
                 let _ = self.set_container_padding(id, pad);
             }
+        }
+
+        // B-790: Synchronize explicit Node layout fields into node.style
+        if let Some(align) = node.align_self {
+            node.style.align_self = Some(align);
+        }
+        if let Some(mw) = node.min_width {
+            node.style.min_size.width = LengthPercentageAuto::length(mw);
+        }
+        if let Some(mw) = node.max_width {
+            node.style.max_size.width = LengthPercentageAuto::length(mw);
+        }
+        if let Some(mh) = node.min_height {
+            node.style.min_size.height = LengthPercentageAuto::length(mh);
+        }
+        if let Some(mh) = node.max_height {
+            node.style.max_size.height = LengthPercentageAuto::length(mh);
+        }
+        if let Some(shrink) = node.flex_shrink {
+            node.style.flex_shrink = shrink;
+        }
+        if let Some(basis) = node.flex_basis {
+            node.style.flex_basis = basis;
+        }
+
+        // B-790: Forward minimum sizes to backend/Ui layout engine (B-819)
+        if node.min_width.is_some() || node.min_height.is_some() {
+            let min_w = node.min_width.map(|w| w.max(0.0).round() as i32).unwrap_or(0);
+            let min_h = node.min_height.map(|h| h.max(0.0).round() as i32).unwrap_or(0);
+            let _ = self.set_min_size(id, min_w, min_h);
         }
 
         // Apply flexbox style
@@ -1505,6 +1673,213 @@ mod tests {
             ui.widget(row_id).and_then(|spec| spec.container_gap),
             Some(10),
             "row flex_direction uses width gap (10)"
+        );
+    }
+
+    /// B-790: `align_self`, `flex_shrink`, and `flex_basis` roundtrip into Taffy style.
+    #[test]
+    fn declarative_node_align_self_and_flex_properties_roundtrip() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+        use taffy::style::{AlignSelf, Dimension};
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut child_id = WidgetId(0);
+
+        let mut app = Window::new("Flex Child Test").child(
+            Container::horizontal().child(
+                Button::new("Target")
+                    .bind_id(&mut child_id)
+                    .align_self(AlignSelf::END)
+                    .flex_shrink(0.25)
+                    .flex_basis(Dimension::length(80.0)),
+            ),
+        );
+
+        let _ = ui.render(&mut app).expect("render flex child tree");
+
+        let taffy_node = *ui.taffy_nodes.get(&child_id).expect("taffy node exists");
+        let style = ui.taffy.style(taffy_node).expect("taffy style").clone();
+
+        assert_eq!(
+            style.align_self,
+            Some(AlignSelf::END),
+            "align_self is applied to taffy style"
+        );
+        assert_eq!(
+            style.flex_shrink, 0.25,
+            "flex_shrink is applied to taffy style"
+        );
+        assert_eq!(
+            style.flex_basis,
+            Dimension::length(80.0),
+            "flex_basis is applied to taffy style"
+        );
+    }
+
+    /// B-790: `min_width`, `max_width`, `min_height`, and `max_height` configure Taffy
+    /// styles and forward minimums to `Ui::set_min_size`.
+    #[test]
+    fn declarative_node_min_max_size_and_set_min_size_forwarding() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+        use taffy::style::LengthPercentageAuto;
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut child1_id = WidgetId(0);
+        let mut child2_id = WidgetId(0);
+
+        let mut app = Window::new("Size Bounds Test").child(
+            Container::vertical()
+                .child(
+                    Label::new("Item 1")
+                        .bind_id(&mut child1_id)
+                        .min_width(120.0)
+                        .min_height(60.0)
+                        .max_width(300.0)
+                        .max_height(200.0),
+                )
+                .child(
+                    Label::new("Item 2")
+                        .bind_id(&mut child2_id)
+                        .min_size(80.0, 40.0)
+                        .max_size(250.0, 150.0),
+                ),
+        );
+
+        let _ = ui.render(&mut app).expect("render size bounds tree");
+
+        // Forwarding to Ui minimums
+        assert_eq!(
+            ui.min_size(child1_id),
+            Ok((120, 60)),
+            "child1 min size forwarded to Ui::set_min_size"
+        );
+        assert_eq!(
+            ui.min_size(child2_id),
+            Ok((80, 40)),
+            "child2 min size forwarded to Ui::set_min_size"
+        );
+
+        // Verification on Taffy style for child 1
+        let t1 = *ui.taffy_nodes.get(&child1_id).expect("t1 exists");
+        let s1 = ui.taffy.style(t1).expect("s1 exists").clone();
+        assert_eq!(s1.min_size.width, LengthPercentageAuto::length(120.0));
+        assert_eq!(s1.min_size.height, LengthPercentageAuto::length(60.0));
+        assert_eq!(s1.max_size.width, LengthPercentageAuto::length(300.0));
+        assert_eq!(s1.max_size.height, LengthPercentageAuto::length(200.0));
+
+        // Verification on Taffy style for child 2
+        let t2 = *ui.taffy_nodes.get(&child2_id).expect("t2 exists");
+        let s2 = ui.taffy.style(t2).expect("s2 exists").clone();
+        assert_eq!(s2.min_size.width, LengthPercentageAuto::length(80.0));
+        assert_eq!(s2.min_size.height, LengthPercentageAuto::length(40.0));
+        assert_eq!(s2.max_size.width, LengthPercentageAuto::length(250.0));
+        assert_eq!(s2.max_size.height, LengthPercentageAuto::length(150.0));
+    }
+
+    /// B-790: `Spacer` and `Grid` helpers construct valid layout nodes, and expanding spacers
+    /// distribute free space like `wxSizer::AddStretchSpacer`.
+    #[test]
+    fn declarative_spacer_and_grid_helpers() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+        use taffy::style::{Dimension, Display};
+
+        // Static node construction assertions
+        let stretch = Spacer::new();
+        assert_eq!(stretch.kind, WidgetKind::Container);
+        assert_eq!(stretch.style.flex_grow, 1.0);
+        assert!(stretch.children.is_empty());
+
+        let node_spacer = Node::spacer();
+        assert_eq!(node_spacer.kind, WidgetKind::Container);
+        assert_eq!(node_spacer.style.flex_grow, 1.0);
+
+        let fixed_spacer = Spacer::fixed(50.0, 20.0);
+        assert_eq!(fixed_spacer.kind, WidgetKind::Container);
+        assert_eq!(fixed_spacer.style.size.width, Dimension::length(50.0));
+        assert_eq!(fixed_spacer.style.size.height, Dimension::length(20.0));
+
+        let grid_node = Grid::new();
+        assert_eq!(grid_node.kind, WidgetKind::Container);
+        assert_eq!(grid_node.style.display, Display::Grid);
+
+        let container_grid = Container::grid();
+        assert_eq!(container_grid.kind, WidgetKind::Container);
+        assert_eq!(container_grid.style.display, Display::Grid);
+
+        let n_grid = Node::grid();
+        assert_eq!(n_grid.kind, WidgetKind::Container);
+        assert_eq!(n_grid.style.display, Display::Grid);
+
+        // Layout expansion test: stretch spacer pushes second button to right edge
+        let mut ui = Ui::new(MockBackend::default());
+        let mut left_btn = WidgetId(0);
+        let mut right_btn = WidgetId(0);
+
+        let mut app = Window::new("Spacer Layout").child(
+            Container::horizontal()
+                .size(400.0, 50.0)
+                .child(Button::new("Left").size(50.0, 30.0).bind_id(&mut left_btn))
+                .child(Spacer::new())
+                .child(Button::new("Right").size(50.0, 30.0).bind_id(&mut right_btn)),
+        );
+
+        let root = ui.render(&mut app).expect("render spacer tree");
+        drop(app);
+        ui.compute_layout(root, 400.0, 50.0).expect("compute layout");
+
+        let left_pos = ui.widget(left_btn).and_then(|w| w.position).expect("left pos");
+        let right_pos = ui.widget(right_btn).and_then(|w| w.position).expect("right pos");
+
+        assert_eq!(left_pos.0, 0, "left button starts at 0");
+        assert!(
+            right_pos.0 >= 350,
+            "stretch spacer pushed right button to container end: right_x={}",
+            right_pos.0
+        );
+    }
+
+    /// B-790: `align_self` overrides container alignment on the cross axis.
+    #[test]
+    fn declarative_align_self_positions_child_on_cross_axis() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+        use taffy::style::AlignSelf;
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut top_id = WidgetId(0);
+        let mut bottom_id = WidgetId(0);
+
+        let mut app = Window::new("Cross Axis Align").child(
+            Container::horizontal()
+                .size(300.0, 100.0)
+                .child(
+                    Label::new("Top")
+                        .size(60.0, 20.0)
+                        .align_self(AlignSelf::START)
+                        .bind_id(&mut top_id),
+                )
+                .child(
+                    Label::new("Bottom")
+                        .size(60.0, 20.0)
+                        .align_self(AlignSelf::END)
+                        .bind_id(&mut bottom_id),
+                ),
+        );
+
+        let root = ui.render(&mut app).expect("render cross axis tree");
+        drop(app);
+        ui.compute_layout(root, 300.0, 100.0).expect("compute layout");
+
+        let top_pos = ui.widget(top_id).and_then(|w| w.position).expect("top pos");
+        let bottom_pos = ui.widget(bottom_id).and_then(|w| w.position).expect("bottom pos");
+
+        assert_eq!(top_pos.1, 0, "align_self: START places widget at top (y=0)");
+        assert_eq!(
+            bottom_pos.1, 80,
+            "align_self: END places widget at bottom (y=100-20=80)"
         );
     }
 }

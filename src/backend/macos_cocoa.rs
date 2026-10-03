@@ -7587,6 +7587,22 @@ impl MacosBackend {
         }
         Ok(entry)
     }
+
+    /// Sets the placeholder / hint text on a text input control (B-806).
+    pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let entry = self.native(widget_id)?;
+        if entry.kind != WidgetKind::TextInput {
+            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+        }
+        let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let value = make_nsstring(text);
+            let _: () = msg_send![view, setPlaceholderString: value];
+            release_object(value);
+        }
+        Ok(())
+    }
 }
 
 impl crate::ui::TextMeasure for MacosBackend {

@@ -129,6 +129,8 @@ pub enum WidgetKind {
     Toolbar,
     /// Portable calendar month grid (CAP-024).
     Calendar,
+    /// Editable text widget with styled runs (MD-003a, B-795).
+    RichText,
 }
 
 /// Every [`WidgetKind`] variant, in declaration order (B-380).
@@ -168,6 +170,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::FontDialog,
     WidgetKind::Toolbar,
     WidgetKind::Calendar,
+    WidgetKind::RichText,
 ];
 
 /// A kind-restricted widget property, shared by [`crate::Ui`] and the backends
@@ -307,6 +310,8 @@ pub enum WidgetProperty {
     LabelAlignment,
     /// Label line wrap mode (`Label`, B-805).
     LabelWrap,
+    /// Rich text styled runs (`RichText`, MD-003a, B-795).
+    RichTextRuns,
 }
 
 impl WidgetProperty {
@@ -365,6 +370,7 @@ impl WidgetProperty {
         WidgetProperty::CalendarSelectionMode,
         WidgetProperty::LabelAlignment,
         WidgetProperty::LabelWrap,
+        WidgetProperty::RichTextRuns,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -461,6 +467,7 @@ impl WidgetProperty {
             | WidgetProperty::CalendarFirstDayOfWeek
             | WidgetProperty::CalendarSelectionMode => &[WidgetKind::Calendar],
             WidgetProperty::LabelAlignment | WidgetProperty::LabelWrap => &[WidgetKind::Label],
+            WidgetProperty::RichTextRuns => &[WidgetKind::RichText],
         }
     }
 
@@ -521,12 +528,25 @@ impl WidgetProperty {
             WidgetProperty::CalendarSelectionMode => "set_calendar_selection_mode",
             WidgetProperty::LabelAlignment => "set_label_alignment",
             WidgetProperty::LabelWrap => "set_label_wrap",
+            WidgetProperty::RichTextRuns => "set_rich_text_runs",
         }
+    }
+
+    /// The property name, matching its operation name.
+    pub const fn name(self) -> &'static str {
+        self.operation()
     }
 
     /// Whether `kind` is inside this property's applicability row.
     pub fn supports(self, kind: WidgetKind) -> bool {
         self.applicable_kinds().contains(&kind)
+    }
+}
+
+impl WidgetKind {
+    /// Checks whether this widget kind supports the specified property.
+    pub fn requires_property(self, property: WidgetProperty) -> bool {
+        property.supports(self)
     }
 }
 
@@ -753,6 +773,121 @@ impl Color {
     /// Creates a color from red, green, and blue channels.
     pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
         Self { r, g, b }
+    }
+}
+
+/// Visual and semantic style attributes for a text run in a rich text widget (MD-003a, B-795).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct TextStyle {
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strikethrough: bool,
+    pub monospace: bool,
+    pub scale: Option<f32>,
+    pub fg_color: Option<Color>,
+    pub bg_color: Option<Color>,
+    pub link: Option<String>,
+    pub dimmed: bool,
+    pub paragraph_indent: u32,
+}
+
+impl TextStyle {
+    /// Creates a default text style with all attributes unset.
+    pub const fn new() -> Self {
+        Self {
+            bold: false,
+            italic: false,
+            underline: false,
+            strikethrough: false,
+            monospace: false,
+            scale: None,
+            fg_color: None,
+            bg_color: None,
+            link: None,
+            dimmed: false,
+            paragraph_indent: 0,
+        }
+    }
+
+    /// Sets bold styling.
+    pub const fn bold(mut self, bold: bool) -> Self {
+        self.bold = bold;
+        self
+    }
+
+    /// Sets italic styling.
+    pub const fn italic(mut self, italic: bool) -> Self {
+        self.italic = italic;
+        self
+    }
+
+    /// Sets underline styling.
+    pub const fn underline(mut self, underline: bool) -> Self {
+        self.underline = underline;
+        self
+    }
+
+    /// Sets strikethrough styling.
+    pub const fn strikethrough(mut self, strikethrough: bool) -> Self {
+        self.strikethrough = strikethrough;
+        self
+    }
+
+    /// Sets monospace (code) styling.
+    pub const fn monospace(mut self, monospace: bool) -> Self {
+        self.monospace = monospace;
+        self
+    }
+
+    /// Sets relative font scale (1.0 = normal body size).
+    pub const fn scale(mut self, scale: f32) -> Self {
+        self.scale = Some(scale);
+        self
+    }
+
+    /// Sets foreground text color.
+    pub const fn fg_color(mut self, color: Color) -> Self {
+        self.fg_color = Some(color);
+        self
+    }
+
+    /// Sets background highlight color.
+    pub const fn bg_color(mut self, color: Color) -> Self {
+        self.bg_color = Some(color);
+        self
+    }
+
+    /// Sets link target URL.
+    pub fn link(mut self, link: impl Into<String>) -> Self {
+        self.link = Some(link.into());
+        self
+    }
+
+    /// Sets dimmed styling (marker treatment).
+    pub const fn dimmed(mut self, dimmed: bool) -> Self {
+        self.dimmed = dimmed;
+        self
+    }
+
+    /// Sets paragraph indentation level.
+    pub const fn paragraph_indent(mut self, indent: u32) -> Self {
+        self.paragraph_indent = indent;
+        self
+    }
+}
+
+/// A styled run of text spanning a byte range within a rich text widget (MD-003a, B-795).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct TextRun {
+    pub range: std::ops::Range<usize>,
+    pub style: TextStyle,
+}
+
+impl TextRun {
+    /// Creates a new styled run covering `range` with `style`.
+    pub fn new(range: std::ops::Range<usize>, style: TextStyle) -> Self {
+        Self { range, style }
     }
 }
 
@@ -1283,6 +1418,8 @@ pub struct WidgetSpec {
     pub label_alignment: LabelAlignment,
     /// Text wrap mode for label widgets (B-805).
     pub label_wrap: LabelWrap,
+    /// Styled text runs for rich text widgets (MD-003a, B-795).
+    pub rich_text_runs: Vec<TextRun>,
 }
 
 impl WidgetSpec {
@@ -1354,6 +1491,7 @@ impl WidgetSpec {
             calendar_selection_mode: CalendarSelectionMode::default(),
             label_alignment: LabelAlignment::default(),
             label_wrap: LabelWrap::default(),
+            rich_text_runs: Vec::new(),
         }
     }
 
@@ -1365,6 +1503,11 @@ impl WidgetSpec {
         } else {
             Err(GuiError::UnsupportedWidget(property.operation()))
         }
+    }
+
+    /// Alias for [`Self::ensure_property`].
+    pub fn requires_property(&self, property: WidgetProperty) -> GuiResult<()> {
+        self.ensure_property(property)
     }
 
     /// Sets the widget text.
@@ -1688,6 +1831,12 @@ impl WidgetSpec {
     /// Sets the label text wrap mode (B-805), alias for [`Self::with_label_wrap`].
     pub fn with_label_wrap_mode(self, wrap: impl Into<LabelWrap>) -> Self {
         self.with_label_wrap(wrap)
+    }
+
+    /// Sets the styled text runs for rich text widgets (MD-003a, B-795).
+    pub fn with_rich_text_runs(mut self, runs: impl IntoIterator<Item = TextRun>) -> Self {
+        self.rich_text_runs = runs.into_iter().collect();
+        self
     }
 }
 
@@ -2109,6 +2258,59 @@ mod tests {
         );
     }
 
+    #[test]
+    fn rich_text_runs_and_style_widget_spec() {
+        let style = TextStyle::new()
+            .bold(true)
+            .italic(true)
+            .underline(true)
+            .strikethrough(true)
+            .monospace(true)
+            .scale(1.5)
+            .fg_color(Color::rgb(255, 0, 0))
+            .bg_color(Color::rgb(0, 255, 0))
+            .link("https://example.com")
+            .dimmed(true)
+            .paragraph_indent(2);
+
+        assert!(style.bold);
+        assert!(style.italic);
+        assert!(style.underline);
+        assert!(style.strikethrough);
+        assert!(style.monospace);
+        assert_eq!(style.scale, Some(1.5));
+        assert_eq!(style.fg_color, Some(Color::rgb(255, 0, 0)));
+        assert_eq!(style.bg_color, Some(Color::rgb(0, 255, 0)));
+        assert_eq!(style.link.as_deref(), Some("https://example.com"));
+        assert!(style.dimmed);
+        assert_eq!(style.paragraph_indent, 2);
+
+        let run = TextRun::new(0..12, style.clone());
+        assert_eq!(run.range, 0..12);
+        assert_eq!(run.style, style);
+
+        let spec = WidgetSpec::new(WidgetId(29), WidgetKind::RichText)
+            .with_rich_text_runs(vec![run.clone()]);
+        assert_eq!(spec.kind, WidgetKind::RichText);
+        assert_eq!(spec.rich_text_runs, vec![run]);
+
+        // Property checks
+        assert!(spec.ensure_property(WidgetProperty::RichTextRuns).is_ok());
+        assert!(spec.requires_property(WidgetProperty::RichTextRuns).is_ok());
+        assert_eq!(WidgetProperty::RichTextRuns.name(), "set_rich_text_runs");
+        assert_eq!(WidgetProperty::RichTextRuns.operation(), "set_rich_text_runs");
+
+        let button_spec = WidgetSpec::new(WidgetId(30), WidgetKind::Button);
+        assert_eq!(
+            button_spec.ensure_property(WidgetProperty::RichTextRuns),
+            Err(GuiError::UnsupportedWidget("set_rich_text_runs"))
+        );
+        assert_eq!(
+            button_spec.requires_property(WidgetProperty::RichTextRuns),
+            Err(GuiError::UnsupportedWidget("set_rich_text_runs"))
+        );
+    }
+
     /// Compile-time exhaustive index for [`WidgetProperty`] (THEOREM-001).
     ///
     /// Adding a variant without listing it here fails to compile, which
@@ -2170,6 +2372,7 @@ mod tests {
             WidgetProperty::CalendarSelectionMode => 50,
             WidgetProperty::LabelAlignment => 51,
             WidgetProperty::LabelWrap => 52,
+            WidgetProperty::RichTextRuns => 53,
         }
     }
 
