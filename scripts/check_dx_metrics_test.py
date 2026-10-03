@@ -119,7 +119,7 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            'nrg = { version = "1.0", default-features = false }\n'
+            f'nrg = {{ git = "{check_dx_metrics.NRG_GIT_URL}", default-features = false }}\n'
         )
         repo = Path("/tmp/fake-repo")
         rendered = check_dx_metrics.render_manifest(manifest, repo)
@@ -130,7 +130,7 @@ class RenderTests(unittest.TestCase):
             rendered,
         )
         self.assertNotIn("{{project-name}}", rendered)
-        self.assertNotIn('version = "1.0"', rendered)
+        self.assertNotIn("git =", rendered)
 
     def test_manifest_renders_placeholder_and_path_dependency(self) -> None:
         manifest = (
@@ -167,7 +167,7 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            'nrg = { version = "1.0", default-features = false }\n'
+            f'nrg = {{ git = "{check_dx_metrics.NRG_GIT_URL}", default-features = false }}\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
@@ -179,6 +179,100 @@ class RenderTests(unittest.TestCase):
                 f'nrg = {{ path = "{expected_path}", default-features = false }}',
                 rendered,
             )
+
+    def test_manifest_preserves_features_and_removes_git_revision(self) -> None:
+        manifest = (
+            '[dependencies]\n'
+            f'nrg = {{ rev = "abc123", git = "{check_dx_metrics.NRG_GIT_URL}", '
+            'features = ["cocoa-backend"], default-features = false }\n'
+        )
+        rendered = check_dx_metrics.render_manifest(manifest, Path("/tmp/repo"))
+        dep = check_dx_metrics.tomllib.loads(rendered)["dependencies"]["nrg"]
+        self.assertEqual(dep["features"], ["cocoa-backend"])
+        self.assertIs(dep["default-features"], False)
+        self.assertNotIn("git", dep)
+        self.assertNotIn("rev", dep)
+
+    def test_manifest_renders_dependency_table(self) -> None:
+        manifest = (
+            '[dependencies.nrg]\n'
+            f'git = "{check_dx_metrics.NRG_GIT_URL}"\n'
+            'default-features = false\nfeatures = ["property-grid"]\n'
+            '[features]\ndefault = []\n'
+        )
+        self.assertEqual(check_dx_metrics.scan_manifest(manifest), [])
+        rendered = check_dx_metrics.render_manifest(manifest, Path("/tmp/repo"))
+        parsed = check_dx_metrics.tomllib.loads(rendered)
+        self.assertIn("path", parsed["dependencies"]["nrg"])
+        self.assertEqual(parsed["dependencies"]["nrg"]["features"], ["property-grid"])
+        self.assertEqual(parsed["features"]["default"], [])
+
+    def test_registry_requirement_cannot_be_masked_by_rendering(self) -> None:
+        manifest = '[dependencies]\nnrg = { version = "1.0", default-features = false }\n'
+        with self.assertRaisesRegex(ValueError, "unpublished"):
+            check_dx_metrics.render_manifest(manifest, Path("/tmp/repo"))
+
+
+class ManifestTests(unittest.TestCase):
+    def test_git_dependency_passes(self) -> None:
+        manifest = (
+            '[dependencies]\n'
+            f'nrg = {{ default-features = false, git = "{check_dx_metrics.NRG_GIT_URL}" }}\n'
+        )
+        self.assertEqual(check_dx_metrics.scan_manifest(manifest), [])
+
+    def test_crates_io_requirements_are_flagged(self) -> None:
+        for dep in ('"1.0"', '{ version = "1.0", default-features = false }'):
+            with self.subTest(dep=dep):
+                issues = check_dx_metrics.scan_manifest(f"[dependencies]\nnrg = {dep}\n")
+                self.assertTrue(any("crates.io" in issue for issue in issues), issues)
+
+    def test_git_with_version_requirement_is_flagged(self) -> None:
+        manifest = (
+            '[dependencies]\n'
+            f'nrg = {{ git = "{check_dx_metrics.NRG_GIT_URL}", '
+            'version = "1.0", default-features = false }\n'
+        )
+        self.assertTrue(any("unpublished" in issue for issue in check_dx_metrics.scan_manifest(manifest)))
+
+    def test_wrong_source_and_enabled_defaults_are_flagged(self) -> None:
+        for dep in (
+            '{ path = "..", default-features = false }',
+            '{ git = "https://example.com/other", default-features = false }',
+            f'{{ git = "{check_dx_metrics.NRG_GIT_URL}" }}',
+            f'{{ git = "{check_dx_metrics.NRG_GIT_URL}", default-features = true }}',
+        ):
+            with self.subTest(dep=dep):
+                self.assertTrue(check_dx_metrics.scan_manifest(f"[dependencies]\nnrg = {dep}\n"))
+
+    def test_invalid_toml_is_reported(self) -> None:
+        self.assertTrue(any("invalid TOML" in issue for issue in check_dx_metrics.scan_manifest("[dependencies")))
+
+    def test_static_check_includes_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            files = {
+                check_dx_metrics.MAIN_RS: CLEAN_MAIN,
+                check_dx_metrics.MANIFEST: '[dependencies]\nnrg = "1.0"\n',
+                check_dx_metrics.TUTORIAL: tutorial_with_sample("fn main() {}"),
+                check_dx_metrics.COOKBOOK: "\n".join(check_dx_metrics.COOKBOOK_SECTIONS),
+                check_dx_metrics.EXAMPLES_INDEX: check_dx_metrics.EXAMPLES_INDEX_SECTION,
+            }
+            for path, text in files.items():
+                full_path = repo / path
+                full_path.parent.mkdir(parents=True, exist_ok=True)
+                full_path.write_text(text, encoding="utf-8")
+            issues, _ = check_dx_metrics.check_static(repo)
+            self.assertTrue(any("crates.io" in issue for issue in issues), issues)
+
+    def test_cargo_check_rejects_registry_before_rendering(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            path = repo / check_dx_metrics.MANIFEST
+            path.parent.mkdir(parents=True)
+            path.write_text('[dependencies]\nnrg = "1.0"\n', encoding="utf-8")
+            issues, _ = check_dx_metrics.check_cargo(repo, run=True)
+            self.assertTrue(any("crates.io" in issue for issue in issues), issues)
 
 
 if __name__ == "__main__":
