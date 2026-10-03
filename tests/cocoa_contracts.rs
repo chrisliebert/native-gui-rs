@@ -1,7 +1,10 @@
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use nrg::backend::macos_cocoa::MacosBackend;
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-use nrg::{Backend, GuiError, Ui, UiEvent, WidgetKind};
+use nrg::{
+    Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, GuiError, Ui, UiEvent,
+    WidgetKind,
+};
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use objc2::msg_send;
 
@@ -63,6 +66,7 @@ fn main() {
     empty_surfaces_keep_boundaries(&mut ui);
     accessibility_attribute_propagation_contract(&mut ui);
     dynamic_accessibility_notifications_contract(&mut ui);
+    cocoa_calendar_native_setter_contract(&mut ui);
     cocoa_run_loop_wake_contract(&mut ui);
 }
 
@@ -374,6 +378,65 @@ fn dynamic_accessibility_notifications_contract(ui: &mut Ui<MacosBackend>) {
     ui.show(alert).expect("post dialog announcement");
 
     ui.remove(window).expect("remove notification window");
+}
+
+/// B-716: Cocoa Calendar setter/refusal contract.
+///
+/// The NSDatePicker mapping applies one selected Gregorian date, bounds, and
+/// weekday configuration. AppKit has no standard action for month navigation
+/// independent of its date value, so the event bridge reports date-value
+/// changes and only emits a month change when that value crosses a month.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_calendar_native_setter_contract(ui: &mut Ui<MacosBackend>) {
+    let selected = CalendarDate::new(2026, 10, 3);
+    let calendar = ui
+        .create_with(WidgetKind::Calendar, |spec| {
+            spec.calendar_selected_dates = vec![selected];
+        })
+        .expect("create calendar with an initial selected date");
+    ui.set_calendar_bounds(
+        calendar,
+        Some(CalendarDate::new(2026, 1, 1)),
+        Some(CalendarDate::new(2026, 12, 31)),
+    )
+    .expect("apply calendar date bounds");
+    ui.set_calendar_first_day_of_week(calendar, CalendarFirstDayOfWeek::Monday)
+        .expect("apply calendar weekday convention");
+
+    let changed = CalendarDate::new(2026, 10, 4);
+    ui.set_calendar_selected_dates(calendar, &[changed])
+        .expect("apply single selected date");
+    assert_eq!(
+        ui.widget(calendar)
+            .expect("calendar spec remains available")
+            .calendar_selected_dates,
+        vec![changed]
+    );
+
+    assert!(matches!(
+        ui.set_calendar_selected_dates(calendar, &[]),
+        Err(GuiError::UnsupportedCapability(_))
+    ));
+    assert!(matches!(
+        ui.set_calendar_selected_dates(calendar, &[selected, changed]),
+        Err(GuiError::UnsupportedCapability(_))
+    ));
+    assert!(matches!(
+        ui.set_calendar_selection_mode(calendar, CalendarSelectionMode::Range),
+        Err(GuiError::UnsupportedCapability(_))
+    ));
+    assert!(matches!(
+        ui.set_calendar_selection_mode(calendar, CalendarSelectionMode::Single),
+        Err(GuiError::UnsupportedCapability(_))
+    ));
+    assert_eq!(
+        ui.widget(calendar)
+            .expect("calendar spec remains available")
+            .calendar_selected_dates,
+        vec![changed],
+        "refused operations must not mutate shared Calendar state"
+    );
+    ui.remove(calendar).expect("remove calendar");
 }
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]

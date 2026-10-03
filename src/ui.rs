@@ -2080,17 +2080,21 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         dates: &[CalendarDate],
     ) -> GuiResult<()> {
-        let spec = self.require_property(widget_id, WidgetProperty::CalendarDates)?;
-        for date in dates {
-            if !date.is_valid() {
-                return Err(GuiError::Backend(format!(
-                    "Invalid calendar date: {}-{}-{}",
-                    date.year, date.month, date.day
-                )));
+        {
+            self.require_property(widget_id, WidgetProperty::CalendarDates)?;
+            for date in dates {
+                if !date.is_valid() {
+                    return Err(GuiError::Backend(format!(
+                        "Invalid calendar date: {}-{}-{}",
+                        date.year, date.month, date.day
+                    )));
+                }
             }
         }
-        spec.calendar_selected_dates = dates.to_vec();
-        self.backend.set_calendar_selected_dates(widget_id, dates)
+        self.backend.set_calendar_selected_dates(widget_id, dates)?;
+        self.require_property(widget_id, WidgetProperty::CalendarDates)?
+            .calendar_selected_dates = dates.to_vec();
+        Ok(())
     }
 
     /// Sets selectable date bounds for a calendar widget (CAP-024).
@@ -2100,34 +2104,38 @@ impl<B: Backend> Ui<B> {
         min_date: Option<CalendarDate>,
         max_date: Option<CalendarDate>,
     ) -> GuiResult<()> {
+        {
+            self.require_property(widget_id, WidgetProperty::CalendarBounds)?;
+            if let Some(min) = min_date {
+                if !min.is_valid() {
+                    return Err(GuiError::Backend(format!(
+                        "Invalid minimum calendar date: {}-{}-{}",
+                        min.year, min.month, min.day
+                    )));
+                }
+            }
+            if let Some(max) = max_date {
+                if !max.is_valid() {
+                    return Err(GuiError::Backend(format!(
+                        "Invalid maximum calendar date: {}-{}-{}",
+                        max.year, max.month, max.day
+                    )));
+                }
+            }
+            if let (Some(min), Some(max)) = (min_date, max_date) {
+                if min > max {
+                    return Err(GuiError::Backend(
+                        "Minimum calendar date must not exceed maximum date".to_owned(),
+                    ));
+                }
+            }
+        }
+        self.backend
+            .set_calendar_bounds(widget_id, min_date, max_date)?;
         let spec = self.require_property(widget_id, WidgetProperty::CalendarBounds)?;
-        if let Some(min) = min_date {
-            if !min.is_valid() {
-                return Err(GuiError::Backend(format!(
-                    "Invalid minimum calendar date: {}-{}-{}",
-                    min.year, min.month, min.day
-                )));
-            }
-        }
-        if let Some(max) = max_date {
-            if !max.is_valid() {
-                return Err(GuiError::Backend(format!(
-                    "Invalid maximum calendar date: {}-{}-{}",
-                    max.year, max.month, max.day
-                )));
-            }
-        }
-        if let (Some(min), Some(max)) = (min_date, max_date) {
-            if min > max {
-                return Err(GuiError::Backend(
-                    "Minimum calendar date must not exceed maximum date".to_owned(),
-                ));
-            }
-        }
         spec.calendar_min_date = min_date;
         spec.calendar_max_date = max_date;
-        self.backend
-            .set_calendar_bounds(widget_id, min_date, max_date)
+        Ok(())
     }
 
     /// Sets the first day of the week convention for a calendar widget (CAP-024).
@@ -2136,10 +2144,12 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         first_day: CalendarFirstDayOfWeek,
     ) -> GuiResult<()> {
-        let spec = self.require_property(widget_id, WidgetProperty::CalendarFirstDayOfWeek)?;
-        spec.calendar_first_day_of_week = first_day;
+        self.require_property(widget_id, WidgetProperty::CalendarFirstDayOfWeek)?;
         self.backend
-            .set_calendar_first_day_of_week(widget_id, first_day)
+            .set_calendar_first_day_of_week(widget_id, first_day)?;
+        self.require_property(widget_id, WidgetProperty::CalendarFirstDayOfWeek)?
+            .calendar_first_day_of_week = first_day;
+        Ok(())
     }
 
     /// Sets the selection mode for a calendar widget (CAP-024).
@@ -2148,10 +2158,12 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         mode: CalendarSelectionMode,
     ) -> GuiResult<()> {
+        self.require_property(widget_id, WidgetProperty::CalendarSelectionMode)?;
+        self.backend.set_calendar_selection_mode(widget_id, mode)?;
         let spec = self.require_property(widget_id, WidgetProperty::CalendarSelectionMode)?;
         spec.calendar_selection_mode = mode;
         spec.calendar_selected_dates.clear();
-        self.backend.set_calendar_selection_mode(widget_id, mode)
+        Ok(())
     }
 
     /// Sets date value (`YYYY-MM-DD`) for a date picker widget.

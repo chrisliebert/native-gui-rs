@@ -7,7 +7,7 @@ examples launch and render with window-scoped Retina captures under B-645), powe
 `objc2` runtime (B-632), live AppKit contract tests (`tests/cocoa_contracts.rs`), an automatic
 container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
 that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
-What remains in development: advanced dialogs (`ColorDialog`, `FontDialog`), direct GPU surfaces,
+What remains in development: direct GPU surfaces,
 and continuous visual regression sweeps. Cocoa currently returns
 `UnsupportedWidget("vulkan_canvas")`; the degradation and discovery behavior proposed
 by [CAP-026](../../docs/decisions/cap-026-gpu-surface-contract.md) is not implemented.
@@ -149,8 +149,9 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `DataGrid` | `NSScrollView` + `NSTableView` | `setGridStyleMask:NS_TABLE_GRID_LINES`, `setHasHorizontalScroller:YES` | Tabular data grid with string matrix or virtual `DataGridModel`. |
 | `TreeView` | `NSScrollView` + `NSOutlineView` | Driven by `NRGTableBridge` (`NSOutlineViewDataSource`) | Hierarchical outline view with expandable tree nodes and node identities; indented `text` builds the tree when no `tree_items` are given, and the outline starts fully expanded (B-650). |
 | `VulkanCanvas` | *None* | *Returns typed error* | Returns `Err(GuiError::UnsupportedWidget("vulkan_canvas"))`. macOS lacks native Vulkan. |
-| `ColorDialog` | *None* | *Returns typed error* | Returns `Err(GuiError::UnsupportedWidget("color_dialog"))`. Tracked under NPC-004 (`NSColorPanel`). |
-| `FontDialog` | *None* | *Returns typed error* | Returns `Err(GuiError::UnsupportedWidget("font_dialog"))`. Tracked under NPC-006 (`NSFontPanel`). |
+| `ColorDialog` | `NSButton` + shared `NSColorPanel` | Button target-action opens the panel; panel `changeColor:` | Push button that opens the shared color panel. Emits live `ColorChanged`, then exactly one `ColorSelected` when the panel closes (`Some` if edited, else `None`) (B-691). |
+| `FontDialog` | `NSButton` + shared `NSFontPanel` | Button target-action opens the panel; `changeFont:` | Push button that opens the shared font panel. Emits live `FontChanged` (size clamped), then exactly one `FontSelected` when the panel closes (B-691). |
+| `Calendar` | `NSDatePicker` (graphical style) | `setDateValue:`, `setMinDate:`/`setMaxDate:` | Single selected date, bounds, and weekday convention. `CalendarDateSelected` fires on selection; `CalendarMonthChanged` fires only when the selection crosses a month. Multi-date selection is a typed refusal (B-716). |
 
 Every single `WidgetKind` variant is accounted for. There are no silent omissions or default
 fallbacks that produce unmapped dummy pointers.
@@ -616,8 +617,6 @@ Table 21.3 documents the exact capability boundary on macOS today:
 | Feature / Operation | Behavior on macOS | Underlying Technical Reason |
 |---|---|---|
 | `WidgetKind::VulkanCanvas` | `Err(GuiError::UnsupportedWidget("vulkan_canvas"))` | macOS has no native Vulkan driver; Metal is the platform standard. (MoltenVK is not bundled). |
-| `WidgetKind::ColorDialog` | `Err(GuiError::UnsupportedWidget("color_dialog"))` | `NSColorPanel` modal sheet mapping is in design under NPC-004. |
-| `WidgetKind::FontDialog` | `Err(GuiError::UnsupportedWidget("font_dialog"))` | `NSFontPanel` modal sheet mapping is in design under NPC-006. |
 | `ToolbarOrientation::Vertical` | `Err(GuiError::UnsupportedCapability("toolbar_vertical"))` | `NSToolbar` is strictly window-pinned and horizontal in AppKit. |
 | `DataGrid` Frozen Panes | `Err(GuiError::UnsupportedCapability("data_grid_frozen_panes"))` | `NSTableView` has no native frozen columns or split-pane pinning mechanism. |
 | `Canvas` IME Composition | Silent text commit | `CompositionChanged` preedit events await full `NSTextInputClient` conformance (B-155). |

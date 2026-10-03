@@ -23,6 +23,7 @@ examples=(
   gui_widget_tabs
   gui_widget_image
   gui_widget_date_picker
+  gui_widget_calendar
   gui_widget_link_label
   gui_widget_list_view
   gui_widget_tree_view
