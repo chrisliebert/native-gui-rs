@@ -103,6 +103,7 @@ python scripts/update_screenshot_gallery.py
 - [Competitive Task Benchmark Epic](prds/competitive-task-benchmarks/epic.md) — Planned equivalent-task comparisons against egui, iced, Slint, fltk-rs and required Tauri, including loaded responsiveness, data delivery, idle cost and lifecycle growth (B-769/B-779; implementation B-770-B-778, B-780/B-781).
 - [File Manager PRD](prds/prd-file-manager.md) — Dual-pane file manager application specifications and acceptance criteria (`GH-020`–`GH-034`).
 - [Paint App PRD](prds/prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
+- [MarkPad PRD](prds/prd-markpad.md) — live-rendered Markdown word processor: offset-stable `RichText` style runs, URL/image drag-and-drop, ArtProvider toolbar, and theming (`GH-073`–`GH-080`, epic B-792).
 - [Photo Gallery PRD](prds/prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
 - [Book Screenshot Integration PRD](prds/prd-book-screenshot-integration.md) — Master PRD for visual grounding and screenshot embedding across *The Native Contract* (`GH-062`–`GH-072`).
 
@@ -244,6 +245,7 @@ python scripts/update_screenshot_gallery.py
 | [Monetization Market Research](business/monetization-market-research.md) | Business | GUI ecosystem market research and commercial models |
 | [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) | Reviews | Example application defense review and remediation history |
 | [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
+| [MarkPad PRD](prds/prd-markpad.md) | PRDs | Live Markdown word processor product requirements |
 | [PhD Defense Book Review (2026-09-24)](defense/phd-defense-book-critical-review-2026-09-24.md) | Reviews | Monograph critical review and epistemological audit of The Native Contract |
 | [PhD Defense Confirmation (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) | Reviews | Confirmation defense record and outstanding-remediation status |
 | [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) | Reviews | Academic defense transcript and examination record |

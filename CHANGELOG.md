@@ -7,6 +7,24 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Example Browser (`gui_example_browser` + headless `mock_example_browser`): a
+  branded, dark-themed launcher for every native example. It builds its catalog
+  from the screenshot manifest, each example's `//!` header, and a source scan
+  for widget kinds; filters by Apps/Demos/Widgets chips or free-text search;
+  shows a detail card (summary, about, widgets, host-preferred screenshot with
+  cross-platform fallback); and launches the selection through `cargo run` on a
+  watcher thread that reports completion or failure in the status bar. Shared
+  app/model in `examples/common/example_browser_{app,core}.rs`; the Mock
+  walkthrough drives the same `App` with dry-run launches (29 checks). Wired
+  into the runner and capture scripts with a Linux gallery capture.
+- MarkPad epic (B-792): PRD `docs/prds/prd-markpad.md` (GH-073–GH-080) for a
+  live-rendered, WordPad-style Markdown word processor, a planned `RichText`
+  widget roadmap entry, and the backend-free engine
+  `examples/common/markdown_core.rs` (MD-002) — offset-exact live-preview
+  spans with syntax markers, bold/italic/strike/code toggles, headings,
+  list/task/quote prefixes, link/image/table/rule insertion, file/URL/text
+  drop translation, coalesced undo/redo, byte-identical (CRLF-safe) save, and
+  status stats — proven by 19 unit tests and the `mock_markpad` walkthrough.
 - Large-data grid benchmark/proof-point track (B-782-B-785): planned
   10k/100k/1m rows at 8/32 columns, resident and lazy/file-backed profiles,
   scrolling/random access/filter/sort/edit/live-update measurements and
@@ -37,6 +55,11 @@ The format is based on Keep a Changelog.
   explicit ambiguous-import confirmation, bounded disk-backed record indexing,
   strict UTF-8/quote diagnostics and format metadata (B-702). No native CSV
   editor, transactional save or huge-file performance claim.
+- CSV phase-2 editing model (B-703): stable record IDs, an authoritative
+  changed-cell overlay, all-or-nothing multi-cell transactions, and grouped
+  undo/redo with dirty state relative to original values. Four integration
+  tests cover transaction rollback, history branching, and restoration. This
+  does not yet provide a native editor or file saving.
 - Tested bounded log-viewer and non-mutating batch-renamer foundations
   (B-712/B-714). Live-tail viewport/file-identity and guarded filesystem
   mutation prerequisites remain open; no complete application claim is made.
@@ -103,6 +126,13 @@ The format is based on Keep a Changelog.
     as B-721 (B-690).
 
 ### Fixed
+- GTK: a background color on a container or group box no longer paints its
+  overlay content box opaque (CSS `.class > *` matched the overlay child),
+  which hid nested rows and positioned children; containers now style only
+  themselves.
+- GTK: `ListView` rows now activate on double-click/Enter instead of single
+  click, matching Win32 `NM_DBLCLK`, so selecting a row no longer also fires
+  `UiEvent::Activated`.
 - GTK4 `Toolbar` now renders as a native tool strip (B-787): the root carries
   the theme `toolbar` style class, tools are `flat` buttons, and tool icons
   come from the desktop icon theme (symbolic first, portable raster fallback).

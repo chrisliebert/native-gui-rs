@@ -424,7 +424,8 @@ $AppExamples = @(
     'gui_preferences',
     'gui_wizard',
     'gui_paint',
-    'gui_photo_gallery'
+    'gui_photo_gallery',
+    'gui_example_browser'
 )
 
 $DemoExamples = @(

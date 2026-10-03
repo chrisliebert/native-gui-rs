@@ -206,7 +206,7 @@ else
     while IFS= read -r f; do examples+=("$f"); done < <(find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' ! -name 'gui_widget_color_dialog.rs' ! -name 'gui_widget_font_dialog.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
-    for app in gui_todo_board gui_file_manager gui_batch_renamer gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery; do
+    for app in gui_todo_board gui_file_manager gui_batch_renamer gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery gui_example_browser; do
       if [[ -f "${ROOT_DIR}/examples/${app}.rs" ]]; then
         examples+=("${app}")
       fi
@@ -525,7 +525,7 @@ prepare_gallery_fixture() {
 }
 
 for example in "${examples[@]}"; do
-  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_batch_renamer|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery)$ ]]; then
+  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_batch_renamer|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery|gui_example_browser)$ ]]; then
     dest_file="${OUTPUT_DIR}/apps/${example}.png"
   else
     dest_file="${OUTPUT_DIR}/widgets/${example}.png"

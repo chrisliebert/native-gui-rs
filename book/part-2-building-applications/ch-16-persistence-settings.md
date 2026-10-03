@@ -204,21 +204,26 @@ you *skipped*; migrate one step at a time and the chain stays trivial.
 
 ## Disk-backed foundations and non-mutating previews
 
-The CSV workbench foundation (`examples/common/csv_editor/`, B-736) separates
-bounded buffered source reads from a disk-backed offset index and
-quota-managed owned scratch files. Checked 64-bit offsets, cancellation and
-observable source changes have small deterministic tests in
-`tests/csv_storage.rs`. The phase-1 parser (B-702) now streams through
-`csv-core` with bounded preview/sniffing and disk-backed logical-record offsets.
-You confirm ambiguous delimiter/header choices explicitly; invalid UTF-8,
-malformed quoting and oversized fields/records produce located errors and an
-incomplete browsing state, not a complete editable import.
-`tests/csv_parser.rs` exercises 24 real-file cases including BOM/newline metadata,
+The CSV workbench foundation (`examples/common/csv_editor/`, B-701) separates
+bounded buffered source reads from a disk-backed offset index and quota-managed
+scratch files. Checked 64-bit offsets, cancellation and observable source changes
+have deterministic tests in `tests/csv_storage.rs`. The phase-1 parser (B-702)
+streams through `csv-core` with bounded preview/sniffing and disk-backed logical
+record offsets. You confirm ambiguous delimiter/header choices explicitly;
+invalid UTF-8, malformed quoting and oversized fields/records produce located
+errors and an incomplete browsing state, not a complete editable import.
+`tests/csv_parser.rs` covers real-file cases including BOM/newline metadata,
 ragged widths, leading zeros, cancellation and page-boundary records.
-Untouched save is a no-op; edited serialization must disclose normalization.
-Transactional edits, a native editor and safe saves remain later gates;
-the proposed 1/10/50 GiB stress measurements remain B-707/B-708.
-A passing small-budget test is not evidence of huge-file performance.
+
+Phase 2 (B-703) adds `CsvEditorDocument`: it keeps the parsed source immutable,
+identifies records with stable `RecordId`s, and overlays changed cells. A
+multi-cell transaction validates every target before it changes the model, so an
+invalid cell rejects the whole batch. Undo and redo move that transaction as one
+unit, and dirty state compares each edited value with its original. The model
+does not yet serialize edits or provide a native editor; explicit save disclosure
+and safe writing are later work (B-706). The proposed 1/10/50 GiB stress
+measurements remain B-707/B-708. Passing small-budget tests is not evidence of
+huge-file performance.
 
 The batch-renamer foundation (`examples/common/batch_renamer/`, B-714)
 provides a preview before any mutation. Its proposed Apply and recovery paths
@@ -253,11 +258,15 @@ identity rather than offering an unverified Undo.
 3. Implement the debounce for your app's autosave: 500 ms idle, snapshot, background
    write, status on failure. Verify with a file-watcher that typing does not produce
    a write per keystroke.
+4. Run `cargo test --test csv_document` and trace one multi-cell transaction through
+   its stable record IDs, undo, and redo. Then identify which open CSV phases still
+   block the model from becoming a saved native application.
 
 *Sources:* `src/ui.rs` (`app_data_dir`), `examples/common/todo_board.rs`,
 `examples/common/file_manager_bookmarks.rs`, `examples/gui_preferences.rs`,
 `examples/common/calendar_planner_core.rs`, `examples/gui_calendar_planner.rs`,
 `examples/mock_calendar_planner.rs`, `examples/mock_todo_board.rs`,
-`docs/guides/backend-development.md` (Mock data dir).
+`examples/common/csv_editor/**`, `tests/csv_storage.rs`, `tests/csv_parser.rs`,
+`tests/csv_document.rs`, `docs/guides/backend-development.md` (Mock data dir).
 
 **Next:** [Part III — The Backends](../part-3-backends/00-part-intro.md) →

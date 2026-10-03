@@ -114,6 +114,7 @@ important enough to test independently of a display server.
 | [Batch Renamer Preview](../examples/gui_batch_renamer.rs) | `gui_batch_renamer` | — |
 | [Calculator](../examples/gui_calculator.rs) | `gui_calculator` | `mock_calculator` |
 | [Controls Lab](../examples/gui_controls_lab.rs) | `gui_controls_lab` | `mock_controls_lab` |
+| [Example Browser](../examples/gui_example_browser.rs) | `gui_example_browser` | `mock_example_browser` |
 | [File Manager](../examples/gui_file_manager.rs) | `gui_file_manager` | `mock_file_manager` |
 | [Notepad](../examples/gui_notepad.rs) | `gui_notepad` | `mock_notepad` |
 | [Paint](../examples/gui_paint.rs) | `gui_paint` | `mock_paint` |

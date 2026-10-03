@@ -1602,3 +1602,12 @@ no GPU surfaces and returns the typed Vulkan capability error rather than
 `raw-window-handle` support remain future work. See the [CAP-026 decision
 record](../decisions/cap-026-gpu-surface-contract.md) and
 [claim ledger](../quality/claim-evidence-ledger.md#ledger).
+
+## `RichText` styled-text widget (MD-003, epic B-792)
+
+Design source: [MarkPad PRD](../prds/prd-markpad.md) §7. Status: **planned** — no backend implements it yet.
+
+- **Kind:** `WidgetKind::RichText` — an editable multi-line text control whose text is plain UTF-8 and whose presentation is a list of `TextRun { range, style }` byte ranges with a `TextStyle` (bold, italic, underline, strikethrough, monospace, scale, foreground/background, dimmed, indent, link).
+- **Contract:** `Ui::set_rich_text_runs` never mutates text, caret, or selection (offset-stable restyling); runs layer in order; ranges must fall on UTF-8 boundaries and backends convert to native units. `UiEvent::TextChanged` and selection events match `TextArea`.
+- **Native mapping:** GTK4 `GtkTextView` + `GtkTextTag`; Win32 RichEdit 4.1 `CHARFORMAT2W`/`PARAFORMAT2`; Cocoa `NSTextView` + `NSTextStorage` attributes; Mock stores runs for assertions.
+- **Rows:** MD-003a Mock + API (B-795), MD-003b GTK (B-796), MD-003c Win32 (B-797), MD-003d Cocoa (B-798), inline images MD-005 (B-800).

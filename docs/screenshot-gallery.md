@@ -25,9 +25,9 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 53 / 62 | 85.5% |
-| **macOS** | Cocoa | In Development | 56 / 62 | 90.3% |
-| **Linux** | GTK4 | Live Reference | 60 / 62 | 96.8% |
+| **Windows** | Win32 | Live / In-Progress | 53 / 63 | 84.1% |
+| **macOS** | Cocoa | In Development | 56 / 63 | 88.9% |
+| **Linux** | GTK4 | Live Reference | 61 / 63 | 96.8% |
 
 ## Application Examples Matrix
 
@@ -38,6 +38,7 @@ Full-fledged native desktop applications built on top of `native-gui-rs`, exerci
 | [Batch Renamer Preview](examples-index.md#app-style-applications)<br/>`gui_batch_renamer` | Bounded, non-mutating rename preview with conflict feedback; Apply and recovery remain gated on guarded filesystem operations. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [![Batch Renamer Preview Linux](screenshots/linux/apps/gui_batch_renamer.png)](screenshots/linux/apps/gui_batch_renamer.png) |
 | [Calculator](examples-index.md#app-style-applications)<br/>`gui_calculator` | Arithmetic and scientific calculation engine with button grid layout, memory registers, keyboard input, and transient status display. | [![Calculator Windows](screenshots/windows/apps/gui_calculator.png)](screenshots/windows/apps/gui_calculator.png) | [![Calculator macOS](screenshots/macos/apps/gui_calculator.png)](screenshots/macos/apps/gui_calculator.png) | [![Calculator Linux](screenshots/linux/apps/gui_calculator.png)](screenshots/linux/apps/gui_calculator.png) |
 | [Controls Lab](examples-index.md#app-style-applications)<br/>`gui_controls_lab` | Searchable, categorized browser of the shared widget set with a live preview, inspector controls, a reset action, and an event log. | [![Controls Lab Windows](screenshots/windows/apps/gui_controls_lab.png)](screenshots/windows/apps/gui_controls_lab.png) | [![Controls Lab macOS](screenshots/macos/apps/gui_controls_lab.png)](screenshots/macos/apps/gui_controls_lab.png) | [![Controls Lab Linux](screenshots/linux/apps/gui_controls_lab.png)](screenshots/linux/apps/gui_controls_lab.png) |
+| [Example Browser](examples-index.md#app-style-applications)<br/>`gui_example_browser` | Branded launcher for every native example: browse by category or search, read each example's description and docs, preview its gallery screenshot, and launch it with one click. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [![Example Browser Linux](screenshots/linux/apps/gui_example_browser.png)](screenshots/linux/apps/gui_example_browser.png) |
 | [File Manager](prds/prd-file-manager.md)<br/>`gui_file_manager` | Dual-pane desktop file browser with folder navigation tree, path breadcrumbs, file operations, and bookmark bar. | [![File Manager Windows](screenshots/windows/apps/gui_file_manager.png)](screenshots/windows/apps/gui_file_manager.png) | [![File Manager macOS](screenshots/macos/apps/gui_file_manager.png)](screenshots/macos/apps/gui_file_manager.png) | [![File Manager Linux](screenshots/linux/apps/gui_file_manager.png)](screenshots/linux/apps/gui_file_manager.png) |
 | [Notepad](examples-index.md#app-style-applications)<br/>`gui_notepad` | Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators. | [![Notepad Windows](screenshots/windows/apps/gui_notepad.png)](screenshots/windows/apps/gui_notepad.png) | [![Notepad macOS](screenshots/macos/apps/gui_notepad.png)](screenshots/macos/apps/gui_notepad.png) | [![Notepad Linux](screenshots/linux/apps/gui_notepad.png)](screenshots/linux/apps/gui_notepad.png) |
 | [Paint](prds/prd-paint-app.md)<br/>`gui_paint` | MS Paint-style raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard. | [![Paint Windows](screenshots/windows/apps/gui_paint.png)](screenshots/windows/apps/gui_paint.png) | [![Paint macOS](screenshots/macos/apps/gui_paint.png)](screenshots/macos/apps/gui_paint.png) | [![Paint Linux](screenshots/linux/apps/gui_paint.png)](screenshots/linux/apps/gui_paint.png) |
@@ -153,4 +154,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-03T18:01:54.151734+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-03T18:33:03.282096+00:00 UTC.*
