@@ -85,6 +85,10 @@ examples=(
   gui_photo_gallery
   gui_example_browser
   gui_paint
+  gui_markpad
+  gui_http_inspector
+  gui_job_runner
+  gui_sqlite_explorer
 )
 
 # Optional scoped run: explicit example names replace the full list.

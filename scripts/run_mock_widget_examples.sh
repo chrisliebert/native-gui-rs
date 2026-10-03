@@ -80,6 +80,9 @@ examples=(
   mock_photo_gallery
   mock_example_browser
   mock_markpad
+  mock_http_inspector
+  mock_job_runner
+  mock_sqlite_explorer
 )
 
 # Optional scoped run: explicit example names replace the full list.
