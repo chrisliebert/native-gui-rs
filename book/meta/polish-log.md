@@ -2,6 +2,16 @@
 
 ## Maintenance updates
 
+### Spreadsheet selection and tabular clipboard copy (2026-10-03 UTC)
+
+- Trigger: B-814, user-requested cell/range selection status and table-format copy.
+- Updated Chapter 13 and its source map for the shared spreadsheet shell,
+  persistent address/count line, quoted TSV copy, and GTK/Win32 mouse gestures.
+  Cocoa remains a visibly labeled whole-row fallback (B-818).
+- Verification: Mock regression suite and spreadsheet event tests passed;
+  GTK Xvfb/xdotool mouse and exact clipboard test passed; default/GTK examples
+  and Win32 cross-target spreadsheet/library checks passed. Book hygiene checked.
+
 ### Native close-guard parity for CSV editor flows (2026-10-03 UTC)
 
 - Trigger: B-704 exposed that the GTK and Cocoa lanes could not protect dirty
@@ -11,8 +21,9 @@
   mapping and Chapters 11/13 to distinguish shared close behavior from
   unverified native runtime evidence.
 - Verification: GTK close-guard selector test under Xvfb and CSV Workbench GTK
-  smoke launch passed; Cocoa cross-target checks remain to be rerun after the
-  delegate change.
+  smoke launch passed; Cocoa library, test, and CSV example cross-target checks
+  passed after the delegate change. These checks do not replace live Cocoa
+  runtime verification.
 
 ### GTK Task Board layout and entry echo (2026-10-03 UTC)
 
@@ -104,3 +115,26 @@
   scripts/check_claims.py` (28 claims, 0 issues), `python scripts/check_mojibake.py`
   (256 files, 0 issues), `python scripts/check_backlog.py` (153 rows, 0 issues),
   `git diff --check` (clean).
+
+### Task Board drag and drop and GTK selection highlight (2026-10-03 UTC)
+
+- Trigger: B-811. `gui_todo_board` gained cross-column and in-column drag and
+  drop. The GTK `set_row_drag` controllers now pick the row under the pointer
+  and add a list-level drop target. List background CSS no longer hides
+  `row:selected`.
+- Updated `part-3-backends/ch-20-gtk-backend.md` (a row-drag and selection
+  paragraph after the signal table).
+- Verification: `python scripts/check_book.py`; `cargo run --example
+  mock_todo_board` (PASS).
+
+### Photo gallery resize re-layout and `Ui::set_flex_grow` (2026-10-03 UTC)
+
+- Trigger: B-810. `gui_photo_gallery` ignored window resizes because every
+  pane was `set_size`-pinned. The new imperative `Ui::set_flex_grow` lets
+  pinned panes absorb spare space; the gallery re-fits its thumbnail grid to
+  the live viewport and its inspector follows the content-row height.
+- Updated `part-2-building-applications/ch-08-state-lifecycle-layout.md` (the
+  `flex_grow` paragraph now covers `ui.set_flex_grow`).
+- Verification: `python scripts/check_book.py`; `cargo test --example
+  mock_photo_gallery` (110 passed); GTK Xvfb resize run at 1100x740,
+  1800x1000 and 1000x650.

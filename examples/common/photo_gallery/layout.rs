@@ -76,8 +76,8 @@ pub fn fit_tile_grid(
     let columns = columns_for(viewport.0, base_width, gap).clamp(1, max.0.max(1));
     let gaps = gap.saturating_mul(columns as u32 - 1);
     let tile_width = (viewport.0.saturating_sub(gaps) / columns as u32).max(1);
-    let tile_height = ((u64::from(tile_width) * u64::from(base_height)) / u64::from(base_width))
-        .max(1) as u32;
+    let tile_height =
+        ((u64::from(tile_width) * u64::from(base_height)) / u64::from(base_width)).max(1) as u32;
     let rows = rows_for(viewport.1, tile_height, gap).clamp(1, max.1.max(1));
     TileGridFit {
         columns,

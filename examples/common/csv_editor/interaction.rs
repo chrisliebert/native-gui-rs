@@ -275,7 +275,7 @@ pub fn paste_selection(
     let total_rows = match document.total() {
         RecordTotal::Exact(total) => total,
         RecordTotal::Unknown | RecordTotal::Provisional(_) => {
-            return Err(ClipboardError::PasteWouldResizeDocument)
+            return Err(ClipboardError::PasteWouldResizeDocument);
         }
     };
     let column_limit = document.width_stats().max;

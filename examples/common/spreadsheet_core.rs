@@ -193,12 +193,22 @@ impl Sheet {
 
     /// Stores unique, in-bounds cells in row-major order.
     pub fn select_range(&mut self, cells: &[(usize, usize)]) {
-        self.selection = cells.iter().copied()
+        let invalid_count = cells
+            .iter()
+            .filter(|&&(row, col)| row >= self.row_count() || col >= self.col_count())
+            .count();
+        self.selection = cells
+            .iter()
+            .copied()
             .filter(|&(row, col)| row < self.row_count() && col < self.col_count())
             .collect();
         self.selection.sort_unstable();
         self.selection.dedup();
         self.message = self.selection_status();
+        if invalid_count > 0 {
+            self.message
+                .push_str(&format!(" (ignored {invalid_count} out-of-bounds cells)"));
+        }
     }
 
     pub fn selection(&self) -> &[(usize, usize)] {
@@ -217,14 +227,27 @@ impl Sheet {
         let addresses = if self.selection.len() == 1 {
             cell_name(first_row, first_col)
         } else if rectangular {
-            format!("{}:{}", cell_name(first_row, min_col), cell_name(last_row, max_col))
+            format!(
+                "{}:{}",
+                cell_name(first_row, min_col),
+                cell_name(last_row, max_col)
+            )
         } else {
-            self.selection.iter()
+            self.selection
+                .iter()
                 .map(|&(row, col)| cell_name(row, col))
-                .collect::<Vec<_>>().join(", ")
+                .collect::<Vec<_>>()
+                .join(", ")
         };
-        format!("{addresses} selected — {} {} selected",
-            self.selection.len(), if self.selection.len() == 1 { "cell" } else { "cells" })
+        format!(
+            "{addresses} selected — {} {} selected",
+            self.selection.len(),
+            if self.selection.len() == 1 {
+                "cell"
+            } else {
+                "cells"
+            }
+        )
     }
 
     /// Quoted TSV of the bounding rectangle, with blanks for unselected cells.
@@ -233,20 +256,36 @@ impl Sheet {
         let last_row = self.selection.last()?.0;
         let min_col = self.selection.iter().map(|cell| cell.1).min()?;
         let max_col = self.selection.iter().map(|cell| cell.1).max()?;
-        Some((first_row..=last_row).map(|row| {
-            (min_col..=max_col).map(|col| {
-                if self.selection.binary_search(&(row, col)).is_ok() {
-                    quote_tsv(&self.cell_text(row, col))
-                } else {
-                    String::new()
-                }
-            }).collect::<Vec<_>>().join("\t")
-        }).collect::<Vec<_>>().join("\r\n"))
+        Some(
+            (first_row..=last_row)
+                .map(|row| {
+                    (min_col..=max_col)
+                        .map(|col| {
+                            if self.selection.binary_search(&(row, col)).is_ok() {
+                                quote_tsv(&self.cell_text(row, col))
+                            } else {
+                                String::new()
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\t")
+                })
+                .collect::<Vec<_>>()
+                .join("\r\n"),
+        )
     }
 
     pub fn copy_result(&mut self, result: Result<(), String>) {
         self.message = match result {
-            Ok(()) => format!("Copied {} cells as TSV", self.selection.len()),
+            Ok(()) => format!(
+                "Copied {} {} as TSV",
+                self.selection.len(),
+                if self.selection.len() == 1 {
+                    "cell"
+                } else {
+                    "cells"
+                }
+            ),
             Err(error) => format!("Copy failed: {error}"),
         };
     }
@@ -525,6 +564,50 @@ fn parse_boolean(value: &str) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selection_counts_unique_cells_and_formats_rectangles_and_gaps() {
+        let mut sheet = Sheet::sample();
+        sheet.select_range(&[(2, 1), (1, 0), (2, 0), (1, 1), (1, 1), (999, 0), (0, 5)]);
+        assert_eq!(
+            sheet.selection_status(),
+            "A2:B3 selected — 4 cells selected"
+        );
+        assert_eq!(
+            sheet.selected_tsv().as_deref(),
+            Some("Standing desk\t2\r\nMonitor arm\t4")
+        );
+        sheet.select_range(&[(1, 0), (2, 1)]);
+        assert_eq!(
+            sheet.selection_status(),
+            "A2, B3 selected — 2 cells selected"
+        );
+        assert_eq!(
+            sheet.selected_tsv().as_deref(),
+            Some("Standing desk\t\r\n\t4")
+        );
+        sheet.select_range(&[]);
+        assert_eq!(sheet.selection_status(), "No cells selected (0 cells)");
+        assert_eq!(sheet.selected_tsv(), None);
+    }
+
+    #[test]
+    fn clipboard_quotes_embedded_table_delimiters_and_includes_computed_cells() {
+        let mut sheet = Sheet::sample();
+        sheet.apply_edit(1, COL_ITEM, "Desk\t\"wide\"\nblue");
+        sheet.select_range(&[(1, COL_ITEM), (1, COL_QTY)]);
+        assert_eq!(
+            sheet.selected_tsv().as_deref(),
+            Some("\"Desk\t\"\"wide\"\"\nblue\"\t2")
+        );
+        sheet.select_cell(5, COL_TOTAL);
+        assert_eq!(
+            sheet.selected_tsv(),
+            Some(format!("{:.2}", sheet.grand_total()))
+        );
+        sheet.select_cell(0, COL_ITEM);
+        assert_eq!(sheet.selected_tsv().as_deref(), Some("Item"));
+    }
 
     #[test]
     fn sample_sheet_has_headers_data_and_totals() {
