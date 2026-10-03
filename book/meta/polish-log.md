@@ -1,5 +1,15 @@
 # Polish Log
 
+## Pass 99 — Register the composite `dev-cycle` skill in Chapter 34 (2026-10-03 UTC)
+
+- Scope: `book/part-6-contributing-and-future/ch-34-working-in-the-repo.md`, `book/meta/OUTLINE.md`,
+  `book/meta/polish-log.md`.
+- Changes: Chapter 34's "Skills: encoded process" table gained a `dev-cycle` row (review → capture →
+  gallery triage → repeated backlog waves until only host-gated rows remain).
+- `meta/OUTLINE.md`: chapter 34 `Current pp` 5.4 → 5.5 (1653 words).
+- Verification: `python scripts/check_book.py` 0 issues; `python scripts/check_mojibake.py` clean;
+  `git diff --check` clean.
+
 ## Pass 98 — Synchronize Chapter 35 (Road Ahead) and Appendix C (Platform Matrix) with Cocoa convergence, B-666 wake hooks, dynamic tab height measurement (B-662), and CAP-026 GPU contract (B-678, 2026-10-02 UTC)
 
 - Scope: `book/part-6-contributing-and-future/ch-35-road-ahead.md`, `book/appendices/ap-c-feature-platform-matrix.md`,

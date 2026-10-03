@@ -144,6 +144,7 @@ short document an agent or human follows:
 | `macos-verify` | Cross-target verification from any host (Chapter 21) |
 | `gallery-review` | The screenshot review loop (Chapter 25) |
 | `book-update` | Maintaining this book (Appendix F) |
+| `dev-cycle` | The composite loop: review, capture, gallery triage, then backlog waves until only host-gated rows remain |
 
 The pattern is worth copying wholesale: when a workflow has more than three steps and
 gets repeated, write it down where the tooling will find it. A skill is cheaper than
