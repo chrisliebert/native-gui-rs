@@ -705,6 +705,13 @@ mod tests {
                 .len(),
             1
         );
+        assert_eq!(
+            driver
+                .find_all(&Locator::kind(WidgetKind::Button).descendant_of(Locator::id(window)))
+                .expect("descendant query")
+                .len(),
+            1
+        );
     }
 
     #[test]
@@ -728,6 +735,8 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![first, second]
         );
+        driver.bind_name(first, "save").expect("bind first name");
+        assert!(driver.bind_name(second, "save").is_err());
     }
 
     #[test]
@@ -855,6 +864,10 @@ mod tests {
         let (mut driver, _, button) = driver();
         driver.ui_mut().set_enabled(button, false).expect("disable");
         let element = driver.expect_one(&Locator::id(button)).expect("button");
+        assert!(element.click(&mut driver).is_err());
+
+        driver.ui_mut().set_enabled(button, true).expect("enable");
+        driver.ui_mut().set_visible(button, false).expect("hide");
         assert!(element.click(&mut driver).is_err());
     }
 }

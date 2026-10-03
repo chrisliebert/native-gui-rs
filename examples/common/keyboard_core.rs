@@ -12,7 +12,9 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{
+    Backend, Color, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
+};
 
 /// Widgets created by [`KeyboardDemo::build`].
 #[derive(Debug, Clone, Copy)]
@@ -131,6 +133,7 @@ impl KeyboardDemo {
         ui.set_position(log_list, 20, 198)?;
         ui.set_min_size(log_list, 480, 180)?;
         ui.set_flex_grow(log_list, 1.0)?;
+        ui.set_background_color(log_list, Color::rgb(245, 248, 252))?;
 
         // Contract notes: the rules the stream above demonstrates. These are
         // documentation, not fabricated events.
