@@ -1,0 +1,74 @@
+# Composite development cycle (`/dev-cycle`)
+
+`/dev-cycle` is the agent workflow for one full review-and-burn-down loop in nrg.
+It runs the project's quality skills in a fixed order and stops once no
+dispatchable backlog rows remain for this host.
+
+The procedure is defined in the skill file
+[`.github/skills/dev-cycle/SKILL.md`](../../.github/skills/dev-cycle/SKILL.md),
+which is mirrored in `.agents/skills/dev-cycle/`. This guide covers what a
+maintainer should expect from a cycle and how to steer it.
+
+## Phases
+
+| Phase | What happens | Owning skill | Output |
+|---|---|---|---|
+| 0. Preflight | Green baseline: `cargo test`, `cargo check --examples` with native features for this host, clippy, and backlog/doc checkers | `test-matrix` | `## Development cycle (date)` section in [`backlog.md`](../backlog.md) |
+| 1. Review | Adversarial defense examination of work landed since the last record | `phd-review` | Record in [`defense/`](../defense/README.md) plus remediation rows |
+| 2. Capture | Fresh, **serialized** screenshot run for every lane this host can capture | capture scripts | Refreshed PNGs and manifest |
+| 3. Gallery review | Visual sweep of the changed captures | `gallery-review` | Visual-defect rows |
+| 4. Triage | Classify open rows as dispatchable or gated (needs another OS, CI, or a human) | — | Lane map and gated list |
+| 5. Waves | Run concurrent agent lanes with disjoint file scopes; each lane claims its rows first | `dispatch-wave` | Closed rows |
+| 6. Gate | Re-verify between waves; a regression becomes a P0 row at the head of the next wave | `test-matrix` | Green tree |
+| 7. Closeout | Re-capture changed examples; update `CHANGELOG.md`, the book, claims and README | `book-update` | Docs in sync |
+| 8. Report | Optional re-examination, then a final report with the stop reason | `phd-review` | Summary to the user |
+
+Phases 5 and 6 repeat until one of these holds:
+
+- the dispatchable set is empty;
+- only gated rows remain;
+- two consecutive waves close zero rows (a stall);
+- the wave cap is reached (default 8).
+
+## Invoking and steering
+
+- `/dev-cycle` runs everything with defaults and does not ask for parameters.
+- Arguments narrow the run, for example:
+  - `/dev-cycle scope: Cocoa layout; 4 lanes; max 6 waves`
+  - `/dev-cycle skip review`
+  - `/dev-cycle waves only`
+- `/dev-cycle resume` reads the cycle section of the backlog and continues from
+  the first incomplete phase.
+- The coordinator never commits. You review the combined diff and commit
+  when the cycle reports.
+
+## Ground rules
+
+- **The backlog is the source of truth.**
+  - Lanes claim rows through `ngrs-mcp` (`backlog_claim`) before editing anything.
+  - Liveness is judged by claims, not by session transcripts.
+  - Rows added mid-cycle by other sessions are triaged at the next wave boundary.
+- **Captures are serialized.**
+  - Never run two capture runs at once.
+  - Lanes never write into `docs/screenshots/`; the coordinator re-captures in Phase 7.
+- **Lanes are isolated.**
+  - Each lane has its own `CARGO_TARGET_DIR` and a disjoint file scope.
+  - Rows that span lanes get a dedicated single-lane wave.
+- **The coordinator's time matters.**
+  - No long blind `sleep`s; waits are at most about 60 s each.
+  - Between checks, the coordinator does lane-safe work: drafting the next
+    wave's briefs, gating rows that are already done, and reviewing finished
+    diffs.
+- **Claims stay honest.** Gated rows are listed with the host or CI lane that
+  can close them. Capability status in docs and the book never runs ahead of the
+  [claim-evidence ledger](../quality/claim-evidence-ledger.md).
+
+## Related
+
+- [`phd-review`](../../.agents/skills/phd-review/SKILL.md),
+  [`gallery-review`](../../.github/skills/gallery-review/SKILL.md),
+  [`dispatch-wave`](../../.github/skills/dispatch-wave/SKILL.md),
+  [`test-matrix`](../../.github/skills/test-matrix/SKILL.md),
+  [`book-update`](../../.github/skills/book-update/SKILL.md)
+- [Testing matrix](../quality/testing-matrix.md) and the
+  [screenshot gallery](../screenshot-gallery.md)

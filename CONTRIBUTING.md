@@ -31,6 +31,8 @@ Leave a comment on the issue saying you'd like to work on it, and the maintainer
 7. For user-visible changes, update the book (`book/`) via the `book-update` skill:
    the chapters that own the touched files (`book/meta/SOURCES.md`), the page counts
    in `book/meta/OUTLINE.md`, and a `book/meta/polish-log.md` entry.
+8. For a full review-and-burn-down loop driven by agents, see the
+   [development cycle guide](docs/guides/dev-cycle.md) (`/dev-cycle`).
 
 ## The widget model is closed — extend it on purpose
 

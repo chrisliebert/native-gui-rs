@@ -1,5 +1,25 @@
 # Polish Log
 
+## Maintenance updates
+
+### nrg Assurance service model and commercial boundaries (2026-10-03 UTC)
+
+- Trigger: requested complete Assurance marketing content and business documentation.
+- Scope: Chapter 35, `meta/SOURCES.md`, `meta/OUTLINE.md`, and this log; source
+  documents are `docs/business/nrg-assurance.md`,
+  `docs/business/nrg-assurance-marketing-kit.md`, and
+  `docs/business/nrg-assurance-sales-playbook.md`.
+- Changes: distinguished MIT permissions from scoped paid services; documented
+  proposed Readiness, Team, Release, and Sponsored Engineering offers,
+  quote-based pricing, evidence-specific coverage, and operational publication
+  gates. No service availability, numeric SLA, or native capability was promoted.
+- Measurement: Chapter 35 is 1,995 words (6.7 pages); complete working-tree
+  measurement is 108,059 words (360.2 pages).
+- Verification: book hygiene 0 issues; book checker self-test 4 fixture
+  expectations passed; documentation encoding and claim-ledger checks passed.
+  Business-document relative links and publication-gate anchors checked;
+  scoped whitespace check passed. Documentation-only; no Rust behavior changed.
+
 ## Pass 99 — Register the composite `dev-cycle` skill in Chapter 34 (2026-10-03 UTC)
 
 - Scope: `book/part-6-contributing-and-future/ch-34-working-in-the-repo.md`, `book/meta/OUTLINE.md`,
