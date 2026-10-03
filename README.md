@@ -396,6 +396,16 @@ flowchart TB
 - **Authentic native controls:** Your buttons, text inputs, file dialogs, menus, and scrollbars are genuine OS controls rendered and managed by the operating system, with automatic platform keyboard shortcuts, IME text input, high-DPI scaling, and native accessibility (MSAA/UI Automation on Windows, AT-SPI2 on Linux, NSAccessibility on macOS).
 - **Deterministic headless CI testing:** Unlike browser-based frameworks that require heavy headless browser binaries, WebDriver harnesses, or virtual X11 servers (`Xvfb`), `nrg` applications can run their entire UI suite headlessly via the built-in `MockBackend` in pure Rust `cargo test` runs on standard CI runners in milliseconds.
 
+### Lean & embeddable
+
+Embedding a GUI into a systems tool, CLI utility, or background daemon should not require bundling a 150 MB browser runtime. `nrg` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
+
+- **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** with size-optimized release profiles (`opt-level = "z"`, fat LTO, `panic = "abort"`, stripped), fitting comfortably inside the `< 2.0 MB` CI budget.
+- **Low runtime overhead:** Operates at **~16 MB RSS** without a multi-process browser engine or heavyweight canvas backing store.
+- **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false`.
+
+See the complete [Embedding Guide](docs/guides/embedding-nrg.md) for target-specific `Cargo.toml` examples, recommended release profiles, and feature cost breakdowns.
+
 **The one-liner:** `nrg` is a shared Rust API for native desktop controls with a headless test backend.
 
 ## Visual gallery and examples
@@ -785,6 +795,7 @@ cargo test --features cocoa-backend --lib
 
 - [Changelog](CHANGELOG.md)
 - [Tutorial](docs/guides/tutorial.md)
+- [Embedding Guide](docs/guides/embedding-nrg.md)
 - [User Stories](docs/prds/user-stories.md)
 - [Test Plan](docs/quality/test-plan.md)
 - [Widget Reference](docs/reference/widget-reference.md)

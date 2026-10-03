@@ -1502,6 +1502,7 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
             | WidgetKind::GroupBox
             | WidgetKind::SplitPane
             | WidgetKind::TextArea
+            | WidgetKind::RichText
             | WidgetKind::ListView
             | WidgetKind::DataList
             | WidgetKind::DataGrid
@@ -1971,6 +1972,7 @@ enum NativeWidget {
     AlertDialog(gtk::Button),
     TextInput(gtk::Entry),
     TextArea(gtk::TextView),
+    RichText(gtk::TextView),
     VulkanCanvas(NativeVulkanCanvas),
     Checkbox(gtk::CheckButton),
     ComboBox(gtk::DropDown),
@@ -2057,6 +2059,7 @@ impl NativeWidget {
             NativeWidget::AlertDialog(_) => WidgetKind::AlertDialog,
             NativeWidget::TextInput(_) => WidgetKind::TextInput,
             NativeWidget::TextArea(_) => WidgetKind::TextArea,
+            NativeWidget::RichText(_) => WidgetKind::RichText,
             NativeWidget::VulkanCanvas(_) => WidgetKind::VulkanCanvas,
             NativeWidget::Checkbox(_) => WidgetKind::Checkbox,
             NativeWidget::ComboBox(_) => WidgetKind::ComboBox,
@@ -2103,7 +2106,7 @@ impl NativeWidget {
             NativeWidget::FileChooserDialog(value) => value.upcast_ref(),
             NativeWidget::AlertDialog(value) => value.upcast_ref(),
             NativeWidget::TextInput(value) => value.upcast_ref(),
-            NativeWidget::TextArea(value) => value.upcast_ref(),
+            NativeWidget::TextArea(value) | NativeWidget::RichText(value) => value.upcast_ref(),
             NativeWidget::VulkanCanvas(value) => value.area.upcast_ref(),
             NativeWidget::Checkbox(value) => value.upcast_ref(),
             NativeWidget::ComboBox(value) => value.upcast_ref(),
@@ -3278,6 +3281,176 @@ fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> GuiResult<
     })
 }
 
+/// Derives a deterministic tag table key for a [`crate::TextStyle`].
+fn tag_name_for_style(style: &crate::TextStyle) -> String {
+    let fg_str = match &style.fg_color {
+        Some(c) => format!("{:02x}{:02x}{:02x}", c.r, c.g, c.b),
+        None => "none".to_string(),
+    };
+    let bg_str = match &style.bg_color {
+        Some(c) => format!("{:02x}{:02x}{:02x}", c.r, c.g, c.b),
+        None => "none".to_string(),
+    };
+    let scale_str = match style.scale {
+        Some(s) => format!("{:.3}", s),
+        None => "none".to_string(),
+    };
+    let link_str = style.link.as_deref().unwrap_or("none");
+    format!(
+        "nrg_rt_b{}_i{}_u{}_s{}_m{}_sc{}_fg{}_bg{}_d{}_ind{}_l{}",
+        style.bold as u8,
+        style.italic as u8,
+        style.underline as u8,
+        style.strikethrough as u8,
+        style.monospace as u8,
+        scale_str,
+        fg_str,
+        bg_str,
+        style.dimmed as u8,
+        style.paragraph_indent,
+        link_str
+    )
+}
+
+/// Creates a new `gtk::TextTag` configured with the visual style of a [`crate::TextStyle`].
+fn create_tag_for_style(name: &str, style: &crate::TextStyle) -> gtk::TextTag {
+    let tag = gtk::TextTag::new(Some(name));
+    if style.bold {
+        tag.set_weight(700);
+    }
+    if style.italic {
+        tag.set_style(gtk::pango::Style::Italic);
+    }
+    if style.underline || style.link.is_some() {
+        tag.set_underline(gtk::pango::Underline::Single);
+    }
+    if style.strikethrough {
+        tag.set_strikethrough(true);
+    }
+    if style.monospace {
+        tag.set_family(Some("monospace"));
+    }
+    if let Some(scale) = style.scale {
+        tag.set_scale(f64::from(scale));
+    }
+    if let Some(fg) = style.fg_color {
+        let rgba = gtk::gdk::RGBA::new(
+            f32::from(fg.r) / 255.0,
+            f32::from(fg.g) / 255.0,
+            f32::from(fg.b) / 255.0,
+            1.0,
+        );
+        tag.set_foreground_rgba(Some(&rgba));
+    } else if style.dimmed {
+        // Theme-aware dimmed text (dimmed marker treatment)
+        let rgba = gtk::gdk::RGBA::new(0.55, 0.55, 0.55, 0.85);
+        tag.set_foreground_rgba(Some(&rgba));
+    } else if style.link.is_some() {
+        // Default link color when not explicitly styled
+        let rgba = gtk::gdk::RGBA::new(0.18, 0.45, 0.85, 1.0);
+        tag.set_foreground_rgba(Some(&rgba));
+    }
+    if let Some(bg) = style.bg_color {
+        let rgba = gtk::gdk::RGBA::new(
+            f32::from(bg.r) / 255.0,
+            f32::from(bg.g) / 255.0,
+            f32::from(bg.b) / 255.0,
+            1.0,
+        );
+        tag.set_background_rgba(Some(&rgba));
+    }
+    if style.paragraph_indent > 0 {
+        let indent_px = if style.paragraph_indent <= 10 {
+            (style.paragraph_indent * 24) as i32
+        } else {
+            style.paragraph_indent as i32
+        };
+        tag.set_left_margin(indent_px);
+    }
+    tag
+}
+
+/// Applies a set of styled runs to a `GtkTextView`'s buffer (B-796).
+///
+/// Removes existing style tags from the text buffer without altering
+/// text or caret position, then applies the requested tags by byte or
+/// char offset.
+fn apply_rich_text_runs(view: &gtk::TextView, runs: &[crate::TextRun]) -> GuiResult<()> {
+    let buffer = view.buffer();
+    let (start_bound, end_bound) = buffer.bounds();
+
+    // Preserve caret position and selection bounds during restyle
+    let selection = buffer.selection_bounds().map(|(s, e)| (s.offset(), e.offset()));
+    let cursor_pos = if let Some(mark) = buffer.mark("insert") {
+        buffer.iter_at_mark(&mark).offset()
+    } else {
+        0
+    };
+
+    // Remove existing custom style tags from the text buffer
+    buffer.remove_all_tags(&start_bound, &end_bound);
+
+    let tag_table = buffer.tag_table();
+    let total_chars = buffer.char_count().max(0) as usize;
+    let full_text = buffer.text(&start_bound, &end_bound, true);
+    let is_ascii = full_text.len() == total_chars;
+
+    for run in runs {
+        if run.range.start >= run.range.end {
+            continue;
+        }
+
+        let tag_name = tag_name_for_style(&run.style);
+        let tag = match tag_table.lookup(&tag_name) {
+            Some(existing) => existing,
+            None => {
+                let new_tag = create_tag_for_style(&tag_name, &run.style);
+                let _ = tag_table.add(&new_tag);
+                new_tag
+            }
+        };
+
+        let (start_char, end_char) = if is_ascii {
+            (
+                run.range.start.min(total_chars) as i32,
+                run.range.end.min(total_chars) as i32,
+            )
+        } else {
+            // Multi-byte UTF-8 string: convert byte index to char index
+            let start = char_offset_from_byte_offset(&full_text, run.range.start).min(total_chars) as i32;
+            let end = char_offset_from_byte_offset(&full_text, run.range.end).min(total_chars) as i32;
+            (start, end)
+        };
+
+        if start_char < end_char {
+            let start_iter = buffer.iter_at_offset(start_char);
+            let end_iter = buffer.iter_at_offset(end_char);
+            buffer.apply_tag(&tag, &start_iter, &end_iter);
+        }
+    }
+
+    // Ensure caret and selection remain identical after restyle
+    if let Some((s_off, e_off)) = selection {
+        buffer.select_range(&buffer.iter_at_offset(s_off), &buffer.iter_at_offset(e_off));
+    } else {
+        let cur_iter = buffer.iter_at_offset(cursor_pos);
+        buffer.place_cursor(&cur_iter);
+    }
+
+    Ok(())
+}
+
+fn char_offset_from_byte_offset(text: &str, byte_offset: usize) -> usize {
+    if byte_offset >= text.len() {
+        return text.chars().count();
+    }
+    let mut boundary = byte_offset;
+    while boundary > 0 && !text.is_char_boundary(boundary) {
+        boundary -= 1;
+    }
+    text[..boundary].chars().count()
+}
+
 impl crate::ui::TextMeasure for GtkBackend {
     fn measure_text(
         &self,
@@ -3934,6 +4107,23 @@ impl Backend for GtkBackend {
                     bridge_text_changes(widget_id, &events, &pending_text, text);
                 });
                 NativeWidget::TextArea(text_area)
+            }
+            WidgetKind::RichText => {
+                let text_view = gtk::TextView::new();
+                text_view.set_wrap_mode(gtk::WrapMode::WordChar);
+                if let Some(text) = &spec.text {
+                    text_view.buffer().set_text(text);
+                }
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+                text_view.buffer().connect_changed(move |buffer| {
+                    let start = buffer.start_iter();
+                    let end = buffer.end_iter();
+                    let text = buffer.text(&start, &end, true).to_string();
+                    bridge_text_changes(widget_id, &events, &pending_text, text);
+                });
+                NativeWidget::RichText(text_view)
             }
             WidgetKind::VulkanCanvas => {
                 let canvas = gtk::DrawingArea::new();
@@ -4663,7 +4853,7 @@ impl Backend for GtkBackend {
                     &events,
                 );
                 keys.set_im_context(Some(im_context.upcast_ref::<gtk::IMContext>()));
-            } else if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
+            } else if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText) {
                 if let Some(im_context) = find_text_control_im_context(native.widget()) {
                     bridge_im_context_events(&im_context, spec.id, &events);
                 }
@@ -4721,6 +4911,9 @@ impl Backend for GtkBackend {
             // INPUT-001a (B-532): a declarative completion list applies after
             // registration like the other creation-time spec fields.
             let _ = self.set_text_completion_items(spec.id, &spec.completion_items);
+        }
+        if spec.kind == WidgetKind::RichText && !spec.rich_text_runs.is_empty() {
+            let _ = self.set_rich_text_runs(spec.id, &spec.rich_text_runs);
         }
         if spec.kind == WidgetKind::Tabs {
             // Labels supplied in the creation spec apply as pages attach;
@@ -5094,7 +5287,7 @@ impl Backend for GtkBackend {
                     value.set_text(text);
                 }
             }
-            NativeWidget::TextArea(value) => {
+            NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
                 let buffer = value.buffer();
                 let (start, end) = buffer.bounds();
                 if buffer.text(&start, &end, true) != text {
@@ -5190,7 +5383,7 @@ impl Backend for GtkBackend {
             NativeWidget::TextInput(value) => {
                 value.select_region(start as i32, end as i32);
             }
-            NativeWidget::TextArea(value) => {
+            NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
                 let buffer = value.buffer();
                 let start_iter = buffer.iter_at_offset(start as i32);
                 let end_iter = buffer.iter_at_offset(end as i32);
@@ -5230,6 +5423,18 @@ impl Backend for GtkBackend {
         let native = text_completion::build(&entry, widget_id, items, &self.events);
         entry.set_completion(Some(&native.completion));
         self.completions.insert(widget_id, native);
+        Ok(())
+    }
+
+    fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[crate::TextRun]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let view = match widget {
+            NativeWidget::RichText(view) | NativeWidget::TextArea(view) => view,
+            _ => return Err(GuiError::UnsupportedWidget("set_rich_text_runs")),
+        };
+        apply_rich_text_runs(view, runs)?;
         Ok(())
     }
 
@@ -5295,7 +5500,7 @@ impl Backend for GtkBackend {
             AccessibleNotification::TextChanged => {
                 let text = match widget {
                     NativeWidget::TextInput(entry) => Some(entry.text()),
-                    NativeWidget::TextArea(view) => {
+                    NativeWidget::TextArea(view) | NativeWidget::RichText(view) => {
                         let buffer = view.buffer();
                         let (start, end) = buffer.bounds();
                         Some(buffer.text(&start, &end, true))
@@ -7325,12 +7530,17 @@ impl Backend for GtkBackend {
             Operation::Click => matches!(widget, NativeWidget::Button(_)),
             Operation::TypeText => matches!(
                 widget,
-                NativeWidget::TextInput(_) | NativeWidget::TextArea(_)
+                NativeWidget::TextInput(_)
+                    | NativeWidget::TextArea(_)
+                    | NativeWidget::RichText(_)
             ),
             Operation::Check | Operation::Checked => matches!(widget, NativeWidget::Checkbox(_)),
             Operation::Text => matches!(
                 widget,
-                NativeWidget::Button(_) | NativeWidget::TextInput(_) | NativeWidget::TextArea(_)
+                NativeWidget::Button(_)
+                    | NativeWidget::TextInput(_)
+                    | NativeWidget::TextArea(_)
+                    | NativeWidget::RichText(_)
             ),
             _ => false,
         };
@@ -7388,7 +7598,7 @@ impl Backend for GtkBackend {
                 entry.set_position(position);
                 Ok(())
             }
-            NativeWidget::TextArea(view) => {
+            NativeWidget::TextArea(view) | NativeWidget::RichText(view) => {
                 if !view.is_editable() || !view.grab_focus() {
                     return Err(GuiError::Backend(
                         "e2e.type_text: text view is not editable or could not acquire focus"
@@ -7423,7 +7633,7 @@ impl Backend for GtkBackend {
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
         {
             NativeWidget::TextInput(entry) => Ok(entry.text().to_string()),
-            NativeWidget::TextArea(view) => {
+            NativeWidget::TextArea(view) | NativeWidget::RichText(view) => {
                 let buffer = view.buffer();
                 Ok(buffer
                     .text(&buffer.start_iter(), &buffer.end_iter(), true)
@@ -7584,7 +7794,7 @@ impl Backend for GtkBackend {
 mod tests {
     use super::*;
     use crate::toolbar::ToolSpec;
-    use crate::Backend;
+    use crate::{Backend, TextRun, TextStyle};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static NEXT_APP_ID: AtomicUsize = AtomicUsize::new(1);
@@ -11745,6 +11955,138 @@ mod tests {
         assert_eq!(button_widget.width_request(), -1);
         assert_eq!(button_widget.height_request(), 36);
         assert_eq!(button_widget.halign(), gtk::Align::Start);
+    }
+
+    #[test]
+    fn rich_text_creation_and_attributes() {
+        let mut backend = backend();
+        let id = create(&mut backend, 701, WidgetKind::RichText, Some("Hello World"));
+        let NativeWidget::RichText(view) = backend.widgets.get(&id).unwrap() else {
+            panic!("expected RichText");
+        };
+        assert_eq!(view.wrap_mode(), gtk::WrapMode::WordChar);
+        let buffer = view.buffer();
+        let (start, end) = buffer.bounds();
+        assert_eq!(buffer.text(&start, &end, true), "Hello World");
+        assert!(box_child_fills_cross_axis(WidgetKind::RichText));
+    }
+
+    #[test]
+    fn rich_text_style_tags_and_restyle_stability() {
+        let mut backend = backend();
+        let id = create(
+            &mut backend,
+            702,
+            WidgetKind::RichText,
+            Some("The quick brown fox jumps over the lazy dog"),
+        );
+        let NativeWidget::RichText(view) = backend.widgets.get(&id).unwrap() else {
+            panic!("expected RichText");
+        };
+        let buffer = view.buffer();
+
+        // Place cursor at offset 10 and select 10..15 ("brown")
+        let iter_start = buffer.iter_at_offset(10);
+        let iter_end = buffer.iter_at_offset(15);
+        buffer.select_range(&iter_start, &iter_end);
+        let (sel_s, sel_e) = buffer.selection_bounds().expect("selection active");
+        assert_eq!(sel_s.offset(), 10);
+        assert_eq!(sel_e.offset(), 15);
+
+        let runs1 = vec![
+            TextRun::new(
+                0..3,
+                TextStyle::new()
+                    .bold(true)
+                    .fg_color(Color::rgb(255, 0, 0))
+                    .scale(1.2),
+            ),
+            TextRun::new(
+                4..9,
+                TextStyle::new()
+                    .italic(true)
+                    .bg_color(Color::rgb(200, 200, 200))
+                    .strikethrough(true),
+            ),
+            TextRun::new(
+                10..15,
+                TextStyle::new()
+                    .underline(true)
+                    .monospace(true)
+                    .link("https://example.com"),
+            ),
+            TextRun::new(
+                16..19,
+                TextStyle::new()
+                    .dimmed(true)
+                    .paragraph_indent(2),
+            ),
+        ];
+
+        backend.set_rich_text_runs(id, &runs1).expect("set rich text runs");
+
+        // Verify tags exist in tag table
+        let table = buffer.tag_table();
+        assert!(table.size() >= 4, "tags registered in table");
+
+        // Verify text was NOT altered
+        let (b_start, b_end) = buffer.bounds();
+        assert_eq!(
+            buffer.text(&b_start, &b_end, true),
+            "The quick brown fox jumps over the lazy dog"
+        );
+
+        // Verify selection was preserved during restyle
+        let (sel_s_after, sel_e_after) = buffer.selection_bounds().expect("selection preserved");
+        assert_eq!(sel_s_after.offset(), 10);
+        assert_eq!(sel_e_after.offset(), 15);
+
+        // Verify tags are applied to the text ranges
+        let iter_zero = buffer.iter_at_offset(1);
+        let tags_at_zero = iter_zero.tags();
+        assert!(!tags_at_zero.is_empty(), "tag applied to range 0..3");
+
+        // Second restyle: clear previous and apply new runs
+        let runs2 = vec![TextRun::new(
+            0..15,
+            TextStyle::new().bold(true).monospace(true),
+        )];
+        backend.set_rich_text_runs(id, &runs2).expect("restyle with new runs");
+
+        // Verify text and selection still intact
+        let (b_start2, b_end2) = buffer.bounds();
+        assert_eq!(
+            buffer.text(&b_start2, &b_end2, true),
+            "The quick brown fox jumps over the lazy dog"
+        );
+        let (sel_s2, sel_e2) = buffer.selection_bounds().expect("selection preserved after restyle 2");
+        assert_eq!(sel_s2.offset(), 10);
+        assert_eq!(sel_e2.offset(), 15);
+
+        // Unsupported widget check
+        let btn = create(&mut backend, 703, WidgetKind::Button, Some("Click"));
+        let err = backend.set_rich_text_runs(btn, &runs2).unwrap_err();
+        assert!(matches!(err, GuiError::UnsupportedWidget("set_rich_text_runs")));
+    }
+
+    #[test]
+    fn rich_text_text_changed_event_and_selection() {
+        let mut backend = backend();
+        let id = create(&mut backend, 704, WidgetKind::RichText, Some("Initial text"));
+
+        // Test set_text_selection
+        backend.set_text_selection(id, 2, 7).expect("set text selection");
+        let NativeWidget::RichText(view) = backend.widgets.get(&id).unwrap() else {
+            panic!("expected RichText");
+        };
+        let (s, e) = view.buffer().selection_bounds().expect("selection active");
+        assert_eq!(s.offset(), 2);
+        assert_eq!(e.offset(), 7);
+
+        // Test set_text
+        backend.set_text(id, "Updated text").expect("set text");
+        let (start, end) = view.buffer().bounds();
+        assert_eq!(view.buffer().text(&start, &end, true), "Updated text");
     }
 }
 

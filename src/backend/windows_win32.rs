@@ -40,7 +40,7 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
 };
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
 use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
@@ -172,7 +172,7 @@ use crate::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
     ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId,
-    UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    TextRun, TextStyle, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -717,6 +717,115 @@ const WM_BRIDGED_DRAG_START: u32 = 0x801D;
 const WM_BRIDGED_GRID_CELLS: u32 = 0x801E;
 const WM_BRIDGED_CALENDAR_SELECT: u32 = 0x801F;
 const WM_BRIDGED_CALENDAR_MONTH_CHANGE: u32 = 0x8020;
+/// RichEdit selection change (`EN_SELCHANGE`), bridged from `window_proc`'s
+/// `WM_NOTIFY` handling (MD-003c, B-797); wParam carries the control handle.
+const WM_BRIDGED_RICH_EDIT_SELCHANGE: u32 = 0x8021;
+
+const WM_SETREDRAW: u32 = 0x000B;
+const EM_EXGETSEL: u32 = 0x0434;
+const EM_EXSETSEL: u32 = 0x0437;
+const EM_SETCHARFORMAT: u32 = 0x0444;
+const EM_SETPARAFORMAT: u32 = 0x0447;
+const EM_SETBKGNDCOLOR: u32 = 0x0443;
+const EM_SETEVENTMASK: u32 = 0x0445;
+const SCF_SELECTION: u32 = 0x0001;
+const SCF_ALL: u32 = 0x0004;
+const ENM_CHANGE: isize = 0x0001;
+const ENM_SELCHANGE: isize = 0x0008_0000;
+const EN_SELCHANGE: u32 = 0x0702;
+
+const CFM_BOLD: u32 = 0x0000_0001;
+const CFM_ITALIC: u32 = 0x0000_0002;
+const CFM_UNDERLINE: u32 = 0x0000_0004;
+const CFM_STRIKEOUT: u32 = 0x0000_0008;
+const CFM_LINK: u32 = 0x0000_0020;
+const CFM_SIZE: u32 = 0x8000_0000;
+const CFM_COLOR: u32 = 0x4000_0000;
+const CFM_FACE: u32 = 0x2000_0000;
+const CFM_WEIGHT: u32 = 0x0040_0000;
+const CFM_BACKCOLOR: u32 = 0x0400_0000;
+const CFM_UNDERLINETYPE: u32 = 0x0080_0000;
+
+const CFE_BOLD: u32 = 0x0000_0001;
+const CFE_ITALIC: u32 = 0x0000_0002;
+const CFE_UNDERLINE: u32 = 0x0000_0004;
+const CFE_STRIKEOUT: u32 = 0x0000_0008;
+const CFE_LINK: u32 = 0x0000_0020;
+
+const CFU_UNDERLINE: u8 = 1;
+const PFM_STARTINDENT: u32 = 0x0000_0001;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+struct CHARRANGE {
+    cpMin: i32,
+    cpMax: i32,
+}
+
+#[repr(C)]
+struct CHARFORMAT2W {
+    cbSize: u32,
+    dwMask: u32,
+    dwEffects: u32,
+    yHeight: i32,
+    yOffset: i32,
+    crTextColor: COLORREF,
+    bCharSet: u8,
+    bPitchAndFamily: u8,
+    szFaceName: [u16; 32],
+    wWeight: u16,
+    sSpacing: i16,
+    crBackColor: COLORREF,
+    lcid: u32,
+    dwCookie: u32,
+    sStyle: i16,
+    wKerning: u16,
+    bUnderlineType: u8,
+    bAnimation: u8,
+    bRevAuthor: u8,
+    bReserved1: u8,
+}
+
+#[repr(C)]
+struct PARAFORMAT {
+    cbSize: u32,
+    dwMask: u32,
+    wNumbering: u16,
+    wReserved: u16,
+    dxStartIndent: i32,
+    dxRightIndent: i32,
+    dxOffset: i32,
+    wAlignment: u16,
+    cTabCount: i16,
+    rgxTabs: [i32; 32],
+}
+
+fn ensure_msftedit_loaded() -> bool {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static LOADED: AtomicBool = AtomicBool::new(false);
+    static ATTEMPTED: AtomicBool = AtomicBool::new(false);
+    if ATTEMPTED.load(Ordering::Relaxed) {
+        return LOADED.load(Ordering::Relaxed);
+    }
+    ATTEMPTED.store(true, Ordering::Relaxed);
+    // SAFETY: LoadLibraryW dynamically loads msftedit.dll to register the RichEdit 4.1 window class (MSFTEDIT_CLASS / RichEdit50W).
+    let loaded = unsafe { LoadLibraryW(w!("msftedit.dll")).is_ok() };
+    LOADED.store(loaded, Ordering::Relaxed);
+    loaded
+}
+
+fn utf16_units_for_byte_offset(text: &str, byte_offset: usize) -> usize {
+    let clamped = byte_offset.min(text.len());
+    let valid_end = if text.is_char_boundary(clamped) {
+        clamped
+    } else {
+        (0..=clamped)
+            .rev()
+            .find(|&idx| text.is_char_boundary(idx))
+            .unwrap_or(0)
+    };
+    text[..valid_end].chars().map(char::len_utf16).sum()
+}
 
 
 /// `WM_DPICHANGED` itself; module scope so `window_proc` and the runtime
@@ -1102,6 +1211,7 @@ pub struct Win32Backend {
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
     last_window_hwnd: Option<HWND>,
+    rich_text_runs: HashMap<WidgetId, Vec<TextRun>>,
     /// Posted dynamic accessibility notifications, kept for inspection and tests (B-721).
     pub posted_accessible_notifications: Vec<(WidgetId, AccessibleNotification)>,
 }
@@ -1260,6 +1370,7 @@ impl Win32Backend {
                 hinstance: hinstance.into(),
                 class_name: class_name_w,
                 last_window_hwnd: None,
+                rich_text_runs: HashMap::new(),
                 posted_accessible_notifications: Vec::new(),
             })
         }
@@ -1726,6 +1837,7 @@ impl Win32Backend {
             WidgetKind::Label => (120, 28),
             WidgetKind::TextInput => (240, 32),
             WidgetKind::TextArea => (320, 160),
+            WidgetKind::RichText => (320, 160),
             WidgetKind::VulkanCanvas => (640, 480),
             WidgetKind::Checkbox => (160, 28),
             WidgetKind::ComboBox => (200, 32),
@@ -2464,6 +2576,15 @@ unsafe extern "system" fn window_proc(
                 let _ = PostMessageW(
                     Some(hwnd),
                     WM_BRIDGED_TAB_SELECT,
+                    WPARAM(header.hwndFrom.0 as usize),
+                    LPARAM(0),
+                );
+                return LRESULT(0);
+            }
+            if header.code == EN_SELCHANGE {
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_RICH_EDIT_SELCHANGE,
                     WPARAM(header.hwndFrom.0 as usize),
                     LPARAM(0),
                 );
@@ -5434,7 +5555,7 @@ impl Backend for Win32Backend {
 
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let display_text = spec.text.clone().unwrap_or_default();
-        let text_owned = if spec.kind == WidgetKind::TextArea {
+        let text_owned = if spec.kind == WidgetKind::TextArea || spec.kind == WidgetKind::RichText {
             to_multiline_text(&display_text)
         } else {
             display_text
@@ -5669,6 +5790,28 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                WidgetKind::RichText => {
+                    let class_name = if ensure_msftedit_loaded() {
+                        w!("RichEdit50W")
+                    } else {
+                        w!("EDIT")
+                    };
+                    (
+                        class_name,
+                        WS_CHILD
+                            | WS_VISIBLE
+                            | WS_BORDER
+                            | WS_VSCROLL
+                            | WS_TABSTOP
+                            | WINDOW_STYLE(ES_MULTILINE as u32)
+                            | WINDOW_STYLE(ES_AUTOVSCROLL as u32),
+                        self.parent_hwnd(spec.parent)?,
+                        spec.position.map(|value| value.0).unwrap_or(0),
+                        spec.position.map(|value| value.1).unwrap_or(0),
+                        640,
+                        480,
+                    )
+                },
                 WidgetKind::VulkanCanvas => (
                     w!("STATIC"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER,
@@ -6028,6 +6171,21 @@ impl Backend for Win32Backend {
                 // `set_text_completion_items` would.
                 if !spec.completion_items.is_empty() {
                     self.set_text_completion_items(spec.id, &spec.completion_items)?;
+                }
+            }
+
+            if spec.kind == WidgetKind::RichText {
+                // SAFETY: EM_SETEVENTMASK enables EN_CHANGE and EN_SELCHANGE notifications from the RichEdit control.
+                unsafe {
+                    let _ = SendMessageW(
+                        hwnd,
+                        EM_SETEVENTMASK,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(ENM_CHANGE | ENM_SELCHANGE)),
+                    );
+                }
+                if !spec.rich_text_runs.is_empty() {
+                    self.set_rich_text_runs(spec.id, &spec.rich_text_runs)?;
                 }
             }
 
@@ -6565,7 +6723,7 @@ impl Backend for Win32Backend {
         let hwnd = widget.hwnd;
         let kind = widget.kind;
         let text = match kind {
-            WidgetKind::TextArea => to_multiline_text(text),
+            WidgetKind::TextArea | WidgetKind::RichText => to_multiline_text(text),
             WidgetKind::LinkLabel => {
                 // Keep the plain label so an unconfigured link still reports
                 // something when activated.
@@ -6709,6 +6867,149 @@ impl Backend for Win32Backend {
                 Some(LPARAM(end_units as isize)),
             );
         }
+        Ok(())
+    }
+
+    fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::RichTextRuns)?;
+        let hwnd = widget.hwnd;
+        self.rich_text_runs.insert(widget_id, runs.to_vec());
+
+        let mut orig_sel = CHARRANGE { cpMin: 0, cpMax: 0 };
+        // SAFETY: EM_EXGETSEL retrieves the current selection range from the live RichEdit control so it can be restored after styling.
+        unsafe {
+            let _ = SendMessageW(
+                hwnd,
+                EM_EXGETSEL,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut orig_sel as *mut _ as isize)),
+            );
+        }
+
+        // SAFETY: WM_SETREDRAW with FALSE suspends control redrawing during batch formatting updates to prevent flicker.
+        unsafe {
+            let _ = SendMessageW(hwnd, WM_SETREDRAW, Some(WPARAM(0)), Some(LPARAM(0)));
+        }
+
+        // SAFETY: window_text reads the current control text from the UI thread.
+        let text = unsafe { window_text(hwnd) };
+        let clean_text = from_multiline_text(&text);
+
+        for run in runs {
+            let start_cp = utf16_units_for_byte_offset(&clean_text, run.range.start) as i32;
+            let end_cp = utf16_units_for_byte_offset(&clean_text, run.range.end) as i32;
+            if start_cp >= end_cp {
+                continue;
+            }
+            let sel = CHARRANGE {
+                cpMin: start_cp,
+                cpMax: end_cp,
+            };
+            // SAFETY: EM_EXSETSEL positions the selection to the run's span before applying character/paragraph formatting.
+            unsafe {
+                let _ = SendMessageW(
+                    hwnd,
+                    EM_EXSETSEL,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&sel as *const _ as isize)),
+                );
+            }
+
+            let mut cf: CHARFORMAT2W = unsafe { std::mem::zeroed() };
+            cf.cbSize = std::mem::size_of::<CHARFORMAT2W>() as u32;
+
+            if run.style.bold {
+                cf.dwMask |= CFM_BOLD | CFM_WEIGHT;
+                cf.dwEffects |= CFE_BOLD;
+                cf.wWeight = 700;
+            }
+            if run.style.italic {
+                cf.dwMask |= CFM_ITALIC;
+                cf.dwEffects |= CFE_ITALIC;
+            }
+            if run.style.underline || run.style.link.is_some() {
+                cf.dwMask |= CFM_UNDERLINE | CFM_UNDERLINETYPE;
+                cf.dwEffects |= CFE_UNDERLINE;
+                cf.bUnderlineType = CFU_UNDERLINE;
+            }
+            if run.style.strikethrough {
+                cf.dwMask |= CFM_STRIKEOUT;
+                cf.dwEffects |= CFE_STRIKEOUT;
+            }
+            if run.style.monospace {
+                cf.dwMask |= CFM_FACE;
+                let font_name = "Consolas";
+                for (i, c) in font_name.encode_utf16().enumerate().take(31) {
+                    cf.szFaceName[i] = c;
+                }
+            }
+            if let Some(scale) = run.style.scale {
+                cf.dwMask |= CFM_SIZE;
+                cf.yHeight = ((scale * 200.0).round().max(100.0)) as i32;
+            }
+            if let Some(fg) = run.style.fg_color {
+                cf.dwMask |= CFM_COLOR;
+                cf.crTextColor = colorref(fg);
+            } else if run.style.dimmed {
+                cf.dwMask |= CFM_COLOR;
+                cf.crTextColor = COLORREF(0x0080_8080);
+            } else if run.style.link.is_some() {
+                cf.dwMask |= CFM_COLOR;
+                cf.crTextColor = COLORREF(0x00CC_6600);
+            }
+            if let Some(bg) = run.style.bg_color {
+                cf.dwMask |= CFM_BACKCOLOR;
+                cf.crBackColor = colorref(bg);
+            }
+
+            if cf.dwMask != 0 {
+                // SAFETY: EM_SETCHARFORMAT with SCF_SELECTION applies the styled character attributes to the current selection.
+                unsafe {
+                    let _ = SendMessageW(
+                        hwnd,
+                        EM_SETCHARFORMAT,
+                        Some(WPARAM(SCF_SELECTION as usize)),
+                        Some(LPARAM(&cf as *const _ as isize)),
+                    );
+                }
+            }
+
+            if run.style.paragraph_indent > 0 {
+                let mut pf: PARAFORMAT = unsafe { std::mem::zeroed() };
+                pf.cbSize = std::mem::size_of::<PARAFORMAT>() as u32;
+                pf.dwMask = PFM_STARTINDENT;
+                pf.dxStartIndent = (run.style.paragraph_indent as i32) * 720;
+                // SAFETY: EM_SETPARAFORMAT applies the paragraph indentation to the paragraph(s) in the selection.
+                unsafe {
+                    let _ = SendMessageW(
+                        hwnd,
+                        EM_SETPARAFORMAT,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&pf as *const _ as isize)),
+                    );
+                }
+            }
+        }
+
+        // SAFETY: EM_EXSETSEL restores the user selection saved before restyling.
+        unsafe {
+            let _ = SendMessageW(
+                hwnd,
+                EM_EXSETSEL,
+                Some(WPARAM(0)),
+                Some(LPARAM(&orig_sel as *const _ as isize)),
+            );
+        }
+
+        // SAFETY: WM_SETREDRAW with TRUE re-enables control redrawing, and InvalidateRect schedules a full repaint.
+        unsafe {
+            let _ = SendMessageW(hwnd, WM_SETREDRAW, Some(WPARAM(1)), Some(LPARAM(0)));
+            let _ = InvalidateRect(Some(hwnd), None, true);
+        }
+
         Ok(())
     }
 
@@ -7794,6 +8095,15 @@ impl Backend for Win32Backend {
             // Store the brush on the window so the shared `window_proc` can
             // answer WM_CTLCOLOR* without any backend state.
             attach_background_brush(hwnd, color)?;
+            if kind == WidgetKind::RichText {
+                let bg_cr = colorref(color);
+                let _ = SendMessageW(
+                    hwnd,
+                    EM_SETBKGNDCOLOR,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(bg_cr.0 as isize)),
+                );
+            }
             if kind == WidgetKind::Button {
                 // Themed push buttons ignore `WM_CTLCOLORBTN`; flip them to
                 // owner-draw so the face paints the attached brush (B-360).
@@ -8500,6 +8810,7 @@ impl Backend for Win32Backend {
         self.ime_preedits.remove(&widget_id);
         self.pending_high_surrogates.remove(&widget_id);
         self.label_states.remove(&widget_id);
+        self.rich_text_runs.remove(&widget_id);
         self.calendar_visible_months.remove(&widget_id);
         // INPUT-001b: the shell autocomplete object is referenced by the
         // control until it dies; disable it first so a dying edit cannot
@@ -10600,6 +10911,7 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
             | WidgetKind::Label
             | WidgetKind::TextInput
             | WidgetKind::TextArea
+            | WidgetKind::RichText
             | WidgetKind::Checkbox
             | WidgetKind::RadioButton
             | WidgetKind::GroupBox
