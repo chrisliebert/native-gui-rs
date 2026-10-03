@@ -7,16 +7,16 @@
 #![allow(dead_code)]
 
 use super::example_browser_core::{
-    about_without_summary, clamp_lines, host_backend_feature, is_meaningful_diagnostic, wrap_text,
-    Catalog, Category, Filter, LaunchPlan, Platform,
+    about_without_summary, host_backend_feature, is_meaningful_diagnostic, Catalog, Category,
+    Filter, LaunchPlan, Platform,
 };
 use nrg::app::{self, App, AppFlow};
 use nrg::declarative::{
     Button, Container, DeclarativeUi, Image, Label, ListView, TextInput, Window,
 };
 use nrg::{
-    Backend, Color, ColumnSpec, GuiResult, ImageFit, TaskEvent, TaskId, Theme, ThemeMode,
-    ThemeOverride, Ui, UiEvent, UiProxy, WidgetId,
+    Backend, Color, ColumnSpec, GuiError, GuiResult, ImageFit, LabelWrap, TaskEvent, TaskId, Theme,
+    ThemeMode, ThemeOverride, Ui, UiEvent, UiProxy, WidgetId,
 };
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
@@ -43,10 +43,6 @@ const HEADER_H: f32 = 88.0;
 const STATUS_H: f32 = 36.0;
 const GUTTER: f32 = 16.0;
 const CARD_PAD: f32 = 20.0;
-/// Approximate average glyph width (logical px) of the default UI font,
-/// used to word-wrap prose to the detail card.
-const GLYPH_W: f32 = 8.8;
-
 #[derive(Clone, Copy)]
 pub struct Ids {
     pub window: WidgetId,
@@ -113,7 +109,6 @@ pub struct ExampleBrowser {
     pub ids: Ids,
     proxy: Option<UiProxy>,
     running: HashMap<TaskId, String>,
-    window_size: (f32, f32),
     /// Record launches/opens in `launched` instead of spawning processes.
     pub dry_run: bool,
     pub launched: Vec<String>,
@@ -131,7 +126,6 @@ impl ExampleBrowser {
             ids: Ids::default(),
             proxy: None,
             running: HashMap::new(),
-            window_size: (WINDOW_W, WINDOW_H),
             dry_run: false,
             launched: Vec::new(),
         }
@@ -139,11 +133,6 @@ impl ExampleBrowser {
 
     fn chip_category(index: usize) -> Option<Category> {
         index.checked_sub(1).map(|i| Category::ALL[i])
-    }
-
-    fn wrap_columns(&self) -> usize {
-        let detail_w = self.window_size.0 - SIDEBAR_W - GUTTER * 3.0 - CARD_PAD * 2.0;
-        ((detail_w / GLYPH_W) as usize).max(30)
     }
 
     fn refresh_chips<B: Backend>(&self, ui: &mut Ui<B>) {
@@ -209,7 +198,6 @@ impl ExampleBrowser {
 
     fn render_detail<B: Backend>(&mut self, ui: &mut Ui<B>) {
         let ids = self.ids;
-        let columns = self.wrap_columns();
         let Some(entry) = self.selected.map(|index| &self.catalog.entries[index]) else {
             let _ = ui.set_text(ids.detail_title, "No matching examples");
             let _ = ui.set_text(ids.detail_meta, "");
@@ -235,20 +223,17 @@ impl ExampleBrowser {
             meta.push(format!("headless twin: {mock}"));
         }
         let _ = ui.set_text(ids.detail_meta, &meta.join("   ·   "));
-        let _ = ui.set_text(
-            ids.summary,
-            &clamp_lines(&wrap_text(&entry.summary, columns), 3),
-        );
+        let _ = ui.set_text(ids.summary, &entry.summary);
 
         let about = about_without_summary(&entry.summary, &entry.about);
-        let _ = ui.set_text(ids.about, &clamp_lines(&wrap_text(&about, columns), 4));
+        let _ = ui.set_text(ids.about, &about);
 
         let widgets = if entry.widgets.is_empty() {
             "Built with the declarative node API".to_owned()
         } else {
             format!("Widgets   {}", entry.widgets.join("  ·  "))
         };
-        let _ = ui.set_text(ids.widgets, &clamp_lines(&wrap_text(&widgets, columns), 2));
+        let _ = ui.set_text(ids.widgets, &widgets);
 
         match entry.screenshot(Platform::host()) {
             Some((shot, path)) => {
@@ -572,6 +557,13 @@ impl<B: Backend> App<B> for ExampleBrowser {
                     ),
             );
         ui.render(&mut tree)?;
+        for label in [ids.summary, ids.about, ids.widgets] {
+            match ui.set_label_wrap(label, LabelWrap::WordChar) {
+                Ok(()) => {}
+                Err(GuiError::UnsupportedCapability(capability)) if capability == "label_wrap" => {}
+                Err(error) => return Err(error),
+            }
+        }
         // Declarative `padding`/`gap` only shape the computed layout; also
         // hand them to the backend so flow-layout toolkits (GTK boxes)
         // render the same insets.
@@ -718,18 +710,6 @@ impl<B: Backend> App<B> for ExampleBrowser {
             UiEvent::Task(TaskEvent::Failed { task, message }) => {
                 if let Some(title) = self.running.remove(&task) {
                     self.set_status(ui, &format!("{title} {message}"));
-                }
-            }
-            UiEvent::WindowResized {
-                widget_id,
-                width,
-                height,
-                ..
-            } if widget_id == ids.window && width > 0 && height > 0 => {
-                let before = self.wrap_columns();
-                self.window_size = (width as f32, height as f32);
-                if self.wrap_columns() != before {
-                    self.render_detail(ui);
                 }
             }
             _ => {}

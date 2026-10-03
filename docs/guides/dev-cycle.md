@@ -30,6 +30,19 @@ Phases 5 and 6 repeat until one of these holds:
 - two consecutive waves close zero rows (a stall);
 - the wave cap is reached (default 8).
 
+Standalone `/dispatch-wave` instead defaults to a **rolling drain**: its lane
+count is a concurrency ceiling, and it verifies completed lanes and refills
+freed slots from the latest backlog while unrelated lanes continue. Newly
+added rows and newly satisfied dependencies join that same run. For example,
+with 10 slots and five accepted completions, up to five conflict-free replacement
+batches can start without waiting for the remaining five agents. It has no
+default batch cap and finishes only after final verification and a fresh backlog
+scan find no host-dispatchable work. Gated or blocked rows remain explicitly
+reported; a failed gate or handoff is a partial stop, not completion.
+
+`/dev-cycle` explicitly invokes `/dispatch-wave single-batch` so its own
+between-wave gates, wave cap, and stall limit remain effective.
+
 ## Invoking and steering
 
 - `/dev-cycle` runs everything with defaults and does not ask for parameters.
@@ -47,12 +60,16 @@ Phases 5 and 6 repeat until one of these holds:
 - **The backlog is the source of truth.**
   - Lanes claim rows through `ngrs-mcp` (`backlog_claim`) before editing anything.
   - Liveness is judged by claims, not by session transcripts.
-  - Rows added mid-cycle by other sessions are triaged at the next wave boundary.
+  - In `/dev-cycle`'s single-batch mode, rows added mid-cycle are triaged at the
+    next wave boundary. Standalone `/dispatch-wave` triages them during the run
+    and on every refill.
 - **Captures are serialized.**
   - Never run two capture runs at once.
   - Lanes never write into `docs/screenshots/`; the coordinator re-captures in Phase 7.
 - **Lanes are isolated.**
   - Each lane has its own `CARGO_TARGET_DIR` and a disjoint file scope.
+  - A scope stays reserved until its owner stops and verification passes.
+    Different row claims never authorize simultaneous edits to the same files.
   - Rows that span lanes get a dedicated single-lane wave.
 - **The coordinator's time matters.**
   - No long blind `sleep`s; waits are at most about 60 s each.
