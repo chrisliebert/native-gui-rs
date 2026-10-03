@@ -11,8 +11,8 @@ use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientat
 use crate::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    ImageFit, LoopFlow, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
-    WidgetSpec,
+    ImageFit, LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
+    WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// One frame of the scripted modal-loop stack (TEST-006, B-520).
@@ -791,6 +791,28 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.text = Some(text.to_owned());
+        Ok(())
+    }
+
+    fn set_label_alignment(
+        &mut self,
+        widget_id: WidgetId,
+        alignment: LabelAlignment,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::LabelAlignment)?;
+        spec.label_alignment = alignment;
+        Ok(())
+    }
+
+    fn set_label_wrap(&mut self, widget_id: WidgetId, wrap: LabelWrap) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::LabelWrap)?;
+        spec.label_wrap = wrap;
         Ok(())
     }
 

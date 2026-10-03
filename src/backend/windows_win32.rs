@@ -4103,6 +4103,7 @@ fn notify_win_event(event: u32, hwnd: HWND, id_object: i32, id_child: i32) {
 }
 
 /// Emits a UIA automation event when UIA clients are listening.
+#[allow(dead_code)]
 fn uia_notify_event(hwnd: HWND, event_id: UIA_EVENT_ID) {
     // SAFETY: get_or_create_uia_provider yields a valid provider for the live HWND, and UiaRaiseAutomationEvent is invoked synchronously.
     unsafe {
