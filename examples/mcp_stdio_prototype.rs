@@ -29,7 +29,7 @@ use serde_json::{json, Value};
 /// Pinned MCP revision for the prototype. The production server should
 /// negotiate this through the SDK instead of hard-coding it.
 const PROTOCOL_VERSION: &str = "2025-06-18";
-const SERVER_NAME: &str = "native-gui-rs-mcp-prototype";
+const SERVER_NAME: &str = "nrg-mcp-prototype";
 const DEFAULT_QUERY_LIMIT: usize = 50;
 
 fn repo_root() -> PathBuf {
@@ -167,7 +167,7 @@ fn tool_error(message: &str) -> Value {
 // ---------------------------------------------------------------------------
 
 fn run_widget_catalog() -> Result<String, String> {
-    let kinds = native_gui_rs::abstractable_widget_types();
+    let kinds = nrg::abstractable_widget_types();
     let names: Vec<String> = kinds.iter().map(|kind| format!("{kind:?}")).collect();
     let payload = json!({ "count": names.len(), "kinds": names });
     serde_json::to_string_pretty(&payload).map_err(|err| err.to_string())

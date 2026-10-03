@@ -42,7 +42,7 @@ class EntryPointTests(unittest.TestCase):
         self.assertEqual(check_dx_metrics.scan_entry_point(CLEAN_MAIN), [])
 
     def test_legacy_shim_prelude_passes(self) -> None:
-        text = CLEAN_MAIN.replace("use nrg::prelude::*;", "use native_gui_rs::prelude::*;")
+        text = CLEAN_MAIN.replace("use nrg::prelude::*;", "use nrg::prelude::*;")
         self.assertEqual(check_dx_metrics.scan_entry_point(text), [])
 
     def test_cfg_attribute_is_flagged(self) -> None:
@@ -71,7 +71,7 @@ class EntryPointTests(unittest.TestCase):
 
 class TutorialTests(unittest.TestCase):
     def test_code_line_count_ignores_blank_separators(self) -> None:
-        sample = "use native_gui_rs::prelude::*;\n\n\nfn main() {}\n"
+        sample = "use nrg::prelude::*;\n\n\nfn main() {}\n"
         self.assertEqual(check_dx_metrics.count_code_lines(sample), 2)
 
     def test_sample_within_budget_passes(self) -> None:
@@ -136,7 +136,7 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            'native-gui-rs = { version = "0.1", default-features = false }\n'
+            'nrg = { version = "0.1", default-features = false }\n'
         )
         repo = Path("/tmp/fake-repo")
         rendered = check_dx_metrics.render_manifest(manifest, repo)
@@ -150,7 +150,7 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            'native-gui-rs = { version = "1.0", default-features = false }\n'
+            'nrg = { version = "1.0", default-features = false }\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
@@ -159,7 +159,7 @@ class RenderTests(unittest.TestCase):
             rendered = check_dx_metrics.render_manifest(manifest, repo)
             expected_path = shim.resolve().as_posix()
             self.assertIn(
-                f'native-gui-rs = {{ path = "{expected_path}", default-features = false }}',
+                f'nrg = {{ path = "{expected_path}", default-features = false }}',
                 rendered,
             )
 

@@ -172,7 +172,7 @@ Ui's resource registry).
 ### 4.2 Custom MIME payloads
 
 - `DragPayloadKind::Custom { mime }` with a normalized lowercase mime string
-  (`application/x-native-gui-rs-row-ids` is the reserved family for library-defined formats;
+  (`application/x-nrg-row-ids` is the reserved family for library-defined formats;
   apps may define their own `application/vnd.*`).
 - Delivery carries bounded bytes (`DragPayload::Custom`); the contract documents the size cap
   the implementation enforces (proposed: 8 MiB per payload) and refuses oversize at set time

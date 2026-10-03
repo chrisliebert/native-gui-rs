@@ -12,7 +12,7 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{TaskCommand, TaskSendError, TaskToken, UiProxy, WidgetId};
+use nrg::{TaskCommand, TaskSendError, TaskToken, UiProxy, WidgetId};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -288,8 +288,8 @@ mod tests {
 
     #[test]
     fn history_list_posts_rows_through_the_proxy() {
-        use native_gui_rs::backend::mock::MockBackend;
-        use native_gui_rs::{Ui, WidgetKind};
+        use nrg::backend::mock::MockBackend;
+        use nrg::{Ui, WidgetKind};
 
         let mut ui = Ui::new(MockBackend::default());
         let status = ui
@@ -324,8 +324,8 @@ mod tests {
 
     #[test]
     fn running_job_cancel_round_trip() {
-        use native_gui_rs::backend::mock::MockBackend;
-        use native_gui_rs::{Ui, WidgetKind};
+        use nrg::backend::mock::MockBackend;
+        use nrg::{Ui, WidgetKind};
 
         let mut ui = Ui::new(MockBackend::default());
         let status = ui

@@ -106,6 +106,8 @@ use windows::Win32::UI::Controls::{
     TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
     TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32,
     UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
+    GDTR_MAX, GDTR_MIN, MCM_GETCURSEL, MCM_SETCURSEL, MCM_SETFIRSTDAYOFWEEK, MCM_SETRANGE,
+    MCN_SELCHANGE, MCN_SELECT, MONTHCAL_CLASSW, NMSELCHANGE,
 };
 use windows::Win32::UI::Controls::{
     LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
@@ -157,7 +159,8 @@ use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
-    AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
+    AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode,
+    CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
     ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, WidgetId,
     WidgetKind, WidgetProperty, WidgetSpec,
 };
@@ -643,6 +646,8 @@ const WM_BRIDGED_TOOLBAR_CONTEXT: u32 = 0x801C;
 /// message target and builds `DragStarted` from its current selection.
 const WM_BRIDGED_DRAG_START: u32 = 0x801D;
 const WM_BRIDGED_GRID_CELLS: u32 = 0x801E;
+
+
 /// `WM_DPICHANGED` itself; module scope so `window_proc` and the runtime
 /// tests share one definition.
 const WM_DPICHANGED: u32 = 0x02E0;
@@ -11254,8 +11259,8 @@ impl Win32Backend {
                         if self.row_drop_targets.contains(&target_widget) {
                             let x = (msg.wParam.0 & 0xFFFF) as i32;
                             let y = ((msg.wParam.0 >> 16) & 0xFFFF) as i32;
-                            let target_index =
-                                list_box_item_from_point(target_hwnd, x, y).unwrap_or(0);
+                            let target_index = list_box_item_from_point(target_hwnd, x, y)
+                                .unwrap_or_else(|| list_box_item_count(target_hwnd));
                             let _ = source_widget;
                             return Some(UiEvent::Dropped {
                                 widget_id: target_widget,
@@ -11735,26 +11740,79 @@ unsafe fn list_box_selected_indices(hwnd: HWND) -> Vec<usize> {
     }
 }
 
-/// Hit-tests client coordinates against a listbox, returning the row index.
+/// Returns the number of items in a list box or report-mode list view.
+unsafe fn list_box_item_count(hwnd: HWND) -> usize {
+    // SAFETY: The supplied HWND is a live control on the UI thread; synchronous message parameters obey the control ABI.
+    unsafe {
+        const LB_GETCOUNT: u32 = 0x018B;
+
+        if is_list_view_control(hwnd) {
+            let count = SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            if count > 0 {
+                count as usize
+            } else {
+                0
+            }
+        } else {
+            let count = SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            if count > 0 {
+                count as usize
+            } else {
+                0
+            }
+        }
+    }
+}
+
 unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
         const LB_ITEMFROMPOINT: u32 = 0x0199;
+        const LB_GETCOUNT: u32 = 0x018B;
+        const LB_GETITEMRECT: u32 = 0x0198;
 
         if is_list_view_control(hwnd) {
             // B-562: the columned ListView hit-tests through `LVM_HITTEST`.
             return list_view_item_from_point(hwnd, x, y);
         }
 
+        let count = SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+        if count <= 0 {
+            return None;
+        }
+
         let packed = ((x as u16) as usize) | (((y as u16) as usize) << 16);
-        let index = SendMessageW(
+        let ret = SendMessageW(
             hwnd,
             LB_ITEMFROMPOINT,
             Some(WPARAM(0)),
             Some(LPARAM(packed as isize)),
         )
-        .0 as i32;
-        (index >= 0).then_some(index as usize)
+        .0 as u32;
+
+        // HIWORD is 0 if coordinates are outside the client area, 1 if inside.
+        if (ret >> 16) == 0 {
+            return None;
+        }
+
+        let index = (ret & 0xFFFF) as usize;
+        if index >= count as usize {
+            return None;
+        }
+
+        let mut rect = RECT::default();
+        let rect_res = SendMessageW(
+            hwnd,
+            LB_GETITEMRECT,
+            Some(WPARAM(index)),
+            Some(LPARAM(&mut rect as *mut RECT as isize)),
+        )
+        .0;
+        if rect_res >= 0 && y >= rect.bottom {
+            return None;
+        }
+
+        Some(index)
     }
 }
 
@@ -14426,6 +14484,18 @@ mod tests {
             unsafe { list_box_item_from_point(list_hwnd, x, y) },
             Some(1),
             "hit-testing maps the pointer to the report row"
+        );
+        assert_eq!(
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
+            unsafe { list_box_item_from_point(list_hwnd, x, rect.bottom + 500) },
+            None,
+            "hit-testing below the last item returns None"
+        );
+        assert_eq!(
+            // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
+            unsafe { list_box_item_count(list_hwnd) },
+            3,
+            "item count reflects list rows for out-of-bounds drop append"
         );
         assert_eq!(
             // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.

@@ -13,7 +13,7 @@
 Toolbars are primary desktop navigation and action surfaces. While Win32 utilizes common control `TOOLBARCLASSNAMEW` (`HWND`) and Linux GTK4 composes a `GtkBox` containing `Button` / `MenuButton` controls, macOS Cocoa represents toolbars via `NSToolbar`, an AppKit object owned directly by an `NSWindow` rather than an `NSView` hierarchy child.
 
 This architectural difference creates unique integration challenges:
-1. **Window-Owned vs View-Owned**: In `native-gui-rs`, layout trees are composed of `WidgetId`s attached via flexbox (`taffy`). `NSToolbar` cannot be placed arbitrarily inside an `NSView` subhierarchy; it must attach directly to `[window setToolbar:]`.
+1. **Window-Owned vs View-Owned**: In `nrg`, layout trees are composed of `WidgetId`s attached via flexbox (`taffy`). `NSToolbar` cannot be placed arbitrarily inside an `NSView` subhierarchy; it must attach directly to `[window setToolbar:]`.
 2. **Identifier Minting**: AppKit requires unique `NSToolbarItemIdentifier` strings for every toolbar item and queries an `NSToolbarDelegate` to vend items dynamically.
 3. **Dropdown Tools**: macOS 10.15 introduced `NSMenuToolbarItem`, enabling modern split/dropdown toolbar items, whereas older systems require custom views.
 4. **Orientation Invariance**: AppKit toolbars are strictly horizontal and positioned in the window title bar / unified header; vertical toolbars do not exist in standard AppKit.

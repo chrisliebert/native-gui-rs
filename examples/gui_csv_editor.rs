@@ -3,8 +3,8 @@
 #[path = "common/csv_editor/mod.rs"]
 mod csv_editor;
 
-use native_gui_rs::app;
-use native_gui_rs::GuiResult;
+use nrg::app;
+use nrg::GuiResult;
 
 use csv_editor::shell::CsvEditorApp;
 

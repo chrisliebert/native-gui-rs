@@ -11,8 +11,8 @@
 mod keyboard_core;
 
 use keyboard_core::{KeyboardDemo, MAX_LOG_LINES};
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, UiEvent, WidgetId};
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, UiEvent, WidgetId};
 
 struct Harness {
     scenarios: usize,

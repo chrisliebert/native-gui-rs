@@ -1,6 +1,6 @@
 ---
 name: macos-dev
-description: 'Plan and execute native macOS/Cocoa work in native-gui-rs. Use when a Mac becomes available, choosing the next macOS issue, modernizing the Objective-C bindings to objc2, implementing AppKit backend work, or running live Cocoa verification and screenshots.'
+description: 'Plan and execute native macOS/Cocoa work in nrg. Use when a Mac becomes available, choosing the next macOS issue, modernizing the Objective-C bindings to objc2, implementing AppKit backend work, or running live Cocoa verification and screenshots.'
 argument-hint: '[optional focus: ObjC2 migration, backlog triage, runtime smoke, or screenshots]'
 ---
 

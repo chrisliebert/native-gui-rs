@@ -19,7 +19,7 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{TaskCommand, TaskToken, UiProxy, WidgetId};
+use nrg::{TaskCommand, TaskToken, UiProxy, WidgetId};
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::io::{self, Read, Write};

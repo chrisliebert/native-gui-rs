@@ -22,7 +22,7 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::declarative::{
+use nrg::declarative::{
     Button, Container, DeclarativeUi, FileChooserDialog, Label, TextArea, Window,
 };
 #[cfg(any(
@@ -30,7 +30,7 @@ use native_gui_rs::declarative::{
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{
+use nrg::{
     Backend, Color, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
@@ -227,9 +227,9 @@ fn refresh_recent_list<B: Backend>(
 ))]
 fn refresh_recent_menu<B: Backend>(
     ui: &mut Ui<B>,
-    menu: native_gui_rs::MenuId,
-    item_ids: &mut Vec<native_gui_rs::MenuItemId>,
-    item_paths: &mut std::collections::HashMap<native_gui_rs::MenuItemId, String>,
+    menu: nrg::MenuId,
+    item_ids: &mut Vec<nrg::MenuItemId>,
+    item_paths: &mut std::collections::HashMap<nrg::MenuItemId, String>,
     recent: &notepad_core::RecentFiles,
 ) {
     for item_id in item_ids.drain(..) {

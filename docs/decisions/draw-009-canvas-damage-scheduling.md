@@ -16,7 +16,7 @@
 
 ## 1. Problem Statement & Scope
 
-In `native-gui-rs`, drawing is retained on dedicated `WidgetKind::Canvas` surfaces. Applications construct immutable display lists (`CanvasScene`) and submit them to the UI thread via `Ui::set_canvas_scene`. The backend retains the scene and replays it whenever the underlying platform windowing system requests a paint.
+In `nrg`, drawing is retained on dedicated `WidgetKind::Canvas` surfaces. Applications construct immutable display lists (`CanvasScene`) and submit them to the UI thread via `Ui::set_canvas_scene`. The backend retains the scene and replays it whenever the underlying platform windowing system requests a paint.
 
 While full retained replay satisfies static diagrams and simple custom widgets, interactive applications (such as CAD viewports, image editors, oscilloscope charts, real-time audio visualizers, and diagram drag interactions) face three operational challenges:
 
@@ -220,7 +220,7 @@ pub struct AnimationPacer {
    - During pointer drag operations (e.g., dragging a shape or panning a viewport), pointer movement events may arrive at rates exceeding 500 Hz.
    - The application or UI layer must coalesce pointer movement into its internal state and schedule at most **one** `invalidate_canvas` or `set_canvas_scene_with_damage` call per display frame period.
 3. **Event Starvation Prevention:**
-   - Paint operations in native-gui-rs have low priority compared to user input.
+   - Paint operations in nrg have low priority compared to user input.
    - Under continuous animation, backends must interleave event pumping so that keyboard, mouse clicks, window close, and async task messages (`UiProxy`) are processed promptly. Input processing latency must not exceed **16 ms** even during maximum-rate painting.
 
 ---
@@ -294,4 +294,4 @@ If a backend lacks partial damage support (e.g. initial bootstrap), `invalidate_
 - **No incremental command patches:** There is no API to "insert command at index 4" or "mutate color of primitive 12". Scenes are replaced whole.
 - **No retained scene graph / DOM:** Display lists are linear command buffers. Hierarchical grouping and scene graph traversal belong in application-space models.
 - **No synchronous pixel readback (`GetPixel`):** Reading pixels from the GPU/native surface stalls rendering pipelines and is not supported in the portable tier.
-- **No tearing down native double buffering:** Windowing systems manage back buffers; native-gui-rs does not expose single-buffered or direct frame-buffer access.
+- **No tearing down native double buffering:** Windowing systems manage back buffers; nrg does not expose single-buffered or direct frame-buffer access.

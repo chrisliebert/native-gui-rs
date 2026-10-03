@@ -17,8 +17,8 @@ mod download_manager_core;
 use download_manager_core::{
     spawn_download, CompletedLog, DemoServer, HttpTransport, RunConfig, RunHandle, RunTargets,
 };
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{
+use nrg::app::{self, App, AppFlow};
+use nrg::{
     Backend, ContainerDirection, GuiError, GuiResult, IconRole, TaskEvent, Ui, UiEvent, WidgetId,
     WidgetKind,
 };

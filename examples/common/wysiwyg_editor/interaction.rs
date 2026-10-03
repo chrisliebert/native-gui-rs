@@ -7,7 +7,7 @@
 
 use super::commands::{EditorCommand, Rect};
 use super::document::{DesignDocument, DesignNode, LayoutProps, NodeId};
-use native_gui_rs::WidgetKind;
+use nrg::WidgetKind;
 
 pub const DEFAULT_DRAG_THRESHOLD_PX: f64 = 3.0;
 pub const DEFAULT_GRID_PX: i32 = 8;

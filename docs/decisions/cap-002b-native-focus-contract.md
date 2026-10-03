@@ -22,7 +22,7 @@ Historically, differing OS focus implementations present severe behavioral diver
 - **macOS (Cocoa)**: AppKit uses the `NSResponder` chain and `[NSWindow makeFirstResponder:]`. Controls declare focus readiness via `acceptsFirstResponder` and `refusesFirstResponder`. AppKit does not emit a generic window-level notification when the first responder changes due to mouse clicks or Tab cycles, requiring explicit delegate/subclass interception.
 - **Headless Mock**: Testing and CI environments require an authoritative reference model that accurately models tab ordering, wrap-around, disabled-subtree exclusion, and deterministic loss-before-gain event ordering without depending on a physical display server.
 
-This normative decision contract defines the cross-platform specification, backend integration invariants, error handling, and conformance test scenarios for native focus application in `native-gui-rs`.
+This normative decision contract defines the cross-platform specification, backend integration invariants, error handling, and conformance test scenarios for native focus application in `nrg`.
 
 ---
 
@@ -30,7 +30,7 @@ This normative decision contract defines the cross-platform specification, backe
 
 ### 2.1 Focusability Vocabulary and Precedence
 
-The focusability of a widget in `native-gui-rs` is governed by a two-tier evaluation hierarchy:
+The focusability of a widget in `nrg` is governed by a two-tier evaluation hierarchy:
 
 1. **Per-Kind Natural Defaults (`src/focus.rs::default_focusable`)**:
    Standard interactive controls default to focusable (`true`):

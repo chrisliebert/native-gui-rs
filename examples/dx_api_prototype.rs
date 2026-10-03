@@ -5,11 +5,11 @@
 //! It prototypes the remaining candidate library additions without touching
 //! the core:
 //!
-//! 1. [`Routes`] — lifted into the library (DX-004, `native_gui_rs::Routes`);
+//! 1. [`Routes`] — lifted into the library (DX-004, `nrg::Routes`);
 //!    the prototype now imports it, and the route translation tests moved to
 //!    `src/routes.rs`.
 //! 2. [`Bindings`] — lifted into the library (DX-005,
-//!    `native_gui_rs::Bindings`); the prototype now imports it, and the
+//!    `nrg::Bindings`); the prototype now imports it, and the
 //!    writer tests moved to `src/bindings.rs`. The app-level `sync` flow below
 //!    still shows how a model render pass uses it.
 //! 3. [`step`] — a message-driven update step where the app's `update` and
@@ -22,14 +22,14 @@
 //! `cargo test --example dx_api_prototype` or
 //! `cargo run --example dx_api_prototype` (both headless, default features).
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Backend, Bindings, GuiResult, Routes, Ui, UiEvent, WidgetId, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Backend, Bindings, GuiResult, Routes, Ui, UiEvent, WidgetId, WidgetKind};
 
 // ---------------------------------------------------------------------------
 // Candidate 1: `Routes<M>` — typed event routes.
 // ---------------------------------------------------------------------------
 
-// `Routes<M>` lives in the library now (`native_gui_rs::Routes`, DX-004); the
+// `Routes<M>` lives in the library now (`nrg::Routes`, DX-004); the
 // prototype consumes it directly and its translation tests moved to
 // `src/routes.rs`. The rest of this file still exercises the table end to end
 // through `step`/`drain`.
@@ -38,7 +38,7 @@ use native_gui_rs::{Backend, Bindings, GuiResult, Routes, Ui, UiEvent, WidgetId,
 // Candidate 2: `Bindings` — retained, change-only property writers.
 // ---------------------------------------------------------------------------
 
-// `Bindings` lives in the library now (`native_gui_rs::Bindings`, DX-005); the
+// `Bindings` lives in the library now (`nrg::Bindings`, DX-005); the
 // prototype consumes it directly and the writer tests moved to
 // `src/bindings.rs`. `DemoApp::sync` below still shows the app-level flow.
 
@@ -352,7 +352,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::GuiError;
+    use nrg::GuiError;
 
     #[test]
     fn bindings_write_once_then_suppress_unchanged_values() {

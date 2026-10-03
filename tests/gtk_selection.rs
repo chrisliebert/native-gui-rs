@@ -15,8 +15,8 @@
 //! `cargo test`'s in-process parallelism can never race `gtk::init`.
 
 use gtk4 as gtk;
-use native_gui_rs::backend::linux_gtk::GtkBackend;
-use native_gui_rs::{Ui, UiEvent, WidgetKind};
+use nrg::backend::linux_gtk::GtkBackend;
+use nrg::{Ui, UiEvent, WidgetKind};
 use std::time::{Duration, Instant};
 
 /// Pumps for `millis`, returning everything seen (mirrors the focus smoke).
@@ -38,7 +38,7 @@ fn pump_for(ui: &mut Ui<GtkBackend>, millis: u64) -> Vec<UiEvent> {
 fn list_focus_does_not_report_a_selection() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new(
-        "com.native_gui_rs.tests.gtk_selection_smoke",
+        "com.nrg.tests.gtk_selection_smoke",
     ));
 
     let window = ui

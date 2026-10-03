@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The WebView Tax, in numbers — native-gui-rs</title>
+<title>The WebView Tax, in numbers — nrg</title>
 <style>
   :root {
     --bg: #10141a;
@@ -105,7 +105,7 @@
     <p class="lede">
       How much memory and disk does the webview architecture cost at your fleet size?
       Set the number of active desktop sessions and compare Electron, Tauri&nbsp;2
-      (system WebView2), and <strong>native-gui-rs</strong> bare-window baselines.
+      (system WebView2), and <strong>nrg</strong> bare-window baselines.
       Every figure is labelled <em>measured</em> or <em>vendor estimate</em>, with the
       sources written into this page.
     </p>
@@ -139,7 +139,7 @@
       <div class="row"><span>iced 0.13 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="iced" style="width:40.3%"></div></div><span class="val" data-cell="bar-iced">129.0 MiB</span></div>
       <div class="row"><span>egui 0.32 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="egui" style="width:20.3%"></div></div><span class="val" data-cell="bar-egui">65.08 MiB</span></div>
       <div class="row"><span>Tauri 2 (WebView2) <span class="tag measured">measured</span></span><div class="track"><div class="fill tauri" data-bar="tauri" style="width:9.1%"></div></div><span class="val" data-cell="bar-tauri">29.18 MiB</span></div>
-      <div class="row"><span>native-gui-rs <span class="tag measured">measured</span></span><div class="track"><div class="fill native" data-bar="native" style="width:5.1%"></div></div><span class="val" data-cell="bar-native">16.34 MiB</span></div>
+      <div class="row"><span>nrg <span class="tag measured">measured</span></span><div class="track"><div class="fill native" data-bar="native" style="width:5.1%"></div></div><span class="val" data-cell="bar-native">16.34 MiB</span></div>
     </div>
 
     <h2>Fleet totals at <span data-out="sessions">250</span> sessions</h2>
@@ -176,7 +176,7 @@
             <td><span class="tag measured">measured</span> 2026-09-25 (<a href="../benchmarks/comparison.md">comparison.md</a>); excludes the WebView2 runtime prerequisite</td>
           </tr>
           <tr>
-            <td>native-gui-rs (Win32)</td>
+            <td>nrg (Win32)</td>
             <td class="num" data-cell="ram-native">16.34 MiB</td>
             <td class="num" data-cell="ramtotal-native">4.0 GiB</td>
             <td class="num" data-cell="bundle-native">0.67 MiB</td>
@@ -240,7 +240,7 @@
       <li><strong>Scope is a bare window.</strong> Every row measures framework + runtime cost with no
         widgets beyond a default window, so the comparison isolates the architecture, not application work.</li>
       <li><strong>Working set, not private commit.</strong> The same metric is used for every row. The
-        native-gui-rs 2026-09-13 sample recorded all three readings: 16.31 MiB working set,
+        nrg 2026-09-13 sample recorded all three readings: 16.31 MiB working set,
         2.44 MiB private commit, and a 0.66 MiB binary (<a href="../benchmarks/benchmark-results.md">benchmark-results.md</a>).</li>
       <li><strong>Measured rows</strong> come from <code>scripts/benchmarks/run_comparison.ps1</code>,
         Windows 11 ARM64 (Qualcomm 12-core), 2026-09-25: time-to-window is the median of 5 cold
@@ -266,7 +266,7 @@
 
   <footer>
     Part of <strong>The Native Contract</strong> — lead-generation material for
-    <a href="https://github.com/chrisliebert/native-gui-rs">native-gui-rs</a>.
+    <a href="https://github.com/chrisliebert/native-gui-rs">nrg</a>.
     Companion docs: <a href="marketing-launch-kit.md">marketing launch kit</a> ·
     <a href="monetization-market-research.md">market research</a>.
   </footer>
@@ -296,7 +296,7 @@
     },
     {
       "id": "native",
-      "name": "native-gui-rs (Win32)",
+      "name": "nrg (Win32)",
       "ramMiB": 16.34,
       "bundleMiB": 0.67,
       "ttwMs": 443.5,

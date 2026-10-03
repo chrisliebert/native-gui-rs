@@ -15,7 +15,7 @@ Targets `prd.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions des
 
 ## 1. Overview and goals
 
-The WYSIWYG editor is a flagship example application for native-gui-rs: a local desktop tool, built with the library itself, that lets developers compose any of the 26 widgets visually, edit every `WidgetSpec` and layout property through a property inspector, and save the result as a versioned JSON document that round-trips back into application code.
+The WYSIWYG editor is a flagship example application for nrg: a local desktop tool, built with the library itself, that lets developers compose any of the 26 widgets visually, edit every `WidgetSpec` and layout property through a property inspector, and save the result as a versioned JSON document that round-trips back into application code.
 
 Goals:
 
@@ -285,7 +285,7 @@ The editor shell owns two `Ui` instances of the same backend type: the editor `U
 
 ### 4.11 Autosave journal and recovery (`journal.rs`, PLAN-003 / B-294)
 
-Every committed edit is protected against a kill or crash by a versioned journal stored next to the design file under `Ui::app_data_dir()` (`native-gui-rs/wysiwyg-editor/autosave.ngrs-journal.json`).
+Every committed edit is protected against a kill or crash by a versioned journal stored next to the design file under `Ui::app_data_dir()` (`nrg/wysiwyg-editor/autosave.ngrs-journal.json`).
 
 ```json
 {

@@ -11,7 +11,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{
+use nrg::{
     CalendarDate, CalendarFirstDayOfWeek, ContainerDirection, GuiError, Ui, WidgetKind,
 };
 

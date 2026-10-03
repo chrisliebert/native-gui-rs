@@ -33,7 +33,7 @@ use std::rc::Rc;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{
+use nrg::{
     CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, FileChooserMode, IconRole,
     ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
 };
@@ -101,7 +101,7 @@ mod design_export;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    use native_gui_rs::i18n::{Locale, Localizer};
+    use nrg::i18n::{Locale, Localizer};
     use wysiwyg_editor::document::{validate_structure, DesignDocument, LayoutProps, NodeId};
     use wysiwyg_editor::journal;
     use wysiwyg_editor::preview::PreviewSession;
@@ -117,7 +117,7 @@ fn main() {
     // the locale choice persists under app-data, never CWD-relative.
     let app_data_root = ui.app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
     let design_file = app_data_root
-        .join("native-gui-rs")
+        .join("nrg")
         .join("wysiwyg-editor")
         .join("design.ngrs-design.json");
     let mut localizer = strings::localizer();
@@ -512,7 +512,7 @@ fn main() {
     }
 
     fn rebuild_tree(
-        ui: &mut Ui<impl native_gui_rs::Backend>,
+        ui: &mut Ui<impl nrg::Backend>,
         tree_list: WidgetId,
         doc: &DesignDocument,
     ) {
@@ -627,7 +627,7 @@ fn main() {
     /// Opens (or reopens) the live preview with the full-build path — the
     /// fallback oracle the diffed refresh was validated against (PLAN-004).
     fn open_preview(
-        ui: &mut Ui<impl native_gui_rs::Backend>,
+        ui: &mut Ui<impl nrg::Backend>,
         shell: &mut EditorShell,
         session: &mut Option<PreviewSession>,
         preview_windows: &mut Vec<WidgetId>,
@@ -659,7 +659,7 @@ fn main() {
     /// replaced document tears the stale preview down and runs the full
     /// build again. Returns the status line to show, when there is one.
     fn sync_preview(
-        ui: &mut Ui<impl native_gui_rs::Backend>,
+        ui: &mut Ui<impl nrg::Backend>,
         shell: &mut EditorShell,
         session: &mut Option<PreviewSession>,
         preview_windows: &mut Vec<WidgetId>,
@@ -703,7 +703,7 @@ fn main() {
     /// (PLAN-005): one placeholder page per document keeps the native tab
     /// items visible (B-349: labels follow attached pages in attach order).
     fn refresh_workspace_chrome(
-        ui: &mut Ui<impl native_gui_rs::Backend>,
+        ui: &mut Ui<impl nrg::Backend>,
         workspace: &Workspace,
         tab_strip: WidgetId,
         tab_pages: &mut Vec<WidgetId>,

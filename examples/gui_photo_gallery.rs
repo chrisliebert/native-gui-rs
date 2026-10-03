@@ -40,7 +40,7 @@ fn main() {
     use std::rc::Rc;
     use std::time::{Duration, Instant};
 
-    use native_gui_rs::{
+    use nrg::{
         Backend, Color, ContainerDirection, FileChooserMode, ImageFit, RowSet, TaskEvent, Ui,
         UiEvent, WidgetId, WidgetKind,
     };
@@ -1409,7 +1409,7 @@ fn main() {
                 }
                 Action::About => {
                     notice = Some(
-                        "native-gui-rs photo gallery (PG-110..PG-112); headless walkthrough: mock_photo_gallery"
+                        "nrg photo gallery (PG-110..PG-112); headless walkthrough: mock_photo_gallery"
                             .to_owned(),
                     );
                     dirty = true;

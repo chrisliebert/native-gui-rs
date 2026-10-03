@@ -58,7 +58,7 @@ flowchart TD
 Locales are represented by the [`Locale`](../../src/i18n.rs) struct. It parses BCP 47 language tags and POSIX locale identifiers, standardizing casing and delimiters:
 
 ```rust
-use native_gui_rs::i18n::Locale;
+use nrg::i18n::Locale;
 
 // Parsing normalizes hyphens, underscores, and casing:
 let loc1 = Locale::parse("en_US");
@@ -86,7 +86,7 @@ A [`MessageCatalog`](../../src/i18n.rs) stores UI strings for a specific locale.
 ### Creating and Populating Catalogs
 
 ```rust
-use native_gui_rs::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
+use nrg::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
 
 fn build_catalogs() -> Localizer {
     let mut localizer = Localizer::new(Locale::parse("en-US"));
@@ -171,7 +171,7 @@ Languages vary drastically in how they express quantities. While English uses tw
 ### Multi-Family Plural Catalog Definition
 
 ```rust
-use native_gui_rs::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
+use nrg::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
 
 let mut localizer = Localizer::new(Locale::parse("en"));
 
@@ -219,7 +219,7 @@ assert_eq!(localizer.trn("files", 100), "100 ملف");
 For ordering rankings (*1st*, *2nd*, *3rd*), `nrg::i18n::ordinal_category` maps numbers to their ordinal plural form. Note that in Arabic, ordinal numbers do not have a `Zero` form—zero evaluates to `Other`:
 
 ```rust
-use native_gui_rs::i18n::{ordinal_category, Locale, PluralCategory};
+use nrg::i18n::{ordinal_category, Locale, PluralCategory};
 
 let en = Locale::parse("en");
 assert_eq!(ordinal_category(&en, 1), PluralCategory::One);  // 1st
@@ -251,7 +251,7 @@ When mixing LTR tokens (e.g. English product codes or Latin numbers) inside an R
 - **Pop Directional Isolate (PDI)**: `\u{2069}`
 
 ```rust
-use native_gui_rs::i18n::{is_rtl_locale, isolate_text, Locale};
+use nrg::i18n::{is_rtl_locale, isolate_text, Locale};
 
 let ar = Locale::parse("ar-EG");
 let en = Locale::parse("en-US");
@@ -277,11 +277,11 @@ In desktop applications, horizontal layouts should mirror when the active locale
 In `nrg`, UI orientation is dynamically adjusted by updating container directions or child attachment order during locale switches:
 
 ```rust
-use native_gui_rs::i18n::{is_rtl_locale, Locale};
-use native_gui_rs::{ContainerDirection, GuiResult, Ui, WidgetId};
-use native_gui_rs::backend::mock::MockBackend;
+use nrg::i18n::{is_rtl_locale, Locale};
+use nrg::{ContainerDirection, GuiResult, Ui, WidgetId};
+use nrg::backend::mock::MockBackend;
 
-fn layout_action_bar<B: native_gui_rs::Backend>(
+fn layout_action_bar<B: nrg::Backend>(
     ui: &mut Ui<B>,
     toolbar: WidgetId,
     locale: &Locale,
@@ -313,7 +313,7 @@ Displaying unformatted numbers or raw dates breaks user trust and causes misunde
 [`Localizer::format_number`](../../src/i18n.rs) handles thousands grouping separators and decimal delimiters according to language conventions:
 
 ```rust
-use native_gui_rs::i18n::{Locale, Localizer};
+use nrg::i18n::{Locale, Localizer};
 
 let mut localizer = Localizer::new(Locale::parse("en-US"));
 
@@ -338,7 +338,7 @@ assert_eq!(localizer.format_number(-42500.0, 0), "-42.500");
 [`Localizer::format_date`](../../src/i18n.rs) accepts standard ISO-8601 strings (`YYYY-MM-DD`) and converts them into the locale's customary display pattern. Non-ISO or malformed date strings pass through safely without error:
 
 ```rust
-use native_gui_rs::i18n::{Locale, Localizer};
+use nrg::i18n::{Locale, Localizer};
 
 let mut localizer = Localizer::new(Locale::parse("en-US"));
 
@@ -369,7 +369,7 @@ For example, in Swedish (`sv`), `å`, `ä`, and `ö` are separate letters that a
 `nrg::i18n::collate` implements locale-aware alphabetical sorting with tailored Scandinavian tails and stable case tie-breaking:
 
 ```rust
-use native_gui_rs::i18n::{collate, Locale};
+use nrg::i18n::{collate, Locale};
 use std::cmp::Ordering;
 
 let sv = Locale::parse("sv-SE");
@@ -403,8 +403,8 @@ In high-quality native desktop software, users can switch languages on the fly f
 4. **Update Layout Mirroring**: Inspect `is_rtl_locale(localizer.locale())` and adapt container direction or alignment if orientation flipped.
 
 ```rust
-use native_gui_rs::prelude::*;
-use native_gui_rs::i18n::{Locale, Localizer};
+use nrg::prelude::*;
+use nrg::i18n::{Locale, Localizer};
 
 struct LocalizedWindow {
     window_id: WidgetId,
@@ -457,14 +457,14 @@ impl LocalizedWindow {
 Here is a complete, standalone, runnable application demonstrating the full localization workflow using `nrg::app::App`. It features runtime switching across English, German, Polish, and Arabic, dynamic plural count manipulation, locale-formatted price calculations, formatted ISO dates, and BiDi text isolation:
 
 ```rust
-use native_gui_rs::app::{App, AppFlow};
-use native_gui_rs::error::GuiResult;
-use native_gui_rs::events::UiEvent;
-use native_gui_rs::i18n::{
+use nrg::app::{App, AppFlow};
+use nrg::error::GuiResult;
+use nrg::events::UiEvent;
+use nrg::i18n::{
     is_rtl_locale, isolate_text, Locale, Localizer, MessageCatalog, PluralCategory,
 };
-use native_gui_rs::ui::{Backend, Ui};
-use native_gui_rs::widgets::{ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
+use nrg::ui::{Backend, Ui};
+use nrg::widgets::{ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
 
 pub struct InventoryApp {
     localizer: Localizer,
@@ -693,7 +693,7 @@ impl<B: Backend> App<B> for InventoryApp {
 }
 
 fn main() -> GuiResult<()> {
-    native_gui_rs::app::run(InventoryApp::new())
+    nrg::app::run(InventoryApp::new())
 }
 ```
 
@@ -701,16 +701,16 @@ fn main() -> GuiResult<()> {
 
 ## 10. Headless Testing and Verification Patterns
 
-Because `native-gui-rs` uses a headless `MockBackend`, internationalization logic can be tested in CI environments without needing a GPU, display server, or X11/Wayland session.
+Because `nrg` uses a headless `MockBackend`, internationalization logic can be tested in CI environments without needing a GPU, display server, or X11/Wayland session.
 
 ### Verifying Fallback Chains and Missing Keys
 
 ```rust
 #[cfg(test)]
 mod tests {
-    use native_gui_rs::backend::mock::MockBackend;
-    use native_gui_rs::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
-    use native_gui_rs::{Ui, WidgetKind};
+    use nrg::backend::mock::MockBackend;
+    use nrg::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
+    use nrg::{Ui, WidgetKind};
 
     #[test]
     fn test_i18n_fallback_and_dynamic_rerender() {

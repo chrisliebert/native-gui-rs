@@ -21,7 +21,7 @@ that platform expect, because it *is* that platform's interface technology. The 
 part has always been the plumbing: three toolkits, three idioms, three sets of
 events — and the maintenance burden of keeping them in step.
 
-`native-gui-rs` is an attempt to make the hard answer practical. It provides a single
+NRG is an attempt to make the hard answer practical. It provides a single
 shared widget and event model for Rust, and compiles it down to genuine OS controls on
 each platform:
 
@@ -42,7 +42,7 @@ You should read this book if you:
 
 - are building a desktop application in Rust and want native controls rather than a
   webview or a custom-drawn lookalike;
-- contribute to `native-gui-rs` — especially to a backend — and need the full picture
+- contribute to NRG — especially to a backend — and need the full picture
   of the contract you are implementing;
 - own quality, release, or review responsibilities for cross-platform desktop
   software and want to understand the evidence system behind the project;
@@ -134,8 +134,8 @@ manuscript stands at any moment.
 The book describes the public repository:
 
 ```bash
-git clone https://github.com/chrisliebert/native-gui-rs
-cd native-gui-rs
+git clone https://github.com/chrisliebert/native-gui-rs nrg
+cd nrg
 cargo test                      # Mock-lane test suite — no display needed
 cargo check --examples          # type-check every example
 ```
@@ -162,6 +162,6 @@ works.
 This book follows the same rule. Where the library is complete, the book is concrete.
 Where it is incomplete, the book says so — and tells you where the work is tracked.
 
-— *The native-gui-rs book maintainers*
+— *The NRG book maintainers*
 
 **Next:** [How to Read This Book](02-reading-paths.md) →

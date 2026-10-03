@@ -10,7 +10,7 @@
 // the API, so per-target dead-code warnings are expected and not meaningful.
 #![allow(dead_code)]
 
-use native_gui_rs::{UiEvent, WidgetKind};
+use nrg::{UiEvent, WidgetKind};
 
 /// Broad grouping used to organize the catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -488,11 +488,11 @@ impl LabState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::WidgetId;
+    use nrg::WidgetId;
 
     #[test]
     fn catalog_covers_every_portable_kind() {
-        let kinds = native_gui_rs::abstractable_widget_types();
+        let kinds = nrg::abstractable_widget_types();
         assert_eq!(CATALOG.len(), kinds.len());
         for kind in kinds {
             assert!(

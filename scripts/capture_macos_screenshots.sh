@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Automated macOS (Cocoa) GUI Screenshot Capture Script for native-gui-rs.
+# Automated macOS (Cocoa) GUI Screenshot Capture Script for nrg.
 # Captures native Cocoa window screenshots on macOS hosts.
 #
 # Every capture is window-scoped and size-validated: the saved PNG must match

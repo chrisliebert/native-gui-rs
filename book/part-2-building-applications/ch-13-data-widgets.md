@@ -77,10 +77,10 @@ real-app adoption in the file manager and photo gallery (`B-571`).
 `TreeView` content is hierarchical:
 
 ```rust
-use native_gui_rs::TreeItem;
+use nrg::TreeItem;
 
 let tree = TreeItem::new("Projects")
-    .with_child(TreeItem::new("native-gui-rs").with_child(TreeItem::new("src")))
+    .with_child(TreeItem::new("nrg").with_child(TreeItem::new("src")))
     .with_child(TreeItem::new("notes"));
 
 ui.set_tree_items(tree_view, &[tree])?;

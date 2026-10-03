@@ -8,7 +8,7 @@
 mod common;
 
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
-use native_gui_rs::WidgetKind;
+use nrg::WidgetKind;
 use std::hint::black_box;
 
 fn bench_creation(c: &mut Criterion) {
@@ -51,7 +51,7 @@ fn bench_mutation(c: &mut Criterion) {
     c.bench_function("mutation/set_background_on_10k_tree", |b| {
         b.iter(|| {
             tree.ui
-                .set_background_color(black_box(label), native_gui_rs::Color::rgb(20, 40, 60))
+                .set_background_color(black_box(label), nrg::Color::rgb(20, 40, 60))
                 .expect("set_background_color should succeed");
         });
     });

@@ -34,7 +34,7 @@ process (Chapter 23) rather than by accretion.
 | Tool strips | `Toolbar` |
 | Dialogs | `FileChooserDialog`, `AlertDialog`, `ColorDialog`, `FontDialog` |
 
-![Inventory of native-gui-rs widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)
+![Inventory of nrg widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)
 *Figure 5.1: The core widget vocabulary rendered as native OS controls (blog/widget-vocabulary).*
 
 For current per-kind options and captioned native previews, use the
@@ -53,7 +53,7 @@ default, and the accessibility defaults. `WidgetKind` derives `Serialize` and
 format (Chapter 32) stores kinds by these exact names.
 
 ```rust
-use native_gui_rs::WidgetKind;
+use nrg::WidgetKind;
 
 let kinds = [WidgetKind::Button, WidgetKind::DataList, WidgetKind::Canvas];
 for kind in kinds {
@@ -86,7 +86,7 @@ The fields, by category:
 Two construction idioms exist. The fluent builders shine in tests and descriptions:
 
 ```rust
-use native_gui_rs::{Color, WidgetId, WidgetKind, WidgetSpec};
+use nrg::{Color, WidgetId, WidgetKind, WidgetSpec};
 
 let spec = WidgetSpec::new(WidgetId(7), WidgetKind::DataList)
     .with_text("Recent files")
@@ -363,7 +363,7 @@ form shows the whole vocabulary cooperating — labels for static text, inputs f
 values, toggles for booleans, a picker for enumerations, a container for structure:
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 fn build_settings<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = ui.create(WidgetKind::Window, Some("Preferences"))?;

@@ -19,7 +19,7 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{
+use nrg::{
     Backend, Color, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
 };
 

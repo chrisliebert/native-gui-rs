@@ -34,13 +34,13 @@ examples/gui_<app>.rs             native shell: widgets, events, presentation
 examples/mock_<app>.rs            headless walkthrough: exercises the core
 ```
 
-The core file deliberately has **no `native_gui_rs` dependency**. Look at the header
+The core file deliberately has **no `nrg` dependency**. Look at the header
 of `examples/common/notepad_core.rs`:
 
 ```rust
 //! Backend-agnostic notepad document model (defense review R-01, backlog
 //! B-039; polish pack APP-001, backlog B-274). Pure Rust — no
-//! `native_gui_rs` dependency — so the whole document workflow (open, save,
+//! `nrg` dependency — so the whole document workflow (open, save,
 //! dirty tracking, undo/redo, find & replace, recent files) is unit-testable
 //! headlessly.
 ```

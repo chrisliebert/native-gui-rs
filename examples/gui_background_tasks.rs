@@ -37,7 +37,7 @@ use background_jobs::{
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind};
+use nrg::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),

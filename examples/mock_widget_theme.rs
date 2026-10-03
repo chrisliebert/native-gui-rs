@@ -6,8 +6,8 @@
 //! it everywhere, and an injected OS light/dark preference reports its
 //! capabilities and queues `ThemeChanged` like a real system transition.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetKind};
 
 struct Harness {
     scenarios: usize,

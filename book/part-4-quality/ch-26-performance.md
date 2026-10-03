@@ -100,13 +100,13 @@ gantt
     dateFormat X
     axisFormat %s
     section Launch median
-    native-gui-rs 444 : a1, 0, 444
+    nrg 444 : a1, 0, 444
     Tauri 687 : a2, 0, 687
     egui 1739 : a3, 0, 1739
     iced 2011 : a4, 0, 2011
 ```
 
-*Figure 26.1: Bare-window time-to-window medians (native-gui-rs 443.5 ms, Tauri 686.9 ms, egui 1738.6 ms, iced 2011.2 ms) from docs/benchmarks/comparison.md, measured 2026-09-25 on the Windows 11 ARM64 reference host — one host, one run; differences under ~200 ms are declared unproven, and Tauri's bar ends when the shell window appears, before WebView2 finishes loading.*
+*Figure 26.1: Bare-window time-to-window medians (nrg 443.5 ms, Tauri 686.9 ms, egui 1738.6 ms, iced 2011.2 ms) from docs/benchmarks/comparison.md, measured 2026-09-25 on the Windows 11 ARM64 reference host — one host, one run; differences under ~200 ms are declared unproven, and Tauri's bar ends when the shell window appears, before WebView2 finishes loading.*
 
 What the document *refuses* to claim is as instructive as what it reports:
 
@@ -116,7 +116,7 @@ What the document *refuses* to claim is as instructive as what it reports:
 - **No sub-200 ms ranking.** On a host under concurrent load, time-to-window medians
   moved by hundreds of milliseconds between runs; differences under ~200 ms are
   declared unproven until a quiesced runner reproduces them. (While the latest run
-  shows native-gui-rs at 443.5 ms versus Tauri at 686.9 ms, both webview shells show
+  shows nrg at 443.5 ms versus Tauri at 686.9 ms, both webview shells show
   windows before embedded content finishes loading, and a busy host still demands
   caution before claiming rank.)
 - **One host, one run.** "Engineering numbers to keep honest, not a published

@@ -2,7 +2,7 @@
 //!
 //! Renders one empty window titled `Benchmark Comparator` so release binary
 //! size, time-to-window, and post-show working set are comparable with the
-//! native-gui-rs `gui_widget_window` example (same bare-window shape).
+//! nrg `gui_widget_window` example (same bare-window shape).
 
 fn main() -> iced::Result {
     iced::application("Benchmark Comparator", update, view).run()

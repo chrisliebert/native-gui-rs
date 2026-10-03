@@ -17,7 +17,7 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{
+use nrg::{
     AccessibilityState, Backend, ContainerDirection, GuiError, GuiResult, IconRole, Ui, UiEvent,
     WidgetId, WidgetKind,
 };
@@ -464,7 +464,7 @@ fn apply_metadata<B: Backend>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::backend::mock::MockBackend;
+    use nrg::backend::mock::MockBackend;
 
     fn demo() -> (Ui<MockBackend>, AccessDemo) {
         let mut ui = Ui::new(MockBackend::default());

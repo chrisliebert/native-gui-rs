@@ -1,6 +1,6 @@
 # Chapter 38 — Debugging and Diagnostics
 
-Debugging a cross-platform native GUI application is fundamentally different from debugging a web page or a command-line tool. You cannot simply open a browser DOM inspector to inspect elements, nor can you rely exclusively on `println!` statements when the operating system's native message pump is running. When a window fails to render, when an event handler triggers a deadlock, or when a widget behaves differently on Linux than on Windows, you need concrete diagnostics: native toolkit inspectors, system debuggers, event trace logging, and headless deterministic simulation. This chapter provides recipes for debugging *native-gui-rs* applications across all supported lanes, diagnosing frozen event loops, and using the headless Mock backend as a diagnostic oracle.
+Debugging a cross-platform native GUI application is fundamentally different from debugging a web page or a command-line tool. You cannot simply open a browser DOM inspector to inspect elements, nor can you rely exclusively on `println!` statements when the operating system's native message pump is running. When a window fails to render, when an event handler triggers a deadlock, or when a widget behaves differently on Linux than on Windows, you need concrete diagnostics: native toolkit inspectors, system debuggers, event trace logging, and headless deterministic simulation. This chapter provides recipes for debugging *nrg* applications across all supported lanes, diagnosing frozen event loops, and using the headless Mock backend as a diagnostic oracle.
 
 **In this chapter:**
 - **The diagnostic layers.** Distinguishing shared model logic bugs from platform-specific window procedure errors.
@@ -14,7 +14,7 @@ Debugging a cross-platform native GUI application is fundamentally different fro
 
 ## 1. The Diagnostic Philosophy: Model vs. Substrate
 
-When an application defect occurs in *native-gui-rs*, it falls into one of two distinct categories:
+When an application defect occurs in *nrg*, it falls into one of two distinct categories:
 
 ```mermaid
 flowchart TD
@@ -77,7 +77,7 @@ When debugging on Windows (`--features windows-backend`), you interact directly 
 
 ### 1. Visualizing Window Hierarchies with Spy++
 
-Every widget in *native-gui-rs* on Windows is a real `HWND`. Tools such as Microsoft's **Spy++** (included with Visual Studio) let you inspect live window trees:
+Every widget in *nrg* on Windows is a real `HWND`. Tools such as Microsoft's **Spy++** (included with Visual Studio) let you inspect live window trees:
 
 1. Launch your application: `cargo run --example gui_notepad --features windows-backend`.
 2. In Spy++, choose **Spy -> Find Window** and drag the crosshairs over your application.
@@ -93,7 +93,7 @@ Microsoft's free **Accessibility Insights for Windows** is an essential diagnost
 
 ### 3. Trapping Native Error Codes
 
-Win32 functions report failures via `GetLastError()`. In *native-gui-rs*, native failures are captured in `GuiError::Backend(String)`. When running under a debugger, set a breakpoint on Win32 errors in Visual Studio or WinDbg:
+Win32 functions report failures via `GetLastError()`. In *nrg*, native failures are captured in `GuiError::Backend(String)`. When running under a debugger, set a breakpoint on Win32 errors in Visual Studio or WinDbg:
 
 ```cmd
 # Running under WinDbg
@@ -114,7 +114,7 @@ On Linux (`--features gtk-backend`), the GTK4 toolkit provides sophisticated bui
 
 ### 1. The GTK4 Interactive Inspector
 
-GTK4 includes a full interactive DOM-style inspector. You can launch any *native-gui-rs* application with the inspector enabled by setting the `GTK_DEBUG` environment variable:
+GTK4 includes a full interactive DOM-style inspector. You can launch any *nrg* application with the inspector enabled by setting the `GTK_DEBUG` environment variable:
 
 ```bash
 GTK_DEBUG=interactive cargo run --example gui_notepad --features gtk-backend
@@ -189,7 +189,7 @@ Use Xcode's **Instruments** suite for deep runtime analysis:
 
 ## 6. When the Event Loop Hangs: The Anatomy of a UI Freeze
 
-The single most common bug reported in GUI programming is the "hung window"—the application stops responding to clicks, the operating system marks it as *"Not Responding"*, and the window fails to repaint. In *native-gui-rs*, event loop hangs stem from three architectural antipatterns:
+The single most common bug reported in GUI programming is the "hung window"—the application stops responding to clicks, the operating system marks it as *"Not Responding"*, and the window fails to repaint. In *nrg*, event loop hangs stem from three architectural antipatterns:
 
 ### Root Cause 1: Blocking I/O on the UI Thread
 
@@ -220,7 +220,7 @@ Native Event (WM_LBUTTONUP)
                                 └─> App Event Handler (Deadlock / BorrowMutError!)
 ```
 
-**The Fix:** *native-gui-rs* uses **deferred action queues**. Never execute synchronous domain mutations directly inside low-level platform signals; queue actions and process them on discrete drain cycles.
+**The Fix:** *nrg* uses **deferred action queues**. Never execute synchronous domain mutations directly inside low-level platform signals; queue actions and process them on discrete drain cycles.
 
 ### Root Cause 3: Worker Channel Backpressure Deadlocks
 

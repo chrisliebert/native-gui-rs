@@ -1,6 +1,6 @@
 ---
 name: gallery-review
-description: 'Review the native-gui-rs screenshot gallery end to end: verify the generated manifest/gallery output, visually sweep every captured platform lane for defective captures (blank, contaminated, clipped, missing native affordances, stale), re-capture suspects into a scratch directory to separate stale assets from current-code bugs, and file evidence-backed rows in `docs/backlog.md`. Use for "review the gallery", "analyze the screenshots", screenshot QA/triage, or before release/marketing material embeds captures.'
+description: 'Review the nrg screenshot gallery end to end: verify the generated manifest/gallery output, visually sweep every captured platform lane for defective captures (blank, contaminated, clipped, missing native affordances, stale), re-capture suspects into a scratch directory to separate stale assets from current-code bugs, and file evidence-backed rows in `docs/backlog.md`. Use for "review the gallery", "analyze the screenshots", screenshot QA/triage, or before release/marketing material embeds captures.'
 argument-hint: '(none — sweeps every captured lane; optionally name an example or lane)'
 ---
 

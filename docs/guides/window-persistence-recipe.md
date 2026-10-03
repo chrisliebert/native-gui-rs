@@ -12,7 +12,7 @@ This guide demonstrates how to persist window geometry on exit and restore it on
 
 ## Core Concepts
 
-The window persistence engine lives in `native_gui_rs::window_state` and provides:
+The window persistence engine lives in `nrg::window_state` and provides:
 
 - **[`WindowGeometry`](../../src/window_state.rs)**: Portable record containing normal restore rectangle, show state (`Normal`, `Maximized`, `Minimized`), and optional target display id.
 - **[`WindowShowState`](../../src/window_state.rs)**: Explicit window display mode (`Normal`, `Maximized`, `Minimized`).
@@ -27,8 +27,8 @@ The window persistence engine lives in `native_gui_rs::window_state` and provide
 During application bootstrap (inside `App::build`), load the persisted geometry from the application configuration directory, clamp it to the active displays, and configure the window widget:
 
 ```rust
-use native_gui_rs::prelude::*;
-use native_gui_rs::window_state::{
+use nrg::prelude::*;
+use nrg::window_state::{
     clamp_to_displays, load_window_geometry_from_path, WindowGeometry, WindowShowState,
 };
 use std::path::PathBuf;
@@ -79,8 +79,8 @@ fn restore_window_geometry<B: Backend>(
 When the user closes the window (`UiEvent::WindowClosed`), capture current geometry. If the window is currently maximized, preserve its **pre-maximized normal bounds** so that when unmaximized in the future, it restores to a sensible size:
 
 ```rust
-use native_gui_rs::prelude::*;
-use native_gui_rs::window_state::{
+use nrg::prelude::*;
+use nrg::window_state::{
     save_window_geometry_to_path, RectGeometry, WindowGeometry, WindowShowState,
 };
 use std::path::PathBuf;
@@ -123,8 +123,8 @@ impl PersistenceManager {
 Below is a complete, copy-pasteable example implementing the [`App`](../../src/app.rs) trait with window persistence:
 
 ```rust
-use native_gui_rs::prelude::*;
-use native_gui_rs::window_state::{
+use nrg::prelude::*;
+use nrg::window_state::{
     clamp_to_displays, load_window_geometry_from_path, save_window_geometry_to_path,
     RectGeometry, WindowGeometry, WindowShowState,
 };
@@ -226,7 +226,7 @@ impl<B: Backend> App<B> for PersistentApp {
 }
 
 fn main() -> GuiResult<()> {
-    native_gui_rs::app::run(PersistentApp::new())
+    nrg::app::run(PersistentApp::new())
 }
 ```
 

@@ -6,6 +6,11 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Changed
+- Standardized the root logo and mark, brand SVG variants, and Example Browser
+  icon on the gear-window mark already used in the README; reduced the
+  README mark to a compact 96px display.
+
 ### Added
 - E2E native-input seam (B-756): per-operation capabilities and exact fidelity
   refusal; GTK button activation, committed Unicode entry/text-view insertion,

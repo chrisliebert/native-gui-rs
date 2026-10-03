@@ -1,4 +1,4 @@
-# DX-007 decision: no `native-gui-rs-macros` crate for v1
+# DX-007 decision: no `nrg-macros` crate for v1
 
 **Status:** decided 2026-09-25 — **not pursuing** the optional proc-macro
 crate. The declarative authoring stack (`ui!`, `Node`, `Bindings`, `Routes`,
@@ -19,8 +19,8 @@ on 2026-09-25 on the Windows development host.
 
 ## 1. The question
 
-Should the project add an optional `native-gui-rs-macros` crate (a
-`native-gui-rs-macros` proc-macro companion shipping a `view!` macro with
+Should the project add an optional `nrg-macros` crate (a
+`nrg-macros` proc-macro companion shipping a `view!` macro with
 typed `WidgetId` handles and compile-time attribute checking), accepting the
 workspace, dependency, MSRV, and CI cost — or keep authoring declarative?
 
@@ -77,7 +77,7 @@ Two design points made the prototype genuinely comparable to a shippable
 crate:
 
 1. **Compile-time attribute checking can reuse the library's own metadata.**
-   The macro crate depends on `native-gui-rs` for the host build and calls
+   The macro crate depends on `nrg` for the host build and calls
    `WidgetProperty::supports(kind)` while expanding, so the check can never
    drift from the runtime guards.
 2. **The generated handles are real id values**, so the three ports drive the
@@ -174,9 +174,9 @@ of the row's central premise.
 
 | Cost item | Measured / required |
 | --- | --- |
-| New workspace member(s) | 1 proc-macro crate (341 prototype lines) + a version-sync policy with `native-gui-rs` |
+| New workspace member(s) | 1 proc-macro crate (341 prototype lines) + a version-sync policy with `nrg` |
 | New dependencies in an adopter's graph | `proc-macro2` 1.0.107, `quote` 1.0.47, `syn` 2.0.119 — and note the graph already contains `syn` 3.0.6 via `serde_derive`, so the macro crate adds a **second syn major** unless it moves to syn 3 |
-| Host-side build of the library | `ngrs-macros` must depend on `native-gui-rs` at host build time to read `WidgetProperty`; with host == target cargo shares artifacts, but cross-compilation (the Cocoa lane) pays a second host-side build |
+| Host-side build of the library | `ngrs-macros` must depend on `nrg` at host build time to read `WidgetProperty`; with host == target cargo shares artifacts, but cross-compilation (the Cocoa lane) pays a second host-side build |
 | Cold build (scratch workspace) | macros crate 11 s; app crate 8.1 s; warm rebuilds < 0.2 s |
 | MSRV | repository MSRV is 1.88 (`Cargo.toml`); syn 2 needs 1.61+, so MSRV is *not* a blocker today (unlike the `rmcp` case in MCP-001) |
 | CI | new member needs fmt/clippy/test on the 3-OS matrix plus the MSRV job; the existing `cargo test` lanes do not cover members automatically |
@@ -226,7 +226,7 @@ None of the four experiments favoured the crate.
 
 ## 6. Decision
 
-**Do not add `native-gui-rs-macros` for v1.** Concretely:
+**Do not add `nrg-macros` for v1.** Concretely:
 
 1. `ui!`, `Node`, `Bindings`, `Routes`, and `app::run` remain the only
    authoring surfaces; no workspace member, dependency, CI lane, or book

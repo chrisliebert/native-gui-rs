@@ -2,7 +2,7 @@
 
 Choose a native control, see what it looks like, and find the options and events
 you need. This reference covers all 31 shared `WidgetKind` variants in
-`native-gui-rs`, from a push button to a retained drawing surface.
+`nrg`, from a push button to a retained drawing surface.
 
 **Start here:** [Choose a widget](#category-index) ·
 [Native appearance](#one-api-native-appearance) ·

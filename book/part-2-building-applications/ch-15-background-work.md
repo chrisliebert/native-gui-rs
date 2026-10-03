@@ -46,7 +46,7 @@ as `UiEvent::Task` values. That is the entire concurrency story — no runtime, 
 executor, no `Send` widget handles.
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 let label = ui.create(WidgetKind::Label, Some("idle"))?;
 let proxy = ui.task_proxy();                       // Send handle for workers

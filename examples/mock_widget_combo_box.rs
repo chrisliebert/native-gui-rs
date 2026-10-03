@@ -1,5 +1,5 @@
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, WidgetKind};
 
 fn main() {
     let backend = MockBackend::default();

@@ -2,8 +2,8 @@
 mod log_viewer;
 
 use log_viewer::*;
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{RowKey, RowSet, Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{RowKey, RowSet, Ui, UiEvent, WidgetKind};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;

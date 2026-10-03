@@ -32,11 +32,11 @@ type Listener<T> = Box<dyn Fn(&T)>;
 /// update the signal on the UI thread, where its listeners run.
 ///
 /// ```rust
-/// use native_gui_rs::backend::mock::MockBackend;
-/// use native_gui_rs::state::Signal;
-/// use native_gui_rs::{Ui, WidgetKind};
+/// use nrg::backend::mock::MockBackend;
+/// use nrg::state::Signal;
+/// use nrg::{Ui, WidgetKind};
 ///
-/// # fn main() -> native_gui_rs::GuiResult<()> {
+/// # fn main() -> nrg::GuiResult<()> {
 /// let mut ui = Ui::new(MockBackend::default());
 /// let label = ui.create(WidgetKind::Label, Some("0"))?;
 /// let proxy = ui.task_proxy();

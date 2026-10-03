@@ -10,7 +10,7 @@
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
-use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
+use nrg::{Backend, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
 
 use crate::file_manager_core::{human_size, Entry};
 
@@ -558,8 +558,8 @@ mod tests {
     /// with its own window title.
     #[test]
     fn dialog_presentations_share_one_window_with_distinct_modes() {
-        use native_gui_rs::backend::mock::MockBackend;
-        use native_gui_rs::Ui;
+        use nrg::backend::mock::MockBackend;
+        use nrg::Ui;
 
         let mut ui = Ui::new(MockBackend::default());
         let dialog = build_dialog(&mut ui).expect("build dialog");
@@ -609,7 +609,7 @@ mod tests {
         );
         assert_dialog_geometry(&ui, &dialog);
 
-        show_message(&mut ui, &dialog, "About", "native-gui-rs 0.1.1 · MIT").expect("message");
+        show_message(&mut ui, &dialog, "About", "nrg 0.1.1 · MIT").expect("message");
         assert_eq!(ui.focused(), Some(dialog.ok));
         assert_dialog_geometry(&ui, &dialog);
         hide_dialog(&mut ui, &dialog).expect("hide");
@@ -618,8 +618,8 @@ mod tests {
 
     #[test]
     fn dialog_layout_reflows_long_multiline_messages_on_resize() {
-        use native_gui_rs::backend::mock::MockBackend;
-        use native_gui_rs::Ui;
+        use nrg::backend::mock::MockBackend;
+        use nrg::Ui;
 
         let mut ui = Ui::new(MockBackend::default());
         let dialog = build_dialog(&mut ui).expect("build dialog");
@@ -663,7 +663,7 @@ mod tests {
             &mut ui,
             &dialog,
             "About",
-            "Native file manager example\nnative-gui-rs",
+            "Native file manager example\nnrg",
         )
         .expect("message");
         resize_dialog(&mut ui, &dialog, 460, 240).expect("widen message");
@@ -685,7 +685,7 @@ mod tests {
     }
 
     fn assert_dialog_geometry(
-        ui: &native_gui_rs::Ui<native_gui_rs::backend::mock::MockBackend>,
+        ui: &nrg::Ui<nrg::backend::mock::MockBackend>,
         dialog: &super::DialogWidgets,
     ) {
         let rect = |id| {

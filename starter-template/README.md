@@ -1,4 +1,4 @@
-# nrg starter template
+# NRG starter template
 
 A minimal cross-platform application built with [nrg](../README.md):
 one `main`, no `#[cfg]`, and no backend types in application code. `app::run`
@@ -12,7 +12,7 @@ With [cargo-generate](https://github.com/cargo-generate/cargo-generate)
 (which substitutes `{{project-name}}`):
 
 ```bash
-cargo generate --path path/to/native-gui-rs/starter-template
+cargo generate --path path/to/nrg/starter-template
 ```
 
 Or manually: copy this directory, replace `{{project-name}}` with your
@@ -27,7 +27,7 @@ Cargo.lock records the resolved Git revision. While developing against a local
 checkout, replace that dependency with:
 
 ```toml
-nrg = { path = "path/to/native-gui-rs", default-features = false }
+nrg = { path = "path/to/nrg", default-features = false }
 ```
 
 ## Run it

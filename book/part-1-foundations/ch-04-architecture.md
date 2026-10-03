@@ -113,7 +113,7 @@ Everything above the seam lives in `src/`. The modules you will actually import:
 | `src/properties.rs` | Typed property model for the advanced-controls program |
 | `src/advanced*.rs` | Feature-gated advanced families (PropertyGrid, et al.) |
 | `src/i18n.rs` | Portable message catalog support |
-| `src/prelude.rs` | The curated `use native_gui_rs::prelude::*;` surface |
+| `src/prelude.rs` | The curated `use nrg::prelude::*;` surface |
 
 You do not need every module to build an app. You need `prelude` and the mental
 model that the rest of this book provides.

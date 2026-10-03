@@ -15,7 +15,7 @@ platform. The Mock backend lets teams test layouts, state changes, and workflows
 in ordinary CI without launching a window.
 
 The project is MIT-licensed. The canonical package name is `nrg`, formerly
-published as `native-gui-rs`. The current source is available from GitHub; it is
+published as `nrg`. The current source is available from GitHub; it is
 not yet published on crates.io:
 
 ```bash

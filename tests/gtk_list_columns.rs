@@ -15,8 +15,8 @@
 //! `cargo test`'s in-process parallelism can never race `gtk::init`.
 
 use gtk4 as gtk;
-use native_gui_rs::backend::linux_gtk::GtkBackend;
-use native_gui_rs::{ColumnSpec, RowKey, RowSet, Ui, UiEvent, WidgetKind};
+use nrg::backend::linux_gtk::GtkBackend;
+use nrg::{ColumnSpec, RowKey, RowSet, Ui, UiEvent, WidgetKind};
 use std::time::{Duration, Instant};
 
 /// Pumps the main loop for `millis`, accumulating events (mirrors the focus
@@ -39,7 +39,7 @@ fn pump_for(ui: &mut Ui<GtkBackend>, millis: u64) -> Vec<UiEvent> {
 fn columned_list_keeps_the_row_contract_on_gtk() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new(
-        "com.native_gui_rs.tests.gtk_list_columns_smoke",
+        "com.nrg.tests.gtk_list_columns_smoke",
     ));
 
     let window = ui

@@ -11,12 +11,12 @@ use folder_watcher_core::{
     snapshot_folder, spawn_pump, Debouncer, LiveRow, ScriptedSource, SnapshotSource, WatchCounters,
     WatchEvent, WatchKind, WatcherSource, LIVE_ROWS,
 };
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, WidgetKind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-fn text_of(ui: &Ui<MockBackend>, widget: native_gui_rs::WidgetId) -> String {
+fn text_of(ui: &Ui<MockBackend>, widget: nrg::WidgetId) -> String {
     ui.widget(widget)
         .and_then(|spec| spec.text.clone())
         .unwrap_or_default()

@@ -10,8 +10,8 @@
 
 use std::path::Path;
 
-use native_gui_rs::declarative::{DeclarativeUi, Node};
-use native_gui_rs::{
+use nrg::declarative::{DeclarativeUi, Node};
+use nrg::{
     Backend, Bindings, Color, GuiError, GuiResult, MenuItemId, Routes, Theme, ThemeMode,
     ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
 };

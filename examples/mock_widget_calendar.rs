@@ -1,5 +1,5 @@
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{CalendarDate, CalendarFirstDayOfWeek, Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{CalendarDate, CalendarFirstDayOfWeek, Ui, UiEvent, WidgetKind};
 
 fn main() {
     let mut ui = Ui::new(MockBackend::default());

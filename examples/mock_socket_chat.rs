@@ -8,8 +8,8 @@
 #[path = "common/socket_chat_core.rs"]
 mod socket_chat_core;
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{TaskEvent, Ui, UiEvent, UiProxy, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{TaskEvent, Ui, UiEvent, UiProxy, WidgetKind};
 use socket_chat_core::{
     cancelled_line, closed_line, connected_line, failed_line, scripted_link, shared_transcript,
     spawn_chat, ChatConfig, ChatHandle, ChatOutcome, ChatTargets, EchoServer, SharedTranscript,

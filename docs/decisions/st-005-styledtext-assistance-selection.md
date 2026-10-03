@@ -35,13 +35,13 @@ Historically, `wxStyledTextCtrl` exposed raw Scintilla autocompletion and multic
 - Multiple selections frequently desynchronized undo stacks in third-party bindings, producing corrupted text when an edit was undone.
 - Complex IME compositions (e.g. Japanese Kanji or Korean Hangul) crashed or entered infinite input loops when active across multiple carets.
 
-`native-gui-rs` provides a modern, language-server-ready assistance API with bulletproof multi-selection mechanics.
+`nrg` provides a modern, language-server-ready assistance API with bulletproof multi-selection mechanics.
 
 ---
 
 ## 3. Core Domain Model & Public API Contract
 
-The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and re-exported via `native_gui_rs::styled_text::*`.
+The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and re-exported via `nrg::styled_text::*`.
 
 ### 3.1 Group S14: Autocompletion & User Lists
 
@@ -351,4 +351,4 @@ The conformance suite defines 28 deterministic acceptance tests implemented in `
 
 ## 8. Verification & Conclusion
 
-This decision contract delivers the authoritative specification for B-082. Implementing groups S14–S16 equips `native-gui-rs` with premier developer assistance and editing power, matching top-tier editors while upholding Rust safety invariants.
+This decision contract delivers the authoritative specification for B-082. Implementing groups S14–S16 equips `nrg` with premier developer assistance and editing power, matching top-tier editors while upholding Rust safety invariants.

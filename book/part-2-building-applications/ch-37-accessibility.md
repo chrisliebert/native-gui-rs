@@ -1,6 +1,6 @@
 # Chapter 37 — Accessibility
 
-Every desktop application interacts with a diverse population of users, including individuals who navigate using screen readers, braille displays, voice control, or high-contrast screen magnifiers. A graphical library that renders controls must expose semantic information to the operating system's assistive technology (AT) subsystem: what a control is (its role), what it is called (its accessible name), what it is currently doing (its state), and what actions can be performed on it. *native-gui-rs* provides a unified accessibility model (CAP-001) that bridges the shared widget tree into platform-native accessibility APIs: UI Automation and MSAA on Windows, AT-SPI2 on Linux, and `NSAccessibility` on macOS. This chapter explains how the accessibility contract works, what the library handles automatically, what you must provide as an application author, and where the boundaries of native virtualization lie.
+Every desktop application interacts with a diverse population of users, including individuals who navigate using screen readers, braille displays, voice control, or high-contrast screen magnifiers. A graphical library that renders controls must expose semantic information to the operating system's assistive technology (AT) subsystem: what a control is (its role), what it is called (its accessible name), what it is currently doing (its state), and what actions can be performed on it. *nrg* provides a unified accessibility model (CAP-001) that bridges the shared widget tree into platform-native accessibility APIs: UI Automation and MSAA on Windows, AT-SPI2 on Linux, and `NSAccessibility` on macOS. This chapter explains how the accessibility contract works, what the library handles automatically, what you must provide as an application author, and where the boundaries of native virtualization lie.
 
 **In this chapter:**
 - **The accessibility contract.** Understanding `AccessibilitySpec`, `AccessibleRole`, `AccessibleAction`, and `AccessibilityState`.
@@ -14,7 +14,7 @@ Every desktop application interacts with a diverse population of users, includin
 
 ## 1. The Accessibility Architecture: Roles, Names, and States
 
-In web development, accessibility is frequently added via WAI-ARIA attributes on HTML tags. In native desktop development, each operating system exposes its own accessibility COM interfaces, DBus buses, or Objective-C protocols. To bridge these disparate subsystems without burdening application code with platform FFI, *native-gui-rs* defines a backend-agnostic semantic layer in `src/access.rs`:
+In web development, accessibility is frequently added via WAI-ARIA attributes on HTML tags. In native desktop development, each operating system exposes its own accessibility COM interfaces, DBus buses, or Objective-C protocols. To bridge these disparate subsystems without burdening application code with platform FFI, *nrg* defines a backend-agnostic semantic layer in `src/access.rs`:
 
 ```mermaid
 flowchart LR
@@ -55,7 +55,7 @@ Because the mapping is exhaustive, introducing a new widget kind without an acce
 
 When using native operating system controls, you inherit significant accessibility infrastructure without writing any custom code:
 
-1. **Native OS control identities.** When *native-gui-rs* creates a Win32 `BUTTON` or a `GtkButton`, Windows and GTK automatically register the control with their respective accessibility daemons. Screen readers (such as Windows Narrator, NVDA, JAWS, or Linux Orca) recognize standard buttons, checkboxes, and text boxes immediately.
+1. **Native OS control identities.** When *nrg* creates a Win32 `BUTTON` or a `GtkButton`, Windows and GTK automatically register the control with their respective accessibility daemons. Screen readers (such as Windows Narrator, NVDA, JAWS, or Linux Orca) recognize standard buttons, checkboxes, and text boxes immediately.
 2. **Text-derived accessible names.** If a widget has visible text (such as a labeled `Button`, `Label`, `RadioButton`, or `Checkbox`), the library uses that text as the default accessible name. If you label a button `"Submit Order"`, a screen reader announces:
    > *"Submit Order, button"*
 3. **State reflection.** When you toggle a checkbox via `ui.set_checked(id, true)` or disable a control via `ui.set_enabled(id, false)`, the native control updates its own native state flags (`STATE_SYSTEM_CHECKED` / `UIA_ToggleToggleStateOn`, `STATE_SYSTEM_UNAVAILABLE`). The screen reader detects this change and announces:
@@ -108,7 +108,7 @@ Tooltips configured via `ui.set_tooltip(id, "Ctrl+S")` are automatically mapped 
 
 ## 4. Backend Bridge Architectures
 
-Each platform backend bridges *native-gui-rs* accessibility structures into its native subsystem:
+Each platform backend bridges *nrg* accessibility structures into its native subsystem:
 
 | Platform | Assistive Subsystem | Bridge Mechanism | Primary Native APIs |
 |---|---|---|---|
@@ -128,7 +128,7 @@ On Windows, accessibility queries arrive asynchronously via the `WM_GETOBJECT` w
 
 ### Linux: GTK4 and AT-SPI2
 
-In GTK4, the legacy ATK (Accessibility Toolkit) was retired in favor of native `GtkAccessible` interfaces built directly into `GtkWidget`. Every GTK4 control directly implements `GtkAccessible`. When *native-gui-rs* updates an accessible name:
+In GTK4, the legacy ATK (Accessibility Toolkit) was retired in favor of native `GtkAccessible` interfaces built directly into `GtkWidget`. Every GTK4 control directly implements `GtkAccessible`. When *nrg* updates an accessible name:
 
 ```rust
 // Conceptual bridge in src/backend/linux_gtk.rs
@@ -216,7 +216,7 @@ The most demanding challenge in desktop accessibility involves **virtualized dat
 In a non-virtualized list of 20 items, 20 native child controls exist in the operating system's window tree. Assistive tools can walk the parent-child hierarchy, count total items, and announce:
 > *"List item 3 of 20"*
 
-However, as discussed in Chapter 13, production desktop applications routinely handle datasets with 100,000 or 1,000,000 rows. Instantiating a native control for every row would consume hundreds of megabytes of memory and freeze the UI thread. The *native-gui-rs* `DataGrid` therefore uses **virtualization**: it instantiates only the ~30 cells visible inside the active viewport, rebinding them to different row indices during scroll operations.
+However, as discussed in Chapter 13, production desktop applications routinely handle datasets with 100,000 or 1,000,000 rows. Instantiating a native control for every row would consume hundreds of megabytes of memory and freeze the UI thread. The *nrg* `DataGrid` therefore uses **virtualization**: it instantiates only the ~30 cells visible inside the active viewport, rebinding them to different row indices during scroll operations.
 
 ```mermaid
 flowchart TD
@@ -245,13 +245,13 @@ This virtualization creates an architectural tension (highlighted in doctoral de
    - On Linux: `org.a11y.atspi.Collection`.
    - On macOS: `NSAccessibilityTable` row virtualization.
 
-> **Honesty.** In the current release of *native-gui-rs*, `DataGrid` accessibility is bounded by the visible viewport. Navigating cells with the keyboard updates the active cell, but full offscreen table enumeration via `IVirtualizedItemProvider` / AT-SPI Collection is planned under B-507 and is not yet implemented. Applications requiring full programmatic table inspection for screen readers should provide search/filter controls or a paginated document export.
+> **Honesty.** In the current release of *nrg*, `DataGrid` accessibility is bounded by the visible viewport. Navigating cells with the keyboard updates the active cell, but full offscreen table enumeration via `IVirtualizedItemProvider` / AT-SPI Collection is planned under B-507 and is not yet implemented. Applications requiring full programmatic table inspection for screen readers should provide search/filter controls or a paginated document export.
 
 ---
 
 ## 6. The Accessibility Gap Matrix
 
-The following table documents the verified accessibility status across all supported *native-gui-rs* backends:
+The following table documents the verified accessibility status across all supported *nrg* backends:
 
 | Capability | Mock Backend | Win32 Backend | GTK4 Backend | Cocoa Backend |
 |---|---|---|---|---|
@@ -269,15 +269,15 @@ The following table documents the verified accessibility status across all suppo
 
 ## 7. Verifying Accessibility in Headless CI
 
-A major advantage of the *native-gui-rs* architecture is that accessibility metadata is not locked inside an OS display server; it exists directly on `WidgetSpec`. You can verify that your application has labeled all required controls using the headless `MockBackend` in standard unit tests:
+A major advantage of the *nrg* architecture is that accessibility metadata is not locked inside an OS display server; it exists directly on `WidgetSpec`. You can verify that your application has labeled all required controls using the headless `MockBackend` in standard unit tests:
 
 ```rust
 #[cfg(test)]
 mod tests {
-    use native_gui_rs::widgets::*;
-    use native_gui_rs::access::AccessibleRole;
-    use native_gui_rs::ui::Ui;
-    use native_gui_rs::backend::MockBackend;
+    use nrg::widgets::*;
+    use nrg::access::AccessibleRole;
+    use nrg::ui::Ui;
+    use nrg::backend::MockBackend;
 
     #[test]
     fn verify_all_buttons_have_accessible_names() {
@@ -306,7 +306,7 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 
 ## Summary
 
-- **Accessibility is a core semantic contract.** *native-gui-rs* maps every `WidgetKind` to an `AccessibleRole` and projects dynamic states (`enabled`, `checked`, `selected`) at query time.
+- **Accessibility is a core semantic contract.** *nrg* maps every `WidgetKind` to an `AccessibleRole` and projects dynamic states (`enabled`, `checked`, `selected`) at query time.
 - **Native controls provide baseline semantics.** Operating systems automatically announce standard buttons, checkboxes, and text inputs that carry visible text.
 - **Icon-only controls require explicit names.** When using art-provider icons without caption text, you must explicitly call `Ui::set_accessible_name` and `Ui::set_accessible_description`.
 - **Backend bridges reflect OS idioms.** Windows bridges through UIA and `WM_GETOBJECT`, Linux bridges through GTK4 and AT-SPI2 with protocol-level dynamic property and announcement evidence (not verified Orca speech), and macOS bridges through `NSAccessibility` with verified live attribute propagation (`NSAccessibilityLabel`, `NSAccessibilityHelp`, `NSAccessibilityTitle`, `NSAccessibilityRole`).

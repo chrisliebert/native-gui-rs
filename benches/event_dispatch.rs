@@ -7,10 +7,10 @@
 mod common;
 
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
-use native_gui_rs::UiEvent;
+use nrg::UiEvent;
 use std::hint::black_box;
 
-fn click(widget_id: native_gui_rs::WidgetId) -> UiEvent {
+fn click(widget_id: nrg::WidgetId) -> UiEvent {
     UiEvent::Clicked { widget_id }
 }
 

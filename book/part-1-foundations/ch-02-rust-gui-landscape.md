@@ -2,13 +2,13 @@
 
 Rust has more GUI libraries than most people expect, and they disagree about
 fundamentals: who owns the event loop, who draws, who owns state, who defines the
-widget vocabulary. This chapter maps the terrain and places `native-gui-rs` on it,
+widget vocabulary. This chapter maps the terrain and places `nrg` on it,
 so that "we use native controls" becomes a describable position rather than a slogan.
 
 **In this chapter:**
 
 - The four architectural families of Rust GUI code.
-- Where `native-gui-rs` sits and what that implies for your code.
+- Where `nrg` sits and what that implies for your code.
 - The project's own coverage benchmark: how its examples compare to wxWidgets, Qt,
   and GTK sample suites.
 - The library's non-goals, stated plainly.
@@ -59,16 +59,16 @@ lifecycle across toolkits whose idioms differ.
 
 **Defining trait:** the OS renders; the library translates.
 
-## Where native-gui-rs sits
+## Where nrg sits
 
-`native-gui-rs` is a Family 4 library with an unusual commitment: the vocabulary and
+`nrg` is a Family 4 library with an unusual commitment: the vocabulary and
 event model are not merely similar across platforms — they are *defined once* in a
 backend-agnostic core, and each platform backend is an implementation of one explicit
 Rust trait. The trait is the contract; the book is named for it.
 
 Concretely, the library occupies this position:
 
-| Property | native-gui-rs's answer |
+| Property | nrg's answer |
 |---|---|
 | Who renders? | The OS toolkit per lane: Win32, GTK4, Cocoa (in development) |
 | API model | Retained widget graph, imperative setters, id-based events |
@@ -80,7 +80,7 @@ Concretely, the library occupies this position:
 | Platform parity | Tracked per-widget in a live matrix with test levels `L0–L4` |
 
 ![Architectural comparison: one shared model dispatching to native backends](../../docs/screenshots/blog/architecture-diagram.png)
-*Figure 2.1: The native-gui-rs architecture: one shared, backend-agnostic model compiling down to native Win32, GTK4, Cocoa, and headless Mock backends (blog/architecture-diagram).*
+*Figure 2.1: The nrg architecture: one shared, backend-agnostic model compiling down to native Win32, GTK4, Cocoa, and headless Mock backends (blog/architecture-diagram).*
 
 Two consequences deserve emphasis because they shape how you will write code.
 
@@ -138,7 +138,7 @@ everything" is how projects lose their identity.
 
 ## Choosing, in one table
 
-| Your requirement | Family that fits | Why not native-gui-rs |
+| Your requirement | Family that fits | Why not nrg |
 |---|---|---|
 | One codebase for web + desktop, web skills on the team | Webview | No web target |
 | Frame-perfect custom visuals, games, visualizations | Immediate-mode custom renderer | Native controls are the point; visuals are the OS's |
@@ -155,7 +155,7 @@ choice less intimidating than it used to be — not to claim it is always correc
 - Rust GUI options split into webview shells, immediate-mode renderers, retained
   custom renderers, and native-control wrappers; each family makes a different
   fundamental choice about who renders.
-- `native-gui-rs` is a native-control wrapper with one shared, explicitly contracted
+- `nrg` is a native-control wrapper with one shared, explicitly contracted
   model rather than per-platform APIs.
 - Your application code is generic over the backend; the backend is selected at
   compile time by Cargo features.

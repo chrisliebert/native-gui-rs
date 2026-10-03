@@ -23,7 +23,7 @@ Without a strictly defined architectural contract, subtle semantic divergences e
 3. In-flight IME preedit strings can leave lingering visual artifacts when focus shifts.
 4. Custom text editors and `Canvas` surfaces lack a unified mechanism to report caret geometry to system IME candidate windows.
 
-This document establishes the normative architectural contract for keyboard input, text generation, IME composition lifecycle, accelerator precedence, and caret metrics for `native-gui-rs`.
+This document establishes the normative architectural contract for keyboard input, text generation, IME composition lifecycle, accelerator precedence, and caret metrics for `nrg`.
 
 ---
 

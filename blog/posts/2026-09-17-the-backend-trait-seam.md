@@ -8,7 +8,7 @@ summary: "An 80-method trait, three platform implementations, and the design dec
 
 In cross-platform GUI architecture, the hardest problem is rarely rendering pixels or dispatching events. The hardest problem is deciding where the platform stops and the application begins. Draw the line too low, and application code is littered with platform-specific conditional compilation, leaky handle types, and subtle lifecycle mismatches. Draw the line too high, and the abstractions become heavy, emulated facsimiles that look foreign on every desktop and perform poorly.
 
-In `native-gui-rs`, that boundary is an explicit, monomorphic Rust trait: [`Backend`](file:///c:/Users/cbert/Projects/native-gui-rs/src/ui.rs#L50). The trait sits at the seam between "what the app wants" and "how the platform delivers it." Above the seam lives [`Ui<B: Backend>`](file:///c:/Users/cbert/Projects/native-gui-rs/src/ui.rs#L532), an entirely safe Rust container that manages the widget tree, orchestrates declarative flexbox layout via Taffy, runs transactional property verification, and coordinates cross-thread event queues. Below the seam live the concrete backend implementations: Win32 on Windows (`windows_win32.rs`), GTK4 on Linux (`linux_gtk.rs`), Cocoa on macOS (`macos_cocoa.rs`, currently in active development), and `MockBackend` (`mock.rs`), our headless semantic oracle.
+In `nrg`, that boundary is an explicit, monomorphic Rust trait: [`Backend`](file:///c:/Users/cbert/Projects/nrg/src/ui.rs#L50). The trait sits at the seam between "what the app wants" and "how the platform delivers it." Above the seam lives [`Ui<B: Backend>`](file:///c:/Users/cbert/Projects/nrg/src/ui.rs#L532), an entirely safe Rust container that manages the widget tree, orchestrates declarative flexbox layout via Taffy, runs transactional property verification, and coordinates cross-thread event queues. Below the seam live the concrete backend implementations: Win32 on Windows (`windows_win32.rs`), GTK4 on Linux (`linux_gtk.rs`), Cocoa on macOS (`macos_cocoa.rs`, currently in active development), and `MockBackend` (`mock.rs`), our headless semantic oracle.
 
 The contract is intentionally explicit. Backends own their native platform handles; the trait owns the vocabulary. A platform backend decides whether a button is an `HWND`, a `GtkButton`, an `NSButton`, or a recorded state vector in memory. The trait only mandates that `set_text(button, "Save")` reaches that entity correctly or fails with an explicit typed error. Today, the `Backend` trait comprises 80 methods organized into 13 functional subsystems. This post examines how that seam is structured, how default implementations are constrained to prevent silent failures, how kind-guards prevent misuse, and what static dispatch buys us in terms of safety and runtime efficiency.
 
@@ -47,7 +47,7 @@ flowchart TD
 
 ### 1. Widget Lifecycle & Hierarchy (7 methods)
 Controls the creation, parentage, visibility, and destruction of native widgets:
-- `create_widget`: Instantiates the native control from a shared [`WidgetSpec`](file:///c:/Users/cbert/Projects/native-gui-rs/src/widgets.rs#L775).
+- `create_widget`: Instantiates the native control from a shared [`WidgetSpec`](file:///c:/Users/cbert/Projects/nrg/src/widgets.rs#L775).
 - `add_child` & `reparent`: Manages the visual container hierarchy.
 - `show` & `hide`: Toggles visibility without deallocating native state.
 - `remove`: Recursively frees native controls, custom brushes, and OS resources.
@@ -103,7 +103,7 @@ Structural UI composition:
 - `set_toolbar_items` & `set_toolbar_orientation`: Native application toolbars supporting buttons, toggle tools, and separators.
 
 ### 9. Advanced Control Hosting (1 method)
-- `host_advanced_control`: Mounts complex composite components (such as our two-phase transactional PropertyGrid) inside a native host widget, returning an [`AdvancedHostCapabilities`](file:///c:/Users/cbert/Projects/native-gui-rs/src/advanced/mod.rs) record.
+- `host_advanced_control`: Mounts complex composite components (such as our two-phase transactional PropertyGrid) inside a native host widget, returning an [`AdvancedHostCapabilities`](file:///c:/Users/cbert/Projects/nrg/src/advanced/mod.rs) record.
 
 ### 10. Event Loop & Threading (3 methods)
 Low-level loop integration:
@@ -134,7 +134,7 @@ Host environment queries:
 
 One of the most dangerous design traps when defining a large trait in Rust is providing blank default implementations like `fn foo(&mut self) -> GuiResult<()> { Ok(()) }`. In GUI frameworks, a blank default turns an unsupported feature into a silent bug: an application asks to set keyboard focus, enable a close guard, or mount a toolbar; the backend does nothing; the function returns `Ok(())`; and the user experiences a broken interface.
 
-In `native-gui-rs`, default implementations are subject to a strict architectural policy. Every default method must fall into one of three well-defined archetypes:
+In `nrg`, default implementations are subject to a strict architectural policy. Every default method must fall into one of three well-defined archetypes:
 
 | Archetype | Semantics | When Used | Representative Examples |
 |---|---|---|---|
@@ -200,7 +200,7 @@ In an 80-method contract supporting 30 distinct widget kinds, how do you prevent
 
 Earlier iterations of the library handled this with ad-hoc `match` statements inside each setter in `Ui`, duplicated inside each backend. Over time, subtle drift occurred: Win32 allowed certain operations that GTK forbade, or a new widget kind was added without updating every backend's validation arm.
 
-We solved this definitively with the [`WidgetProperty`](file:///c:/Users/cbert/Projects/native-gui-rs/src/widgets.rs#L116) applicability table. The matrix defines the valid intersection between all 38 property operations and all 30 widget kinds:
+We solved this definitively with the [`WidgetProperty`](file:///c:/Users/cbert/Projects/nrg/src/widgets.rs#L116) applicability table. The matrix defines the valid intersection between all 38 property operations and all 30 widget kinds:
 
 $$\text{Matrix Dimensions: } 38 \text{ Properties} \times 30 \text{ Widget Kinds} = 1{,}140 \text{ Cells}$$
 
@@ -246,7 +246,7 @@ impl WidgetProperty {
 
 Guard enforcement happens on **both sides of the seam** as a deliberate defense-in-depth measure:
 
-1. **Frontend Validation (`Ui`):** When [`Ui::set_checked`](file:///c:/Users/cbert/Projects/native-gui-rs/src/ui.rs#L894) is called, it invokes `self.require_property(widget_id, WidgetProperty::Checked)`. If the target widget is a `Button`, the operation is aborted before any backend call occurs, returning `Err(GuiError::UnsupportedWidget("set_checked"))`.
+1. **Frontend Validation (`Ui`):** When [`Ui::set_checked`](file:///c:/Users/cbert/Projects/nrg/src/ui.rs#L894) is called, it invokes `self.require_property(widget_id, WidgetProperty::Checked)`. If the target widget is a `Button`, the operation is aborted before any backend call occurs, returning `Err(GuiError::UnsupportedWidget("set_checked"))`.
 2. **Backend Defense-in-Depth:** In native backends (e.g. `windows_win32.rs`), the setter executes `self.ensure_property(widget_id, WidgetProperty::Checked)` against its internal widget records. If a bug or reentrant event dispatch bypassed the frontend, the native backend refuses to issue an invalid Win32 message (such as `BM_SETCHECK` to a non-button window handle).
 
 Because both frontend and backend query the exact same table (`WidgetProperty::applicable_kinds()`), guard drift is mathematically impossible. A property either applies to a widget kind across all backends, or it applies to none.
@@ -255,7 +255,7 @@ Because both frontend and backend query the exact same table (`WidgetProperty::a
 
 ## What Static Dispatch Buys You
 
-`native-gui-rs` deliberately avoids dynamic dispatch (`Box<dyn Backend>`) on the UI manager. Instead, the application entry point is parameterized over the concrete backend type:
+`nrg` deliberately avoids dynamic dispatch (`Box<dyn Backend>`) on the UI manager. Instead, the application entry point is parameterized over the concrete backend type:
 
 ```rust
 pub struct Ui<B: Backend> {
@@ -285,7 +285,7 @@ Static dispatch preserves the ability to add associated types to the `Backend` t
 
 ## The Safety Quarantine
 
-The core architectural invariant of `native-gui-rs` is that **the trait boundary is the safety boundary.** 
+The core architectural invariant of `nrg` is that **the trait boundary is the safety boundary.** 
 
 Building native desktop GUIs requires interfacing with platform APIs written in C, C++, or Objective-C: Win32 message pumps, COM interfaces, GObject hierarchies, and Cocoa runtime message dispatch. These APIs are inherently unsafe in Rust terms. They involve raw pointers, unchecked casts, thread-affinity requirements, and manual memory management.
 
@@ -307,6 +307,6 @@ If an invalid pointer or memory corruption occurs due to a Win32 subclassing bug
 
 ## Conclusion
 
-The `Backend` trait is not just an interface; it is an architectural contract. By keeping the vocabulary strictly platform-agnostic, enforcing honest error responses over silent default successes, centralizing kind guards in an exhaustive applicability matrix, and quarantining all unsafe FFI below the seam, `native-gui-rs` achieves something rare in cross-platform GUI toolkits:
+The `Backend` trait is not just an interface; it is an architectural contract. By keeping the vocabulary strictly platform-agnostic, enforcing honest error responses over silent default successes, centralizing kind guards in an exhaustive applicability matrix, and quarantining all unsafe FFI below the seam, `nrg` achieves something rare in cross-platform GUI toolkits:
 
 A system that gives you real native controls on Win32, GTK4, and Cocoa, while keeping your application logic 100% safe, testable in headless CI via `MockBackend`, and free from platform-specific compromise.

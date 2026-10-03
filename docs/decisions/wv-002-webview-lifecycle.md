@@ -15,7 +15,7 @@
 
 ## 1. Problem statement and context
 
-The native-gui-rs project positions itself as a native desktop GUI toolkit ("native platform controls,
+The nrg project positions itself as a native desktop GUI toolkit ("native platform controls,
 no webview shell"). However, real-world productivity applications frequently require embedding
 web-rendered documents, OAuth/SSO login surfaces, or third-party web content without sacrificing
 the native host application shell.

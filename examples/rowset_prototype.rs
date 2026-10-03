@@ -12,8 +12,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{GuiResult, Ui, WidgetId, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{GuiResult, Ui, WidgetId, WidgetKind};
 
 /// Application-owned row identity. The model never mints or reuses one.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

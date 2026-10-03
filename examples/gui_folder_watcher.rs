@@ -12,8 +12,8 @@ mod folder_watcher_core;
 use folder_watcher_core::{
     prepare_demo_folder, spawn_pump, write_sample_file, PumpHandle, SnapshotSource,
 };
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use nrg::app::{self, App, AppFlow};
+use nrg::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -89,7 +89,7 @@ impl<B: Backend> App<B> for FolderWatcherApp {
 
         // Seed the scratch folder so the first poll has something to report.
         prepare_demo_folder(&self.folder)
-            .map_err(|error| native_gui_rs::GuiError::Backend(error.to_string()))?;
+            .map_err(|error| nrg::GuiError::Backend(error.to_string()))?;
 
         let proxy = ui.task_proxy();
         self.pump = Some(spawn_pump(

@@ -1,6 +1,6 @@
 ---
 name: dispatch-wave
-description: 'Optimize docs/backlog.md into conflict-free workstream lanes and dispatch a verified wave of concurrent VS Code `code chat` agent sessions to complete them at maximum throughput. Use when asked to dispatch concurrent agents, parallelize backlog work, optimize the backlog for concurrent workstreams, run a multi-agent wave, or maximize backlog throughput in native-gui-rs. Covers lane design (disjoint file scopes), dispatch prerequisites (.vscode/settings.json auto-approve + lane briefs under target/dispatch/), verified dispatch (claim-confirmation and reworded retries for silent handoff drops), sibling-session coordination, capture-run collision rules, and row-closing/verification conventions.'
+description: 'Optimize docs/backlog.md into conflict-free workstream lanes and dispatch a verified wave of concurrent VS Code `code chat` agent sessions to complete them at maximum throughput. Use when asked to dispatch concurrent agents, parallelize backlog work, optimize the backlog for concurrent workstreams, run a multi-agent wave, or maximize backlog throughput in nrg. Covers lane design (disjoint file scopes), dispatch prerequisites (.vscode/settings.json auto-approve + lane briefs under target/dispatch/), verified dispatch (claim-confirmation and reworded retries for silent handoff drops), sibling-session coordination, capture-run collision rules, and row-closing/verification conventions.'
 argument-hint: 'Optional: lane count target (default 5) and rows to prioritize — e.g. "5 lanes, prioritize Win32"'
 ---
 

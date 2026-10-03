@@ -368,7 +368,7 @@ fn main() {
         paint_shell_core::save_path(&chrome, Some(std::path::Path::new("/app-data")));
     let app_data_ok = app_data_path
         == std::path::Path::new("/app-data")
-            .join("native-gui-rs")
+            .join("nrg")
             .join("paint")
             .join("untitled.png");
     let temp_fallback_ok =

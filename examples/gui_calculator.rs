@@ -34,19 +34,19 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::declarative::{Button as DeclButton, Container, DeclarativeUi, Label, Window};
+use nrg::declarative::{Button as DeclButton, Container, DeclarativeUi, Label, Window};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::Color;
+use nrg::Color;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId};
+use nrg::{Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -324,7 +324,7 @@ fn main() {
                         paste_requested = true;
                     } else if item_id == mi_about {
                         pending_status =
-                            Some("Calculator — native-gui-rs demo (v0.1.1)".to_owned());
+                            Some("Calculator — nrg demo (v0.1.1)".to_owned());
                     } else if item_id == mi_standard {
                         mode_toggle = Some(false);
                     } else if item_id == mi_scientific {

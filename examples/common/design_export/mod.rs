@@ -8,7 +8,7 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use native_gui_rs::WidgetKind;
+use nrg::WidgetKind;
 
 use super::wysiwyg_editor::document::{DesignDocument, LayoutProps, NodeId};
 use super::wysiwyg_editor::{json, preview};

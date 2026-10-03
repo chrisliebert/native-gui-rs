@@ -4,7 +4,7 @@
 #[path = "common/spreadsheet_app.rs"]
 mod spreadsheet_app;
 
-use native_gui_rs::{app, GuiResult};
+use nrg::{app, GuiResult};
 
 fn main() -> GuiResult<()> {
     if !app::has_native_backend() {

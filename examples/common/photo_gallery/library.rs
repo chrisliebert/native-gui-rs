@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use native_gui_rs::TaskToken;
+use nrg::TaskToken;
 
 /// Entry bound for a single scan (PRD section 7.3); reaching it marks the
 /// outcome as truncated instead of walking an unbounded tree.
@@ -314,8 +314,8 @@ impl PhotoSource for MockPhotoSource {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::backend::mock::MockBackend;
-    use native_gui_rs::{TaskToken, Ui, UiProxy};
+    use nrg::backend::mock::MockBackend;
+    use nrg::{TaskToken, Ui, UiProxy};
 
     fn token() -> (UiProxy, TaskToken) {
         let mut ui = Ui::new(MockBackend::default());

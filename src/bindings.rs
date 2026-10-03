@@ -8,10 +8,10 @@
 //! dirty flags per widget:
 //!
 //! ```no_run
-//! use native_gui_rs::backend::mock::MockBackend;
-//! use native_gui_rs::{Bindings, Ui, WidgetKind};
+//! use nrg::backend::mock::MockBackend;
+//! use nrg::{Bindings, Ui, WidgetKind};
 //!
-//! # fn main() -> native_gui_rs::GuiResult<()> {
+//! # fn main() -> nrg::GuiResult<()> {
 //! let mut ui = Ui::new(MockBackend::default());
 //! let status = ui.create(WidgetKind::Label, Some("0"))?;
 //! let mut bindings = Bindings::new();

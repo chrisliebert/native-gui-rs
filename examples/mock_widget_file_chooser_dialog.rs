@@ -7,8 +7,8 @@
 //! close event flow is replayed through the Mock event queue exactly like the
 //! native dispatch loop.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{FileChooserMode, GuiError, Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{FileChooserMode, GuiError, Ui, UiEvent, WidgetKind};
 
 struct Harness {
     scenarios: usize,

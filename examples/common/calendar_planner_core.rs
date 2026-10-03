@@ -6,7 +6,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 pub const SCHEMA_VERSION: u32 = 1;
-pub const APP_DIR: &str = "native-gui-rs/calendar-planner";
+pub const APP_DIR: &str = "nrg/calendar-planner";
 pub const FILE_NAME: &str = "appointments.tsv";
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -3,16 +3,16 @@ title: "State of the Project: What Ships, What Doesn't, What's Next"
 date: 2026-09-17
 author: "Chris Liebert"
 tags: [progress, roadmap]
-summary: "An honest accounting of where native-gui-rs stands — measured in tests, benchmarks, and gaps."
+summary: "An honest accounting of where nrg stands — measured in tests, benchmarks, and gaps."
 ---
 
 Most cross-platform GUI libraries begin with an audacious promise: *"write once, run anywhere."* They claim a single abstraction will render identical, native, fast interfaces across desktop platforms without compromise.
 
-`native-gui-rs` was founded on a different premise: **a smaller, verifiable promise.**
+`nrg` was founded on a different premise: **a smaller, verifiable promise.**
 
 Rather than chasing universal abstractions that paper over platform differences with simulated controls or bundled browser engines, this project asks: what is the minimal, sound contract required to drive genuine OS controls through idiomatic Rust? Where can platform behavior be legitimately normalized, and where must platform variance be exposed as a typed contract?
 
-Today marks a major milestone for `native-gui-rs`. Following a formal academic dissertation re-examination and an intensive engineering sprint, we are publishing an unvarnished state-of-the-project accounting: what ships and works reliably, what is partial, what does not work yet, and what we are building next.
+Today marks a major milestone for `nrg`. Following a formal academic dissertation re-examination and an intensive engineering sprint, we are publishing an unvarnished state-of-the-project accounting: what ships and works reliably, what is partial, what does not work yet, and what we are building next.
 
 ---
 
@@ -41,7 +41,7 @@ These figures reflect a desktop foundation where architectural growth is strictl
 
 ### Win32 + GTK4 Native Parity
 
-`native-gui-rs` uses compile-time backend polymorphism via `Ui<B: Backend>`. Application code drives a uniform API, while static dispatch routes calls directly to the platform backend without vtable overhead:
+`nrg` uses compile-time backend polymorphism via `Ui<B: Backend>`. Application code drives a uniform API, while static dispatch routes calls directly to the platform backend without vtable overhead:
 
 ```rust
 pub struct Ui<B: Backend> {
@@ -62,24 +62,24 @@ To prevent capability drift, all widget property setters consult a centralized t
 
 ### Performance: Proving the PRD Budgets
 
-A core motivation for `native-gui-rs` is eliminating the resource overhead of webview shells and immediate-mode canvas renderers.
+A core motivation for `nrg` is eliminating the resource overhead of webview shells and immediate-mode canvas renderers.
 
 We maintain a Criterion benchmark suite (`benches/`) and an automated cross-framework harness (`scripts/benchmarks/run_comparison.ps1`). Every figure is measured directly on release builds with real OS controls:
 
 | Framework / Implementation | Binary Size | Time-to-Window (median) | Private Commit (RAM) | Working Set RSS |
 |---|---|---|---|---|
-| **native-gui-rs (Win32)** | **0.67 MiB** | 415.4 ms | **2.44 MiB** | **16.84 MiB** |
+| **nrg (Win32)** | **0.67 MiB** | 415.4 ms | **2.44 MiB** | **16.84 MiB** |
 | **Tauri 2 (WebView2)** | 6.68 MiB | 391.3 ms | ~15.0 MiB | 29.64 MiB |
 | **iced 0.13 (wgpu + tiny-skia)**| 8.88 MiB | 1222.0 ms | ~48.0 MiB | 129.71 MiB |
 | **egui 0.32 (eframe glow)** | 3.67 MiB | 738.8 ms | ~22.0 MiB | 65.58 MiB |
 
 - **Binary footprint:** At **0.67 MiB**, our standalone executable is **10× smaller than Tauri** and **13× smaller than iced**, embedding no Chromium runtime or web bundles.
-- **Memory disambiguation:** We distinguish *Private Commit* (heap and unshared allocations) from *Working Set RSS* (total mapped pages including shared OS DLLs). At **2.44 MiB private commit**, `native-gui-rs` uses **6× less private memory than Tauri** and **20× less than iced**.
+- **Memory disambiguation:** We distinguish *Private Commit* (heap and unshared allocations) from *Working Set RSS* (total mapped pages including shared OS DLLs). At **2.44 MiB private commit**, `nrg` uses **6× less private memory than Tauri** and **20× less than iced**.
 - **PRD budgets:** Our PRD (`prd.md`) mandates widget mutations < 100 µs on 10,000 nodes. In Criterion benchmarks under `MockBackend`, `set_text` executes in **77–103 ns** and `set_background_color` in **26–41 ns** (~1,000× margin). Event poll dispatch takes **60–93 ns** (< 1 ms budget).
 
 ### Testing: Mock-First Methodology and Hard-Won Lessons
 
-GUI code is notoriously fragile in CI. `native-gui-rs` relies on a **Mock-First** architecture centered on `MockBackend`.
+GUI code is notoriously fragile in CI. `nrg` relies on a **Mock-First** architecture centered on `MockBackend`.
 
 `MockBackend` is the project's **semantic oracle**. Implementing all 80 `Backend` methods, it maintains an in-memory widget hierarchy, records layout reflows, and provides deterministic event injection. Developers test complex multi-window workflows, tab cycling, focus traversal, and background tasks in headless unit tests running in milliseconds without a display server.
 
@@ -163,11 +163,11 @@ Our immediate roadmap focuses on specific architectural debts:
 
 ---
 
-## How to Evaluate native-gui-rs
+## How to Evaluate nrg
 
 If you are evaluating GUI libraries for your next Rust desktop application, do not take our word for it, and do not rely on marketing claims.
 
-Evaluate `native-gui-rs` through its concrete verification artifacts:
+Evaluate `nrg` through its concrete verification artifacts:
 
 1. **Inspect the Testing Matrix:** Read [`docs/quality/testing-matrix.md`](../../docs/quality/testing-matrix.md) to review our L0 through L4 verification taxonomy across all platforms.
 2. **Review the Benchmarks:** Examine [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) and [`docs/benchmarks/benchmark-results.md`](../../docs/benchmarks/benchmark-results.md) for hardware protocols, reproduction commands, and memory disambiguation.
@@ -179,7 +179,7 @@ To verify the library on your own machine:
 ```bash
 # Clone the repository
 git clone https://github.com/chrisliebert/native-gui-rs.git
-cd native-gui-rs
+cd nrg
 
 # Run all 253 headless core library tests (completes in seconds)
 cargo test
@@ -194,4 +194,4 @@ cargo run --features windows-backend --example gui_widget_button
 cargo run --features windows-backend --example gui_controls_lab
 ```
 
-The best way to evaluate `native-gui-rs` is to run its tests, inspect its memory footprint in Task Manager or `ps`, read its error messages, and try to break its contracts. We have built this project to be verified, not merely believed.
+The best way to evaluate `nrg` is to run its tests, inspect its memory footprint in Task Manager or `ps`, read its error messages, and try to break its contracts. We have built this project to be verified, not merely believed.

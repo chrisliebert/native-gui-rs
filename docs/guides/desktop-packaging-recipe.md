@@ -6,7 +6,7 @@
 
 Converting a native Rust application into a polished desktop product requires more than running `cargo build --release`. Desktop operating systems require native application manifests, high-resolution multi-size icons, operating-system-specific installer packages or containerized bundles, and cryptographic code signatures with timestamping to satisfy platform gatekeepers (Windows SmartScreen and macOS Gatekeeper).
 
-This guide provides end-to-end recipes and production-ready configuration files for packaging applications built with `native-gui-rs` (`nrg`) across Windows, Linux, and macOS.
+This guide provides end-to-end recipes and production-ready configuration files for packaging applications built with `nrg` (`nrg`) across Windows, Linux, and macOS.
 
 ---
 
@@ -182,7 +182,7 @@ fn main() {
 ```
 
 > [!IMPORTANT]
-> While `native-gui-rs` calls `SetProcessDpiAwarenessContext` programmatically at runtime, Windows kernel loader initializes visual styles (ComCtl32 v6) **before** your application's `main()` runs. The embedded manifest is required for controls to use modern Windows themes rather than pre-XP styles.
+> While `nrg` calls `SetProcessDpiAwarenessContext` programmatically at runtime, Windows kernel loader initializes visual styles (ComCtl32 v6) **before** your application's `main()` runs. The embedded manifest is required for controls to use modern Windows themes rather than pre-XP styles.
 
 ---
 
@@ -350,7 +350,7 @@ Create `assets/linux/com.example.MyApp.metainfo.xml`:
   <name>MyApp</name>
   <summary>Native GTK 4 application written in Rust</summary>
   <description>
-    <p>A fast, native desktop application built with native-gui-rs.</p>
+    <p>A fast, native desktop application built with nrg.</p>
   </description>
   <launchable type="desktop-id">com.example.MyApp.desktop</launchable>
   <provides>

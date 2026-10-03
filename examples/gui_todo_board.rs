@@ -12,8 +12,8 @@
 #[path = "common/todo_board.rs"]
 mod todo_board;
 
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId};
+use nrg::app::{self, App, AppFlow};
+use nrg::{Backend, GuiResult, Ui, UiEvent, WidgetId};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 

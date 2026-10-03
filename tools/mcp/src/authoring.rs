@@ -5,7 +5,7 @@
 //! checkout, and return text the caller applies — no file writes. The design
 //! tools (`design_validate`, `design_to_rust`) live in [`crate::design`].
 //!
-//! - `widget_props` reads the [`native_gui_rs::WidgetProperty`] table: the
+//! - `widget_props` reads the [`nrg::WidgetProperty`] table: the
 //!   single source of truth behind every `Ui::set_*` kind guard.
 //! - `ui_snippet` generates `ui!` (DX-006), `Node` (dynamic trees), and
 //!   `Bindings` (DX-005) code whose attribute vocabulary is validated against
@@ -16,7 +16,7 @@
 
 use std::path::Path;
 
-use native_gui_rs::{WidgetKind, WidgetProperty};
+use nrg::{WidgetKind, WidgetProperty};
 use serde_json::{json, Value};
 
 use crate::design;
@@ -569,7 +569,7 @@ fn attr_parts(attrs: &Attrs) -> Vec<String> {
         parts.push(format!("value: {value}"));
     }
     if let Some((r, g, b)) = attrs.bg {
-        parts.push(format!("bg: native_gui_rs::Color::rgb({r}, {g}, {b})"));
+        parts.push(format!("bg: nrg::Color::rgb({r}, {g}, {b})"));
     }
     parts
 }
@@ -626,7 +626,7 @@ impl UiMacroWriter {
                 _ => {
                     let kind = design::kind_name(node.kind);
                     self.code.push_str(&format!(
-                        "{indent}any {name}{attr_group}: [native_gui_rs::WidgetKind::{kind}],\n"
+                        "{indent}any {name}{attr_group}: [nrg::WidgetKind::{kind}],\n"
                     ));
                     if let Some(text) = &node.text {
                         self.follow_ups.push(format!(
@@ -645,7 +645,7 @@ fn binding_lines(bindings: &[Binding]) -> Vec<String> {
     if bindings.is_empty() {
         return lines;
     }
-    lines.push("let mut bindings = native_gui_rs::Bindings::new();".to_owned());
+    lines.push("let mut bindings = nrg::Bindings::new();".to_owned());
     for binding in bindings {
         let call = match binding.writer.as_str() {
             "text" => format!(
@@ -707,7 +707,7 @@ fn generate_ui_macro(root: &SnippetNode, title: &str, bindings: &[Binding]) -> S
     };
     let mut code = String::new();
     code.push_str(&format!(
-        "native_gui_rs::ui! {{ ui =>\n    window {}{attr_group}: {} => {{\n",
+        "nrg::ui! {{ ui =>\n    window {}{attr_group}: {} => {{\n",
         root.id,
         literal(title)
     ));
@@ -751,7 +751,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
         setters: &mut String,
     ) {
         ids.push_str(&format!(
-            "let mut {} = native_gui_rs::WidgetId(0);\n",
+            "let mut {} = nrg::WidgetId(0);\n",
             node.id
         ));
         for child in &node.children {
@@ -760,7 +760,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
         let kind = design::kind_name(node.kind);
         let bind = if is_root { "let mut" } else { "let" };
         let mut lines = vec![format!(
-            "{bind} node_{0} = native_gui_rs::declarative::Node::new(native_gui_rs::WidgetKind::{kind})",
+            "{bind} node_{0} = nrg::declarative::Node::new(nrg::WidgetKind::{kind})",
             node.id
         )];
         if let Some(text) = &node.text {
@@ -776,7 +776,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
                 "Column"
             };
             lines.push(format!(
-                ".flex_direction(native_gui_rs::taffy::style::FlexDirection::{variant})"
+                ".flex_direction(nrg::taffy::style::FlexDirection::{variant})"
             ));
         }
         if let Some(gap) = node.attrs.gap {
@@ -787,7 +787,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
         }
         if let Some((r, g, b)) = node.attrs.bg {
             lines.push(format!(
-                ".bg_color(native_gui_rs::Color::rgb({r}, {g}, {b}))"
+                ".bg_color(nrg::Color::rgb({r}, {g}, {b}))"
             ));
         }
         for child in &node.children {
@@ -835,7 +835,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
     code.push_str(&ids);
     code.push_str(&declarations);
     code.push_str(&format!(
-        "native_gui_rs::declarative::DeclarativeUi::render(ui, &mut node_{}).expect(\"ui_snippet: render\");\n",
+        "nrg::declarative::DeclarativeUi::render(ui, &mut node_{}).expect(\"ui_snippet: render\");\n",
         root.id
     ));
     code.push_str(&setters);
@@ -940,8 +940,8 @@ const GUI_TEMPLATE: &str = r#"//! __TITLE__ — native half of the `__NAME__` ex
 //! sync. State and rules that grow beyond this demo move into
 //! `examples/common/__NAME___core.rs` with the pair consuming it (AGENTS.md).
 
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use nrg::app::{self, App, AppFlow};
+use nrg::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 struct __APP_STRUCT__ {
     status: WidgetId,
@@ -983,8 +983,8 @@ const MOCK_TEMPLATE: &str = r#"//! Headless walkthrough for the `__NAME__` examp
 //! Drives the same `UiEvent`s the native twin consumes and asserts the
 //! behavior without a display; runs headlessly with default features.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, UiEvent, WidgetKind};
 
 fn main() {
     let mut ui = Ui::new(MockBackend::default());
@@ -1247,7 +1247,7 @@ mod tests {
         );
         assert!(!is_error, "{payload}");
         let code = payload["code"].as_str().unwrap();
-        assert!(code.contains("native_gui_rs::ui! { ui =>"), "{code}");
+        assert!(code.contains("nrg::ui! { ui =>"), "{code}");
         assert!(code.contains("window root: \"Demo\" => {"), "{code}");
         assert!(
             code.contains("label greeting (size: (120, 24), tooltip: \"Tip\"): \"Hello\","),
@@ -1259,7 +1259,7 @@ mod tests {
         );
         assert!(code.contains("slider zoom (value: 7),"), "{code}");
         assert!(
-            code.contains("any format: [native_gui_rs::WidgetKind::ComboBox],"),
+            code.contains("any format: [nrg::WidgetKind::ComboBox],"),
             "{code}"
         );
         assert!(
@@ -1292,14 +1292,14 @@ mod tests {
         assert!(!is_error, "{payload}");
         let code = payload["code"].as_str().unwrap();
         assert!(
-            code.contains("let mut status = native_gui_rs::WidgetId(0);"),
+            code.contains("let mut status = nrg::WidgetId(0);"),
             "{code}"
         );
         assert!(
-            code.contains("let node_status = native_gui_rs::declarative::Node::new(native_gui_rs::WidgetKind::Label)"),
+            code.contains("let node_status = nrg::declarative::Node::new(nrg::WidgetKind::Label)"),
             "{code}"
         );
-        assert!(code.contains("let mut node_root = native_gui_rs::declarative::Node::new(native_gui_rs::WidgetKind::Window)"), "{code}");
+        assert!(code.contains("let mut node_root = nrg::declarative::Node::new(nrg::WidgetKind::Window)"), "{code}");
         assert!(code.contains(".text(\"Dynamic\")"), "{code}");
         assert!(code.contains(".child(node_status)"), "{code}");
         assert!(code.contains(".bind_id(&mut root);"), "{code}");

@@ -12,7 +12,7 @@
 
 Accessibility on macOS is provided by the VoiceOver screen reader, Switch Control, and accessibility inspectors communicating via Apple's Accessibility APIs. On modern macOS (OS X 10.10+), AppKit exposes the formal `NSAccessibility` protocol (`NSAccessibilityElement`, `NSAccessibilityProtocol`), which replaces legacy informal NSAccessibility attribute methods (`accessibilityAttributeValue:`).
 
-To ensure that applications created with `native-gui-rs` are first-class citizens on macOS:
+To ensure that applications created with `nrg` are first-class citizens on macOS:
 1. Every widget must expose an appropriate `NSAccessibilityRole` corresponding to its semantic `AccessibleRole`.
 2. Accessible labels (`accessibilityLabel`) and help descriptions (`accessibilityHelp`) must faithfully reflect application metadata configured via `WidgetSpec.accessibility` or dynamic setters (`set_accessible_name`, `set_accessible_description`).
 3. Layout containers and decorative elements must not pollute the VoiceOver accessibility hierarchy (`isAccessibilityElement = NO`), while interactive controls must remain accessible (`isAccessibilityElement = YES`).

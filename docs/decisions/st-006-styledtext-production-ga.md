@@ -35,13 +35,13 @@ Most text editor components fail when moving from simple demos to production env
 - **UI Freezes:** Synchronous file reading blocks the platform event pump, causing the OS to report the window as "Not Responding".
 - **Screen Reader Invisibility:** Assistive technology treats foreign custom-drawn text canvases as opaque black boxes, locking out visually impaired engineers.
 
-`native-gui-rs` addresses each of these failure modes systematically in the final GA tier.
+`nrg` addresses each of these failure modes systematically in the final GA tier.
 
 ---
 
 ## 3. Core Domain Model & Public API Contract
 
-The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and re-exported via `native_gui_rs::styled_text::*`.
+The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and re-exported via `nrg::styled_text::*`.
 
 ### 3.1 Group S17: Shared Documents & Multi-View
 
@@ -184,9 +184,9 @@ All StyledText implementations must satisfy the following performance ceilings w
 
 ## 7. wxStyledTextCtrl Migration Guide
 
-For developers migrating legacy wxWidgets applications to `native-gui-rs`:
+For developers migrating legacy wxWidgets applications to `nrg`:
 
-| wxStyledTextCtrl Method | native-gui-rs Equivalent | Architectural Advantage |
+| wxStyledTextCtrl Method | nrg Equivalent | Architectural Advantage |
 |---|---|---|
 | `CreateDocument()` / `SetDocPointer()` | `ui.styled_text(w)?.create_document()?` / `set_active_document()` | Type-safe handles; memory leaks prevented by Rust RAII. |
 | `AddText(len, str)` | `ui.styled_text(w)?.append_text("...")` | Strict UTF-8 verification; no buffer overflows. |

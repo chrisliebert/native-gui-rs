@@ -8,8 +8,8 @@
 mod controls_lab;
 
 use controls_lab::{Category, LabState};
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use nrg::app::{self, App, AppFlow};
+use nrg::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 /// Widget ids created by [`build_widgets`].
 #[derive(Clone, Copy)]

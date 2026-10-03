@@ -19,8 +19,8 @@ mod example_browser_app;
 mod example_browser_core;
 
 use example_browser_app::ExampleBrowser;
-use native_gui_rs::app;
-use native_gui_rs::GuiResult;
+use nrg::app;
+use nrg::GuiResult;
 use std::path::PathBuf;
 
 fn main() -> GuiResult<()> {

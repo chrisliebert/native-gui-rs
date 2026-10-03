@@ -31,7 +31,7 @@
 This decision record specifies the **Cross-Platform GPU Surface Degradation and
 Capability Discovery Contract** (`CAP-026`), partially implemented in B-719.
 
-In `native-gui-rs`, high-performance graphics viewports (3D CAD, simulation,
+In `nrg`, high-performance graphics viewports (3D CAD, simulation,
 custom shader visualization) are modeled through the shared widget taxonomy.
 Win32 and Linux GTK4 expose host handles for `WidgetKind::VulkanCanvas`. Cocoa
 reports no Vulkan surface and returns
@@ -105,7 +105,7 @@ Native desktop operating systems have fragmented graphics acceleration ecosystem
    - MoltenVK requires an underlying `NSView` backed by a `CAMetalLayer` (`wantsLayer = YES`, `layer = [CAMetalLayer layer]`) and binds via `VK_EXT_metal_surface`.
    - On a clean macOS machine where MoltenVK is not bundled into the application bundle (`@rpath/libMoltenVK.dylib`) or installed system-wide via the Vulkan SDK, Vulkan calls fail with `VK_ERROR_INITIALIZATION_FAILED`.
 
-### 2.2 The Current Defect State in `native-gui-rs`
+### 2.2 The Current Defect State in `nrg`
 
 Prior to CAP-026:
 - `src/backend/macos_cocoa.rs` unconditionally rejects `WidgetKind::VulkanCanvas` inside `create_widget`:
@@ -322,7 +322,7 @@ When `GpuDegradationPolicy::Canvas2DFallback` is selected:
 
 ## 6. Forward-Looking Architecture: Native Metal Surface Bridging
 
-To achieve first-class GPU acceleration on macOS without requiring third-party translation layers, `native-gui-rs` defines the normative architecture for direct **Metal Surface Bridging**.
+To achieve first-class GPU acceleration on macOS without requiring third-party translation layers, `nrg` defines the normative architecture for direct **Metal Surface Bridging**.
 
 ### 6.1 The `MetalCanvas` Abstraction
 

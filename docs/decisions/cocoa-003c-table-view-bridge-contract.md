@@ -10,7 +10,7 @@
 
 ## 1. Context and Problem Statement
 
-Desktop collection widgets—`ListView`, `DataList`, `DataGrid`, and `TreeView`—present structured collections of records, trees, and tabular data. In `native-gui-rs`, these widgets share a high-level API for item population, multi-selection, row drag-and-drop, and cell/row activation.
+Desktop collection widgets—`ListView`, `DataList`, `DataGrid`, and `TreeView`—present structured collections of records, trees, and tabular data. In `nrg`, these widgets share a high-level API for item population, multi-selection, row drag-and-drop, and cell/row activation.
 
 On macOS (Cocoa/AppKit), collection rendering is governed by `NSTableView` and `NSOutlineView` hosted within an `NSScrollView`. AppKit relies entirely on the Objective-C runtime delegate and data source patterns:
 1. `NSTableViewDataSource` and `NSTableViewDelegate` are informal / formal Objective-C protocols requiring explicit selector signatures (`numberOfRowsInTableView:`, `tableView:objectValueForTableColumn:row:`, `tableViewSelectionDidChange:`).
@@ -67,7 +67,7 @@ The `NGRSTableBridge` instance implements the exact selector signatures required
 |---|---|---|
 | `numberOfRowsInTableView:` | Reports total item count. | Queries `collection_rows.len()` for the associated `widget_id`. |
 | `tableView:objectValueForTableColumn:row:` | Vends cell display text. | Retrieves text for row index and column identifier; returns autoreleased `NSString`. |
-| `tableView:pasteboardWriterForRow:` | Vends drag item for row. | Vends an `NSPasteboardItem` carrying custom UTI `rs.native-gui-rs.table-row`. |
+| `tableView:pasteboardWriterForRow:` | Vends drag item for row. | Vends an `NSPasteboardItem` carrying custom UTI `rs.nrg.table-row`. |
 
 ### 3.2 NSTableViewDelegate Methods
 
@@ -129,7 +129,7 @@ The `NGRSTableBridge` instance implements the exact selector signatures required
 
 When `Ui::set_row_drag(widget_id, is_source, is_target)` is enabled:
 1. **Source Registration**:
-   `[tableView registerForDraggedTypes:@[@"rs.native-gui-rs.table-row"]]`.
+   `[tableView registerForDraggedTypes:@[@"rs.nrg.table-row"]]`.
 2. **Drag Initiation (`tableView:pasteboardWriterForRow:`)**:
    When a drag gesture starts, the bridge serializes selected row indices into the pasteboard.
    The delegate method `tableView:draggingSession:willBeginAtPoint:forRowIndexes:` emits:
@@ -185,7 +185,7 @@ UiEvent::Activated {
 |---|---|---|
 | Single row selection | Fully Supported | N/A |
 | Multi-row selection | Fully Supported | N/A |
-| Row drag and drop | Fully Supported | UTI `rs.native-gui-rs.table-row` |
+| Row drag and drop | Fully Supported | UTI `rs.nrg.table-row` |
 | Row height customization | Fully Supported | Delegate `heightOfRow` |
 | Column width sizing | Fully Supported | `NSTableColumn.setWidth:` |
 | Frozen rows | Fully Supported | Group row float |
@@ -223,5 +223,5 @@ UiEvent::Activated {
 | `COCOA-TBL-011` | Column Width Adjustment | Call `set_data_grid_col_width(0, 150.0)`; verify `NSTableColumn.width` equals 150.0. |
 | `COCOA-TBL-012` | Frozen Columns Typed Refusal | Attempt `set_data_grid_frozen_panes` with leading_cols = 2; assert returns `UnsupportedCapability`. |
 | `COCOA-TBL-013` | Cell Range Selection Typed Refusal | Attempt `set_data_grid_selection`; assert returns `UnsupportedCapability("cell_range_selection")`. |
-| `COCOA-TBL-014` | Drag and Drop UTI Serialization | Initiate row drag; verify pasteboard contains `rs.native-gui-rs.table-row` payload. |
+| `COCOA-TBL-014` | Drag and Drop UTI Serialization | Initiate row drag; verify pasteboard contains `rs.nrg.table-row` payload. |
 | `COCOA-TBL-015` | Teardown and Delegate Nullification | Call `Ui::remove` on ListView; verify table delegate and data source pointers are set to `nil`. |

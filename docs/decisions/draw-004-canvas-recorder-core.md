@@ -8,7 +8,7 @@
 
 ## 1. Context and Problem Statement
 
-The initial Canvas implementation in `native-gui-rs` provided a minimal first-cut: an untyped `CanvasScene { primitives: Vec<CanvasPrimitive>, logical_width, logical_height }` with four integer-coordinate primitives (`Rect`, `Line`, `Text`, `Image`). While this demonstrated basic retained rendering on Win32 (GDI) and GTK4 (Cairo), it suffered from major architectural deficiencies:
+The initial Canvas implementation in `nrg` provided a minimal first-cut: an untyped `CanvasScene { primitives: Vec<CanvasPrimitive>, logical_width, logical_height }` with four integer-coordinate primitives (`Rect`, `Line`, `Text`, `Image`). While this demonstrated basic retained rendering on Win32 (GDI) and GTK4 (Cairo), it suffered from major architectural deficiencies:
 1. **Integer coordinates and missing vector geometry:** Lacked floating-point sub-pixel positioning, Bezier curves, arc/ellipse primitives, line caps, line joins, miter limits, dash patterns, and affine transforms.
 2. **Missing paint semantics:** No gradient support, fill rules (`NonZero`, `EvenOdd`), or compositing rules.
 3. **Inversion of control / callback hazards:** Classic toolkits (e.g., wxWidgets `wxPaintDC` / `EVT_PAINT`) execute user callbacks during the OS paint cycle. In modern native backends (such as GTK4/Wayland or Win32 with DWM/DirectComposition), application callbacks inside the paint handler lead to re-entrancy bugs, synchronization deadlock, missed damage regions, and unpredictable latency.

@@ -65,7 +65,7 @@ RIGHT_RUN = 100
 BLOB_MIN = 18
 BLOB_MAX = 40
 # Expected offsets of the red button centre from the window's top-left corner.
-# Every native-gui-rs example window in the 2026-09-17 capture set measures
+# Every nrg example window in the 2026-09-17 capture set measures
 # exactly (30, 30); foreign windows vary (System Settings uses (50, 50)), so
 # the range both admits rendering jitter and rejects look-alike chrome.
 LIGHT_OFFSET_MIN = 25

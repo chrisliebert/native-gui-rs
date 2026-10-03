@@ -5,8 +5,8 @@
 #[path = "spreadsheet_core.rs"]
 pub mod spreadsheet_core;
 
-use native_gui_rs::app::{App, AppFlow};
-use native_gui_rs::{
+use nrg::app::{App, AppFlow};
+use nrg::{
     Backend, ContainerDirection, GuiError, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use spreadsheet_core::{Sheet, COL_ITEM, COL_PRICE, COL_QTY, COL_TAXABLE, COL_TOTAL};
@@ -239,7 +239,7 @@ impl<B: Backend> App<B> for SpreadsheetApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::backend::mock::MockBackend;
+    use nrg::backend::mock::MockBackend;
 
     #[test]
     fn row_only_backend_fallback_counts_and_copies_complete_rows() {
@@ -300,7 +300,7 @@ mod tests {
     #[test]
     #[ignore = "requires an isolated X11 display and xdotool"]
     fn gtk_mouse_selection_and_clipboard() {
-        use native_gui_rs::backend::linux_gtk::GtkBackend;
+        use nrg::backend::linux_gtk::GtkBackend;
         use std::process::Command;
         use std::time::{Duration, Instant};
 

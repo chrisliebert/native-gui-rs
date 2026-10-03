@@ -6,8 +6,8 @@
 //! all-or-nothing validation of replacement lists, the silent programmatic
 //! state path, in-place patches, and removal.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{
+use nrg::backend::mock::MockBackend;
+use nrg::{
     GuiError, IconRole, ToolDisplay, ToolId, ToolSpec, ToolUpdate, ToolbarItem, ToolbarOrientation,
     Ui, UiEvent, WidgetKind,
 };
@@ -230,14 +230,14 @@ fn main() {
     )
     .expect("patch New");
     let patched = ui.widget(toolbar).expect("toolbar spec");
-    let new_tool = native_gui_rs::toolbar::find_tool(&patched.toolbar_items, ToolId(1))
+    let new_tool = nrg::toolbar::find_tool(&patched.toolbar_items, ToolId(1))
         .expect("New is still present");
     assert_eq!(new_tool.label, "New file");
     assert_eq!(new_tool.tooltip.as_deref(), Some("Create a document"));
     assert_eq!(new_tool.icon, Some(IconRole::Refresh));
     assert_eq!(new_tool.display, ToolDisplay::IconOnly);
     assert_eq!(
-        native_gui_rs::toolbar::find_tool(&patched.toolbar_items, ToolId(20))
+        nrg::toolbar::find_tool(&patched.toolbar_items, ToolId(20))
             .expect("Bold is still present")
             .label,
         "Bold",

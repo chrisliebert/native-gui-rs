@@ -125,7 +125,7 @@ that value. The model rejects an invalid pairing at insertion time rather than a
 a future backend to improvise one.
 
 ```rust
-use native_gui_rs::{PropertyEditor, PropertyModel, PropertyValue};
+use nrg::{PropertyEditor, PropertyModel, PropertyValue};
 
 let mut properties = PropertyModel::new();
 let layout = properties.add_category(None, "Layout")?;
@@ -159,7 +159,7 @@ and serialization do not change them. Keep the id in your application state and 
 the projection only to decide what is visible:
 
 ```rust
-use native_gui_rs::{ProjectionMode, PropertyModel};
+use nrg::{ProjectionMode, PropertyModel};
 
 fn labels(model: &PropertyModel) -> Vec<String> {
   model
@@ -208,7 +208,7 @@ may need validation or a policy veto. `PropertyModel` keeps those paths separate
 The programmatic path is short and deterministic:
 
 ```rust
-use native_gui_rs::PropertyValue;
+use nrg::PropertyValue;
 
 properties.set_value(width, PropertyValue::Int(480))?;
 assert!(properties.is_modified(width));
@@ -225,7 +225,7 @@ The user path stages a proposal first. A host reads the `Changing` event, applie
 validation or policy decision, then consumes the one-shot token exactly once:
 
 ```rust
-use native_gui_rs::{PropertyEvent, PropertyValue};
+use nrg::{PropertyEvent, PropertyValue};
 
 let token = properties.request_change(width, PropertyValue::Int(640))?;
 match properties.drain_events().as_slice() {
@@ -260,17 +260,17 @@ record is the source of truth for the lane:
 
 ```rust
 #[cfg(feature = "property-grid")]
-fn inspect<B>(ui: &mut native_gui_rs::Ui<B>, host: native_gui_rs::WidgetId)
-  -> native_gui_rs::GuiResult<()>
+fn inspect<B>(ui: &mut nrg::Ui<B>, host: nrg::WidgetId)
+  -> nrg::GuiResult<()>
 where
-  B: native_gui_rs::Backend + native_gui_rs::PropertyGridBackend,
+  B: nrg::Backend + nrg::PropertyGridBackend,
 {
   let capabilities = ui.host_advanced_control(
     host,
-    native_gui_rs::AdvancedFamily::PropertyGrid,
+    nrg::AdvancedFamily::PropertyGrid,
   )?;
   if !capabilities.supported {
-    return Err(native_gui_rs::GuiError::UnsupportedCapability(
+    return Err(nrg::GuiError::UnsupportedCapability(
       "property_grid".to_owned(),
     ));
   }

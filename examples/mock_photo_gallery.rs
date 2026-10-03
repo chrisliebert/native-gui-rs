@@ -15,8 +15,8 @@ mod photo_gallery;
 
 use std::path::Path;
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::Ui;
+use nrg::backend::mock::MockBackend;
+use nrg::Ui;
 use photo_gallery::layout;
 use photo_gallery::library::{
     MockPhotoSource, Photo, PhotoId, PhotoSource, ScanOutcome, SourceMetadata,
@@ -365,9 +365,9 @@ fn main() {
         && shell_state.page_label(&ratings) == "Page 2 / 2";
     shell_state.apply(
         &ratings,
-        ShellCommand::SetTileFit(native_gui_rs::ImageFit::Contain),
+        ShellCommand::SetTileFit(nrg::ImageFit::Contain),
     );
-    let fit = shell_state.tile_fit == native_gui_rs::ImageFit::Contain;
+    let fit = shell_state.tile_fit == nrg::ImageFit::Contain;
     results.push((
         "the shell grid pages, selects by tile, and tracks the tile fit",
         first_page && selected && paged && fit,

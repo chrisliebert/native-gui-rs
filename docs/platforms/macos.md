@@ -14,7 +14,7 @@ sponsorship bounty.
 Canonical v1.0 requirements and user stories live in `prd.md` (`GH-005`); this document details the Cocoa backend specifically.
 
 ### Overview
-The macOS backend provides native desktop GUI rendering for `native-gui-rs` applications running on macOS. It uses `objc2`, `objc2-foundation`, and `objc2-app-kit` to interface with AppKit controls.
+The macOS backend provides native desktop GUI rendering for `nrg` applications running on macOS. It uses `objc2`, `objc2-foundation`, and `objc2-app-kit` to interface with AppKit controls.
 
 ### Functional Requirements
 1. **Window Management:** Create, show, and handle events for native macOS windows (`NSWindow`).
@@ -186,7 +186,7 @@ generally feature-complete; unsupported capabilities remain explicit.
 ## Test Plan
 
 ### Overview
-This test plan outlines the verification strategy for the `native-gui-rs` macOS backend, ensuring functional parity with the existing GTK and Win32 backends.
+This test plan outlines the verification strategy for the `nrg` macOS backend, ensuring functional parity with the existing GTK and Win32 backends.
 
 ### 1. Unit Testing
 The headless suite lives in `src/backend/macos_cocoa.rs` and runs on every CI

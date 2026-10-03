@@ -25,11 +25,11 @@ Desktop software accessibility is not merely an optional polish item; it is a fu
 - **Screen Magnifiers & Contrast Modifiers**: Windows Magnifier, macOS Zoom, High Contrast and Contrast Themes.
 - **Alternative Input Systems**: Switch access devices, head tracking, eye-gaze pointers, and pure keyboard navigation.
 
-### The `native-gui-rs` Approach: Native-First Parity
+### The `nrg` Approach: Native-First Parity
 
 Many cross-platform toolkits attempt to simulate accessibility by synthesizing an artificial, parallel document object model in userspace, or worse, completely ignore native accessibility APIs in custom rendered canvas scenes. This results in lagging announcements, missing parent-child hierarchies, broken screen reader cursors, and broken focus rings.
 
-In `native-gui-rs`, accessibility follows the core library philosophy: **one shared, backend-agnostic semantic contract compiling down to 100% native platform accessibility bridges**.
+In `nrg`, accessibility follows the core library philosophy: **one shared, backend-agnostic semantic contract compiling down to 100% native platform accessibility bridges**.
 
 ```
                            +-------------------------------------+
@@ -75,7 +75,7 @@ In `native-gui-rs`, accessibility follows the core library philosophy: **one sha
 
 ## 2. Core Semantic Model: Roles, Names, Descriptions, and State
 
-The shared accessibility domain in `native-gui-rs` lives in [`src/access.rs`](../../src/access.rs).
+The shared accessibility domain in `nrg` lives in [`src/access.rs`](../../src/access.rs).
 
 ### 2.1 Accessible Roles (`AccessibleRole`)
 
@@ -195,7 +195,7 @@ Total keyboard operability is a mandatory prerequisite for accessibility conform
 
 ### 3.2 Standard Keyboard Interaction Conventions
 
-Applications built with `native-gui-rs` should adhere to platform keyboard standards:
+Applications built with `nrg` should adhere to platform keyboard standards:
 
 | Control Type | Key Commands | Standard Behavior |
 |:---|:---|:---|
@@ -216,10 +216,10 @@ Users with low vision, cataracts, macular degeneration, or photophobia rely on O
 
 ### 4.1 Detecting High Contrast Mode (`crate::theme_listener`)
 
-`native-gui-rs` provides real-time system theme monitoring via [`src/theme_listener.rs`](../../src/theme_listener.rs):
+`nrg` provides real-time system theme monitoring via [`src/theme_listener.rs`](../../src/theme_listener.rs):
 
 ```rust
-use native_gui_rs::theme_listener::{
+use nrg::theme_listener::{
     SystemTheme, HighContrastMode, HighContrastPalette, ThemeListener
 };
 
@@ -298,7 +298,7 @@ This recipe demonstrates building an accessible form featuring:
 - Proper focus traversal.
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 pub fn build_accessible_account_form<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = ui.create_with(
@@ -425,7 +425,7 @@ pub fn build_accessible_account_form<B: Backend>(ui: &mut Ui<B>) -> GuiResult<Wi
 This recipe shows how modifying application state (e.g. validating an input or toggling a safety switch) synchronizes accessible state live across native bridges:
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 pub struct FormController {
     delete_button: WidgetId,
@@ -467,8 +467,8 @@ impl FormController {
 This recipe shows how to subscribe to system theme transitions and dynamically repaint custom canvas visuals or apply accessible high-contrast borders:
 
 ```rust
-use native_gui_rs::prelude::*;
-use native_gui_rs::theme_listener::{HighContrastPalette, SystemTheme, ThemeChangeEvent};
+use nrg::prelude::*;
+use nrg::theme_listener::{HighContrastPalette, SystemTheme, ThemeChangeEvent};
 
 pub struct AdaptiveCanvasView {
     pub canvas_id: WidgetId,
@@ -623,14 +623,14 @@ Apple provides the `Accessibility Inspector` directly inside Xcode.
 
 ### 7.4 Headless CI Verification: Automated Oracle Tests (`MockBackend`)
 
-To ensure that accessibility regressions never enter the codebase, `native-gui-rs` enables writing fast, headless unit tests using [`MockBackend`](../../src/backend/mock.rs).
+To ensure that accessibility regressions never enter the codebase, `nrg` enables writing fast, headless unit tests using [`MockBackend`](../../src/backend/mock.rs).
 
 ```rust
 #[cfg(test)]
 mod accessibility_tests {
-    use native_gui_rs::prelude::*;
-    use native_gui_rs::backend::mock::MockBackend;
-    use native_gui_rs::access::{AccessibleRole, AccessibilityState};
+    use nrg::prelude::*;
+    use nrg::backend::mock::MockBackend;
+    use nrg::access::{AccessibleRole, AccessibilityState};
 
     #[test]
     fn test_accessible_form_invariants() {

@@ -10,7 +10,7 @@
 
 ## 1. Context and Problem Statement
 
-`native-gui-rs` currently provides `WidgetKind::DatePicker`, which represents a single-date picker control displaying formatted date text with a popup drop-down calendar or stepper. 
+`nrg` currently provides `WidgetKind::DatePicker`, which represents a single-date picker control displaying formatted date text with a popup drop-down calendar or stepper. 
 
 However, productivity desktop applications (e.g. scheduling assistants, appointment planners, hotel/flight booking systems, time-tracking dashboards) require an **embedded, in-place month-view calendar grid** (`Calendar`).
 

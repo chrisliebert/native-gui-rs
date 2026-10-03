@@ -11,8 +11,8 @@
 //! `cargo test`'s in-process parallelism can never race `gtk::init`.
 
 use gtk4 as gtk;
-use native_gui_rs::backend::linux_gtk::GtkBackend;
-use native_gui_rs::{Ui, UiEvent, WidgetId, WidgetKind};
+use nrg::backend::linux_gtk::GtkBackend;
+use nrg::{Ui, UiEvent, WidgetId, WidgetKind};
 use std::time::{Duration, Instant};
 
 /// Pumps until `predicate` holds over the accumulated stream (or `millis`
@@ -51,7 +51,7 @@ fn has_focus_change(events: &[UiEvent], widget_id: WidgetId, focused: bool) -> b
 #[test]
 fn focus_moves_between_two_buttons_through_the_shared_ui() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.native_gui_rs.tests.gtk_focus_smoke"));
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_focus_smoke"));
 
     let window = ui
         .create(WidgetKind::Window, Some("GTK focus smoke"))

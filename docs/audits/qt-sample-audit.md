@@ -2,7 +2,7 @@
 
 This audit compares the upstream Qt widget-level example catalog and the
 widget-relevant Qt Essentials application examples with the portable surface and
-examples in `native-gui-rs`. It follows the method of
+examples in `nrg`. It follows the method of
 [`docs/audits/wxwidgets-sample-audit.md`](wxwidgets-sample-audit.md) and is a source of
 ideas, not a goal to copy Qt class-for-class: an example is worth adding when it
 teaches a portable workflow, exposes a real API gap, or strengthens backend
@@ -28,7 +28,7 @@ conformance.
 
 Each family receives one disposition:
 
-- **Covered**: an existing native-gui-rs example, widget, or tracked program
+- **Covered**: an existing nrg example, widget, or tracked program
   already teaches the portable lesson.
 - **Add now**: a useful native/Mock example pair (or a widget built from the
   current shared API) can be delivered without new platform services.
@@ -79,7 +79,7 @@ resizable-chart and zoom/pan acceptance scenarios named in B-131.
 
 ## Disposition matrix
 
-| Qt example / family | What it demonstrates | Disposition | native-gui-rs coverage or next action |
+| Qt example / family | What it demonstrates | Disposition | nrg coverage or next action |
 |---|---|---|---|
 | Application | Main-window skeleton, settings, geometry save/restore | **API first** | WSTATE-001 files window-state persistence (roadmap M14). |
 | Address Book | Form + list + persistence tutorial | **Covered** | Module boundaries live in `examples/common/` cores (notepad, todo, preferences); a second address-book shell would duplicate them. |
@@ -171,5 +171,5 @@ resizable-chart and zoom/pan acceptance scenarios named in B-131.
   library with Mock, GTK, and Win32 parity first.
 - Do not count stored metadata as native behavior: new capabilities need native
   evidence or a typed `UnsupportedCapability` error where a backend cannot comply.
-- Qt Quick patterns are not an argument for a renderer; native-gui-rs wraps
+- Qt Quick patterns are not an argument for a renderer; nrg wraps
   native controls by design.

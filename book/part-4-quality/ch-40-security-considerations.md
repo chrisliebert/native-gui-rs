@@ -2,7 +2,7 @@
 
 Desktop applications handle user-controlled files, text, persisted settings, and
 native operating-system resources. This chapter gives you a practical way to
-reason about those boundaries when building with *native-gui-rs*: what the
+reason about those boundaries when building with *nrg*: what the
 shared Rust model can guarantee, what remains the application's responsibility,
 and where a native backend or the host operating system changes the threat
 model.

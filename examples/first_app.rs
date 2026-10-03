@@ -15,7 +15,7 @@
 //! cargo run --example first_app                              # Mock: build + exit
 //! ```
 
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 #[derive(Clone)]
 enum Msg {

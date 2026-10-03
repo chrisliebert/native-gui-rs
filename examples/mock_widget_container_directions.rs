@@ -6,8 +6,8 @@
 //! the shared spec and the backend record, nested groups keep their own
 //! directions, and non-container widgets report a typed error.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{ContainerDirection, GuiError, Ui, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{ContainerDirection, GuiError, Ui, WidgetKind};
 
 struct Harness {
     scenarios: usize,
@@ -26,7 +26,7 @@ impl Harness {
     }
 }
 
-fn direction(ui: &Ui<MockBackend>, id: native_gui_rs::WidgetId) -> Option<ContainerDirection> {
+fn direction(ui: &Ui<MockBackend>, id: nrg::WidgetId) -> Option<ContainerDirection> {
     ui.widget(id).and_then(|spec| spec.container_direction)
 }
 

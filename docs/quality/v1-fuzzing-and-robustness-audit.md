@@ -1,7 +1,7 @@
 # v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit
 
 > Document Version: 1.0.0  
-> Evaluation Target: `native-gui-rs` (`nrg`) v1.0 GA  
+> Evaluation Target: `nrg` (`nrg`) v1.0 GA  
 > Reference Tracking: `B-627`, `GH-008`, `RBE-001`, `RBE-004`  
 > Canonical Architecture Reference: [Architecture Invariants](../reference/architecture.md)  
 > Security Audit Reference: [v1.0 Security, SBOM, and Unsafe Code Audit](v1-security-and-sbom-audit.md)  
@@ -14,7 +14,7 @@
 
 Desktop GUI frameworks face distinct security and reliability challenges. While traditional backend services defend against network payloads, desktop GUI runtimes must maintain stability in the face of untrusted layout documents, adversarial window state descriptors, malformed graphic assets, and asynchronous event floods injected from host input hardware, accessibility clients, or background task threads.
 
-This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `native-gui-rs` (`nrg`). It systematically audits the resilience of the library across four critical attack vectors:
+This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `nrg` (`nrg`). It systematically audits the resilience of the library across four critical attack vectors:
 
 1. **Layout Hierarchy Generation & Taffy Solver**: Robustness against non-finite floating point numbers (`NaN`, `+Inf`, `-Inf`), cyclical container hierarchies, negative margins, and pathological flexbox/grid layout trees designed to trigger unbounded recursion or numerical divergence.
 2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`examples/common/wysiwyg_editor/json.rs`, `src/window_state.rs`, `src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.
@@ -86,7 +86,7 @@ Desktop graphical applications operate across trust boundaries that are frequent
 
 ### 3.1 Layout Engine Architecture
 
-`native-gui-rs` uses `taffy` (v0.14.0), a pure-Rust flexbox and CSS grid layout engine. The shared library coordinates layout through:
+`nrg` uses `taffy` (v0.14.0), a pure-Rust flexbox and CSS grid layout engine. The shared library coordinates layout through:
 1. `Ui::compute_layout(root, width, height)`: Calculates bounding boxes for all widgets in the layout tree rooted at `root`.
 2. `WidgetSpec`: Holds declarative positioning (`position`, `size`), margins, padding, and flex parameters.
 3. `DeclarativeUi::render(node)`: Traverses a declarative `Node` tree and instantiates the matching native/mock controls and taffy layout styles.
@@ -360,7 +360,7 @@ fuzz_target!(|data: &[u8]| {
 
 Image decoding is historically one of the most prolific sources of remote code execution (RCE) in desktop software due to buffer overflows in C image decoders (`libpng`, `libjpeg-turbo`, `libwebp`).
 
-`native-gui-rs` adopts a hardened security posture:
+`nrg` adopts a hardened security posture:
 1. **Zero Native C Codecs**: The core library does not link against native C graphics libraries.
 2. **Pure-Rust Decoder Isolation**: Image manipulation utilities in `examples/common/photo_gallery/thumbs.rs` and `examples/common/paint_core.rs` use the pure-Rust `image` crate (v0.25.10).
 3. **Header-Only Probe Isolation**: Natural dimensions and orientation metadata are extracted strictly from image headers without decompressing scanlines into memory.
@@ -477,7 +477,7 @@ fuzz_target!(|data: &[u8]| {
 
 ### 6.1 Event Dispatch Pipeline & Re-Entrancy Invariants
 
-Event dispatch in `native-gui-rs` is mediated by `Ui::dispatch_event` and high-level runners (`Ui::run_until_closed_with`, `Ui::dispatch_events_with`).
+Event dispatch in `nrg` is mediated by `Ui::dispatch_event` and high-level runners (`Ui::run_until_closed_with`, `Ui::dispatch_events_with`).
 
 ```mermaid
 flowchart TD
@@ -516,7 +516,7 @@ Background threads interact with the UI exclusively through `UiProxy` (`src/asyn
 
 ### 6.4 Backpressure Mechanics: Lossy Telemetry vs. Lossless Lifecycle
 
-`native-gui-rs` implements dual-mode backpressure (ASYNC-008):
+`nrg` implements dual-mode backpressure (ASYNC-008):
 
 | Task Command Class | Intended Payload | Behavior Under Channel Saturation (`channel.try_send` == Full) |
 |---|---|---|
@@ -564,7 +564,7 @@ fuzz_target!(|events: Vec<UiEvent>| {
 The project establishes a dedicated `fuzz/` crate compatible with `cargo-fuzz` and `libFuzzer`:
 
 ```
-native-gui-rs/
+nrg/
 ├── fuzz/
 │   ├── Cargo.toml
 │   └── fuzz_targets/
@@ -680,7 +680,7 @@ fn test_regression_cyclic_json_parent_pointers() {
 
 ## 9. Conclusion & Release Gate Sign-Off
 
-The **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** confirms that `native-gui-rs` possesses exceptional robustness across hostile input boundaries.
+The **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** confirms that `nrg` possesses exceptional robustness across hostile input boundaries.
 
 - Layout generation safely absorbs adversarial float coordinates (`NaN`/Inf) and cyclic hierarchies without divergence or panics.
 - JSON UI parsing enforces strict, path-addressed schema validation and hop-bounded cycle detection under hard resource ceilings.

@@ -4,7 +4,7 @@ theme: default
 paginate: true
 ---
 
-# nrg (formerly native-gui-rs)
+# nrg (formerly nrg)
 ## Business Plan, Revenue Projections & Unit Economics
 
 **One API. Real OS widgets. A test backend that runs anywhere.**

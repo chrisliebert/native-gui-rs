@@ -10,7 +10,7 @@
 
 ## 1. Context and Problem Statement
 
-Desktop accessibility (A11Y) is a first-class requirement for `native-gui-rs` applications. Assistive technologies (screen readers like Orca on Linux, NVDA/JAWS on Windows, VoiceOver on macOS; braille displays; switch access devices) rely on the operating system's native accessibility infrastructure to inspect, navigate, and interact with graphical user interfaces.
+Desktop accessibility (A11Y) is a first-class requirement for `nrg` applications. Assistive technologies (screen readers like Orca on Linux, NVDA/JAWS on Windows, VoiceOver on macOS; braille displays; switch access devices) rely on the operating system's native accessibility infrastructure to inspect, navigate, and interact with graphical user interfaces.
 
 Under Linux / GNOME / FreeDesktop environments, the standard accessibility architecture is **AT-SPI2** (Assistive Technology Service Provider Interface), mediated over the system D-Bus. In GTK4, accessibility is implemented via the `GtkAccessible` interface, which is natively implemented by every `GtkWidget`.
 
