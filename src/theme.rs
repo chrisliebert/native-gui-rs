@@ -155,6 +155,104 @@ impl Theme {
             ThemeMode::Dark => Self::dark(),
         }
     }
+
+    /// Built-in high-contrast theme for a preset (CAP-004b).
+    ///
+    /// Every preset keeps `text`, `text_muted`, `accent`, `border`, `warning`,
+    /// and `error` at WCAG 2.1 AAA contrast (>= 7:1) against `background`.
+    pub fn high_contrast(preset: HighContrastPreset) -> Self {
+        let rgb = Color::rgb;
+        let colors = match preset {
+            HighContrastPreset::BlackOnWhite => ThemeColors {
+                background: rgb(0xFF, 0xFF, 0xFF),
+                surface: rgb(0xFF, 0xFF, 0xFF),
+                text: rgb(0x00, 0x00, 0x00),
+                text_muted: rgb(0x00, 0x00, 0x64),
+                accent: rgb(0x00, 0x00, 0x8C),
+                border: rgb(0x00, 0x00, 0x00),
+                warning: rgb(0x6E, 0x30, 0x00),
+                error: rgb(0x90, 0x00, 0x00),
+            },
+            HighContrastPreset::WhiteOnBlack => ThemeColors {
+                background: rgb(0x00, 0x00, 0x00),
+                surface: rgb(0x00, 0x00, 0x00),
+                text: rgb(0xFF, 0xFF, 0xFF),
+                text_muted: rgb(0x00, 0xFF, 0xFF),
+                accent: rgb(0x1A, 0xEB, 0xFF),
+                border: rgb(0xFF, 0xFF, 0xFF),
+                warning: rgb(0xFF, 0xFF, 0x00),
+                error: rgb(0xFF, 0x66, 0x66),
+            },
+            HighContrastPreset::Desert => ThemeColors {
+                background: rgb(0xFF, 0xFA, 0xF0),
+                surface: rgb(0xFF, 0xFA, 0xF0),
+                text: rgb(0x20, 0x12, 0x05),
+                text_muted: rgb(0x4A, 0x1E, 0x00),
+                accent: rgb(0x00, 0x48, 0x55),
+                border: rgb(0x40, 0x20, 0x08),
+                warning: rgb(0x75, 0x33, 0x00),
+                error: rgb(0x8B, 0x00, 0x00),
+            },
+            HighContrastPreset::NightSky => ThemeColors {
+                background: rgb(0x00, 0x00, 0x00),
+                surface: rgb(0x00, 0x00, 0x00),
+                text: rgb(0xFF, 0xFF, 0xFF),
+                text_muted: rgb(0x99, 0xCC, 0xFF),
+                accent: rgb(0x80, 0xDF, 0xFF),
+                border: rgb(0xB0, 0xC4, 0xDE),
+                warning: rgb(0xFF, 0xE0, 0x66),
+                error: rgb(0xFF, 0x6B, 0x6B),
+            },
+        };
+        Self {
+            mode: preset.mode(),
+            colors,
+            spacing: ThemeSpacing::default_scale(),
+            typography: ThemeTypography::default_scale(),
+        }
+    }
+}
+
+/// System high-contrast color schemes (CAP-004b), modeled on the Windows
+/// contrast themes and GTK `HighContrast`/`HighContrastInverse`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HighContrastPreset {
+    /// Black text on white (Windows "High Contrast White", GTK `HighContrast`).
+    BlackOnWhite,
+    /// White text on black (Windows "High Contrast Black", GTK `HighContrastInverse`).
+    WhiteOnBlack,
+    /// Dark umber on warm parchment (Windows 11 "Desert").
+    Desert,
+    /// White and azure on black (Windows 11 "Night Sky").
+    NightSky,
+}
+
+impl HighContrastPreset {
+    /// Every preset, in declaration order.
+    pub const ALL: [Self; 4] = [
+        Self::BlackOnWhite,
+        Self::WhiteOnBlack,
+        Self::Desert,
+        Self::NightSky,
+    ];
+
+    /// Stable lowercase identifier used by tests and diagnostics.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::BlackOnWhite => "black-on-white",
+            Self::WhiteOnBlack => "white-on-black",
+            Self::Desert => "desert",
+            Self::NightSky => "night-sky",
+        }
+    }
+
+    /// Light/dark mode of the preset's background.
+    pub fn mode(self) -> ThemeMode {
+        match self {
+            Self::BlackOnWhite | Self::Desert => ThemeMode::Light,
+            Self::WhiteOnBlack | Self::NightSky => ThemeMode::Dark,
+        }
+    }
 }
 
 impl ThemeSpacing {
@@ -218,6 +316,43 @@ mod tests {
         assert_eq!(Theme::for_mode(ThemeMode::Dark), Theme::dark());
         assert_eq!(ThemeMode::Light.as_str(), "light");
         assert_eq!(ThemeMode::Dark.as_str(), "dark");
+    }
+
+    #[test]
+    fn high_contrast_presets_meet_wcag_aaa() {
+        use crate::focus::FocusRingMetrics;
+        for preset in HighContrastPreset::ALL {
+            let theme = Theme::high_contrast(preset);
+            assert_eq!(theme.mode, preset.mode(), "{}", preset.as_str());
+            let c = theme.colors;
+            for (name, fg) in [
+                ("text", c.text),
+                ("text_muted", c.text_muted),
+                ("accent", c.accent),
+                ("border", c.border),
+                ("warning", c.warning),
+                ("error", c.error),
+            ] {
+                for bg in [c.background, c.surface] {
+                    let ratio = FocusRingMetrics::contrast_ratio(fg, bg);
+                    assert!(
+                        ratio >= 7.0,
+                        "{} {name} contrast {ratio:.2} < 7.0",
+                        preset.as_str()
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn high_contrast_presets_are_distinct() {
+        let all = HighContrastPreset::ALL.map(Theme::high_contrast);
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                assert_ne!(a.colors, b.colors);
+            }
+        }
     }
 
     #[test]
