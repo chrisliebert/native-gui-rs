@@ -1562,3 +1562,32 @@ pins down).
 recommendation (evaluation-only per the wave-4 lane brief); no library
 surface changes land with it, and no implementation row is filed until the
 revisit gate holds.
+
+## GPU surface capabilities and degradation (CAP-026, B-719)
+
+`Ui::gpu_surface_capabilities()` returns a `GpuSurfaceCapabilities` record;
+`Ui::supports_capability(name)` is the string-query convenience for its
+standard identifiers (`vulkan_surface`, `metal_surface`, `directx_surface`,
+`raw_window_handle`, `diagnostic_placeholder`, `headless_emulation`, and the
+derived `gpu_surface`). These flags describe backend host integration, not
+whether the application has installed a renderer or GPU driver.
+
+`VulkanCanvas` creation uses `GpuDegradationPolicy::StrictFail` by default.
+When `vulkan_surface` is false, `Ui::create` returns
+`UnsupportedCapability("vulkan_surface")`. A non-strict policy is attempted
+only when the backend advertises `diagnostic_placeholder`, and successful
+fallback creation is observable through `Ui::is_gpu_degraded`. Unsupported
+fallback requests fail explicitly with
+`UnsupportedCapability("gpu_degradation_fallback")`.
+
+The Mock backend defaults to all capabilities for backwards-compatible tests
+and deterministic simulation. Set a Mock profile with
+`MockBackend::set_gpu_surface_capabilities`; both placeholder and 2D fallback
+states are recorded, and the 2D path accepts `Ui::set_canvas_scene`. GTK4 and
+Win32 report their existing native Vulkan host-handle support. Cocoa reports
+no GPU surfaces and returns the typed Vulkan capability error rather than
+`UnsupportedWidget`. No native backend advertises diagnostic placeholder or
+2D fallback rendering yet; `CAMetalLayer` and standardized
+`raw-window-handle` support remain future work. See the [CAP-026 decision
+record](../decisions/cap-026-gpu-surface-contract.md) and
+[claim ledger](../quality/claim-evidence-ledger.md#ledger).

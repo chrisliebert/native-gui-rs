@@ -7728,6 +7728,17 @@ impl Backend for Win32Backend {
         crate::DisplayCapabilities::all()
     }
 
+    fn gpu_surface_capabilities(&self) -> crate::GpuSurfaceCapabilities {
+        crate::GpuSurfaceCapabilities {
+            vulkan_surface: true,
+            metal_surface: false,
+            directx_surface: true,
+            raw_window_handle: false,
+            diagnostic_placeholder: false,
+            headless_emulation: false,
+        }
+    }
+
     fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
         let mut displays: Vec<crate::DisplayInfo> = Vec::new();
         let ok = unsafe {
