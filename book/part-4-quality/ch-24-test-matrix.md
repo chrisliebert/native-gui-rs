@@ -317,7 +317,7 @@ The repository maintains 18 production application twins covering all major UI p
 | **Notepad** | `gui_notepad` | `mock_notepad` | Multi-line text editing, undo/redo stack, dirty guards, Find/Replace |
 | **Calculator** | `gui_calculator` | `mock_calculator` | Grid layout, keyboard accelerators, mathematical state engine |
 | **WYSIWYG Designer** | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` | Canvas placement, drag-resize handles, properties inspector, autosave |
-| **Controls Lab** | `gui_controls_lab` | `mock_controls_lab` | Catalog filtering, dynamic widget mutation, event stream logging |
+| **Controls Lab** | `gui_controls_lab` | `mock_controls_lab` | Full portable widget catalog including Calendar, filtering, dynamic widget mutation, event stream logging |
 | **Preferences** | `gui_preferences` | `mock_preferences` | Form validation, tabbed navigation, dirty tracking, atomic JSON I/O |
 | **Wizard** | `gui_wizard` | `mock_wizard` | Linear multi-step state machine, validation gates, page history |
 | **Calendar Planner** | `gui_calendar_planner` | `mock_calendar_planner` | Date grid selection, appointment lists, recurrence models |
@@ -518,6 +518,6 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, `docs/quality/test-plan.md`, `tests/gtk_contracts.rs`, `tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`.
+*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, `docs/quality/test-plan.md`, `tests/gtk_contracts.rs`, `tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

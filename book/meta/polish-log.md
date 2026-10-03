@@ -2,6 +2,24 @@
 
 ## Maintenance updates
 
+### Getting started with the Example Browser (2026-10-03 UTC)
+
+- Trigger: make the existing Example Browser easy to find and run from the
+  getting-started documentation.
+- Added a prominent command and host-backend guidance to the docs hub, linked
+  it from the README opening, and pointed Appendix E to the new entry point.
+- Verification: `python scripts/check_book.py`; confirmed the documented
+  Example Browser command and backend feature names against
+  `examples/gui_example_browser.rs`.
+
+### Controls Lab catalog parity (2026-10-03 UTC)
+
+- Trigger: `cargo test --examples` found that the Controls Lab catalog omitted
+  the portable `Calendar` widget.
+- Added Calendar to the shared catalog and made the summary-count assertion
+  derive from the catalog length. Updated Chapter 24 and its source map.
+- Verification: the focused Controls Lab tests and book hygiene checks pass.
+
 ### Canonical NRG naming and crate paths (2026-10-03 UTC)
 
 - Trigger: B-768, repository-wide legacy-branding cleanup.

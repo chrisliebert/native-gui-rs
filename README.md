@@ -19,7 +19,9 @@ It provides one shared desktop widget API backed by each platform's native contr
 
 📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, and macOS lanes, with pending or in-progress cells marked as such.
 
-Start with the [tutorial](docs/guides/tutorial.md) for your first app. Use the
+Want to explore before writing code? Start the [Example Browser](docs/README.md#try-nrg-before-building-run-the-example-browser)
+from the repository root to browse and launch the examples. For your first app,
+follow the [tutorial](docs/guides/tutorial.md). Use the
 [testing matrix](docs/quality/testing-matrix.md) and
 [claim-to-evidence ledger](docs/quality/claim-evidence-ledger.md) to distinguish
 implemented APIs, native runtime evidence, and remaining capability gaps.

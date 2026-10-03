@@ -6,6 +6,8 @@ The docs map is `docs/README.md`; it states the source-of-truth rules and every
 maintained entry point. The parts of it this book draws on most:
 
 **Start here**
+- `docs/README.md` — includes the copy-ready command for launching the Example
+  Browser before you build an app.
 - `docs/guides/tutorial.md` — the guided version of Part I's first app.
 - `docs/guides/cookbook.md` — task recipes with code (bootstrap, routing, dialogs,
   persistence, background work, menus, theming, accessibility).
