@@ -1,13 +1,19 @@
 # E2E-001 ADR: Owned in-process automation with honest capabilities
 
 - **Date:** 2026-10-03
-- **Status:** Accepted design contract for B-754; implementation pending
+- **Status:** Accepted design contract for B-754; initial implementation in B-755/B-756
 - **Owner:** nrg maintainers; implementation owners are B-755-B-767 claimants
 - **Epic:** B-753 in the [live backlog](../backlog.md)
 - **Normative detail:** [E2E design](../design/e2e-testing-framework.md)
 - **Execution plan:** [M19](../roadmaps/product-improvements-roadmap.md#m19-native-end-to-end-automation)
 
 ## Context
+
+The following context and numbered decisions record the design baseline.
+Current implementation status: Mock core and initial native adapters have
+landed, with GTK action/readback runtime evidence and compile-only Win32
+button activation. See [M19](../roadmaps/product-improvements-roadmap.md#m19-native-end-to-end-automation)
+for remaining action, readiness, capture, dialog, and parity gates.
 
 The shared Backend/Ui contract supports widget creation, setters, limited
 activation and event delivery, while Mock supplies injection fixtures.

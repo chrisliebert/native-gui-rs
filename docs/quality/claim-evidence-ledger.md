@@ -64,6 +64,7 @@ the manual step.
 | CL-028 | Bounded Log Viewer core and non-mutating Batch Renamer preview have headless integration evidence, not completed live-tail or filesystem mutation workflows | `docs/examples-index.md`, `CHANGELOG.md` | mock-test | `tests/log_viewer.rs`, `tests/batch_renamer.rs` | partial | `B-712`, `B-714`, `B-737`, `B-738`, `B-739`, `B-741` |
 | CL-029 | CSV phase-1 parser has bounded real-file preview/indexing and located strict-format diagnostics; no native editor, portable identity guarantee or huge-file performance claim | `docs/examples-index.md`, `book/part-2-building-applications/ch-16-persistence-settings.md` | mock-test | `tests/csv_parser.rs`, `examples/common/csv_editor/parser.rs` | supported | — |
 | CL-030 | Spreadsheet selection status and quoted TSV copy have Mock and GTK mouse/clipboard evidence; Win32 mouse selection is cross-target compile-checked, Cocoa remains row-only | `docs/reference/widget-reference.md`, `CHANGELOG.md` | native-smoke | `tests/spreadsheet_selection.rs`, `examples/common/spreadsheet_app.rs`, `examples/common/spreadsheet_core.rs`, `src/backend/grid_selection.rs` | partial | `B-818` |
+| CL-031 | E2E GTK click/type/check and live readback have native signal fixtures; Win32 button mapping is compile-only, not full cross-platform or hardware automation | `docs/quality/testing-matrix.md`, `CHANGELOG.md` | native-smoke | `tests/gtk_contracts.rs`, `tests/win32_contracts.rs`, `src/e2e.rs` | partial | `B-760`, `B-762`, `B-822` |
 
 ## Maintenance
 

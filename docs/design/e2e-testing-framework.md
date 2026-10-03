@@ -5,11 +5,14 @@
 > **Date:** 2026-10-03. **Author:** wave17-L3 e2e-contract.
 > **Decision owner:** nrg maintainers. **Zero-Question Score:** 0 unassigned
 > contract questions; native feasibility gates remain explicitly assigned.
-> **Status:** Design baseline with an initial Mock-only core delivered under
-> B-755; E2E-001 / B-754 remains the normative contract under epic B-753.
+> **Status:** Design baseline with initial driver/adapters under B-755/B-756;
+> E2E-001 / B-754 remains the normative contract under epic B-753.
 > The `e2e` feature currently exposes in-process locators, session-bound
-> elements, bounded waits, and Mock click/type/check actions. Native actions,
-> capture, dialogs, and portable backend parity are not implemented.
+> elements, Mock click/type/check actions, per-operation capabilities and exact
+> fidelity refusal. GTK button activation, committed text insertion and checkbox
+> actions/readback have Xvfb runtime evidence. Win32 button activation is
+> cross-target compile-checked only. Additional actions/readiness auto-wait
+> (B-822), Cocoa adapters, capture, dialogs and portable parity remain open.
 
 ## How to Read This Spec
 
@@ -219,11 +222,12 @@ choices are deliberately child-gated, not treated as implemented.
 
 **[Design intent]** Public names live under `nrg::e2e` with opt-in `e2e`.
 No backend dependency or listener is enabled merely by this feature. Backend
-selection composes with the existing platform feature. The initial B-755
-implementation is Mock-only and does not establish native input capability.
-Extend Backend additively with unsupported defaults, but defer exact native
-method shapes to B-756/B-757 rather than requiring non-existent infrastructure
-now.
+selection composes with the existing platform feature. B-756 adds
+`Backend::e2e_capability`, separate action/readback hooks and explicit
+unsupported defaults. Native operations never fall back to shared setters
+or injected events. The initial GTK adapters report `SemanticNative`, not
+`HardwareNative`; Win32 currently maps only button activation. Every other
+operation stays unsupported until its adapter and native evidence land.
 
 The API sketch below is the target contract; only the Mock core listed in the
 status note above is implemented so far. Type names below are proposed unless
