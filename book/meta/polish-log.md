@@ -2,6 +2,34 @@
 
 ## Maintenance updates
 
+### GTK Calendar single-date repair and honest capability boundary (2026-10-03 UTC)
+
+- Trigger: resumed `/dev-cycle`, B-722; GTK test-target compilation follow-up B-725.
+- Chapter 20 now documents `GtkCalendar` single-date selection, the event payload,
+  silent programmatic synchronization, and the unsupported GTK options. Chapter 23
+  uses the Calendar slice to illustrate capability-guarded porting.
+- Updated the GTK mapping table, widget reference, claim evidence, changelog,
+  example behavior, and source/page ledgers. The GTK Calendar example now reports
+  unsupported optional settings rather than panicking.
+- Verification: `cargo check --examples --features gtk-backend`,
+  `cargo check --tests --features gtk-backend`, default `cargo test`,
+  `cargo check --examples`, Clippy, example coverage, book, claims, backlog,
+  mojibake, and `git diff --check` pass. GTK runtime tests cannot initialize
+  without a display; Xvfb/ImageMagick installation was blocked by unavailable
+  sudo authorization. Book totals: 108,824 words / 362.7 pages; Chapter 20:
+  7.8 pages; Chapter 23: 5.9 pages.
+
+### Dev-cycle Wave 3 closeout: Cocoa unsafe-site review (2026-10-03 UTC)
+
+- Trigger: `/dev-cycle`, B-687.
+- Chapter 21 now documents the Cocoa `// SAFETY:` adjacency checker and its
+  boundary: it verifies placement, while reviewers still validate thread,
+  lifetime, selector, pointer, and ownership invariants.
+- Added `scripts/check_safety_comments.py` to the chapter source map and recorded
+  the remaining Win32 half under B-717.
+- Verified `check_book.py --pages` (0 issues; Chapter 21: 16.1 pp; book: 108,640
+  words / 362.1 pp), mojibake, claims, backlog, and `git diff --check`.
+
 ### Dev-cycle Wave 1–2 closeout: Cocoa pickers, Calendar, dynamic accessibility, async shutdown (2026-10-03 UTC)
 
 - Trigger: `/dev-cycle` 2026-10-03, rows B-688, B-690, B-691, B-716, B-718.

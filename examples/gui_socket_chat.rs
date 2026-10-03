@@ -197,14 +197,14 @@ impl<B: Backend> App<B> for SocketChatApp {
                 self.connect(ui)?;
             }
             UiEvent::Task(TaskEvent::Finished { task })
-            | UiEvent::Task(TaskEvent::Failed { task, .. }) => {
-                if self.session.as_ref().map(|session| session.token.id()) == Some(task) {
-                    if let Some(mut session) = self.session.take() {
-                        let _ = session.join();
-                    }
-                    ui.set_enabled(ids.disconnect, false)?;
-                    ui.set_enabled(ids.reconnect, true)?;
+            | UiEvent::Task(TaskEvent::Failed { task, .. })
+                if self.session.as_ref().map(|session| session.token.id()) == Some(task) =>
+            {
+                if let Some(mut session) = self.session.take() {
+                    let _ = session.join();
                 }
+                ui.set_enabled(ids.disconnect, false)?;
+                ui.set_enabled(ids.reconnect, true)?;
             }
             _ => {}
         }

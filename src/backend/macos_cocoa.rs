@@ -1612,7 +1612,7 @@ unsafe fn draw_canvas_surface(surface: &crate::CanvasSurface) { unsafe {
     }
     let data: *mut u8 = msg_send![rep, bitmapData];
     if !data.is_null() {
-        for (index, pixel) in surface.pixels().chunks_exact(4).enumerate() {
+        for (index, pixel) in surface.pixels().as_chunks::<4>().0.iter().enumerate() {
             let alpha = u32::from(pixel[3]);
             let blend = |channel: u8| ((u32::from(channel) * alpha + 127) / 255) as u8;
             let offset = index * 4;
@@ -3038,8 +3038,7 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id { unsafe
     let mut has_image = false;
     if tool.display != ToolDisplay::TextOnly {
         if let Some(role) = tool.icon {
-            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-            if let Some(image) = unsafe { cocoa_stock_image(role) } {
+            if let Some(image) = cocoa_stock_image(role) {
                 let _: () = msg_send![item, setImage: image];
                 has_image = true;
             }

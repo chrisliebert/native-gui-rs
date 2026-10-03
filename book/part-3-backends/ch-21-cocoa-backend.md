@@ -597,6 +597,16 @@ objc2-app-kit = { version = "0.3.2", features = [
 4. **Rust 2024 Readiness**: Eliminates deprecated macro expansions and lint warnings, compiling
    with clean zero-warning builds under `cargo clippy --all-targets --features cocoa-backend -- -D warnings`.
 
+### 8.2 Reviewing unsafe AppKit boundaries
+
+Each `unsafe` block and `unsafe impl` in `src/backend/macos_cocoa.rs` has an adjacent
+`// SAFETY:` comment. The focused `scripts/check_safety_comments.py` checker enforces
+that placement and self-tests its detection rules; it does not prove the argument
+correct. Review each call against its actual invariants: main-thread affinity, object
+and borrow lifetimes, selector ABI, pointer validity, and retain/autorelease ownership.
+The checker currently covers Cocoa only. Win32 annotations and linting remain tracked
+separately in B-717.
+
 ---
 
 ## 9. Capability Gaps and Honesty Callouts
@@ -691,7 +701,7 @@ in PR descriptions and backlog claims.
 
 ---
 
-*Sources:* `src/backend/macos_cocoa.rs`, `docs/platforms/macos.md`,
+*Sources:* `src/backend/macos_cocoa.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `tests/cocoa_contracts.rs`,
 `docs/quality/testing-matrix.md`, `.github/skills/macos-verify/SKILL.md`, `docs/backlog.md`
 (`MATRIX-007`, `B-150`, `B-152`, `B-178`, `B-179`, `B-190`, `B-440`, `B-463`, `B-632`,

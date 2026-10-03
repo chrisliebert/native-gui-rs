@@ -48,6 +48,7 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `Tabs` | `gtk::Notebook` | `switch-page` → `SelectionChanged` |
 | `Image` | `gtk::Picture` | — |
 | `DatePicker` | `gtk::MenuButton` with a `gtk::Popover` / `gtk::Calendar` | `day-selected` → `DateChanged` |
+| `Calendar` | `gtk::Calendar` | `day-selected` → `CalendarDateSelected` (one selected date) |
 | `LinkLabel` | `gtk::LinkButton` | `clicked`/activation → `LinkActivated` |
 | `ListView` | `gtk::ListBox` | `row-selected` → `SelectionChanged` |
 | `TreeView` | `gtk::ListBox` with indented rows | `row-selected` → `SelectionChanged` |
@@ -77,6 +78,14 @@ A few mappings deserve a note because they reveal design decisions:
   file manager chose `ListView` when it needed per-row drag rather than fighting the
   grid — a legitimate application-level decision the book documents
   (Chapter 29).
+- **`Calendar` is a partial native mapping.** `GtkCalendar` supports a single
+  selected date; a user selection emits `CalendarDateSelected` with a
+  one-element `selected_dates` list, while a programmatic selection is silent.
+  GTK follows the locale's week start and does not enforce selectable bounds,
+  support range/multiple selection or clearing, or report month-navigation
+  events. Those requests return named `UnsupportedCapability` errors where the
+  setter can identify them. B-722 remains open for GTK runtime verification;
+  the Win32 mapping is tracked separately as B-723.
 - **`ColorDialog` and `FontDialog` do not exist on this lane yet.** They refuse the
   kind with `UnsupportedWidget` until the native mappings land (tracked as `B-095`
   and `B-097`), which is why the table above omits them.
@@ -196,7 +205,8 @@ integration surface in one table (verified against `linux_gtk.rs`):
 | `clicked` | Button, LinkButton (activation) | `Clicked` / `LinkActivated` |
 | `toggled` | CheckButton (checkbox/radio) | `Toggled { checked }` |
 | `value-changed` | Scale, SpinButton | `ValueChanged { value }` |
-| `day-selected` | Calendar (DatePicker popover) | `DateChanged { iso_date }`; matching programmatic sync is silent |
+| `day-selected` | DatePicker popover | `DateChanged { iso_date }`; matching programmatic sync is silent |
+| `day-selected` | Calendar | `CalendarDateSelected { date, selected_dates: [date] }`; matching programmatic sync is silent |
 | `selected` | DropDown (ComboBox) | `SelectionChanged { selected, index }` |
 | `changed` (text) | Entry, TextView buffer | `TextChanged { text }` |
 | `activate` | Entry | `TextSubmitted { text }` |
@@ -224,6 +234,8 @@ Two habits keep this table accurate as the lane grows:
   kind until their native mappings land (B-095/B-097); `TreeView` (indented rows) and
   `DataGrid` (model-backed custom painting) are the composite cases with tracked
   evolution.
+- Calendar currently covers single-date selection only; its bounds, week-start,
+  selection-mode, and month-change limits remain explicit in B-722.
 - The loop: `gtk4::init`, queue-first `wait_event`, guarded main-context iteration,
   main-context wake hook for worker posts.
 - Styling is CSS: same tokens, different coverage than Win32 brushes — expect
@@ -243,7 +255,9 @@ Two habits keep this table accurate as the lane grows:
    in another GTK app. Then read the async-read implementation and explain the
    bounded-iteration guard to a colleague.
 
-*Sources:* `src/backend/linux_gtk.rs`, `docs/guides/backend-development.md`,
+*Sources:* `src/backend/linux_gtk.rs`, `src/events.rs`,
+`tests/gtk_contracts.rs`, `examples/gui_widget_calendar.rs`,
+`docs/guides/backend-development.md`,
 `.github/skills/add-widget/SKILL.md` (mapping table),
 `scripts/run_widget_examples_headless.sh`.
 

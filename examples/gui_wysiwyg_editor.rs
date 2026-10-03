@@ -921,10 +921,8 @@ fn main() {
                     widget_id,
                     width,
                     height,
-                } if widget_id == window => {
-                    if width > 0 && height > 0 {
-                        actions.push(Action::WindowResized { width, height });
-                    }
+                } if widget_id == window && width > 0 && height > 0 => {
+                    actions.push(Action::WindowResized { width, height });
                 }
                 _ => {}
             }

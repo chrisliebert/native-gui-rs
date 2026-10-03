@@ -38,6 +38,9 @@ The format is based on Keep a Changelog.
     `NSFontPanel`;
   - live `ColorChanged`/`FontChanged` events;
   - exactly one `ColorSelected`/`FontSelected` when the panel closes (B-691).
+- Cocoa unsafe blocks and implementations now carry adjacent `// SAFETY:`
+  annotations checked by a focused script and CI self-tests; Win32 coverage
+  remains tracked as B-717.
 - Dynamic accessibility notifications:
   - new `AccessibleNotification` enum and a best-effort
     `Backend::post_accessible_notification` default;
@@ -73,9 +76,13 @@ The format is based on Keep a Changelog.
   `gui_widget_font_dialog` examples with Mock twins (B-718).
 - Calendar setters and events:
   - Mock property guards and events are covered;
+  - GTK now supports single-date selection and emits the selected date in the
+    event payload; bounds, non-locale week starts, range/multiple selection,
+    clearing, and month-change events remain unsupported (B-722);
   - Cocoa `NSDatePicker` supports one selected date, bounds, the weekday
     convention, date selection, and month-change events;
-  - there is a dedicated `gui_widget_calendar` example;
+  - there is a dedicated `gui_widget_calendar` example, and Win32 parity
+    remains tracked as B-723;
   - GTK verification and Win32 parity are tracked as B-722 and B-723 (B-716).
 
 ### Changed

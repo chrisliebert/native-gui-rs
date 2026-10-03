@@ -30,7 +30,7 @@ fn gtk_native_contract_invariants() {
 
     // 1. Refusal Taxonomy (transactional no-mutation on the native record)
     // A button rejects value ranges. The native handle and shared spec must remain untouched.
-    let refusal = ui.set_value_range(button, 0, 100);
+    let refusal = ui.set_range(button, 0, 100);
     assert!(
         matches!(refusal, Err(GuiError::UnsupportedWidget(_))),
         "GTK must reject invalid properties transactionally"
@@ -38,7 +38,7 @@ fn gtk_native_contract_invariants() {
 
     // Validated ranges: setting a bad range on a slider.
     let slider = ui.create(WidgetKind::Slider, None).expect("create slider");
-    let range_err = ui.set_value_range(slider, 100, 0); // min > max
+    let range_err = ui.set_range(slider, 100, 0); // min > max
     assert!(
         matches!(range_err, Err(GuiError::Backend(_))),
         "GTK must reject inverted ranges"

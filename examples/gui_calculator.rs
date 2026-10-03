@@ -339,12 +339,10 @@ fn main() {
                         mode_toggle = Some(true);
                     }
                 }
-                UiEvent::WindowResized { width, height, .. } => {
+                UiEvent::WindowResized { width, height, .. } if width > 0 && height > 0 => {
                     // The layout itself is library-managed (`set_layout_root`);
                     // the size is tracked so mode toggles can relayout.
-                    if width > 0 && height > 0 {
-                        window_size = (width, height);
-                    }
+                    window_size = (width, height);
                 }
                 _ => {}
             }

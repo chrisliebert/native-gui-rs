@@ -573,17 +573,21 @@ does not imply every backend supports every option.
 - Event vocabulary: `UiEvent::CalendarDateSelected { date, selected_dates, .. }`
   and `UiEvent::CalendarMonthChanged { year, month, .. }`. Native event wiring
   and option support must be verified per lane, not inferred from these variants.
-- Status: the shared model, Mock behavior, and GTK mapping support the calendar
-  contract. Cocoa maps the graphical `NSDatePicker` and supports a single
-  selected date, selectable bounds, and weekday convention; range/multiple,
-  empty selection, and selection-mode changes that would clear the selection
-  are explicit capability refusals. AppKit date-value actions report a month
-  change only when a selected date crosses a month. Win32 parity is pending.
+- Status: the shared model and Mock behavior cover the full calendar contract.
+  GTK supports single-date selection and emits `CalendarDateSelected` with a
+  one-item `selected_dates` list; bounds, non-locale week starts, range/multiple
+  selection, and clearing the selection are unsupported, and month navigation
+  does not emit `CalendarMonthChanged`. Cocoa maps the graphical `NSDatePicker`
+  and supports a single selected date, selectable bounds, and weekday
+  convention; range/multiple, empty selection, and selection-mode changes that
+  would clear the selection are explicit capability refusals. AppKit
+  date-value actions report a month change only when a selected date crosses a
+  month. Win32 parity is pending; see B-722 and B-723.
 - Sources: [calendar model](../../src/widgets.rs),
   [shared setters](../../src/ui.rs), [event definitions](../../src/events.rs).
 - Example: [Calendar widget example](../../examples/gui_widget_calendar.rs)
-  exercises Calendar setters. No dedicated Calendar screenshot is captured in
-  this lane. The
+  exercises single-date selection and reports explicitly unsupported optional
+  settings. No dedicated Calendar screenshot is captured in this lane. The
   [Calendar Planner](../../examples/gui_calendar_planner.rs) uses `DatePicker`
   and collections; it is not evidence for `WidgetKind::Calendar`.
 
