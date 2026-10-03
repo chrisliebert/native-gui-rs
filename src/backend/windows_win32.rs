@@ -8216,6 +8216,64 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    #[cfg(feature = "e2e")]
+    fn e2e_capability(
+        &self,
+        widget_id: WidgetId,
+        operation: crate::e2e::Operation,
+    ) -> GuiResult<crate::e2e::Capability> {
+        use crate::e2e::{Capability, InputMode, Operation};
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        Ok(
+            if operation == Operation::Click && widget.kind == WidgetKind::Button {
+                Capability::Supported {
+                    mode: InputMode::SemanticNative,
+                }
+            } else {
+                Capability::Unsupported {
+                    reason: format!(
+                        "{} has no Win32 E2E mapping for {:?}",
+                        operation.name(),
+                        widget.kind
+                    ),
+                }
+            },
+        )
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if widget.kind != WidgetKind::Button {
+            return Err(GuiError::UnsupportedWidget("e2e.click"));
+        }
+        // SAFETY: The backend owns this live button HWND on the current UI thread;
+        // geometry/readiness calls and BM_CLICK use scalar, pointer-free payloads.
+        unsafe {
+            let mut bounds = RECT::default();
+            GetClientRect(widget.hwnd, &mut bounds).map_err(|error| {
+                GuiError::Backend(format!("e2e.click: GetClientRect failed: {error}"))
+            })?;
+            if !IsWindowVisible(widget.hwnd).as_bool()
+                || !IsWindowEnabled(widget.hwnd).as_bool()
+                || bounds.right <= bounds.left
+                || bounds.bottom <= bounds.top
+            {
+                return Err(GuiError::Backend(
+                    "e2e.readiness: Win32 button is hidden, disabled, or unallocated".into(),
+                ));
+            }
+            SendMessageW(widget.hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
+        }
+        Ok(())
+    }
+
     fn theme_capabilities(&self) -> ThemeCapabilities {
         ThemeCapabilities::all()
     }

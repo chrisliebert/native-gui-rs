@@ -70,6 +70,7 @@ def manifest(command: list[str]) -> dict:
         "paired_order": runner.paired_order("W1", 0, 0),
         "timeout_s": 0.3,
         "command": command,
+        "cwd": str(ROOT),
         "provenance": provenance(),
         "observer": {
             "status": "calibrated",
@@ -85,7 +86,10 @@ def manifest(command: list[str]) -> dict:
             },
         },
         "clock_calibrations": {
-            name: {"evidence_sha256": "6" * 64, "error_samples_ms": [1.0]}
+            name: {
+                "evidence_sha256": "6" * 64, "error_samples_ms": [1.0],
+                "offset_ns": 0, "clock_domain": name, "method": "synthetic-fixture",
+            }
             for name in ("host", "observer")
         },
     }
@@ -95,6 +99,7 @@ def marker_script(*, include_complete: bool = True) -> str:
     events = [
         ("ready", {}),
         ("input", {"source": "supported-ui-api", "count": 1}),
+        ("first_action_ack", {"acknowledged": True}),
         ("presentation", {
             "observer_kind": "external-changed-region",
             "evidence_sha256": "5" * 64,
@@ -160,8 +165,8 @@ class RunnerTests(unittest.TestCase):
             self.assertFalse(raw["complete"])
             self.assertEqual(
                 [len(raw["markers"][name]) for name in
-                 ("ready", "input", "presentation", "complete")],
-                [1, 1, 1, 1],
+                 ("ready", "input", "ack", "presentation", "complete")],
+                [1, 1, 1, 1, 1],
             )
             self.assertTrue(any("attribution" in reason for reason in raw["reasons"]))
             self.assertEqual(json.loads(output.read_text()), raw)

@@ -54,6 +54,13 @@ PLATFORMS = [
     },
 ]
 
+# Fixed inline display width (px) for every gallery thumbnail, matching the
+# width="240" convention already used in docs/reference/widget-reference.md.
+# Native capture resolution differs per backend (Cocoa Retina ~2x GTK, Win32
+# in between depending on host DPI); normalizing display width keeps the
+# three-platform comparison rows visually even regardless of capture size.
+GALLERY_THUMBNAIL_WIDTH = 240
+
 # Generated examples-index tables: marker name -> manifest category.
 INDEX_SECTIONS = {
     "app-examples": "application",
@@ -520,11 +527,20 @@ def build_manifest_data(examples: List[str]) -> Dict[str, Any]:
 
 
 def format_matrix_cell(platform_rec: Dict[str, Any], platform_meta: Dict[str, Any], title: str) -> str:
-    """Format markdown table cell for a platform column."""
+    """Format markdown table cell for a platform column.
+
+    Each backend's native window autosizes differently (Cocoa Retina capture is
+    roughly 2x a GTK capture; Win32 sits in between depending on host DPI), so
+    plain ``![]()`` markdown renders the three columns at wildly different
+    pixel sizes side by side. An explicit ``width`` on an ``<img>`` normalizes
+    the inline preview to one display size (matching widget-reference.md's
+    convention) while the link still opens the full-resolution capture.
+    """
     status = platform_rec.get("status")
     path = platform_rec.get("path")
     if status == "captured" and path:
-        return f"[![{title} {platform_meta['name']}]({path})]({path})"
+        alt = f"{title} {platform_meta['name']}"
+        return f'[<img src="{path}" alt="{alt}" width="{GALLERY_THUMBNAIL_WIDTH}">]({path})'
     elif status == "unsupported":
         return f"*Unsupported ({platform_meta['badge']})*"
     elif status == "in-development":
@@ -560,6 +576,8 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("- *In Development (Cocoa)* describes backend maturity, not a failed capture.")
     lines.append("- Widget rows link to `widget-reference.md` sections; that reference reuses these captures")
     lines.append("  as three-platform inline previews. This gallery remains the complete generated capture inventory.")
+    lines.append("- Thumbnails render at a fixed display width regardless of each platform's native capture")
+    lines.append("  resolution (Cocoa Retina captures are roughly 2x GTK's); click a thumbnail for the full-size image.")
     lines.append("")
 
     # Summary table
