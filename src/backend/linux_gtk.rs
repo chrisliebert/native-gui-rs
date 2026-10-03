@@ -12076,8 +12076,9 @@ mod tests {
 
         // Test set_text_selection
         backend.set_text_selection(id, 2, 7).expect("set text selection");
-        let NativeWidget::RichText(view) = backend.widgets.get(&id).unwrap() else {
-            panic!("expected RichText");
+        let view = match backend.widgets.get(&id).unwrap() {
+            NativeWidget::RichText(v) => v.clone(),
+            _ => panic!("expected RichText"),
         };
         let (s, e) = view.buffer().selection_bounds().expect("selection active");
         assert_eq!(s.offset(), 2);
