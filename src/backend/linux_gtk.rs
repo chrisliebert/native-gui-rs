@@ -1381,6 +1381,9 @@ fn theme_css(theme: &Theme) -> String {
             "button:disabled, button:disabled label {{ color: {muted}; }}\n",
             "label {{ color: {text}; }}\n",
             "separator {{ background-color: {border}; }}\n",
+            ".frame, scrolledwindow.frame {{ border: 1px solid {border}; }}\n",
+            ".boxed-list {{ background-color: {surface}; border: 1px solid {border}; border-radius: 6px; }}\n",
+            ".navigation-sidebar {{ background-color: {surface}; color: {text}; }}\n",
             // B-812: chrome the base GTK theme paints itself (menubar,
             // popover menus, toolbar box) must follow the tokens too, or a
             // light desktop theme leaves themed text on a light background.
@@ -1536,6 +1539,9 @@ fn apply_box_child_cross_alignment(content: &gtk::Box, child: &gtk::Widget, kind
     } else {
         child.set_halign(gtk::Align::Start);
         child.set_valign(gtk::Align::Fill);
+        if kind == WidgetKind::Button {
+            child.set_size_request(-1, child.height_request());
+        }
     }
 }
 
@@ -1926,8 +1932,13 @@ impl NativeDataList {
     /// all-rows height, a bounded one scrolls inside its allocation instead
     /// of overflowing its parent box and starving its siblings.
     fn unscrolled(list: gtk::ListBox) -> Self {
+        list.add_css_class("boxed-list");
+        list.add_css_class("frame");
         let scroller = gtk::ScrolledWindow::new();
         scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+        scroller.set_has_frame(true);
+        scroller.add_css_class("frame");
+        scroller.set_overlay_scrolling(false);
         scroller.set_propagate_natural_height(false);
         scroller.set_propagate_natural_width(false);
         Self {
@@ -2559,6 +2570,7 @@ impl GtkBackend {
                 if paned.start_child().as_ref() == Some(list.upcast_ref()) {
                     paned.set_start_child(gtk::Widget::NONE);
                     scroller.set_child(Some(&list));
+                    scroller.add_css_class("navigation-sidebar");
                     paned.set_start_child(Some(&scroller));
                 } else if paned.end_child().as_ref() == Some(list.upcast_ref()) {
                     paned.set_end_child(gtk::Widget::NONE);
@@ -3393,7 +3405,19 @@ impl Backend for GtkBackend {
                 }
                 NativeWidget::SplitPane(paned)
             }
-            WidgetKind::Label => NativeWidget::Label(gtk::Label::new(spec.text.as_deref())),
+            WidgetKind::Label => {
+                let label = gtk::Label::new(spec.text.as_deref());
+                let xalign = match spec.label_alignment {
+                    crate::widgets::LabelAlignment::Left => 0.0,
+                    crate::widgets::LabelAlignment::Center => 0.5,
+                    crate::widgets::LabelAlignment::Right => 1.0,
+                };
+                label.set_xalign(xalign);
+                if spec.label_alignment == crate::widgets::LabelAlignment::Left {
+                    label.set_halign(gtk::Align::Start);
+                }
+                NativeWidget::Label(label)
+            }
             WidgetKind::Button => {
                 let label = spec.text.clone().unwrap_or_else(|| "Button".to_owned());
                 let button = gtk::Button::with_label(&label);
@@ -3481,6 +3505,7 @@ impl Backend for GtkBackend {
             }
             WidgetKind::Tabs => {
                 let notebook = gtk::Notebook::new();
+                notebook.set_show_border(false);
                 if let Some(index) = spec.selected_index {
                     notebook.set_current_page(Some(index as u32));
                 }
@@ -3949,8 +3974,13 @@ impl Backend for GtkBackend {
             WidgetKind::DataList => {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
+                list.add_css_class("boxed-list");
+                list.add_css_class("frame");
                 let scroller = gtk::ScrolledWindow::new();
                 scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+                scroller.set_has_frame(true);
+                scroller.add_css_class("frame");
+                scroller.set_overlay_scrolling(false);
                 scroller.set_propagate_natural_height(false);
                 scroller.set_propagate_natural_width(false);
                 let items = data_list_items(spec);

@@ -85,12 +85,10 @@ use windows::Win32::UI::Accessibility::{
     UIA_RangeValuePatternId, UIA_ScrollItemPatternId, UIA_SelectionItemIsSelectedPropertyId,
     UIA_SelectionItemPatternId, UIA_SelectionPatternId, UIA_TogglePatternId, UiaAppendRuntimeId,
     UiaClientsAreListening, UiaDisconnectProvider, UiaRaiseAutomationPropertyChangedEvent, UiaRect,
-    NotifyWinEvent, UiaRaiseAutomationEvent, UIA_EVENT_ID,
-    UIA_AutomationFocusChangedEventId, UIA_LiveRegionChangedEventId,
-    UIA_ValueValuePropertyId, UIA_RangeValueValuePropertyId,
-    UiaRaiseNotificationEvent, NotificationKind, NotificationProcessing,
-    NotificationKind_ActionCompleted, NotificationKind_Other,
-    NotificationProcessing_ImportantAll, NotificationProcessing_MostRecent,
+    NotifyWinEvent, NotificationKind_Other, NotificationProcessing_ImportantAll,
+    UIA_AutomationFocusChangedEventId, UIA_EVENT_ID, UIA_LiveRegionChangedEventId,
+    UIA_RangeValueValuePropertyId, UIA_ValueValuePropertyId,
+    UiaRaiseAutomationEvent, UiaRaiseNotificationEvent,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_OBJECT_VALUECHANGE, EVENT_OBJECT_FOCUS, EVENT_OBJECT_SELECTION, EVENT_SYSTEM_ALERT,
@@ -168,8 +166,8 @@ use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
-    AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode,
-    CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
+    AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
+    CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
     ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, WidgetId,
     WidgetKind, WidgetProperty, WidgetSpec,
 };
@@ -1038,6 +1036,8 @@ pub struct Win32Backend {
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
     last_window_hwnd: Option<HWND>,
+    /// Posted dynamic accessibility notifications, kept for inspection and tests (B-721).
+    pub posted_accessible_notifications: Vec<(WidgetId, AccessibleNotification)>,
 }
 
 /// Native state of one `WidgetKind::Toolbar` widget (NPC-008a).
@@ -1185,6 +1185,7 @@ impl Win32Backend {
                 hinstance: hinstance.into(),
                 class_name: class_name_w,
                 last_window_hwnd: None,
+                posted_accessible_notifications: Vec::new(),
             })
         }
     }
@@ -4169,6 +4170,20 @@ fn uia_notify_selection_changed(hwnd: HWND) {
     }
 }
 
+/// Emits a UIA value change event for RangeValue or Value patterns.
+fn uia_notify_value_changed(hwnd: HWND, old_value: Option<i32>, new_value: i32) {
+    let old_var = old_value.map(variant_i4).unwrap_or_default();
+    let new_var = variant_i4(new_value);
+    uia_notify_property_changed(hwnd, UIA_RangeValueValuePropertyId, old_var, new_var);
+}
+
+/// Emits a UIA text / value change event.
+fn uia_notify_text_changed(hwnd: HWND, text: &str) {
+    let old_var = VARIANT::default();
+    let new_var = variant_bstr(text);
+    uia_notify_property_changed(hwnd, UIA_ValueValuePropertyId, old_var, new_var);
+}
+
 #[allow(non_snake_case)]
 impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
     fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
@@ -4270,6 +4285,14 @@ impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
             // action vocabulary declares it (Table/Select today).
             UIA_IsSelectionPatternAvailablePropertyId => {
                 variant_bool(uia_offers_pattern(snapshot.role, UIA_SelectionPatternId))
+            }
+            UIA_ValueValuePropertyId => {
+                let text =
+                // SAFETY: The HWND is live on the UI thread; window_text returns owned Rust String.
+                unsafe { window_text(self.handle()) };
+                (!text.is_empty())
+                    .map(|_| variant_bstr(&text))
+                    .unwrap_or_default()
             }
             _ => VARIANT::default(),
         };
@@ -6461,6 +6484,10 @@ impl Backend for Win32Backend {
             let new_var = variant_bstr(&text);
             uia_notify_property_changed(widget.hwnd, UIA_NamePropertyId, old_var, new_var);
         }
+        if old_text != text {
+            notify_win_event(EVENT_OBJECT_VALUECHANGE, widget.hwnd, OBJID_CLIENT.0, 0);
+            uia_notify_text_changed(widget.hwnd, &text);
+        }
         Ok(())
     }
 
@@ -6555,7 +6582,7 @@ impl Backend for Win32Backend {
         };
         widget.ensure_property(WidgetProperty::Value)?;
 
-        self.widget_values.insert(widget_id, value);
+        let old_val = self.widget_values.insert(widget_id, value);
         match widget.kind {
             WidgetKind::ProgressBar =>
             // SAFETY: The target HWND is live on the UI thread; synchronous PBM_SETPOS parameters obey that control message's ABI and pointed-to inputs remain live through the call.
@@ -6602,6 +6629,9 @@ impl Backend for Win32Backend {
                 }
             }
         }
+
+        notify_win_event(EVENT_OBJECT_VALUECHANGE, widget.hwnd, OBJID_CLIENT.0, 0);
+        uia_notify_value_changed(widget.hwnd, old_val, value);
 
         Ok(())
     }
