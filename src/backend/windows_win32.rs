@@ -8491,6 +8491,8 @@ impl Backend for Win32Backend {
             SetFocus(Some(widget.hwnd))
                 .map_err(|e| GuiError::Backend(format!("SetFocus failed: {e}")))?;
         }
+        notify_win_event(EVENT_OBJECT_FOCUS, widget.hwnd, OBJID_CLIENT.0, 0);
+        uia_notify_focus_changed(widget.hwnd);
         Ok(())
     }
 
@@ -8832,6 +8834,43 @@ impl Backend for Win32Backend {
             (old_var, new_var)
         };
         uia_notify_property_changed(hwnd, UIA_HelpTextPropertyId, old_var, new_var);
+        Ok(())
+    }
+
+    fn post_accessible_notification(
+        &mut self,
+        widget_id: WidgetId,
+        notification: AccessibleNotification,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let hwnd = widget.hwnd;
+
+        self.posted_accessible_notifications
+            .push((widget_id, notification.clone()));
+
+        match notification {
+            AccessibleNotification::ValueChanged => {
+                notify_win_event(EVENT_OBJECT_VALUECHANGE, hwnd, OBJID_CLIENT.0, 0);
+                let current = self.widget_values.get(&widget_id).copied().unwrap_or(0);
+                uia_notify_value_changed(hwnd, None, current);
+            }
+            AccessibleNotification::TextChanged => {
+                notify_win_event(EVENT_OBJECT_VALUECHANGE, hwnd, OBJID_CLIENT.0, 0);
+                // SAFETY: hwnd is a live window handle on the UI thread for reading current text.
+                let text = unsafe { window_text(hwnd) };
+                uia_notify_text_changed(hwnd, &text);
+            }
+            AccessibleNotification::FocusChanged => {
+                notify_win_event(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT.0, 0);
+                uia_notify_focus_changed(hwnd);
+            }
+            AccessibleNotification::Announcement(message) => {
+                notify_win_event(EVENT_SYSTEM_ALERT, hwnd, OBJID_CLIENT.0, 0);
+                uia_notify_announcement(hwnd, &message);
+            }
+        }
         Ok(())
     }
 
@@ -11315,9 +11354,14 @@ impl Win32Backend {
                 // Native focus transitions are bridged from `window_proc` and
                 // the standard-control subclass (B-224).
                 if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    let focused = msg.message == WM_BRIDGED_FOCUS_IN;
+                    if focused {
+                        notify_win_event(EVENT_OBJECT_FOCUS, msg.hwnd, OBJID_CLIENT.0, 0);
+                        uia_notify_focus_changed(msg.hwnd);
+                    }
                     return Some(UiEvent::FocusChanged {
                         widget_id,
-                        focused: msg.message == WM_BRIDGED_FOCUS_IN,
+                        focused,
                     });
                 }
                 return None;
@@ -11482,6 +11526,8 @@ impl Win32Backend {
                             let index = index as usize;
                             self.widget_selected_indices.insert(widget_id, index);
                             self.apply_tab_selection(widget_id, index);
+                            notify_win_event(EVENT_OBJECT_SELECTION, tab_hwnd, OBJID_CLIENT.0, (index + 1) as i32);
+                            uia_notify_selection_changed(tab_hwnd);
                             return Some(UiEvent::SelectionChanged {
                                 widget_id,
                                 selected: Some(index.to_string()),
@@ -11504,6 +11550,8 @@ impl Win32Backend {
                             SendMessageW(source_hwnd, TBM_GETPOS, Some(WPARAM(0)), Some(LPARAM(0)))
                                 .0 as i32;
                         self.widget_values.insert(widget_id, value);
+                        notify_win_event(EVENT_OBJECT_VALUECHANGE, source_hwnd, OBJID_CLIENT.0, 0);
+                        uia_notify_value_changed(source_hwnd, None, value);
                         return Some(UiEvent::ValueChanged { widget_id, value });
                     }
                 }
@@ -11538,6 +11586,8 @@ impl Win32Backend {
                                             &state.selection,
                                         ),
                                     });
+                                notify_win_event(EVENT_OBJECT_SELECTION, msg.hwnd, OBJID_CLIENT.0, (msg.wParam.0 + 1) as i32);
+                                uia_notify_selection_changed(msg.hwnd);
                                 return Some(UiEvent::SelectionChanged {
                                     widget_id,
                                     selected: Some(state.model.value_at(msg.wParam.0, 0)),
@@ -11545,6 +11595,8 @@ impl Win32Backend {
                                 });
                             }
                         }
+                        notify_win_event(EVENT_OBJECT_SELECTION, msg.hwnd, OBJID_CLIENT.0, (msg.wParam.0 + 1) as i32);
+                        uia_notify_selection_changed(msg.hwnd);
                         return Some(UiEvent::SelectionChanged {
                             widget_id,
                             selected: Some(edit_line_text(msg.hwnd, msg.wParam.0)),
@@ -11982,6 +12034,8 @@ impl Win32Backend {
                 }
                 WidgetKind::SpinBox if notification_code == EN_CHANGE => {
                     let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
+                    notify_win_event(EVENT_OBJECT_VALUECHANGE, source_hwnd, OBJID_CLIENT.0, 0);
+                    uia_notify_value_changed(source_hwnd, None, value);
                     Some(UiEvent::ValueChanged { widget_id, value })
                 }
                 WidgetKind::VulkanCanvas => None,
@@ -11990,6 +12044,8 @@ impl Win32Backend {
                     let index =
                         SendMessageW(source_hwnd, CB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0
                             as i32;
+                    notify_win_event(EVENT_OBJECT_SELECTION, source_hwnd, OBJID_CLIENT.0, (index + 1).max(0));
+                    uia_notify_selection_changed(source_hwnd);
                     Some(UiEvent::SelectionChanged {
                         widget_id,
                         selected: Some(window_text(source_hwnd)),
@@ -12026,6 +12082,8 @@ impl Win32Backend {
                 WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
                     if notification_code == LBN_SELCHANGE =>
                 {
+                    notify_win_event(EVENT_OBJECT_SELECTION, source_hwnd, OBJID_CLIENT.0, 0);
+                    uia_notify_selection_changed(source_hwnd);
                     const LBS_MULTIPLESEL: u32 = 0x0008;
                     let style = GetWindowLongW(source_hwnd, GWL_STYLE) as u32;
                     let multi_select = if is_list_view_control(source_hwnd) {
@@ -21684,5 +21742,127 @@ mod tests {
             !ui.backend().toolbars.contains_key(&toolbar),
             "removal drops the recorded toolbar state"
         );
+    }
+
+    /// Runtime evidence for B-721: dynamic accessibility notifications through
+    /// the Win32 backend emit native `NotifyWinEvent` announcements (for value,
+    /// text, focus, selection, and system alerts) and trigger UI Automation bridge
+    /// updates while maintaining the shared `AccessibleNotification` contract.
+    #[test]
+    fn win32_dynamic_accessibility_notifications_contract() {
+        let _guard = native_test_guard();
+        let initialized =
+        // SAFETY: COM initialization for unit test thread; balanced by CoUninitialize.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+
+        let backend = Win32Backend::new("NgrsA11yDynamicNotifications").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("A11y dynamic window"))
+            .expect("window");
+        let slider = ui.create(WidgetKind::Slider, None).expect("slider");
+        let input = ui.create(WidgetKind::TextInput, Some("Initial")).expect("input");
+        let button = ui.create(WidgetKind::Button, Some("Click me")).expect("button");
+
+        ui.attach(window, slider).expect("attach slider");
+        ui.attach(window, input).expect("attach input");
+        ui.attach(window, button).expect("attach button");
+        ui.show(window).expect("show window");
+
+        // Dynamic value update emits ValueChanged notification
+        ui.set_value(slider, 75).expect("set slider value");
+
+        // Dynamic text update emits TextChanged notification
+        ui.set_text(input, "Updated text").expect("set text");
+
+        // Dynamic focus transition emits FocusChanged notification
+        ui.set_focus(input).expect("set focus");
+
+        // Programmatic assistive technology announcement
+        ui.backend_mut()
+            .post_accessible_notification(
+                window,
+                AccessibleNotification::Announcement("System alert announcement".to_owned()),
+            )
+            .expect("post announcement");
+
+        // Validate that all notifications were received and recorded by the Win32 backend
+        let notifications = &ui.backend().posted_accessible_notifications;
+        assert_eq!(
+            notifications.as_slice(),
+            &[
+                (slider, AccessibleNotification::ValueChanged),
+                (input, AccessibleNotification::TextChanged),
+                (input, AccessibleNotification::FocusChanged),
+                (
+                    window,
+                    AccessibleNotification::Announcement("System alert announcement".to_owned()),
+                ),
+            ]
+        );
+
+        // Posting a notification for a nonexistent widget fails fail-closed
+        let bad_id = WidgetId(9999);
+        let err = ui
+            .backend_mut()
+            .post_accessible_notification(bad_id, AccessibleNotification::ValueChanged);
+        assert!(matches!(err, Err(GuiError::WidgetNotFound(9999))));
+
+        ui.remove(button).ok();
+        ui.remove(input).ok();
+        ui.remove(slider).ok();
+        ui.remove(window).ok();
+
+        if initialized {
+            // SAFETY: Paired with CoInitializeEx.
+            unsafe { CoUninitialize() };
+        }
+    }
+
+    /// Runtime evidence for B-721: dynamic MSAA NotifyWinEvent and UIA helper
+    /// routines operate safely on live HWNDs without COM or Win32 fault.
+    #[test]
+    fn win32_dynamic_accessibility_win_event_and_uia_hooks() {
+        let _guard = native_test_guard();
+        let initialized =
+        // SAFETY: COM initialization for unit test thread; balanced by CoUninitialize.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+
+        let backend = Win32Backend::new("NgrsA11yHooksSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("A11y hooks smoke"))
+            .expect("window");
+        let button = ui
+            .create(WidgetKind::Button, Some("Test button"))
+            .expect("button");
+        ui.attach(window, button).expect("attach button");
+        ui.show(window).expect("show window");
+
+        let hwnd = ui.backend().widgets.get(&button).expect("button widget").hwnd;
+
+        // Exercise NotifyWinEvent hooks directly across all event categories
+        notify_win_event(EVENT_OBJECT_VALUECHANGE, hwnd, OBJID_CLIENT.0, 0);
+        notify_win_event(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT.0, 0);
+        notify_win_event(EVENT_OBJECT_SELECTION, hwnd, OBJID_CLIENT.0, 1);
+        notify_win_event(EVENT_SYSTEM_ALERT, hwnd, OBJID_CLIENT.0, 0);
+
+        // Exercise UIA dynamic notification helpers directly
+        uia_notify_value_changed(hwnd, Some(10), 20);
+        uia_notify_text_changed(hwnd, "Accessible label");
+        uia_notify_focus_changed(hwnd);
+        uia_notify_selection_changed(hwnd);
+        uia_notify_announcement(hwnd, "Polite message");
+        uia_notify_event(hwnd, UIA_LiveRegionChangedEventId);
+
+        ui.remove(button).ok();
+        ui.remove(window).ok();
+
+        if initialized {
+            // SAFETY: Paired with CoInitializeEx.
+            unsafe { CoUninitialize() };
+        }
     }
 }
