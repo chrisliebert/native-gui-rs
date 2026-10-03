@@ -208,6 +208,9 @@ use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon}
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
+use crate::pickers::{
+    ColorDialogData, FontDescriptor, FontDialogData, FontEffects, FontWeight, Rgba,
+};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
 use crate::ui::{Backend, VulkanCanvasHandle};
@@ -228,6 +231,10 @@ const ACTION_KIND_MENU_ITEM: u64 = 1;
 const ACTION_KIND_LINK: u64 = 2;
 const ACTION_KIND_FILE_CHOOSER: u64 = 3;
 const ACTION_KIND_ALERT: u64 = 4;
+/// Colour and font chooser buttons open the shared `NSColorPanel` /
+/// `NSFontPanel` (NPC-004 / NPC-006).
+const ACTION_KIND_COLOR_DIALOG: u64 = 6;
+const ACTION_KIND_FONT_DIALOG: u64 = 7;
 /// Toolbar tool click (NPC-008c); the tool is resolved from the sender's item
 /// identifier, not from ivars.
 const ACTION_KIND_TOOLBAR_TOOL: u64 = 5;
@@ -342,7 +349,9 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::ListView | WidgetKind::DataList => (240, 200),
         WidgetKind::TreeView => (240, 220),
         WidgetKind::DataGrid => (400, 200),
-        WidgetKind::FileChooserDialog => (220, 36),
+        WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
+            (220, 36)
+        }
         WidgetKind::AlertDialog => (180, 40),
         WidgetKind::Canvas => (320, 240),
         _ => (200, 24),
@@ -619,6 +628,8 @@ fn is_control(kind: WidgetKind) -> bool {
             | WidgetKind::Image
             | WidgetKind::FileChooserDialog
             | WidgetKind::AlertDialog
+            | WidgetKind::ColorDialog
+            | WidgetKind::FontDialog
     )
 }
 
@@ -801,6 +812,14 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
                     index: None,
                 }
             }
+            ACTION_KIND_COLOR_DIALOG => {
+                open_color_panel(WidgetId(first));
+                return;
+            }
+            ACTION_KIND_FONT_DIALOG => {
+                open_font_panel(WidgetId(first));
+                return;
+            }
             ACTION_KIND_ALERT => {
                 show_alert_dialog_for(WidgetId(first));
                 // Modal, matching the Win32 alert-button behaviour: the
@@ -864,6 +883,357 @@ unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notifi
             width: bounds.size.width as i32,
             height: bounds.size.height as i32,
         });
+    }
+}
+
+thread_local! {
+    /// Colour-dialog preferences per widget; the panel opens with `initial`
+    /// and the accepted colour is remembered here so reopening starts where
+    /// the user finished (NPC-004).
+    static COLOR_DIALOG_DATA: RefCell<HashMap<u64, ColorDialogData>> =
+        RefCell::new(HashMap::new());
+    /// Font-dialog preferences per widget (NPC-006).
+    static FONT_DIALOG_DATA: RefCell<HashMap<u64, FontDialogData>> =
+        RefCell::new(HashMap::new());
+    /// The one open colour/font panel session; the shared `NSColorPanel` and
+    /// `NSFontPanel` serve a single widget at a time.
+    static PICKER_SESSION: RefCell<Option<PickerSession>> = const { RefCell::new(None) };
+    /// Process-wide panel target/delegate (AppKit holds delegates weakly).
+    static PICKER_TARGET: RefCell<Option<usize>> = const { RefCell::new(None) };
+}
+
+/// State of the open colour or font panel.
+enum PickerSession {
+    Color {
+        widget_id: WidgetId,
+        last: Option<Rgba>,
+    },
+    Font {
+        widget_id: WidgetId,
+        last: Option<(FontDescriptor, FontEffects)>,
+    },
+}
+
+/// Registers the panel target class: `changeColor:` and `changeFont:` carry
+/// live edits, `windowWillClose:` finalizes the session.
+fn picker_target_class() -> &'static Class {
+    if let Some(class) = class_get("NRGPickerTarget") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NRGPickerTarget", class!(NSObject))
+        .expect("NRGPickerTarget class registration");
+    unsafe {
+        decl.add_method(
+            sel!(changeColor:),
+            handle_change_color as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(changeFont:),
+            handle_change_font as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(windowWillClose:),
+            handle_picker_will_close as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+unsafe fn picker_target() -> id {
+    let existing = PICKER_TARGET.with(|slot| *slot.borrow());
+    if let Some(address) = existing {
+        return address as id;
+    }
+    let target: id = msg_send![picker_target_class(), new];
+    PICKER_TARGET.with(|slot| *slot.borrow_mut() = Some(target as usize));
+    target
+}
+
+/// Converts an `NSColor` to sRGB `Rgba`; `None` for colours without an sRGB
+/// representation (for example pattern colours).
+unsafe fn ns_color_to_rgba(color: id) -> Option<Rgba> {
+    if color == nil {
+        return None;
+    }
+    let space: id = msg_send![class!(NSColorSpace), sRGBColorSpace];
+    let converted: id = msg_send![color, colorUsingColorSpace: space];
+    if converted == nil {
+        return None;
+    }
+    let (mut r, mut g, mut b, mut a) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let _: () = msg_send![
+        converted,
+        getRed: &mut r as *mut f64,
+        green: &mut g as *mut f64,
+        blue: &mut b as *mut f64,
+        alpha: &mut a as *mut f64
+    ];
+    let channel = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+    Some(Rgba::new(channel(r), channel(g), channel(b), channel(a)))
+}
+
+unsafe fn rgba_to_ns_color(color: Rgba) -> id {
+    let space: id = msg_send![class!(NSColorSpace), sRGBColorSpace];
+    let components = [
+        f64::from(color.r) / 255.0,
+        f64::from(color.g) / 255.0,
+        f64::from(color.b) / 255.0,
+        f64::from(color.a) / 255.0,
+    ];
+    msg_send![
+        class!(NSColor),
+        colorWithColorSpace: space,
+        components: components.as_ptr(),
+        count: 4usize
+    ]
+}
+
+/// `NSFontManager` weight scale (0-15) for a portable weight step.
+fn ns_font_weight(weight: FontWeight) -> isize {
+    match weight {
+        FontWeight::Thin => 3,
+        FontWeight::Light => 4,
+        FontWeight::Regular => 5,
+        FontWeight::Medium => 6,
+        FontWeight::Semibold => 8,
+        FontWeight::Bold => 9,
+        FontWeight::Black => 11,
+    }
+}
+
+fn font_weight_from_ns(weight: isize) -> FontWeight {
+    match weight {
+        i if i <= 3 => FontWeight::Thin,
+        4 => FontWeight::Light,
+        5 => FontWeight::Regular,
+        6 => FontWeight::Medium,
+        7 | 8 => FontWeight::Semibold,
+        9 | 10 => FontWeight::Bold,
+        _ => FontWeight::Black,
+    }
+}
+
+const NS_ITALIC_FONT_MASK: usize = 1;
+
+/// Builds the `NSFont` a panel opens with from a portable descriptor.
+unsafe fn descriptor_to_ns_font(descriptor: &FontDescriptor) -> id {
+    let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
+    let family = make_nsstring(&descriptor.family);
+    let traits: usize = if descriptor.italic {
+        NS_ITALIC_FONT_MASK
+    } else {
+        0
+    };
+    let font: id = msg_send![
+        manager,
+        fontWithFamily: family,
+        traits: traits,
+        weight: ns_font_weight(descriptor.weight),
+        size: f64::from(descriptor.size_pt)
+    ];
+    release_object(family);
+    if font != nil {
+        return font;
+    }
+    msg_send![class!(NSFont), systemFontOfSize: f64::from(descriptor.size_pt)]
+}
+
+/// Reads family, size, weight, and slant back from an `NSFont`.
+unsafe fn ns_font_to_descriptor(font: id) -> Option<FontDescriptor> {
+    if font == nil {
+        return None;
+    }
+    let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
+    let family: id = msg_send![font, familyName];
+    let family = nsstring_to_string(family);
+    if family.is_empty() {
+        return None;
+    }
+    let size: f64 = msg_send![font, pointSize];
+    let weight: isize = msg_send![manager, weightOfFont: font];
+    let traits: usize = msg_send![manager, traitsOfFont: font];
+    Some(FontDescriptor {
+        family,
+        size_pt: size as f32,
+        weight: font_weight_from_ns(weight),
+        italic: traits & NS_ITALIC_FONT_MASK != 0,
+    })
+}
+
+/// Delivers a live colour edit for the active colour session.
+fn picker_color_changed(color: Rgba) {
+    let widget_id = PICKER_SESSION.with(|slot| match slot.borrow_mut().as_mut() {
+        Some(PickerSession::Color { widget_id, last }) => {
+            *last = Some(color);
+            Some(*widget_id)
+        }
+        _ => None,
+    });
+    if let Some(widget_id) = widget_id {
+        push_bridged_event(UiEvent::ColorChanged { widget_id, color });
+    }
+}
+
+/// Delivers a live font edit, clamped to the dialog's configured size range.
+fn picker_font_changed(descriptor: FontDescriptor) {
+    let widget_id = PICKER_SESSION.with(|slot| match slot.borrow().as_ref() {
+        Some(PickerSession::Font { widget_id, .. }) => Some(*widget_id),
+        _ => None,
+    });
+    let Some(widget_id) = widget_id else {
+        return;
+    };
+    let data = FONT_DIALOG_DATA.with(|map| map.borrow().get(&widget_id.0).cloned());
+    let descriptor = match &data {
+        Some(data) => FontDescriptor {
+            size_pt: data.clamp_size(descriptor.size_pt),
+            ..descriptor
+        },
+        None => descriptor,
+    };
+    let effects = data.map(|data| data.effects).unwrap_or_default();
+    PICKER_SESSION.with(|slot| {
+        if let Some(PickerSession::Font { last, .. }) = slot.borrow_mut().as_mut() {
+            *last = Some((descriptor.clone(), effects));
+        }
+    });
+    push_bridged_event(UiEvent::FontChanged {
+        widget_id,
+        descriptor,
+    });
+}
+
+/// Ends the open session with exactly one final event: the last edited value
+/// when the user changed anything (accept), otherwise a cancel. AppKit's
+/// shared panels have no OK/Cancel buttons, so closing the panel is the commit.
+fn picker_finish() {
+    let Some(session) = PICKER_SESSION.with(|slot| slot.borrow_mut().take()) else {
+        return;
+    };
+    match session {
+        PickerSession::Color { widget_id, last } => {
+            if let Some(color) = last {
+                COLOR_DIALOG_DATA.with(|map| {
+                    if let Some(data) = map.borrow_mut().get_mut(&widget_id.0) {
+                        data.remember_accepted(color);
+                    }
+                });
+            }
+            push_bridged_event(UiEvent::ColorSelected {
+                widget_id,
+                color: last,
+            });
+        }
+        PickerSession::Font { widget_id, last } => {
+            if let Some((descriptor, effects)) = &last {
+                FONT_DIALOG_DATA.with(|map| {
+                    if let Some(data) = map.borrow_mut().get_mut(&widget_id.0) {
+                        data.initial = descriptor.clone();
+                        data.effects = *effects;
+                    }
+                });
+            }
+            push_bridged_event(UiEvent::FontSelected {
+                widget_id,
+                selection: last,
+            });
+        }
+    }
+}
+
+/// Cancels a session whose widget was destroyed without pushing events for a
+/// widget that no longer exists.
+fn picker_widget_removed(widget_id: WidgetId) {
+    PICKER_SESSION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let matches = match slot.as_ref() {
+            Some(PickerSession::Color { widget_id: id, .. })
+            | Some(PickerSession::Font { widget_id: id, .. }) => *id == widget_id,
+            None => false,
+        };
+        if matches {
+            *slot = None;
+        }
+    });
+}
+
+unsafe extern "C-unwind" fn handle_change_color(_this: id, _cmd: Sel, sender: id) {
+    unsafe {
+        let color: id = msg_send![sender, color];
+        if let Some(rgba) = ns_color_to_rgba(color) {
+            picker_color_changed(rgba);
+        }
+    }
+}
+
+unsafe extern "C-unwind" fn handle_change_font(_this: id, _cmd: Sel, sender: id) {
+    unsafe {
+        let selected: id = msg_send![sender, selectedFont];
+        let converted: id = msg_send![sender, convertFont: selected];
+        if let Some(descriptor) = ns_font_to_descriptor(converted) {
+            picker_font_changed(descriptor);
+        }
+    }
+}
+
+unsafe extern "C-unwind" fn handle_picker_will_close(_this: id, _cmd: Sel, _notification: id) {
+    picker_finish();
+}
+
+/// Opens the shared `NSColorPanel` for `widget_id` (NPC-004).
+fn open_color_panel(widget_id: WidgetId) {
+    picker_finish();
+    let data = COLOR_DIALOG_DATA.with(|map| map.borrow().get(&widget_id.0).cloned());
+    unsafe {
+        let panel: id = msg_send![class!(NSColorPanel), sharedColorPanel];
+        if panel == nil {
+            return;
+        }
+        let target = picker_target();
+        PICKER_SESSION.with(|slot| {
+            *slot.borrow_mut() = Some(PickerSession::Color {
+                widget_id,
+                last: None,
+            });
+        });
+        let show_alpha = data.as_ref().is_some_and(|data| data.show_alpha);
+        let _: () = msg_send![panel, setShowsAlpha: if show_alpha { YES } else { NO }];
+        let _: () = msg_send![panel, setContinuous: YES];
+        if let Some(data) = &data {
+            let _: () = msg_send![panel, setColor: rgba_to_ns_color(data.initial)];
+        }
+        let _: () = msg_send![panel, setTarget: target];
+        let _: () = msg_send![panel, setAction: sel!(changeColor:)];
+        let _: () = msg_send![panel, setDelegate: target];
+        let _: () = msg_send![panel, makeKeyAndOrderFront: nil];
+    }
+}
+
+/// Opens the shared `NSFontPanel` for `widget_id` (NPC-006).
+fn open_font_panel(widget_id: WidgetId) {
+    picker_finish();
+    let data = FONT_DIALOG_DATA.with(|map| map.borrow().get(&widget_id.0).cloned());
+    unsafe {
+        let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
+        let panel: id = msg_send![manager, fontPanel: YES];
+        if panel == nil {
+            return;
+        }
+        let target = picker_target();
+        PICKER_SESSION.with(|slot| {
+            *slot.borrow_mut() = Some(PickerSession::Font {
+                widget_id,
+                last: None,
+            });
+        });
+        if let Some(data) = &data {
+            let font = descriptor_to_ns_font(&data.initial);
+            let _: () = msg_send![manager, setSelectedFont: font, isMultiple: NO];
+        }
+        let _: () = msg_send![manager, setTarget: target];
+        let _: () = msg_send![manager, setAction: sel!(changeFont:)];
+        let _: () = msg_send![panel, setDelegate: target];
+        let _: () = msg_send![panel, makeKeyAndOrderFront: nil];
     }
 }
 
@@ -4002,6 +4372,18 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
             Ok(Some(target))
         }
+        WidgetKind::ColorDialog | WidgetKind::FontDialog => {
+            // The click opens the shared colour/font panel for this widget.
+            let kind = if spec.kind == WidgetKind::ColorDialog {
+                ACTION_KIND_COLOR_DIALOG
+            } else {
+                ACTION_KIND_FONT_DIALOG
+            };
+            let target = make_action_target(kind, spec.id.0, 0);
+            let _: () = msg_send![view, setTarget: target];
+            let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+            Ok(Some(target))
+        }
         WidgetKind::AlertDialog => {
             // The click shows the registered message as an `NSAlert`.
             let target = make_action_target(ACTION_KIND_ALERT, spec.id.0, 0);
@@ -4662,6 +5044,8 @@ impl MacosBackend {
             | WidgetKind::Checkbox
             | WidgetKind::RadioButton
             | WidgetKind::AlertDialog
+            | WidgetKind::ColorDialog
+            | WidgetKind::FontDialog
             | WidgetKind::FileChooserDialog => {
                 let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
                 (
@@ -5716,7 +6100,10 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             let _: () = msg_send![split, setVertical: if side_by_side { YES } else { NO }];
             split
         }
-        WidgetKind::FileChooserDialog | WidgetKind::AlertDialog => {
+        WidgetKind::FileChooserDialog
+        | WidgetKind::AlertDialog
+        | WidgetKind::ColorDialog
+        | WidgetKind::FontDialog => {
             let uninit: id = msg_send![class!(NSButton), alloc];
             let button: id = msg_send![uninit, initWithFrame: rect];
             let _: () = msg_send![button, setBezelStyle: NSBezelStyle::Push];
@@ -5724,6 +6111,16 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 let title = make_nsstring(text);
                 let _: () = msg_send![button, setTitle: title];
                 release_object(title);
+            }
+            if spec.kind == WidgetKind::ColorDialog {
+                if let Some(data) = &spec.color_dialog_data {
+                    COLOR_DIALOG_DATA.with(|map| map.borrow_mut().insert(spec.id.0, data.clone()));
+                }
+            }
+            if spec.kind == WidgetKind::FontDialog {
+                if let Some(data) = &spec.font_dialog_data {
+                    FONT_DIALOG_DATA.with(|map| map.borrow_mut().insert(spec.id.0, data.clone()));
+                }
             }
             if spec.kind == WidgetKind::AlertDialog {
                 ALERT_INFO.with(|map| {
@@ -5752,16 +6149,6 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             // macOS has no portable Vulkan equivalent; report it honestly
             // instead of faking a rendering surface.
             return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
-        }
-        WidgetKind::ColorDialog => {
-            // NPC-004 owns the `NSColorPanel` sheet mapping; report the
-            // missing chooser honestly until it lands.
-            return Err(GuiError::UnsupportedWidget("color_dialog"));
-        }
-        WidgetKind::FontDialog => {
-            // NPC-006 owns the `NSFontPanel` sheet mapping; report the
-            // missing chooser honestly until it lands.
-            return Err(GuiError::UnsupportedWidget("font_dialog"));
         }
         WidgetKind::Calendar => {
             let picker: id = msg_send![class!(NSDatePicker), alloc];
@@ -6086,7 +6473,9 @@ impl Backend for MacosBackend {
                 | WidgetKind::Checkbox
                 | WidgetKind::RadioButton
                 | WidgetKind::FileChooserDialog
-                | WidgetKind::AlertDialog => {
+                | WidgetKind::AlertDialog
+                | WidgetKind::ColorDialog
+                | WidgetKind::FontDialog => {
                     let label = make_nsstring(text);
                     let _: () = msg_send![view, setTitle: label];
                     release_object(label);
@@ -6928,6 +7317,26 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_color_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &ColorDialogData,
+    ) -> GuiResult<()> {
+        ensure_property(self.kind_of(widget_id)?, WidgetProperty::ColorDialogData)?;
+        COLOR_DIALOG_DATA.with(|map| map.borrow_mut().insert(widget_id.0, data.clone()));
+        Ok(())
+    }
+
+    fn set_font_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &FontDialogData,
+    ) -> GuiResult<()> {
+        ensure_property(self.kind_of(widget_id)?, WidgetProperty::FontDialogData)?;
+        FONT_DIALOG_DATA.with(|map| map.borrow_mut().insert(widget_id.0, data.clone()));
+        Ok(())
+    }
+
     fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
         let (view, kind) = {
             let entry = self.native(widget_id)?;
@@ -7295,6 +7704,9 @@ impl Backend for MacosBackend {
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
         CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().remove(&widget_id.0));
         ALERT_INFO.with(|map| map.borrow_mut().remove(&widget_id.0));
+        COLOR_DIALOG_DATA.with(|map| map.borrow_mut().remove(&widget_id.0));
+        FONT_DIALOG_DATA.with(|map| map.borrow_mut().remove(&widget_id.0));
+        picker_widget_removed(widget_id);
         COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
         let toolbar_wiring = TOOLBARS.with(|map| map.borrow_mut().remove(&widget_id.0));
         self.context_menus.remove(&widget_id);
@@ -7469,6 +7881,8 @@ impl Backend for MacosBackend {
                 | WidgetKind::RadioButton
                 | WidgetKind::FileChooserDialog
                 | WidgetKind::AlertDialog
+                | WidgetKind::ColorDialog
+                | WidgetKind::FontDialog
         ) {
             return Err(GuiError::UnsupportedWidget("activate"));
         }

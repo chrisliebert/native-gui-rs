@@ -26,7 +26,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.2 | polished* |
 | 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 5.8 | polished* |
 | 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 6.9 | polished* |
-| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 10.2 | polished* |
+| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 10.4 | polished* |
 
 ## Part II — Building Applications
 
@@ -64,7 +64,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 15.6 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 6.5 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 6.6 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 6.3 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
@@ -92,19 +92,20 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Appendix | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 4.1 | polished* |
+| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 4.3 | polished* |
 | B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 9.4 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 2.9 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-10-02 after the Cocoa and test-matrix synchronization (B-665),
+Measured 2026-10-03 after the visual widget-reference polish and Cocoa evidence
+refresh (B-695), the Cocoa and test-matrix synchronization (B-665),
 WYSIWYG and accessibility synchronization (B-671), ten-pass documentation
 polish (B-673), and the Road Ahead / Platform Matrix synchronization with Cocoa
 convergence, B-666 wake hooks, dynamic tab height, and CAP-026 GPU contract (B-678):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-107,610 words ≈ **358.7 pages** (`python scripts/check_book.py --pages` is
+107,782 words ≈ **359.3 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -114,14 +115,14 @@ above.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.7 |
-| Part I | 68 | 36.6 |
+| Part I | 68 | 36.8 |
 | Part II | 138 | 118.4 |
 | Part III | 104 | 64.2 |
-| Part IV | 68 | 56.0 |
+| Part IV | 68 | 56.1 |
 | Part V | 74 | 41.1 |
 | Part VI | 26 | 11.9 |
-| Appendices | 35 | 22.8 |
-| **Total** | **523** | **358.7** |
+| Appendices | 35 | 22.9 |
+| **Total** | **523** | **359.3** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

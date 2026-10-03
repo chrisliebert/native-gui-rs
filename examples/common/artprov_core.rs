@@ -143,7 +143,7 @@ impl ArtprovDemo {
             WidgetKind::Window,
             Some("Stock art & icon provider — role / DPI / theme resolution (CAP-004d)"),
         )?;
-        ui.set_size(window, 1120, 940)?;
+        ui.set_size(window, 1120, 820)?;
 
         let art_dir = ui.app_data_dir()?.join("native-gui-rs").join("artprov");
         std::fs::create_dir_all(&art_dir)
@@ -196,7 +196,7 @@ impl ArtprovDemo {
         let mut previews = Vec::with_capacity(PREVIEW_ROLES.len());
         for (index, (role, title)) in PREVIEW_ROLES.iter().enumerate() {
             let x = 20 + (index as i32 % 2) * 480;
-            let y = 106 + (index as i32 / 2) * 104;
+            let y = 106 + (index as i32 / 2) * 96;
 
             let label = ui.create(
                 WidgetKind::Label,
@@ -237,14 +237,14 @@ impl ArtprovDemo {
             Some("Native tier: OS stock art where the lane provides it, typed UnsupportedCapability otherwise"),
         )?;
         ui.attach(window, native_heading)?;
-        ui.set_position(native_heading, 20, 624)?;
+        ui.set_position(native_heading, 20, 584)?;
         ui.set_size(native_heading, 1080, 18)?;
 
         let mut native = Vec::with_capacity(NATIVE_ROLES.len());
         for (index, role) in NATIVE_ROLES.iter().enumerate() {
             // Two probe columns so the extended role set fits the window.
             let x = 20 + (index % 2) as i32 * 540;
-            let y = 648 + (index / 2) as i32 * 34;
+            let y = 608 + (index / 2) as i32 * 34;
 
             let label = ui.create(
                 WidgetKind::Label,
@@ -274,7 +274,7 @@ impl ArtprovDemo {
 
         let status = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(window, status)?;
-        ui.set_position(status, 20, 824)?;
+        ui.set_position(status, 20, 772)?;
         ui.set_size(status, 1080, 20)?;
 
         Ok(Self {

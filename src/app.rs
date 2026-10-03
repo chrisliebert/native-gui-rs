@@ -41,7 +41,7 @@
 //! The same `impl` compiles on every platform: it is generic over the
 //! [`Backend`], while [`run`] picks the concrete backend for the current
 //! build. When no backend feature is enabled (the crate default) [`run`]
-//! falls back to the headless [`MockBackend`] so the bootstrap itself stays
+//! falls back to the headless [`MockBackend`](crate::backend::mock::MockBackend) so the bootstrap itself stays
 //! testable; GUI examples guard that case with [`has_native_backend`] and
 //! print an actionable hint instead of blocking on a window that can never
 //! appear.
