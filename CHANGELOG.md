@@ -6,6 +6,15 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Documentation
+- Added the lean integration release plan
+  (`docs/roadmaps/lean-integration-release-plan.md`). It is a pre-publish plan
+  to keep apps that embed nrg free of tooling, apps, and examples. It
+  records a measured GTK hello-button baseline (1.41 MB release+strip,
+  0.90 MB size profile) and covers a crate packaging allowlist, a taffy and
+  serde trim, default-on feature slicing, an embedding guide, and CI size
+  guardrails. The work is filed as B-823–B-827.
+
 ### Changed
 - `/dispatch-wave` now defaults to a rolling backlog drain: verified completions
   free slots for newly added or unblocked work while unrelated lanes continue.
