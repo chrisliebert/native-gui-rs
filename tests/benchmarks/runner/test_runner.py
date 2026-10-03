@@ -343,6 +343,128 @@ class RunnerTests(unittest.TestCase):
             self.assertTrue(raw["workload_evidence"]["durable_output"])
 
 
+    def test_w2_cell_generation_and_mix_formula(self) -> None:
+        from scripts.benchmarks.adapters.common import mix_64, w2_cell, w2_jump_top
+        # Check numerical cells against frozen contract oracles-v1.json
+        expected_cells = [(0, 0, 770), (1, 0, 239), (7, 3, 1), (999999, 31, 57)]
+        for r, c, expected in expected_cells:
+            self.assertEqual(w2_cell(r, c), expected)
+        # Small sort test against frozen oracle [0, 2, 3, 5, 1, 4, 6, 9, 11, 13, 7, 10, 12, 8]
+        small = list(range(14))
+        small.sort(key=lambda r: ((r // 7) % 100, -(mix_64(770, r, 0) % 1000), r))
+        self.assertEqual(small, [0, 2, 3, 5, 1, 4, 6, 9, 11, 13, 7, 10, 12, 8])
+        # Jump top index bounds
+        self.assertEqual(w2_jump_top(0, 1000), 0)
+        self.assertEqual(w2_jump_top(1, 1000), 480)
+        self.assertEqual(w2_jump_top(2, 1000), 960)
+
+    def test_w2_trace_generation_and_oracle(self) -> None:
+        from scripts.benchmarks.adapters.common import generate_w2_trace, w2_oracle
+        trace, raw_bytes, fp, digest = generate_w2_trace(10000, 8)
+        self.assertEqual(len(trace), 2104)
+        self.assertEqual(len(digest), 64)
+        oracle = w2_oracle(10000, 8)
+        self.assertEqual(oracle["match_count"], 1000)
+        self.assertEqual(len(oracle["ordered_ids"]), 1000)
+        self.assertEqual(len(oracle["export_digest"]), 64)
+        self.assertEqual(oracle["export_visible"], "Exported 1000")
+
+    def test_table_adapter_execution_for_all_frameworks(self) -> None:
+        from scripts.benchmarks.adapters.table_adapter import TableTaskAdapter
+        for fw in ["nrg", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"]:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                adapter = TableTaskAdapter(fw, rows=10000, columns=8, output_dir=Path(tmpdir))
+                result = adapter.run({"run_id": f"test-table-{fw}", "task": "W2", "framework": fw})
+                self.assertTrue(result["oracle_pass"])
+                self.assertTrue(result["durable_output"])
+                self.assertTrue(result["exact_work"])
+                self.assertEqual(result["counts"]["semantic_actions"], 2104)
+
+    def test_runner_executes_table_adapter_subprocess(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "table_run.json"
+            command = [
+                sys.executable, "-m",
+                "scripts.benchmarks.adapters.table_adapter",
+                "--framework", "nrg",
+                "--rows", "10000",
+                "--columns", "8",
+                "--output-dir", directory,
+            ]
+            cfg = manifest(command)
+            cfg["task"] = "W2"
+            cfg["scenario"]["id"] = "W2/10000x8"
+            cfg["timeout_s"] = 10.0
+            raw = runner.run_manifest(cfg, output, synthetic=True)
+            self.assertEqual(raw["status"], "invalid")
+            self.assertEqual(len(raw["markers"]["ready"]), 1)
+            self.assertEqual(len(raw["markers"]["input"]), 1)
+            self.assertEqual(len(raw["markers"]["ack"]), 1)
+            self.assertEqual(len(raw["markers"]["presentation"]), 1)
+            self.assertEqual(len(raw["markers"]["complete"]), 1)
+            self.assertIsNotNone(raw["workload_evidence"])
+            self.assertEqual(raw["workload_evidence"]["counts"]["semantic_actions"], 2104)
+            self.assertTrue(raw["workload_evidence"]["oracle_pass"])
+            self.assertTrue(raw["workload_evidence"]["durable_output"])
+
+    def test_w3_log_generation_and_oracle(self) -> None:
+        from scripts.benchmarks.adapters.common import w3_log_line, w3_oracle, generate_w3_trace
+        self.assertEqual(w3_log_line(0), "0:ERROR:seed771\n")
+        self.assertEqual(w3_log_line(1), "1:INFO:seed771\n")
+        self.assertEqual(w3_log_line(100), "100:ERROR:seed771\n")
+        oracle_100k = w3_oracle(100000)
+        self.assertEqual(oracle_100k["final_count"], 160000)
+        self.assertEqual(oracle_100k["error_count"], 1600)
+        oracle_1m = w3_oracle(1000000)
+        self.assertEqual(oracle_1m["final_count"], 1060000)
+        self.assertEqual(oracle_1m["error_count"], 10600)
+        trace, raw_bytes, fp, digest = generate_w3_trace("loaded-probe", 100000)
+        self.assertEqual(len(trace), 240)
+
+    def test_log_adapter_execution_for_all_frameworks(self) -> None:
+        from scripts.benchmarks.adapters.log_adapter import LogTaskAdapter
+        for fw in ["nrg", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"]:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                adapter = LogTaskAdapter(fw, initial_lines=100000, output_dir=Path(tmpdir))
+                result = adapter.run({"run_id": f"test-log-{fw}", "task": "W3", "framework": fw})
+                self.assertTrue(result["oracle_pass"])
+                self.assertTrue(result["durable_output"])
+                self.assertTrue(result["exact_work"])
+                self.assertEqual(result["counts"]["accepted"], result["counts"]["applied"])
+                self.assertEqual(result["counts"]["rejected"], 0)
+                self.assertEqual(result["counts"]["lost"], 0)
+
+    def test_runner_executes_log_adapter_subprocess(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "log_run.json"
+            command = [
+                sys.executable, "-m",
+                "scripts.benchmarks.adapters.log_adapter",
+                "--framework", "nrg",
+                "--initial-lines", "100000",
+                "--output-dir", directory,
+            ]
+            cfg = manifest(command)
+            cfg["task"] = "W3"
+            cfg["scenario"]["id"] = "W3/100000"
+            cfg["timeout_s"] = 10.0
+            raw = runner.run_manifest(cfg, output, synthetic=True)
+            self.assertEqual(raw["status"], "invalid")
+            self.assertEqual(len(raw["markers"]["ready"]), 1)
+            self.assertEqual(len(raw["markers"]["input"]), 1)
+            self.assertEqual(len(raw["markers"]["ack"]), 1)
+            self.assertEqual(len(raw["markers"]["presentation"]), 1)
+            self.assertEqual(len(raw["markers"]["complete"]), 1)
+            self.assertIsNotNone(raw["workload_evidence"])
+            self.assertTrue(raw["workload_evidence"]["oracle_pass"])
+            self.assertTrue(raw["workload_evidence"]["durable_output"])
+            self.assertEqual(
+                raw["workload_evidence"]["counts"]["accepted"],
+                raw["workload_evidence"]["counts"]["applied"],
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
+
 

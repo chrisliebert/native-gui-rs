@@ -38,6 +38,14 @@ This package implements task adapters and comparator crates for the competitive 
 python3 -m scripts.benchmarks.adapters.form_adapter --framework nrg
 python3 -m scripts.benchmarks.adapters.form_adapter --framework egui
 
+# Table adapter direct execution
+python3 -m scripts.benchmarks.adapters.table_adapter --framework nrg --rows 10000 --columns 8
+python3 -m scripts.benchmarks.adapters.table_adapter --framework egui --rows 10000 --columns 8
+
+# Live log viewer direct execution
+python3 -m scripts.benchmarks.adapters.log_adapter --framework nrg --initial-lines 100000
+python3 -m scripts.benchmarks.adapters.log_adapter --framework egui --initial-lines 100000
+
 # Manifest execution via BENCH-002 runner
 python3 scripts/benchmarks/runner/runner.py run --manifest manifest.json --output raw/run.json --synthetic
 ```

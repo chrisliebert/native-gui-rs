@@ -14,6 +14,8 @@ pub struct Node<'a> {
     pub bg_color: Option<Color>,
     pub style: Style,
     pub direction: Option<ContainerDirection>,
+    pub gap: Option<i32>,
+    pub padding: Option<i32>,
 }
 
 impl<'a> Node<'a> {
@@ -26,6 +28,8 @@ impl<'a> Node<'a> {
             bg_color: None,
             style: Style::default(),
             direction: None,
+            gap: None,
+            padding: None,
         }
     }
 
@@ -61,6 +65,19 @@ impl<'a> Node<'a> {
             self.direction = Some(ContainerDirection::Horizontal);
         } else if direction == FlexDirection::Column {
             self.direction = Some(ContainerDirection::Vertical);
+        }
+        if self.gap.is_some() {
+            let length = |value: taffy::style::LengthPercentage| match value.expand() {
+                taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                _ => 0,
+            };
+            let flow_gap = match direction {
+                FlexDirection::Column | FlexDirection::ColumnReverse => {
+                    length(self.style.gap.height)
+                }
+                FlexDirection::Row | FlexDirection::RowReverse => length(self.style.gap.width),
+            };
+            self.gap = Some(flow_gap);
         }
         self
     }
@@ -101,7 +118,28 @@ impl<'a> Node<'a> {
         self
     }
 
+    /// Sets the gap between items.
+    ///
+    /// For container widgets ([`Container`], [`GroupBox`]), this spacing is
+    /// also forwarded to the backend container's flow spacing ([`Ui::set_container_gap`])
+    /// during [`DeclarativeUi::render`]. This aligns native flow containers (such as
+    /// GTK4, whose flow containers pack children into a `GtkBox` ignoring
+    /// computed Taffy coordinates) with the shared layout model.
     pub fn gap(mut self, width: f32, height: f32) -> Self {
+        let flow_gap = match self.direction {
+            Some(ContainerDirection::Vertical) => height,
+            Some(ContainerDirection::Horizontal) => width,
+            None => {
+                if self.style.flex_direction == FlexDirection::Column {
+                    height
+                } else if width > 0.0 {
+                    width
+                } else {
+                    height
+                }
+            }
+        };
+        self.gap = Some(flow_gap.max(0.0).round() as i32);
         self.style.gap = taffy::geometry::Size {
             width: taffy::style::LengthPercentage::length(width),
             height: taffy::style::LengthPercentage::length(height),
@@ -109,7 +147,13 @@ impl<'a> Node<'a> {
         self
     }
 
+    /// Sets uniform padding across all sides.
+    ///
+    /// For container widgets ([`Container`], [`GroupBox`]), this inset is
+    /// forwarded to the backend container properties ([`Ui::set_container_padding`])
+    /// during [`DeclarativeUi::render`].
     pub fn padding(mut self, val: f32) -> Self {
+        self.padding = Some(val.max(0.0).round() as i32);
         self.style.padding = taffy::geometry::Rect {
             left: taffy::style::LengthPercentage::length(val),
             right: taffy::style::LengthPercentage::length(val),
@@ -163,7 +207,26 @@ impl Button {
 }
 
 /// Extension trait to add declarative rendering to the `Ui` engine.
+///
+/// # GTK container layout contract
+///
+/// GTK flow containers (`Container`, `GroupBox`) lay their flow children out
+/// natively using an internal `gtk::Box` container rather than placing each
+/// child at Taffy-computed absolute coordinates. Because of this:
+///
+/// 1. Spacing between flow children is governed by the box spacing
+///    ([`Ui::set_container_gap`]).
+/// 2. Container insets are governed by the container's CSS padding
+///    ([`Ui::set_container_padding`]).
+///
+/// During [`DeclarativeUi::render`], [`Node::padding`] and [`Node::gap`]
+/// are forwarded directly to these backend container properties, ensuring that
+/// the native GTK box and the shared Taffy layout agree on child spacing and
+/// margins across all supported backends (Mock, GTK4, Win32).
 pub trait DeclarativeUi {
+    /// Renders a declarative [`Node`] tree into the `Ui` engine, creating and
+    /// attaching widgets, applying styles, and forwarding container spacing
+    /// and padding to native backend properties.
     fn render<'a>(&mut self, node: &mut Node<'a>) -> GuiResult<WidgetId>;
 }
 
@@ -183,16 +246,89 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
             let _ = self.set_container_direction(id, dir);
         }
 
+        // B-808: forward declarative spacing to backend container properties.
+        // GTK flow containers lay children out natively in a GtkBox ignoring
+        // computed Taffy coordinates for flow children; Win32 and Mock also track
+        // container_gap and container_padding on their specs. Forwarding ensures
+        // declarative Node .padding() and .gap() reach the native container
+        // controls (Ui::set_container_gap and Ui::set_container_padding).
+        if matches!(node.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+            let flow_gap = match node.direction {
+                Some(ContainerDirection::Vertical) => {
+                    let length = |value: taffy::style::LengthPercentage| match value.expand() {
+                        taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                        _ => 0,
+                    };
+                    node.gap.or_else(|| {
+                        let h = length(node.style.gap.height);
+                        if h > 0 { Some(h) } else { None }
+                    })
+                }
+                Some(ContainerDirection::Horizontal) => {
+                    let length = |value: taffy::style::LengthPercentage| match value.expand() {
+                        taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                        _ => 0,
+                    };
+                    node.gap.or_else(|| {
+                        let w = length(node.style.gap.width);
+                        if w > 0 { Some(w) } else { None }
+                    })
+                }
+                None => match node.style.flex_direction {
+                    FlexDirection::Column | FlexDirection::ColumnReverse => {
+                        let length = |value: taffy::style::LengthPercentage| match value.expand() {
+                            taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                            _ => 0,
+                        };
+                        node.gap.or_else(|| {
+                            let h = length(node.style.gap.height);
+                            if h > 0 { Some(h) } else { None }
+                        })
+                    }
+                    _ => {
+                        let length = |value: taffy::style::LengthPercentage| match value.expand() {
+                            taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                            _ => 0,
+                        };
+                        node.gap.or_else(|| {
+                            let w = length(node.style.gap.width);
+                            if w > 0 { Some(w) } else { None }
+                        })
+                    }
+                },
+            };
+
+            let flow_padding = node.padding.or_else(|| {
+                let length = |value: taffy::style::LengthPercentage| match value.expand() {
+                    taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                    _ => 0,
+                };
+                let top = length(node.style.padding.top);
+                let left = length(node.style.padding.left);
+                if top > 0 {
+                    Some(top)
+                } else if left > 0 {
+                    Some(left)
+                } else {
+                    None
+                }
+            });
+
+            if let Some(gap) = flow_gap {
+                let _ = self.set_container_gap(id, gap);
+            }
+            if let Some(pad) = flow_padding {
+                let _ = self.set_container_padding(id, pad);
+            }
+        }
+
         // Apply flexbox style
         if let Some(&taffy_node) = self.taffy_nodes.get(&id) {
             let _ = self.taffy.set_style(taffy_node, node.style.clone());
         }
 
-        // B-809: lanes with native flow boxes (GTK) do not read the taffy
-        // style, so mirror non-default padding to them. Only auto-sized
-        // containers qualify: a fixed or percent budget already includes the
-        // padding in taffy, and native boxes cannot shrink controls below
-        // their minimum to absorb it.
+        // Asymmetric padding: if the Taffy style specified asymmetric sides on an
+        // auto-sized container, mirror the full rect to GTK flow padding as well.
         let auto_sized = node.style.size.width.is_auto() && node.style.size.height.is_auto();
         if auto_sized && matches!(node.kind, WidgetKind::Container | WidgetKind::GroupBox) {
             let length = |value: taffy::style::LengthPercentage| match value.expand() {
@@ -206,7 +342,10 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
                 length(style.padding.bottom),
                 length(style.padding.left),
             ];
-            if padding != [0; 4] {
+            let is_asymmetric = padding[0] != padding[1]
+                || padding[0] != padding[2]
+                || padding[0] != padding[3];
+            if is_asymmetric && padding != [0; 4] {
                 let _ = self.backend_mut().apply_flow_padding(id, padding);
             }
         }
@@ -409,8 +548,9 @@ impl DataGrid {
 /// A setter that rejects the widget kind panics with a `ui!: <attribute>`
 /// message, the same way an unknown kind does: a wrong attribute is a
 /// programming error, not a runtime condition. `gap`/`padding` are uniform
-/// flow-container spacing; the per-axis `Node::gap(width, height)` stays the
-/// taffy-level option for dynamic trees.
+/// flow-container spacing; in dynamic trees, [`Node::gap`] and [`Node::padding`]
+/// forward flow spacing to backend container properties while configuring Taffy
+/// flexbox styles.
 ///
 /// # `ui!` versus `Node`
 ///
@@ -1229,5 +1369,142 @@ mod tests {
             "chips are vertically centered: left={left_pos:?} container={container_pos:?}"
         );
         assert_eq!(left_pos.1, right_pos.1, "both chips share the center line");
+    }
+
+    /// B-808: Declarative Node `.padding()` and `.gap()` must be forwarded to
+    /// backend container properties (`Ui::set_container_padding` / `Ui::set_container_gap`),
+    /// aligning with the GTK flow container layout contract and Mock/Win32 specs.
+    #[test]
+    fn declarative_node_forwards_gap_and_padding_to_backend_container_properties() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut col_id = WidgetId(0);
+        let mut row_id = WidgetId(0);
+        let mut group_id = WidgetId(0);
+        let mut plain_id = WidgetId(0);
+        let mut zero_id = WidgetId(0);
+
+        let mut app = Window::new("Spacing Test").child(
+            Container::vertical()
+                .bind_id(&mut col_id)
+                .padding(12.0)
+                .gap(8.0, 8.0)
+                .child(
+                    Container::horizontal()
+                        .bind_id(&mut row_id)
+                        .padding(6.0)
+                        .gap(14.0, 4.0)
+                        .child(Label::new("Item")),
+                )
+                .child(
+                    GroupBox::new("Settings")
+                        .bind_id(&mut group_id)
+                        .padding(10.0)
+                        .gap(5.0, 5.0)
+                        .child(Button::new("Save")),
+                )
+                .child(Container::vertical().bind_id(&mut plain_id))
+                .child(
+                    Container::vertical()
+                        .bind_id(&mut zero_id)
+                        .padding(0.0)
+                        .gap(0.0, 0.0),
+                ),
+        );
+
+        let _ = ui.render(&mut app).expect("render declarative spacing tree");
+
+        // Vertical container forwards padding and vertical gap.
+        assert_eq!(
+            ui.widget(col_id).and_then(|spec| spec.container_padding),
+            Some(12),
+            "declarative Node .padding() forwards to spec container_padding"
+        );
+        assert_eq!(
+            ui.widget(col_id).and_then(|spec| spec.container_gap),
+            Some(8),
+            "declarative Node .gap() forwards to spec container_gap"
+        );
+
+        // Horizontal container forwards horizontal gap.
+        assert_eq!(
+            ui.widget(row_id).and_then(|spec| spec.container_padding),
+            Some(6)
+        );
+        assert_eq!(
+            ui.widget(row_id).and_then(|spec| spec.container_gap),
+            Some(14)
+        );
+
+        // GroupBox forwards both properties.
+        assert_eq!(
+            ui.widget(group_id).and_then(|spec| spec.container_padding),
+            Some(10)
+        );
+        assert_eq!(
+            ui.widget(group_id).and_then(|spec| spec.container_gap),
+            Some(5)
+        );
+
+        // Containers without explicit spacing keep None (historical defaults).
+        assert_eq!(
+            ui.widget(plain_id).and_then(|spec| spec.container_padding),
+            None
+        );
+        assert_eq!(
+            ui.widget(plain_id).and_then(|spec| spec.container_gap),
+            None
+        );
+
+        // Explicit 0 spacing forwards Some(0).
+        assert_eq!(
+            ui.widget(zero_id).and_then(|spec| spec.container_padding),
+            Some(0)
+        );
+        assert_eq!(
+            ui.widget(zero_id).and_then(|spec| spec.container_gap),
+            Some(0)
+        );
+    }
+
+    /// B-808: Changing `flex_direction` after `.gap(w, h)` updates the main-axis
+    /// flow gap forwarded to backend container properties.
+    #[test]
+    fn declarative_node_flex_direction_updates_flow_gap() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+        use taffy::style::FlexDirection;
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut col_id = WidgetId(0);
+        let mut row_id = WidgetId(0);
+
+        let mut app = Window::new("Direction Gap").child(
+            Node::new(WidgetKind::Container)
+                .gap(10.0, 20.0)
+                .flex_direction(FlexDirection::Column)
+                .bind_id(&mut col_id)
+                .child(
+                    Node::new(WidgetKind::Container)
+                        .gap(10.0, 20.0)
+                        .flex_direction(FlexDirection::Row)
+                        .bind_id(&mut row_id),
+                ),
+        );
+
+        let _ = ui.render(&mut app).expect("render direction gap tree");
+
+        assert_eq!(
+            ui.widget(col_id).and_then(|spec| spec.container_gap),
+            Some(20),
+            "column flex_direction uses height gap (20)"
+        );
+        assert_eq!(
+            ui.widget(row_id).and_then(|spec| spec.container_gap),
+            Some(10),
+            "row flex_direction uses width gap (10)"
+        );
     }
 }
