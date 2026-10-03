@@ -86,6 +86,8 @@ fn keyed_rows_anchor_and_clear_on_gtk() {
         .expect("constrain the scroll viewport");
     ui.attach(window, container).expect("attach the container");
     ui.attach(container, list).expect("attach the list");
+    ui.set_size(list, 320, 220)
+        .expect("bound the list's internal scroll viewport");
     ui.set_size(window, 320, 220).expect("size the window");
     ui.show(window).expect("show the window");
     let _ = pump_for(&mut ui, 200);
@@ -100,7 +102,6 @@ fn keyed_rows_anchor_and_clear_on_gtk() {
         "visible_anchor must report the first row before the reorder: {:?}",
         ui.visible_anchor(list)
     );
-
     // Reorder so the anchored key 0 moves to index 5 (rows 1..=5 slide up).
     // The keyed apply re-anchors the remembered key through the lane's
     // `scroll_to_row`, so the native topmost row is now index 5 - which is
@@ -141,5 +142,14 @@ fn keyed_rows_anchor_and_clear_on_gtk() {
             } if *widget_id == list
         )),
         "clear_selection must report the reset once: {seen:?}"
+    );
+
+    ui.set_rows_keyed(list, &[RowSet::new(10, &["Ten"]), RowSet::new(11, &["Eleven"])])
+        .expect("shrink to rows that fit");
+    assert!(
+        wait_until(&mut ui, 2_000, |ui| {
+            ui.rows_end_visible(list).unwrap_or(false)
+        }),
+        "the last row is visible when all rows fit the viewport"
     );
 }

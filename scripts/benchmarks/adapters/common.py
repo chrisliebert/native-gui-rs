@@ -199,16 +199,353 @@ def emit_marker(event: dict[str, Any]) -> None:
 
 
 def save_atomic_fsync(target_file: Path, data: Any) -> str:
-    """Atomically write and fsync JSON data, returning its SHA256 hex."""
+    """Atomically write and fsync data, returning its SHA256 hex."""
     target_file.parent.mkdir(parents=True, exist_ok=True)
     temp_path = target_file.with_suffix(".tmp." + str(os.getpid()))
-    encoded = json.dumps(data, separators=(",", ":")).encode("utf-8")
+    if isinstance(data, bytes):
+        encoded = data
+    elif isinstance(data, str):
+        encoded = data.encode("utf-8")
+    else:
+        encoded = json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     with open(temp_path, "wb") as f:
         f.write(encoded)
         f.flush()
         os.fsync(f.fileno())
     os.replace(temp_path, target_file)
     return sha256_hex(encoded)
+
+
+# ---------------------------------------------------------------------------
+# W2: Data Table Browser (BENCH-004 / B-773)
+# ---------------------------------------------------------------------------
+
+W2_SEED = 770
+W2_SCROLL_ACTIONS = 1000
+W2_JUMP_ACTIONS = 1000
+W2_EDIT_ACTIONS = 100
+
+
+def mix_64(seed: int, row: int, col: int) -> int:
+    """Unsigned 64-bit mixer matching benchmark_contracts.rs and contract-v1.md."""
+    mask = (1 << 64) - 1
+    r_term = (row * 6364136223846793005) & mask
+    c_term = (col * 1442695040888963407) & mask
+    return ((seed ^ r_term) + c_term) & mask
+
+
+def w2_cell(row: int, col: int) -> Any:
+    """Compute cell(row, col) per BENCH-001/1.0.0 contract."""
+    m = col % 4
+    if m == 0:
+        return mix_64(770, row, col) % 1000
+    elif m == 1:
+        padding = 256 if row % 10 == 0 else 8
+        return f"r{row}/c{col}/café/雪/" + ("x" * padding)
+    elif m == 2:
+        return ((row + col) % 2 == 0)
+    else:
+        return (row // 7) % 100
+
+
+def w2_row_bytes(row: int, columns: int = 8) -> bytes:
+    """Canonical row encoding [id, [cells]] + LF."""
+    values = [w2_cell(row, c) for c in range(columns)]
+    return json.dumps([row, values], separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
+
+
+def w2_jump_top(i: int, total_rows: int) -> int:
+    """Compute requested jump top index per contract-v1.md line 175-176."""
+    if i == 0:
+        return 0
+    elif i == 1:
+        return (total_rows - 40) // 2
+    elif i == 2:
+        return total_rows - 40
+    else:
+        return mix_64(770, i, 0) % (total_rows - 39)
+
+
+def w2_scroll_top(i: int, total_rows: int) -> int:
+    """Compute requested scroll top index per contract-v1.md line 174."""
+    return min((i * (total_rows - 40)) // 999, total_rows - 40)
+
+
+def generate_w2_trace(rows: int = 10000, columns: int = 8) -> tuple[list[list[Any]], bytes, str, str]:
+    """Generate the frozen W2 data-table action trace.
+
+    Returns (records, all_bytes, fingerprint_hex, sha256_hex).
+    """
+    m_count = rows // 10
+    trace: list[list[Any]] = [
+        ["filter", "r mod 10==0"],
+        ["sort", [[3, "asc"], [0, "desc"], ["id", "asc"]]],
+    ]
+    for i in range(1000):
+        trace.append(["scroll", w2_scroll_top(i, m_count)])
+    for i in range(1000):
+        trace.append(["jump", w2_jump_top(i, m_count)])
+    trace.append(["select", m_count // 2])
+    for i in range(100):
+        trace.append(["edit", i, 1, f"edit{i}"])
+    trace.append(["export", m_count])
+
+    raw_lines = [json.dumps(rec, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n" for rec in trace]
+    all_bytes = b"".join(raw_lines)
+    fp = f"{fnv1a_64(all_bytes):016x}"
+    digest = sha256_hex(all_bytes)
+    return trace, all_bytes, fp, digest
+
+
+def w2_initial_dataset(rows: int = 10000, columns: int = 8) -> tuple[bytes, str]:
+    """Return dataset manifest bytes and sha256."""
+    info = {
+        "workload": "W2",
+        "rows": rows,
+        "columns": columns,
+        "seed": W2_SEED,
+        "profile": "resident",
+    }
+    encoded = json.dumps(info, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    return encoded, sha256_hex(encoded)
+
+
+def w2_oracle(rows: int = 10000, columns: int = 8) -> dict[str, Any]:
+    """Independent oracle for W2 data-table browser."""
+    ids = [r for r in range(rows) if r % 10 == 0]
+    ids.sort(key=lambda r: ((r // 7) % 100, -(mix_64(770, r, 0) % 1000), r))
+    m_count = len(ids)
+    ordered_rows = []
+    for r in ids:
+        row_cells = [w2_cell(r, c) for c in range(columns)]
+        ordered_rows.append([r, row_cells])
+    for i in range(min(100, m_count)):
+        ordered_rows[i][1][1] = f"edit{i}"
+    encoded_lines = [
+        json.dumps(row, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
+        for row in ordered_rows
+    ]
+    export_bytes = b"".join(encoded_lines)
+    export_digest = sha256_hex(export_bytes)
+    return {
+        "match_count": m_count,
+        "ordered_ids": ids,
+        "export_digest": export_digest,
+        "export_visible": f"Exported {m_count}",
+        "inspector_row": ordered_rows[m_count // 2],
+    }
+
+
+@dataclass
+class TableState:
+    total_rows: int = 10000
+    columns: int = 8
+    rows: list[list[Any]] = field(default_factory=list)
+    filtered_rows: list[list[Any]] = field(default_factory=list)
+    selected_row: list[Any] | None = None
+    inspected_value: Any | None = None
+    viewport: list[list[Any]] = field(default_factory=list)
+    export_data: list[list[Any]] = field(default_factory=list)
+    export_visible: str = ""
+    export_digest: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.rows:
+            self.rows = [
+                [r, [w2_cell(r, c) for c in range(self.columns)]]
+                for r in range(self.total_rows)
+            ]
+
+    def apply_filter(self) -> None:
+        self.filtered_rows = [row for row in self.rows if row[0] % 10 == 0]
+
+    def apply_sort(self) -> None:
+        self.filtered_rows.sort(key=lambda r: (r[1][3], -r[1][0], r[0]))
+
+    def set_viewport(self, top_index: int, count: int = 40) -> None:
+        self.viewport = self.filtered_rows[top_index : top_index + count]
+        assert len(self.viewport) == count, f"expected {count} rows in viewport, got {len(self.viewport)}"
+
+    def select_row(self, position: int) -> None:
+        self.selected_row = self.filtered_rows[position]
+        self.inspected_value = self.selected_row[1]
+
+    def edit_cell(self, position: int, col: int, value: str) -> None:
+        self.filtered_rows[position][1][col] = value
+
+    def export(self) -> bytes:
+        self.export_data = self.filtered_rows
+        lines = [
+            json.dumps(row, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
+            for row in self.export_data
+        ]
+        all_bytes = b"".join(lines)
+        self.export_digest = sha256_hex(all_bytes)
+        self.export_visible = f"Exported {len(self.filtered_rows)}"
+        return all_bytes
+
+
+# ---------------------------------------------------------------------------
+# W3: Live Log Viewer (BENCH-004 / B-773)
+# ---------------------------------------------------------------------------
+
+W3_SEED = 771
+W3_BATCH_LINES = 100
+W3_BATCHES = 600
+W3_PERIOD_MS = 100
+W3_PROBES = 240
+W3_SEARCHES = 60
+W3_SCROLLS = 60
+W3_QUEUE_CAPACITY = 10
+
+
+def w3_log_line(i: int) -> str:
+    """Format line i per contract-v1.md line 187."""
+    level = "ERROR" if i % 100 == 0 else "INFO"
+    return f"{i}:{level}:seed771\n"
+
+
+def generate_w3_trace(operation: str = "loaded-probe", initial_lines: int = 100000) -> tuple[list[list[Any]], bytes, str, str]:
+    """Generate W3 action trace.
+
+    When operation is 'loaded-probe', generates 240 probe actions matching report.py.
+    Otherwise generates the interleaved batch/probe/search/scroll trace (960 actions).
+    Returns (records, all_bytes, fingerprint_hex, sha256_hex).
+    """
+    trace: list[list[Any]] = []
+    if operation == "loaded-probe":
+        for p in range(240):
+            trace.append(["probe", p, f"probe{p}"])
+    else:
+        events: list[tuple[int, int, list[Any]]] = []
+        for b in range(600):
+            events.append((b * 100, 0, ["batch", b, 100, initial_lines + b * 100]))
+        for p in range(240):
+            events.append((p * 250, 1, ["probe", p, f"probe{p}"]))
+        for k in range(60):
+            events.append((k * 1000, 2, ["search", k, "ERROR"]))
+            events.append((k * 1000 + 500, 2, ["scroll", k, (k * initial_lines) // 60]))
+        events.sort(key=lambda item: (item[0], item[1]))
+        trace = [item[2] for item in events]
+
+    raw_lines = [json.dumps(rec, separators=(",", ":")).encode("utf-8") + b"\n" for rec in trace]
+    all_bytes = b"".join(raw_lines)
+    fp = f"{fnv1a_64(all_bytes):016x}"
+    digest = sha256_hex(all_bytes)
+    return trace, all_bytes, fp, digest
+
+
+def w3_initial_dataset(initial_lines: int = 100000) -> tuple[bytes, str]:
+    """Return dataset manifest bytes and sha256."""
+    info = {
+        "workload": "W3",
+        "initial_lines": initial_lines,
+        "seed": W3_SEED,
+        "format": "<i>:<level>:seed771",
+    }
+    encoded = json.dumps(info, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    return encoded, sha256_hex(encoded)
+
+
+def w3_oracle(initial_lines: int = 100000) -> dict[str, Any]:
+    """Independent oracle for W3 live log viewer."""
+    final_count = initial_lines + 60000
+    error_count = (final_count - 1) // 100 + 1 if final_count > 0 else 0
+    first_row = w3_log_line(0)
+    middle_row = w3_log_line(final_count // 2)
+    last_row = w3_log_line(final_count - 1)
+    return {
+        "initial_lines": initial_lines,
+        "final_count": final_count,
+        "error_count": error_count,
+        "first_row": first_row.strip(),
+        "middle_row": middle_row.strip(),
+        "last_row": last_row.strip(),
+    }
+
+
+@dataclass
+class LogState:
+    initial_lines: int = 100000
+    applied_count: int = 0
+    accepted_count: int = 0
+    rejected_count: int = 0
+    lost_count: int = 0
+    queue: list[tuple[int, int]] = field(default_factory=list)
+    queue_capacity: int = 10
+    max_queue_depth: int = 0
+    probe_results: list[dict[str, Any]] = field(default_factory=list)
+    search_results: list[dict[str, Any]] = field(default_factory=list)
+    scroll_results: list[dict[str, Any]] = field(default_factory=list)
+    first_row: str = ""
+    middle_row: str = ""
+    last_row: str = ""
+
+    def __post_init__(self) -> None:
+        self.applied_count = self.initial_lines
+        self.accepted_count = self.initial_lines
+        self.first_row = w3_log_line(0).strip()
+        self.middle_row = w3_log_line(self.initial_lines // 2).strip()
+        self.last_row = w3_log_line(self.initial_lines - 1).strip()
+
+    def enqueue_batch(self, batch_id: int, count: int) -> bool:
+        if len(self.queue) >= self.queue_capacity:
+            self.rejected_count += count
+            return False
+        self.queue.append((batch_id, count))
+        self.accepted_count += count
+        if len(self.queue) > self.max_queue_depth:
+            self.max_queue_depth = len(self.queue)
+        return True
+
+    def drain_queue(self) -> None:
+        while self.queue:
+            batch_id, count = self.queue.pop(0)
+            self.applied_count += count
+        final_count = self.applied_count
+        self.middle_row = w3_log_line(final_count // 2).strip()
+        self.last_row = w3_log_line(final_count - 1).strip()
+
+    def apply_batch_immediate(self, batch_id: int, count: int) -> None:
+        self.accepted_count += count
+        self.applied_count += count
+        final_count = self.applied_count
+        self.middle_row = w3_log_line(final_count // 2).strip()
+        self.last_row = w3_log_line(final_count - 1).strip()
+
+    def apply_probe(self, probe_id: int, text: str) -> None:
+        self.probe_results.append({
+            "probe_id": probe_id,
+            "text": text,
+            "normalized": text.strip(),
+            "valid": True,
+        })
+
+    def apply_search(self, search_id: int, term: str) -> dict[str, Any]:
+        watermark = self.applied_count
+        match_count = (watermark - 1) // 100 + 1 if watermark > 0 else 0
+        last_match_id = ((watermark - 1) // 100) * 100 if watermark > 0 else 0
+        last_text = w3_log_line(last_match_id).strip()
+        result = {
+            "search_id": search_id,
+            "term": term,
+            "watermark": watermark,
+            "match_count": match_count,
+            "last_match_id": last_match_id,
+            "last_match_text": last_text,
+        }
+        self.search_results.append(result)
+        return result
+
+    def apply_scroll(self, scroll_id: int, top_id: int) -> list[str]:
+        rows = [w3_log_line(top_id + offset).strip() for offset in range(40)]
+        self.scroll_results.append({
+            "scroll_id": scroll_id,
+            "top_id": top_id,
+            "count": len(rows),
+        })
+        return rows
+
 
 
 # Framework metadata for Linux

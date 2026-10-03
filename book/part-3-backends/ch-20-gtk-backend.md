@@ -215,6 +215,9 @@ tokens) through CSS on the widget tree. Consequences you can *see*:
 - Themes on GTK are one CSS surface, so applying a `Theme` is closer to native's
   intent than on Win32 — but keep treating theming as best-effort enrichment until
   the capability report says otherwise for your lane version.
+- `GtkPopoverMenuBar` exposes the `menubar` CSS node. Targeting a guessed node name
+  leaves the menu strip in the desktop theme while the popover follows the app's
+  theme; target the real node and its `item` children.
 
 ![GTK4 ComboBox (DropDown) in default Adwaita style on Linux](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)
 *Figure 20.2: A ComboBox — a `gtk::DropDown` since the GTK 4.10 migration — in the default Adwaita style: CSS owns the visuals that Win32 paints with brushes and WM_CTLCOLOR messages (gui_widget_combo_box).*

@@ -65,11 +65,25 @@ pub enum IconRole {
     NavigateForward,
     NavigateUp,
     Application,
+    FormatBold,
+    FormatItalic,
+    FormatStrikethrough,
+    FormatCode,
+    FormatHeading,
+    ListBulleted,
+    ListNumbered,
+    ListTask,
+    Quote,
+    InsertLink,
+    InsertImage,
+    InsertTable,
+    InsertRule,
+    ThemeToggle,
 }
 
 impl IconRole {
     /// Every portable role, in declaration order.
-    pub const ALL: [IconRole; 26] = [
+    pub const ALL: [IconRole; 40] = [
         IconRole::New,
         IconRole::Open,
         IconRole::Save,
@@ -96,6 +110,20 @@ impl IconRole {
         IconRole::NavigateForward,
         IconRole::NavigateUp,
         IconRole::Application,
+        IconRole::FormatBold,
+        IconRole::FormatItalic,
+        IconRole::FormatStrikethrough,
+        IconRole::FormatCode,
+        IconRole::FormatHeading,
+        IconRole::ListBulleted,
+        IconRole::ListNumbered,
+        IconRole::ListTask,
+        IconRole::Quote,
+        IconRole::InsertLink,
+        IconRole::InsertImage,
+        IconRole::InsertTable,
+        IconRole::InsertRule,
+        IconRole::ThemeToggle,
     ];
 
     /// Stable lowercase identifier used by tests, diagnostics, and file names.
@@ -127,6 +155,20 @@ impl IconRole {
             Self::NavigateForward => "navigate-forward",
             Self::NavigateUp => "navigate-up",
             Self::Application => "application",
+            Self::FormatBold => "format-bold",
+            Self::FormatItalic => "format-italic",
+            Self::FormatStrikethrough => "format-strikethrough",
+            Self::FormatCode => "format-code",
+            Self::FormatHeading => "format-heading",
+            Self::ListBulleted => "list-bulleted",
+            Self::ListNumbered => "list-numbered",
+            Self::ListTask => "list-task",
+            Self::Quote => "quote",
+            Self::InsertLink => "insert-link",
+            Self::InsertImage => "insert-image",
+            Self::InsertTable => "insert-table",
+            Self::InsertRule => "insert-rule",
+            Self::ThemeToggle => "theme-toggle",
         }
     }
 
@@ -159,6 +201,66 @@ impl IconRole {
             Self::NavigateForward => "go-next",
             Self::NavigateUp => "go-up",
             Self::Application => "application-x-executable",
+            Self::FormatBold => "format-text-bold",
+            Self::FormatItalic => "format-text-italic",
+            Self::FormatStrikethrough => "format-text-strikethrough",
+            Self::FormatCode => "format-text-code",
+            Self::FormatHeading => "format-text-heading",
+            Self::ListBulleted => "format-list-unordered",
+            Self::ListNumbered => "format-list-ordered",
+            Self::ListTask => "format-list-checkbox",
+            Self::Quote => "format-text-blockquote",
+            Self::InsertLink => "insert-link",
+            Self::InsertImage => "insert-image",
+            Self::InsertTable => "insert-table",
+            Self::InsertRule => "insert-horizontal-rule",
+            Self::ThemeToggle => "night-light",
+        }
+    }
+
+    /// SF Symbols name, used by the Cocoa native tier on macOS 11+.
+    pub fn sf_symbol_name(self) -> Option<&'static str> {
+        match self {
+            Self::New => Some("doc.badge.plus"),
+            Self::Open => Some("folder"),
+            Self::Save => Some("square.and.arrow.down"),
+            Self::Close => Some("xmark"),
+            Self::Delete => Some("trash"),
+            Self::Copy => Some("doc.on.doc"),
+            Self::Paste => Some("doc.on.clipboard"),
+            Self::Undo => Some("arrow.uturn.backward"),
+            Self::Redo => Some("arrow.uturn.forward"),
+            Self::Refresh => Some("arrow.clockwise"),
+            Self::Search => Some("magnifyingglass"),
+            Self::Preferences => Some("gearshape"),
+            Self::Home => Some("house"),
+            Self::Folder => Some("folder"),
+            Self::File => Some("doc"),
+            Self::Information => Some("info.circle"),
+            Self::Warning => Some("exclamationmark.triangle"),
+            Self::Error => Some("xmark.octagon"),
+            Self::Question => Some("questionmark.circle"),
+            Self::Help => Some("questionmark.circle"),
+            Self::Play => Some("play.fill"),
+            Self::Stop => Some("stop.fill"),
+            Self::NavigateBack => Some("chevron.backward"),
+            Self::NavigateForward => Some("chevron.forward"),
+            Self::NavigateUp => Some("arrow.up"),
+            Self::Application => Some("app"),
+            Self::FormatBold => Some("bold"),
+            Self::FormatItalic => Some("italic"),
+            Self::FormatStrikethrough => Some("strikethrough"),
+            Self::FormatCode => Some("chevron.left.forwardslash.chevron.right"),
+            Self::FormatHeading => Some("textformat.size"),
+            Self::ListBulleted => Some("list.bullet"),
+            Self::ListNumbered => Some("list.number"),
+            Self::ListTask => Some("checklist"),
+            Self::Quote => Some("quote.opening"),
+            Self::InsertLink => Some("link"),
+            Self::InsertImage => Some("photo"),
+            Self::InsertTable => Some("tablecells"),
+            Self::InsertRule => Some("minus"),
+            Self::ThemeToggle => Some("circle.lefthalf.filled"),
         }
     }
 }
@@ -969,6 +1071,134 @@ fn glyph(role: IconRole) -> Vec<(Shape, Ink)> {
             (circle(4.0, 4.0, 0.7), Surface),
             (circle(6.0, 4.0, 0.7), Surface),
         ],
+        IconRole::FormatBold => vec![
+            (round(3.0, 2.0, 3.5, 12.0, 1.0), Text),
+            (round(3.5, 2.0, 8.0, 6.4, 2.2), Text),
+            (round(5.8, 3.8, 4.0, 2.8, 1.0), Surface),
+            (round(3.5, 7.6, 9.2, 6.4, 2.2), Text),
+            (round(5.8, 9.4, 5.0, 2.8, 1.0), Surface),
+        ],
+        IconRole::FormatItalic => vec![
+            (seg(5.5, 2.5, 12.0, 2.5, 2.0), Text),
+            (seg(4.0, 13.5, 10.5, 13.5, 2.0), Text),
+            (seg(9.5, 2.5, 6.5, 13.5, 2.2), Text),
+        ],
+        IconRole::FormatStrikethrough => vec![
+            (seg(11.0, 3.5, 6.5, 3.5, 1.8), Text),
+            (seg(5.5, 4.5, 5.5, 7.0, 1.8), Text),
+            (seg(5.5, 7.0, 10.5, 9.0, 1.8), Text),
+            (seg(10.5, 9.0, 10.5, 11.5, 1.8), Text),
+            (seg(10.5, 12.5, 5.0, 12.5, 1.8), Text),
+            (seg(2.5, 8.0, 13.5, 8.0, 2.0), Accent),
+        ],
+        IconRole::FormatCode => vec![
+            (seg(5.5, 4.5, 2.5, 8.0, 1.6), Text),
+            (seg(2.5, 8.0, 5.5, 11.5, 1.6), Text),
+            (seg(9.0, 3.5, 7.0, 12.5, 1.6), Accent),
+            (seg(10.5, 4.5, 13.5, 8.0, 1.6), Text),
+            (seg(13.5, 8.0, 10.5, 11.5, 1.6), Text),
+        ],
+        IconRole::FormatHeading => vec![
+            (seg(2.8, 3.0, 2.8, 13.0, 1.8), Text),
+            (seg(8.2, 3.0, 8.2, 13.0, 1.8), Text),
+            (seg(2.8, 8.0, 8.2, 8.0, 1.8), Text),
+            (seg(11.2, 6.8, 12.8, 5.2, 1.4), Accent),
+            (seg(12.8, 5.2, 12.8, 13.0, 1.6), Accent),
+            (seg(11.2, 13.0, 14.4, 13.0, 1.4), Accent),
+        ],
+        IconRole::ListBulleted => vec![
+            (circle(3.5, 4.2, 1.3), Accent),
+            (seg(6.8, 4.2, 14.0, 4.2, 1.6), Text),
+            (circle(3.5, 8.0, 1.3), Accent),
+            (seg(6.8, 8.0, 14.0, 8.0, 1.6), Text),
+            (circle(3.5, 11.8, 1.3), Accent),
+            (seg(6.8, 11.8, 14.0, 11.8, 1.6), Text),
+        ],
+        IconRole::ListNumbered => vec![
+            (seg(2.4, 4.2, 3.6, 3.0, 1.2), Accent),
+            (seg(3.6, 3.0, 3.6, 6.8, 1.4), Accent),
+            (seg(6.8, 4.8, 14.0, 4.8, 1.6), Text),
+            (seg(2.0, 9.6, 4.8, 9.6, 1.2), Accent),
+            (seg(4.8, 9.6, 2.0, 12.8, 1.2), Accent),
+            (seg(2.0, 12.8, 5.0, 12.8, 1.2), Accent),
+            (seg(6.8, 11.2, 14.0, 11.2, 1.6), Text),
+        ],
+        IconRole::ListTask => vec![
+            (frame(2.0, 2.5, 5.0, 5.0, 1.1), Accent),
+            (seg(2.8, 5.0, 4.0, 6.2, 1.1), Accent),
+            (seg(4.0, 6.2, 6.5, 3.2, 1.1), Accent),
+            (seg(8.5, 5.0, 14.0, 5.0, 1.6), Text),
+            (frame(2.0, 9.5, 5.0, 5.0, 1.1), Accent),
+            (seg(8.5, 12.0, 14.0, 12.0, 1.6), Text),
+        ],
+        IconRole::Quote => vec![
+            (rect(2.2, 2.5, 2.0, 11.0), Accent),
+            (seg(6.0, 4.5, 13.8, 4.5, 1.5), Text),
+            (seg(6.0, 8.0, 13.8, 8.0, 1.5), Text),
+            (seg(6.0, 11.5, 11.0, 11.5, 1.5), Text),
+        ],
+        IconRole::InsertLink => vec![
+            (seg(3.5, 12.5, 6.5, 9.5, 1.8), Accent),
+            (seg(3.5, 12.5, 6.5, 14.5, 1.6), Accent),
+            (seg(6.5, 14.5, 8.5, 12.5, 1.6), Accent),
+            (seg(9.5, 6.5, 12.5, 3.5, 1.8), Accent),
+            (seg(9.5, 3.5, 12.5, 3.5, 1.6), Accent),
+            (seg(7.5, 5.5, 9.5, 3.5, 1.6), Accent),
+            (seg(5.5, 10.5, 10.5, 5.5, 2.0), Text),
+        ],
+        IconRole::InsertImage => vec![
+            (frame(2.0, 2.5, 12.0, 11.0, 1.4), Text),
+            (circle(5.2, 5.6, 1.3), Accent),
+            (
+                Shape::Polygon(vec![
+                    (3.4, 12.0),
+                    (7.0, 7.6),
+                    (9.8, 10.8),
+                    (11.8, 8.8),
+                    (12.6, 12.0),
+                ]),
+                Accent,
+            ),
+        ],
+        IconRole::InsertTable => vec![
+            (frame(2.0, 2.5, 12.0, 11.0, 1.4), Text),
+            (rect(2.0, 2.5, 12.0, 3.5), Accent),
+            (seg(2.0, 6.0, 14.0, 6.0, 1.4), Text),
+            (seg(2.0, 9.5, 14.0, 9.5, 1.2), Text),
+            (seg(8.0, 2.5, 8.0, 13.5, 1.4), Text),
+            (seg(8.0, 2.5, 8.0, 6.0, 1.2), Surface),
+        ],
+        IconRole::InsertRule => vec![
+            (seg(2.0, 8.0, 14.0, 8.0, 2.0), Accent),
+            (seg(4.0, 4.0, 12.0, 4.0, 1.0), Text),
+            (seg(4.0, 12.0, 12.0, 12.0, 1.0), Text),
+        ],
+        IconRole::ThemeToggle => vec![
+            (
+                Shape::Ring {
+                    cx: 8.0,
+                    cy: 8.0,
+                    r: 5.2,
+                    t: 1.6,
+                },
+                Accent,
+            ),
+            (seg(8.0, 2.8, 8.0, 13.2, 1.4), Accent),
+            (
+                Shape::Polygon(vec![
+                    (8.0, 2.8),
+                    (6.0, 3.2),
+                    (4.4, 4.6),
+                    (3.3, 6.2),
+                    (3.0, 8.0),
+                    (3.3, 9.8),
+                    (4.4, 11.4),
+                    (6.0, 12.8),
+                    (8.0, 13.2),
+                ]),
+                Accent,
+            ),
+        ],
     }
 }
 
@@ -996,7 +1226,7 @@ mod tests {
 
     #[test]
     fn every_role_resolves_every_size_and_mode() {
-        assert_eq!(IconRole::ALL.len(), 26);
+        assert_eq!(IconRole::ALL.len(), 40);
         for role in IconRole::ALL {
             for size in IconSize::ALL {
                 for mode in [ThemeMode::Light, ThemeMode::Dark] {
@@ -1184,5 +1414,70 @@ mod tests {
             .find(|(x, y)| icon.pixel(*x, *y).map(|px| px[3] > 200).unwrap_or(false));
         assert!(opaque.is_some(), "folder glyph should have opaque pixels");
         assert!(bmp.len() > 54);
+    }
+
+    #[test]
+    fn sf_symbols_cover_all_portable_roles() {
+        for role in IconRole::ALL {
+            let symbol = role.sf_symbol_name();
+            assert!(symbol.is_some(), "{role:?} must have an SF Symbol mapping");
+            assert!(
+                !symbol.unwrap().is_empty(),
+                "{role:?} SF Symbol name cannot be empty"
+            );
+        }
+    }
+
+    #[test]
+    fn formatting_roles_resolve_and_render_crisply() {
+        let formatting_roles = [
+            IconRole::FormatBold,
+            IconRole::FormatItalic,
+            IconRole::FormatStrikethrough,
+            IconRole::FormatCode,
+            IconRole::FormatHeading,
+            IconRole::ListBulleted,
+            IconRole::ListNumbered,
+            IconRole::ListTask,
+            IconRole::Quote,
+            IconRole::InsertLink,
+            IconRole::InsertImage,
+            IconRole::InsertTable,
+            IconRole::InsertRule,
+            IconRole::ThemeToggle,
+        ];
+        assert_eq!(formatting_roles.len(), 14);
+
+        for role in formatting_roles {
+            assert!(
+                role.as_str().starts_with("format-")
+                    || role.as_str().starts_with("list-")
+                    || role.as_str().starts_with("insert-")
+                    || role.as_str() == "quote"
+                    || role.as_str() == "theme-toggle",
+                "unexpected as_str: {}",
+                role.as_str()
+            );
+            assert!(
+                !role.xdg_name().is_empty(),
+                "xdg_name cannot be empty for {role:?}"
+            );
+            assert!(
+                role.sf_symbol_name().is_some(),
+                "sf_symbol_name cannot be None for {role:?}"
+            );
+
+            for size in IconSize::ALL {
+                for mode in [ThemeMode::Light, ThemeMode::Dark] {
+                    let icon = render_stock_icon(role, size, mode, 1);
+                    assert_eq!(icon.width, size.pixels());
+                    assert_eq!(icon.height, size.pixels());
+                    assert!(
+                        icon.has_visible_pixels(),
+                        "formatting role {role:?} ({size:?}, {mode:?}) rendered empty"
+                    );
+                }
+            }
+        }
     }
 }

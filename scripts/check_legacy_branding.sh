@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Historical records, migration compatibility, the concurrent B-705/B-737/
-# B-816 lanes, and the explicit compatibility test have scoped exceptions.
+# B-816 lanes, and explicit compatibility/tooling tests have scoped exceptions.
 matches=$(git grep -n -I -E 'native-gui-rs|native_gui_rs|nativegui_rs|native_gui-rs' -- \
   ':!scripts/check_legacy_branding.sh' \
   ':!CHANGELOG.md' ':!Cargo.lock' \
@@ -23,6 +23,8 @@ violations=$(printf '%s\n' "$matches" |
     $1 == "tools/mcp/Cargo.toml" && $3 ~ /^nrg_compat = .*package = "native-gui-rs" \}$/ { next }
     $1 == "tools/mcp/src/verify.rs" && $3 ~ /Compiling native-gui-rs v0\.1\.1/ { next }
     $1 == "tests/compatibility_shim.rs" && $3 ~ /^ *native_gui_rs$/ { next }
+    $1 == "scripts/check_dx_metrics.py" && $3 ~ /native-gui-rs\|nrg/ { next }
+    $1 == "scripts/check_dx_metrics_test.py" && $0 ~ /native-gui-rs/ { next }
     { print }
   ' || true)
 

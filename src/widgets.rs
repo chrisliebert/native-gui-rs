@@ -303,6 +303,10 @@ pub enum WidgetProperty {
     CalendarFirstDayOfWeek,
     /// Calendar selection mode (`Calendar`, CAP-024).
     CalendarSelectionMode,
+    /// Label text alignment (`Label`, B-805).
+    LabelAlignment,
+    /// Label line wrap mode (`Label`, B-805).
+    LabelWrap,
 }
 
 impl WidgetProperty {
@@ -359,6 +363,8 @@ impl WidgetProperty {
         WidgetProperty::CalendarBounds,
         WidgetProperty::CalendarFirstDayOfWeek,
         WidgetProperty::CalendarSelectionMode,
+        WidgetProperty::LabelAlignment,
+        WidgetProperty::LabelWrap,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -454,6 +460,7 @@ impl WidgetProperty {
             | WidgetProperty::CalendarBounds
             | WidgetProperty::CalendarFirstDayOfWeek
             | WidgetProperty::CalendarSelectionMode => &[WidgetKind::Calendar],
+            WidgetProperty::LabelAlignment | WidgetProperty::LabelWrap => &[WidgetKind::Label],
         }
     }
 
@@ -512,6 +519,8 @@ impl WidgetProperty {
             WidgetProperty::CalendarBounds => "set_calendar_bounds",
             WidgetProperty::CalendarFirstDayOfWeek => "set_calendar_first_day_of_week",
             WidgetProperty::CalendarSelectionMode => "set_calendar_selection_mode",
+            WidgetProperty::LabelAlignment => "set_label_alignment",
+            WidgetProperty::LabelWrap => "set_label_wrap",
         }
     }
 
@@ -588,6 +597,79 @@ pub enum CalendarSelectionMode {
     Range,
     /// Arbitrary discrete dates can be selected.
     Multiple,
+}
+
+/// Text alignment for `WidgetKind::Label` (B-805).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+pub enum LabelAlignment {
+    /// Left-aligned text (default).
+    #[default]
+    Left,
+    /// Horizontally centered text.
+    Center,
+    /// Right-aligned text.
+    Right,
+}
+
+/// Word-wrap behavior for `WidgetKind::Label` (B-805).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+pub enum LabelWrap {
+    /// No line wrapping (default).
+    #[default]
+    None,
+    /// Wrap lines on word boundaries.
+    Word,
+    /// Wrap lines on character boundaries.
+    Char,
+    /// Wrap lines on word boundaries, breaking words if necessary.
+    WordChar,
+}
+
+/// Convenience alias for [`LabelWrap`].
+pub type LabelWrapMode = LabelWrap;
+
+impl LabelWrap {
+    /// Alias for [`LabelWrap::None`].
+    pub const NO_WRAP: Self = Self::None;
+
+    /// Alias for [`LabelWrap::None`].
+    #[allow(non_upper_case_globals)]
+    pub const NoWrap: Self = Self::None;
+
+    /// Returns `true` if line wrapping is active.
+    pub const fn is_wrapping(self) -> bool {
+        !matches!(self, Self::None)
+    }
+}
+
+impl From<bool> for LabelWrap {
+    fn from(wrap: bool) -> Self {
+        if wrap {
+            Self::Word
+        } else {
+            Self::None
+        }
+    }
+}
+
+impl From<TextAlignment> for LabelAlignment {
+    fn from(alignment: TextAlignment) -> Self {
+        match alignment {
+            TextAlignment::Left => Self::Left,
+            TextAlignment::Center => Self::Center,
+            TextAlignment::Right => Self::Right,
+        }
+    }
+}
+
+impl From<LabelAlignment> for TextAlignment {
+    fn from(alignment: LabelAlignment) -> Self {
+        match alignment {
+            LabelAlignment::Left => Self::Left,
+            LabelAlignment::Center => Self::Center,
+            LabelAlignment::Right => Self::Right,
+        }
+    }
 }
 
 /// Direction used by container widgets to stack their children.
@@ -1197,6 +1279,10 @@ pub struct WidgetSpec {
     pub calendar_first_day_of_week: CalendarFirstDayOfWeek,
     /// Selection mode for calendar widgets (CAP-024).
     pub calendar_selection_mode: CalendarSelectionMode,
+    /// Text alignment for label widgets (B-805).
+    pub label_alignment: LabelAlignment,
+    /// Text wrap mode for label widgets (B-805).
+    pub label_wrap: LabelWrap,
 }
 
 impl WidgetSpec {
@@ -1266,6 +1352,8 @@ impl WidgetSpec {
             calendar_max_date: None,
             calendar_first_day_of_week: CalendarFirstDayOfWeek::default(),
             calendar_selection_mode: CalendarSelectionMode::default(),
+            label_alignment: LabelAlignment::default(),
+            label_wrap: LabelWrap::default(),
         }
     }
 
@@ -1584,6 +1672,23 @@ impl WidgetSpec {
         self.calendar_selection_mode = mode;
         self
     }
+
+    /// Sets the label text alignment (B-805).
+    pub fn with_label_alignment(mut self, alignment: impl Into<LabelAlignment>) -> Self {
+        self.label_alignment = alignment.into();
+        self
+    }
+
+    /// Sets the label text wrap mode (B-805).
+    pub fn with_label_wrap(mut self, wrap: impl Into<LabelWrap>) -> Self {
+        self.label_wrap = wrap.into();
+        self
+    }
+
+    /// Sets the label text wrap mode (B-805), alias for [`Self::with_label_wrap`].
+    pub fn with_label_wrap_mode(self, wrap: impl Into<LabelWrap>) -> Self {
+        self.with_label_wrap(wrap)
+    }
 }
 
 /// Returns the set of widgets intended to be portable across backends.
@@ -1662,6 +1767,8 @@ mod tests {
         assert_eq!(spec.link_url, None);
         assert_eq!(spec.tooltip, None);
         assert_eq!(spec.split_ratio, None);
+        assert_eq!(spec.label_alignment, LabelAlignment::Left);
+        assert_eq!(spec.label_wrap, LabelWrap::None);
 
         let spec = spec.with_tooltip("Helpful hint");
         assert_eq!(spec.tooltip.as_deref(), Some("Helpful hint"));
@@ -1943,6 +2050,65 @@ mod tests {
         assert_eq!(spec.calendar_selection_mode, CalendarSelectionMode::Range);
     }
 
+    #[test]
+    fn widget_spec_builder_sets_label_alignment_and_wrap() {
+        let default_spec = WidgetSpec::new(WidgetId(21), WidgetKind::Label);
+        assert_eq!(default_spec.label_alignment, LabelAlignment::Left);
+        assert_eq!(default_spec.label_wrap, LabelWrap::None);
+        assert!(!default_spec.label_wrap.is_wrapping());
+
+        let spec = WidgetSpec::new(WidgetId(22), WidgetKind::Label)
+            .with_label_alignment(LabelAlignment::Center)
+            .with_label_wrap(LabelWrap::Word);
+
+        assert_eq!(spec.label_alignment, LabelAlignment::Center);
+        assert_eq!(spec.label_wrap, LabelWrap::Word);
+        assert!(spec.label_wrap.is_wrapping());
+
+        let right_spec = WidgetSpec::new(WidgetId(23), WidgetKind::Label)
+            .with_label_alignment(LabelAlignment::Right)
+            .with_label_wrap(true);
+        assert_eq!(right_spec.label_alignment, LabelAlignment::Right);
+        assert_eq!(right_spec.label_wrap, LabelWrap::Word);
+
+        let nowrap_spec = WidgetSpec::new(WidgetId(24), WidgetKind::Label).with_label_wrap(false);
+        assert_eq!(nowrap_spec.label_wrap, LabelWrap::None);
+
+        let char_wrap_spec = WidgetSpec::new(WidgetId(25), WidgetKind::Label)
+            .with_label_wrap_mode(LabelWrap::Char);
+        assert_eq!(char_wrap_spec.label_wrap, LabelWrap::Char);
+
+        let word_char_spec = WidgetSpec::new(WidgetId(26), WidgetKind::Label)
+            .with_label_wrap(LabelWrap::WordChar);
+        assert_eq!(word_char_spec.label_wrap, LabelWrap::WordChar);
+
+        // Conversions between TextAlignment and LabelAlignment
+        assert_eq!(LabelAlignment::from(TextAlignment::Left), LabelAlignment::Left);
+        assert_eq!(LabelAlignment::from(TextAlignment::Center), LabelAlignment::Center);
+        assert_eq!(LabelAlignment::from(TextAlignment::Right), LabelAlignment::Right);
+        assert_eq!(TextAlignment::from(LabelAlignment::Left), TextAlignment::Left);
+        assert_eq!(TextAlignment::from(LabelAlignment::Center), TextAlignment::Center);
+        assert_eq!(TextAlignment::from(LabelAlignment::Right), TextAlignment::Right);
+
+        // with_label_alignment also accepts TextAlignment via Into<LabelAlignment>
+        let from_text_align = WidgetSpec::new(WidgetId(27), WidgetKind::Label)
+            .with_label_alignment(TextAlignment::Right);
+        assert_eq!(from_text_align.label_alignment, LabelAlignment::Right);
+
+        // Property applicability checks
+        assert!(default_spec.ensure_property(WidgetProperty::LabelAlignment).is_ok());
+        assert!(default_spec.ensure_property(WidgetProperty::LabelWrap).is_ok());
+        let button_spec = WidgetSpec::new(WidgetId(28), WidgetKind::Button);
+        assert_eq!(
+            button_spec.ensure_property(WidgetProperty::LabelAlignment),
+            Err(GuiError::UnsupportedWidget("set_label_alignment"))
+        );
+        assert_eq!(
+            button_spec.ensure_property(WidgetProperty::LabelWrap),
+            Err(GuiError::UnsupportedWidget("set_label_wrap"))
+        );
+    }
+
     /// Compile-time exhaustive index for [`WidgetProperty`] (THEOREM-001).
     ///
     /// Adding a variant without listing it here fails to compile, which
@@ -2002,6 +2168,8 @@ mod tests {
             WidgetProperty::CalendarBounds => 48,
             WidgetProperty::CalendarFirstDayOfWeek => 49,
             WidgetProperty::CalendarSelectionMode => 50,
+            WidgetProperty::LabelAlignment => 51,
+            WidgetProperty::LabelWrap => 52,
         }
     }
 

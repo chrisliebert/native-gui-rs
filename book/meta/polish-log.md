@@ -2,6 +2,24 @@
 
 ## Maintenance updates
 
+### GTK4 menu bar theme selector (2026-10-03 UTC)
+
+- Trigger: File Manager screenshot showed the GTK menu strip using the desktop
+  theme instead of the application's theme.
+- Targeted the `GtkPopoverMenuBar` `menubar` CSS node and documented the GTK
+  selector detail in Chapter 20.
+- Verification: pending focused GTK test and book hygiene checks.
+
+### Keyed-row viewport end detection (2026-10-03 UTC)
+
+- Trigger: B-737, the log-viewer prerequisite for observing whether a row
+  viewport is at its end and reporting failed anchor restoration.
+- Added `Backend::rows_end_visible` implementations and Mock fixtures; keyed
+  updates now return restoration errors. Updated Chapters 13 and 17, the widget
+  reference, and the source map.
+- Verification: pending full Mock, GTK, Win32 cross-target, Cocoa cross-target,
+  book, and backlog checks.
+
 ### File Manager dialog geometry after layout (2026-10-03 UTC)
 
 - Trigger: `cargo test --examples` found message lines collapsing to zero size

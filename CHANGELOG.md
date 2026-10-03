@@ -7,11 +7,17 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- GTK4 menu bars now use the actual `menubar` CSS node, keeping the strip's
+  background and labels consistent with the application theme.
 - Standardized the root logo and mark, brand SVG variants, and Example Browser
   icon on the gear-window mark already used in the README; reduced the
   README mark to a compact 96px display.
 
 ### Added
+- `Ui::rows_end_visible` provides a portable follow-tail check for keyed row
+  widgets. Mock, GTK, Win32, and Cocoa report whether the last row is in the
+  viewport; keyed updates now return scroll-restoration errors rather than
+  silently ignoring them (B-737).
 - E2E native-input seam (B-756): per-operation capabilities and exact fidelity
   refusal; GTK button activation, committed Unicode entry/text-view insertion,
   checkbox changes and live readback verified under Xvfb. Win32 button

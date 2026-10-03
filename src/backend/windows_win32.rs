@@ -85,6 +85,15 @@ use windows::Win32::UI::Accessibility::{
     UIA_RangeValuePatternId, UIA_ScrollItemPatternId, UIA_SelectionItemIsSelectedPropertyId,
     UIA_SelectionItemPatternId, UIA_SelectionPatternId, UIA_TogglePatternId, UiaAppendRuntimeId,
     UiaClientsAreListening, UiaDisconnectProvider, UiaRaiseAutomationPropertyChangedEvent, UiaRect,
+    NotifyWinEvent, UiaRaiseAutomationEvent, UIA_EVENT_ID,
+    UIA_AutomationFocusChangedEventId, UIA_LiveRegionChangedEventId,
+    UIA_ValueValuePropertyId, UIA_RangeValueValuePropertyId,
+    UiaRaiseNotificationEvent, NotificationKind, NotificationProcessing,
+    NotificationKind_ActionCompleted, NotificationKind_Other,
+    NotificationProcessing_ImportantAll, NotificationProcessing_MostRecent,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EVENT_OBJECT_VALUECHANGE, EVENT_OBJECT_FOCUS, EVENT_OBJECT_SELECTION, EVENT_SYSTEM_ALERT,
 };
 use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, GetSaveFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT,
@@ -4084,6 +4093,82 @@ fn uia_notify_property_changed(
     }
 }
 
+/// Emits an MSAA / WinEvent notification for assistive technology.
+fn notify_win_event(event: u32, hwnd: HWND, id_object: i32, id_child: i32) {
+    // SAFETY: NotifyWinEvent is safe to call on a live HWND with standard object and child identifiers.
+    unsafe {
+        NotifyWinEvent(event, hwnd, id_object, id_child);
+    }
+}
+
+/// Emits a UIA automation event when UIA clients are listening.
+fn uia_notify_event(hwnd: HWND, event_id: UIA_EVENT_ID) {
+    // SAFETY: get_or_create_uia_provider yields a valid provider for the live HWND, and UiaRaiseAutomationEvent is invoked synchronously.
+    unsafe {
+        if UiaClientsAreListening().as_bool() {
+            if let Some(provider) = get_or_create_uia_provider(hwnd) {
+                let _ = UiaRaiseAutomationEvent(&provider, event_id);
+            }
+        }
+    }
+}
+
+/// Emits a UIA notification announcement event for screen readers.
+fn uia_notify_announcement(hwnd: HWND, text: &str) {
+    // SAFETY: Provider and BSTR string payloads are valid for the synchronous notification call.
+    unsafe {
+        if UiaClientsAreListening().as_bool() {
+            if let Some(provider) = get_or_create_uia_provider(hwnd) {
+                let display = windows::core::BSTR::from(text);
+                let activity = windows::core::BSTR::from("nrg-announcement");
+                let _ = UiaRaiseNotificationEvent(
+                    &provider,
+                    NotificationKind_Other,
+                    NotificationProcessing_ImportantAll,
+                    &display,
+                    &activity,
+                );
+                let _ = UiaRaiseAutomationEvent(&provider, UIA_LiveRegionChangedEventId);
+            }
+        }
+    }
+}
+
+/// Emits a UIA focus change event.
+fn uia_notify_focus_changed(hwnd: HWND) {
+    // SAFETY: Provider is valid for the live HWND and focus property change is raised synchronously.
+    unsafe {
+        if UiaClientsAreListening().as_bool() {
+            if let Some(provider) = get_or_create_uia_provider(hwnd) {
+                let _ = UiaRaiseAutomationEvent(&provider, UIA_AutomationFocusChangedEventId);
+                let _ = UiaRaiseAutomationPropertyChangedEvent(
+                    &provider,
+                    UIA_HasKeyboardFocusPropertyId,
+                    &variant_bool(false),
+                    &variant_bool(true),
+                );
+            }
+        }
+    }
+}
+
+/// Emits a UIA selection item selected event.
+fn uia_notify_selection_changed(hwnd: HWND) {
+    // SAFETY: Provider is valid for the live HWND and selection property change is raised synchronously.
+    unsafe {
+        if UiaClientsAreListening().as_bool() {
+            if let Some(provider) = get_or_create_uia_provider(hwnd) {
+                let _ = UiaRaiseAutomationPropertyChangedEvent(
+                    &provider,
+                    UIA_SelectionItemIsSelectedPropertyId,
+                    &variant_bool(false),
+                    &variant_bool(true),
+                );
+            }
+        }
+    }
+}
+
 #[allow(non_snake_case)]
 impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
     fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
@@ -7129,21 +7214,37 @@ impl Backend for Win32Backend {
         match widget.kind {
             WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
                 const LVM_GETITEMCOUNT: u32 = 0x1004;
-                const LVM_GETTOPINDEX: u32 = 0x1027;
-                const LVM_GETCOUNTPERPAGE: u32 = 0x1028;
+                const LVM_GETITEMRECT: u32 = 0x100E;
+                const LVIR_BOUNDS: i32 = 0;
                 let hwnd = widget.hwnd;
-                // SAFETY: The live report-view HWND is owned by this backend; these synchronous messages use scalar arguments and return scalar counts.
+                // SAFETY: The live report-view HWND is owned by this backend; the output RECT remains valid through the synchronous message call.
                 unsafe {
                     let count =
                         SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
                     if count <= 0 {
                         return Ok(false);
                     }
-                    let top =
-                        SendMessageW(hwnd, LVM_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0))).0;
-                    let page =
-                        SendMessageW(hwnd, LVM_GETCOUNTPERPAGE, Some(WPARAM(0)), Some(LPARAM(0))).0;
-                    Ok(top >= 0 && page > 0 && top.saturating_add(page) >= count)
+                    let mut row = RECT {
+                        left: LVIR_BOUNDS,
+                        ..Default::default()
+                    };
+                    let result = SendMessageW(
+                        hwnd,
+                        LVM_GETITEMRECT,
+                        Some(WPARAM((count - 1) as usize)),
+                        Some(LPARAM(&mut row as *mut RECT as isize)),
+                    )
+                    .0;
+                    if result == 0 {
+                        return Err(GuiError::Backend(
+                            "LVM_GETITEMRECT failed while checking the last visible row"
+                                .to_owned(),
+                        ));
+                    }
+                    let mut client = RECT::default();
+                    GetClientRect(hwnd, &mut client)
+                        .map_err(|error| GuiError::Backend(error.to_string()))?;
+                    Ok(row.bottom > client.top && row.top < client.bottom)
                 }
             }
             WidgetKind::DataList | WidgetKind::ListView => {
