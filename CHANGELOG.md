@@ -6,6 +6,13 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+- `dev-cycle` agent skill (`.github/skills/dev-cycle/`, mirrored in
+  `.agents/skills/dev-cycle/`): orchestrates a preflight baseline, `phd-review`,
+  serialized screenshot collection, `gallery-review`, backlog triage/gating, and
+  successive `dispatch-wave` cycles with between-wave verification gates and
+  explicit stop rules, then re-capture and docs/book/changelog closeout.
+
 ### Changed
 - Ten-pass documentation polish (`B-673`): tightened desktop-only positioning and
   support boundaries, corrected tutorial dependency/features and contributor

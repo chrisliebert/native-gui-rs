@@ -1,0 +1,170 @@
+---
+name: dev-cycle
+description: 'Run the full composite development cycle for native-gui-rs end to end: preflight baseline, an adversarial `phd-review` that files remediation rows, fresh serialized screenshot collection for every lane this host can capture, a `gallery-review` that files visual-defect rows, backlog triage, then successive `dispatch-wave` cycles with between-wave verification gates until no dispatchable open rows remain, followed by re-capture, docs/book/changelog closeout, and an optional re-examination. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave.'
+argument-hint: 'Optional: review scope, lane count, wave cap, phase controls — e.g. "scope: Cocoa layout; 4 lanes; max 6 waves; skip review" or "resume"'
+---
+
+# Composite Development Cycle
+
+An orchestration skill. It owns **sequencing, gates, and termination**; each phase delegates its mechanics to the skill that already owns them. Do not re-implement a component skill here — load it and follow it.
+
+```mermaid
+flowchart TD
+    P0["0. Preflight & baseline"] --> P1["1. /phd-review"]
+    P1 --> P2["2. Screenshot collection"]
+    P2 --> P3["3. /gallery-review"]
+    P3 --> P4["4. Backlog triage & gating"]
+    P4 --> P5{"Dispatchable open rows?"}
+    P5 -- yes --> W["5. /dispatch-wave N"]
+    W --> G["6. Between-wave gate"]
+    G --> P5
+    P5 -- "no / stalled / cap" --> C["7. Re-capture & closeout"]
+    C --> R["8. Re-examination (optional) & report"]
+```
+
+## Inputs and defaults
+
+| Input | Default | Notes |
+|---|---|---|
+| Review scope | Whole project, weighted to work landed since the newest `docs/defense/` record | Passed to `phd-review` |
+| Lanes per wave | `dispatch-wave` default (~5; fewer when scopes overlap) | Never fabricate lanes to hit a count |
+| Wave cap | 8 waves | Hard stop against runaway loops; the user may raise it |
+| Stall limit | 2 consecutive waves that close zero rows | Stop and report blockers |
+| Phase controls | all phases on | `skip review`, `skip captures`, `skip gallery`, `waves only`, `resume` |
+
+Do not ask the user for these — use defaults, record them in the cycle section (Phase 0), and proceed. Ask only when a stop condition needs a human decision (see Termination).
+
+## Cycle record
+
+The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle (YYYY-MM-DD)` section placed above the items table, written as **bullets, never a table** (`check_backlog.py` enforces one contiguous data table). Track: inputs, phase status with UTC timestamps, IDs filed per phase, wave numbers with their dispatch section names, gated list, and the stop reason. Each wave still writes its own `dispatch-wave` section; the cycle section only links them. `resume` means: read this section, find the first incomplete phase, and continue from there.
+
+## Phase 0 — Preflight and baseline
+
+1. **Host + matrix.** Load `test-matrix`; detect the OS and run the runnable cells (Mock L0–L2 everywhere; native cells for this host). A red baseline is fixed or filed **before** review — otherwise every later phase inherits noise. On macOS also follow `macos-verify` for the cross-target check.
+2. **Repo state.** `git --no-pager status --short` and `git --no-pager log --oneline -5`. Note uncommitted work from sibling sessions; never stash, reset, or revert it.
+3. **Backlog health.** `python scripts/check_backlog.py` must report 0 issues. Record open/claimed counts and the highest `B-` id. If rows are `claimed` by a live sibling wave, **do not start a parallel cycle** — join or wait (see `dispatch-wave` Step 4). Claims older than 24 h are flagged by the checker; release them with a note only when the owner is clearly gone.
+4. **Repo checkers (baseline).** `python scripts/check_mojibake.py`, `python scripts/check_claims.py`, `python scripts/check_example_coverage.py`, `python scripts/check_book.py`, `python scripts/update_screenshot_gallery.py --verify`. Pre-existing failures become backlog rows, not silent fixes.
+5. **Stale processes.** No running example binaries or capture scripts (`pgrep -fl "capture_|gui_"` on Unix; `scripts/check_stale_target_processes.ps1` on Windows). Leftover windows contaminate captures.
+6. Write the cycle section with inputs and `Phase 0 done`.
+
+`ngrs-mcp` shortcuts: `backlog_validate`, `backlog_query {status: open}`, `verification_plan`, `run_lane`.
+
+## Phase 1 — Adversarial review (`phd-review`)
+
+Load `phd-review` and run its full seven-step workflow on the chosen scope, using the Phase 0 matrix output as the empirical evidence. Required outputs:
+
+- `docs/defense/phd-defense-examination-<YYYY-MM-DD>.md` with the synthetic-persona notice, indexed in `docs/defense/README.md` and `docs/README.md`.
+- New backlog rows (next free IDs, 8-cell format), each with target files, concrete actions, measurable success criteria, and `Source: phd-review <date>`.
+
+Before filing, query `docs/backlog.md` **and** `docs/archive/backlog-archive.md` for duplicates; extend an existing open row instead of opening a twin. Record filed IDs in the cycle section.
+
+## Phase 2 — Screenshot collection
+
+Capture fresh evidence for every lane this host can produce, **serially** — one capture run at a time, never alongside another session's capture.
+
+| Host | Command | Notes |
+|---|---|---|
+| macOS | `bash scripts/capture_macos_screenshots.sh --category all` | Window-scoped and size-validated; needs Screen Recording permission for the terminal |
+| Linux | `bash scripts/capture_linux_screenshots.sh` (apps/demos) and `bash scripts/capture_gui_widget_screenshots.sh` (widgets) | Re-execs under Xvfb; needs GTK4 dev libs, `xvfb`, ImageMagick |
+| Windows | `powershell -ExecutionPolicy Bypass -File scripts\capture_windows_screenshots.ps1` | Window-scoped; never desktop |
+
+Rules:
+- Check for an active capture first (process list + fresh writes under `docs/screenshots/**`). If one is live, wait it out.
+- Capture into the canonical `docs/screenshots/<platform>/` tree here — this phase intentionally refreshes the gallery so `gallery-review` judges current code. (Gallery review's own triage re-captures still go to a scratch directory.)
+- A capture failure for a single example is a finding, not a reason to abort; record it and continue.
+- Afterwards: `python scripts/update_screenshot_gallery.py` then `--verify` (and `bash scripts/verify_screenshot_manifest.sh` on Linux). Lanes for other OSes stay as-is and are reported as `lane-pending`.
+
+## Phase 3 — Visual triage (`gallery-review`)
+
+Load `gallery-review` and run it end to end over the freshly captured lanes. Because Phase 2 just re-captured, defects on this host's lane are presumptively **current-code** defects; other lanes keep the stale-vs-current triage. File grouped-by-root-cause rows with asset paths and evidence, de-duplicated against Phase 1 rows (link with `Depends on …` when a visual defect is the symptom of a review finding).
+
+## Phase 4 — Backlog triage and gating
+
+Prepare the backlog so `dispatch-wave` can partition it cleanly:
+
+1. **Validate.** `python scripts/check_backlog.py --fix`, then a clean run.
+2. **Normalize priority.** P0 = broken build/tests or data loss; P1 = user-visible defect or false claim; P2 = parity/feature gap; P3 = polish.
+3. **Size.** Split any row too large for one session into ordered children (next free IDs) and mark the parent as a tracker; dispatch only the children.
+4. **Dependencies.** Make `Depends on B-xxx` explicit so lanes never get a row whose prerequisite has not landed.
+5. **Gated list.** Mark rows this host cannot complete (other-OS runtime evidence, AT tooling, benchmark hardware, human sign-off) as gated in the cycle section, with the host or CI lane that can close them. Gated rows never block termination; they are reported.
+6. **Dispatchable set** = open ∧ not gated ∧ dependencies done ∧ not a tracker. Record its size.
+
+## Phase 5 — Wave loop (`dispatch-wave`)
+
+While the dispatchable set is non-empty and no stop condition fires:
+
+1. Load `dispatch-wave` and run one wave over the current dispatchable set (its preconditions, disjoint-scope lane design, per-lane briefs, claim-verified dispatch, and operation rules apply unchanged). Route rows to the specialist skill inside each lane brief:
+   - new widget or widget parity → `add-widget`
+   - Cocoa/AppKit backend → `cocoa-backend` (+ `macos-verify` for checks)
+   - book or user-visible doc change → `book-update`
+   - capture or visual re-verification → `gallery-review` conventions; captures stay serialized across lanes
+2. Wait for every lane to finish or release its rows. Do not start the next wave while any lane row is still `claimed` by a live session.
+3. Run the **between-wave gate** (Phase 6) before computing the next dispatchable set.
+4. Append the wave's result to the cycle section: rows closed, rows released, new rows split off, gate result.
+
+**Cross-cutting rows** (multiple lane scopes) are excluded from a wave by `dispatch-wave`; give them a dedicated single-lane wave once their siblings land, so they do not starve.
+
+## Phase 6 — Between-wave gate
+
+Every wave must leave the tree green before the next one starts.
+
+- `test-matrix` runnable cells for this host (at minimum `cargo test` and `cargo check --examples`; native `--features` checks for the backends touched by the wave). Use `verification_plan` with the wave's changed paths to pick lanes.
+- `python scripts/check_backlog.py`, `python scripts/check_mojibake.py`, `git diff --check`.
+- If the wave touched docs/book/claims/examples: `check_book.py`, `check_claims.py`, `check_example_coverage.py`, `check_dx_metrics.py --run` as relevant.
+- If the wave touched captures: `update_screenshot_gallery.py --verify`.
+- A regression introduced by the wave becomes a **P0 row** at the head of the next wave; never paper over it by reverting another lane's work.
+
+## Termination
+
+Stop the loop when the first of these holds, and record the reason:
+
+| Condition | Action |
+|---|---|
+| Dispatchable set is empty | Success — proceed to Phase 7 |
+| Only gated rows remain open | Success for this host — list each gated row with the host/CI lane that can close it |
+| Stall: two consecutive waves closed zero rows | Stop; summarize blockers per row; ask the user how to proceed |
+| Wave cap reached | Stop; report remaining dispatchable rows; ask whether to continue |
+| Baseline cannot be restored green after a wave | Stop; report the failing cell and the suspect rows |
+
+Waves routinely discover follow-on work, so the open count can rise between waves. That is expected; the stall rule — not the open count — measures progress.
+
+## Phase 7 — Re-capture and closeout
+
+1. **Re-capture** the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), then regenerate and `--verify` the gallery. Spot-check changed captures visually against the defects they were meant to fix.
+2. **Book.** Load `book-update`: update chapters that own changed files (`book/meta/SOURCES.md`), refresh `book/meta/OUTLINE.md`, append a polish-log pass; `python scripts/check_book.py`.
+3. **Claims.** Add or update `docs/quality/claim-evidence-ledger.md` rows for any support/parity claim that changed; `python scripts/check_claims.py`.
+4. **Status docs.** Sync `docs/quality/testing-matrix.md`, the widget reference/README widget table (when widgets changed), and roadmap status — never overstate capability.
+5. **Release notes.** Add `CHANGELOG.md` `[Unreleased]` entries for meaningful work; review `README.md` messaging for accuracy.
+6. **Backlog hygiene.** All cycle rows are `done` with dated verification evidence or are explicitly gated/open with a blocker note; follow the archive convention noted at the top of `docs/backlog.md` if the done tail is being archived. `python scripts/check_backlog.py` clean.
+7. **Commits.** Do not commit unless the user asked; offer a checkpoint commit (with the Co-authored-by trailer) in the report.
+
+## Phase 8 — Re-examination (optional) and report
+
+If the cycle closed P0/P1 review findings, run a short `phd-review` re-examination scoped to those rows (precedent: `docs/defense/phd-defense-reexamination-2026-09-16.md`) to confirm each finding is resolved with evidence; any unresolved finding re-opens as a row for the next cycle.
+
+Final report:
+
+- **Inputs and stop reason** (with wave count)
+- **Phase results**: review document path + IDs filed; lanes captured; gallery IDs filed
+- **Waves**: per wave — lanes, rows closed/released/split, gate result
+- **Remaining**: gated rows (with closing host/CI lane), open rows if stopped early
+- **Verification**: final matrix cells and checker results
+- **Suggested next cycle**: highest-value follow-ups and any library-level API gaps noticed along the way
+
+## Quality gates
+
+- [ ] Baseline green (or failures filed) before the review began.
+- [ ] Review document archived and indexed; every finding maps to a row.
+- [ ] Captures ran serially; gallery regenerated and `--verify` clean.
+- [ ] Every wave's lanes were claim-verified and finished before the next wave.
+- [ ] Between-wave gate green after every wave.
+- [ ] Stop reason recorded; gated rows listed with their closing lane.
+- [ ] Book, claims ledger, changelog, and status docs synchronized; all checkers green.
+
+## Related skills
+
+- `phd-review` — Phase 1 and the optional Phase 8 re-examination.
+- `gallery-review` — Phase 3 and capture conventions.
+- `dispatch-wave` — Phase 5 wave mechanics.
+- `test-matrix`, `macos-verify` — Phase 0 baseline and Phase 6 gates.
+- `add-widget`, `cocoa-backend`, `book-update` — routed from lane briefs.
