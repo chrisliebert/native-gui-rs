@@ -13,5 +13,7 @@
 #![allow(dead_code)]
 
 pub mod document;
+pub mod interaction;
 pub mod parser;
+pub mod shell;
 pub mod storage;

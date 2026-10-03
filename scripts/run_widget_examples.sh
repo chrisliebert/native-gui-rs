@@ -72,6 +72,7 @@ examples=(
   gui_wizard
   gui_calendar_planner
   gui_spreadsheet
+  gui_csv_editor
   gui_folder_watcher
   gui_background_tasks
   gui_process_monitor

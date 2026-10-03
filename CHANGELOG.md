@@ -7,6 +7,12 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- CSV Workbench (`gui_csv_editor` + `mock_csv_editor`): a shared early editor
+  shell with bounded import preview and paged grid, stable-ID cell selection,
+  inspector edits, undo/redo, and quoted TSV copy/paste. This is not yet a
+  complete CSV editor: saving, query/validation workflows, asynchronous page
+  indexing, measured large-file budgets, and Win32/Cocoa runtime evidence
+  remain open (B-704–B-708).
 - Example Browser (`gui_example_browser` + headless `mock_example_browser`): a
   branded, dark-themed launcher for every native example. It builds its catalog
   from the screenshot manifest, each example's `//!` header, and a source scan
@@ -60,6 +66,12 @@ The format is based on Keep a Changelog.
   undo/redo with dirty state relative to original values. Four integration
   tests cover transaction rollback, history branching, and restoration. This
   does not yet provide a native editor or file saving.
+- CSV phase-3 interaction primitives (B-704, in progress): bounded keyboard
+  navigation and conventional undo/redo/copy/paste/select-all shortcuts;
+  quoted TSV copy/paste capped at 1 MiB and 16,384 cells, with paste committed
+  atomically and row/column growth refused. Four tests cover selection,
+  multiline clipboard quoting and rollback. Native grid-shell wiring is not
+  complete.
 - Tested bounded log-viewer and non-mutating batch-renamer foundations
   (B-712/B-714). Live-tail viewport/file-identity and guarded filesystem
   mutation prerequisites remain open; no complete application claim is made.
