@@ -219,10 +219,13 @@ Three contract details are the ones applications get wrong:
 
 > **Honesty.** The shared model, the widget, its events, and the deterministic Mock
 > behaviour are landed (`MockBackend::inject_color_dialog_result` scripts accept or
-> cancel headlessly, and an activation with no fixture cancels). The native mappings
-> — GTK `gtk::ColorDialog`, Win32 `ChooseColorW`, the Cocoa `NSColorPanel` sheet —
-> and the example pair are the tracked `B-095` row, so those lanes refuse the kind
-> with `UnsupportedWidget("color_dialog")` instead of faking a chooser.
+> cancel headlessly, and an activation with no fixture cancels). Cocoa maps the kind
+> to a push button that opens the shared `NSColorPanel`. It emits live `ColorChanged`
+> and exactly one `ColorSelected` when the panel closes (B-691), and the
+> `gui_widget_color_dialog` example pair exercises it (B-718). GTK
+> (`gtk::ColorDialog`) and Win32 (`ChooseColorW`) are still the tracked `B-095` row,
+> so those lanes refuse the kind with `UnsupportedWidget("color_dialog")` instead of
+> faking a chooser.
 
 `FontDialog` mirrors that shape: `set_font_dialog_data` seeds the descriptor,
 effects, and size range; `FontChanged` previews; `FontSelected` answers with
@@ -230,8 +233,9 @@ effects, and size range; `FontChanged` previews; `FontSelected` answers with
 that offer a help affordance. One extra shared rule applies — the chosen point size
 is clamped to the configured `min_size_pt`/`max_size_pt` range where the answer is
 produced and again when the accepted value is stored, so a lane whose native dialog
-cannot restrict itself still returns a portable result. Its native mappings are the
-tracked `B-097` row.
+cannot restrict itself still returns a portable result. Cocoa opens the shared
+`NSFontPanel` from a push button (B-691; example `gui_widget_font_dialog`). The GTK
+and Win32 mappings are the tracked `B-097` row.
 
 ## Close interception: protecting unsaved work
 

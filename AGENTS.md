@@ -19,6 +19,7 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
 
 - `cargo nextest run --profile ci` — L1–L2 tests (Mock backend, works headless); `cargo test` also works.
 - `cargo check --examples` — type-check every example (default features).
+- `python3 scripts/check_safety_comments.py` — require an adjacent `// SAFETY:` comment for every `unsafe {` block and `unsafe impl` in the Cocoa backend; `--self-test` runs checker fixtures.
 - `python scripts/check_backlog.py` — validate backlog table hygiene (8 cells per row, unique ids, valid status/priority, one contiguous data table, claims younger than 24 h, resolved id references) after editing `docs/backlog.md`; `--fix` repairs malformed rows and table-splitting blank lines in place. `python scripts/check_backlog_test.py` runs the checker's fixture tests.
 - `python scripts/check_mojibake.py` — UTF-8 hygiene guard for the docs reading path (root Markdown, `docs/**`, `book/**`); fails on code-page damage, `--fix` reverses it in place, `--scan-all` widens the sweep to every text file, `--self-test` runs its fixtures. Documents that deliberately quote damaged sequences are skipped.
 - `python scripts/check_claims.py` — validate `docs/quality/claim-evidence-ledger.md` (RBE-004): seven-cell rows, evidence-level/status vocabulary, existing evidence paths, resolvable `B-nnn` references, and the policy that `supported` rows use runtime-backed evidence with no open items; `--self-test` runs its fixtures. Add a ledger row whenever a public support/parity claim lands or changes.

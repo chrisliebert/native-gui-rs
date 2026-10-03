@@ -134,7 +134,8 @@ Two newer families belong to this group by name: the **tool-strip setters**
 (`set_toolbar_items`, `set_toolbar_orientation` — NPC-007; refusal-by-default until a
 lane composes a toolbar, Chapter 5) and the **picker data setters**
 (`set_color_dialog_data`, `set_font_dialog_data` — NPC-003/NPC-005; the same refusal
-rule until the native chooser mappings land).
+rule on each lane until its native chooser mapping lands — Cocoa has, GTK and Win32
+have not).
 
 ### 3. Content: lists, trees, grids
 
