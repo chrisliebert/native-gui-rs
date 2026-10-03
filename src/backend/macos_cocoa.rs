@@ -6701,6 +6701,20 @@ fn cocoa_symbol_name(role: IconRole) -> Option<&'static str> {
         IconRole::NavigateForward => Some("chevron.forward"),
         IconRole::NavigateUp => Some("arrow.up"),
         IconRole::Application => Some("app"),
+        IconRole::FormatBold => Some("bold"),
+        IconRole::FormatItalic => Some("italic"),
+        IconRole::FormatStrikethrough => Some("strikethrough"),
+        IconRole::FormatCode => Some("chevron.left.forwardslash.chevron.right"),
+        IconRole::FormatHeading => Some("textformat.size"),
+        IconRole::ListBulleted => Some("list.bullet"),
+        IconRole::ListNumbered => Some("list.number"),
+        IconRole::ListTask => Some("checklist"),
+        IconRole::Quote => Some("quote.opening"),
+        IconRole::InsertLink => Some("link"),
+        IconRole::InsertImage => Some("photo"),
+        IconRole::InsertTable => Some("tablecells"),
+        IconRole::InsertRule => Some("divide"),
+        IconRole::ThemeToggle => Some("circle.righthalf.filled"),
     }
 }
 
@@ -7216,6 +7230,362 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
         apply_accessible_metadata(view, spec);
 
         Ok(view)
+    }
+}
+
+impl MacosBackend {
+    // --- Native input synthesis and in-process capture hooks (B-760) ---
+
+    /// Drives an AppKit control's native `performClick:` selector.
+    pub fn perform_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let view = {
+            let entry = self.native(widget_id)?;
+            if !matches!(
+                entry.kind,
+                WidgetKind::Button
+                    | WidgetKind::Checkbox
+                    | WidgetKind::RadioButton
+                    | WidgetKind::LinkLabel
+                    | WidgetKind::FileChooserDialog
+                    | WidgetKind::AlertDialog
+                    | WidgetKind::ColorDialog
+                    | WidgetKind::FontDialog
+            ) {
+                return Err(GuiError::UnsupportedWidget("perform_click"));
+            }
+            entry.view
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![view, performClick: nil];
+        }
+        Ok(())
+    }
+
+    /// In-process click synthesis hook for an arbitrary AppKit control handle.
+    pub fn perform_click_view(view: id) -> GuiResult<()> {
+        if view == nil {
+            return Err(GuiError::Backend("Cocoa performClick: nil view".into()));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![view, performClick: nil];
+        }
+        Ok(())
+    }
+
+    /// Inserts committed text through the target control's editing path (`insertText:`).
+    pub fn insert_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        if text.contains('\0') {
+            return Err(GuiError::Backend(
+                "e2e.invalid_argument: Cocoa text cannot contain NUL".into(),
+            ));
+        }
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match kind {
+                WidgetKind::TextInput => {
+                    let is_editable: BOOL = msg_send![view, isEditable];
+                    if is_editable == NO {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text field is not editable".into(),
+                        ));
+                    }
+                    let window: id = msg_send![view, window];
+                    if window == nil {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text field is not attached to a window".into(),
+                        ));
+                    }
+                    let first: BOOL = msg_send![window, makeFirstResponder: view];
+                    if first == NO {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text field could not acquire first responder status"
+                                .into(),
+                        ));
+                    }
+                    let editor: id = msg_send![view, currentEditor];
+                    if editor == nil {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text field has no active field editor".into(),
+                        ));
+                    }
+                    let ns_text = make_nsstring(text);
+                    let _: () = msg_send![editor, insertText: ns_text];
+                    release_object(ns_text);
+                    Ok(())
+                }
+                WidgetKind::TextArea => {
+                    let text_view: id = msg_send![view, documentView];
+                    if text_view == nil {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text area has no document view".into(),
+                        ));
+                    }
+                    let is_editable: BOOL = msg_send![text_view, isEditable];
+                    if is_editable == NO {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text view is not editable".into(),
+                        ));
+                    }
+                    let window: id = msg_send![view, window];
+                    if window != nil {
+                        let _: BOOL = msg_send![window, makeFirstResponder: text_view];
+                    }
+                    let ns_text = make_nsstring(text);
+                    let _: () = msg_send![text_view, insertText: ns_text];
+                    release_object(ns_text);
+                    Ok(())
+                }
+                _ => Err(GuiError::UnsupportedWidget("e2e.type_text")),
+            }
+        }
+    }
+
+    /// In-process text insertion hook for an arbitrary AppKit view handle.
+    pub fn insert_text_view(view: id, text: &str) -> GuiResult<()> {
+        if text.contains('\0') {
+            return Err(GuiError::Backend(
+                "e2e.invalid_argument: Cocoa text cannot contain NUL".into(),
+            ));
+        }
+        if view == nil {
+            return Err(GuiError::Backend("Cocoa insertText: nil view".into()));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let ns_text = make_nsstring(text);
+            let _: () = msg_send![view, insertText: ns_text];
+            release_object(ns_text);
+        }
+        Ok(())
+    }
+
+    /// Synthesizes an AppKit `keyDown:` event for a target widget.
+    pub fn key_down(
+        &mut self,
+        widget_id: WidgetId,
+        key: &str,
+        modifiers: NSEventModifierFlags,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let (target_view, window) = if kind == WidgetKind::Window {
+                let content: id = msg_send![view, contentView];
+                (content, view)
+            } else {
+                let win: id = msg_send![view, window];
+                (view, win)
+            };
+            let window_num: isize = if window != nil {
+                msg_send![window, windowNumber]
+            } else {
+                0
+            };
+            if window != nil && target_view != nil {
+                let _: BOOL = msg_send![window, makeFirstResponder: target_view];
+            }
+            let event = create_cocoa_key_event(NS_EVENT_TYPE_KEY_DOWN, key, modifiers, window_num);
+            if event == nil {
+                return Err(GuiError::Backend("Cocoa: failed to create key event".into()));
+            }
+            if target_view != nil {
+                let _: () = msg_send![target_view, keyDown: event];
+            } else if window != nil {
+                let _: () = msg_send![window, sendEvent: event];
+            }
+        }
+        Ok(())
+    }
+
+    /// Synthesizes an AppKit `keyUp:` event for a target widget.
+    pub fn key_up(
+        &mut self,
+        widget_id: WidgetId,
+        key: &str,
+        modifiers: NSEventModifierFlags,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let (target_view, window) = if kind == WidgetKind::Window {
+                let content: id = msg_send![view, contentView];
+                (content, view)
+            } else {
+                let win: id = msg_send![view, window];
+                (view, win)
+            };
+            let window_num: isize = if window != nil {
+                msg_send![window, windowNumber]
+            } else {
+                0
+            };
+            let event = create_cocoa_key_event(NS_EVENT_TYPE_KEY_UP, key, modifiers, window_num);
+            if event == nil {
+                return Err(GuiError::Backend("Cocoa: failed to create key event".into()));
+            }
+            if target_view != nil {
+                let responds: BOOL = msg_send![target_view, respondsToSelector: sel!(keyUp:)];
+                if responds == YES {
+                    let _: () = msg_send![target_view, keyUp: event];
+                }
+            } else if window != nil {
+                let _: () = msg_send![window, sendEvent: event];
+            }
+        }
+        Ok(())
+    }
+
+    /// Synthesizes a paired key-down and key-up stroke using shortcut syntax (e.g. `"Ctrl+S"` or `"Return"`).
+    pub fn synthesize_key_stroke(&mut self, widget_id: WidgetId, stroke: &str) -> GuiResult<()> {
+        let (key, modifiers) = shortcut_parts(stroke);
+        let key_str = if key.is_empty() { stroke } else { &key };
+        self.key_down(widget_id, key_str, modifiers)?;
+        self.key_up(widget_id, key_str, modifiers)?;
+        Ok(())
+    }
+
+    /// In-process key down synthesis hook for an arbitrary AppKit view handle.
+    pub fn key_down_view(view: id, key: &str, modifiers: NSEventModifierFlags) -> GuiResult<()> {
+        if view == nil {
+            return Err(GuiError::Backend("Cocoa keyDown: nil view".into()));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let window: id = msg_send![view, window];
+            let window_num: isize = if window != nil {
+                msg_send![window, windowNumber]
+            } else {
+                0
+            };
+            let event = create_cocoa_key_event(NS_EVENT_TYPE_KEY_DOWN, key, modifiers, window_num);
+            if event == nil {
+                return Err(GuiError::Backend("Cocoa: failed to create key event".into()));
+            }
+            let _: () = msg_send![view, keyDown: event];
+        }
+        Ok(())
+    }
+
+    /// Captures any registered widget (window, control, or container) in-process to top-down RGBA pixels.
+    pub fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let entry = self.native(widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if entry.kind == WidgetKind::Window {
+                capture_window_handle_rgba_internal(entry.view, false)
+            } else {
+                capture_view_rgba_internal(entry.outer_view())
+            }
+        }
+    }
+
+    /// Captures an AppKit window by widget id, optionally including window decorations/frame.
+    pub fn capture_window_rgba(
+        &self,
+        widget_id: WidgetId,
+        frame_inclusive: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let entry = self.native(widget_id)?;
+        if entry.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("capture_window"));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { capture_window_handle_rgba_internal(entry.view, frame_inclusive) }
+    }
+
+    /// Captures the modal sheet attached to a window widget, if one is currently presented.
+    pub fn capture_sheet_rgba(
+        &self,
+        window_widget_id: WidgetId,
+        frame_inclusive: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let entry = self.native(window_widget_id)?;
+        if entry.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("capture_sheet"));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let sheet: id = msg_send![entry.view, attachedSheet];
+            if sheet == nil {
+                return Err(GuiError::Backend(
+                    "Cocoa capture: no sheet is attached to the specified window".into(),
+                ));
+            }
+            capture_window_handle_rgba_internal(sheet, frame_inclusive)
+        }
+    }
+
+    /// Captures an AppKit panel (e.g. shared color, font, or file panel) in-process.
+    pub fn capture_panel_rgba(
+        panel: id,
+        frame_inclusive: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { capture_window_handle_rgba_internal(panel, frame_inclusive) }
+    }
+
+    /// In-process capture hook for an arbitrary AppKit view handle.
+    pub fn capture_view_rgba(view: id) -> GuiResult<(u32, u32, Vec<u8>)> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { capture_view_rgba_internal(view) }
+    }
+
+    /// In-process capture hook for an AppKit window handle (including panels and sheets).
+    pub fn capture_window_handle_rgba(
+        window: id,
+        frame_inclusive: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { capture_window_handle_rgba_internal(window, frame_inclusive) }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_ready_widget(&self, widget_id: WidgetId) -> GuiResult<&NativeWidget> {
+        let entry = self.native(widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if entry.kind == WidgetKind::Window {
+                let is_visible: BOOL = msg_send![entry.view, isVisible];
+                let frame: NSRect = msg_send![entry.view, frame];
+                if is_visible == NO || frame.size.width <= 0.0 || frame.size.height <= 0.0 {
+                    return Err(GuiError::Backend(
+                        "e2e.readiness: Cocoa window is hidden or unallocated".into(),
+                    ));
+                }
+            } else {
+                let window: id = msg_send![entry.view, window];
+                let hidden: BOOL = msg_send![entry.view, isHiddenOrHasHiddenAncestor];
+                let frame: NSRect = msg_send![entry.view, frame];
+                let enabled: BOOL = if is_control(entry.kind) {
+                    msg_send![entry.view, isEnabled]
+                } else {
+                    YES
+                };
+                if window == nil
+                    || hidden == YES
+                    || enabled == NO
+                    || frame.size.width <= 0.0
+                    || frame.size.height <= 0.0
+                {
+                    return Err(GuiError::Backend(
+                        "e2e.readiness: Cocoa target is hidden, disabled, or unallocated".into(),
+                    ));
+                }
+            }
+        }
+        Ok(entry)
     }
 }
 
@@ -9444,6 +9814,154 @@ impl Backend for MacosBackend {
         }
         Ok(())
     }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_capability(
+        &self,
+        widget_id: WidgetId,
+        operation: crate::e2e::Operation,
+    ) -> GuiResult<crate::e2e::Capability> {
+        use crate::e2e::{Capability, InputMode, Operation};
+        let entry = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let supported = match operation {
+            Operation::Click => matches!(
+                entry.kind,
+                WidgetKind::Button | WidgetKind::LinkLabel
+            ),
+            Operation::TypeText => matches!(
+                entry.kind,
+                WidgetKind::TextInput | WidgetKind::TextArea
+            ),
+            Operation::Check | Operation::Checked => entry.kind == WidgetKind::Checkbox,
+            Operation::Text => matches!(
+                entry.kind,
+                WidgetKind::Button
+                    | WidgetKind::TextInput
+                    | WidgetKind::TextArea
+                    | WidgetKind::Label
+                    | WidgetKind::Checkbox
+                    | WidgetKind::RadioButton
+                    | WidgetKind::Window
+            ),
+            Operation::Press => matches!(
+                entry.kind,
+                WidgetKind::Canvas
+                    | WidgetKind::TextInput
+                    | WidgetKind::TextArea
+                    | WidgetKind::Image
+            ),
+            _ => false,
+        };
+        Ok(if supported {
+            Capability::Supported {
+                mode: InputMode::SemanticNative,
+            }
+        } else {
+            Capability::Unsupported {
+                reason: format!(
+                    "{} has no demonstrated Cocoa mapping for {:?}",
+                    operation.name(),
+                    entry.kind
+                ),
+            }
+        })
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let entry = self.e2e_ready_widget(widget_id)?;
+        if !matches!(entry.kind, WidgetKind::Button | WidgetKind::LinkLabel) {
+            return Err(GuiError::UnsupportedWidget("e2e.click"));
+        }
+        self.perform_click(widget_id)
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let _ = self.e2e_ready_widget(widget_id)?;
+        self.insert_text(widget_id, text)
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+        let entry = self.e2e_ready_widget(widget_id)?;
+        if entry.kind != WidgetKind::Checkbox {
+            return Err(GuiError::UnsupportedWidget("e2e.check"));
+        }
+        let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let current_state: i64 = msg_send![view, state];
+            let is_checked = current_state == NS_CONTROL_STATE_ON;
+            if is_checked != checked {
+                let _: () = msg_send![view, performClick: nil];
+                let state = if checked {
+                    NS_CONTROL_STATE_ON
+                } else {
+                    NS_CONTROL_STATE_OFF
+                };
+                let _: () = msg_send![view, setState: state];
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_text(&self, widget_id: WidgetId) -> GuiResult<String> {
+        let entry = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match entry.kind {
+                WidgetKind::TextInput | WidgetKind::Label => {
+                    let str_obj: id = msg_send![entry.view, stringValue];
+                    Ok(nsstring_to_string(str_obj))
+                }
+                WidgetKind::TextArea => {
+                    let doc: id = msg_send![entry.view, documentView];
+                    if doc == nil {
+                        return Err(GuiError::UnsupportedWidget("e2e.text"));
+                    }
+                    let str_obj: id = msg_send![doc, string];
+                    Ok(nsstring_to_string(str_obj))
+                }
+                WidgetKind::Button
+                | WidgetKind::Checkbox
+                | WidgetKind::RadioButton
+                | WidgetKind::Window => {
+                    let str_obj: id = msg_send![entry.view, title];
+                    Ok(nsstring_to_string(str_obj))
+                }
+                _ => Err(GuiError::UnsupportedWidget("e2e.text")),
+            }
+        }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_checked(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let entry = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if entry.kind != WidgetKind::Checkbox {
+            return Err(GuiError::UnsupportedWidget("e2e.checked"));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let state: i64 = msg_send![entry.view, state];
+            Ok(state == NS_CONTROL_STATE_ON)
+        }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        self.poll_event()
+    }
 }
 
 #[cfg(test)]
@@ -10898,5 +11416,51 @@ mod tests {
             grid_selection::ordered_cells(&entry.selection),
             vec![(0, 0), (0, 1)]
         );
+    }
+
+    #[test]
+    fn cocoa_key_code_mapping_resolves_standard_keys() {
+        assert_eq!(
+            key_name_to_cocoa_key_code("Return"),
+            (36, "\r".to_string(), "\r".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("Tab"),
+            (48, "\t".to_string(), "\t".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("Space"),
+            (49, " ".to_string(), " ".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("Backspace"),
+            (51, "\x7f".to_string(), "\x7f".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("Escape"),
+            (53, "\x1b".to_string(), "\x1b".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("a"),
+            (0, "a".to_string(), "a".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("A"),
+            (0, "A".to_string(), "a".to_string())
+        );
+    }
+
+    #[test]
+    fn cocoa_capture_and_input_synthesis_reject_nil_and_invalid_inputs() {
+        assert!(MacosBackend::capture_view_rgba(nil).is_err());
+        assert!(MacosBackend::capture_window_handle_rgba(nil, false).is_err());
+        assert!(MacosBackend::capture_window_handle_rgba(nil, true).is_err());
+        assert!(MacosBackend::perform_click_view(nil).is_err());
+        assert!(MacosBackend::key_down_view(nil, "a", NSEventModifierFlags::empty()).is_err());
+
+        // NUL byte rejection in insert_text_view
+        let err = MacosBackend::insert_text_view(nil, "hello\0world");
+        assert!(err.is_err());
+        assert!(MacosBackend::insert_text_view(nil, "valid").is_err());
     }
 }
