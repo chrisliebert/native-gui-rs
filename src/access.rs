@@ -86,6 +86,7 @@ impl AccessibleRole {
             WidgetKind::FontDialog => Self::Dialog,
             WidgetKind::Toolbar => Self::Toolbar,
             WidgetKind::Calendar => Self::DatePicker,
+            WidgetKind::RichText => Self::TextArea,
         }
     }
 
