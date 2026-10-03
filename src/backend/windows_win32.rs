@@ -118,7 +118,7 @@ use windows::Win32::UI::Controls::{
 };
 use windows::Win32::UI::Controls::{
     LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
-    LVIR_BOUNDS, LVIS_FOCUSED, LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETCOLUMNW,
+    LVIR_BOUNDS, LVIS_FOCUSED, LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS,
     LVM_GETITEMCOUNT, LVM_GETITEMRECT, LVM_GETITEMTEXTW, LVM_GETNEXTITEM, LVM_GETTOPINDEX,
     LVM_HITTEST, LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SCROLL, LVM_SETEXTENDEDLISTVIEWSTYLE,
     LVM_SETITEMSTATE, LVM_SETITEMTEXTW, LVNI_SELECTED, LVN_ITEMCHANGED, LVS_EX_FULLROWSELECT,
@@ -4291,7 +4291,7 @@ impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
                 // SAFETY: The HWND is live on the UI thread; window_text returns owned Rust String.
                 unsafe { window_text(self.handle()) };
                 (!text.is_empty())
-                    .map(|_| variant_bstr(&text))
+                    .then(|| variant_bstr(&text))
                     .unwrap_or_default()
             }
             _ => VARIANT::default(),

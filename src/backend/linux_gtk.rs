@@ -11588,8 +11588,9 @@ mod tests {
         let btn = create(&mut backend, 408, WidgetKind::Button, Some("Apply"));
         backend.add_child(form_box, btn).expect("attach btn");
         backend.set_size(btn, 500, 36).expect("set_size 500x36");
-        let NativeWidget::Button(button_widget) = &backend.widgets[&btn] else {
-            panic!("expected Button");
+        let button_widget = match &backend.widgets[&btn] {
+            NativeWidget::Button(b) => b.clone(),
+            _ => panic!("expected Button"),
         };
         assert_eq!(button_widget.width_request(), -1);
         assert_eq!(button_widget.height_request(), 36);
