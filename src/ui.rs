@@ -17,7 +17,8 @@ use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::widgets::{
     diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    ImageFit, RowDelta, RowKey, RowSet, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ImageFit, LabelAlignment, LabelWrap, RowDelta, RowKey, RowSet, TreeItem, WidgetId, WidgetKind,
+    WidgetProperty, WidgetSpec,
 };
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
@@ -51,7 +52,7 @@ pub enum LoopFlow {
 ///
 /// # Method Groups
 ///
-/// The trait's 91 methods fall into thirteen subsystems. The counts are a
+/// The trait's 93 methods fall into thirteen subsystems. The counts are a
 /// snapshot of the tracked version; the groups are stable, and a new method
 /// joins an existing group or argues for a new one (see
 /// `docs/guides/backend-development.md` section 10 for the expansion governance and
@@ -60,7 +61,7 @@ pub enum LoopFlow {
 /// | Group | Methods | Covers |
 /// |---|---|---|
 /// | Lifecycle & composition | 8 | create, attach, show/hide, remove, enable, activate |
-/// | Property setters | 14 | text & selection, checked, value/range/step, selection & clearing, completion, tabs, date/link, drag & drop flags |
+/// | Property setters | 16 | text & selection, label presentation, checked, value/range/step, selection & clearing, completion, tabs, date/link, drag & drop flags |
 /// | Layout & placement | 7 | size, position, natural size, container direction/scroll/gap/padding |
 /// | Collections & models | 13 | list items, columned lists, grid rows/models/metrics, tree items, keyed updates (clear/anchor/scroll) |
 /// | Presentation & styling | 5 | background, tooltip, alert level, image source/fit |
@@ -172,6 +173,28 @@ pub trait Backend: TextMeasure {
     fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()>;
     /// Sets text/value-like content for a widget.
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()>;
+    /// Sets horizontal alignment for a `Label`.
+    ///
+    /// Lanes without a native alignment mapping report the typed
+    /// `label_alignment` capability error.
+    fn set_label_alignment(
+        &mut self,
+        widget_id: WidgetId,
+        alignment: LabelAlignment,
+    ) -> GuiResult<()> {
+        let _ = (widget_id, alignment);
+        Err(GuiError::UnsupportedCapability(
+            "label_alignment".to_owned(),
+        ))
+    }
+    /// Sets line wrapping for a `Label`.
+    ///
+    /// Lanes without the requested wrapping behavior report the typed
+    /// `label_wrap` capability error.
+    fn set_label_wrap(&mut self, widget_id: WidgetId, wrap: LabelWrap) -> GuiResult<()> {
+        let _ = (widget_id, wrap);
+        Err(GuiError::UnsupportedCapability("label_wrap".to_owned()))
+    }
     /// Selects a character range (start inclusive, end exclusive) in a text
     /// control (FS-312).
     ///
@@ -1396,6 +1419,40 @@ impl<B: Backend> Ui<B> {
         self.backend.set_text(widget_id, text)?;
         self.backend
             .post_accessible_notification(widget_id, AccessibleNotification::TextChanged)
+    }
+
+    /// Sets horizontal alignment for a label.
+    ///
+    /// The value is stored only after the backend accepts it, so a lane
+    /// without this mapping leaves the shared spec unchanged.
+    pub fn set_label_alignment(
+        &mut self,
+        widget_id: WidgetId,
+        alignment: LabelAlignment,
+    ) -> GuiResult<()> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::LabelAlignment)?;
+        self.backend.set_label_alignment(widget_id, alignment)?;
+        self.widgets
+            .get_mut(&widget_id)
+            .expect("widget spec remains present during setter")
+            .label_alignment = alignment;
+        Ok(())
+    }
+
+    /// Sets the line-wrapping mode for a label.
+    ///
+    /// The value is stored only after the backend accepts it, so an
+    /// unsupported wrapping mode leaves the shared spec unchanged.
+    pub fn set_label_wrap(&mut self, widget_id: WidgetId, wrap: LabelWrap) -> GuiResult<()> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::LabelWrap)?;
+        self.backend.set_label_wrap(widget_id, wrap)?;
+        self.widgets
+            .get_mut(&widget_id)
+            .expect("widget spec remains present during setter")
+            .label_wrap = wrap;
+        Ok(())
     }
 
     /// Selects a character range in a text control (FS-312).
