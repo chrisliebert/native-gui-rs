@@ -2,6 +2,20 @@
 
 This document provides ready-to-post copy and campaign structure to grow awareness, stars, contributors, and secure enterprise sponsors for our native desktop workstation mission.
 
+## Commercial service campaign: nrg Assurance
+
+For the current proposed services model, use the dedicated
+[Assurance offer](nrg-assurance.md),
+[complete marketing kit](nrg-assurance-marketing-kit.md), and
+[sales playbook](nrg-assurance-sales-playbook.md).
+They provide website/pricing copy, outreach, FAQs, discovery, proposals, and
+publication gates. The public core remains MIT; customers pay for scoped
+assistance rather than commercial-use permission.
+
+This older project-awareness campaign is not an approved service catalog.
+Recheck platform status and roadmap claims before reuse; planned controls are
+not automatically shipped, and no support commitment arises from campaign copy.
+
 ## Positioning
 
 Core statement:

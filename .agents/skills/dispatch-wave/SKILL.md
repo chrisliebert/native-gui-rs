@@ -73,6 +73,7 @@ Use the host's native session-creation tool (`create_session` in Copilot or `inv
 Hard-won mechanics:
 - **Zero-disk brief delivery**: Embedding the brief in `invoke_subagent`'s `Prompt` eliminates disk scratch files, completely preventing editor tab clutter and "content of file is newer" save collisions.
 - **Verify liveness by the backlog**: The lane's first row must turn `claimed` (with the expected claimant name). If a session reports a failure or hangs, send a follow-up through the host's session messaging tool; otherwise wait through the patience window and retry with a reworded prompt.
+- **Time discipline:** never block the coordinator with long blind `sleep`s (at most ~60 s per wait). Between liveness checks, do lane-safe coordinator work: draft the next wave's briefs, gate rows that are already `done`, and review finished diffs. Rely on completion notifications where the harness provides them.
 - **No host session tool?** Fall back to the `code chat` CLI path only if `code` is available and its help shows the prompt/mode flags.
 
 ## Step 4 — Operate the wave
