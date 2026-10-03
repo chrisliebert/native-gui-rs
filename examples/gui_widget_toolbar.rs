@@ -23,7 +23,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{
+use nrg::{
     ContainerDirection, GuiError, GuiResult, IconRole, LoopFlow, ToolDisplay, ToolId, ToolSpec,
     ToolUpdate, ToolbarItem, ToolbarOrientation, Ui, UiEvent, WidgetKind,
 };

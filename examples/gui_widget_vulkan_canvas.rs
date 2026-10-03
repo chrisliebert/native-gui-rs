@@ -19,7 +19,7 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
+use nrg::{ContainerDirection, Ui, WidgetKind};
 
 #[cfg(all(
     any(
@@ -31,7 +31,7 @@ use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
 ))]
 mod vulkan_cube {
     use ash::{util, vk, Entry};
-    use native_gui_rs::{GuiError, GuiResult, VulkanCanvasHandle};
+    use nrg::{GuiError, GuiResult, VulkanCanvasHandle};
     use std::ffi::CString;
     use std::io::Cursor;
     use std::mem::size_of;
@@ -1459,17 +1459,17 @@ fn main() {
         let mut renderer_failed = false;
         while !closed {
             ui.dispatch_events(|event| match event {
-                native_gui_rs::UiEvent::WindowClosed { widget_id } => {
+                nrg::UiEvent::WindowClosed { widget_id } => {
                     if widget_id == window {
                         closed = true;
                     }
                 }
-                native_gui_rs::UiEvent::Toggled { widget_id, checked }
+                nrg::UiEvent::Toggled { widget_id, checked }
                     if widget_id == spin_checkbox =>
                 {
                     renderer.set_spinning(checked);
                 }
-                native_gui_rs::UiEvent::SelectionChanged {
+                nrg::UiEvent::SelectionChanged {
                     widget_id,
                     selected,
                     index: _,

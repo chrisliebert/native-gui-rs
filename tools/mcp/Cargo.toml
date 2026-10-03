@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 nrg = { path = "../.." }
-native-gui-rs = { path = "../../crates/nrg_shim" }
+nrg_compat = { path = "../../crates/nrg_shim", package = "native-gui-rs" }
 serde_json = "1.0.151"
 
 [[bin]]

@@ -98,7 +98,7 @@ and menu item ids in, your own message type out.
 Define your messages first — an ordinary enum, `Clone + 'static`:
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 #[derive(Clone)]
 enum Msg {
@@ -209,7 +209,7 @@ breaking an in-progress IME composition in an input.
 and performs the setter only when the value actually changed:
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 let mut bindings = Bindings::new();
 
@@ -260,7 +260,7 @@ proposals* processed by your core, and write back only what the core decided —
 Every modern example begins with one line:
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 ```
 
 The prelude re-exports the day-to-day vocabulary — `Ui`, `Backend`, `WidgetKind`,
@@ -278,7 +278,7 @@ The canonical structure of a mid-sized application, combining everything in this
 chapter:
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 #[derive(Clone)]
 enum Msg { Load, SaveAs, Quit }

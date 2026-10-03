@@ -34,7 +34,7 @@ existence. Unlike lightweight native widgets, a hosted webview:
 5. **Must prove long-duration stability:** Memory leaks, zombie background processes, and graphic
    handle exhaustion over 24-hour continuous operation represent release-blocking failure modes.
 
-Manifest group W12 governs these production realities. This document resolves: **How does native-gui-rs
+Manifest group W12 governs these production realities. This document resolves: **How does nrg
 guarantee that an embedded WebView meets the strict stability, accessibility, licensing, and security
 standards required for a General Availability (GA) claim without compromising the host application's
 native integrity?**
@@ -239,7 +239,7 @@ strict response protocol:
      **48 hours**.
    - **High / Medium:** Roll out in regular monthly update cycle.
 3. **Distribution Strategy:**
-   - **Windows:** Evergreen WebView2 runtime updates automatically via EdgeUpdate; native-gui-rs
+   - **Windows:** Evergreen WebView2 runtime updates automatically via EdgeUpdate; nrg
      monitors the minimum required runtime version string.
    - **Linux:** Distro package managers update WebKitGTK 6; runtime capability detection checks
      against vulnerable library versions.

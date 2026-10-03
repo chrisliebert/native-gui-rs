@@ -19,7 +19,7 @@
 
 In desktop GUI applications (such as CAD viewports, node graph editors, chart renderers, document previewers, and custom controls), drawing text with exact metrics, multi-line wrapping, proper font fallback, and international language support is vital. When porting from `wxWidgets`, developers migrate from `wxDC::DrawText`, `wxDC::GetTextExtent`, `wxGraphicsContext::DrawText`, and `wxGraphicsContext::GetTextExtent`.
 
-The initial prototype cut of `WidgetKind::Canvas` in `native-gui-rs` exposed a naive string primitive:
+The initial prototype cut of `WidgetKind::Canvas` in `nrg` exposed a naive string primitive:
 ```rust
 CanvasPrimitive::Text {
     pos: Point,
@@ -349,7 +349,7 @@ Color Emoji:         🚀 ✨ 🦀 (drawn in full native multi-colored glyph for
 
 Traditional graphic contexts (such as Cairo and Core Graphics) draw text with an origin at the baseline of the first character. This causes severe positioning bugs for developers who assume $(x, y)$ is the bounding box origin.
 
-In `native-gui-rs`:
+In `nrg`:
 - `draw_text(Point::new(x, y), ...)` specifies that the **top-left corner of the first line's bounding box** is positioned at $(x, y)$.
 - To align text by baseline (e.g. aligning a custom label with a native text input), applications query metrics:
   ```rust

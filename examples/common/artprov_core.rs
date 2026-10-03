@@ -16,7 +16,7 @@
 
 use std::path::{Path, PathBuf};
 
-use native_gui_rs::{
+use nrg::{
     Backend, GuiError, GuiResult, IconRole, IconSize, StockIcon, ThemeMode, Ui, UiEvent, WidgetId,
     WidgetKind,
 };
@@ -145,7 +145,7 @@ impl ArtprovDemo {
         )?;
         ui.set_size(window, 1120, 820)?;
 
-        let art_dir = ui.app_data_dir()?.join("native-gui-rs").join("artprov");
+        let art_dir = ui.app_data_dir()?.join("nrg").join("artprov");
         std::fs::create_dir_all(&art_dir)
             .map_err(|error| GuiError::Backend(format!("cannot create art dir: {error}")))?;
 
@@ -447,7 +447,7 @@ impl ArtprovDemo {
     fn write_icon(
         &mut self,
         icon: &StockIcon,
-        background: native_gui_rs::Color,
+        background: nrg::Color,
         tier: &str,
     ) -> GuiResult<PathBuf> {
         let path = self.art_dir.join(format!(

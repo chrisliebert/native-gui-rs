@@ -1,14 +1,14 @@
-//! Native-facing CSV editor shell over the bounded document and interaction cores.
+//! Native-facing CSV editor shell over the bounded document, query, and interaction cores.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use native_gui_rs::app::{App, AppFlow};
-use native_gui_rs::declarative::{
+use nrg::app::{App, AppFlow};
+use nrg::declarative::{
     Button as DeclarativeButton, Container, DeclarativeUi, FileChooserDialog, Label, Node,
     TextInput, Window,
 };
-use native_gui_rs::widgets::{DataGridModel, GridCellEditor};
-use native_gui_rs::{
+use nrg::widgets::{DataGridModel, GridCellEditor};
+use nrg::{
     Backend, FileChooserMode, GuiError, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
@@ -19,6 +19,10 @@ use super::interaction::{
 };
 use super::parser::{
     CsvRecord, CsvSource, Dialect, ImportChoice, ImportProposal, IndexStatus, ParserLimits,
+};
+use super::query::{
+    export_visible, validate_headers, DiskRecordProjection, LiteralFilter, LiteralQueryJob,
+    SortDirection, SortJob, ValidationJob, ValidationRule,
 };
 use super::storage::{CancellationToken, RecordId, ScratchSpace, StorageConfig};
 
@@ -32,6 +36,12 @@ pub struct WidgetIds {
     pub confirm_import: WidgetId,
     pub previous: WidgetId,
     pub next: WidgetId,
+    pub filter_input: WidgetId,
+    pub filter_button: WidgetId,
+    pub reset_view: WidgetId,
+    pub sort_button: WidgetId,
+    pub validate_button: WidgetId,
+    pub export_button: WidgetId,
     pub grid: WidgetId,
     pub inspector: WidgetId,
     pub apply: WidgetId,
@@ -79,9 +89,13 @@ impl DataGridModel for CsvGridModel {
 pub struct CsvEditorApp {
     ids: Option<WidgetIds>,
     scratch: Option<ScratchSpace>,
+    source_path: Option<PathBuf>,
     pending_source: Option<CsvSource>,
     proposal: Option<ImportProposal>,
     document: Option<CsvEditorDocument>,
+    active_projection: Option<DiskRecordProjection>,
+    sort_column: Option<usize>,
+    sort_direction: SortDirection,
     page_start: u64,
     visible: Vec<CsvRecord>,
     selection: Option<GridSelection>,
@@ -96,9 +110,13 @@ impl Default for CsvEditorApp {
         Self {
             ids: None,
             scratch: None,
+            source_path: None,
             pending_source: None,
             proposal: None,
             document: None,
+            active_projection: None,
+            sort_column: None,
+            sort_direction: SortDirection::Ascending,
             page_start: 0,
             visible: Vec::new(),
             selection: None,
@@ -163,7 +181,10 @@ impl CsvEditorApp {
         let proposal = source
             .propose(Dialect::default(), &cancellation)
             .map_err(|error| error.to_string())?;
+        self.source_path = Some(path.to_path_buf());
         self.document = None;
+        self.active_projection = None;
+        self.sort_column = None;
         self.page_start = 0;
         self.visible = proposal.preview.records.clone();
         self.selection = self.visible.first().and_then(|record| {
@@ -203,6 +224,8 @@ impl CsvEditorApp {
         self.document = Some(CsvEditorDocument::new(parsed));
         self.scratch = Some(scratch);
         self.proposal = None;
+        self.active_projection = None;
+        self.sort_column = None;
         self.visible.clear();
         self.page_start = 0;
         self.selection = None;
@@ -214,17 +237,36 @@ impl CsvEditorApp {
             return Ok(());
         };
         let cancellation = CancellationToken::new();
-        let end = document
-            .indexed_records()
-            .min(self.page_start.saturating_add(PAGE_ROWS as u64));
+        let has_header = document.header_mode() == super::parser::HeaderMode::Present;
+        let total_view_records = if let Some(ref proj) = self.active_projection {
+            (if has_header { 1 } else { 0 }) + proj.len()
+        } else {
+            document.indexed_records()
+        };
+        let end = total_view_records.min(self.page_start.saturating_add(PAGE_ROWS as u64));
+        let page_len = usize::try_from(end.saturating_sub(self.page_start)).unwrap_or(0);
         let mut visible = Vec::new();
         visible
-            .try_reserve_exact(usize::try_from(end.saturating_sub(self.page_start)).unwrap_or(0))
+            .try_reserve_exact(page_len)
             .map_err(|_| "Could not reserve the visible grid page".to_owned())?;
-        for id in self.page_start..end {
+
+        for view_idx in self.page_start..end {
+            let id = if has_header && view_idx == 0 {
+                RecordId::new(0)
+            } else if let Some(ref mut proj) = self.active_projection {
+                let data_idx = if has_header {
+                    view_idx.saturating_sub(1)
+                } else {
+                    view_idx
+                };
+                proj.get(data_idx, &cancellation)
+                    .map_err(|error| error.to_string())?
+            } else {
+                RecordId::new(view_idx)
+            };
             visible.push(
                 document
-                    .record(RecordId::new(id), &cancellation)
+                    .record(id, &cancellation)
                     .map_err(|error| error.to_string())?,
             );
         }
@@ -246,10 +288,11 @@ impl CsvEditorApp {
         let Some(ids) = self.ids else {
             return Ok(());
         };
-        let has_header = self
-            .document
-            .as_ref()
-            .is_some_and(|document| document.header_mode() == super::parser::HeaderMode::Present);
+        let has_header = self.page_start == 0
+            && self
+                .document
+                .as_ref()
+                .is_some_and(|document| document.header_mode() == super::parser::HeaderMode::Present);
         let width = self
             .document
             .as_ref()
@@ -270,32 +313,14 @@ impl CsvEditorApp {
         ui.set_data_grid_rows(ids.grid, &rows)?;
         ui.set_data_grid_model(ids.grid, Box::new(CsvGridModel { rows, has_header }))?;
         if let Some(selection) = self.selection {
-            let (first_row, last_row, first_column, last_column) = selection.bounds();
-            let page_last = self.page_start.saturating_add(self.visible.len() as u64);
-            let visible_first = first_row.max(self.page_start);
-            let visible_last = last_row.min(page_last.saturating_sub(1));
-            let visible_rows = visible_last.saturating_sub(visible_first) + 1;
-            let visible_columns = last_column.saturating_sub(first_column) + 1;
-            let selected_cells = visible_rows.saturating_mul(visible_columns as u64);
-            let selected: Vec<(usize, usize)> = if selected_cells == 0
-                || selected_cells > super::interaction::MAX_CLIPBOARD_CELLS as u64
+            let selected: Vec<(usize, usize)> = if let Some(row_idx) = self
+                .visible
+                .iter()
+                .position(|record| record.id == selection.focus.record_id)
             {
-                vec![(
-                    selection
-                        .focus
-                        .record_id
-                        .get()
-                        .saturating_sub(self.page_start) as usize,
-                    selection.focus.column,
-                )]
+                vec![(row_idx, selection.focus.column)]
             } else {
-                let page_start = self.page_start;
-                (visible_first..=visible_last)
-                    .flat_map(|row| {
-                        (first_column..=last_column)
-                            .map(move |column| (row.saturating_sub(page_start) as usize, column))
-                    })
-                    .collect()
+                Vec::new()
             };
             ui.set_data_grid_selection(ids.grid, &selected)?;
             let value = self
@@ -337,30 +362,230 @@ impl CsvEditorApp {
         let Some(document) = self.document.as_ref() else {
             return Err("Confirm an import before paging".to_owned());
         };
+        let has_header = document.header_mode() == super::parser::HeaderMode::Present;
         if next {
             let target = self.page_start.saturating_add(PAGE_ROWS as u64);
-            if target >= document.indexed_records() {
+            if self.active_projection.is_none() && target >= document.indexed_records() {
                 self.advance_index()?;
             }
-            let indexed = self
-                .document
-                .as_ref()
-                .map_or(0, CsvEditorDocument::indexed_records);
-            if target < indexed {
+            let total = if let Some(ref proj) = self.active_projection {
+                (if has_header { 1 } else { 0 }) + proj.len()
+            } else {
+                self.document
+                    .as_ref()
+                    .map_or(0, CsvEditorDocument::indexed_records)
+            };
+            if target < total {
                 self.page_start = target;
                 self.selection = None;
             } else if self
                 .document
                 .as_ref()
                 .is_some_and(CsvEditorDocument::is_complete)
+                || self.active_projection.is_some()
             {
-                self.status = "End of document".to_owned();
+                self.status = "End of view".to_owned();
             }
         } else if self.page_start > 0 {
             self.page_start = self.page_start.saturating_sub(PAGE_ROWS as u64);
             self.selection = None;
         }
         self.refresh_page()
+    }
+
+    fn run_filter<B: Backend>(&mut self, ui: &mut Ui<B>) -> Result<(), String> {
+        let ids = self
+            .ids
+            .ok_or_else(|| "Editor widgets are not ready".to_owned())?;
+        let needle = ui
+            .widget(ids.filter_input)
+            .and_then(|spec| spec.text.clone())
+            .unwrap_or_default();
+        let trimmed = needle.trim();
+        if trimmed.is_empty() {
+            self.active_projection = None;
+            self.page_start = 0;
+            self.selection = None;
+            self.status = "Filter cleared; showing all records".to_owned();
+            self.refresh_page()?;
+            return self.refresh_widgets(ui).map_err(|e| e.to_string());
+        }
+
+        let document = self
+            .document
+            .as_mut()
+            .ok_or_else(|| "Confirm an import before filtering".to_owned())?;
+        let cancellation = CancellationToken::new();
+        if !document.is_complete() {
+            document.index_all(&cancellation).map_err(|e| e.to_string())?;
+        }
+        let scratch = self
+            .scratch
+            .as_ref()
+            .ok_or_else(|| "Scratch space not available".to_owned())?;
+        let filter = LiteralFilter::all_columns(trimmed, false);
+        let mut job = LiteralQueryJob::new(document, scratch, filter).map_err(|e| e.to_string())?;
+        while !job
+            .step(document, 256, &cancellation)
+            .map_err(|e| e.to_string())?
+            .complete
+        {}
+        let proj = job.into_projection().map_err(|e| e.to_string())?;
+        let matches = proj.len();
+        self.active_projection = Some(proj);
+        self.page_start = 0;
+        self.selection = None;
+        self.status = format!("Filter '{trimmed}': {matches} matching record(s)");
+        self.refresh_page()?;
+        self.refresh_widgets(ui).map_err(|e| e.to_string())
+    }
+
+    fn reset_view<B: Backend>(&mut self, ui: &mut Ui<B>) -> Result<(), String> {
+        self.active_projection = None;
+        self.sort_column = None;
+        self.page_start = 0;
+        self.selection = None;
+        self.status = "Reset view to all document records".to_owned();
+        self.refresh_page()?;
+        self.refresh_widgets(ui).map_err(|e| e.to_string())
+    }
+
+    fn run_sort<B: Backend>(&mut self, ui: &mut Ui<B>) -> Result<(), String> {
+        let col = self.selection.map(|s| s.focus.column).unwrap_or(0);
+        let direction = if self.sort_column == Some(col) && self.sort_direction == SortDirection::Ascending {
+            SortDirection::Descending
+        } else {
+            SortDirection::Ascending
+        };
+        self.sort_column = Some(col);
+        self.sort_direction = direction;
+
+        let document = self
+            .document
+            .as_mut()
+            .ok_or_else(|| "Confirm an import before sorting".to_owned())?;
+        let cancellation = CancellationToken::new();
+        if !document.is_complete() {
+            document.index_all(&cancellation).map_err(|e| e.to_string())?;
+        }
+        let scratch = self
+            .scratch
+            .as_ref()
+            .ok_or_else(|| "Scratch space not available".to_owned())?;
+
+        let mut job = if let Some(proj) = self.active_projection.take() {
+            SortJob::new_with_projection(document, scratch, proj, col, direction)
+                .map_err(|e| e.to_string())?
+        } else {
+            SortJob::new(document, scratch, col, direction).map_err(|e| e.to_string())?
+        };
+
+        while !job
+            .step(document, 256, &cancellation)
+            .map_err(|e| e.to_string())?
+            .complete
+        {}
+        let sorted = job.into_projection().map_err(|e| e.to_string())?;
+        let count = sorted.len();
+        self.active_projection = Some(sorted);
+        self.page_start = 0;
+        self.selection = None;
+        let dir_str = match direction {
+            SortDirection::Ascending => "ascending",
+            SortDirection::Descending => "descending",
+        };
+        self.status = format!("Sorted {count} records by column {} ({dir_str})", col + 1);
+        self.refresh_page()?;
+        self.refresh_widgets(ui).map_err(|e| e.to_string())
+    }
+
+    fn run_validate<B: Backend>(&mut self, ui: &mut Ui<B>) -> Result<(), String> {
+        let document = self
+            .document
+            .as_mut()
+            .ok_or_else(|| "Confirm an import before validating".to_owned())?;
+        let cancellation = CancellationToken::new();
+        if !document.is_complete() {
+            document.index_all(&cancellation).map_err(|e| e.to_string())?;
+        }
+        let header_issues = validate_headers(document, &cancellation).map_err(|e| e.to_string())?;
+        let mut data_issues = 0;
+        let col = self.selection.map(|s| s.focus.column).unwrap_or(0);
+        let max_cols = document.width_stats().max;
+        if col < max_cols {
+            let mut req_job =
+                ValidationJob::new(document, col, ValidationRule::Required).map_err(|e| e.to_string())?;
+            let (_, req_issues) = req_job
+                .step(document, 512, &cancellation)
+                .map_err(|e| e.to_string())?;
+            data_issues += req_issues.len();
+
+            let mut num_job =
+                ValidationJob::new(document, col, ValidationRule::Number).map_err(|e| e.to_string())?;
+            let (_, num_issues) = num_job
+                .step(document, 512, &cancellation)
+                .map_err(|e| e.to_string())?;
+            data_issues += num_issues.len();
+
+            let mut date_job =
+                ValidationJob::new(document, col, ValidationRule::Date).map_err(|e| e.to_string())?;
+            let (_, date_issues) = date_job
+                .step(document, 512, &cancellation)
+                .map_err(|e| e.to_string())?;
+            data_issues += date_issues.len();
+        }
+
+        self.status = format!(
+            "Validation: {} header issue(s), {} data check issue(s) on column {}",
+            header_issues.len(),
+            data_issues,
+            col + 1
+        );
+        self.refresh_widgets(ui).map_err(|e| e.to_string())
+    }
+
+    fn run_export<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        target_path: Option<&Path>,
+    ) -> Result<(), String> {
+        let document = self
+            .document
+            .as_mut()
+            .ok_or_else(|| "Confirm an import before exporting".to_owned())?;
+        let cancellation = CancellationToken::new();
+        if !document.is_complete() {
+            document.index_all(&cancellation).map_err(|e| e.to_string())?;
+        }
+        let scratch = self
+            .scratch
+            .as_ref()
+            .ok_or_else(|| "Scratch space not available".to_owned())?;
+
+        let mut temp_proj;
+        let projection = if let Some(ref mut proj) = self.active_projection {
+            proj
+        } else {
+            temp_proj = super::query::project_all_data(document, scratch).map_err(|e| e.to_string())?;
+            &mut temp_proj
+        };
+
+        let export_path = match target_path {
+            Some(p) => p.to_path_buf(),
+            None => {
+                if let Some(ref src) = self.source_path {
+                    src.with_extension("visible.csv")
+                } else {
+                    std::env::temp_dir().join(format!("csv-export-{}.csv", std::process::id()))
+                }
+            }
+        };
+
+        let file = std::fs::File::create(&export_path).map_err(|e| e.to_string())?;
+        let count = projection.len();
+        export_visible(document, projection, &cancellation, file).map_err(|e| e.to_string())?;
+        self.status = format!("Exported {count} visible record(s) to {}", export_path.display());
+        self.refresh_widgets(ui).map_err(|e| e.to_string())
     }
 
     fn apply_inspector<B: Backend>(&mut self, ui: &mut Ui<B>) -> Result<(), String> {
@@ -526,6 +751,12 @@ impl<B: Backend> App<B> for CsvEditorApp {
             confirm_import: WidgetId(0),
             previous: WidgetId(0),
             next: WidgetId(0),
+            filter_input: WidgetId(0),
+            filter_button: WidgetId(0),
+            reset_view: WidgetId(0),
+            sort_button: WidgetId(0),
+            validate_button: WidgetId(0),
+            export_button: WidgetId(0),
             grid: WidgetId(0),
             inspector: WidgetId(0),
             apply: WidgetId(0),
@@ -568,6 +799,42 @@ impl<B: Backend> App<B> for CsvEditorApp {
                                 DeclarativeButton::new("Next / index")
                                     .size(140.0, 34.0)
                                     .bind_id(&mut ids.next),
+                            ),
+                    )
+                    .child(
+                        Container::horizontal()
+                            .gap(8.0, 0.0)
+                            .flex_wrap(taffy::style::FlexWrap::Wrap)
+                            .child(
+                                TextInput::new("")
+                                    .flex_grow(1.0)
+                                    .size(180.0, 32.0)
+                                    .bind_id(&mut ids.filter_input),
+                            )
+                            .child(
+                                DeclarativeButton::new("Filter")
+                                    .size(75.0, 32.0)
+                                    .bind_id(&mut ids.filter_button),
+                            )
+                            .child(
+                                DeclarativeButton::new("Reset view")
+                                    .size(95.0, 32.0)
+                                    .bind_id(&mut ids.reset_view),
+                            )
+                            .child(
+                                DeclarativeButton::new("Sort col")
+                                    .size(85.0, 32.0)
+                                    .bind_id(&mut ids.sort_button),
+                            )
+                            .child(
+                                DeclarativeButton::new("Validate")
+                                    .size(85.0, 32.0)
+                                    .bind_id(&mut ids.validate_button),
+                            )
+                            .child(
+                                FileChooserDialog::new("Export visible…")
+                                    .size(130.0, 32.0)
+                                    .bind_id(&mut ids.export_button),
                             ),
                     )
                     .child(
@@ -620,6 +887,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
         ui.set_close_guard(window, true)?;
 
         ui.set_file_chooser_mode(ids.open, FileChooserMode::OpenFile)?;
+        ui.set_file_chooser_mode(ids.export_button, FileChooserMode::SaveFile)?;
         ui.set_data_grid_model(ids.grid, Box::new(CsvGridModel::default()))?;
         self.metrics_note = match ui.set_data_grid_col_width(ids.grid, 0, 260) {
             Ok(()) => None,
@@ -666,6 +934,15 @@ impl<B: Backend> App<B> for CsvEditorApp {
                 }
                 Err(error) => self.handle_error(ui, error),
             },
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if widget_id == ids.export_button => {
+                if let Err(error) = self.run_export(ui, Some(Path::new(&path))) {
+                    self.handle_error(ui, error);
+                }
+            }
             UiEvent::Clicked { widget_id } if widget_id == ids.confirm_import => {
                 match self.confirm_import() {
                     Ok(()) => {
@@ -684,6 +961,31 @@ impl<B: Backend> App<B> for CsvEditorApp {
                 match self.navigate_page(widget_id == ids.next) {
                     Ok(()) => self.refresh_widgets(ui)?,
                     Err(error) => self.handle_error(ui, error),
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.filter_button => {
+                if let Err(error) = self.run_filter(ui) {
+                    self.handle_error(ui, error);
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.reset_view => {
+                if let Err(error) = self.reset_view(ui) {
+                    self.handle_error(ui, error);
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.sort_button => {
+                if let Err(error) = self.run_sort(ui) {
+                    self.handle_error(ui, error);
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.validate_button => {
+                if let Err(error) = self.run_validate(ui) {
+                    self.handle_error(ui, error);
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.export_button => {
+                if let Err(error) = self.run_export(ui, None) {
+                    self.handle_error(ui, error);
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.apply => {
@@ -833,6 +1135,15 @@ impl<B: Backend> App<B> for CsvEditorApp {
                         self.status = "Cell selection moved".to_owned();
                         self.refresh_widgets(ui)?;
                     }
+                }
+            }
+            UiEvent::KeyDown {
+                widget_id,
+                key,
+                ..
+            } if widget_id == ids.filter_input && key == "Enter" => {
+                if let Err(error) = self.run_filter(ui) {
+                    self.handle_error(ui, error);
                 }
             }
             UiEvent::CloseRequested { widget_id } if widget_id == ids.window => {

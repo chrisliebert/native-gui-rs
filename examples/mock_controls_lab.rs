@@ -8,8 +8,8 @@
 mod controls_lab;
 
 use controls_lab::{Category, LabState, CATALOG};
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, UiEvent, WidgetKind};
 
 struct Harness {
     scenarios: usize,
@@ -37,7 +37,7 @@ fn main() {
 
     // 1. Catalog integrity.
     harness.check(
-        CATALOG.len() == native_gui_rs::abstractable_widget_types().len(),
+        CATALOG.len() == nrg::abstractable_widget_types().len(),
         "catalog covers every abstractable widget kind",
     );
     harness.check(

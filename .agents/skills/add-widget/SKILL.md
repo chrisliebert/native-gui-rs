@@ -1,6 +1,6 @@
 ---
 name: add-widget
-description: 'Add a new shared widget to native-gui-rs, or complete parity/porting for an existing one across the Mock, GTK4, and Win32 backends. Use when adding a WidgetKind variant, WidgetSpec metadata, a new Ui::set_* accessor, a UiEvent, a new Backend trait method, widget porting, or gui_ examples + Mock tests.'
+description: 'Add a new shared widget to nrg, or complete parity/porting for an existing one across the Mock, GTK4, and Win32 backends. Use when adding a WidgetKind variant, WidgetSpec metadata, a new Ui::set_* accessor, a UiEvent, a new Backend trait method, widget porting, or gui_ examples + Mock tests.'
 argument-hint: '[widget-name]'
 ---
 

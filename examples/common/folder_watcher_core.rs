@@ -14,7 +14,7 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{TaskCommand, TaskToken, UiProxy, WidgetId};
+use nrg::{TaskCommand, TaskToken, UiProxy, WidgetId};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -517,8 +517,8 @@ pub fn write_sample_file(folder: &std::path::Path) -> std::io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::backend::mock::MockBackend;
-    use native_gui_rs::{Ui, WidgetKind};
+    use nrg::backend::mock::MockBackend;
+    use nrg::{Ui, WidgetKind};
 
     #[test]
     fn debouncer_coalesces_repeats_within_the_window() {

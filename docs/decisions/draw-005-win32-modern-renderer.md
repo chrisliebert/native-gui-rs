@@ -32,7 +32,7 @@ The existing double-buffered GDI implementation (introduced in B-201 as a bootst
 | **Image Decoding & Textures** | GDI does not decode PNG/JPEG. Requires third-party code or GDI+ conversion. | **WIC** (`IWICImagingFactory`): native OS decode for PNG, JPEG, WebP, TIFF into `ID2D1Bitmap` with GPU texture caching. | **WIC** satisfies DRAW-007. |
 | **Per-Monitor High-DPI** | Relies on GDI scaling or manual font recreation on `WM_DPICHANGED`. Bitmaps blur under non-integer DPI (e.g. 125%, 150%). | Native `SetDpi()`. Coordinates remain logical DIPs; D2D automatically scales vectors and resamples bitmaps crisply. | **Direct2D** handles dynamic monitor DPI transitions. |
 | **Device Loss Recovery** | Not applicable (CPU GDI), but subject to GDI handle exhaustion (10,000 handles/process, B-511). | GPU context loss (`D2DERR_RECREATE_TARGET`). Requires clean separation of device-independent vs device-dependent resources. | **Direct2D** requires explicit recovery lifecycle (designed in §4). |
-| **Footprint & Dependencies** | Built into `user32.dll` / `gdi32.dll`. | System DLLs (`d2d1.dll`, `dwrite.dll`, `windowscodecs.dll`). Standard on Windows 7 SP1 through Windows 11. Zero third-party C dependencies. | **Direct2D** meets native-gui-rs zero-extra-C-runtime policy. |
+| **Footprint & Dependencies** | Built into `user32.dll` / `gdi32.dll`. | System DLLs (`d2d1.dll`, `dwrite.dll`, `windowscodecs.dll`). Standard on Windows 7 SP1 through Windows 11. Zero third-party C dependencies. | **Direct2D** meets nrg zero-extra-C-runtime policy. |
 | **CI & Headless Execution** | Runs headless out of the box. | Native support for WARP (DirectX software rasterizer), executing cleanly on GitHub Actions runners without a physical GPU. | **Direct2D** passes CI requirements. |
 
 ---
@@ -179,7 +179,7 @@ Direct2D has first-class DPI awareness:
 
 ## 5. Dependency and Cargo Feature Configuration
 
-Direct2D, DirectWrite, and WIC APIs are included in the official `windows` crate already used by `native-gui-rs`.
+Direct2D, DirectWrite, and WIC APIs are included in the official `windows` crate already used by `nrg`.
 
 In `Cargo.toml`, under `[target.'cfg(target_os = "windows")'.dependencies.windows]`, the following features are enabled for the modern canvas renderer:
 

@@ -18,7 +18,7 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Ui, UiEvent, WidgetKind};
+use nrg::{Ui, UiEvent, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),

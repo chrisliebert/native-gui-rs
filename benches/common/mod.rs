@@ -6,8 +6,8 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{ContainerDirection, Ui, WidgetId, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{ContainerDirection, Ui, WidgetId, WidgetKind};
 
 /// A built tree plus the ids and sizes the benchmarks need.
 pub struct Tree {

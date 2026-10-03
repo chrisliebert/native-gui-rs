@@ -2,7 +2,7 @@
 //! choice (PLAN-010 / B-301).
 //!
 //! The builder routes every user-facing string through the shared i18n model
-//! (`native_gui_rs::i18n`, B-184) instead of hardcoding it. The catalog keys
+//! (`nrg::i18n`, B-184) instead of hardcoding it. The catalog keys
 //! live here so the GUI and both shipped catalogs cannot drift; the module
 //! tests assert that every key resolves in every shipped locale with no
 //! missing-key entries, and that dynamic values are direction-isolated for
@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use native_gui_rs::i18n::{isolate_text, Locale, Localizer, MessageCatalog, PluralCategory};
+use nrg::i18n::{isolate_text, Locale, Localizer, MessageCatalog, PluralCategory};
 
 /// The locale the builder falls back to.
 pub const DEFAULT_LOCALE: &str = "en";
@@ -508,10 +508,10 @@ pub const SETTINGS_FILE_NAME: &str = "settings.json";
 
 impl LocaleStore {
     /// The settings-store path under an app-data root, mirroring the
-    /// `native-gui-rs/wysiwyg-editor/` folder the other stores use.
+    /// `nrg/wysiwyg-editor/` folder the other stores use.
     pub fn store_path(app_data_dir: &Path) -> PathBuf {
         app_data_dir
-            .join("native-gui-rs")
+            .join("nrg")
             .join("wysiwyg-editor")
             .join(SETTINGS_FILE_NAME)
     }
@@ -578,7 +578,7 @@ fn newer_on_disk(path: &Path) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::i18n::is_rtl_locale;
+    use nrg::i18n::is_rtl_locale;
 
     fn temp_dir(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("ngrs-strings-{tag}-{}", std::process::id()));

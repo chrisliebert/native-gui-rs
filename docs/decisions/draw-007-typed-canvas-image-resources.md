@@ -18,7 +18,7 @@
 
 In native desktop GUI applications (such as CAD viewports, diagram editors, photo previewers, mapping tools, and data visualization dashboards), drawing images alongside vector paths and text is a core requirement. In `wxWidgets`, applications migrate from `wxBitmap`, `wxImage`, and `wxGraphicsBitmap`.
 
-In `native-gui-rs`, the initial legacy cut of `WidgetKind::Canvas` provided an ad-hoc primitive:
+In `nrg`, the initial legacy cut of `WidgetKind::Canvas` provided an ad-hoc primitive:
 ```rust
 CanvasPrimitive::Image { x: i32, y: i32, width: u32, height: u32, source: String }
 ```

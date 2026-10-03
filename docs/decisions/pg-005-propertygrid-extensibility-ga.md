@@ -237,7 +237,7 @@ impl PropertyValueCodec for Vec3Codec {
 
 ### 2.3 User-Defined Custom Inline Editor Factories
 
-Applications must be able to inject bespoke native controls when editing a cell without modifying `native-gui-rs` internals.
+Applications must be able to inject bespoke native controls when editing a cell without modifying `nrg` internals.
 
 #### 2.3.1 `CustomInlineEditor` Lifecycle Trait
 

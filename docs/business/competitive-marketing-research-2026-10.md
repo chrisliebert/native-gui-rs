@@ -16,7 +16,7 @@ The strategic wedge is real and defensible: **genuine OS controls + a headless t
 
 But the session surfaced **three gaps between the commercial story and the product that are actively suppressing adoption and conversion**, and they are fixable without new architecture:
 
-1. **Branding split (adoption blocker).** The published crate is [`nrg`](../../Cargo.toml) v1.0.0, but the DX-008 starter template, the marketing launch kit, and the webview-tax page all still point users at the deprecated `native-gui-rs` name. A first-time user following the "first-run success" path is steered to the wrong crate.
+1. **Branding split (adoption blocker).** The published crate is [`nrg`](../../Cargo.toml) v1.0.0, but the DX-008 starter template, the marketing launch kit, and the webview-tax page all still point users at the deprecated `nrg` name. A first-time user following the "first-run success" path is steered to the wrong crate.
 2. **The anchor product is not built.** The two controls that drive ~90% of enterprise willingness-to-pay — `DataGrid` (5.0/5.0) and `PropertyGrid` (4.7/5.0) — are **empty feature placeholders** in [`Cargo.toml`](../../Cargo.toml). The commercial deck sells them as the Enterprise anchor; the code does not yet ship them.
 3. **macOS status was inconsistent across surfaces at audit time.** B-676 reconciled the README to shipped Cocoa core status. The current gallery is 56/61, with two Vulkan cells unsupported and three captures pending (B-696); the testing matrix is the current evidence source. macOS remains an adoption question in the validation study, so public status and capability boundaries must stay aligned.
 	- Reconciles public macOS status with the shipped core; refreshes older evidence totals to the current 56/61 gallery count (B-676, B-696).
@@ -71,18 +71,18 @@ The crate was rebranded to `nrg` v1.0.0, with a deprecated shim left for migrati
 | [`Cargo.toml`](../../Cargo.toml) | `name = "nrg"`, `version = "1.0.0"` | ✅ correct |
 | [`README.md`](../../README.md) | `cargo add nrg` | ✅ correct |
 | [`crates/nrg_shim/src/lib.rs`](../../crates/nrg_shim/src/lib.rs) | `#[deprecated]` re-export of `nrg` | ✅ correct (migration path) |
-| [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) | `native-gui-rs = { version = "0.1" }` | ❌ **wrong crate + wrong version** |
-| [`starter-template/src/main.rs`](../../starter-template/src/main.rs) | `use native_gui_rs::prelude::*;` | ❌ **deprecated name** |
-| [`marketing-launch-kit.md`](marketing-launch-kit.md) | `cargo add native-gui-rs` | ❌ **deprecated name** |
-| [`the-webview-tax.md`](../audits/the-webview-tax.md) | `cargo add native-gui-rs` | ❌ **deprecated name** |
+| [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) | `nrg = { version = "0.1" }` | ❌ **wrong crate + wrong version** |
+| [`starter-template/src/main.rs`](../../starter-template/src/main.rs) | `use nrg::prelude::*;` | ❌ **deprecated name** |
+| [`marketing-launch-kit.md`](marketing-launch-kit.md) | `cargo add nrg` | ❌ **deprecated name** |
+| [`the-webview-tax.md`](../audits/the-webview-tax.md) | `cargo add nrg` | ❌ **deprecated name** |
 
-**Why this matters:** the DX-008 starter template is the literal "first-run success" KPI (≥80% README→`mock_demo`). A new user who copies the template gets a dependency on the deprecated `native-gui-rs` shim at version `0.1`, which does not match the published `nrg` `1.0.0`. This is a trust and correctness failure at the exact moment of first contact.
+**Why this matters:** the DX-008 starter template is the literal "first-run success" KPI (≥80% README→`mock_demo`). A new user who copies the template gets a dependency on the deprecated `nrg` shim at version `0.1`, which does not match the published `nrg` `1.0.0`. This is a trust and correctness failure at the exact moment of first contact.
 
 **Fix (small, high-leverage):**
 - Point [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) at `nrg = { version = "1.0", default-features = false }` and update the feature re-exports to `nrg/...`.
 - Change [`starter-template/src/main.rs`](../../starter-template/src/main.rs) to `use nrg::prelude::*;`.
-- Replace every `cargo add native-gui-rs` in [`marketing-launch-kit.md`](marketing-launch-kit.md) and [`the-webview-tax.md`](../audits/the-webview-tax.md) with `cargo add nrg`.
-- Add a one-line "formerly `native-gui-rs`" note in the README so search traffic on the old name still lands correctly.
+- Replace every `cargo add nrg` in [`marketing-launch-kit.md`](marketing-launch-kit.md) and [`the-webview-tax.md`](../audits/the-webview-tax.md) with `cargo add nrg`.
+- Add a one-line "formerly `nrg`" note in the README so search traffic on the old name still lands correctly.
 
 ### 3.2 macOS status inconsistency — **trust issue (P1)**
 
@@ -167,7 +167,7 @@ P0 removes the things that *actively suppress* adoption (wrong crate, inconsiste
 - [ ] [`marketing-launch-kit.md`](marketing-launch-kit.md) (tracked via B-675) — `cargo add nrg` (all occurrences).
 - [ ] [`the-webview-tax.md`](../audits/the-webview-tax.md) (tracked via B-675) — `cargo add nrg`.
 - [ ] [`README.md`](../../README.md) (tracked via B-676) — reconcile macOS status with [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md); cite B-632/B-645; keep CAP-026 caveat.
-- [ ] [`README.md`](../../README.md) (tracked via B-676) — add "formerly `native-gui-rs`" note; reorder quick-start (native first); add `cargo-generate` one-liner.
+- [ ] [`README.md`](../../README.md) (tracked via B-676) — add "formerly `nrg`" note; reorder quick-start (native first); add `cargo-generate` one-liner.
 - [ ] [`business-plan-deck.md`](business-plan-deck.md) (tracked via B-675) — make the DataGrid/PropertyGrid Enterprise gate explicit and dated.
 - [ ] [`Cargo.toml`](../../Cargo.toml) — keep `property-grid`/`styled-text`/`webview` placeholders until the substrate rows land; do not advertise as available.
 - [x] [`docs/business/README.md`](README.md) (tracked via B-677) — author comprehensive business & monetization index hub linking all 5 business suite documents.

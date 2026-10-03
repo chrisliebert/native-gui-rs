@@ -397,7 +397,7 @@ $$ t_1 \prec_{\text{enqueue}} t_2 \implies t_1 \prec_{\text{dispatch}} t_2 $$
 AppKit default views place $(0, 0)$ at the bottom-left with $Y$ increasing upward, contrasting with Win32, GTK4, and standard screen geometry ($y=0$ at top-left, increasing downward).
 
 **Invariant 4.1 (Uniform Coordinate Homomorphism):**
-All container views and custom controls created by `native-gui-rs` on macOS (`NRGContainerView`, `NRGWindowView`, `NRGImageView`, `NRGCanvasView`) implement `isFlipped -> YES`. Consequently:
+All container views and custom controls created by `nrg` on macOS (`NRGContainerView`, `NRGWindowView`, `NRGImageView`, `NRGCanvasView`) implement `isFlipped -> YES`. Consequently:
 $$ \mathbf{x}_{\text{AppKit}} = (x, y), \quad \text{where } (0, 0) \text{ is Top-Left and } y \text{ increases downwards} $$
 This guarantees that container hierarchies remain strictly homomorphic across Win32, GTK4, Cocoa, and Mock backends without per-widget Cartesian coordinate flips or child inversion bugs.
 

@@ -27,8 +27,8 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use design_export::{preview_project, preview_rust, write, write_with, ExportFs, ExportKind};
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Color, ContainerDirection, Ui, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Color, ContainerDirection, Ui, WidgetKind};
 use wysiwyg_editor::document::{DesignDocument, DesignNode, Direction, LayoutProps, NodeId, Rgb};
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(1);

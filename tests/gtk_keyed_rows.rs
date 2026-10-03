@@ -14,8 +14,8 @@
 //! `cargo test`'s in-process parallelism can never race `gtk::init`.
 
 use gtk4 as gtk;
-use native_gui_rs::backend::linux_gtk::GtkBackend;
-use native_gui_rs::{RowKey, RowSet, Ui, UiEvent, WidgetKind};
+use nrg::backend::linux_gtk::GtkBackend;
+use nrg::{RowKey, RowSet, Ui, UiEvent, WidgetKind};
 use std::time::{Duration, Instant};
 
 /// Pumps the main loop for `millis`, accumulating events (mirrors the focus
@@ -68,7 +68,7 @@ fn rows(keys: impl IntoIterator<Item = u64>) -> Vec<RowSet> {
 fn keyed_rows_anchor_and_clear_on_gtk() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new(
-        "com.native_gui_rs.tests.gtk_keyed_rows_smoke",
+        "com.nrg.tests.gtk_keyed_rows_smoke",
     ));
 
     let window = ui

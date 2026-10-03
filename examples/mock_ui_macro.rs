@@ -8,9 +8,9 @@
 
 use std::cell::RefCell;
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::state::Signal;
-use native_gui_rs::{Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::state::Signal;
+use nrg::{Ui, UiEvent, WidgetKind};
 
 struct Harness {
     scenarios: usize,
@@ -37,7 +37,7 @@ fn main() {
     let mut ui = Ui::new(MockBackend::default());
 
     // 1. The macro builds and attaches the tree, binding ids to the caller.
-    native_gui_rs::ui! { ui =>
+    nrg::ui! { ui =>
         window window (size: (900, 600)): "Macro demo" => {
             label status (tooltip: "Current count"): "Counter: 0",
             button increment (enabled: true): "+1",
@@ -91,7 +91,7 @@ fn main() {
             && ui
                 .widget(controls)
                 .and_then(|spec| spec.container_direction)
-                == Some(native_gui_rs::ContainerDirection::Vertical),
+                == Some(nrg::ContainerDirection::Vertical),
         "attribute groups map onto WidgetSpec (enabled, value, direction)",
     );
 
@@ -159,7 +159,7 @@ fn main() {
     );
 
     // 5. menu! builds and attaches a menu bar whose ids drive the event loop.
-    native_gui_rs::menu! { ui => window:
+    nrg::menu! { ui => window:
         file "File" {
             save "Save" @ "Ctrl+S",
             quit "Quit" @ "Ctrl+Q",

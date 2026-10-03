@@ -67,7 +67,7 @@ COOKBOOK = Path("docs/guides/cookbook.md")
 EXAMPLES_INDEX = Path("docs/examples-index.md")
 
 DEPENDENCY_PIN = re.compile(
-    r'^(?P<pkg>nrg|native-gui-rs)\s*=\s*\{(?P<body>[^}]+)\}',
+    r'^(?P<pkg>nrg|nrg)\s*=\s*\{(?P<body>[^}]+)\}',
     re.MULTILINE,
 )
 
@@ -96,7 +96,7 @@ def scan_entry_point(text: str) -> list[str]:
             issues.append(f"{MAIN_RS}: app core contains {label}")
     if (
         "use nrg::prelude::*;" not in text
-        and "use native_gui_rs::prelude::*;" not in text
+        and "use nrg::prelude::*;" not in text
     ):
         issues.append(f"{MAIN_RS}: entry point does not use the DX-008 prelude")
     return issues
@@ -215,7 +215,7 @@ def render_manifest(text: str, repo_root: Path) -> str:
         return f"[dependencies.{pkg}]\n{body}\n\n"
 
     return re.sub(
-        r"^\[dependencies\.(?P<pkg>nrg|native-gui-rs)\][^\S\n]*\n"
+        r"^\[dependencies\.(?P<pkg>nrg|nrg)\][^\S\n]*\n"
         r"(?P<body>.*?)(?=^\[|\Z)",
         _replace_table,
         rendered,

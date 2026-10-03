@@ -197,7 +197,7 @@ classes via `objc::declare::ClassDecl`.
    - `outlineView:numberOfChildrenOfItem:` / `outlineView:child:ofItem:` / `outlineView:isItemExpandable:`:
      Walks flattened hierarchical tree forests.
    - `tableView:pasteboardWriterForRow:` / `acceptDrop:`: Implements inter-row drag and drop via
-     custom `rs.native-gui-rs.table-row` pasteboard items.
+     custom `rs.nrg.table-row` pasteboard items.
 
 4. **`NRGAppearanceObserver`**:
    Observes distributed system notifications (`AppleInterfaceThemeChangedNotification`). Reads

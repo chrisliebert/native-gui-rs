@@ -1,12 +1,12 @@
 ---
 name: phd-review
-description: 'Conduct an adversarial doctoral dissertation defense and review board examination using simulated AI academic personas to stress-test native-gui-rs architecture, cross-platform parity, layout invariants, and documentation; cross-examine technical claims; and file structured remediation items in docs/backlog.md.'
+description: 'Conduct an adversarial doctoral dissertation defense and review board examination using simulated AI academic personas to stress-test nrg architecture, cross-platform parity, layout invariants, and documentation; cross-examine technical claims; and file structured remediation items in docs/backlog.md.'
 argument-hint: '[scope or milestone, e.g. "Wave 5 Cocoa audit", "milestone-15 layout", "book monograph"]'
 ---
 
 # PhD Defense & Review Board Remediation Skill
 
-Conducts an in-depth, adversarial "Doctoral Dissertation Defense" and academic review board examination of `native-gui-rs` architecture, runtime systems, layout calculus, and documentation. This skill leverages multi-perspective simulated academic personas to rigorously interrogate technical claims, isolate empirical anomalies, formalize mathematical models, and translate critique into actionable, verified backlog items.
+Conducts an in-depth, adversarial "Doctoral Dissertation Defense" and academic review board examination of `nrg` architecture, runtime systems, layout calculus, and documentation. This skill leverages multi-perspective simulated academic personas to rigorously interrogate technical claims, isolate empirical anomalies, formalize mathematical models, and translate critique into actionable, verified backlog items.
 
 ---
 
@@ -134,7 +134,7 @@ When writing a new defense document, adhere to this standard template:
 
 ## Dissertation: *<Dissertation Title>*
 
-**Candidate:** The `native-gui-rs` (`nrg`) Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `nrg` (`nrg`) Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** <YYYY-MM-DD>  

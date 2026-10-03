@@ -276,7 +276,7 @@ For internal cross-control drags (such as table rows), `nrg` and its backends us
 
 - **Linux / GTK4 MIME Type**: `application/x-nrg-row`
   - Carries serialized row indices (e.g. `0,2,3` encoded as UTF-8 text).
-- **macOS / Cocoa UTI**: `rs.native-gui-rs.table-row`
+- **macOS / Cocoa UTI**: `rs.nrg.table-row`
   - Registered with `NSPasteboard` to prevent collision with other applications while allowing clean inter-table transfers.
 - **Windows Clipboard Format**: `RegisterClipboardFormatW("NRG_ROW_PAYLOAD")`
   - Ensures private memory payloads are only interpreted by compatible `nrg` windows.
@@ -819,7 +819,7 @@ The following matrix identifies common drag-and-drop edge cases, unexpected user
 
 ### macOS (Cocoa / AppKit)
 
-- **Row Drag-and-Drop Parity**: Full collection row dragging and dropping is implemented on `NSTableView` and `NSOutlineView` via `registerForDraggedTypes` and the custom `"rs.native-gui-rs.table-row"` pasteboard type.
+- **Row Drag-and-Drop Parity**: Full collection row dragging and dropping is implemented on `NSTableView` and `NSOutlineView` via `registerForDraggedTypes` and the custom `"rs.nrg.table-row"` pasteboard type.
 - **File Drop Target Status**: External file drop target bridging on macOS is tracked under [CAP-009](../decisions/cap-009-drag-mime-preview-contract.md) / `B-162`; apps targeting macOS currently utilize row drag-and-drop or explicit file pickers until full `NSFilenamesPboardType` event piping lands.
 - **App Sandbox Entitlements**: If running inside an App Sandbox, dropped files grant temporary security-scoped access bookmarks. When writing files back or storing references, ensure standard sandbox bookmarks are created.
 - **Target Selection**: In AppKit, dragging onto an empty table area passes row `-1`. The `nrg` Cocoa bridge automatically maps negative row indices to `table.numberOfRows`, converting empty-area drops into append operations.

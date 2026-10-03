@@ -1,6 +1,6 @@
 # Appendix A — Widget Quick Reference
 
-One table for the whole vocabulary at the tracked version (`native-gui-rs 0.1.1`).
+One table for the whole vocabulary at the tracked version (`nrg 0.1.1`).
 For full per-widget detail, use the
 [visual Widget Reference](../../docs/reference/widget-reference.md), with its
 task-oriented chooser, native previews, composition diagrams, and runnable-example

@@ -5,10 +5,10 @@
 //! instead of matching every event variant and comparing widget ids:
 //!
 //! ```no_run
-//! use native_gui_rs::backend::mock::MockBackend;
-//! use native_gui_rs::{LoopFlow, Routes, Ui, UiEvent, WidgetId, WidgetKind};
+//! use nrg::backend::mock::MockBackend;
+//! use nrg::{LoopFlow, Routes, Ui, UiEvent, WidgetId, WidgetKind};
 //!
-//! # fn main() -> native_gui_rs::GuiResult<()> {
+//! # fn main() -> nrg::GuiResult<()> {
 //! #[derive(Clone)]
 //! enum Msg {
 //!     Save,

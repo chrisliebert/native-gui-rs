@@ -6,12 +6,15 @@
 //! exceeding the entry budget mark the retained entry incomplete.
 //!
 //! The std-only source detects shorter files and changed creation-time/prefix
-//! fingerprints. This is NOT verified file identity: same-prefix replacements
-//! and truncate/regrow between polls can be missed (B-738). No native shell is
-//! supplied until portable end-of-viewport/anchor guarantees land (B-737).
+//! fingerprints. Portable verified file identity (B-738) is supported via
+//! `FileIdentity` (device + inode on Unix, volume + file index on Windows).
+//! No native shell is supplied until portable end-of-viewport/anchor guarantees land (B-737).
 //! Worker cancellation interrupts its condition-variable wait, not an OS file
 //! read/open. The small-file lane does not certify hung network filesystems or
 //! a pathname replaced with a special file between metadata and open.
+
+pub mod identity;
+pub use identity::FileIdentity;
 
 use std::collections::VecDeque;
 use std::fs::{File, Metadata};
@@ -287,6 +290,8 @@ impl Model {
 pub struct TailSource {
     path: PathBuf,
     file: File,
+    identity: Option<FileIdentity>,
+    verify_identity: bool,
     created: Option<SystemTime>,
     prefix: Vec<u8>,
     offset: u64,
@@ -333,12 +338,27 @@ fn prefix(file: &mut File, size: usize) -> io::Result<Vec<u8>> {
 
 impl TailSource {
     pub fn open(path: impl Into<PathBuf>) -> io::Result<Self> {
-        let path = path.into();
+        Self::open_internal(path.into(), false)
+    }
+
+    pub fn open_verified(path: impl Into<PathBuf>) -> io::Result<Self> {
+        Self::open_internal(path.into(), true)
+    }
+
+    fn open_internal(path: PathBuf, verify: bool) -> io::Result<Self> {
         let (mut file, metadata) = regular_file(&path)?;
         let prefix = prefix(&mut file, PREFIX_BYTES)?;
+        let identity = if verify {
+            FileIdentity::from_file(&file).ok().filter(|id| id.is_supported())
+        } else {
+            None
+        };
+        let verify_identity = verify && identity.is_some();
         Ok(Self {
             path,
             file,
+            identity,
+            verify_identity,
             created: metadata.created().ok(),
             prefix,
             offset: 0,
@@ -350,8 +370,13 @@ impl TailSource {
     }
 
     pub fn identity_verified(&self) -> bool {
-        false
+        self.verify_identity && self.identity.is_some()
     }
+
+    pub fn file_identity(&self) -> Option<FileIdentity> {
+        self.identity
+    }
+
     pub fn partial_bytes(&self) -> usize {
         self.partial.len()
     }
@@ -360,9 +385,18 @@ impl TailSource {
         let (mut candidate, metadata) = regular_file(&self.path)?;
         let current_prefix = prefix(&mut candidate, self.prefix.len())?;
         let created = metadata.created().ok();
-        let reset = metadata.len() < self.offset
-            || current_prefix != self.prefix
-            || (created.is_some() && self.created.is_some() && created != self.created);
+        let prefix_changed = current_prefix != self.prefix;
+
+        let reset = if self.identity_verified() {
+            let candidate_id = FileIdentity::from_file(&candidate).ok();
+            let identity_changed = candidate_id.is_none() || candidate_id != self.identity;
+            let truncated = metadata.len() < self.offset;
+            identity_changed || truncated || prefix_changed
+        } else {
+            metadata.len() < self.offset
+                || prefix_changed
+                || (created.is_some() && self.created.is_some() && created != self.created)
+        };
         let mut frames = Vec::new();
         if reset {
             self.epoch += 1;
@@ -375,6 +409,9 @@ impl TailSource {
             self.line_bytes = 0;
             self.oversized = false;
             self.created = created;
+            if self.verify_identity {
+                self.identity = FileIdentity::from_file(&candidate).ok().filter(|id| id.is_supported());
+            }
             self.prefix = prefix(&mut candidate, PREFIX_BYTES)?;
             self.file = candidate;
         }
@@ -451,6 +488,19 @@ pub struct Worker {
 
 impl Worker {
     pub fn spawn(path: PathBuf, generation: u64, interval: Duration) -> io::Result<Self> {
+        Self::spawn_internal(path, generation, interval, false)
+    }
+
+    pub fn spawn_verified(path: PathBuf, generation: u64, interval: Duration) -> io::Result<Self> {
+        Self::spawn_internal(path, generation, interval, true)
+    }
+
+    fn spawn_internal(
+        path: PathBuf,
+        generation: u64,
+        interval: Duration,
+        verified: bool,
+    ) -> io::Result<Self> {
         if interval.is_zero() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -470,7 +520,15 @@ impl Worker {
             .name("log-tail".into())
             .spawn(move || {
                 let result = (|| -> io::Result<()> {
-                    let mut source = TailSource::open(path)?;
+                    let mut source = if verified {
+                        TailSource::open_verified(path)?
+                    } else {
+                        TailSource::open(path)?
+                    };
+                    worker_status
+                        .lock()
+                        .expect("log status poisoned")
+                        .identity_verified = source.identity_verified();
                     let mut sequence = 0;
                     loop {
                         let (lock, wake) = &*worker_control;
@@ -486,10 +544,10 @@ impl Worker {
                         drop(state);
                         let frames = source.poll()?;
                         let idle = frames.is_empty();
-                        worker_status
-                            .lock()
-                            .expect("log status poisoned")
-                            .partial_bytes = source.partial_bytes();
+                        let mut status = worker_status.lock().expect("log status poisoned");
+                        status.partial_bytes = source.partial_bytes();
+                        status.identity_verified = source.identity_verified();
+                        drop(status);
                         for frame in frames {
                             if lock.lock().expect("log control poisoned").cancelled {
                                 return Ok(());

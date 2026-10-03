@@ -3,8 +3,8 @@
 mod calendar_planner_core;
 
 use calendar_planner_core::CalendarPlanner;
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{
+use nrg::app::{self, App, AppFlow};
+use nrg::{
     Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use std::path::PathBuf;

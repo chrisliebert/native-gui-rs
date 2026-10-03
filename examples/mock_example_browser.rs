@@ -18,9 +18,9 @@ use example_browser_core::{
     widget_kinds, wrap_text, Catalog, Category, ExampleEntry, Filter, LaunchPlan, Platform,
     SELF_ID,
 };
-use native_gui_rs::app::App;
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, UiEvent};
+use nrg::app::App;
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, UiEvent};
 use std::path::{Path, PathBuf};
 
 struct Report {
@@ -40,7 +40,7 @@ impl Report {
     }
 }
 
-fn text(ui: &Ui<MockBackend>, id: native_gui_rs::WidgetId) -> String {
+fn text(ui: &Ui<MockBackend>, id: nrg::WidgetId) -> String {
     ui.widget(id)
         .and_then(|spec| spec.text.clone())
         .unwrap_or_default()

@@ -10,7 +10,7 @@
 
 ## 1. Context and Problem Statement
 
-`native-gui-rs` provides native desktop UI across Windows (Win32), Linux (GTK4), and macOS (AppKit/Cocoa). The macOS implementation in `src/backend/macos_cocoa.rs` has evolved from initial stubs into an AppKit architecture supporting windows, menus, controls, table views, canvas rendering, accessibility (`CAP-001d`), toolbar composition (`NPC-008c`), and context menus (`COCOA-005`).
+`nrg` provides native desktop UI across Windows (Win32), Linux (GTK4), and macOS (AppKit/Cocoa). The macOS implementation in `src/backend/macos_cocoa.rs` has evolved from initial stubs into an AppKit architecture supporting windows, menus, controls, table views, canvas rendering, accessibility (`CAP-001d`), toolbar composition (`NPC-008c`), and context menus (`COCOA-005`).
 
 However, developer environments vary:
 - Contributors developing on Windows or Linux workstations lack physical macOS hardware.
@@ -60,20 +60,20 @@ All native desktop examples in `examples/` must instantiate the active platform 
 ```rust
 // examples/common/platform_backend.rs
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-pub type NativeBackend = native_gui_rs::backend::macos_cocoa::CocoaBackend;
+pub type NativeBackend = nrg::backend::macos_cocoa::CocoaBackend;
 
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-pub type NativeBackend = native_gui_rs::backend::windows_win32::Win32Backend;
+pub type NativeBackend = nrg::backend::windows_win32::Win32Backend;
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-pub type NativeBackend = native_gui_rs::backend::linux_gtk::LinuxGtkBackend;
+pub type NativeBackend = nrg::backend::linux_gtk::LinuxGtkBackend;
 
 #[cfg(not(any(
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "macos", feature = "cocoa-backend")
 )))]
-pub type NativeBackend = native_gui_rs::backend::mock::MockBackend;
+pub type NativeBackend = nrg::backend::mock::MockBackend;
 ```
 
 ### Rules

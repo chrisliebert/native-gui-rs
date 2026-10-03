@@ -4,7 +4,7 @@ Terms used across the book, the repository, and the backlog. Where a term has a
 canonical definition in code or docs, the source is named.
 
 **App core** — The backend-agnostic module holding an application's state and rules
-(`examples/common/<app>_core.rs`), with no `native_gui_rs` dependency. See the core +
+(`examples/common/<app>_core.rs`), with no `nrg` dependency. See the core +
 shell + twin pattern (Chapter 6).
 
 **App shell** — The thin native entry point (`gui_<app>.rs`) that builds widgets and

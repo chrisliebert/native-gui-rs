@@ -24,7 +24,7 @@ beside ordinary controls.
 A canvas scene is a **logical drawing surface** described as data:
 
 ```rust
-use native_gui_rs::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
+use nrg::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
 
 let mut scene = CanvasScene::new(720.0, 480.0);      // logical size
 scene.primitives.push(CanvasPrimitive::Rect {
@@ -69,7 +69,7 @@ RGBA8 buffer and paints it **beneath** the scene:
 > When replacing a raster scene dynamically (e.g., via a render thread or video decoder), the `CanvasSurface` contract guarantees that invalidation boundaries synchronize explicitly with the host OS compositor (DWM on Windows, Wayland/X11 on Linux, Quartz on macOS). Updates to the shared model generate atomic fence markers, guaranteeing visual monotonicity (no tearing) even when the UI layout thread and the render thread are heavily desynchronized.
 
 ```rust
-use native_gui_rs::CanvasSurface;
+use nrg::CanvasSurface;
 
 let surface = CanvasSurface::from_rgba(width, height, pixels)?;  // validates size
 ui.set_canvas_surface(canvas, &surface)?;
@@ -151,10 +151,10 @@ ui.set_size(canvas, 640, 480)?;
 ui.attach(window, canvas)?;
 
 match ui.vulkan_canvas_handle(canvas)? {
-    native_gui_rs::VulkanCanvasHandle::Win32 { hwnd, hinstance } => { /* vk::Win32Surface */ }
-    native_gui_rs::VulkanCanvasHandle::X11 { window, display } => { /* vk::XlibSurface */ }
-    native_gui_rs::VulkanCanvasHandle::Wayland { surface, display } => { /* vk::WaylandSurface */ }
-    native_gui_rs::VulkanCanvasHandle::Mock { token } => { /* no GPU in CI */ }
+    nrg::VulkanCanvasHandle::Win32 { hwnd, hinstance } => { /* vk::Win32Surface */ }
+    nrg::VulkanCanvasHandle::X11 { window, display } => { /* vk::XlibSurface */ }
+    nrg::VulkanCanvasHandle::Wayland { surface, display } => { /* vk::WaylandSurface */ }
+    nrg::VulkanCanvasHandle::Mock { token } => { /* no GPU in CI */ }
 }
 ```
 

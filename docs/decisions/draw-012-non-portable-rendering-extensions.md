@@ -17,7 +17,7 @@
 
 ## 1. Problem Statement & Scope
 
-The core architectural promise of `native-gui-rs` is write-once, run-anywhere native GUI perfection: a single shared API compiles down to platform-native controls on Windows (Win32), Linux (GTK4), and macOS (Cocoa), backed by a headless Mock backend for deterministic CI.
+The core architectural promise of `nrg` is write-once, run-anywhere native GUI perfection: a single shared API compiles down to platform-native controls on Windows (Win32), Linux (GTK4), and macOS (Cocoa), backed by a headless Mock backend for deterministic CI.
 
 However, advanced desktop applications (such as CAD suites, GIS viewers, digital audio workstations, medical imaging viewers, and video editors)—particularly those migrating from legacy C++ frameworks like wxWidgets or MFC—frequently encounter domain-specific rendering needs:
 1. **Pre-existing proprietary rendering engines:** An application already possesses an optimized Direct2D/DirectWrite pipeline on Windows, a specialized Cairo vector engine on Linux, or a Metal/Core Graphics graphics module on macOS.
@@ -263,9 +263,9 @@ Item B-130 explicitly requires evaluating an optional Vello/wgpu compute-shader 
 
 ### Key Architectural Finding & Policy
 
-> **Compute-shader GPUs must NEVER be a baseline requirement for native-gui-rs.**
+> **Compute-shader GPUs must NEVER be a baseline requirement for nrg.**
 >
-> Mandatory compute shaders would violate native-gui-rs's mission: delivering lightweight, portable, instant-startup desktop GUI applications across all enterprise and developer environments.
+> Mandatory compute shaders would violate nrg's mission: delivering lightweight, portable, instant-startup desktop GUI applications across all enterprise and developer environments.
 
 ### The Recommended GPU Rendering Path: `canvas-vello` Feature
 
@@ -344,4 +344,4 @@ In accordance with `docs/quality/test-plan.md`:
 
 - **No Overpainting of Standard Controls:** Extension traits will never permit drawing over native buttons, combo boxes, or text inputs.
 - **No Unsafe Raw Handle Leaks:** The library will never return unconstrained `HWND`, `HDC`, `*mut cairo_t`, or `NSView*` pointers directly to user code without scoped guards.
-- **No Compute-Shader Baseline:** `native-gui-rs` will never mandate compute shaders or D3D12/Vulkan for basic desktop GUI operation.
+- **No Compute-Shader Baseline:** `nrg` will never mandate compute shaders or D3D12/Vulkan for basic desktop GUI operation.

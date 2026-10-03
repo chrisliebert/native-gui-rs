@@ -17,7 +17,7 @@ Desktop applications frequently need to communicate non-visual, immediate sensor
 alerting them to an invalid input, confirming a completed background task, snapping an object to an
 alignment guideline, or acknowledging a drag threshold.
 
-Currently, `native-gui-rs` has:
+Currently, `nrg` has:
 1. **No system audio cue mechanism.** The wxWidgets `sound` sample audit notes that while heavy media
    playback was formally deferred in `docs/decisions/cap-020-media-playback.md` due to codec and
    dependency complexity, simple system alert beeps and semantic system event sounds (e.g. error,
@@ -216,7 +216,7 @@ audio bridge.
    or haptic actuators, the corresponding capability flag must report `false`. Direct calls must return
    `GuiError::UnsupportedCapability("<identifier>")`.
 2. **No custom audio engine.** This contract explicitly prohibits linking `miniaudio`, `cpal`, `rodio`,
-   or shipping audio decoders into the base `native-gui-rs` crate. Only OS-native facilities are permitted.
+   or shipping audio decoders into the base `nrg` crate. Only OS-native facilities are permitted.
 3. **No blocking.** Audio or haptic requests must return immediately. If a platform API is inherently
    synchronous and slow, the backend must dispatch it to an internal worker thread or skip it.
 4. **Mock inspection.** The Mock backend must provide inspecting accessors `mock.played_sounds()` and

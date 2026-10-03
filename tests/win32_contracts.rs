@@ -1,13 +1,13 @@
 #![cfg(all(target_os = "windows", feature = "windows-backend"))]
 
-use native_gui_rs::backend::windows_win32::Win32Backend;
-use native_gui_rs::{GuiError, Ui, WidgetKind};
+use nrg::backend::windows_win32::Win32Backend;
+use nrg::{GuiError, Ui, WidgetKind};
 
 #[cfg(feature = "e2e")]
 #[test]
 fn e2e_win32_button_uses_native_click_and_refuses_unmapped_actions() {
-    use native_gui_rs::e2e::{Capability, Driver, InputMode, Locator, Operation, WaitOptions};
-    use native_gui_rs::{Backend, LoopFlow, UiEvent};
+    use nrg::e2e::{Capability, Driver, InputMode, Locator, Operation, WaitOptions};
+    use nrg::{Backend, LoopFlow, UiEvent};
     use std::cell::Cell;
     use std::rc::Rc;
     use std::time::Duration;
@@ -64,7 +64,7 @@ fn e2e_win32_button_uses_native_click_and_refuses_unmapped_actions() {
 #[test]
 fn win32_native_contract_invariants() {
     let mut ui = Ui::new(
-        Win32Backend::new("com.native_gui_rs.tests.win32_contracts")
+        Win32Backend::new("com.nrg.tests.win32_contracts")
             .expect("initialize Win32 backend"),
     );
 

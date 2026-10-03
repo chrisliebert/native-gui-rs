@@ -31,7 +31,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Color, ContainerDirection, TaskEvent, Ui, UiEvent, WidgetKind};
+use nrg::{Color, ContainerDirection, TaskEvent, Ui, UiEvent, WidgetKind};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),

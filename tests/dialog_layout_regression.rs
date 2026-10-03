@@ -14,8 +14,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{ContainerDirection, Ui, WidgetId, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{ContainerDirection, Ui, WidgetId, WidgetKind};
 
 #[path = "../examples/common/wysiwyg_editor/layout.rs"]
 mod wysiwyg_layout;

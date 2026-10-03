@@ -7,8 +7,8 @@
 #[path = "common/preferences_core.rs"]
 mod preferences_core;
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, WidgetKind};
 use preferences_core::{
     LogLevel, Preferences, Settings, Theme, AUTOSAVE_MAX, FILE_NAME, FONT_SIZE_MAX,
     RECENT_FILES_MAX, SCHEMA_VERSION,

@@ -17,8 +17,8 @@
 //! The headless twin is `examples/mock_widget_text_input.rs`, which drives
 //! the same contract through the Mock fixtures.
 
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use nrg::app::{self, App, AppFlow};
+use nrg::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 /// The suggestion corpus (mirrored by the headless twin). Filtering is
 /// lane-owned; the documented default is a case-insensitive prefix match on
@@ -291,7 +291,7 @@ fn main() -> GuiResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_rs::backend::mock::MockBackend;
+    use nrg::backend::mock::MockBackend;
 
     #[test]
     fn test_completion_demo_layout_and_instruction_integrity() {

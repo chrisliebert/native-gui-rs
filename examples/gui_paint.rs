@@ -57,7 +57,7 @@ use std::time::{Duration, Instant};
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{
+use nrg::{
     Backend, CanvasSurface, Color, ContainerDirection, FileChooserMode, GuiResult, MenuItemId, Ui,
     UiEvent, WidgetId, WidgetKind,
 };
@@ -841,7 +841,7 @@ fn handle_menu(
     } else if item_id == item_about {
         let _ = ui.set_text(
             status,
-            "Paint — native MS Paint-style editor on native-gui-rs (PA-101b)",
+            "Paint — native MS Paint-style editor on nrg (PA-101b)",
         );
         return;
     }

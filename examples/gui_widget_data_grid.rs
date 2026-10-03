@@ -19,7 +19,7 @@ mod data_grid_demo;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{
+use nrg::{
     Backend, GuiError, ToolDisplay, ToolId, ToolSpec, ToolbarItem, Ui, UiEvent, WidgetId,
     WidgetKind,
 };
@@ -89,7 +89,7 @@ fn main() {
     let container = ui
         .create(WidgetKind::Container, None)
         .expect("container should be created");
-    ui.set_container_direction(container, native_gui_rs::ContainerDirection::Vertical)
+    ui.set_container_direction(container, nrg::ContainerDirection::Vertical)
         .expect("container should be vertical");
     // NPC-008e toolbar adoption (B-394): the sort controls are a real
     // `WidgetKind::Toolbar`; the filter input rides beside it in the same row
@@ -98,7 +98,7 @@ fn main() {
     let toolbar_row = ui
         .create(WidgetKind::Container, None)
         .expect("toolbar row should be created");
-    ui.set_container_direction(toolbar_row, native_gui_rs::ContainerDirection::Horizontal)
+    ui.set_container_direction(toolbar_row, nrg::ContainerDirection::Horizontal)
         .expect("toolbar row should be horizontal");
     let toolbar = ui
         .create_with(WidgetKind::Toolbar, |spec| {

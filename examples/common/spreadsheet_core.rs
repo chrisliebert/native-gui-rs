@@ -8,7 +8,7 @@
 //!
 //! Commit contract (B-061 inline editors): a backend that owns the editor
 //! (Win32, GTK) writes the new text through `DataGridModel::set_value_at` and
-//! then emits [`native_gui_rs::UiEvent::GridCellEditingFinished`]; pressing
+//! then emits [`nrg::UiEvent::GridCellEditingFinished`]; pressing
 //! Escape tears the editor down without either, so a cancelled edit leaves
 //! the model and the status line untouched. The native twin applies
 //! `apply_edit` when the finished event arrives so its app-side copy stays in
@@ -18,8 +18,8 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::widgets::{DataGridModel, GridCellAttr, GridCellEditor, TextAlignment};
-use native_gui_rs::Color;
+use nrg::widgets::{DataGridModel, GridCellAttr, GridCellEditor, TextAlignment};
+use nrg::Color;
 
 /// Column indices of the sheet.
 pub const COL_ITEM: usize = 0;

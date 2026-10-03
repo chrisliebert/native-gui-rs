@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use native_gui_rs::{ImageFit, TreeItem};
+use nrg::{ImageFit, TreeItem};
 
 use super::layout;
 use super::library::{Photo, PhotoId};

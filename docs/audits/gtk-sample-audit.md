@@ -2,7 +2,7 @@
 
 This audit compares the upstream GTK example catalog (`gtk4-demo`, GTK
 widget-factory, the `gtk-rs` example suite) and the GNOME application set with
-the portable surface and examples in `native-gui-rs`. It follows the method of
+the portable surface and examples in `nrg`. It follows the method of
 [`docs/audits/wxwidgets-sample-audit.md`](wxwidgets-sample-audit.md) and
 [`docs/audits/qt-sample-audit.md`](qt-sample-audit.md): an example is worth adding when it
 teaches a portable workflow, exposes a real API gap, or strengthens backend
@@ -26,7 +26,7 @@ conformance - not because a page exists upstream.
 
 Each family receives one disposition:
 
-- **Covered**: an existing native-gui-rs example, widget, or tracked program
+- **Covered**: an existing nrg example, widget, or tracked program
   already teaches the portable lesson.
 - **Add now**: a useful native/Mock example pair (or a widget built from the
   current shared API) can be delivered without new platform services.
@@ -77,7 +77,7 @@ printing, B-171 progress dialog, B-173 media, B-175 SVG), and GTK-only chrome
 
 ## Disposition matrix
 
-| GTK example / family | What it demonstrates | Disposition | native-gui-rs coverage or next action |
+| GTK example / family | What it demonstrates | Disposition | nrg coverage or next action |
 |---|---|---|---|
 | About Dialog | App metadata dialog | **Defer** | Compose from a window/alerts; a native About convention is not portable. |
 | Action Bar / Header Bar | Platform chrome and dialog actions | **Defer** | Native chrome varies per platform; apps compose containers and buttons. |

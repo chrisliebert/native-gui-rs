@@ -6,8 +6,8 @@
 use super::{
     preview, scan, validate_name, EntryKind, Error, Numbering, Preview, Rules, APPLY_GATE,
 };
-use native_gui_rs::app::{App, AppFlow};
-use native_gui_rs::{
+use nrg::app::{App, AppFlow};
+use nrg::{
     Backend, ContainerDirection, FileChooserMode, GuiError, GuiResult, Ui, UiEvent, WidgetId,
     WidgetKind,
 };

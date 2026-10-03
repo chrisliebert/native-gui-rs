@@ -1,5 +1,5 @@
 # Automated Windows (Win32) GUI Screenshot Capture Script
-# Captures native Win32 window screenshots for native-gui-rs examples.
+# Captures native Win32 window screenshots for nrg examples.
 #
 # Captures are always cropped to the example's own top-level window:
 #   1. the window of the launched process is located by enumeration (never the
@@ -467,7 +467,7 @@ New-Item -ItemType Directory -Force -Path $WidgetsOutDir | Out-Null
 New-Item -ItemType Directory -Force -Path $AppsOutDir | Out-Null
 
 Write-Host "========================================================" -ForegroundColor Cyan
-Write-Host " native-gui-rs Windows Screenshot Capture Tool" -ForegroundColor Cyan
+Write-Host " nrg Windows Screenshot Capture Tool" -ForegroundColor Cyan
 Write-Host " Target Category: $Category | Examples to capture: $($TargetExamples.Count)" -ForegroundColor Cyan
 Write-Host " Output Directory: $BaseOutDir" -ForegroundColor Cyan
 Write-Host "========================================================" -ForegroundColor Cyan

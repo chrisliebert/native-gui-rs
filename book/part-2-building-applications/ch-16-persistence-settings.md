@@ -30,7 +30,7 @@ convenience:
 
 ```rust
 let dir = ui.app_data_dir()?;            // PathBuf
-let mine = dir.join("native-gui-rs").join("my-app");
+let mine = dir.join("nrg").join("my-app");
 std::fs::create_dir_all(&mine).ok();
 let board_file = mine.join("board.json");
 ```
@@ -43,7 +43,7 @@ let board_file = mine.join("board.json");
   (`functional_app_data_dir_is_temp_dir_on_mock`).
 
 Two habits from the repository's conventions: namespace under a vendor directory
-(`native-gui-rs/<app>/`) rather than dumping into the root, and let the platform
+(`nrg/<app>/`) rather than dumping into the root, and let the platform
 choose the root — never invent one.
 
 > **Platform note.** The returned directory is not guaranteed to exist on every
@@ -131,7 +131,7 @@ recorded in the notepad review, `N-06`).
 ### The todo board
 
 `examples/common/todo_board.rs` + `gui_todo_board.rs` persist a kanban board to
-`<data_dir>/native-gui-rs/todo-board/kanban_tasks.json`. The headless twin
+`<data_dir>/nrg/todo-board/kanban_tasks.json`. The headless twin
 (`mock_todo_board`) covers the full round trip *and* the failure paths, including
 save-error surfacing (`B-020`'s first draft of this pattern) and idle-render zero
 writes (`B-016`). Read it as one file when you implement autosave; it is the

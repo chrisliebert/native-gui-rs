@@ -7,8 +7,8 @@
 
 use std::path::PathBuf;
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{TaskEvent, Ui, UiEvent, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{TaskEvent, Ui, UiEvent, WidgetKind};
 
 #[path = "common/file_manager_core.rs"]
 mod file_manager_core;
@@ -630,7 +630,7 @@ fn main() {
     );
 
     // Message presentation (about):
-    file_manager_ops::show_message(&mut ui, &dialog, "About", "native-gui-rs 1.0.0 · MIT")
+    file_manager_ops::show_message(&mut ui, &dialog, "About", "nrg 1.0.0 · MIT")
         .expect("message");
     assert!(dialog.is_visible());
     assert_eq!(ui.focused(), Some(dialog.ok));

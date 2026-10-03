@@ -61,7 +61,7 @@ fn normalize_gtk_app_id(source: &str) -> String {
         .collect();
 
     let cleaned = suffix.trim_matches('-');
-    let fallback = "native-gui-rs-builder-app";
+    let fallback = "nrg-builder-app";
     let segment = if cleaned.is_empty() {
         fallback
     } else {
@@ -299,8 +299,8 @@ fn load_builder_items(path: &str) -> Result<Vec<BuilderItem>, String> {
 ))]
 fn render_builder_code(items: &[BuilderItem]) -> String {
     let mut output = String::new();
-    output.push_str("use native_gui_rs::{ContainerDirection, Ui, WidgetKind};\n\n");
-    output.push_str("fn build_ui<B: native_gui_rs::Backend>(ui: &mut Ui<B>) -> native_gui_rs::GuiResult<()> {\n");
+    output.push_str("use nrg::{ContainerDirection, Ui, WidgetKind};\n\n");
+    output.push_str("fn build_ui<B: nrg::Backend>(ui: &mut Ui<B>) -> nrg::GuiResult<()> {\n");
     output.push_str("    let window = ui.create(WidgetKind::Window, Some(\"Generated UI\"))?;\n");
     output.push_str("    let container = ui.create(WidgetKind::Container, None)?;\n");
     output.push_str("    ui.set_container_direction(container, ContainerDirection::Vertical)?;\n");
@@ -341,7 +341,7 @@ fn main() {
     let mut ui = Ui::new(backend);
 
     let window = ui
-        .create(WidgetKind::Window, Some("native-gui-rs Builder (MVP)"))
+        .create(WidgetKind::Window, Some("nrg Builder (MVP)"))
         .expect("window should be created");
     ui.set_size(window, 1200, 760)
         .expect("window size should be set");

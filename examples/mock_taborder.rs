@@ -8,8 +8,8 @@
 #[path = "common/taborder_core.rs"]
 mod taborder_core;
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, WidgetId};
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, WidgetId};
 use taborder_core::TabOrderDemo;
 
 struct Harness {

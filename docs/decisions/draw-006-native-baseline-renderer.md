@@ -10,7 +10,7 @@
 
 DRAW-006 establishes the **native baseline renderer parity** contract for `WidgetKind::Canvas`.
 
-The core principle of `native-gui-rs` is that applications write UI logic once, using native OS controls everywhere. For custom 2D graphics, this requires that a single immutable `CanvasScene` (composed of canonical `CanvasCommand` display lists from DRAW-004) renders identically on:
+The core principle of `nrg` is that applications write UI logic once, using native OS controls everywhere. For custom 2D graphics, this requires that a single immutable `CanvasScene` (composed of canonical `CanvasCommand` display lists from DRAW-004) renders identically on:
 - **Linux (GTK4):** Cairo 2D vector context (`cairo_t`) + Pango.
 - **Windows (Win32):** Direct2D 1.1 hardware render target (`ID2D1HwndRenderTarget`) + DirectWrite + WIC (selected in DRAW-005).
 - **macOS (Cocoa):** Flipped AppKit view (`NGRSCanvasView`) + Core Graphics (`CGContextRef`) + Core Text.
@@ -131,7 +131,7 @@ let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
 
 if let Err(panic_payload) = result {
     // 1. Log error with panic location
-    eprintln!("[native-gui-rs] Canvas render panicked: {:?}", panic_payload);
+    eprintln!("[nrg] Canvas render panicked: {:?}", panic_payload);
 
     // 2. Perform mandatory platform cleanup so OS doesn't hang in paint loop
     platform_cleanup_after_panic();

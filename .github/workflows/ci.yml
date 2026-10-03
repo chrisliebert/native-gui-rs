@@ -328,6 +328,8 @@ jobs:
         run: python3 scripts/check_example_coverage.py
       - name: Check book hygiene
         run: python3 scripts/check_book.py
+      - name: Check legacy branding
+        run: bash scripts/check_legacy_branding.sh
       - name: Check book checker self-tests
         run: python3 scripts/check_book.py --self-test
       - name: Check documentation encoding (mojibake)

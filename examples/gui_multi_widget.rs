@@ -11,7 +11,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
+use nrg::{ContainerDirection, Ui, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -19,7 +19,7 @@ use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("com.example.native_gui_rs.multi_widget")
+    let backend = platform_backend::make_backend("com.example.nrg.multi_widget")
         .expect("create backend");
     let mut ui = Ui::new(backend);
 

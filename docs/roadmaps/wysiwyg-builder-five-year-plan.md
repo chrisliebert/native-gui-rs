@@ -60,7 +60,7 @@ The original five-bet estimate is **6.5 planned engineer-years**, delivered by a
 
 ## 1. Vision Statement: The Reference Native UI Builder
 
-By 2031-09-30, any developer can compose, inspect, preview, and export production-quality native-gui-rs interfaces in a keyboard-accessible visual builder that (a) covers every portable `WidgetKind` within one release quarter of its library landing, (b) preserves the library's native-first, backend-agnostic character with Mock-verifiable editing operations, and (c) meets measurable UI/UX quality bars for usability, accessibility, performance, and visual consistency.
+By 2031-09-30, any developer can compose, inspect, preview, and export production-quality nrg interfaces in a keyboard-accessible visual builder that (a) covers every portable `WidgetKind` within one release quarter of its library landing, (b) preserves the library's native-first, backend-agnostic character with Mock-verifiable editing operations, and (c) meets measurable UI/UX quality bars for usability, accessibility, performance, and visual consistency.
 
 **Falsification test:** The vision is false if, on 2031-09-30, any portable capability is absent from the palette, inspector, scene, preview, or headless scenarios for more than one quarter after its library landing; if any core editing task cannot be completed keyboard-only; if the accessibility review finds an open severity-1 or severity-2 defect; or if a documented quality metric misses its target for two consecutive quarterly reviews.
 

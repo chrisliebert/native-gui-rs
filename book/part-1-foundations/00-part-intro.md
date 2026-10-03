@@ -9,7 +9,7 @@ write a line of application code:
    with measured evidence, and states where webviews and custom renderers
    are the better choice.
 2. **Where does it sit?** Chapter 2 maps the Rust GUI landscape into four families
-   and places `native-gui-rs` — with its closed vocabulary and its headless Mock
+   and places `nrg` — with its closed vocabulary and its headless Mock
    lane — precisely on the map.
 3. **How does it work?** Chapter 3 gets a window on screen; Chapters 4 and 5 take the
    architecture and the widget model apart far enough that every later chapter has

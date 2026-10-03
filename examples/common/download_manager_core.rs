@@ -23,7 +23,7 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{TaskCommand, TaskToken, UiProxy, WidgetId};
+use nrg::{TaskCommand, TaskToken, UiProxy, WidgetId};
 use std::collections::VecDeque;
 use std::fmt;
 use std::fs::{self, File};
@@ -357,7 +357,7 @@ pub fn demo_pages() -> Vec<DemoPage> {
         DemoPage {
             path: "/notes.txt".to_owned(),
             content_type: "text/plain; charset=utf-8".to_owned(),
-            bytes: b"native-gui-rs download-manager demo\nserved by a std::net::TcpListener\n"
+            bytes: b"nrg download-manager demo\nserved by a std::net::TcpListener\n"
                 .to_vec(),
         },
     ]
@@ -766,7 +766,7 @@ impl CompletedLog {
     /// The storage path under an application data directory.
     pub fn default_path(data_dir: &Path) -> PathBuf {
         data_dir
-            .join("native-gui-rs")
+            .join("nrg")
             .join("download-manager")
             .join("completed.json")
     }
@@ -938,7 +938,7 @@ enum LoopEnd {
 ///
 /// Intermediate samples are lossy; the final status/rows/value and the
 /// `Finished`/`Failed` token are posted losslessly. A cancelled run reports
-/// `Finished` (the [`native_gui_rs::TaskEvent`] contract: the status text
+/// `Finished` (the [`nrg::TaskEvent`] contract: the status text
 /// distinguishes it), a failed run reports `Failed`.
 pub fn run_download(
     transport: &mut dyn Transport,

@@ -1,16 +1,16 @@
 # The Native Contract
 
-## Building cross-platform desktop applications in Rust with native-gui-rs
+## Building cross-platform desktop applications in Rust with NRG
 
 ---
 
 **First edition — living manuscript**
 
-Tracks native-gui-rs `0.1.1` · Last synced 2026-09-14
+Tracks NRG `1.0.0` · Last synced 2026-10-03
 
 ---
 
-*Companion volume to the native-gui-rs source repository:
+*Companion volume to the NRG source repository:
 `github.com/chrisliebert/native-gui-rs`*
 
 ---

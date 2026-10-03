@@ -2,6 +2,24 @@
 
 ## Maintenance updates
 
+### Canonical NRG naming and crate paths (2026-10-03 UTC)
+
+- Trigger: B-768, repository-wide legacy-branding cleanup.
+- Updated the current front matter, terminology guide, glossary, and chapters
+  across Parts I–V to use NRG/`nrg`; retained dated defense evidence,
+  migration-history notes, and the existing GitHub repository destination.
+- Verification: `python scripts/check_book.py` passed with 0 issues.
+
+### Unified brand mark (2026-10-03 UTC)
+
+- Trigger: user request to use the README mark for all logo, mark, and Example
+  Browser assets.
+- Standardized the SVG variants and 96px Example Browser PNG on the README's
+  gear-window artwork. Updated brand guidance, Chapter 12, its source map, and
+  the outline page estimate.
+- Verification: SVG copies match the canonical mark; the browser PNG matches
+  a fresh render; `scripts/check_book.py` reports 0 issues.
+
 ### Capability-gated native E2E adapters (2026-10-03 UTC)
 
 - Trigger: B-756, initial native-input contract and explicit fidelity refusal.

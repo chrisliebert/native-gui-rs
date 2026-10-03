@@ -64,7 +64,7 @@ pub enum KeyAction {
 /// virtual-key code as `U+00XX` (`"U+0050"` for `P`; the US-layout bracket
 /// keys are `VK_OEM_4`/`VK_OEM_6`, so `"U+00DB"`/`"U+00DD"`). Normalizing
 /// here keeps the shell map portable without changing the raw
-/// [`native_gui_rs::UiEvent::KeyDown`] contract.
+/// [`nrg::UiEvent::KeyDown`] contract.
 fn normalize_key(key: &str) -> String {
     if let Some(hex) = key.strip_prefix("U+").or_else(|| key.strip_prefix("u+")) {
         if let Ok(code) = u32::from_str_radix(hex, 16) {
@@ -205,7 +205,7 @@ pub fn refresh_after_key_action(action: KeyAction) -> bool {
 }
 
 /// Where File Save writes: the document's own path when it has one, else
-/// `app_data_dir/native-gui-rs/paint/untitled.png`, else the temp directory.
+/// `app_data_dir/nrg/paint/untitled.png`, else the temp directory.
 pub fn save_path(doc: &PaintDocument, app_data_dir: Option<&Path>) -> PathBuf {
     if let Some(path) = doc.path() {
         return path.to_path_buf();
@@ -213,7 +213,7 @@ pub fn save_path(doc: &PaintDocument, app_data_dir: Option<&Path>) -> PathBuf {
     let dir = app_data_dir
         .map(Path::to_path_buf)
         .unwrap_or_else(std::env::temp_dir);
-    dir.join("native-gui-rs").join("paint").join("untitled.png")
+    dir.join("nrg").join("paint").join("untitled.png")
 }
 
 /// Encoder chosen for a save target.
@@ -519,14 +519,14 @@ mod tests {
         assert_eq!(
             save_path(&fresh, Some(app_dir)),
             Path::new("/app-data")
-                .join("native-gui-rs")
+                .join("nrg")
                 .join("paint")
                 .join("untitled.png")
         );
         assert_eq!(
             save_path(&fresh, None),
             std::env::temp_dir()
-                .join("native-gui-rs")
+                .join("nrg")
                 .join("paint")
                 .join("untitled.png")
         );

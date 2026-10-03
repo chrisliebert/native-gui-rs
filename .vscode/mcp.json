@@ -9,8 +9,8 @@
     // "nrg": {
     //   "type": "stdio",
     //   "command": "cargo",
-    //   "args": ["run", "--quiet", "--manifest-path", "/Users/chris/Documents/native-gui-rs/tools/mcp/Cargo.toml"],
-    //   "cwd": "/Users/chris/Documents/native-gui-rs"
+    //   "args": ["run", "--quiet", "--manifest-path", "/Users/chris/Documents/nrg/tools/mcp/Cargo.toml"],
+    //   "cwd": "/Users/chris/Documents/nrg"
     // },
     "rustAnalyzer": {
       "type": "stdio",

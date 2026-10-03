@@ -12,8 +12,8 @@
 #[path = "common/socket_chat_core.rs"]
 mod socket_chat_core;
 
-use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{
+use nrg::app::{self, App, AppFlow};
+use nrg::{
     Backend, ContainerDirection, GuiError, GuiResult, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use socket_chat_core::{

@@ -23,7 +23,7 @@ use image::codecs::png::PngEncoder;
 use image::{ExtendedColorType, ImageEncoder};
 
 #[cfg(not(test_standalone))]
-use native_gui_rs::{TaskToken, UiProxy};
+use nrg::{TaskToken, UiProxy};
 
 #[cfg(not(test_standalone))]
 use super::library::{Photo, PhotoId};
@@ -1656,9 +1656,9 @@ impl ThumbnailPool {
 mod tests {
     use super::*;
     #[cfg(not(test_standalone))]
-    use native_gui_rs::backend::mock::MockBackend;
+    use nrg::backend::mock::MockBackend;
     #[cfg(not(test_standalone))]
-    use native_gui_rs::Ui;
+    use nrg::Ui;
     use std::time::{Duration, Instant};
 
     fn temp_root(tag: &str) -> PathBuf {

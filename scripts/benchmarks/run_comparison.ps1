@@ -1,6 +1,6 @@
 # BIZ-003 comparison runner (backlog B-194)
 #
-# Measures the same three numbers for native-gui-rs and the framework
+# Measures the same three numbers for nrg and the framework
 # comparators, with one protocol:
 #   1. release binary size (the exe that ships in target/release),
 #   2. time-to-window: median of `-Runs` cold launches, measured from process
@@ -166,7 +166,7 @@ function Measure-WorkingSet {
 # exe = path relative to build_dir; title = the window title the app shows.
 $targets = @(
     [pscustomobject]@{
-        name = 'native-gui-rs'
+        name = 'nrg'
         note = 'gui_widget_window example, windows-backend feature (Win32 controls)'
         build_dir = $root
         build_args = @('build', '--release', '--example', 'gui_widget_window', '--features', 'windows-backend')
@@ -379,7 +379,7 @@ $date = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm') + ' UTC'
 $doc = @'
 # Framework Comparison (BIZ-003)
 
-Measured comparison evidence for `native-gui-rs` against framework
+Measured comparison evidence for `nrg` against framework
 comparators (backlog **B-194**). Every number was produced by
 `scripts/benchmarks/run_comparison.ps1` on the host below; nothing here is
 estimated. Cells that could not be exercised say `not-run` and why.
@@ -403,7 +403,7 @@ Interpreting the columns:
 
 - **Release exe** is the single executable in `target/release`. It excludes
   runtime prerequisites such as WebView2 (Tauri) or GTK4 (the Linux
-  native-gui-rs lane), which are called out per row.
+  nrg lane), which are called out per row.
 - **Time-to-window** measures process start to first visible window and
   includes runtime initialization (WebView2 startup for Tauri, GL/wgpu surface
   setup for egui/iced). It is a cold-launch median on a host that was running
@@ -458,19 +458,19 @@ Prerequisites: a Rust toolchain; network access for the first comparator build
 on first run, ~100 MB); Node.js/npm plus `npx` for the Electron and Tauri
 package cells; the WebView2 runtime for the Tauri rows (preinstalled on current
 Windows 10/11). The comparator apps live under `scripts/benchmarks/apps/` as
-standalone crates and are deliberately outside the native-gui-rs workspace, so
+standalone crates and are deliberately outside the nrg workspace, so
 `cargo test` / `cargo check --examples` never build them.
 
 On non-Windows hosts the script still regenerates the binary-size column and
 marks window-based cells `not-run (window measurement is Windows-only)`; GTK /
-Cocoa numbers for the native-gui-rs lane belong to those platforms' own lanes,
+Cocoa numbers for the nrg lane belong to those platforms' own lanes,
 matching the per-lane evidence rules in `docs/benchmarks/benchmark-results.md`.
 
 ## What this does *not* claim
 
 - No cross-framework **latency** comparison: event-dispatch and layout numbers
   are only meaningful inside each framework's own event model. The
-  native-gui-rs side lives in `docs/benchmarks/benchmark-results.md` (B-326).
+  nrg side lives in `docs/benchmarks/benchmark-results.md` (B-326).
 - Electron runtime + minimal app are measured in the section above (B-357,
   landed 2026-09-25). Electron packaging beyond npm (electron-builder/forge
   installers, install-time memory) and the Tauri MSI (WiX) bundle stay

@@ -58,7 +58,7 @@ surface, light text, a brighter accent). Both are `const`-like plain values you 
 construct, compare, and — if your product has a brand palette — clone and modify:
 
 ```rust
-use native_gui_rs::{Theme, Color};
+use nrg::{Theme, Color};
 
 let mut theme = Theme::light();
 theme.colors.accent = Color::rgb(0x7A, 0x1F, 0x89);   // your brand
@@ -145,6 +145,10 @@ The library's brand guidance (`docs/business/brand-guidelines.md`) is the same a
 to product work: pick token-level colors, expect the platform to own the details it
 owns, and verify visually per lane (Chapter 25 is that process).
 
+The repository uses one gear-window mark across its logo assets and Example
+Browser. `docs/screenshots/brand/mark.svg` is the canonical artwork; the
+Example Browser's `examples/assets/nrg_mark.png` is its 96px raster version.
+
 ![Background colors applied per widget](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)
 *Figure 12.2: Dynamic background color customization across container and control hierarchy on Windows Win32 (gui_widget_background_colors).*
 
@@ -193,7 +197,7 @@ its sharpest:
   maximum platform fidelity, or portable-with-native-fallback.
 
 ```rust
-use native_gui_rs::{ArtCapabilities, IconRole, IconSize};
+use nrg::{ArtCapabilities, IconRole, IconSize};
 
 let art: ArtCapabilities = ui.art_capabilities();
 let icon = if art.native_stock_icons {
@@ -262,7 +266,7 @@ invent one:
   application re-renders the strings it owns from the new lookups.
 
 ```rust
-use native_gui_rs::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
+use nrg::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
 
 let mut catalog = MessageCatalog::new();
 catalog.insert("app.title", "Notizen");
@@ -355,7 +359,7 @@ and Urdu (`ur`)—introduce two distinct layout challenges:
 The helper `is_rtl_locale(locale: &Locale) -> bool` inspects the primary language subtag:
 
 ```rust
-use native_gui_rs::i18n::{Locale, is_rtl_locale};
+use nrg::i18n::{Locale, is_rtl_locale};
 
 let ar = Locale::parse("ar-EG");
 let en = Locale::parse("en-US");
@@ -381,7 +385,7 @@ the text span in Unicode directional isolates:
 - **Pop Directional Isolate (PDI, `U+2069`)** at the end.
 
 ```rust
-use native_gui_rs::i18n::{Locale, isolate_text};
+use nrg::i18n::{Locale, isolate_text};
 
 let ar = Locale::parse("ar");
 let filename = "budget_2026.csv";
@@ -520,7 +524,7 @@ When configuring custom typography through `FontDescriptor` (or using `FontDialo
 always specify the preferred typeface family name without attempting to force universal coverage:
 
 ```rust
-use native_gui_rs::pickers::{FontDescriptor, FontWeight};
+use nrg::pickers::{FontDescriptor, FontWeight};
 
 // Portable, robust font descriptor:
 let font = FontDescriptor {
@@ -540,7 +544,7 @@ Here is a complete, runnable example demonstrating how to combine `Localizer`, `
 CLDR cardinal plurals, number formatting, and BiDi isolation in a native application:
 
 ```rust
-use native_gui_rs::i18n::{
+use nrg::i18n::{
     format_number, isolate_text, is_rtl_locale,
     Locale, Localizer, MessageCatalog, PluralCategory,
 };

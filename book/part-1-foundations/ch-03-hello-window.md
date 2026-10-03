@@ -21,7 +21,7 @@ This is the starter-template listing from `starter-template/src/main.rs`, adapte
 for the book as the canonical "first app" of the project:
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 #[derive(Clone)]
 enum Msg {
@@ -120,13 +120,13 @@ For your own application, mirror the starter template's manifest
 
 ```toml
 [dependencies]
-native-gui-rs = { version = "0.1", default-features = false }
+nrg = { version = "0.1", default-features = false }
 
 [features]
 default = []
-windows-backend = ["native-gui-rs/windows-backend"]
-gtk-backend = ["native-gui-rs/gtk-backend"]
-cocoa-backend = ["native-gui-rs/cocoa-backend"]
+windows-backend = ["nrg/windows-backend"]
+gtk-backend = ["nrg/gtk-backend"]
+cocoa-backend = ["nrg/cocoa-backend"]
 ```
 
 The backend features resolve to platform-specific dependencies through target gates
@@ -217,10 +217,10 @@ shows the patterns.
 public primitives you can drive yourself:
 
 ```rust
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
+use nrg::backend::mock::MockBackend;
+use nrg::{ContainerDirection, Ui, WidgetKind};
 
-fn main() -> native_gui_rs::GuiResult<()> {
+fn main() -> nrg::GuiResult<()> {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 

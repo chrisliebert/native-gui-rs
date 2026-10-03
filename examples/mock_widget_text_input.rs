@@ -7,8 +7,8 @@
 //! applies accepted text through `Ui::set_text` (a commit is a notification,
 //! not a model write), while a dismissal never touches the field.
 
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{GuiError, Ui, UiEvent, WidgetId, WidgetKind, WidgetSpec};
+use nrg::backend::mock::MockBackend;
+use nrg::{GuiError, Ui, UiEvent, WidgetId, WidgetKind, WidgetSpec};
 
 /// Mirrors the corpus in `gui_widget_text_input.rs`.
 const COMMANDS: [&str; 30] = [

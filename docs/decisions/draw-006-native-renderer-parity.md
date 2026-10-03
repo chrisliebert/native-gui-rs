@@ -19,7 +19,7 @@
 
 ## 1. Executive Summary & Problem Statement
 
-The native-gui-rs drawing model is strictly **retained** and **backend-agnostic**. Applications do not paint imperatively inside OS expose callbacks. Instead, the application records vector commands into an immutable `CanvasScene` via `CanvasRecorder` on the UI thread (DRAW-004). The scene is submitted to the library via `Ui::set_canvas_scene`.
+The nrg drawing model is strictly **retained** and **backend-agnostic**. Applications do not paint imperatively inside OS expose callbacks. Instead, the application records vector commands into an immutable `CanvasScene` via `CanvasRecorder` on the UI thread (DRAW-004). The scene is submitted to the library via `Ui::set_canvas_scene`.
 
 This document establishes the **normative execution contract** that every native backend must honor when rendering a retained `CanvasScene`:
 
@@ -31,7 +31,7 @@ This document establishes the **normative execution contract** that every native
    - **Headless / Test:** `MockBackend` reference command verification and `tiny-skia` deterministic reference rasterization.
 
 2. **Inversion-of-Control Elimination (Zero Paint Callbacks):**
-   Classic desktop GUI toolkits (wxWidgets `EVT_PAINT`, Win32 raw `WM_PAINT`, Qt `paintEvent`) invert control by invoking user callbacks during the OS paint pass. In modern composited window managers (Windows DWM, Wayland compositors, macOS WindowServer), executing application code inside paint handlers triggers re-entrancy bugs, synchronization deadlocks, missed damage regions, layout recalculation thrashing, and dropped frames. native-gui-rs eliminates paint callbacks entirely: the OS paint pass consumes only pre-validated, immutable retained scene data.
+   Classic desktop GUI toolkits (wxWidgets `EVT_PAINT`, Win32 raw `WM_PAINT`, Qt `paintEvent`) invert control by invoking user callbacks during the OS paint pass. In modern composited window managers (Windows DWM, Wayland compositors, macOS WindowServer), executing application code inside paint handlers triggers re-entrancy bugs, synchronization deadlocks, missed damage regions, layout recalculation thrashing, and dropped frames. nrg eliminates paint callbacks entirely: the OS paint pass consumes only pre-validated, immutable retained scene data.
 
 3. **Pixel-Perfect Alignment and Coordinate Guarantees:**
    All public drawing extents, path coordinates, and pointer input events operate in **96-DPI Device-Independent Pixels (DIPs)**. Vector geometry, clipping boundaries, and pointer hit-testing must maintain sub-pixel mathematical alignment across fractional display scaling (100%, 125%, 150%, 175%, 200%, 250%, 300%).
@@ -161,7 +161,7 @@ pub enum CanvasDamage {
 
 ### 5.1 The 96-DPI DIP Standard
 
-All coordinates, sizes, thicknesses, radii, and font sizes in native-gui-rs are expressed in **Device-Independent Pixels (DIPs)** where:
+All coordinates, sizes, thicknesses, radii, and font sizes in nrg are expressed in **Device-Independent Pixels (DIPs)** where:
 $$1 \text{ DIP} = \frac{1}{96} \text{ inch}$$
 
 At 100% display scaling (standard density), 1 DIP corresponds to exactly 1.0 physical device pixel.

@@ -12,8 +12,8 @@
 mod artprov_core;
 
 use artprov_core::{ArtprovDemo, NATIVE_ROLES, PREVIEW_ROLES, PREVIEW_SCALE};
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{
+use nrg::backend::mock::MockBackend;
+use nrg::{
     ArtCapabilities, GuiError, IconRole, IconSize, IconSource, ThemeMode, Ui, UiEvent, WidgetId,
 };
 
@@ -99,9 +99,9 @@ fn main() {
         for size in IconSize::ALL {
             for mode in [ThemeMode::Light, ThemeMode::Dark] {
                 let first =
-                    native_gui_rs::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
+                    nrg::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
                 let second =
-                    native_gui_rs::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
+                    nrg::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
                 coverage &= first.width == size.pixels() * PREVIEW_SCALE
                     && first.height == size.pixels() * PREVIEW_SCALE
                     && first.has_visible_pixels()

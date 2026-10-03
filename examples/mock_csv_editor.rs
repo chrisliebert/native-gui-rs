@@ -4,9 +4,9 @@
 mod csv_editor;
 
 use csv_editor::shell::CsvEditorApp;
-use native_gui_rs::app::App;
-use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{AppFlow, GuiResult, Ui, UiEvent};
+use nrg::app::App;
+use nrg::backend::mock::MockBackend;
+use nrg::{AppFlow, GuiResult, Ui, UiEvent};
 use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -28,14 +28,14 @@ fn main() -> GuiResult<()> {
         sample.push_str(&format!("item-{number},{number}\n"));
     }
     fs::write(&path, sample)
-        .map_err(|error| native_gui_rs::GuiError::Backend(error.to_string()))?;
+        .map_err(|error| nrg::GuiError::Backend(error.to_string()))?;
 
     let mut ui = Ui::new(MockBackend::default());
     let mut app = CsvEditorApp::new();
     let window = app.build(&mut ui)?;
     let ids = app
         .widget_ids()
-        .ok_or_else(|| native_gui_rs::GuiError::Backend("CSV widgets were not built".into()))?;
+        .ok_or_else(|| nrg::GuiError::Backend("CSV widgets were not built".into()))?;
     assert_eq!(window, ids.window);
     assert_eq!(ui.backend().shown, vec![window]);
     let initial_grid_size = ui.widget(ids.grid).and_then(|spec| spec.size);
@@ -218,6 +218,144 @@ fn main() -> GuiResult<()> {
         Some("item-17")
     );
 
+    // Filter rows for "pears"
+    ui.set_text(ids.filter_input, "pears")?;
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: ids.filter_button,
+        },
+    )?;
+    assert_eq!(
+        ui.widget(ids.grid).map(|spec| spec.data_grid_rows.len()),
+        Some(2),
+        "filtered view should contain header row and matching row"
+    );
+    assert_eq!(
+        ui.widget(ids.grid)
+            .and_then(|spec| spec.data_grid_rows.get(1))
+            .and_then(|row| row.first())
+            .map(String::as_str),
+        Some("pears")
+    );
+
+    // Edit intended source row while filter is active
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::GridCellClicked {
+            widget_id: ids.grid,
+            row: 1,
+            col: 0,
+        },
+    )?;
+    ui.set_text(ids.inspector, "bosc-pears")?;
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: ids.apply,
+        },
+    )?;
+    assert_eq!(
+        ui.widget(ids.grid)
+            .and_then(|spec| spec.data_grid_rows.get(1))
+            .and_then(|row| row.first())
+            .map(String::as_str),
+        Some("bosc-pears")
+    );
+
+    // Undo edit under active filter
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: ids.undo,
+        },
+    )?;
+    assert_eq!(
+        ui.widget(ids.grid)
+            .and_then(|spec| spec.data_grid_rows.get(1))
+            .and_then(|row| row.first())
+            .map(String::as_str),
+        Some("pears")
+    );
+
+    // Validation check
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: ids.validate_button,
+        },
+    )?;
+    assert!(
+        ui.widget(ids.status)
+            .and_then(|spec| spec.text.as_deref())
+            .is_some_and(|text| text.contains("Validation:")),
+        "validation status should report issues summary"
+    );
+
+    // Export visible rows
+    let export_path = std::env::temp_dir().join(format!("nrg-mock-export-{}-{id}.csv", std::process::id()));
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::SelectionChanged {
+            widget_id: ids.export_button,
+            selected: Some(export_path.display().to_string()),
+            index: None,
+        },
+    )?;
+    assert!(export_path.exists(), "export visible should create file");
+    let exported = fs::read_to_string(&export_path)
+        .map_err(|error| nrg::GuiError::Backend(error.to_string()))?;
+    assert!(exported.contains("name,qty"));
+    assert!(exported.contains("pears,3"));
+    assert!(!exported.contains("item-10"), "hidden rows must not be exported");
+    let _ = fs::remove_file(export_path);
+
+    // Reset view
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: ids.reset_view,
+        },
+    )?;
+    assert_eq!(
+        ui.widget(ids.grid).map(|spec| spec.data_grid_rows.len()),
+        Some(16),
+        "reset view should restore full page"
+    );
+
+    // Sort column 0 ascending
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: ids.sort_button,
+        },
+    )?;
+    assert_eq!(
+        ui.widget(ids.grid)
+            .and_then(|spec| spec.data_grid_rows.get(1))
+            .and_then(|row| row.first())
+            .map(String::as_str),
+        Some("item-10"),
+        "sorted column 0 should place alphabetical item rows correctly"
+    );
+
+    // Reset view before close
+    dispatch(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: ids.reset_view,
+        },
+    )?;
+
     dispatch(
         &mut app,
         &mut ui,
@@ -230,7 +368,7 @@ fn main() -> GuiResult<()> {
         .confirm_requests
         .last()
         .map(|(token, title, _)| (*token, title.clone()))
-        .ok_or_else(|| native_gui_rs::GuiError::Backend("dirty close was not confirmed".into()))?;
+        .ok_or_else(|| nrg::GuiError::Backend("dirty close was not confirmed".into()))?;
     assert_eq!(title, "Discard CSV edits?");
     dispatch(
         &mut app,
@@ -245,11 +383,11 @@ fn main() -> GuiResult<()> {
 
     ui.show(window)?;
     println!(
-        "mock_csv_editor PASS — import, responsive paging, edit/history, keyboard/TSV clipboard and dirty-close guard; {} widgets",
+        "mock_csv_editor PASS — import, responsive paging, edit/history, filter/sort/validate/export, keyboard/TSV clipboard and dirty-close guard; {} widgets",
         ui.widget_count()
     );
     drop(app);
     drop(ui);
-    fs::remove_file(path).map_err(|error| native_gui_rs::GuiError::Backend(error.to_string()))?;
+    fs::remove_file(path).map_err(|error| nrg::GuiError::Backend(error.to_string()))?;
     Ok(())
 }

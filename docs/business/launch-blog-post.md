@@ -1,4 +1,4 @@
-# `native-gui-rs`: Rust Desktop Apps That Belong on the Desktop
+# `nrg`: Rust Desktop Apps That Belong on the Desktop
 
 > **Historical draft (2026-09-17).** This article predates the `nrg` branding and
 > current platform evidence. Its product-status and capability statements are not
@@ -10,11 +10,11 @@ There is a particular kind of desktop app that feels instantly right.
 
 Its menus behave like menus. Its text fields select text the way the operating system taught you to expect. Its dialogs, lists, keyboard shortcuts, resize behavior, and window chrome do not feel like a website wearing a desktop costume.
 
-That feeling is what `native-gui-rs` is built around.
+That feeling is what `nrg` is built around.
 
 ## One UI model, real controls underneath
 
-`native-gui-rs` gives Rust applications one shared widget and event API while keeping the platform implementation native:
+`nrg` gives Rust applications one shared widget and event API while keeping the platform implementation native:
 
 - **Windows** uses Win32 controls through `windows-rs`.
 - **Linux** uses GTK4 through `gtk4-rs`.
@@ -39,7 +39,7 @@ This is not a browser shell pretending to be a desktop application, and it is no
 
 Desktop UI tests are often forced into an awkward choice. They either run with a display server and become slow and brittle, or they stop testing the UI and test only isolated helper functions.
 
-The Mock backend gives `native-gui-rs` a better third option. The same `Ui` API can build a complete widget tree in memory, attach children, update properties, inject events, exercise clipboard and dialog flows, and run event dispatch without GTK, Win32, or a display.
+The Mock backend gives `nrg` a better third option. The same `Ui` API can build a complete widget tree in memory, attach children, update properties, inject events, exercise clipboard and dialog flows, and run event dispatch without GTK, Win32, or a display.
 
 ```bash
 cargo test
@@ -86,7 +86,7 @@ The editor and application surfaces are built from the same expanding vocabulary
 A native UI still starts with ordinary Rust code:
 
 ```rust
-use native_gui_rs::{Ui, WidgetKind};
+use nrg::{Ui, WidgetKind};
 
 let window = ui.create(WidgetKind::Window, Some("Tasks"))?;
 let button = ui.create(WidgetKind::Button, Some("Add task"))?;
@@ -102,7 +102,7 @@ The result is not a giant framework with a second programming language hidden in
 
 Because the hard part of desktop software is not making one more button appear. The hard part is making the whole product coherent: native enough to feel right, portable enough to maintain, testable enough to trust, and open enough that the people who depend on it can see where it is going.
 
-`native-gui-rs` is building that foundation in public. Every screenshot above represents more than a control: it represents shared API design, backend mapping, event semantics, examples, and tests moving together.
+`nrg` is building that foundation in public. Every screenshot above represents more than a control: it represents shared API design, backend mapping, event semantics, examples, and tests moving together.
 
 That is leverage. A contribution to the project does not fund a single cosmetic demo. It helps turn a reusable native foundation into a stronger platform for every application built on top of it.
 
@@ -127,6 +127,6 @@ The ask is simple: if native Rust desktop software matters to you, help make it 
 
 There is plenty left to build. The Cocoa backend needs to mature. More widgets need deeper parity across platforms. The editor needs more property controls and richer drag/resize workflows. The Canvas needs stronger native paint evidence. Those are tractable problems: the core is concrete, the examples are executable, and the test story is already part of the architecture.
 
-`native-gui-rs` is MIT-licensed and built in the open. If you care about Rust desktop software that feels at home on the operating system, this is a project worth watching, using, and improving.
+`nrg` is MIT-licensed and built in the open. If you care about Rust desktop software that feels at home on the operating system, this is a project worth watching, using, and improving.
 
-**[Explore `native-gui-rs` on GitHub](https://github.com/chrisliebert/native-gui-rs)**
+**[Explore `nrg` on GitHub](https://github.com/chrisliebert/native-gui-rs)**

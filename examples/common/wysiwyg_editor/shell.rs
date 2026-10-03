@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use native_gui_rs::{CanvasPrimitive, CanvasRect, CanvasScene, Color, WidgetKind};
+use nrg::{CanvasPrimitive, CanvasRect, CanvasScene, Color, WidgetKind};
 
 use super::commands::{EditorCommand, History, PropField, PropValue, DEFAULT_HISTORY_CAP};
 use super::document::{DesignDocument, DesignNode, LayoutProps, NodeId};

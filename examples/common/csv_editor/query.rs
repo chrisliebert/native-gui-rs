@@ -1,4 +1,4 @@
-//! Incremental, disk-backed row filtering and explicit visible-row export.
+//! Incremental, disk-backed row filtering, sorting, validation, and explicit visible-row export.
 
 use std::error::Error;
 use std::fmt;
@@ -11,6 +11,7 @@ use super::parser::{FormatMetadata, HeaderMode, NewlineStyle, RecordTotal};
 use super::storage::{CancellationToken, RecordId, ScratchFile, ScratchSpace, StorageError};
 
 pub const MAX_QUERY_STEP_RECORDS: u64 = 256;
+pub const MAX_SORT_CHUNK_RECORDS: usize = 256;
 pub const MAX_VALIDATION_STEP_RECORDS: u64 = 128;
 pub const MAX_QUERY_TERM_BYTES: usize = 1 << 20;
 
@@ -95,14 +96,14 @@ pub struct DiskRecordProjection {
 }
 
 impl DiskRecordProjection {
-    fn new(scratch: &ScratchSpace) -> Result<Self, QueryError> {
+    pub fn new(scratch: &ScratchSpace) -> Result<Self, QueryError> {
         Ok(Self {
             file: scratch.create_file()?,
             count: 0,
         })
     }
 
-    fn push(&mut self, id: RecordId) -> Result<(), QueryError> {
+    pub fn push(&mut self, id: RecordId) -> Result<(), QueryError> {
         self.file.append(&id.get().to_le_bytes())?;
         self.count = self
             .count
@@ -140,6 +141,27 @@ impl DiskRecordProjection {
     }
 }
 
+pub fn project_all_data(
+    document: &CsvEditorDocument,
+    scratch: &ScratchSpace,
+) -> Result<DiskRecordProjection, QueryError> {
+    if !document.is_complete() {
+        return Err(QueryError::DocumentIncomplete);
+    }
+    let total = match document.total() {
+        RecordTotal::Exact(total) => total,
+        RecordTotal::Unknown | RecordTotal::Provisional(_) => {
+            return Err(QueryError::DocumentIncomplete);
+        }
+    };
+    let data_start = header_record_count(document.header_mode());
+    let mut projection = DiskRecordProjection::new(scratch)?;
+    for id in data_start..total {
+        projection.push(RecordId::new(id))?;
+    }
+    Ok(projection)
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LiteralFilter {
     pub needle: String,
@@ -152,6 +174,14 @@ impl LiteralFilter {
         Self {
             needle: needle.into(),
             column: None,
+            case_sensitive,
+        }
+    }
+
+    pub fn column(column: usize, needle: impl Into<String>, case_sensitive: bool) -> Self {
+        Self {
+            needle: needle.into(),
+            column: Some(column),
             case_sensitive,
         }
     }
@@ -276,12 +306,314 @@ impl LiteralQueryJob {
             Err(QueryError::ProjectionIncomplete)
         }
     }
+
+    pub fn into_projection(self) -> Result<DiskRecordProjection, QueryError> {
+        if self.complete {
+            Ok(self.projection)
+        } else {
+            Err(QueryError::ProjectionIncomplete)
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SortDirection {
+    Ascending,
+    Descending,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SortProgress {
+    pub processed: u64,
+    pub total: u64,
+    pub complete: bool,
+}
+
+struct ActiveMergeJob {
+    run_a: DiskRecordProjection,
+    run_b: DiskRecordProjection,
+    idx_a: u64,
+    idx_b: u64,
+    target: DiskRecordProjection,
+}
+
+pub struct SortJob<'a> {
+    scratch: &'a ScratchSpace,
+    column: usize,
+    direction: SortDirection,
+    data_start: u64,
+    total_records: u64,
+    next_input_index: u64,
+    input_projection: Option<DiskRecordProjection>,
+    runs: Vec<DiskRecordProjection>,
+    active_merge: Option<ActiveMergeJob>,
+    output: Option<DiskRecordProjection>,
+    complete: bool,
+}
+
+impl<'a> SortJob<'a> {
+    pub fn new(
+        document: &CsvEditorDocument,
+        scratch: &'a ScratchSpace,
+        column: usize,
+        direction: SortDirection,
+    ) -> Result<Self, QueryError> {
+        if !document.is_complete() {
+            return Err(QueryError::DocumentIncomplete);
+        }
+        if column >= document.width_stats().max {
+            return Err(QueryError::InvalidColumn(column));
+        }
+        let total = match document.total() {
+            RecordTotal::Exact(total) => total,
+            RecordTotal::Unknown | RecordTotal::Provisional(_) => {
+                return Err(QueryError::DocumentIncomplete);
+            }
+        };
+        let data_start = header_record_count(document.header_mode());
+        let total_records = total.saturating_sub(data_start);
+        Ok(Self {
+            scratch,
+            column,
+            direction,
+            data_start,
+            total_records,
+            next_input_index: 0,
+            input_projection: None,
+            runs: Vec::new(),
+            active_merge: None,
+            output: None,
+            complete: total_records == 0,
+        })
+    }
+
+    pub fn new_with_projection(
+        document: &CsvEditorDocument,
+        scratch: &'a ScratchSpace,
+        input_projection: DiskRecordProjection,
+        column: usize,
+        direction: SortDirection,
+    ) -> Result<Self, QueryError> {
+        if !document.is_complete() {
+            return Err(QueryError::DocumentIncomplete);
+        }
+        if column >= document.width_stats().max {
+            return Err(QueryError::InvalidColumn(column));
+        }
+        let total_records = input_projection.len();
+        Ok(Self {
+            scratch,
+            column,
+            direction,
+            data_start: 0,
+            total_records,
+            next_input_index: 0,
+            input_projection: Some(input_projection),
+            runs: Vec::new(),
+            active_merge: None,
+            output: None,
+            complete: total_records == 0,
+        })
+    }
+
+    pub fn step(
+        &mut self,
+        document: &mut CsvEditorDocument,
+        max_records: u64,
+        cancellation: &CancellationToken,
+    ) -> Result<SortProgress, QueryError> {
+        if self.complete {
+            return Ok(SortProgress {
+                processed: self.total_records,
+                total: self.total_records,
+                complete: true,
+            });
+        }
+        if !document.is_complete() {
+            return Err(QueryError::DocumentIncomplete);
+        }
+
+        // Phase 1: Generate sorted runs
+        if self.next_input_index < self.total_records {
+            let chunk_limit = (max_records as usize)
+                .min(MAX_SORT_CHUNK_RECORDS)
+                .max(1);
+            let end = (self.next_input_index + chunk_limit as u64).min(self.total_records);
+            let mut chunk: Vec<(String, RecordId)> =
+                Vec::with_capacity((end - self.next_input_index) as usize);
+
+            while self.next_input_index < end {
+                cancellation.check()?;
+                let id = if let Some(ref mut input) = self.input_projection {
+                    input.get(self.next_input_index, cancellation)?
+                } else {
+                    RecordId::new(self.data_start + self.next_input_index)
+                };
+                let rec = document.record(id, cancellation)?;
+                let val = rec.cell(self.column).unwrap_or("").to_owned();
+                chunk.push((val, id));
+                self.next_input_index += 1;
+            }
+
+            let direction = self.direction;
+            chunk.sort_by(|(val_a, id_a), (val_b, id_b)| {
+                let cmp = match direction {
+                    SortDirection::Ascending => val_a.cmp(val_b),
+                    SortDirection::Descending => val_b.cmp(val_a),
+                };
+                if cmp == std::cmp::Ordering::Equal {
+                    id_a.get().cmp(&id_b.get())
+                } else {
+                    cmp
+                }
+            });
+
+            let mut run_proj = DiskRecordProjection::new(self.scratch)?;
+            for (_val, id) in chunk {
+                run_proj.push(id)?;
+            }
+            self.runs.push(run_proj);
+
+            if self.next_input_index >= self.total_records && self.runs.len() <= 1 {
+                self.output = self.runs.pop();
+                if self.output.is_none() {
+                    self.output = Some(DiskRecordProjection::new(self.scratch)?);
+                }
+                self.complete = true;
+            }
+
+            return Ok(SortProgress {
+                processed: self.next_input_index,
+                total: self.total_records,
+                complete: self.complete,
+            });
+        }
+
+        // Phase 2: Merge runs
+        if self.runs.len() <= 1 && self.active_merge.is_none() {
+            self.output = self.runs.pop();
+            if self.output.is_none() {
+                self.output = Some(DiskRecordProjection::new(self.scratch)?);
+            }
+            self.complete = true;
+            return Ok(SortProgress {
+                processed: self.total_records,
+                total: self.total_records,
+                complete: true,
+            });
+        }
+
+        if self.active_merge.is_none() && self.runs.len() >= 2 {
+            let run_a = self.runs.remove(0);
+            let run_b = self.runs.remove(0);
+            self.active_merge = Some(ActiveMergeJob {
+                run_a,
+                run_b,
+                idx_a: 0,
+                idx_b: 0,
+                target: DiskRecordProjection::new(self.scratch)?,
+            });
+        }
+
+        if let Some(mut merge) = self.active_merge.take() {
+            let mut steps = 0;
+            let step_limit = max_records.max(1);
+
+            while steps < step_limit
+                && merge.idx_a < merge.run_a.len()
+                && merge.idx_b < merge.run_b.len()
+            {
+                cancellation.check()?;
+                let id_a = merge.run_a.get(merge.idx_a, cancellation)?;
+                let id_b = merge.run_b.get(merge.idx_b, cancellation)?;
+                let rec_a = document.record(id_a, cancellation)?;
+                let rec_b = document.record(id_b, cancellation)?;
+                let val_a = rec_a.cell(self.column).unwrap_or("");
+                let val_b = rec_b.cell(self.column).unwrap_or("");
+
+                let cmp = match self.direction {
+                    SortDirection::Ascending => val_a.cmp(val_b),
+                    SortDirection::Descending => val_b.cmp(val_a),
+                };
+                let pick_a = match cmp {
+                    std::cmp::Ordering::Less => true,
+                    std::cmp::Ordering::Greater => false,
+                    std::cmp::Ordering::Equal => id_a.get() <= id_b.get(),
+                };
+                if pick_a {
+                    merge.target.push(id_a)?;
+                    merge.idx_a += 1;
+                } else {
+                    merge.target.push(id_b)?;
+                    merge.idx_b += 1;
+                }
+                steps += 1;
+            }
+
+            if merge.idx_a >= merge.run_a.len() {
+                while steps < step_limit && merge.idx_b < merge.run_b.len() {
+                    cancellation.check()?;
+                    let id_b = merge.run_b.get(merge.idx_b, cancellation)?;
+                    merge.target.push(id_b)?;
+                    merge.idx_b += 1;
+                    steps += 1;
+                }
+            } else if merge.idx_b >= merge.run_b.len() {
+                while steps < step_limit && merge.idx_a < merge.run_a.len() {
+                    cancellation.check()?;
+                    let id_a = merge.run_a.get(merge.idx_a, cancellation)?;
+                    merge.target.push(id_a)?;
+                    merge.idx_a += 1;
+                    steps += 1;
+                }
+            }
+
+            if merge.idx_a >= merge.run_a.len() && merge.idx_b >= merge.run_b.len() {
+                self.runs.push(merge.target);
+                if self.runs.len() == 1 {
+                    self.output = self.runs.pop();
+                    self.complete = true;
+                }
+            } else {
+                self.active_merge = Some(merge);
+            }
+        }
+
+        Ok(SortProgress {
+            processed: if self.complete {
+                self.total_records
+            } else {
+                self.next_input_index.saturating_sub(1)
+            },
+            total: self.total_records,
+            complete: self.complete,
+        })
+    }
+
+    pub fn projection(&mut self) -> Result<&mut DiskRecordProjection, QueryError> {
+        if self.complete {
+            self.output
+                .as_mut()
+                .ok_or(QueryError::ProjectionIncomplete)
+        } else {
+            Err(QueryError::ProjectionIncomplete)
+        }
+    }
+
+    pub fn into_projection(mut self) -> Result<DiskRecordProjection, QueryError> {
+        if self.complete {
+            self.output.take().ok_or(QueryError::ProjectionIncomplete)
+        } else {
+            Err(QueryError::ProjectionIncomplete)
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ValidationRule {
     Required,
     Number,
+    Date,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -347,17 +679,19 @@ impl ValidationJob {
             cancellation.check()?;
             let id = RecordId::new(self.next_record);
             let record = document.record(id, cancellation)?;
-            if record
+            let is_issue = record
                 .fields
                 .get(self.column)
                 .map_or(true, |value| match self.rule {
                     ValidationRule::Required => value.trim().is_empty(),
-                    ValidationRule::Number => value
-                        .trim()
-                        .parse::<f64>()
-                        .map_or(true, |number| !number.is_finite()),
-                })
-            {
+                    ValidationRule::Number => {
+                        let trimmed = value.trim();
+                        trimmed.is_empty()
+                            || trimmed.parse::<f64>().map_or(true, |num| !num.is_finite())
+                    }
+                    ValidationRule::Date => !is_valid_calendar_date(value),
+                });
+            if is_issue {
                 issues.push(ValidationIssue {
                     record_id: id,
                     column: self.column,
@@ -380,6 +714,98 @@ impl ValidationJob {
             issues,
         ))
     }
+}
+
+pub fn is_valid_calendar_date(s: &str) -> bool {
+    let s = s.trim();
+    let separator = if s.contains('-') {
+        '-'
+    } else if s.contains('/') {
+        '/'
+    } else {
+        return false;
+    };
+    let parts: Vec<&str> = s.split(separator).collect();
+    if parts.len() != 3 {
+        return false;
+    }
+    let (year_str, month_str, day_str) = (parts[0], parts[1], parts[2]);
+    if year_str.len() != 4 || month_str.len() != 2 || day_str.len() != 2 {
+        return false;
+    }
+    let Ok(year) = year_str.parse::<u32>() else {
+        return false;
+    };
+    let Ok(month) = month_str.parse::<u32>() else {
+        return false;
+    };
+    let Ok(day) = day_str.parse::<u32>() else {
+        return false;
+    };
+    if !(1..=9999).contains(&year) || !(1..=12).contains(&month) || day < 1 {
+        return false;
+    }
+    let is_leap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+    let max_days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if is_leap {
+                29
+            } else {
+                28
+            }
+        }
+        _ => return false,
+    };
+    day <= max_days
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HeaderIssueKind {
+    Empty,
+    Duplicate,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HeaderIssue {
+    pub column: usize,
+    pub name: String,
+    pub kind: HeaderIssueKind,
+}
+
+pub fn validate_headers(
+    document: &mut CsvEditorDocument,
+    cancellation: &CancellationToken,
+) -> Result<Vec<HeaderIssue>, QueryError> {
+    if !document.is_complete() {
+        return Err(QueryError::DocumentIncomplete);
+    }
+    if document.header_mode() != HeaderMode::Present || document.total() == RecordTotal::Exact(0) {
+        return Ok(Vec::new());
+    }
+    let header_record = document.record(RecordId::new(0), cancellation)?;
+    let mut issues = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for (col, field) in header_record.fields.iter().enumerate() {
+        let trimmed = field.trim();
+        if trimmed.is_empty() {
+            issues.push(HeaderIssue {
+                column: col,
+                name: field.clone(),
+                kind: HeaderIssueKind::Empty,
+            });
+        } else if seen.iter().any(|s| s == trimmed) {
+            issues.push(HeaderIssue {
+                column: col,
+                name: field.clone(),
+                kind: HeaderIssueKind::Duplicate,
+            });
+        } else {
+            seen.push(trimmed.to_owned());
+        }
+    }
+    Ok(issues)
 }
 
 fn header_record_count(mode: HeaderMode) -> u64 {
@@ -430,4 +856,247 @@ fn csv_writer<W: Write>(format: FormatMetadata, output: W) -> csv::Writer<W> {
         builder.double_quote(false).escape(b'\\');
     };
     builder.from_writer(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::document::{CellEdit, CsvEditorDocument};
+    use super::super::parser::{ConfirmedImport, CsvSource, Dialect, HeaderMode, ParserLimits};
+    use super::super::storage::{CancellationToken, RecordId, ScratchSpace, StorageConfig};
+    use super::*;
+    use std::fs::{self, File};
+    use std::io::Write;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_TEST_ID: AtomicU64 = AtomicU64::new(100);
+
+    struct TempFixture(PathBuf);
+
+    impl TempFixture {
+        fn new(bytes: &[u8]) -> Self {
+            let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
+            let dir = std::env::temp_dir().join(format!("nrg-query-test-{}-{id}", std::process::id()));
+            fs::create_dir_all(&dir).expect("create test temp dir");
+            let file_path = dir.join("test.csv");
+            File::create(&file_path)
+                .and_then(|mut f| f.write_all(bytes))
+                .expect("write test csv");
+            Self(dir)
+        }
+
+        fn csv_path(&self) -> PathBuf {
+            self.0.join("test.csv")
+        }
+    }
+
+    impl Drop for TempFixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn open_test_doc(bytes: &[u8]) -> (TempFixture, ScratchSpace, CsvEditorDocument) {
+        let fixture = TempFixture::new(bytes);
+        let scratch = ScratchSpace::create(&fixture.0, 16 * 1024 * 1024).expect("create scratch");
+        let config = StorageConfig::new(3, 64, 1024 * 1024, 1024 * 1024).expect("storage config");
+        let limits = ParserLimits {
+            max_field_bytes: 1024,
+            max_record_bytes: 4096,
+            max_columns: 16,
+            sniff_bytes: 4096,
+            sniff_records: 32,
+            preview_records: 64,
+            preview_bytes: 16 * 1024,
+        };
+        let cancellation = CancellationToken::new();
+        let source = CsvSource::open(&fixture.csv_path(), config, limits, &cancellation).expect("open source");
+        let mut parsed = source
+            .into_document(
+                ConfirmedImport::explicit(Dialect::default(), HeaderMode::Present).expect("valid import"),
+                &scratch,
+            )
+            .expect("create parsed document");
+        parsed.index_all(&cancellation).expect("index all");
+        (fixture, scratch, CsvEditorDocument::new(parsed))
+    }
+
+    #[test]
+    fn sort_ascending_and_descending_with_original_order_ties() {
+        let (_fix, scratch, mut doc) = open_test_doc(
+            b"name,category,rank\ncherry,fruit,2\nbanana,fruit,1\napple,fruit,1\ndate,fruit,1\n",
+        );
+        let cancellation = CancellationToken::new();
+
+        // Sort by rank (column 2) ascending: rank 1 has banana, apple, date with equal rank.
+        // Original order ties must be: banana (id 2), apple (id 3), date (id 4), then cherry (id 1, rank 2).
+        let mut job = SortJob::new(&doc, &scratch, 2, SortDirection::Ascending).expect("create sort job");
+        while !job.step(&mut doc, 10, &cancellation).expect("step").complete {}
+        let mut proj = job.into_projection().expect("projection");
+        assert_eq!(proj.len(), 4);
+        assert_eq!(proj.get(0, &cancellation).unwrap(), RecordId::new(2)); // banana
+        assert_eq!(proj.get(1, &cancellation).unwrap(), RecordId::new(3)); // apple
+        assert_eq!(proj.get(2, &cancellation).unwrap(), RecordId::new(4)); // date
+        assert_eq!(proj.get(3, &cancellation).unwrap(), RecordId::new(1)); // cherry
+
+        // Sort by name (column 0) ascending: apple, banana, cherry, date
+        let mut job = SortJob::new(&doc, &scratch, 0, SortDirection::Ascending).expect("create sort job");
+        while !job.step(&mut doc, 10, &cancellation).expect("step").complete {}
+        let mut proj = job.into_projection().expect("projection");
+        assert_eq!(proj.len(), 4);
+        assert_eq!(proj.get(0, &cancellation).unwrap(), RecordId::new(3)); // apple
+        assert_eq!(proj.get(1, &cancellation).unwrap(), RecordId::new(2)); // banana
+        assert_eq!(proj.get(2, &cancellation).unwrap(), RecordId::new(1)); // cherry
+        assert_eq!(proj.get(3, &cancellation).unwrap(), RecordId::new(4)); // date
+
+        // Sort by name (column 0) descending: date, cherry, banana, apple
+        let mut job = SortJob::new(&doc, &scratch, 0, SortDirection::Descending).expect("create sort job");
+        while !job.step(&mut doc, 10, &cancellation).expect("step").complete {}
+        let mut proj = job.into_projection().expect("projection");
+        assert_eq!(proj.get(0, &cancellation).unwrap(), RecordId::new(4)); // date
+        assert_eq!(proj.get(1, &cancellation).unwrap(), RecordId::new(1)); // cherry
+        assert_eq!(proj.get(2, &cancellation).unwrap(), RecordId::new(2)); // banana
+        assert_eq!(proj.get(3, &cancellation).unwrap(), RecordId::new(3)); // apple
+    }
+
+    #[test]
+    fn sort_over_active_filter_projection() {
+        let (_fix, scratch, mut doc) = open_test_doc(
+            b"name,kind\npeach,fruit\ncarrot,vegetable\npear,fruit\nplum,fruit\n",
+        );
+        let cancellation = CancellationToken::new();
+
+        // Filter for "fruit"
+        let mut filter_job = LiteralQueryJob::new(
+            &doc,
+            &scratch,
+            LiteralFilter::column(1, "fruit", false),
+        )
+        .expect("filter job");
+        while !filter_job.step(&mut doc, 10, &cancellation).expect("step").complete {}
+        let filtered_proj = filter_job.into_projection().expect("filter projection");
+        assert_eq!(filtered_proj.len(), 3); // peach (1), pear (3), plum (4)
+
+        // Sort filtered rows by name (column 0) ascending: peach, pear, plum
+        let mut sort_job = SortJob::new_with_projection(
+            &doc,
+            &scratch,
+            filtered_proj,
+            0,
+            SortDirection::Ascending,
+        )
+        .expect("sort job");
+        while !sort_job.step(&mut doc, 10, &cancellation).expect("step").complete {}
+        let mut sorted = sort_job.into_projection().expect("sorted projection");
+        assert_eq!(sorted.len(), 3);
+        assert_eq!(sorted.get(0, &cancellation).unwrap(), RecordId::new(1)); // peach
+        assert_eq!(sorted.get(1, &cancellation).unwrap(), RecordId::new(3)); // pear
+        assert_eq!(sorted.get(2, &cancellation).unwrap(), RecordId::new(4)); // plum
+    }
+
+    #[test]
+    fn validation_rules_and_fixtures() {
+        let (_fix, _scratch, mut doc) = open_test_doc(
+            b"id,val,date\n1,123.45,2026-10-03\n2,,2024-02-29\n3,not-num,2025-02-29\n4,1.2e3,bad-date\n",
+        );
+        let cancellation = CancellationToken::new();
+
+        // Required validation on column 1: record 2 is empty
+        let mut job = ValidationJob::new(&doc, 1, ValidationRule::Required).unwrap();
+        let (prog, issues) = job.step(&mut doc, 100, &cancellation).unwrap();
+        assert!(prog.complete);
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].record_id, RecordId::new(2));
+
+        // Numeric validation on column 1: record 2 (empty) and record 3 ("not-num") are issues
+        let mut job = ValidationJob::new(&doc, 1, ValidationRule::Number).unwrap();
+        let (prog, issues) = job.step(&mut doc, 100, &cancellation).unwrap();
+        assert!(prog.complete);
+        assert_eq!(issues.len(), 2);
+        assert_eq!(issues[0].record_id, RecordId::new(2));
+        assert_eq!(issues[1].record_id, RecordId::new(3));
+
+        // Date validation on column 2:
+        // Record 1 (2026-10-03): valid
+        // Record 2 (2024-02-29): leap year, valid!
+        // Record 3 (2025-02-29): non-leap year, invalid!
+        // Record 4 (bad-date): invalid!
+        let mut job = ValidationJob::new(&doc, 2, ValidationRule::Date).unwrap();
+        let (prog, issues) = job.step(&mut doc, 100, &cancellation).unwrap();
+        assert!(prog.complete);
+        assert_eq!(issues.len(), 2);
+        assert_eq!(issues[0].record_id, RecordId::new(3));
+        assert_eq!(issues[1].record_id, RecordId::new(4));
+    }
+
+    #[test]
+    fn header_validation_detects_empty_and_duplicate() {
+        let (_fix, _scratch, mut doc) = open_test_doc(b"name,,qty,name\na,b,c,d\n");
+        let cancellation = CancellationToken::new();
+        let issues = validate_headers(&mut doc, &cancellation).expect("validate headers");
+        assert_eq!(issues.len(), 2);
+        assert_eq!(issues[0].column, 1);
+        assert_eq!(issues[0].kind, HeaderIssueKind::Empty);
+        assert_eq!(issues[1].column, 3);
+        assert_eq!(issues[1].kind, HeaderIssueKind::Duplicate);
+    }
+
+    #[test]
+    fn unicode_search_case_insensitive() {
+        let (_fix, scratch, mut doc) = open_test_doc(
+            b"city,country\nM\xc3\xbcnchen,Deutschland\nPARIS,France\nZ\xc3\xbcrich,Schweiz\n",
+        );
+        let cancellation = CancellationToken::new();
+        // Needle "münchen" matches "München"
+        let mut job = LiteralQueryJob::new(
+            &doc,
+            &scratch,
+            LiteralFilter::all_columns("m\u{00fc}nchen", false),
+        )
+        .expect("job");
+        while !job.step(&mut doc, 10, &cancellation).unwrap().complete {}
+        let mut proj = job.into_projection().unwrap();
+        assert_eq!(proj.len(), 1);
+        assert_eq!(proj.get(0, &cancellation).unwrap(), RecordId::new(1));
+    }
+
+    #[test]
+    fn edit_and_undo_under_active_filter_retains_hidden_rows() {
+        let (_fix, scratch, mut doc) = open_test_doc(
+            b"item,tag\nitemA,hide\nitemB,target\nitemC,hide\n",
+        );
+        let cancellation = CancellationToken::new();
+
+        // Filter for "target": should match only itemB (RecordId 2)
+        let mut filter_job = LiteralQueryJob::new(
+            &doc,
+            &scratch,
+            LiteralFilter::column(1, "target", false),
+        )
+        .unwrap();
+        while !filter_job.step(&mut doc, 10, &cancellation).unwrap().complete {}
+        let mut proj = filter_job.into_projection().unwrap();
+        assert_eq!(proj.len(), 1);
+        let target_id = proj.get(0, &cancellation).unwrap();
+        assert_eq!(target_id, RecordId::new(2));
+
+        // Edit target row under active filter
+        doc.apply_transaction(
+            &[CellEdit::new(target_id, 0, "itemB_modified")],
+            &cancellation,
+        )
+        .unwrap();
+
+        // Verify edited value on target
+        assert_eq!(doc.record(target_id, &cancellation).unwrap().fields[0], "itemB_modified");
+        // Verify hidden rows are completely unchanged
+        assert_eq!(doc.record(RecordId::new(1), &cancellation).unwrap().fields[0], "itemA");
+        assert_eq!(doc.record(RecordId::new(3), &cancellation).unwrap().fields[0], "itemC");
+
+        // Undo under active filter
+        assert_eq!(doc.undo().unwrap(), Some(1));
+        assert_eq!(doc.record(target_id, &cancellation).unwrap().fields[0], "itemB");
+        assert_eq!(doc.record(RecordId::new(1), &cancellation).unwrap().fields[0], "itemA");
+        assert_eq!(doc.record(RecordId::new(3), &cancellation).unwrap().fields[0], "itemC");
+    }
 }

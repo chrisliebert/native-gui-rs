@@ -1,6 +1,6 @@
 //! Convenience re-exports for application code (DX-008).
 //!
-//! `use native_gui_rs::prelude::*;` pulls in the names a typical app refers
+//! `use nrg::prelude::*;` pulls in the names a typical app refers
 //! to in every file: the [`Ui`] manager and its [`Backend`] contract, the
 //! widget vocabulary, [`UiEvent`]s, [`GuiResult`], the [`app`] bootstrap
 //! (`App`, `AppFlow`, `run`), typed [`Routes`], retained [`Bindings`], and
@@ -13,7 +13,7 @@
 //! scaling, and the `ui!` macro for static widget trees.
 //!
 //! ```rust
-//! use native_gui_rs::prelude::*;
+//! use nrg::prelude::*;
 //!
 //! # fn main() -> GuiResult<()> {
 //! let mut ui = Ui::new(MockBackend::default());

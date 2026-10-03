@@ -1,6 +1,6 @@
 ---
 name: cocoa-backend
-description: 'Develop, extend, or port the macOS (Cocoa/AppKit) backend of native-gui-rs. Use for any macOS backend work: implementing the `Backend` trait in `src/backend/macos_cocoa.rs`, mapping `WidgetKind` to AppKit controls (NSWindow, NSButton, NSTextField, NSTextView, NSTableView, NSAlert, NSOpenPanel…), wiring AppKit target-action/delegate callbacks into `UiEvent`, the `cocoa-backend` feature, migrating from deprecated `cocoa`/`objc` to `objc2`/`objc2-app-kit`, the `platform_backend.rs` macOS arm, macOS parity gaps, MATRIX-007, the screenshot/capture lane (B-440…B-448), and backlog items B-150/B-152/B-200/B-392/B-443.'
+description: 'Develop, extend, or port the macOS (Cocoa/AppKit) backend of nrg. Use for any macOS backend work: implementing the `Backend` trait in `src/backend/macos_cocoa.rs`, mapping `WidgetKind` to AppKit controls (NSWindow, NSButton, NSTextField, NSTextView, NSTableView, NSAlert, NSOpenPanel…), wiring AppKit target-action/delegate callbacks into `UiEvent`, the `cocoa-backend` feature, migrating from deprecated `cocoa`/`objc` to `objc2`/`objc2-app-kit`, the `platform_backend.rs` macOS arm, macOS parity gaps, MATRIX-007, the screenshot/capture lane (B-440…B-448), and backlog items B-150/B-152/B-200/B-392/B-443.'
 argument-hint: '[widget or slice, e.g. "Window+Button+TextInput core slice" or "DataGrid"]'
 ---
 

@@ -138,7 +138,7 @@ fn run_tool_cli(server: &Server, name: &str, raw_arguments: &str) -> ExitCode {
 
 fn print_usage() {
     println!(
-        "ngrs-mcp {} — MCP stdio server for native-gui-rs development tooling\n\
+        "ngrs-mcp {} — MCP stdio server for nrg development tooling\n\
          \n\
          Usage:\n\
            ngrs-mcp                       serve MCP over stdio (default)\n\

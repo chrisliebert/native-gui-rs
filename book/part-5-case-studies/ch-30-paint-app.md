@@ -57,7 +57,7 @@ examples/mock_paint.rs              Headless automated test twin exercising 23+ 
 docs/prds/prd-paint-app.md          PRD: requirements, engine architecture, and acceptance gates
 ```
 
-This four-way partitioning mirrors the architectural ethos of `native-gui-rs`:
+This four-way partitioning mirrors the architectural ethos of `nrg`:
 platform-specific code is confined strictly to the outer shell, application
 behavior lives in pure-Rust data structures, and the boundary between them is
 governed by typed command pipelines and event streams.
@@ -124,7 +124,7 @@ graph TD
         CodecIO["Image Codec Adapter (image crate)"]
     end
 
-    subgraph LibraryBackend ["native-gui-rs Runtime"]
+    subgraph LibraryBackend ["nrg Runtime"]
         UiDispatch["Ui::dispatch_events"]
         CanvasSceneBridge["CanvasScene (Vector Retained)"]
         CanvasSurfaceBridge["CanvasSurface (Shared RGBA8 Arc)"]
@@ -174,7 +174,7 @@ mice (which emit 500 to 1,000 motion packets per second), allocating and restori
 a 3840×2160 RGBA8 bitmap (33 megabytes per frame) inside an event handler destroys
 the UI thread's frame budget.
 
-`native-gui-rs` resolves this dilemma through its **dual-tier canvas architecture**,
+`nrg` resolves this dilemma through its **dual-tier canvas architecture**,
 known as **"surface under, scene over"**:
 
 1. **The Lower Tier: `CanvasSurface` (Committed Document).**
@@ -274,7 +274,7 @@ their operational tradeoffs.
   core distribution (for example, Qt's QtGui image format plugins or wxWidgets'
   `wxImage` handlers).
 - **Options Evaluated:**
-  1. *Bundle Image Codecs in `native-gui-rs` Core:* Provide `Ui::load_image_file`
+  1. *Bundle Image Codecs in `nrg` Core:* Provide `Ui::load_image_file`
      and `Ui::save_image_file` in the primary crate.
   2. *Delegate Codecs to Optional Cargo Features:* Add a `codecs` feature flag to `Cargo.toml`.
   3. *Strict Codec Isolation:* Place codecs solely in application/example code as dev-dependencies.
@@ -324,7 +324,7 @@ $$\text{Patch Size} = (\Delta x_{\max} - \Delta x_{\min} + 1) \times (\Delta y_{
 ### Decision 4: Coordinate Space Reconciliation Across High-DPI
 
 - **Context:** Desktop operating systems scale user interfaces at fractional DPI
-  multipliers (100%, 125%, 150%, 200%). `native-gui-rs` UI layout (via Taffy) and
+  multipliers (100%, 125%, 150%, 200%). `nrg` UI layout (via Taffy) and
   `UiEvent::Pointer*` positions are delivered in **logical Device-Independent
   Pixels (DIPs)** at a 96-DPI baseline. However, the canvas image document is a
   fixed-resolution **physical pixel array** (e.g., an unscaled 800×600 PNG).
@@ -371,7 +371,7 @@ one pixel away from where the ink actually settles.
 ## 4. What Went Wrong (Historical War Stories)
 
 A library's architecture is shaped not only by its successes, but by the subtle,
-frustrating defects encountered during production development. The `native-gui-rs`
+frustrating defects encountered during production development. The `nrg`
 backlog documents several critical issues encountered while building and hardening
 the paint application and its drawing backends.
 
@@ -481,7 +481,7 @@ choices could be improved in a future revision:
 
 ## 6. Headless Verification: The Mock Paint Twin
 
-A core architectural principle of `native-gui-rs` is that **behavioral testing must
+A core architectural principle of `nrg` is that **behavioral testing must
 not require a display server**. In `examples/mock_paint.rs`, the entire paint document
 lifecycle is validated using `MockBackend`.
 

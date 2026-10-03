@@ -1,6 +1,6 @@
 # nrg
 
-![nrg logo](docs/screenshots/brand/mark.svg)
+<img align="right" src="docs/screenshots/brand/mark.svg" width="96" alt="nrg mark">
 
 [![CI](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

@@ -19,14 +19,14 @@
 
 ## 1. Problem Statement & Scope
 
-A significant motivation for `native-gui-rs` is providing a modern, memory-safe, Rust-native alternative for desktop applications historically built on C++ frameworks such as wxWidgets, Qt, or MFC.
+A significant motivation for `nrg` is providing a modern, memory-safe, Rust-native alternative for desktop applications historically built on C++ frameworks such as wxWidgets, Qt, or MFC.
 
 In wxWidgets, custom graphics are built around an immediate-mode paint callback (`EVT_PAINT`), device contexts (`wxDC`, `wxPaintDC`, `wxMemoryDC`, `wxAutoBufferedPaintDC`), and the newer 2D graphics engine (`wxGraphicsContext`). While familiar, the classic wxWidgets graphics architecture carries major liabilities in modern applications:
 1. **Coupling paint context to OS event loops:** Code inside `OnPaint(wxPaintEvent&)` must immediately paint into an ephemeral, platform-specific DC. Missing the paint cycle, performing expensive allocations, or calling back into application business logic creates UI stutter and platform-dependent paint bugs.
 2. **Hidden buffering and DPI inconsistencies:** Developers struggle with whether to use `wxPaintDC` or `wxAutoBufferedPaintDC` across platforms (Windows GDI was historically unbuffered, while GTK and macOS are natively double-buffered). Logical coordinate mapping differs between classic `wxDC` and `wxGraphicsContext`.
 3. **Pervasive non-portable escapes:** Raw handles (`GetHDC()`, `GetGraphicsContext()`) and attempts to intercept paint events on standard controls (`wxButton`, `wxTextCtrl`) frequently break across OS updates.
 
-`native-gui-rs` adopts an **immutable retained scene architecture**:
+`nrg` adopts an **immutable retained scene architecture**:
 - Applications construct drawing commands outside the OS paint loop using `CanvasRecorder`.
 - Commands form an immutable, thread-safe `CanvasScene` submitted via `Ui::set_canvas_scene`.
 - The native backend retains the scene and replays it automatically whenever the operating system exposes the window.
@@ -50,7 +50,7 @@ This document establishes the comprehensive migration guide from wxWidgets, spec
 
 ---
 
-## 3. wxWidgets to `native-gui-rs` Concept Mapping
+## 3. wxWidgets to `nrg` Concept Mapping
 
 ```mermaid
 flowchart LR
@@ -63,7 +63,7 @@ flowchart LR
         Raw[GetHDC / Native Handles]
     end
 
-    subgraph NGRS [native-gui-rs Paradigm]
+    subgraph NGRS [nrg Paradigm]
         Rec[CanvasRecorder]
         Scene[Immutable CanvasScene]
         UiSet[Ui::set_canvas_scene]
@@ -85,7 +85,7 @@ flowchart LR
 
 ### Detailed Concept Translation Table
 
-| wxWidgets Concept | `native-gui-rs` Equivalent | Architectural Difference & Rationale |
+| wxWidgets Concept | `nrg` Equivalent | Architectural Difference & Rationale |
 |---|---|---|
 | `EVT_PAINT` / `OnPaint` | Event handlers update application model $\to$ `Ui::set_canvas_scene` | **No paint callback.** Application never paints directly during OS expose; backends replay retained scenes. |
 | `wxPaintDC` | `CanvasRecorder` | Recorder produces an immutable command stream; does not hold live OS device handles. |
@@ -101,10 +101,10 @@ flowchart LR
 
 ### "Cannot Port Directly" Guidance
 
-When migrating legacy wxWidgets C++ applications to Rust with `native-gui-rs`, developers must avoid four common anti-patterns:
+When migrating legacy wxWidgets C++ applications to Rust with `nrg`, developers must avoid four common anti-patterns:
 
 1. **Do not simulate immediate-mode drawing loops:** Do not call `set_canvas_scene` inside a high-frequency polling loop without state changes. Update scenes only when the underlying data, viewport, or interaction state actually changes.
-2. **Do not paint over standard buttons or text inputs:** In wxWidgets, developers sometimes handled `wxEVT_PAINT` on a `wxButton` to draw custom icons or badges. In `native-gui-rs`, standard controls are owned entirely by the native OS window manager. Use widget properties (tooltips, icons, labels) or create a custom drawn control on a `Canvas` with an explicit `CanvasSemantics` accessibility tree (B-129).
+2. **Do not paint over standard buttons or text inputs:** In wxWidgets, developers sometimes handled `wxEVT_PAINT` on a `wxButton` to draw custom icons or badges. In `nrg`, standard controls are owned entirely by the native OS window manager. Use widget properties (tooltips, icons, labels) or create a custom drawn control on a `Canvas` with an explicit `CanvasSemantics` accessibility tree (B-129).
 3. **Do not cache native device contexts:** Holding an `HDC` or `cairo_t` in a struct field across ticks is impossible in Rust and causes immediate memory safety violations.
 4. **Do not use synchronous pixel queries (`GetPixel`):** Modern GPU-composited window managers pipeline draw commands. Querying pixel values on a live surface stalls rendering pipelines; compute hit-testing against geometric models, not rendered pixels.
 
@@ -117,7 +117,7 @@ To prove the drawing API satisfies real-world migration needs, the implementatio
 ### Scenario 1: Static Badge / Metric Panel
 - **Use Case:** A dashboard tile displaying a rounded rectangle background, a colored status indicator, bold metric text, and an icon.
 - **wxWidgets Equivalent:** A custom `wxPanel` handling `wxEVT_PAINT`, constructing `wxGraphicsContext`, drawing paths and text.
-- **`native-gui-rs` Implementation:**
+- **`nrg` Implementation:**
   ```rust
   let mut rec = CanvasRecorder::new(Size::new(200.0, 100.0));
   rec.fill_rounded_rect(Rect::new(0.0, 0.0, 200.0, 100.0), 8.0, Color::from_rgb(245, 247, 250));
@@ -132,13 +132,13 @@ To prove the drawing API satisfies real-world migration needs, the implementatio
 ### Scenario 2: Resizable Telemetry Chart / Timeline
 - **Use Case:** A line graph that automatically scales to the window dimensions, rendering numeric axes, grid lines, and smooth data curves.
 - **wxWidgets Equivalent:** `wxScrolledWindow` or `wxPanel` recalculating scale in `wxEVT_SIZE` and repainting in `wxEVT_PAINT`.
-- **`native-gui-rs` Implementation:** Application listens to `UiEvent::WindowResized`; recalculates chart layout using the new Canvas allocation; generates an updated `CanvasScene` matching the new dimensions.
+- **`nrg` Implementation:** Application listens to `UiEvent::WindowResized`; recalculates chart layout using the new Canvas allocation; generates an updated `CanvasScene` matching the new dimensions.
 - **Verification:** Continuous resize probe (L3) ensures zero unpainted bands or tearing.
 
 ### Scenario 3: Zoom & Pan Vector Diagram
 - **Use Case:** An interactive CAD schematic or node graph supporting mouse wheel zoom and drag panning.
 - **wxWidgets Equivalent:** Managing an affine transform matrix in `wxGraphicsContext::SetTransform` inside `OnPaint`.
-- **`native-gui-rs` Implementation:**
+- **`nrg` Implementation:**
   ```rust
   let mut rec = CanvasRecorder::new(viewport_size);
   rec.with_save(|r| {
@@ -153,7 +153,7 @@ To prove the drawing API satisfies real-world migration needs, the implementatio
 ### Scenario 4: High-Frequency Animation with Coalesced Damage
 - **Use Case:** A real-time audio VU meter or moving oscilloscope waveform updating at 60 Hz.
 - **wxWidgets Equivalent:** Timer calling `RefreshRect()` with dirty bounds.
-- **`native-gui-rs` Implementation:** Utilizes DRAW-009 damage contract:
+- **`nrg` Implementation:** Utilizes DRAW-009 damage contract:
   ```rust
   ui.set_canvas_scene_with_damage(canvas_id, new_meter_scene, CanvasDamage::Rect(meter_bar_bounds))?;
   ```
@@ -162,7 +162,7 @@ To prove the drawing API satisfies real-world migration needs, the implementatio
 ### Scenario 5: Offscreen Bitmap Generation & PNG Export
 - **Use Case:** Exporting a rendered diagram as a high-resolution PNG image or generating clipboard bitmaps.
 - **wxWidgets Equivalent:** Allocating `wxBitmap`, binding to `wxMemoryDC`, painting, and saving with `wxImage::SaveFile`.
-- **`native-gui-rs` Implementation:** Consumes DRAW-010 (`draw_document` pattern):
+- **`nrg` Implementation:** Consumes DRAW-010 (`draw_document` pattern):
   ```rust
   let scene = draw_document(&document, export_size);
   let png_bytes = export_scene_to_png(&scene, 2.0)?; // Export at 2x resolution
@@ -173,13 +173,13 @@ To prove the drawing API satisfies real-world migration needs, the implementatio
 ### Scenario 6: Paginated Print & PDF Vector Export
 - **Use Case:** Sending a multi-page drawing document to a physical printer or saving as a vector PDF.
 - **wxWidgets Equivalent:** `wxPrintout` with `wxPrinterDC`.
-- **`native-gui-rs` Implementation:** Consumes DRAW-010 / CAP-017 print adapter: document logic emits paginated `CanvasScene`s directly to the OS printing subsystem.
+- **`nrg` Implementation:** Consumes DRAW-010 / CAP-017 print adapter: document logic emits paginated `CanvasScene`s directly to the OS printing subsystem.
 - **Verification:** L0 compile gate passes without printer headers; vector output validated against schema.
 
 ### Scenario 7: Fully Accessible Custom Drawn Control
 - **Use Case:** A custom interactive circular gauge or color picker widget drawn on a Canvas that blind and keyboard users can navigate.
 - **wxWidgets Equivalent:** `wxAccessible` (rarely implemented due to extreme platform complexity).
-- **`native-gui-rs` Implementation:** Consumes DRAW-011:
+- **`nrg` Implementation:** Consumes DRAW-011:
   - Supplies `CanvasSemantics` with a `Slider` role, value range (0.0 to 100.0), and label "Volume".
   - Sighted users drag with mouse; screen-reader users adjust via `CanvasSemanticAction::Increment` / `Decrement`.
 - **Verification:** L4 screen-reader smoke on Windows Narrator and macOS VoiceOver.
@@ -188,7 +188,7 @@ To prove the drawing API satisfies real-world migration needs, the implementatio
 
 ## 5. WYSIWYG Editor Migration Architecture
 
-The initial implementation of `Canvas` in `native-gui-rs` was built specifically to support the WYSIWYG editor prototype (`examples/gui_wysiwyg_editor.rs`). This first cut introduced several design flaws:
+The initial implementation of `Canvas` in `nrg` was built specifically to support the WYSIWYG editor prototype (`examples/gui_wysiwyg_editor.rs`). This first cut introduced several design flaws:
 - The Linux GTK backend (`src/backend/linux_gtk.rs`) hard-coded an 8 px dot grid and an opaque white background directly into its C/Cairo drawing routine.
 - Integer coordinates and RGB-only colors forced the editor to store separate floating-point metadata.
 

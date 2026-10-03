@@ -1,4 +1,4 @@
-# native-gui-rs — Brand Guidelines
+# nrg — Brand Guidelines
 
 > Version 1.0 · 2026-09-07
 > Applies to: README, docs, crates.io, social, deck, pricing page, commercial
@@ -19,7 +19,7 @@ the core desktop experience.
 ### The wedge (why we exist)
 
 Tauri ships a webview shell. Immediate-mode toolkits and custom renderers make
-different tradeoffs. native-gui-rs focuses on a narrower promise: the app uses
+different tradeoffs. nrg focuses on a narrower promise: the app uses
 real Win32/GTK4 controls on the active desktop backends, and the same UI model
 can run through the headless `Mock` backend in CI. That combination is the
 brand.
@@ -37,15 +37,15 @@ Archetype: **The Craftsperson** (maker-grade quality), with a dash of
 
 ## 2. Name
 
-**Keep the name: `native-gui-rs`.** It is descriptive, searchable, consistent
+**Keep the name: `nrg`.** It is descriptive, searchable, consistent
 with the repo, and the crates.io name is currently unclaimed.
 
 | Element | Rule |
 |---|---|
-| Canonical name | `native-gui-rs` (lowercase, hyphenated) — everywhere |
-| Stylized form | **native-gui-rs** (bold, no re-casing) |
+| Canonical name | `nrg` (lowercase, hyphenated) — everywhere |
+| Stylized form | **nrg** (bold, no re-casing) |
 | Do NOT use | `NativeGUI`, `NGR`, "ngrs", or any camel/Pascal casing |
-| Crate name | `native-gui-rs` (reserve on crates.io now — currently unpublished) |
+| Crate name | `nrg` (reserve on crates.io now — currently unpublished) |
 | Short-hand in prose | "the native GUI toolkit for Rust" |
 
 ### Alternate brand names (rejected, for the record)
@@ -56,7 +56,7 @@ with the repo, and the crates.io name is currently unclaimed.
 | NativeCore | Overlaps "native code" phrasing, weak trademark |
 | Genuine | Generic word, weak trademark |
 
-> ⚠️ Before any commercial launch: run a trademark search on "native-gui-rs"
+> ⚠️ Before any commercial launch: run a trademark search on "nrg"
 > in your jurisdiction and register the mark for the paid tier. Not legal
 > advice — confirm with counsel.
 
@@ -68,7 +68,7 @@ with the repo, and the crates.io name is currently unclaimed.
 | **Primary tagline** | **Write once. Ship native. Test anywhere.** |
 | Alternate tagline | Real controls. Real tests. |
 | One-liner (25 words) | One shared Rust API for genuine Windows and Linux controls, with a headless Mock backend that makes desktop UI flows testable in CI. |
-| Elevator (50 words) | native-gui-rs is a shared Rust UI API for real OS widgets — not a webview shell and not a custom replacement toolkit. Define a Button, DataGrid, or VulkanCanvas once and use native Windows/Linux backends with a headless Mock test backend. macOS is in development. |
+| Elevator (50 words) | nrg is a shared Rust UI API for real OS widgets — not a webview shell and not a custom replacement toolkit. Define a Button, DataGrid, or VulkanCanvas once and use native Windows/Linux backends with a headless Mock test backend. macOS is in development. |
 
 ### The three pillars (use everywhere, in this order)
 
@@ -88,7 +88,7 @@ with the repo, and the crates.io name is currently unclaimed.
 ## 4. Brand story
 
 *Every Rust GUI toolkit today makes the same trade: a webview that feels like a
-website, or a GPU renderer that only approximates the platform. native-gui-rs
+website, or a GPU renderer that only approximates the platform. nrg
 refuses the trade. It maps one shared API to each OS's genuine controls — the
 same buttons, menus, and dialogs users have trusted for decades — and pairs
 them with a headless backend so your UI is testable in CI like any other code.
@@ -106,10 +106,11 @@ provably correct before it ships.*
 | Accent 1 | **Platform Blue** | `#0B6EFD` | Win32 story, links, primary CTA |
 | Accent 2 | **Mock Green** | `#1FBE7C` | Mock/testing story, "free/MIT" badges |
 | Accent 3 | **Premium Gold** | `#C8963E` | Paid tier only (Pro/Enterprise) |
-| Accent 4 | **Rust Orange** | `#CE422B` | Rust story, gear hub, code accents |
+| Accent 4 | **Rust Orange** | `#CE422B` | Rust story, shared mark core, code accents |
 
 Usage ratio: **70% Ink/Paper · 20% Platform Blue · 10% Green/Gold/Rust.**
-Green = free/testable. Gold = commercial. Orange = the Rust core. Never mix meanings.
+Green = free/testable. Gold = commercial. Orange = the Rust core. Keep these
+color meanings distinct; use the same mark across free and commercial material.
 
 ### 5.2 Typography (all free, open-source)
 
@@ -121,42 +122,14 @@ Green = free/testable. Gold = commercial. Orange = the Rust core. Never mix mean
 
 The product name is always set in **JetBrains Mono**, code-block style.
 
-### 5.3 Logo concepts
+### 5.3 The mark
 
-**Concept A — "The Rust Gear Window"** (recommended)
-
-```
-╭──────────────────╮
-│ ▣ ▣ ▣            │   backend chips: Win32 · GTK4 · Mock
-│      ⚙  ⚙        │
-│    ⚙  ◉  ⚙       │   rust-orange gear = the Rust core
-│      ⚙  ⚙        │
-╰──────────────────╯
-```
-
-A dark window frame carries a **rust-orange gear** at its center — the Rust
-core of the toolkit — while three square chips in the title bar stand for the
-backends:
-
-- **Platform Blue chip** — Win32
-- **Slate chip** — GTK4
-- **Mock Green chip** — Mock
-
-Square chips (never circles) keep the mark free of any macOS traffic-light
-reading. The gear is generic geometry — not the official Rust logo — which is
-trademark-safe. File: `docs/screenshots/brand/mark.svg`.
-
-**Concept B — Wordmark only**
-
-`native-gui-rs` in JetBrains Mono, with the `-rs` suffix in Platform Blue and
-a small green terminal prompt `❯` prefix: `❯ native-gui-rs`.
-
-**Concept C — Split mark (premium use)**
-
-The same gear window, but the gear and title-bar chips turn **Premium Gold** —
-used only on commercial/pricing material.
-
-File: `docs/screenshots/brand/logo.svg`.
+Use the gear-window mark shown at the top of the README: a dark window frame
+with three backend chips around a Rust-colored gear. The generic geometry
+represents the shared native GUI model without reproducing any platform's
+official logo. `docs/screenshots/brand/mark.svg` is the canonical artwork; all
+other logo and mark files, including the Example Browser PNG, use the same
+design rather than separate premium or platform-specific variants.
 
 ### 5.3a Trademark safety
 
@@ -217,7 +190,7 @@ testable in CI. Write once. Ship native. Test anywhere.
 ### Deck title slide
 
 ```
-# native-gui-rs
+# nrg
 ## Write once. Ship native. Test anywhere.
 ```
 
@@ -229,15 +202,14 @@ testable in CI. Write once. Ship native. Test anywhere.
 | Say "cross-platform" before M1 | "Windows + Linux, macOS in active development" |
 | Claim "25+ widgets" until the count is verified | "two dozen shared widgets" |
 | Use webview/browser imagery | Use window + control glyphs |
-| Put the gold color on free/MIT assets | Gold = paid tier only |
-| Use multiple logos in one asset | One logo concept per asset (A for repo, C for pricing) |
+| Use a separate premium logo | Keep the shared canonical mark; distinguish offers with copy |
 | Reproduce the Windows flag / GTK logo / GNOME foot / Apple logo | Use generic window geometry (corner radius, header bars) in brand colors |
 
 ## 9. Rollout checklist
 
-- [ ] Reserve `native-gui-rs` on crates.io (name currently free).
+- [ ] Reserve `nrg` on crates.io (name currently free).
 - [ ] Update README hero + badges (MIT core + Premium gold badge).
 - [ ] Apply palette to `docs/business/business-plan-deck.md` (Marp theme variables).
 - [ ] Create social profiles with the bios above.
-- [x] Add brand SVGs: `mark.svg` (Concept A, primary) and `logo.svg` (Concept C, premium).
+- [x] Standardize all logo and mark assets on the README gear-window mark.
 - [ ] Trademark search before the paid launch.

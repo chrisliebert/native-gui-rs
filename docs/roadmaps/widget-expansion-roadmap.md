@@ -582,7 +582,7 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 **Backend mappings**
 
-- GTK4: `gtk::DragSource` (custom mime `application/x-native-gui-rs-row`) + `gtk::DropTarget` on rows.
+- GTK4: `gtk::DragSource` (custom mime `application/x-nrg-row`) + `gtk::DropTarget` on rows.
 - Win32: first cut is in-app only — `LVN_BEGINDRAG` + `WM_LBUTTONUP` hit-testing to compute the target row; OS-level file URI drag (`CF_HDROP`) is a stretch goal behind a later gate.
 - Mock: state; tests push the event pair.
 
@@ -1179,7 +1179,7 @@ impl<B: Backend> Ui<B> {
 so static trees get spacing without dropping to `Node`:
 
 ```rust
-native_gui_rs::ui! { ui =>
+nrg::ui! { ui =>
     window root: "Spaced" => {
         container panel (gap: 12, padding: 16): {
             label first: "One",

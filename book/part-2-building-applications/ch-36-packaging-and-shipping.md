@@ -1,6 +1,6 @@
 # Chapter 36 — Packaging, Distribution, and Shipping
 
-You have written your application, attached your widgets, structured your event loop, wired background workers, and verified your business logic against the Mock backend. You run `cargo build --release`, and Cargo leaves a single executable in `target/release/`. If you double-click that binary on your development machine, it runs. But shipping software to end users requires far more than copying a raw compiler output: desktop operating systems expect application bundles, embedded metadata manifests, vector or multi-resolution icons, cryptographic code signatures, and installer packages that register uninstallers and desktop shortcuts. This chapter shows you how to take a *native-gui-rs* release binary and package it for production deployment on Windows, Linux, and macOS.
+You have written your application, attached your widgets, structured your event loop, wired background workers, and verified your business logic against the Mock backend. You run `cargo build --release`, and Cargo leaves a single executable in `target/release/`. If you double-click that binary on your development machine, it runs. But shipping software to end users requires far more than copying a raw compiler output: desktop operating systems expect application bundles, embedded metadata manifests, vector or multi-resolution icons, cryptographic code signatures, and installer packages that register uninstallers and desktop shortcuts. This chapter shows you how to take a *nrg* release binary and package it for production deployment on Windows, Linux, and macOS.
 
 **In this chapter:**
 - **The shipping reality.** Why `cargo build --release` produces an executable, not an installable product.
@@ -14,7 +14,7 @@ You have written your application, attached your widgets, structured your event 
 
 ## 1. The Native Shipping Model
 
-When you build a webview-based application (such as an Electron app), the framework tooling bundles an entire Chromium browser engine, a Node.js runtime, standard web assets, and an installer script. The resulting download is 80 to 150 megabytes. In contrast, a release binary built with *native-gui-rs* compiles to a lean, standalone machine-code executable—typically between 15 and 30 megabytes uncompressed, and under 8 megabytes when archived:
+When you build a webview-based application (such as an Electron app), the framework tooling bundles an entire Chromium browser engine, a Node.js runtime, standard web assets, and an installer script. The resulting download is 80 to 150 megabytes. In contrast, a release binary built with *nrg* compiles to a lean, standalone machine-code executable—typically between 15 and 30 megabytes uncompressed, and under 8 megabytes when archived:
 
 ```bash
 cargo build --release --features windows-backend
@@ -46,7 +46,7 @@ On Windows, an unadorned executable file faces three immediate issues when distr
 
 ### Embedding the Windows Application Manifest
 
-To resolve these issues, you embed a Windows application manifest into the executable at link time. In *native-gui-rs*, the library's own `build.rs` embeds this manifest for internal examples and benchmarks. For downstream applications, you configure your own project's `build.rs` using the `winres` crate:
+To resolve these issues, you embed a Windows application manifest into the executable at link time. In *nrg*, the library's own `build.rs` embeds this manifest for internal examples and benchmarks. For downstream applications, you configure your own project's `build.rs` using the `winres` crate:
 
 First, add `winres` to `[build-dependencies]` in your `Cargo.toml`:
 
@@ -121,7 +121,7 @@ fn main() {
 }
 ```
 
-> **Platform note.** Even if a downstream binary omits the manifest, *native-gui-rs* calls `SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)` programmatically during `Win32Backend::new`. However, programmatic calls cannot retrofit the ComCtl32 v6 activation context once the executable process has been initialized by the kernel loader. Embedding the manifest ensures visual styles load correctly before any window is created.
+> **Platform note.** Even if a downstream binary omits the manifest, *nrg* calls `SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)` programmatically during `Win32Backend::new`. However, programmatic calls cannot retrofit the ComCtl32 v6 activation context once the executable process has been initialized by the kernel loader. Embedding the manifest ensures visual styles load correctly before any window is created.
 
 ### Creating Windows Installers
 
@@ -165,10 +165,10 @@ Shipping native GTK 4 applications on Linux introduces the challenge of library 
 
 Flatpak is the recommended distribution mechanism for GTK 4 applications on Linux. Flatpak runs applications in an isolated sandbox and mounts a standardized GNOME runtime containing matching versions of GTK 4, Adwaita, Cairo, Pango, and Mesa graphics drivers. This eliminates distribution variance entirely.
 
-A minimal Flatpak manifest (`org.native_gui_rs.Notepad.yaml`) for building a *native-gui-rs* application looks like this:
+A minimal Flatpak manifest (`org.nrg.Notepad.yaml`) for building a *nrg* application looks like this:
 
 ```yaml
-app-id: org.native_gui_rs.Notepad
+app-id: org.nrg.Notepad
 runtime: org.gnome.Platform
 runtime-version: '46'
 sdk: org.gnome.Sdk
@@ -189,8 +189,8 @@ modules:
       - cargo --offline fetch --manifest-path Cargo.toml
       - cargo build --release --features gtk-backend
       - install -Dm755 target/release/gui_notepad /app/bin/gui_notepad
-      - install -Dm644 assets/notepad.desktop /app/share/applications/org.native_gui_rs.Notepad.desktop
-      - install -Dm644 assets/icon-128.png /app/share/icons/hicolor/128x128/apps/org.native_gui_rs.Notepad.png
+      - install -Dm644 assets/notepad.desktop /app/share/applications/org.nrg.Notepad.desktop
+      - install -Dm644 assets/icon-128.png /app/share/icons/hicolor/128x128/apps/org.nrg.Notepad.png
     sources:
       - type: dir
         path: .
@@ -199,8 +199,8 @@ modules:
 Building and testing the Flatpak locally requires `flatpak-builder`:
 
 ```bash
-flatpak-builder --user --install --force-clean build-dir org.native_gui_rs.Notepad.yaml
-flatpak run org.native_gui_rs.Notepad
+flatpak-builder --user --install --force-clean build-dir org.nrg.Notepad.yaml
+flatpak run org.nrg.Notepad
 ```
 
 ### Option B: Native Distribution Packages (`.deb` and `.rpm`)
@@ -382,11 +382,11 @@ Because an operating system typically locks a running executable file from being
 
 ## 7. What the Library Leaves to You
 
-> **Honesty.** *native-gui-rs* does not include an installer generation engine, a code-signing runner, or an integrated auto-updater. The library's boundary ends at providing the native window, the controls, and the event pump. Creating installers (MSI, Inno Setup, Flatpak, DMG), acquiring certificates, and running platform notarization tools are tasks for the broader Rust and platform build ecosystem.
+> **Honesty.** *nrg* does not include an installer generation engine, a code-signing runner, or an integrated auto-updater. The library's boundary ends at providing the native window, the controls, and the event pump. Creating installers (MSI, Inno Setup, Flatpak, DMG), acquiring certificates, and running platform notarization tools are tasks for the broader Rust and platform build ecosystem.
 
 The following checklist summarizes the division of responsibility:
 
-| Feature | Handled by native-gui-rs | Handled by Application / Packaging Pipeline |
+| Feature | Handled by nrg | Handled by Application / Packaging Pipeline |
 |---|---|---|
 | ComCtl32 v6 styles | Programmatic fallback where possible | Link-time manifest via `build.rs` and `winres` |
 | Per-Monitor DPI awareness | Runtime API call in backend constructor | Application manifest declaration for pre-window scaling |

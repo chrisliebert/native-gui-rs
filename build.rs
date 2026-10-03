@@ -1,4 +1,4 @@
-//! Build script for `native-gui-rs`.
+//! Build script for `nrg`.
 //!
 //! On MSVC Windows targets this embeds an execution-level manifest into the
 //! package's example, bench, and bin executables via linker options

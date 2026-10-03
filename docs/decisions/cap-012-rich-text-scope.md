@@ -2,7 +2,7 @@
 
 - **Backlog row:** B-165 (CAP-012), lane L12 of the 2026-09-25 wave
 - **Status:** decision recorded 2026-09-25 - rich-document *editing* is **explicitly delegated** to a
-  document-model crate; `native-gui-rs` keeps the presentation, export, and (capability-gated)
+  document-model crate; `nrg` keeps the presentation, export, and (capability-gated)
   printing substrate only. No rich-document widget family is committed.
 - **Sources read:** `prd.md`, `docs/roadmaps/product-improvements-roadmap.md`,
   `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/quality/advanced-controls-test-plan.md`,
@@ -96,7 +96,7 @@ expect, and what the library must never half-ship.
 **Option B - explicit delegation.** The rich-document model is **out of scope** for the shared
 widget API and is delegated to a document-model crate consumed by applications. Concretely:
 
-1. `native-gui-rs` commits to **nothing new** for this row: no `RichText` `WidgetKind`, no
+1. `nrg` commits to **nothing new** for this row: no `RichText` `WidgetKind`, no
    paragraph/list/table/image-run vocabulary in `WidgetSpec`, no save-format code, no document
    print UI. `TextArea` stays plain text forever; rich behavior must never be faked on it.
 2. The library's contribution to richtext-class applications is the **substrate it is already

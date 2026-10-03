@@ -10,7 +10,7 @@
 
 ## Executive Summary
 
-native-gui-rs can deliver useful equivalents of `wxPropertyGrid`, `wxStyledTextCtrl`, and `wxWebView` within five years, but it should not copy their APIs method for method. `wxStyledTextCtrl` exposes the very large raw Scintilla surface, `wxPropertyGrid` is a specialized composite control, and `wxWebView` inherits material differences from each platform browser engine. The portable contract should instead cover audited capability groups, expose backend differences through capability discovery, and reserve native escape hatches for separate extension traits.
+nrg can deliver useful equivalents of `wxPropertyGrid`, `wxStyledTextCtrl`, and `wxWebView` within five years, but it should not copy their APIs method for method. `wxStyledTextCtrl` exposes the very large raw Scintilla surface, `wxPropertyGrid` is a specialized composite control, and `wxWebView` inherits material differences from each platform browser engine. The portable contract should instead cover audited capability groups, expose backend differences through capability discovery, and reserve native escape hatches for separate extension traits.
 
 The recommended order is PropertyGrid, StyledText, then WebView. PropertyGrid has the strongest internal adopter: the existing WYSIWYG editor already contains a hand-built inspector. It can validate typed models, validation, dynamic editors, focus, and accessibility before those foundations are reused elsewhere. StyledText should embed the proven Scintilla/Lexilla engine behind a Rust-owned, bounded API. WebView should wrap system engines and remain optional; it also requires asynchronous initialization, cancellable policy decisions, profile isolation, and a security model that the current API does not yet provide.
 
@@ -54,7 +54,7 @@ The repository records one Rust engineer plus a part-time reviewer. At the stand
 
 ## 1. Vision Statement: Three Advanced Controls, One Portable Contract
 
-By 2031-09-30, native-gui-rs will let a Rust desktop application use production-grade property inspection, source editing, and embedded web content through one backend-agnostic API, with every portable capability passing the same behavioral suite on Mock, GTK4, Win32, and Cocoa.
+By 2031-09-30, nrg will let a Rust desktop application use production-grade property inspection, source editing, and embedded web content through one backend-agnostic API, with every portable capability passing the same behavioral suite on Mock, GTK4, Win32, and Cocoa.
 
 **Falsification test:** The vision is false if, on 2031-09-30, any family lacks a stable portable tier on one of the four backends, requires application code to branch on the operating system for required behavior, or cannot run its core workflow headlessly through Mock.
 
@@ -115,7 +115,7 @@ The concrete contract — features, the single defaulted base-`Backend` hosting 
 
 - **Pillar:** P1, P3, P4
 - **Category:** Core
-- **Hypothesis:** If native-gui-rs adds optional backend extension traits, capability discovery, asynchronous operation tokens, cancellable decisions, batching, and shared conformance fixtures, then all three families can grow without destabilizing the base `Backend` contract.
+- **Hypothesis:** If nrg adds optional backend extension traits, capability discovery, asynchronous operation tokens, cancellable decisions, batching, and shared conformance fixtures, then all three families can grow without destabilizing the base `Backend` contract.
 - **Confidence:** H - based on direct repository evidence that the current mandatory trait and event enum own all widget behavior (T1), plus official wxWebView documentation showing asynchronous and backend-dependent behavior (T3).
 - **Investment:** 4.5 planned engineer-years over five years, or 32.1% of program engineering capacity.
 - **Success criteria:** By Year 1 Q3, the extension-trait pattern works in Mock and two native backends; by Year 2 Q2, operation ordering, cancellation, capability errors, batch updates, and backend conformance macros are documented and tested; every later family uses them without adding more than a creation hook to base `Backend`.
@@ -126,7 +126,7 @@ The concrete contract — features, the single defaulted base-`Backend` hosting 
 
 - **Pillar:** P1, P2, P3
 - **Category:** Core
-- **Hypothesis:** If the WYSIWYG inspector is replaced by a typed PropertyGrid, then native-gui-rs will validate its advanced-control architecture on a real in-repository workflow and remove duplicated editor plumbing.
+- **Hypothesis:** If the WYSIWYG inspector is replaced by a typed PropertyGrid, then nrg will validate its advanced-control architecture on a real in-repository workflow and remove duplicated editor plumbing.
 - **Confidence:** H - the adopter, editable fields, validation rules, undo model, and preview loop already exist in the repository (T1); wxPropertyGrid's typed hierarchy and validation model provide a mature comparison surface (T3).
 - **Investment:** 3.2 planned engineer-years over five years, or 22.9% of capacity.
 - **Success criteria:** PropertyGrid supports the P1-P10 capability groups below; the WYSIWYG editor uses it with no app-local per-field control creation; a 10,000-property fixture remains responsive against a documented reference machine; keyboard-only and screen-reader workflows pass on all native backends.
@@ -137,7 +137,7 @@ The concrete contract — features, the single defaulted base-`Backend` hosting 
 
 - **Pillar:** P1, P2, P4
 - **Category:** Adjacent
-- **Hypothesis:** If native-gui-rs embeds Scintilla/Lexilla behind a Rust-owned document API and curated capability groups, then it can support editor-class applications without implementing text layout, IME, lexing, folding, and accessibility from scratch.
+- **Hypothesis:** If nrg embeds Scintilla/Lexilla behind a Rust-owned document API and curated capability groups, then it can support editor-class applications without implementing text layout, IME, lexing, folding, and accessibility from scratch.
 - **Confidence:** M - wxStyledTextCtrl demonstrates cross-platform viability and the capability set (T3), but reproducible Rust packaging, Cocoa integration, and accessibility behavior remain unproven in this repository (T6).
 - **Investment:** 4.2 planned engineer-years over Years 1-5, or 30.0% of capacity.
 - **Success criteria:** All S1-S18 portable groups pass; Rust, JSON, Markdown, and plain-text examples demonstrate lexing and editing; a 5 MiB/200,000-line benchmark meets the Year 2 calibrated latency budget; IME, Unicode, accessibility, and crash-recovery tests pass on all native backends.
@@ -148,7 +148,7 @@ The concrete contract — features, the single defaulted base-`Backend` hosting 
 
 - **Pillar:** P1, P2, P4
 - **Category:** Transformational
-- **Hypothesis:** If native-gui-rs wraps WebView2, WebKitGTK, and WKWebView behind explicit capabilities and secure defaults, then applications can embed documentation, authentication, and rich remote/local content without turning their whole interface into a webview shell.
+- **Hypothesis:** If nrg wraps WebView2, WebKitGTK, and WKWebView behind explicit capabilities and secure defaults, then applications can embed documentation, authentication, and rich remote/local content without turning their whole interface into a webview shell.
 - **Confidence:** L - system engines and wxWebView prove technical precedent (T3), but customer demand, maintenance ownership, packaging, and fit with current positioning are unvalidated (T6).
 - **Investment:** 2.1 planned engineer-years over three active years, or 15.0% of capacity.
 - **Success criteria:** All W1-W12 portable groups pass; runtime availability is diagnosable; navigation and script bridges are origin-scoped; permissions/downloads/new windows default to deny; local-content, OAuth, and documentation-browser examples pass security review; no default-feature dependency is added.
@@ -443,7 +443,7 @@ The repository's current team supplies only 25% of required planned engineering 
 
 **Weakness 2: Demand is inferred from feature precedent, not users.**
 
-Official wx documentation proves that the capabilities exist, not that native-gui-rs adopters prioritize them. PropertyGrid has one internal use case; StyledText and WebView need interviews, issue demand, and funded pilots. The strategy is catastrophically wrong if maintainers spend years on controls that do not improve adoption or sponsorship.
+Official wx documentation proves that the capabilities exist, not that nrg adopters prioritize them. PropertyGrid has one internal use case; StyledText and WebView need interviews, issue demand, and funded pilots. The strategy is catastrophically wrong if maintainers spend years on controls that do not improve adoption or sponsorship.
 
 **Weakness 3: Five-year provider forecasts decay quickly.**
 

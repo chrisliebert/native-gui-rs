@@ -33,14 +33,14 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Ui, UiEvent};
+use nrg::{Ui, UiEvent};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-fn relayout<B: native_gui_rs::Backend>(
+fn relayout<B: nrg::Backend>(
     ui: &mut Ui<B>,
     widgets: &artprov_core::ArtprovWidgets,
     width: i32,

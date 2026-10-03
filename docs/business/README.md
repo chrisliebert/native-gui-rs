@@ -94,7 +94,7 @@ The commercial strategy is documented across five comprehensive deliverables:
 - **Key Findings & Plan:**
   - **The 4-Point Defensible Wedge:** `nrg`'s defensibility lies in the intersection of real OS controls + headless `Mock` backend + MIT license + zero-IPC direct FFI.
   - **Positioning Audit Remediations:**
-    - Resolves the legacy `native-gui-rs` branding split across starter templates and marketing collateral to point cleanly to `nrg` 1.0.0.
+    - Resolves the legacy `nrg` branding split across starter templates and marketing collateral to point cleanly to `nrg` 1.0.0.
     - Synchronizes public macOS status with shipped core evidence; the current matrix now records 56/61 screenshot examples, while older test/capture totals remain historical.
     - Formulates dated, gated delivery commitments for Enterprise anchor controls (`DataGrid` and `PropertyGrid`).
   - Prioritized P0 (Immediate unblockers), P1 (Marketing wedge elevation), and P2 (Enterprise anchor delivery) execution backlog.

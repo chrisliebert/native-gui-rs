@@ -6,7 +6,7 @@
 
 In modern desktop applications, complex user interface elements rarely exist as monolithic, single-purpose controls. Instead, real-world interfaces demand sophisticated compound components: numeric steppers with increment and decrement buttons, search fields with clear buttons and filter chips, audio rotary dials with value readouts and reset buttons, color pickers combining palettes and sliders, and interactive chart panels with navigation chrome.
 
-While traditional GUI frameworks often force developers to subclass platform controls or write unsafe native C/C++ bindings (such as custom Win32 `WNDCLASS` window procedures or GTK `GtkWidget` class declarations), `native-gui-rs` (`nrg`) provides a cleaner, safer, and 100% portable architectural pattern: **Custom Composite Widgets**.
+While traditional GUI frameworks often force developers to subclass platform controls or write unsafe native C/C++ bindings (such as custom Win32 `WNDCLASS` window procedures or GTK `GtkWidget` class declarations), `nrg` (`nrg`) provides a cleaner, safer, and 100% portable architectural pattern: **Custom Composite Widgets**.
 
 By composing native primitives—[`WidgetKind::Container`](../../src/widgets.rs), [`WidgetKind::Button`](../../src/widgets.rs), [`WidgetKind::TextInput`](../../src/widgets.rs), [`WidgetKind::Label`](../../src/widgets.rs), and [`WidgetKind::Canvas`](../../src/widgets.rs)—within encapsulated Rust data structures, you achieve:
 1. **Zero Unsafe FFI**: 100% safe Rust code with zero platform-specific C glue.
