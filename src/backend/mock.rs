@@ -488,6 +488,101 @@ impl crate::ui::TextMeasure for MockBackend {
 }
 
 impl Backend for MockBackend {
+    #[cfg(feature = "e2e")]
+    fn e2e_capability(
+        &self,
+        widget_id: WidgetId,
+        operation: crate::e2e::Operation,
+    ) -> GuiResult<crate::e2e::Capability> {
+        use crate::e2e::{Capability, InputMode, Operation};
+        let spec = self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let supported = match operation {
+            Operation::Click => matches!(spec.kind, WidgetKind::Button | WidgetKind::LinkLabel),
+            Operation::TypeText => {
+                matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+            }
+            Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
+            Operation::Text => true,
+            _ => false,
+        };
+        Ok(if supported {
+            Capability::Supported {
+                mode: InputMode::Simulated,
+            }
+        } else {
+            Capability::Unsupported {
+                reason: format!(
+                    "{} is not implemented for {:?}",
+                    operation.name(),
+                    spec.kind
+                ),
+            }
+        })
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        match self.e2e_capability(widget_id, crate::e2e::Operation::Click)? {
+            crate::e2e::Capability::Supported { .. } => {
+                if self.created[&widget_id].kind == WidgetKind::LinkLabel {
+                    let url = self.created[&widget_id]
+                        .link_url
+                        .clone()
+                        .unwrap_or_default();
+                    self.push_event(UiEvent::LinkActivated { widget_id, url });
+                    Ok(())
+                } else {
+                    self.activate(widget_id)
+                }
+            }
+            _ => Err(GuiError::UnsupportedWidget("e2e.click")),
+        }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        self.e2e_mock_type_text(widget_id, text)
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+        if self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+            .kind
+            != WidgetKind::Checkbox
+        {
+            return Err(GuiError::UnsupportedWidget("e2e.check"));
+        }
+        self.e2e_mock_check(widget_id, checked)
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_text(&self, widget_id: WidgetId) -> GuiResult<String> {
+        Ok(self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+            .text
+            .clone()
+            .unwrap_or_default())
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_checked(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let spec = self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Checkbox {
+            return Err(GuiError::UnsupportedWidget("e2e.checked"));
+        }
+        Ok(spec.checked.unwrap_or(false))
+    }
     type NativeHandle = usize;
     #[cfg(feature = "property-grid")]
     fn host_advanced_control(

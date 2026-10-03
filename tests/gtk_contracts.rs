@@ -16,6 +16,124 @@ fn flush_gtk_accessibility() {
     main_loop.run();
 }
 
+#[cfg(feature = "e2e")]
+#[test]
+fn e2e_native_actions_use_signals_and_live_readback() {
+    use native_gui_rs::e2e::{Capability, Driver, InputMode, Locator, Operation, WaitOptions};
+    use native_gui_rs::LoopFlow;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    gtk::init().expect("GTK display");
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui_rs.tests.e2e"));
+    let window = ui
+        .create(WidgetKind::Window, Some("E2E native fixture"))
+        .unwrap();
+    let column = ui.create(WidgetKind::Container, None).unwrap();
+    let button = ui.create(WidgetKind::Button, Some("Run")).unwrap();
+    let entry = ui.create(WidgetKind::TextInput, Some("aéz")).unwrap();
+    let area = ui.create(WidgetKind::TextArea, Some("one")).unwrap();
+    let check = ui.create(WidgetKind::Checkbox, Some("Flag")).unwrap();
+    ui.attach(window, column).unwrap();
+    for id in [button, entry, area, check] {
+        ui.attach(column, id).unwrap();
+    }
+    ui.set_size(area, 300, 100).unwrap();
+    ui.set_size(window, 400, 400).unwrap();
+    ui.compute_layout(window, 400.0, 400.0).unwrap();
+    ui.show(window).unwrap();
+    flush_gtk_accessibility();
+
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let observed = Rc::clone(&events);
+    let mut driver = Driver::new(
+        ui,
+        move |_ui: &mut Ui<GtkBackend>, event: native_gui_rs::UiEvent| {
+            observed.borrow_mut().push(event);
+            Ok(LoopFlow::Continue)
+        },
+    );
+    let button_element = driver.expect_one(&Locator::id(button)).unwrap();
+    let entry_element = driver.expect_one(&Locator::id(entry)).unwrap();
+    let area_element = driver.expect_one(&Locator::id(area)).unwrap();
+    let checkbox = driver.expect_one(&Locator::id(check)).unwrap();
+    assert_eq!(
+        driver
+            .capability(&button_element, Operation::Click)
+            .unwrap(),
+        Capability::Supported {
+            mode: InputMode::SemanticNative
+        }
+    );
+    assert!(matches!(
+        driver.capability(&entry_element, Operation::Press).unwrap(),
+        Capability::Unsupported { .. }
+    ));
+    assert_eq!(
+        driver
+            .ui()
+            .backend()
+            .e2e_capability(WidgetId(u64::MAX), Operation::Click),
+        Err(GuiError::WidgetNotFound(u64::MAX))
+    );
+    button_element.click(&mut driver).unwrap();
+    driver.ui_mut().set_text_selection(entry, 1, 2).unwrap();
+    entry_element.type_text(&mut driver, "🙂").unwrap();
+    driver.ui_mut().set_text_selection(area, 0, 3).unwrap();
+    area_element.type_text(&mut driver, "two").unwrap();
+    checkbox.check(&mut driver, true).unwrap();
+    checkbox.check(&mut driver, true).unwrap();
+    driver
+        .wait_until(WaitOptions::new(Duration::from_secs(1)), |_| {
+            Ok(events.borrow().iter().any(|event| {
+                matches!(event,
+                    native_gui_rs::UiEvent::TextChanged { widget_id, text }
+                    if *widget_id == entry && text == "a🙂z"
+                )
+            }))
+        })
+        .unwrap();
+    assert_eq!(entry_element.text(&driver).unwrap(), "a🙂z");
+    assert_eq!(area_element.text(&driver).unwrap(), "two");
+    assert!(checkbox.is_checked(&driver).unwrap());
+    assert_eq!(
+        events
+            .borrow()
+            .iter()
+            .filter(|event| matches!(event,
+                native_gui_rs::UiEvent::Clicked { widget_id } if *widget_id == button
+            ))
+            .count(),
+        1
+    );
+    assert_eq!(
+        events
+            .borrow()
+            .iter()
+            .filter(|event| matches!(event,
+                native_gui_rs::UiEvent::Toggled { widget_id, checked: true } if *widget_id == check
+            ))
+            .count(),
+        1
+    );
+
+    driver
+        .ui_mut()
+        .backend_mut()
+        .set_text(entry, "native-only")
+        .unwrap();
+    assert_eq!(entry_element.text(&driver).unwrap(), "native-only");
+    driver.ui_mut().set_enabled(button, false).unwrap();
+    assert!(button_element.click(&mut driver).is_err());
+    driver.ui_mut().set_enabled(button, true).unwrap();
+    driver = driver.with_input_mode(InputMode::HardwareNative);
+    assert_eq!(
+        button_element.click(&mut driver),
+        Err(GuiError::UnsupportedWidget("e2e.click"))
+    );
+    driver.ui_mut().remove(window).unwrap();
+}
 /// THEOREM-001b (B-529): GTK native contract verification.
 ///
 /// Asserts that the GTK backend honors the refusal taxonomy and tree invariants

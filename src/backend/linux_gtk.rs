@@ -2168,6 +2168,25 @@ pub struct GtkBackend {
 }
 
 impl GtkBackend {
+    #[cfg(feature = "e2e")]
+    fn e2e_ready_widget(&self, widget_id: WidgetId) -> GuiResult<&NativeWidget> {
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let native = widget.widget();
+        if !native.is_mapped()
+            || !native.is_sensitive()
+            || native.width() <= 0
+            || native.height() <= 0
+        {
+            return Err(GuiError::Backend(
+                "e2e.readiness: GTK target is unmapped, disabled, or unallocated".into(),
+            ));
+        }
+        Ok(widget)
+    }
+
     pub fn new(app_id: &str) -> Self {
         // B-809: NON_UNIQUE makes every process its own primary instance
         // (Win32/Cocoa parity). A unique app launched while another process
@@ -7104,6 +7123,161 @@ impl Backend for GtkBackend {
             }
             _ => Err(GuiError::UnsupportedWidget("activate")),
         }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_capability(
+        &self,
+        widget_id: WidgetId,
+        operation: crate::e2e::Operation,
+    ) -> GuiResult<crate::e2e::Capability> {
+        use crate::e2e::{Capability, InputMode, Operation};
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let supported = match operation {
+            Operation::Click => matches!(widget, NativeWidget::Button(_)),
+            Operation::TypeText => matches!(
+                widget,
+                NativeWidget::TextInput(_) | NativeWidget::TextArea(_)
+            ),
+            Operation::Check | Operation::Checked => matches!(widget, NativeWidget::Checkbox(_)),
+            Operation::Text => matches!(
+                widget,
+                NativeWidget::Button(_) | NativeWidget::TextInput(_) | NativeWidget::TextArea(_)
+            ),
+            _ => false,
+        };
+        Ok(if supported {
+            Capability::Supported {
+                mode: InputMode::SemanticNative,
+            }
+        } else {
+            Capability::Unsupported {
+                reason: format!(
+                    "{} has no demonstrated GTK mapping for {:?}",
+                    operation.name(),
+                    widget.kind()
+                ),
+            }
+        })
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let widget = self.e2e_ready_widget(widget_id)?;
+        let NativeWidget::Button(button) = widget else {
+            return Err(GuiError::UnsupportedWidget("e2e.click"));
+        };
+        button.emit_clicked();
+        Ok(())
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        if text.contains('\0') {
+            return Err(GuiError::Backend(
+                "e2e.invalid_argument: GTK text cannot contain NUL".into(),
+            ));
+        }
+        let widget = self.e2e_ready_widget(widget_id)?;
+        match widget {
+            NativeWidget::TextInput(entry) => {
+                if !entry.is_editable() {
+                    return Err(GuiError::Backend(
+                        "e2e.type_text: entry is not editable".into(),
+                    ));
+                }
+                if !entry.grab_focus_without_selecting() {
+                    return Err(GuiError::Backend(
+                        "e2e.type_text: entry could not acquire focus".into(),
+                    ));
+                }
+                if let Some((start, end)) = entry.selection_bounds() {
+                    entry.delete_text(start, end);
+                    entry.set_position(start);
+                }
+                let mut position = entry.position();
+                entry.insert_text(text, &mut position);
+                entry.set_position(position);
+                Ok(())
+            }
+            NativeWidget::TextArea(view) => {
+                if !view.is_editable() || !view.grab_focus() {
+                    return Err(GuiError::Backend(
+                        "e2e.type_text: text view is not editable or could not acquire focus"
+                            .into(),
+                    ));
+                }
+                let buffer = view.buffer();
+                buffer.delete_selection(true, true);
+                buffer.insert_at_cursor(text);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("e2e.type_text")),
+        }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+        let NativeWidget::Checkbox(check) = self.e2e_ready_widget(widget_id)? else {
+            return Err(GuiError::UnsupportedWidget("e2e.check"));
+        };
+        if check.is_active() != checked {
+            check.set_active(checked);
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_text(&self, widget_id: WidgetId) -> GuiResult<String> {
+        match self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+        {
+            NativeWidget::TextInput(entry) => Ok(entry.text().to_string()),
+            NativeWidget::TextArea(view) => {
+                let buffer = view.buffer();
+                Ok(buffer
+                    .text(&buffer.start_iter(), &buffer.end_iter(), true)
+                    .to_string())
+            }
+            NativeWidget::Button(button) => Ok(button.label().unwrap_or_default().to_string()),
+            _ => Err(GuiError::UnsupportedWidget("e2e.text")),
+        }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_checked(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        match self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+        {
+            NativeWidget::Checkbox(check) => Ok(check.is_active()),
+            _ => Err(GuiError::UnsupportedWidget("e2e.checked")),
+        }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        if self
+            .wake_flag
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Ok(Some(UiEvent::TasksPending));
+        }
+        let context = gtk::glib::MainContext::default();
+        let started = std::time::Instant::now();
+        for _ in 0..64 {
+            context.iteration(false);
+            if !context.pending() || started.elapsed() >= std::time::Duration::from_millis(5) {
+                break;
+            }
+        }
+        Ok(self.events.borrow_mut().pop_front())
     }
 
     fn data_dir(&self) -> GuiResult<PathBuf> {

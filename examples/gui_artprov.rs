@@ -68,7 +68,7 @@ fn relayout<B: native_gui_rs::Backend>(
     }
 
     let preview_rows = ((widgets.previews.len() as i32 + columns - 1) / columns).max(1);
-    let native_top = 106 + preview_rows * 96 + 12;
+    let native_top = (height - 220).max(106 + preview_rows * 96 + 12);
     let _ = ui.set_position(widgets.native_heading, 20, native_top);
     let _ = ui.set_size(widgets.native_heading, content_width, 18);
     for (index, row) in widgets.native.iter().enumerate() {

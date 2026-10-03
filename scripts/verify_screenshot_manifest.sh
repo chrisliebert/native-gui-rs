@@ -234,10 +234,19 @@ for entry in features:
             )
 
 # 5. Every gallery reference resolves to a manifest entry; none orphaned.
+# Supports both the plain Markdown image form (legacy / test fixtures) and
+# the width-normalized `<img src=... width=...>` form the generator now
+# emits so Win32/GTK/Cocoa thumbnails render at one consistent display size.
 gallery = open(gallery_path).read()
 refs = set(
     re.findall(
         r"!\[[^\]]+\]\(screenshots/[a-z0-9_]+/(?:apps|widgets)/(gui_widget_[a-z0-9_]+)\.png\)",
+        gallery,
+    )
+)
+refs.update(
+    re.findall(
+        r'<img[^>]+src="screenshots/[a-z0-9_]+/(?:apps|widgets)/(gui_widget_[a-z0-9_]+)\.png"',
         gallery,
     )
 )
