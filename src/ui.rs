@@ -257,6 +257,18 @@ pub trait Backend: TextMeasure {
         let _ = widget_id;
         None
     }
+    /// Mirrors a declarative container's flexbox padding (`[top, right,
+    /// bottom, left]`, logical pixels) onto lanes whose containers lay their
+    /// children out natively (GTK boxes, B-809). Lanes that place children
+    /// from the computed layout already honour the taffy style and keep this
+    /// default no-op. The declarative gap is deliberately not mirrored: a
+    /// native box cannot shrink controls below their native minimum, so a
+    /// wide taffy gap would push trailing controls out of their row; apps
+    /// opt in with `Ui::set_container_gap`.
+    fn apply_flow_padding(&mut self, widget_id: WidgetId, padding: [i32; 4]) -> GuiResult<()> {
+        let _ = (widget_id, padding);
+        Ok(())
+    }
     /// Hosts an advanced-control family inside `host` and reports the
     /// runtime capability record for that family (ADV-002 §4, B-359).
     ///
@@ -1517,6 +1529,57 @@ impl<B: Backend> Ui<B> {
         spec.size = Some((width, height));
         self.sync_taffy_size(widget_id, width, height);
         self.backend.set_size(widget_id, width, height)
+    }
+
+    /// Sets how much of its parent container's spare main-axis space a
+    /// widget absorbs on each layout pass (B-810).
+    ///
+    /// This is the imperative counterpart of the declarative
+    /// [`crate::declarative::Node::flex_grow`]: `0.0` (the default) keeps
+    /// the widget at its requested or natural size, while positive factors
+    /// split the remaining space between growing siblings proportionally. A
+    /// [`Self::set_size`] request becomes the widget's basis, so a pinned
+    /// pane still grows when its window is enlarged. The main axis is the
+    /// parent's [`ContainerDirection`]; layout roots registered with
+    /// [`Self::set_layout_root`] apply the change on their next resize, and
+    /// [`Self::compute_layout`] applies it immediately.
+    pub fn set_flex_grow(&mut self, widget_id: WidgetId, grow: f32) -> GuiResult<()> {
+        if !grow.is_finite() || grow < 0.0 {
+            return Err(GuiError::Backend(
+                "Flex grow must be a finite, non-negative number".to_owned(),
+            ));
+        }
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        let Some(&node) = self.taffy_nodes.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let mut style = self
+            .taffy
+            .style(node)
+            .cloned()
+            .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
+        if style.flex_grow != grow {
+            style.flex_grow = grow;
+            self.taffy
+                .set_style(node, style)
+                .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
+            self.invalidate_layout(widget_id);
+        }
+        Ok(())
+    }
+
+    /// Returns the flex-grow factor set by [`Self::set_flex_grow`] (B-810).
+    pub fn flex_grow(&self, widget_id: WidgetId) -> GuiResult<f32> {
+        let node = self
+            .taffy_nodes
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        self.taffy
+            .style(*node)
+            .map(|style| style.flex_grow)
+            .map_err(|err| GuiError::Backend(format!("layout error: {err}")))
     }
 
     /// Returns backend-native handle information for a Vulkan canvas widget.
@@ -4588,6 +4651,54 @@ mod tests {
             .expect("button created");
         let err = ui.set_layout_root(button).expect_err("non-window rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_layout_root"));
+    }
+
+    #[test]
+    fn set_flex_grow_lets_sized_panes_fill_a_resized_layout_root() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let row = ui.create(WidgetKind::Container, None).expect("row");
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .expect("row direction");
+        let sidebar = ui.create(WidgetKind::Container, None).expect("sidebar");
+        let content = ui.create(WidgetKind::Container, None).expect("content");
+        ui.attach(window, row).expect("attach row");
+        ui.attach(row, sidebar).expect("attach sidebar");
+        ui.attach(row, content).expect("attach content");
+        ui.set_size(sidebar, 200, 100).expect("sidebar size");
+        ui.set_size(content, 400, 100).expect("content size");
+        ui.set_layout_root(window).expect("layout root");
+
+        ui.compute_layout(window, 600.0, 400.0).expect("initial layout");
+        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((400, 100)));
+
+        // Without grow the pinned pane ignores the extra window width.
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window,
+            width: 1000,
+            height: 400,
+        });
+        ui.dispatch_events(|_| {}).expect("dispatch");
+        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((400, 100)));
+
+        ui.set_flex_grow(content, 1.0).expect("grow");
+        assert_eq!(ui.flex_grow(content), Ok(1.0));
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window,
+            width: 1200,
+            height: 400,
+        });
+        ui.dispatch_events(|_| {}).expect("dispatch");
+        assert_eq!(ui.widget(sidebar).and_then(|spec| spec.size), Some((200, 100)));
+        assert_eq!(ui.widget(content).and_then(|spec| spec.size), Some((1000, 100)));
+        assert_eq!(ui.widget(content).and_then(|spec| spec.position), Some((200, 0)));
+
+        assert!(ui.set_flex_grow(content, -1.0).is_err());
+        assert!(ui.set_flex_grow(content, f32::NAN).is_err());
+        assert_eq!(
+            ui.set_flex_grow(WidgetId(9_999), 1.0),
+            Err(GuiError::WidgetNotFound(9_999))
+        );
     }
 
     #[test]

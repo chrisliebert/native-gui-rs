@@ -254,9 +254,14 @@ kind does not accept panics with a `ui!:` message, exactly like a wrong kind doe
 items, attaches it to the window you name, and binds every submenu and item id so
 `on_menu_item_selected` can match them.
 
-One difference matters in practice. `flex_grow`, wrapping, and per-axis gaps stay on
-the `Node` path — the macros deliberately keep the static-tree contract and do not
-grow into a layout language. `gap`/`padding` are the exception because the shared
+One difference matters in practice. `flex_grow`, wrapping, and per-axis gaps stay off
+the macro attribute list — the macros deliberately keep the static-tree contract and do not
+grow into a layout language. Imperative code reaches `flex_grow` through
+`ui.set_flex_grow(id, factor)?` (B-810): a widget pinned with `set_size` keeps that
+size as its flex basis and absorbs its share of the parent's spare main-axis space on
+every layout pass, which is how `gui_photo_gallery` lets its grid column, tile grid,
+and viewer fill an enlarged window instead of freezing at the default budget.
+`gap`/`padding` are the exception because the shared
 model now owns them: uniform logical pixels on flow containers (`Container`,
 `GroupBox`), with the taffy tree kept in sync so computed layouts agree, GTK box
 `spacing` plus a CSS padding rule on the Linux lane, and the Win32 planner's flow

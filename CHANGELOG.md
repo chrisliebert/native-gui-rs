@@ -7,6 +7,9 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- `set_close_guard` interception now has GTK4 and Cocoa implementations alongside
+  Mock and Win32. Guarded native close requests reach the app and keep the window
+  open until it explicitly approves closure.
 - CSV Workbench (`gui_csv_editor` + `mock_csv_editor`): a shared early editor
   shell with bounded import preview and paged grid, stable-ID cell selection,
   inspector edits, undo/redo, and quoted TSV copy/paste. This is not yet a
@@ -138,6 +141,26 @@ The format is based on Keep a Changelog.
     as B-721 (B-690).
 
 ### Fixed
+- GTK4 Task Board (`gui_todo_board`) layout and text entry (B-809). Typing
+  "fish" entered "hsif": apps that echo their draft back through
+  `Bindings::text` called `Entry::set_text`, which reset the cursor to 0 on
+  every keystroke. GTK and Win32 `set_text` now skip writes when the text is
+  unchanged. The board also rendered as three equal vertical bands because GTK
+  `natural_size` measured only Tabs/Toolbar, so taffy saw zero-height leaves;
+  it now measures leaf controls (labels, buttons, entries, progress bars, …).
+  Declarative padding on auto-sized containers now reaches GTK flow boxes
+  through the new opt-in `Backend::apply_flow_padding` hook (default no-op;
+  Win32/Cocoa already honour taffy padding). GTK apps are now built
+  `NON_UNIQUE`, so a second instance sharing a session D-Bus (for example,
+  under `xvfb-run`) no longer segfaults creating its window as a remote
+  GApplication.
+- `gui_photo_gallery` now re-lays out when its window is resized (B-810): the
+  grid column, sidebar tree, status bar and viewer grow with the window, and
+  the thumbnail grid re-fits its column/row count and tile size to the live
+  viewport (keeping the selection on screen) instead of staying a fixed 4 x 3
+  block. New `Ui::set_flex_grow`/`Ui::flex_grow` give imperative code the
+  `Node::flex_grow` behavior, so `set_size`-pinned panes can absorb spare
+  space on Mock, GTK and Win32 alike.
 - GTK: a background color on a container or group box no longer paints its
   overlay content box opaque (CSS `.class > *` matched the overlay child),
   which hid nested rows and positioned children; containers now style only

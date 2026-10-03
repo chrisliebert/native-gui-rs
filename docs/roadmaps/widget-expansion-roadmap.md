@@ -1,5 +1,13 @@
 # Widget Expansion Roadmap (Doc-First)
 
+**Spreadsheet selection (B-814, 2026-10-03).** Reuse `GridCellClicked`,
+`GridSelectionChanged` and `set_data_grid_selection`: GTK4/Win32 grids support
+click, Shift-click rectangular extension, Ctrl-click toggling and pointer-drag
+selection. The spreadsheet status line lists cell addresses (a compact range
+for rectangles) and the unique selected-cell count. Copy exports selected cells
+as quoted TSV, preserving gaps inside the selection's bounding rectangle.
+Cocoa's row-only selection remains a separate capability limitation. (Doc-First)
+
 This document defines proposed shared widget abstractions for native desktop platforms (Win32, GTK4, Cocoa), with implementation constraints, API/event expectations, and required example/test coverage.
 
 Use this as the source of truth before implementing each new widget.

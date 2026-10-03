@@ -58,7 +58,7 @@ use std::time::{Duration, Instant};
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    Backend, CanvasSurface, Color, ContainerDirection, GuiResult, MenuItemId, Ui, UiEvent,
+    Backend, CanvasSurface, Color, ContainerDirection, FileChooserMode, GuiResult, MenuItemId, Ui, UiEvent,
     WidgetId, WidgetKind,
 };
 
@@ -105,6 +105,9 @@ struct SaveAsPrompt {
     input: WidgetId,
     save: WidgetId,
     cancel: WidgetId,
+    /// Hidden native save chooser; the typed prompt is the fallback when a
+    /// backend cannot open it.
+    chooser: WidgetId,
 }
 
 /// Creates (but keeps hidden) the Save As prompt window.
@@ -113,7 +116,10 @@ struct SaveAsPrompt {
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-fn build_save_as_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<SaveAsPrompt> {
+fn build_save_as_prompt<B: Backend>(
+    ui: &mut Ui<B>,
+    chooser_parent: WidgetId,
+) -> GuiResult<SaveAsPrompt> {
     let window = ui.create(WidgetKind::Window, Some("Save As"))?;
     let container = ui.create(WidgetKind::Container, None)?;
     let message = ui.create(WidgetKind::Label, Some("Save to (path or file name):"))?;
@@ -133,12 +139,17 @@ fn build_save_as_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<SaveAsPrompt> {
     let _ = ui.set_tooltip(input, "Target file name; .png or .jpg selects the format");
     let _ = ui.set_accessible_name(message, "Save As prompt");
     let _ = ui.set_accessible_name(input, "Save As file name");
+    let chooser = ui.create(WidgetKind::FileChooserDialog, Some("Save As"))?;
+    ui.set_file_chooser_mode(chooser, FileChooserMode::SaveFile)?;
+    ui.attach(chooser_parent, chooser)?;
+    ui.hide(chooser)?;
     ui.hide(window)?;
     Ok(SaveAsPrompt {
         window,
         input,
         save,
         cancel,
+        chooser,
     })
 }
 
@@ -164,6 +175,23 @@ fn show_save_as_prompt<B: Backend>(
     };
     ui.set_text(prompt.input, &prefill)?;
     ui.show(prompt.window)
+}
+
+/// Opens the native save chooser, falling back to the typed prompt.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn request_save_as<B: Backend>(
+    ui: &mut Ui<B>,
+    prompt: &SaveAsPrompt,
+    doc: &PaintDocument,
+) -> GuiResult<()> {
+    if ui.activate(prompt.chooser).is_ok() {
+        return Ok(());
+    }
+    show_save_as_prompt(ui, prompt, doc)
 }
 
 /// Applies the prompt: a valid path saves and hides the prompt, an empty or
@@ -226,7 +254,7 @@ fn perform_save<B: Backend>(
         // An untitled document asks for a path instead of silently writing
         // to the app-data fallback (PRD section 5.5).
         None => {
-            if let Err(error) = show_save_as_prompt(ui, prompt, doc) {
+            if let Err(error) = request_save_as(ui, prompt, doc) {
                 let _ = ui.set_text(status, &format!("Save As unavailable: {error}"));
             }
         }
@@ -245,7 +273,7 @@ fn perform_save_as<B: Backend>(
     doc: &PaintDocument,
     status: WidgetId,
 ) {
-    if let Err(error) = show_save_as_prompt(ui, prompt, doc) {
+    if let Err(error) = request_save_as(ui, prompt, doc) {
         let _ = ui.set_text(status, &format!("Save As unavailable: {error}"));
     }
 }
@@ -435,7 +463,7 @@ fn native_main() {
 
     // Save As prompt (GH-056): created once, shown by Ctrl+Shift+S / the
     // File menu, or by Ctrl+S while the document is untitled.
-    let prompt = build_save_as_prompt(&mut ui).expect("save as prompt");
+    let prompt = build_save_as_prompt(&mut ui, toolbar).expect("save as prompt");
     let mut save_as_input = String::new();
 
     ui.set_layout_root(window).expect("layout root");
@@ -539,6 +567,18 @@ fn native_main() {
                     }
                     sync_chrome(&mut ui, &doc);
                 }
+                UiEvent::SelectionChanged {
+                    widget_id,
+                    selected,
+                    ..
+                } if widget_id == prompt.chooser => match selected {
+                    Some(path) => {
+                        confirm_save_as(&mut ui, &prompt, status, window, &mut doc, &path);
+                    }
+                    None => {
+                        let _ = ui.set_text(status, "Save As cancelled");
+                    }
+                },
                 UiEvent::TextChanged { widget_id, text } if widget_id == prompt.input => {
                     save_as_input = text;
                 }

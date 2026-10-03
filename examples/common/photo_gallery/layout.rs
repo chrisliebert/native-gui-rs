@@ -45,6 +45,47 @@ pub fn grid_shape(viewport: (u32, u32), tile: (u32, u32), gap: u32) -> GridShape
     }
 }
 
+/// Responsive tile grid for a live viewport (B-810): how many columns and
+/// rows of tiles the grid shows and the tile size that spreads those columns
+/// across the full viewport width.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileGridFit {
+    pub columns: usize,
+    pub rows: usize,
+    pub tile: (u32, u32),
+}
+
+impl TileGridFit {
+    pub fn tiles_per_page(&self) -> usize {
+        (self.columns * self.rows).max(1)
+    }
+}
+
+/// Fits a tile grid into `viewport`: as many `base_tile`-wide columns as fit
+/// (capped at `max.0`), tiles widened to consume the leftover width while
+/// keeping the base aspect ratio, then as many rows of that height as fit
+/// (capped at `max.1`). The resulting grid never exceeds the viewport except
+/// when even one tile row is taller than it.
+pub fn fit_tile_grid(
+    viewport: (u32, u32),
+    base_tile: (u32, u32),
+    gap: u32,
+    max: (usize, usize),
+) -> TileGridFit {
+    let (base_width, base_height) = (base_tile.0.max(1), base_tile.1.max(1));
+    let columns = columns_for(viewport.0, base_width, gap).clamp(1, max.0.max(1));
+    let gaps = gap.saturating_mul(columns as u32 - 1);
+    let tile_width = (viewport.0.saturating_sub(gaps) / columns as u32).max(1);
+    let tile_height = ((u64::from(tile_width) * u64::from(base_height)) / u64::from(base_width))
+        .max(1) as u32;
+    let rows = rows_for(viewport.1, tile_height, gap).clamp(1, max.1.max(1));
+    TileGridFit {
+        columns,
+        rows,
+        tile: (tile_width, tile_height),
+    }
+}
+
 /// Number of pages needed for `photo_count` photos (an empty library is one
 /// empty page).
 pub fn page_count(photo_count: usize, tiles_per_page: usize) -> usize {
@@ -566,6 +607,38 @@ mod tests {
         assert_eq!(tile_position(3, 4, (100, 100), 4), (312, 0));
         assert_eq!(tile_position(4, 4, (100, 100), 4), (0, 104));
         assert_eq!(tile_position(9, 4, (100, 100), 4), (104, 208));
+    }
+
+    #[test]
+    fn fit_tile_grid_fills_the_viewport_width_and_grows_with_it() {
+        // The 1100 px window's grid: four 160x120 tiles.
+        let small = fit_tile_grid((658, 390), (160, 120), 6, (10, 8));
+        assert_eq!((small.columns, small.rows), (4, 3));
+        assert_eq!(small.tile, (160, 120));
+        assert_eq!(small.tiles_per_page(), 12);
+
+        // A much wider/taller viewport gains columns and rows, and the tiles
+        // absorb the leftover width instead of leaving a dead strip.
+        let large = fit_tile_grid((1350, 800), (160, 120), 6, (10, 8));
+        assert_eq!(large.columns, 8);
+        let used = large.columns as u32 * large.tile.0 + 6 * (large.columns as u32 - 1);
+        assert!(used <= 1350 && 1350 - used < large.columns as u32);
+        assert_eq!(large.tile.1, large.tile.0 * 3 / 4);
+        let height = large.rows as u32 * large.tile.1 + 6 * (large.rows as u32 - 1);
+        assert!(height <= 800);
+        assert!(large.tiles_per_page() > small.tiles_per_page());
+    }
+
+    #[test]
+    fn fit_tile_grid_respects_caps_and_tiny_viewports() {
+        let capped = fit_tile_grid((5000, 5000), (160, 120), 6, (10, 8));
+        assert_eq!((capped.columns, capped.rows), (10, 8));
+        let tiny = fit_tile_grid((50, 10), (160, 120), 6, (10, 8));
+        assert_eq!((tiny.columns, tiny.rows), (1, 1));
+        assert_eq!(tiny.tile, (50, 37));
+        let empty = fit_tile_grid((0, 0), (160, 120), 6, (10, 8));
+        assert_eq!(empty.tiles_per_page(), 1);
+        assert_eq!(empty.tile, (1, 1));
     }
 
     #[test]

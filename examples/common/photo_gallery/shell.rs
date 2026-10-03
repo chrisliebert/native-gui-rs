@@ -19,10 +19,22 @@ use super::library::{Photo, PhotoId};
 use super::ratings::MAX_RATING;
 use super::state::{Filter, FitMode, GalleryModel, RatingLookup, SlideTick, SortKey};
 
-/// Grid shape the native shell lays out (B-315): `GRID_ROWS` row containers
-/// of `GRID_COLUMNS` fixed-size `Image` tiles each.
+/// Grid shape the native shell lays out at the default window size (B-315):
+/// `GRID_ROWS` row containers of `GRID_COLUMNS` `Image` tiles each. The live
+/// shape follows the window (B-810): see [`ShellState::set_grid_shape`].
 pub const GRID_COLUMNS: usize = 4;
 pub const GRID_ROWS: usize = 3;
+
+/// Upper bounds of the responsive grid (B-810): the native shell creates a
+/// `MAX_GRID_COLUMNS` x `MAX_GRID_ROWS` tile pool once and shows the slice
+/// that fits the current viewport.
+pub const MAX_GRID_COLUMNS: usize = 10;
+pub const MAX_GRID_ROWS: usize = 8;
+
+/// Base tile size and spacing of the grid; tiles widen from this base to
+/// fill the viewport width (B-810).
+pub const TILE_SIZE: (u32, u32) = (148, 111);
+pub const TILE_GAP: u32 = 6;
 
 /// Tiles per page the native shell reserves for the grid (a 4 x 3 tile page
 /// at the default window size).
@@ -499,6 +511,8 @@ pub struct ShellState {
     pub model: GalleryModel,
     pub root: Option<PathBuf>,
     pub tiles_per_page: usize,
+    /// Columns of the live grid; `Up`/`Down` move by one row (B-810).
+    pub columns: usize,
     /// Fit mode applied to every grid tile (cover crops to fill the tile).
     pub tile_fit: ImageFit,
     /// Slideshow interval used by the next start (PG-113).
@@ -515,6 +529,7 @@ impl ShellState {
             model: GalleryModel::new(),
             root: None,
             tiles_per_page: tiles_per_page.max(1),
+            columns: GRID_COLUMNS,
             tile_fit: ImageFit::Cover,
             slideshow_interval: 5,
             slideshow_loop: true,
@@ -1090,6 +1105,38 @@ impl ShellState {
         true
     }
 
+    /// Adopts a new live grid shape after a window resize (B-810). The page
+    /// is re-derived so the selected photo stays on screen (or, without a
+    /// selection, the photo that led the old page). Returns whether the shape
+    /// changed and the grid must be re-rendered.
+    pub fn set_grid_shape(
+        &mut self,
+        ratings: &dyn RatingLookup,
+        columns: usize,
+        tiles_per_page: usize,
+    ) -> bool {
+        let columns = columns.max(1);
+        let tiles_per_page = tiles_per_page.max(1);
+        if self.columns == columns && self.tiles_per_page == tiles_per_page {
+            return false;
+        }
+        let visible = self.model.visible(ratings);
+        let anchor = self
+            .model
+            .selection
+            .as_ref()
+            .and_then(|id| {
+                visible
+                    .iter()
+                    .position(|index| &self.model.photos[*index].id == id)
+            })
+            .unwrap_or_else(|| self.model.page.saturating_mul(self.tiles_per_page.max(1)));
+        self.columns = columns;
+        self.tiles_per_page = tiles_per_page;
+        self.model.page = layout::clamp_page(anchor / tiles_per_page, visible.len(), tiles_per_page);
+        true
+    }
+
     /// Selects the first or last visible photo (`Home`/`End`).
     pub fn select_edge(&mut self, ratings: &dyn RatingLookup, last: bool) -> bool {
         let visible = self.model.visible(ratings);
@@ -1141,10 +1188,10 @@ impl ShellState {
             NavKey::Left => Some(KeyCommand::Shell(ShellCommand::MoveSelection(-1))),
             NavKey::Right => Some(KeyCommand::Shell(ShellCommand::MoveSelection(1))),
             NavKey::Up => Some(KeyCommand::Shell(ShellCommand::MoveSelection(
-                -(GRID_COLUMNS as isize),
+                -(self.columns.max(1) as isize),
             ))),
             NavKey::Down => Some(KeyCommand::Shell(ShellCommand::MoveSelection(
-                GRID_COLUMNS as isize,
+                self.columns.max(1) as isize,
             ))),
             NavKey::Home => Some(KeyCommand::Shell(ShellCommand::SelectFirst)),
             NavKey::End => Some(KeyCommand::Shell(ShellCommand::SelectLast)),
@@ -1267,6 +1314,40 @@ mod tests {
                 self.1.remove(id.as_str());
             }
         }
+    }
+
+    #[test]
+    fn set_grid_shape_keeps_the_selection_visible_and_rows_follow_columns() {
+        // B-810: a window resize changes the live grid shape.
+        let ratings = Ratings::default();
+        let mut state = state();
+        assert_eq!(state.columns, GRID_COLUMNS);
+        assert!(!state.set_grid_shape(&ratings, GRID_COLUMNS, 4));
+
+        state.model.page = 1;
+        state.apply(&ratings, ShellCommand::SelectPageRow(3));
+        assert_eq!(state.model.selected().map(Photo::file_name), Some("07.jpg".to_owned()));
+
+        // Growing to a 3x3 page keeps photo 07 on screen (page 2 of 9-tile pages).
+        assert!(state.set_grid_shape(&ratings, 3, 9));
+        assert_eq!((state.columns, state.tiles_per_page), (3, 9));
+        assert_eq!(state.model.page, 0);
+        assert!(state.page_names(&ratings).contains(&"07.jpg".to_owned()));
+        assert_eq!(
+            state.key_command(NavKey::Down),
+            Some(KeyCommand::Shell(ShellCommand::MoveSelection(3)))
+        );
+
+        // Shrinking to 2-tile pages lands on the page holding the selection.
+        assert!(state.set_grid_shape(&ratings, 1, 2));
+        assert_eq!(state.model.page, 3);
+        assert!(state.page_names(&ratings).contains(&"07.jpg".to_owned()));
+
+        // Without a selection the photo that led the old page stays visible.
+        state.model.selection = None;
+        assert!(state.set_grid_shape(&ratings, 5, 5));
+        assert_eq!(state.model.page, 1);
+        assert!(state.page_names(&ratings).contains(&"06.jpg".to_owned()));
     }
 
     #[test]
