@@ -130,6 +130,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Wizard | `gui_wizard` | `mock_wizard` |
 | Calendar planner | `gui_calendar_planner` | `mock_calendar_planner` |
 | Spreadsheet | `gui_spreadsheet` | `mock_spreadsheet` |
+| Example browser | `gui_example_browser` | `mock_example_browser` |
 | Folder watcher | `gui_folder_watcher` | `mock_folder_watcher` |
 | Paint | `gui_paint` | `mock_paint` |
 | Photo gallery | `gui_photo_gallery` | `mock_photo_gallery` |
@@ -196,6 +197,20 @@ widget lifecycle on the shared API. The focused checks are:
 ```bash
 cargo check --example gui_controls_lab --features gtk-backend
 cargo run --example mock_controls_lab
+```
+
+The example-browser pair covers catalog loading from this checkout (manifest
+merge, category partition, search, doc-header and About dedupe, text wrapping,
+cross-platform screenshot fallback, launch command lines including
+`vulkan-demo`) and drives the same `App` on Mock in dry-run mode: filter chips,
+search, row selection, the detail card, single-launch on activation, and the
+empty-search card. GTK runtime was verified under Xvfb (single launch per
+activation, "closed." status after a graceful child close); Win32 and Cocoa
+runs are not yet verified.
+
+```bash
+cargo check --example gui_example_browser --features gtk-backend
+cargo run --example mock_example_browser
 ```
 
 The preferences pair covers defaults, per-field validation, reset/revert, dirty
@@ -352,6 +367,7 @@ walkthrough's own PASS/FAIL totals, run with default features):
 | `mock_background_tasks` | 39 | |
 | `mock_calculator` | 14 | |
 | `mock_calendar_planner` | 9 | |
+| `mock_example_browser` | 29 | added 2026-10-03 with the Example Browser |
 | `mock_controls_lab` | 34 | the audit's one live find: the stale "six layout widgets" assertion now checks the seven Layout names (`Toolbar` joined the catalog) |
 | `mock_file_manager` | 15 | the last two scenarios drive real worker threads through the `UiProxy`/`TaskToken` pipeline (`B-487`) |
 | `mock_folder_watcher` | 8 | |

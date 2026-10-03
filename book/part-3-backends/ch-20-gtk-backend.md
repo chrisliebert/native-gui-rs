@@ -120,6 +120,11 @@ Native geometry tests and serial re-captures cover those named regressions.
 
 A few mappings deserve a note because they reveal design decisions:
 
+- **`ListView` activates on double-click or Enter**, not on single click:
+  `ListBox` defaults to single-click activation, which made one click emit both
+  `SelectionChanged` and `Activated`. The backend turns that off to match Win32's
+  `NM_DBLCLK`, so a launcher such as `gui_example_browser` selects on click and
+  acts on double-click on both lanes.
 - **`TreeView` and `ListView` are both `ListBox`-based** in the current first cut.
   Trees render as selectable indented rows (Chapter 13's note); migrating to
   `gtk::TreeView`/`TreeStore` or an expander-based list is tracked in the roadmap
@@ -200,6 +205,10 @@ tokens) through CSS on the widget tree. Consequences you can *see*:
   Win32 brush never touches; the same `Color::rgb` yields subtly different coverage
   per lane. This is the origin of Chapter 12's platform note, and the reason
   examples are written tolerant of the difference.
+- Container and group-box backgrounds style only the container itself. An earlier
+  `.class > *` selector also matched the overlay's content box and painted it
+  opaque over nested rows; the Example Browser's themed cards exposed it, and the
+  fix landed in the library rather than in the example.
 - Themes on GTK are one CSS surface, so applying a `Theme` is closer to native's
   intent than on Win32 — but keep treating theming as best-effort enrichment until
   the capability report says otherwise for your lane version.
