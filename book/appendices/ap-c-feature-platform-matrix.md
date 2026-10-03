@@ -12,7 +12,7 @@ roadmap documents; this appendix is the book's snapshot of the tracked version.
 | *(default)* | Shared model + Mock backend | Always | `default = []` — no toolkit compiled |
 | `gtk-backend` | GTK4 lane | Linux target gate | Pulls `gtk4`, `gdk4-wayland`, `gdk4-x11` |
 | `windows-backend` | Win32 lane | Windows target gate | Pulls `windows` + `windows-core` with the Win32 feature set |
-| `cocoa-backend` | Cocoa lane (desktop parity shipped) | macOS target gate | Pulls `cocoa` + `objc`; 378 tests pass, 56/58 Retina captures (B-632, B-645); `objc2` migration planned |
+| `cocoa-backend` | Cocoa lane (core shipped) | macOS target gate | Pulls `objc2`, `objc2-foundation`, and `objc2-app-kit`; live Apple Silicon evidence, 56/61 screenshot examples captured (B-632, B-645, B-696) |
 | `vulkan-demo` | Embedded Vulkan cube demo (ash) | Any | Example-level rendering code |
 | `property-grid` | PropertyGrid substrate + typed facades | Any | Advanced-controls family (Chapter 28) |
 | `styled-text` | StyledText family | Any | Placeholder until the provider spike lands |
@@ -30,9 +30,9 @@ the Mock lane. Application crates mirror the starter template's feature block
 | Lane | OS | Evidence cell | Status |
 |---|---|---|---|
 | Mock | any | `MATRIX-003` | Reference lane; always compiled; semantic oracle; in-memory `wake_handle` unblocks `wait_event` |
-| GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots; `glib::MainContext::wakeup` event-loop wake handle (B-666) |
+| GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots; `glib::MainContext::wakeup` event-loop wake handle (B-666, B-686) |
 | Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots; `WM_NRG_WAKE` event-loop wake handle (B-149) |
-| Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (native) | Shipping / converged (M1; B-632, B-645); 378 tests pass, 56/58 Retina captures; core widgets, collections, dialogs, split views, and `CFRunLoopWakeUp` wake handle (B-666); `VulkanCanvas` returns `UnsupportedWidget`; CAP-026 degradation is proposed, not implemented |
+| Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (native) | Core shipped and runtime-verified (M1; B-632, B-645); 56/61 screenshot examples captured, two Vulkan cells unsupported and three pending (B-696); `VulkanCanvas` returns `UnsupportedWidget`; CAP-026 degradation is proposed, not implemented |
 | Android / iOS | mobile | None (excluded) | Permanently excluded; desktop OS focus only (Chapter 35) |
 
 **Test levels (evidence tiers):** `L0` compile-check · `L1` headless unit ·

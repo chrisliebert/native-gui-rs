@@ -198,20 +198,20 @@ File: `docs/screenshots/brand/logo.svg`.
 ```markdown
 **Your Rust desktop app ships a web browser. Does it need to?**
 
-`native-gui-rs` is the shared UI API that renders **genuine OS controls** — not
-a webview, not a software renderer — with a **headless Mock backend** that makes
-desktop UI testable in CI. Write once. Ship native. Test anywhere.
+`nrg` is the shared UI API that renders **genuine OS controls** — not a webview,
+not a software renderer — with a **headless Mock backend** that makes desktop UI
+testable in CI. Write once. Ship native. Test anywhere.
 
 - 🪟 Windows — native Win32 controls via `windows-rs`
 - 🐧 Linux — native GTK4 controls via `gtk4-rs`
 - 🧪 Mock — headless backend for tests and CI
-- 🍎 macOS — Cocoa backend in active development
+- 🍎 macOS — Cocoa core shipped; see the testing matrix for current capability and screenshot gaps
 ```
 
 ### Social bios
 
-- **X / Twitter:** `Write once. Ship native. Test anywhere. Real Win32/GTK4 widgets for Rust — no webview, with a headless Mock backend for CI.`
-- **LinkedIn:** `native-gui-rs — the native controls toolkit for Rust desktop. One API across Windows & Linux, macOS in development. MIT core, commercial premium tier.`
+- **X / Twitter:** `nrg: Write once. Ship native. Test anywhere. Real Win32/GTK4/Cocoa controls for Rust — no webview, with a headless Mock backend for CI.`
+- **LinkedIn:** `nrg — native controls for Rust desktop. One shared API across Win32, GTK4, and the shipped Cocoa core. MIT public core; proposed, scoped Assurance engineering services.`
 - **GitHub tagline:** `Write once. Ship native. Test anywhere.`
 
 ### Deck title slide

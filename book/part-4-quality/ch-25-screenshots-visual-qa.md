@@ -57,6 +57,38 @@ flowchart LR
 
 *Figure 25.1: The capture pipeline — per-lane scripts produce PNGs; the generator inventories those assets and writes the manifests and documentation; verification checks the generated references. Visual review is a separate gate.*
 
+### Isolated application profiles and scratch captures
+
+The broader Linux runner, `scripts/capture_linux_screenshots.sh`, gives each
+launched example a fresh temporary HOME and separate XDG config, data, cache,
+state, and runtime directories. GSettings uses its memory backend so the
+application does not retrieve operator preferences through a shared settings
+service. The runner stops the example before removing its profile, including
+on launch failure or interruption.
+
+File Manager browses synthetic Documents, Projects, and Readme entries with
+fixed timestamps. Todo Board sees no saved board and uses its four built-in
+sample tasks: two To Do, one In Progress, and one Done. Photo Gallery generates
+sample images inside the private profile rather than reusing persisted ratings.
+These are capture fixtures, not changes to normal application persistence.
+
+Use a noncanonical output directory for a scoped review:
+
+```bash
+bash scripts/capture_linux_screenshots.sh \
+  --example gui_file_manager gui_todo_board --output-dir /tmp/nrg-capture-review
+bash scripts/capture_linux_screenshots_test.sh
+```
+
+Scratch runs place logs under the selected output directory and skip canonical
+gallery and manifest generation. The regression test checks fresh profiles,
+synthetic files, and cleanup on success, failed launch, and SIGTERM without GTK.
+Inspect the native images separately: deterministic state does not prove that
+every column fits the virtual display. In the B-731 scratch review, a larger
+2560-by-1600 Xvfb display was needed to show all three Todo Board columns; its
+two captures had zero differing pixels. Canonical replacement and gallery
+verification remain pending the B-730 coordinator gate.
+
 The verifying script then enforces the manifest's invariants in both directions:
 
 - exactly one manifest entry per `gui_widget_*` example (no gaps, no orphans);
@@ -65,6 +97,13 @@ The verifying script then enforces the manifest's invariants in both directions:
   from a blank frame;
 - every gallery reference in the docs resolves to a manifest entry, and every
   manifest entry is referenced by the gallery.
+
+The legacy GTK manifest has two narrow exceptions. `gui_widget_color_dialog`
+and `gui_widget_font_dialog` may be `pending` with no image because GTK does not
+support those dialogs; their text-only pending rows do not need image links.
+`gui_widget_window` may use a bare, uniform capture smaller than 200 bytes only
+when its PNG dimensions are exactly 640x480. Every other cell keeps the normal
+captured-image and gallery-reference checks.
 
 ```bash
 bash scripts/verify_screenshot_manifest.sh   # exits non-zero with precise messages

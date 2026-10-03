@@ -1,6 +1,6 @@
 # Documentation Map
 
-Welcome to the canonical `nrg` 1.0 documentation hub (formerly published as `native-gui-rs`). This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa — shipped with modern `objc2`, 378 passing tests, and 56/58 Retina captures; VulkanCanvas pending CAP-026 GPU surface degradation contract), alongside the headless `Mock` backend for CI.
+Welcome to the canonical `nrg` 1.0 documentation hub (formerly published as `native-gui-rs`). This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa core shipped with modern `objc2` and live Apple Silicon evidence; 56/61 screenshot examples captured; `VulkanCanvas` remains unsupported and CAP-026 degradation APIs are proposed), alongside the headless `Mock` backend for CI. See the [current press release](business/press-release.md) and the [testing matrix](quality/testing-matrix.md) for current status.
 
 Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, and widget-expansion plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (retired coordination staging files), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
 
@@ -158,7 +158,8 @@ python scripts/update_screenshot_gallery.py
 - [Assurance Sales Playbook](business/nrg-assurance-sales-playbook.md) — Discovery, proposals, delivery, metrics, and publication gates; no approved prices or live SLA implied.
 - [Assurance Founder Business Plan](business/nrg-assurance-business-plan.md) — Chris Liebert's capacity, pricing economics, setup, sales, and launch operations.
 - [Donations and Sponsorship](business/donations-and-sponsorship.md) — Ko-fi/GitHub Sponsors setup and supporter copy; payment activation is separate from repository funding configuration.
-- [Launch Blog Post](business/launch-blog-post.md) — Public launch announcement, visual product story, and architectural positioning.
+- [nrg Press Release](business/press-release.md) — Current project announcement with installation, support, and platform-status links.
+- [Historical Launch Blog Draft](business/launch-blog-post.md) — Superseded 2026-09-17 marketing draft; not a current capability reference.
 - [Marketing Launch Kit](business/marketing-launch-kit.md) — Positioning statements, social media launch copy, and community outreach templates.
 - [Brand Guidelines](business/brand-guidelines.md) — Visual identity, logos, color palette, typography, and messaging rules.
 - [Business Plan Deck](business/business-plan-deck.md) — Commercial strategy, open-source sustainability, and enterprise sponsorship model.

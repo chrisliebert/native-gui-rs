@@ -80,4 +80,27 @@ fn gtk_native_contract_invariants() {
         Some("finished"),
         "queued worker mutation is applied while wait_event is blocked"
     );
+
+    let grid = ui
+        .create(WidgetKind::DataGrid, None)
+        .expect("create data grid");
+    ui.set_data_grid_rows(
+        grid,
+        &[
+            vec![
+                "Ship native menu implementation".to_owned(),
+                "Mina".to_owned(),
+            ],
+            vec!["Review".to_owned(), "Kai".to_owned()],
+        ],
+    )
+    .expect("install data grid rows");
+    assert!(
+        matches!(
+            ui.set_data_grid_col_width(grid, 0, 180),
+            Err(GuiError::UnsupportedCapability(capability))
+                if capability == "data_grid_metrics"
+        ),
+        "GTK must retain its uniform 120px fallback column widths"
+    );
 }

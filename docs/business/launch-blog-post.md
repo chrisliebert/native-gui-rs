@@ -1,5 +1,9 @@
 # `native-gui-rs`: Rust Desktop Apps That Belong on the Desktop
 
+> **Historical draft (2026-09-17).** This article predates the `nrg` branding and
+> current platform evidence. Its product-status and capability statements are not
+> current. See the [current press release](press-release.md) and the [README](../../README.md).
+
 > **Native controls. Rust ergonomics. A project worth backing.**
 
 There is a particular kind of desktop app that feels instantly right.

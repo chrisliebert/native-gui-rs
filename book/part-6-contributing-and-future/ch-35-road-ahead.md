@@ -81,10 +81,11 @@ control hierarchies, keyboard accelerators, and desktop windowing semantics.
 An honest three-tier ledger at the tracked version:
 
 **Shipped and evidenced (desktop core).** The shared model; Mock, GTK4, Win32, and
-Cocoa desktop lanes with the test matrix and screenshots (M1 macOS parity verified:
-378 tests pass, 56/58 window-scoped Retina captures across core widgets, dialogs,
-collections, and split views; B-632, B-645, B-650..B-656); window state and geometry
-persistence (M14; the CAP-025 window-state contract, `src/window_state.rs`, B-269);
+Cocoa desktop lanes with the test matrix and screenshots (M1 Cocoa core runtime
+verified on Apple Silicon; 56/61 window-scoped screenshot examples captured, with
+two Vulkan cells unsupported and three captures pending; B-632, B-645, B-696);
+window state and geometry persistence (M14; the CAP-025 window-state contract,
+`src/window_state.rs`, B-269);
 threading contract hardening and concurrency model (M15; `src/async_ui.rs`,
 `src/ui.rs`, B-149); cross-platform native UI-thread event loop wake hooks (B-666)
 unblocking worker tasks without waiting for organic user events via Win32 `WM_NRG_WAKE`,
@@ -138,7 +139,10 @@ The proposed [nrg Assurance offer](../../docs/business/nrg-assurance.md) separat
 that permission from paid engineering assistance. Its four offers are a
 Readiness Review, Team support, Release support, and Sponsored Engineering.
 You buy an agreed service scope, not permission to develop or distribute an app.
-Your MIT rights continue if a service subscription ends.
+Your MIT rights continue if a service subscription ends. For the current public
+summary, GitHub installation route, and support-status links, see the
+[nrg press release](../../docs/business/press-release.md) and
+[README](../../README.md). Donation checkout remains unverified.
 
 For adoption planning, require a coverage record that names the nrg release,
 features, OS versions, architectures, required workflows, contacts, and available
@@ -176,10 +180,12 @@ without an appropriate legal basis.
 
 - **Capacity** (above): the dominant risk. Long horizons with small teams slip;
   the gate structure exists to make slips visible early.
+## Risks, named
 - **Cocoa parity and GPU convergence.** The macOS Cocoa core desktop lane has converged
-  and shipped (M1; 378 tests pass, 56/58 Retina captures across core widgets, dialogs,
-  collections, and split views; B-632, B-645, B-650..B-656). The remaining platform
-  disparity on macOS is embedded 3D acceleration: Vulkan is absent, and
+  and shipped (M1; 56/61 screenshot examples captured; B-632, B-645, B-696,
+  B-650..B-656). Three capture cells remain pending and two Vulkan cells are
+  unsupported. The remaining platform disparity on macOS is embedded 3D acceleration:
+  Vulkan is absent, and
   `WidgetKind::VulkanCanvas` currently returns
   `GuiError::UnsupportedWidget("vulkan_canvas")`. CAP-026 proposes a
   `GuiError::UnsupportedCapability` mapping and non-collapsing diagnostic

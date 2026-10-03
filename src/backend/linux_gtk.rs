@@ -1587,6 +1587,145 @@ fn move_resize_x11_child_window(
     }
 }
 
+const GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH: i32 = 120;
+
+#[cfg(test)]
+mod data_grid_render_tests {
+    use super::*;
+
+    fn rendered_data_grid_cells(include_long_first_cell: bool) -> Vec<u8> {
+        let mut surface =
+            gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, 240, 24).unwrap();
+        let ctx = gtk::cairo::Context::new(&surface).unwrap();
+        ctx.set_source_rgb(1.0, 1.0, 1.0);
+        ctx.paint().unwrap();
+        ctx.set_source_rgb(0.0, 0.0, 0.0);
+        ctx.select_font_face(
+            "Sans",
+            gtk::cairo::FontSlant::Normal,
+            gtk::cairo::FontWeight::Normal,
+        );
+        ctx.set_font_size(14.0);
+
+        if include_long_first_cell {
+            draw_data_grid_cell_text(
+                &ctx,
+                "Ship native menu implementation",
+                0.0,
+                0.0,
+                f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
+                24.0,
+                crate::widgets::TextAlignment::Left,
+            );
+        }
+        draw_data_grid_cell_text(
+            &ctx,
+            "Mina",
+            f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
+            0.0,
+            f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
+            24.0,
+            crate::widgets::TextAlignment::Left,
+        );
+
+        drop(ctx);
+        surface.flush();
+        let pixels = surface.data().unwrap().to_vec();
+        pixels
+    }
+
+    #[test]
+    fn long_cell_text_is_ellipsized_and_cannot_paint_into_neighboring_column() {
+        assert_eq!(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH, 120);
+
+        let surface = gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, 1, 1).unwrap();
+        let ctx = gtk::cairo::Context::new(&surface).unwrap();
+        ctx.select_font_face(
+            "Sans",
+            gtk::cairo::FontSlant::Normal,
+            gtk::cairo::FontWeight::Normal,
+        );
+        ctx.set_font_size(14.0);
+        let displayed = ellipsize_data_grid_text(&ctx, "Ship native menu implementation", 112.0);
+        assert!(displayed.ends_with('…'), "displayed text: {displayed}");
+        assert!(
+            ctx.text_extents(&displayed).unwrap().x_advance() <= 112.0,
+            "ellipsized text exceeds the cell's inner width: {displayed}"
+        );
+
+        let with_long_first_cell = rendered_data_grid_cells(true);
+        let neighboring_cell_only = rendered_data_grid_cells(false);
+        let stride = 240 * 4;
+        for y in 0..24 {
+            for x in GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH as usize..240 {
+                let pixel = y * stride + x * 4;
+                assert_eq!(
+                    &with_long_first_cell[pixel..pixel + 4],
+                    &neighboring_cell_only[pixel..pixel + 4],
+                    "first-column text changed the neighboring column at ({x}, {y})"
+                );
+            }
+        }
+    }
+}
+
+fn ellipsize_data_grid_text(ctx: &gtk::cairo::Context, text: &str, max_width: f64) -> String {
+    let text_width = |value: &str| {
+        ctx.text_extents(value)
+            .map(|extents| extents.x_advance())
+            .unwrap_or(f64::INFINITY)
+    };
+    if text_width(text) <= max_width {
+        return text.to_owned();
+    }
+
+    let ellipsis = "…";
+    if text_width(ellipsis) > max_width {
+        return String::new();
+    }
+
+    let mut prefix = text;
+    while let Some((index, _)) = prefix.char_indices().next_back() {
+        prefix = &prefix[..index];
+        let candidate = format!("{prefix}{ellipsis}");
+        if text_width(&candidate) <= max_width {
+            return candidate;
+        }
+    }
+    ellipsis.to_owned()
+}
+
+fn draw_data_grid_cell_text(
+    ctx: &gtk::cairo::Context,
+    text: &str,
+    x: f64,
+    y: f64,
+    col_width: f64,
+    row_height: f64,
+    alignment: crate::widgets::TextAlignment,
+) {
+    if ctx.save().is_err() {
+        return;
+    }
+
+    ctx.rectangle(x, y, col_width, row_height);
+    ctx.clip();
+
+    let text = ellipsize_data_grid_text(ctx, text, (col_width - 8.0).max(0.0));
+    let text_width = ctx
+        .text_extents(&text)
+        .map(|extents| extents.x_advance())
+        .unwrap_or(0.0);
+    let text_x = match alignment {
+        crate::widgets::TextAlignment::Left => x + 4.0,
+        crate::widgets::TextAlignment::Center => x + (col_width - text_width) / 2.0,
+        crate::widgets::TextAlignment::Right => x + col_width - text_width - 4.0,
+    };
+    ctx.move_to(text_x, y + 18.0);
+    let _ = ctx.show_text(&text);
+    let _ = ctx.restore();
+}
+
 struct NativeDataGrid {
     area: gtk::DrawingArea,
     model: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>>,
@@ -3305,7 +3444,9 @@ impl Backend for GtkBackend {
                 if let Some(model) = model_ref.borrow().as_ref() {
                     let rows = model.row_count();
                     let cols = model.col_count();
-                    area.set_content_width((cols * 120) as i32);
+                    area.set_content_width(
+                        (cols * GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH as usize) as i32,
+                    );
                     area.set_content_height((rows * 24) as i32);
                 }
 
@@ -3322,7 +3463,7 @@ impl Backend for GtkBackend {
                         let total_rows = model.row_count();
                         let total_cols = model.col_count();
                         let row_height = 24.0;
-                        let col_width = 120.0;
+                        let col_width = f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH);
                         let f_rows = draw_f_rows.get();
                         let f_cols = draw_f_cols.get();
 
@@ -3425,23 +3566,16 @@ impl Backend for GtkBackend {
                                     ctx.set_font_size(14.0);
                                 }
 
-                                let text_width =
-                                    ctx.text_extents(&text).map(|e| e.width()).unwrap_or(0.0);
-                                let text_x = match attr
-                                    .alignment
-                                    .unwrap_or(crate::widgets::TextAlignment::Left)
-                                {
-                                    crate::widgets::TextAlignment::Left => x + 4.0,
-                                    crate::widgets::TextAlignment::Center => {
-                                        x + (col_width - text_width) / 2.0
-                                    }
-                                    crate::widgets::TextAlignment::Right => {
-                                        x + col_width - text_width - 4.0
-                                    }
-                                };
-
-                                ctx.move_to(text_x, y + 18.0);
-                                let _ = ctx.show_text(&text);
+                                draw_data_grid_cell_text(
+                                    ctx,
+                                    &text,
+                                    x,
+                                    y,
+                                    col_width,
+                                    row_height,
+                                    attr.alignment
+                                        .unwrap_or(crate::widgets::TextAlignment::Left),
+                                );
                             };
 
                         for r in r_start..r_end {
@@ -4868,7 +5002,8 @@ impl Backend for GtkBackend {
         // adapted through the shared in-memory model.
         let row_count = rows.len();
         let col_count = rows.first().map(Vec::len).unwrap_or(0);
-        grid.area.set_content_width((col_count * 120) as i32);
+        grid.area
+            .set_content_width((col_count * GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH as usize) as i32);
         grid.area.set_content_height((row_count * 24) as i32);
         *grid.model.borrow_mut() = Some(Box::new(crate::widgets::SimpleDataGridModel {
             rows: rows.to_vec(),
@@ -4894,7 +5029,8 @@ impl Backend for GtkBackend {
 
         let rows = model.row_count();
         let cols = model.col_count();
-        grid.area.set_content_width((cols * 120) as i32);
+        grid.area
+            .set_content_width((cols * GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH as usize) as i32);
         grid.area.set_content_height((rows * 24) as i32);
 
         *grid.model.borrow_mut() = Some(model);
