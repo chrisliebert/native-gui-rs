@@ -93,7 +93,16 @@ def marker_script(*, include_complete: bool = True) -> str:
         }),
     ]
     if include_complete:
-        events.append(("complete", {"oracle_pass": True, "durable_output": True}))
+        events.append(("complete", {
+            "expanded_trace_sha256": "7" * 64,
+            "dataset_sha256": "8" * 64,
+            "oracle_sha256": "9" * 64,
+            "counts": {
+                "semantic_actions": 1065, "physical_events": 1100,
+                "accepted": 1, "applied": 1, "visible": 1, "rejected": 0, "lost": 0,
+            },
+            "exact_work": True, "oracle_pass": True, "durable_output": True,
+        }))
     return (
         "import json,time\n"
         "request=json.loads(input())\n"
@@ -108,6 +117,7 @@ def marker_script(*, include_complete: bool = True) -> str:
 class RunnerTests(unittest.TestCase):
     def test_paired_order_is_reproducible_and_task_specific(self) -> None:
         first = runner.paired_order("W1", 7, 1)
+        self.assertEqual(first, ["fltk-rs", "slint", "iced", "tauri", "nrg", "eframe"])
         self.assertEqual(first, runner.paired_order("W1", 7, 1))
         self.assertEqual(set(first), {"nrg", "eframe", "iced", "slint", "fltk-rs", "tauri"})
         self.assertEqual(
@@ -115,6 +125,8 @@ class RunnerTests(unittest.TestCase):
             {"nrg", "tauri"},
         )
         self.assertNotEqual(first, runner.paired_order("W1", 7, 2))
+        with self.assertRaises(runner.RunnerError):
+            runner.paired_order("W1", 30, 0)
 
     def test_observer_calibration_accepts_exact_limits_and_rejects_excess(self) -> None:
         at_limits = runner.calibrate_observer(

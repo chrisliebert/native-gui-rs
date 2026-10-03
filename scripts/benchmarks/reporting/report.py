@@ -503,6 +503,23 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
     value = number(attempt["value"], "KPI value",
                    1 if cell["kpi"] == "miss_rate" else None,
                    signed=cell["kpi"] == "lifecycle_slope")
+    base = cell["scenario"].split("/")[0]
+    ceiling_seconds = None
+    if cell["kpi"] == "startup":
+        ceiling_seconds = contract["limits"]["startup_s"]
+    elif cell["kpi"] == "build":
+        ceiling_seconds = contract["limits"]["build_s"]
+    elif cell["kpi"] == "reopen" and base == "W6":
+        ceiling_seconds = contract["workloads"]["W6"]["use_timeout_s"]
+    elif cell["kpi"] == "task":
+        workload = contract["workloads"].get(base, {})
+        ceiling_seconds = workload.get("timeout_s")
+        if base in {"W3", "W5"}:
+            ceiling_seconds = workload["offered_s"] + workload["drain_s"]
+    if ceiling_seconds is not None:
+        ceiling = ceiling_seconds * (1000 if cell["unit"] == "ms" else 1)
+        if value > ceiling:
+            raise ValidationError("measured duration exceeds frozen ceiling; require failed/censored evidence")
     if not all(attempt[name] for name in ("complete", "oracle_pass", "visible_pass")):
         raise ValidationError("incomplete/incorrect/invisible measured attempt")
     utc(attempt["started_utc"], "attempt.started_utc")
@@ -550,7 +567,8 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
     raw = artifacts.json(attempt["raw"])
     keys(raw, {"run_id", "session", "block", "framework", "scenario", "kpi",
                "unit", "endpoint", "sample_ids", "samples", "summary",
-               "peak_memory_bytes", "disk_bytes", "order_position", "runtime"},
+               "peak_memory_bytes", "disk_bytes", "order_position", "runtime",
+               "host_id", "config_sha256"},
          "raw samples")
     if raw["run_id"] != attempt["run_id"]:
         raise ValidationError("raw run identity mismatch")
@@ -567,6 +585,8 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
                                    if cell["framework"] == "tauri" else None)
     if raw["runtime"] != expected_runtime:
         raise ValidationError("observed runtime/renderer/webview differs from admitted cell")
+    if raw["config_sha256"] != digest(canonical(cell["config"])):
+        raise ValidationError("raw configuration/fixture identity mismatch")
     if (number(raw["peak_memory_bytes"], "peak memory") > contract["limits"]["memory_bytes"]
             or number(raw["disk_bytes"], "disk") > contract["limits"]["disk_bytes"]):
         raise ValidationError("resource ceiling exceeded")
@@ -576,7 +596,11 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
         raise ValidationError("raw sample count mismatch")
     if raw["sample_ids"] != list(range(attempt["sample_count"])):
         raise ValidationError("incomplete/duplicate action sample identities")
+    for sample_id in raw["sample_ids"]:
+        integer(sample_id, "action sample ID")
     samples = [number(item, "raw sample") for item in raw["samples"]]
+    if cell["kpi"] in {"memory", "lifecycle_slope"} and max(samples) > raw["peak_memory_bytes"]:
+        raise ValidationError("retained/resident samples exceed declared group memory peak")
     if cell["statistic"] in {"p50", "p95", "p99"}:
         summary = nearest_rank(samples, int(cell["statistic"][1:]) / 100)
     elif cell["statistic"] == "slope":
@@ -712,6 +736,8 @@ def generate(bundle: dict[str, Any], root: Path,
                         "W5", "W6"} else "orders"
                     order = session[order_key][attempt["block"]]
                     raw = artifacts.json(attempt["raw"])
+                    if raw["host_id"] != bundle["host"]["id"]:
+                        raise ValidationError("raw host identity mismatch")
                     if cell["framework"] not in order or raw["order_position"] != order.index(
                             cell["framework"]):
                         raise ValidationError("recorded launch order differs from frozen paired order")
@@ -761,6 +787,9 @@ def generate(bundle: dict[str, Any], root: Path,
                 reasons.extend(left["issues"] + right["issues"])
                 if left["cell"].get("config") != right["cell"].get("config"):
                     reasons.append("unequal workload/fixture/trace/profile/cache/optimization")
+                if (left["cell"]["provenance"].get("component")
+                        != right["cell"]["provenance"].get("component")):
+                    reasons.append("component-backed and minimal tracks cannot be mixed")
                 if left["cell"].get("config", {}).get("cache") != "process-cold/warm-filesystem":
                     reasons.append("diagnostic cache track, not primary")
                 paired = []

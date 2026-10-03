@@ -11,7 +11,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Ui, WidgetKind};
+use native_gui_rs::{Color, ContainerDirection, Ui, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -28,6 +28,11 @@ fn main() {
     let tabs = ui
         .create(WidgetKind::Tabs, None)
         .expect("tabs should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("container should be vertical");
     let tab_one = ui
         .create(WidgetKind::Label, Some("Tab one content"))
         .expect("tab one should be created");
@@ -35,11 +40,18 @@ fn main() {
         .create(WidgetKind::Label, Some("Tab two content"))
         .expect("tab two should be created");
 
-    ui.attach(window, tabs).expect("attach tabs");
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, tabs).expect("attach tabs");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
     ui.attach(tabs, tab_one).expect("attach tab one");
     ui.attach(tabs, tab_two).expect("attach tab two");
     ui.set_min_size(tabs, 480, 240).expect("tabs minimum size");
     ui.set_flex_grow(tabs, 1.0).expect("tabs should grow");
+    ui.set_background_color(tab_one, Color::rgb(232, 244, 255))
+        .expect("tab one background");
+    ui.set_background_color(tab_two, Color::rgb(246, 239, 255))
+        .expect("tab two background");
     // Labels follow attached pages in attach order (B-349).
     ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])
         .expect("set tab labels");

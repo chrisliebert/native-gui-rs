@@ -11,7 +11,9 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{CalendarDate, CalendarFirstDayOfWeek, GuiError, Ui, WidgetKind};
+use native_gui_rs::{
+    CalendarDate, CalendarFirstDayOfWeek, ContainerDirection, GuiError, Ui, WidgetKind,
+};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -46,8 +48,16 @@ fn main() {
             spec.calendar_selected_dates = vec![CalendarDate::new(2026, 10, 3)];
         })
         .expect("calendar should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("container should be vertical");
 
-    ui.attach(window, calendar).expect("attach calendar");
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, calendar).expect("attach calendar");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
     ui.set_min_size(calendar, 320, 260)
         .expect("calendar minimum size");
     ui.set_flex_grow(calendar, 1.0)

@@ -135,6 +135,19 @@ impl KeyboardDemo {
         ui.set_flex_grow(log_list, 1.0)?;
         ui.set_background_color(log_list, Color::rgb(245, 248, 252))?;
 
+        let detail_panel = ui.create(
+            WidgetKind::TextArea,
+            Some(
+                "Resizable event detail panel\n\
+                 Type in the message field: the compact list above keeps the newest events, \
+                 while this flexible pane proves the keyboard demo owns the extra window space.",
+            ),
+        )?;
+        ui.attach(root, detail_panel)?;
+        ui.set_min_size(detail_panel, 480, 120)?;
+        ui.set_flex_grow(detail_panel, 1.0)?;
+        ui.set_background_color(detail_panel, Color::rgb(245, 248, 252))?;
+
         // Contract notes: the rules the stream above demonstrates. These are
         // documentation, not fabricated events.
         let notes_heading = ui.create(WidgetKind::Label, Some("Contract notes"))?;
@@ -190,6 +203,7 @@ impl KeyboardDemo {
             (counters, "Counters"),
             (log_heading, "Log heading"),
             (log_list, "Event log"),
+            (detail_panel, "Event detail panel"),
         ];
 
         Ok(KeyboardDemo {
