@@ -2,7 +2,7 @@
 //!
 //! Loads the real catalog from this checkout, checks the shared model in
 //! `examples/common/example_browser_core.rs` (categories, search, doc
-//! headers, text wrapping, screenshot fallback, launch commands), then drives
+//! headers, label presentation, screenshot fallback, launch commands), then drives
 //! the same `App` that `gui_example_browser` runs natively on `MockBackend`
 //! with `dry_run` set: filter chips, search, row selection, the detail card,
 //! and launching (recorded rather than spawned).
@@ -14,13 +14,12 @@ mod example_browser_core;
 
 use example_browser_app::ExampleBrowser;
 use example_browser_core::{
-    about_without_summary, clamp_lines, doc_header, humanize, is_meaningful_diagnostic,
-    widget_kinds, wrap_text, Catalog, Category, ExampleEntry, Filter, LaunchPlan, Platform,
-    SELF_ID,
+    about_without_summary, doc_header, humanize, is_meaningful_diagnostic, widget_kinds, Catalog,
+    Category, ExampleEntry, Filter, LaunchPlan, Platform, SELF_ID,
 };
 use nrg::app::App;
 use nrg::backend::mock::MockBackend;
-use nrg::{Ui, UiEvent};
+use nrg::{LabelWrap, Ui, UiEvent};
 use std::path::{Path, PathBuf};
 
 struct Report {
@@ -159,12 +158,6 @@ fn check_model(root: &Path, report: &mut Report) {
         ) == ["Button", "Label"],
         "Button, Label",
     );
-    let wrapped = wrap_text("one two three four five six seven eight nine ten", 14);
-    report.check(
-        "wrap text to width",
-        wrapped.lines().all(|line| line.chars().count() <= 14) && wrapped.lines().count() > 1,
-        format!("{:?}", wrapped),
-    );
     report.check(
         "about drops a restated summary",
         about_without_summary(
@@ -174,11 +167,6 @@ fn check_model(root: &Path, report: &mut Report) {
             && about_without_summary("Paint pixels.", "Unrelated opening.\n\nMore.")
                 == "Unrelated opening.\n\nMore.",
         "restated paragraph removed, distinct one kept",
-    );
-    report.check(
-        "clamp lines adds an ellipsis",
-        clamp_lines("a\nb\nc", 2) == "a\nb …",
-        "a / b …",
     );
     report.check(
         "status bar skips driver chatter",
@@ -256,6 +244,14 @@ fn check_app(root: &Path, report: &mut Report) {
         "app builds on Mock",
         ui.widget(window).is_some() && ui.widget_count() > 30,
         format!("{} widgets", ui.widget_count()),
+    );
+    report.check(
+        "detail prose uses the shared wrapping API",
+        [ids.summary, ids.about, ids.widgets].iter().all(|id| {
+            ui.widget(*id)
+                .is_some_and(|spec| spec.label_wrap == LabelWrap::WordChar)
+        }),
+        "summary, about, and widget labels use WordChar",
     );
 
     let rows = ui
