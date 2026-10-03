@@ -34,7 +34,7 @@ flowchart TB
 *Figure 17.1: The backend contract is the one shared-model boundary to every backend lane.*
 
 The `Backend` trait is long — between its required methods and its provided
-defaults, it carries ninety-one methods across thirteen subsystems (the index lives in
+defaults, it carries ninety-three methods across thirteen subsystems (the index lives in
 the trait's own doc comment, so `cargo doc` shows what this chapter shows). That
 length is a feature: the trait answers, statically
 and completely, the question *what can a platform do in this library?* There is no
@@ -58,7 +58,7 @@ The thirteen subsystems and the eight sections that teach them:
 | Subsystem | Methods | Section |
 |---|---|---|
 | Lifecycle & composition | 8 | §1 |
-| Property setters | 12 | §2 |
+| Property setters | 16 | §2 |
 | Layout & placement | 5 | §2 |
 | Collections & models | 8 | §3 |
 | Presentation & styling | 5 | §2 |
@@ -98,6 +98,8 @@ The setter family mirrors the shared model one-to-one:
 
 ```rust
 fn set_text(&mut self, id: WidgetId, text: &str) -> GuiResult<()>;
+fn set_label_alignment(&mut self, id: WidgetId, alignment: LabelAlignment) -> GuiResult<()>; // default: UnsupportedCapability
+fn set_label_wrap(&mut self, id: WidgetId, wrap: LabelWrap) -> GuiResult<()>; // default: UnsupportedCapability
 fn set_checked(&mut self, id: WidgetId, checked: bool) -> GuiResult<()>;
 fn set_value(&mut self, id: WidgetId, value: i32) -> GuiResult<()>;
 fn set_range(&mut self, id: WidgetId, min: i32, max: i32) -> GuiResult<()>;
@@ -366,7 +368,8 @@ look when a lane misbehaves:
 
 - **Construction/composition (9):** `create_widget`, `add_child`, `reparent`,
   `show`, `hide`, `remove`, `set_enabled`, `activate`, `natural_size`.
-- **Property setters (24):** `set_text`, `set_checked`, `set_value`, `set_range`,
+- **Property setters (26):** `set_text`, `set_label_alignment`, `set_label_wrap`,
+  `set_checked`, `set_value`, `set_range`,
   `set_step`, `set_selected_index`, `set_selected_indices`, `set_tab_items`,
   `set_size`, `set_position`, `set_background_color`, `set_alert_level`,
   `set_image_source`, `set_image_fit`\*, `set_file_chooser_mode`\*,

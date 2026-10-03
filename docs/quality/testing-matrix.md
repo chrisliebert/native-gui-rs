@@ -48,6 +48,17 @@ B-757 through B-767 and B-822; this is not complete native E2E parity.
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; native contract verification in `tests/cocoa_contracts.rs` covering layout, affordances, stacking, split panes, and surface boundaries, B-650..B-655; 56/61 window-scoped screenshot examples captured as of 2026-10-03; two Vulkan cells unsupported and three captures pending, B-696) |
 
+### Label alignment and wrapping
+
+The shared setters and Mock state are covered by
+`functional_setter_guard_matrix_follows_applicability_table` and the
+transactional refusal test. GTK's native mapping is exercised under Xvfb,
+including mode persistence across `set_size`. Win32 uses measured GDI line
+breaks and cross-target compilation, but its interactive behavior still needs
+Windows runtime verification. Cocoa returns the typed `label_alignment` and
+`label_wrap` capability errors while its backend remains in development; this
+is not full cross-platform parity.
+
 ### GPU surface capability status
 
 The existing `VulkanCanvas` host-surface API has native Vulkan paths on Win32 and

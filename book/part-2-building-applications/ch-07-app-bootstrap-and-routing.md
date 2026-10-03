@@ -266,7 +266,8 @@ use nrg::prelude::*;
 The prelude re-exports the day-to-day vocabulary — `Ui`, `Backend`, `WidgetKind`,
 `WidgetId`, `UiEvent`, `GuiResult`, `App`/`AppFlow`/`app`, `Routes`, `Bindings`,
 `Signal`, `MockBackend`, `LoopFlow`, menu ids, `AlertLevel`, `Color`,
-`ContainerDirection` — and deliberately *excludes* specialized models. `Theme`,
+`ContainerDirection`, and the label presentation enums `LabelAlignment` and
+`LabelWrap` — and deliberately *excludes* specialized models. `Theme`,
 `AccessibleRole`, `ImageFit`, and the property model are imported explicitly, so a
 reader of your file can see which subsystems it depends on. Steering by prelude
 content is a useful review habit in this codebase: a file that imports
