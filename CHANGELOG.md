@@ -7,6 +7,13 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- E2E native-input seam (B-756): per-operation capabilities and exact fidelity
+  refusal; GTK button activation, committed Unicode entry/text-view insertion,
+  checkbox changes and live readback verified under Xvfb. Win32 button
+  activation is cross-target compile-checked only. Unsupported native
+  operations never use setter/event-injection fallbacks. Cooperative driver
+  dispatch and GTK polling are bounded; hardware input, broader actions,
+  readiness auto-wait, capture, dialogs and the watchdog remain open.
 - Opt-in `e2e` feature with the first Mock-only in-process driver core:
   shared-graph locators, session-bound elements, bounded waits, and simulated
   click, text-insertion, and checkbox actions routed through the normal app

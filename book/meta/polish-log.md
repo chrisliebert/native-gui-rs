@@ -2,6 +2,16 @@
 
 ## Maintenance updates
 
+### Capability-gated native E2E adapters (2026-10-03 UTC)
+
+- Trigger: B-756, initial native-input contract and explicit fidelity refusal.
+- Updated Chapters 4/24, source mappings, roadmap and matrix for GTK native
+  click/type/check/readback evidence and compile-only Win32 button activation.
+  Hardware input, additional actions/readiness, captures and watchdog remain
+  explicitly gated.
+- Verification: isolated GTK E2E fixture under Xvfb, Mock E2E regressions,
+  and Win32 cross-target library check passed; full closeout recorded in B-756.
+
 ### Initial Mock-only E2E driver core (2026-10-03 UTC)
 
 - Trigger: B-755, the first implementation child of the nrg-e2e epic.

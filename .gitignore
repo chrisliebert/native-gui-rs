@@ -4,3 +4,4 @@ docs/screenshots/logs
 scripts/__pycache__
 __pycache__/
 dist/
+book/book/

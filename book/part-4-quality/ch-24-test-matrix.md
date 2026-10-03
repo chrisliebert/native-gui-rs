@@ -53,18 +53,26 @@ event handler. Its first implementation queries the shared widget graph,
 supports bound names and test ids, and returns session-bound elements. Mock
 actions currently include click, committed text insertion, and idempotent
 checkbox state changes; each action uses the normal event-dispatch path.
+The native seam now queries `Capability` per target and operation. GTK button
+activation, committed text insertion, checkbox changes and live readback have
+an isolated Xvfb fixture. These are semantic native paths, not hardware input;
+requesting unsupported fidelity fails without performing input. Win32's
+button mapping is compile-checked here, not runtime-verified.
 
 Run the focused suite with:
 
 ```bash
 cargo test --features e2e e2e::tests
+xvfb-run -a cargo test --features e2e,gtk-backend --test gtk_contracts e2e_native_actions_use_signals_and_live_readback -- --test-threads=1
 ```
 
-This evidence is Mock-only. It does not establish native input fidelity,
-readback, screenshots, dialog ownership, visual assertions, or watchdog
-isolation; those remain implementation gates in `docs/backlog.md` (B-756–
-B-767). Keep this evidence separate from native cells and do not report a
-native E2E pass from a Mock run.
+Keep the Mock and GTK results separate. Neither proves hardware input,
+screenshots, dialog ownership, visual assertions, or watchdog isolation.
+Driver dispatch and GTK native polling use bounded cooperative slices, but
+a blocking callback or task command still requires the B-762 process watchdog.
+Additional actions and readiness auto-wait are B-822; capture and parity
+remain B-757 through B-767. Do not report full native E2E support from these
+initial adapter fixtures.
 
 ### Level Boundaries and Disciplinary Rules
 

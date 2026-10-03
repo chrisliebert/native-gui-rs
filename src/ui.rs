@@ -609,10 +609,10 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedWidget("e2e.checked"))
     }
 
-    /// Services a bounded native-work slice; adapters with draining polls override it.
+    /// Services a bounded native-work slice; unverified adapters refuse it.
     #[cfg(feature = "e2e")]
     fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
-        self.poll_event()
+        Err(GuiError::UnsupportedWidget("e2e.poll"))
     }
     /// Writes text to the platform clipboard.
     ///
