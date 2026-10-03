@@ -198,6 +198,18 @@ extern "C" {
     static NSParagraphStyleAttributeName: id;
 }
 
+#[link(name = "AppKit", kind = "framework")]
+unsafe extern "C-unwind" {
+    #[link_name = "NSAccessibilityPostNotification"]
+    fn appkit_post_accessibility_notification(element: id, notification: id);
+    #[link_name = "NSAccessibilityPostNotificationWithUserInfo"]
+    fn appkit_post_accessibility_notification_with_user_info(
+        element: id,
+        notification: id,
+        user_info: id,
+    );
+}
+
 fn class_get(name: &str) -> Option<&'static AnyClass> {
     let c_name = std::ffi::CString::new(name).ok()?;
     AnyClass::get(&c_name)
@@ -206,7 +218,7 @@ fn class_get(name: &str) -> Option<&'static AnyClass> {
 use crate::access::AccessibleRole;
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
-use crate::events::UiEvent;
+use crate::events::{AccessibleNotification, UiEvent};
 use crate::menus::{MenuId, MenuItemId};
 use crate::pickers::{
     ColorDialogData, FontDescriptor, FontDialogData, FontEffects, FontWeight, Rgba,
@@ -5624,6 +5636,26 @@ unsafe fn make_nsstring(value: &str) -> id {
     Retained::into_raw(s) as id
 }
 
+unsafe fn post_appkit_accessibility_notification(element: id, notification: &str) {
+    let name = make_nsstring(notification);
+    appkit_post_accessibility_notification(element, name);
+    release_object(name);
+}
+
+unsafe fn post_appkit_announcement(element: id, text: &str) {
+    let notification = make_nsstring("NSAccessibilityAnnouncementRequestedNotification");
+    let key = make_nsstring("NSAccessibilityAnnouncementKey");
+    let announcement = make_nsstring(text);
+    let user_info: id =
+        msg_send![class!(NSDictionary), dictionaryWithObject: announcement, forKey: key];
+    if user_info != nil {
+        appkit_post_accessibility_notification_with_user_info(element, notification, user_info);
+    }
+    release_object(announcement);
+    release_object(key);
+    release_object(notification);
+}
+
 /// Releases an Objective-C object owned by the backend.
 unsafe fn release_object(object: id) {
     let _: () = msg_send![object, release];
@@ -8029,6 +8061,34 @@ impl Backend for MacosBackend {
             let value = make_nsstring(description);
             let _: () = msg_send![view, setAccessibilityHelp: value];
             release_object(value);
+        }
+        Ok(())
+    }
+
+    fn post_accessible_notification(
+        &mut self,
+        widget_id: WidgetId,
+        notification: AccessibleNotification,
+    ) -> GuiResult<()> {
+        let view = self.native(widget_id)?.view;
+        unsafe {
+            match notification {
+                AccessibleNotification::ValueChanged | AccessibleNotification::TextChanged => {
+                    post_appkit_accessibility_notification(
+                        view,
+                        "NSAccessibilityValueChangedNotification",
+                    );
+                }
+                AccessibleNotification::FocusChanged => {
+                    post_appkit_accessibility_notification(
+                        self.app,
+                        "NSAccessibilityFocusedUIElementChangedNotification",
+                    );
+                }
+                AccessibleNotification::Announcement(text) => {
+                    post_appkit_announcement(view, &text);
+                }
+            }
         }
         Ok(())
     }

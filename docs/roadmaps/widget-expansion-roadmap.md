@@ -289,6 +289,26 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Unit: ISO validation/normalization.
 - Mock functional: set date + changed event.
 
+## Calendar (CAP-024)
+
+`Calendar` is a month-grid date selector, separate from the ISO-string
+`DatePicker`. The shared contract stores selected dates, optional selectable
+bounds, the first weekday, and `Single`/`Range`/`Multiple` selection mode.
+
+| Backend | Mapping and supported behavior |
+|---|---|
+| GTK4 | `GtkCalendar`; selected dates, bounds, first weekday, and all three selection modes; date-selection and visible-month events. |
+| Win32 | Not implemented; track the native calendar control and event/setter port separately. |
+| Cocoa | Graphical `NSDatePicker`; one selected date, min/max dates, first weekday, and date-selection events. AppKit's standard action reports date-value changes, not month-navigation-only changes; range/multiple and empty selection remain typed capability refusals. |
+
+**Example and tests**
+- `examples/gui_widget_calendar.rs` demonstrates the Calendar-specific API; the
+  Calendar Planner's `DatePicker` is not a substitute.
+- Mock tests cover selected-date state, bounds, first-weekday/mode setters, and
+  injected selection/month-navigation events. The Cocoa contract checks that
+  supported native setters accept and apply valid values. Runtime VoiceOver
+  delivery and GTK/Win32 native coverage require their respective lanes.
+
 ## 9) `LinkLabel`
 
 **GTK4 mapping**

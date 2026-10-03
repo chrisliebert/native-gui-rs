@@ -7,6 +7,21 @@ use crate::pickers::{FontDescriptor, FontEffects, Rgba};
 use crate::theme::ThemeMode;
 use crate::toolbar::ToolId;
 
+/// Dynamic accessibility updates requested by the shared UI layer.
+///
+/// These are backend notifications, not events delivered to the application.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AccessibleNotification {
+    /// A widget's numeric value changed.
+    ValueChanged,
+    /// A widget's text changed.
+    TextChanged,
+    /// Keyboard focus moved to a widget.
+    FocusChanged,
+    /// A short message should be announced by assistive technology.
+    Announcement(String),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiEvent {
     Clicked {

@@ -235,21 +235,25 @@ Acceptance criteria:
 
 ### M17: Embedded GPU surfaces and graceful degradation (CAP-022, CAP-026)
 
-**Status: Planned / design contracts landed (2026-10-02; B-175, B-664).**
+**Status: Planned / design contract recorded (2026-10-02; B-175, B-664).**
+
+The CAP-026 APIs and automatic fallback behaviors below are **proposed (CAP-026,
+not implemented)**; they are not callable in the current source. See the
+[decision record](../decisions/cap-026-gpu-surface-contract.md).
 
 Deliverables:
 
-- Pre-flight capability discovery protocol: `Ui::supports_capability("vulkan_surface")` and typed `GpuSurfaceCapabilities` (CAP-026).
-- Honest error taxonomy replacing `UnsupportedWidget("vulkan_canvas")` with `GuiError::UnsupportedCapability("vulkan_surface")` across all backends.
-- Configurable degradation policy (`StrictFail`, `DiagnosticPlaceholder`, `Canvas2DFallback`) to preserve Taffy layout geometry when hardware acceleration is unavailable.
-- Diagnostic placeholder rendering contract with theme-aware borders and platform diagnostic badges.
+- Proposed pre-flight capability discovery: `Ui::supports_capability("vulkan_surface")` and typed `GpuSurfaceCapabilities` (CAP-026).
+- Proposed error taxonomy replacing `UnsupportedWidget("vulkan_canvas")` with `GuiError::UnsupportedCapability("vulkan_surface")` across the backends.
+- Proposed degradation policy (`StrictFail`, `DiagnosticPlaceholder`, `Canvas2DFallback`) to preserve Taffy layout geometry when hardware acceleration is unavailable.
+- Proposed diagnostic-placeholder rendering contract with theme-aware borders and platform diagnostic badges.
 - Native Apple Silicon Metal surface bridging (`MetalCanvas` / `CAMetalLayer` with `raw-window-handle` v0.6 support).
 - Headless Mock bisimulation allowing programmatic capability toggling in CI.
 
 Acceptance criteria:
 
-- `Ui::supports_capability` allows querying GPU capability before widget creation.
-- Non-Vulkan platforms (clean macOS Cocoa) return typed `UnsupportedCapability` or render non-collapsing diagnostic placeholders.
+- Implementation must allow querying GPU capability before widget creation.
+- Implementation must define whether non-Vulkan platforms (including clean macOS Cocoa) return typed `UnsupportedCapability` or render non-collapsing diagnostic placeholders.
 - Mock backend tests verify all degradation states without hardware GPU dependencies.
 
 ## Execution order

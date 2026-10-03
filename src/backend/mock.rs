@@ -5,6 +5,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use crate::artprov::IconRole;
 use crate::error::{GuiError, GuiResult};
+use crate::events::AccessibleNotification;
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
 use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
 use crate::{
@@ -75,6 +76,8 @@ pub struct MockBackend {
     /// Display capability flags reported by `display_capabilities`.
     pub display_capabilities: crate::DisplayCapabilities,
     pub events: VecDeque<UiEvent>,
+    /// Accessibility notification requests made by `Ui`, in call order.
+    pub posted_accessible_notifications: Vec<(WidgetId, AccessibleNotification)>,
     /// Stack of open scripted modal loops (TEST-006, B-520); empty outside a
     /// modal operation, where delivery is the plain FIFO `events` queue.
     /// While a frame is open its script takes over delivery and `events`
@@ -1394,6 +1397,19 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.accessibility.description = Some(description.to_owned());
+        Ok(())
+    }
+
+    fn post_accessible_notification(
+        &mut self,
+        widget_id: WidgetId,
+        notification: AccessibleNotification,
+    ) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.posted_accessible_notifications
+            .push((widget_id, notification));
         Ok(())
     }
 

@@ -62,6 +62,7 @@ fn main() {
     split_pane_side_by_side(&mut ui);
     empty_surfaces_keep_boundaries(&mut ui);
     accessibility_attribute_propagation_contract(&mut ui);
+    dynamic_accessibility_notifications_contract(&mut ui);
     cocoa_run_loop_wake_contract(&mut ui);
 }
 
@@ -347,6 +348,32 @@ fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
     }
 
     ui.remove(window).expect("remove window");
+}
+
+/// Exercises Cocoa's dynamic notification calls without claiming that a
+/// headless test can verify VoiceOver receipt or spoken output.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn dynamic_accessibility_notifications_contract(ui: &mut Ui<MacosBackend>) {
+    let window = ui
+        .create(WidgetKind::Window, Some("Dynamic Accessibility"))
+        .expect("create notification window");
+    let input = ui
+        .create(WidgetKind::TextInput, Some("Before"))
+        .expect("create text input");
+    let slider = ui.create(WidgetKind::Slider, None).expect("create slider");
+    let alert = ui
+        .create(WidgetKind::AlertDialog, Some("Changes saved"))
+        .expect("create alert dialog");
+    ui.attach(window, input).expect("attach text input");
+    ui.attach(window, slider).expect("attach slider");
+    ui.attach(window, alert).expect("attach alert dialog");
+
+    ui.set_text(input, "After").expect("post text notification");
+    ui.set_value(slider, 25).expect("post value notification");
+    ui.focus(input).expect("post focus notification");
+    ui.show(alert).expect("post dialog announcement");
+
+    ui.remove(window).expect("remove notification window");
 }
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]

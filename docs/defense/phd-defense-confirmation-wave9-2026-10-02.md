@@ -389,7 +389,7 @@ $$\sum \operatorname{Completed} + \sum \operatorname{Cancelled} = N, \quad \math
 
 *Evidence:* `functional_flow.rs` test with 10 threads × 40 tasks (400 total) under contention. All 400 tasks drained without loss. **Status: VERIFIED (Mock backend only; native backend contention testing requires foreign hosts).**
 
-### Theorem 5 (Hardware Degradation Monotonicity — CAP-026)
+### Proposed property 5 (Hardware Degradation Monotonicity — CAP-026; not implemented)
 
 If $\kappa_{\text{gpu}} \notin \mathcal{C}_{\text{host}}$:
 
@@ -397,7 +397,12 @@ If $\kappa_{\text{gpu}} \notin \mathcal{C}_{\text{host}}$:
 2. Allocation returns $\operatorname{Err}(\text{GuiError::UnsupportedCapability})$
 3. Sibling layout is invariant under degradation
 
-*Evidence:* CAP-026 decision document (`docs/decisions/cap-026-gpu-surface-contract.md`). Cocoa backend returns `UnsupportedWidget("vulkan_canvas")` at `macos_cocoa.rs:5754`. Claim ledger CL-016 records 'partial'. **Status: VERIFIED (degradation path only; no positive Metal/Vulkan surface allocation exists).**
+*Status:* Proposed only; CAP-026 has no implementation evidence. The decision record
+(`docs/decisions/cap-026-gpu-surface-contract.md`) describes a target behavior, not
+proof of this property. Current Cocoa behavior is
+`UnsupportedWidget("vulkan_canvas")`; no CAP-026 capability query, typed error
+mapping, or automatic layout-preserving fallback is shipped. See the testing
+matrix and claim ledger for current evidence.
 
 ---
 

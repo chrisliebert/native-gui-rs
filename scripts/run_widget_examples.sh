@@ -45,6 +45,8 @@ examples=(
   gui_widget_split_pane
   gui_widget_file_chooser_dialog
   gui_widget_alert_dialog
+  gui_widget_color_dialog
+  gui_widget_font_dialog
   gui_widget_text_input
   gui_widget_text_area
   gui_widget_vulkan_canvas

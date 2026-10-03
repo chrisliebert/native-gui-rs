@@ -12,8 +12,9 @@ you need. This reference covers all 31 shared `WidgetKind` variants in
 [Run an example](#try-a-widget)
 
 > **Reading the previews.** Images are existing repository captures, not mockups.
-> Each caption names the platform and example; click an image to inspect it at
-> full resolution. A screenshot demonstrates appearance at capture time, not
+> Every preview is a three-column table (Windows Win32, Linux GTK4, macOS
+> Cocoa), with an explicit note where a lane cannot render the widget. Click an
+> image to inspect it at full resolution. A screenshot demonstrates appearance at capture time, not
 > every interaction or feature. The generated
 > [Screenshot Gallery](../screenshot-gallery.md#core-widget-matrix) remains the
 > complete three-lane inventory; the [Testing Matrix](../quality/testing-matrix.md)
@@ -22,8 +23,8 @@ you need. This reference covers all 31 shared `WidgetKind` variants in
 ## Category index
 
 Start with the job your interface needs to do. Each link leads to the widget's
-purpose, metadata, setter APIs, events, example source, and a native preview
-where a capture exists.
+purpose, metadata, setter APIs, events, example source, and a three-platform
+native preview where captures exist.
 
 | You want to… | Choose from |
 |---|---|
@@ -55,8 +56,8 @@ appearance: window decorations, spacing, fonts, and control geometry can differ.
 *Figure 1: The same button example on Windows Win32, Linux GTK4, and macOS Cocoa
 (`gui_widget_button`; Cocoa lane labeled in development in the matrix).*
 
-Most previews below use Linux GTK4; the DataGrid preview uses Windows Win32
-to show readable column widths. Follow the gallery for the other lanes.
+Every preview below follows the same layout: one capture per platform, side by
+side, so you can compare native appearance at a glance.
 
 ## Compose a widget tree
 
@@ -237,6 +238,13 @@ Every widget carries portable accessibility metadata (CAP-001):
 - `Ui::accessibility(widget_id) -> Option<&AccessibilitySpec>` — read-only access to the metadata.
 - `WidgetSpec::with_accessible_name(...)` / `with_accessible_description(...)` — builders for declarative specs.
 - `AccessibilityState::of(&WidgetSpec)` derives `enabled`/`checked`/`selected` at announcement time; `AccessibleRole::default_actions()` reports the action vocabulary (`press`, `toggle`, `increment`, `decrement`, `expand`, `collapse`, `open`, `select`).
+- `Backend::post_accessible_notification(widget_id, notification)` posts a dynamic
+  state or focus notification; `AccessibleNotification` includes value/text
+  changes, focus changes, and text announcements. The trait default is a
+  documented best-effort no-op because some native controls announce their own
+  changes and notification delivery is not a portable capability result. Mock
+  records calls; Cocoa maps them to AppKit accessibility notifications; GTK and
+  Win32 follow-ups are tracked separately.
 
 Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for every widget kind — the backend-owned window classes answer directly (B-206) and the standard controls are subclassed to serve the same shared metadata, with parent/sibling navigation and location resolved through window handles while the system standard object keeps providing children, values, and default actions (B-221); Cocoa applies the metadata through the `NSAccessibility` selectors for every mapped widget (`setAccessibilityLabel:`/`setAccessibilityHelp:` on create and on update, plus `setAccessibilityRole:` where AppKit derives no honest role — B-207, captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../tests/cocoa_contracts.rs)); GTK applies `Label` and `Description` through `gtk::Accessible::update_property` at creation and through the live setters, with AT-SPI tree evidence still pending on the Linux lane (B-205).
 
@@ -341,9 +349,11 @@ does not imply every backend supports every option.
   - `UiEvent::FilesDropped { widget_id, paths }`
 - Example: [gui_widget_window.rs](../../examples/gui_widget_window.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_window.png" alt="GTK4 top-level window example" width="480">](../screenshots/linux/widgets/gui_widget_window.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_window.png" alt="Win32 top-level window example" width="240">](../screenshots/windows/widgets/gui_widget_window.png) | [<img src="../screenshots/linux/widgets/gui_widget_window.png" alt="GTK4 top-level window example" width="240">](../screenshots/linux/widgets/gui_widget_window.png) | [<img src="../screenshots/macos/widgets/gui_widget_window.png" alt="Cocoa top-level window example" width="240">](../screenshots/macos/widgets/gui_widget_window.png) |
 
-*Preview: A top-level window (Linux GTK4; `gui_widget_window`).*
+*Preview: A top-level window (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_window`).*
 
 ### Container
 
@@ -363,9 +373,11 @@ does not imply every backend supports every option.
 - Layout mapping (DX-006b): the model keeps the taffy tree in sync on both axes; GTK maps the gap to the container box's `spacing` and the padding to a per-widget CSS rule, the Win32 planner replaces its default 8 px flow gap and insets the content box, and position-driven lanes honour the computed layout. `SplitPane` keeps its ratio semantics and refuses both setters with the typed `UnsupportedWidget` guard.
 - Example: [gui_widget_container.rs](../../examples/gui_widget_container.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_container.png" alt="GTK4 container grouping child controls" width="480">](../screenshots/linux/widgets/gui_widget_container.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_container.png" alt="Win32 container grouping child controls" width="240">](../screenshots/windows/widgets/gui_widget_container.png) | [<img src="../screenshots/linux/widgets/gui_widget_container.png" alt="GTK4 container grouping child controls" width="240">](../screenshots/linux/widgets/gui_widget_container.png) | [<img src="../screenshots/macos/widgets/gui_widget_container.png" alt="Cocoa container grouping child controls" width="240">](../screenshots/macos/widgets/gui_widget_container.png) |
 
-*Preview: Parent-child layout (Linux GTK4; `gui_widget_container`).*
+*Preview: Parent-child layout (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_container`).*
 
 ### Label
 
@@ -376,9 +388,11 @@ does not imply every backend supports every option.
 - Events: none label-specific.
 - Example: [gui_widget_label.rs](../../examples/gui_widget_label.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_label.png" alt="GTK4 static text label example" width="480">](../screenshots/linux/widgets/gui_widget_label.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_label.png" alt="Win32 static text label example" width="240">](../screenshots/windows/widgets/gui_widget_label.png) | [<img src="../screenshots/linux/widgets/gui_widget_label.png" alt="GTK4 static text label example" width="240">](../screenshots/linux/widgets/gui_widget_label.png) | [<img src="../screenshots/macos/widgets/gui_widget_label.png" alt="Cocoa static text label example" width="240">](../screenshots/macos/widgets/gui_widget_label.png) |
 
-*Preview: Non-editable text (Linux GTK4; `gui_widget_label`).*
+*Preview: Non-editable text (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_label`).*
 
 ### Button
 
@@ -403,9 +417,11 @@ does not imply every backend supports every option.
 - Events: `UiEvent::Toggled`.
 - Example: [gui_widget_radio_button.rs](../../examples/gui_widget_radio_button.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_radio_button.png" alt="GTK4 radio-style option control" width="480">](../screenshots/linux/widgets/gui_widget_radio_button.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_radio_button.png" alt="Win32 radio-style option control" width="240">](../screenshots/windows/widgets/gui_widget_radio_button.png) | [<img src="../screenshots/linux/widgets/gui_widget_radio_button.png" alt="GTK4 radio-style option control" width="240">](../screenshots/linux/widgets/gui_widget_radio_button.png) | [<img src="../screenshots/macos/widgets/gui_widget_radio_button.png" alt="Cocoa radio-style option control" width="240">](../screenshots/macos/widgets/gui_widget_radio_button.png) |
 
-*Preview: Radio-style selection (Linux GTK4; `gui_widget_radio_button`).*
+*Preview: Radio-style selection (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_radio_button`).*
 
 ### Slider
 
@@ -422,9 +438,11 @@ does not imply every backend supports every option.
 - Events: `UiEvent::ValueChanged`.
 - Example: [gui_widget_slider.rs](../../examples/gui_widget_slider.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_slider.png" alt="GTK4 numeric slider with a draggable thumb" width="480">](../screenshots/linux/widgets/gui_widget_slider.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_slider.png" alt="Win32 numeric slider with a draggable thumb" width="240">](../screenshots/windows/widgets/gui_widget_slider.png) | [<img src="../screenshots/linux/widgets/gui_widget_slider.png" alt="GTK4 numeric slider with a draggable thumb" width="240">](../screenshots/linux/widgets/gui_widget_slider.png) | [<img src="../screenshots/macos/widgets/gui_widget_slider.png" alt="Cocoa numeric slider with a draggable thumb" width="240">](../screenshots/macos/widgets/gui_widget_slider.png) |
 
-*Preview: A numeric range control (Linux GTK4; `gui_widget_slider`).*
+*Preview: A numeric range control (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_slider`).*
 
 ### SpinBox
 
@@ -435,9 +453,11 @@ does not imply every backend supports every option.
 - Events: `UiEvent::ValueChanged`.
 - Example: [gui_widget_spin_box.rs](../../examples/gui_widget_spin_box.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_spin_box.png" alt="GTK4 numeric entry with increment and decrement controls" width="480">](../screenshots/linux/widgets/gui_widget_spin_box.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_spin_box.png" alt="Win32 numeric entry with increment and decrement controls" width="240">](../screenshots/windows/widgets/gui_widget_spin_box.png) | [<img src="../screenshots/linux/widgets/gui_widget_spin_box.png" alt="GTK4 numeric entry with increment and decrement controls" width="240">](../screenshots/linux/widgets/gui_widget_spin_box.png) | [<img src="../screenshots/macos/widgets/gui_widget_spin_box.png" alt="Cocoa numeric entry with increment and decrement controls" width="240">](../screenshots/macos/widgets/gui_widget_spin_box.png) |
 
-*Preview: Numeric entry and stepping (Linux GTK4; `gui_widget_spin_box`).*
+*Preview: Numeric entry and stepping (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_spin_box`).*
 
 ### Separator
 
@@ -448,9 +468,11 @@ does not imply every backend supports every option.
 - Events: none separator-specific.
 - Example: [gui_widget_separator.rs](../../examples/gui_widget_separator.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_separator.png" alt="GTK4 separator dividing two sections" width="480">](../screenshots/linux/widgets/gui_widget_separator.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_separator.png" alt="Win32 separator dividing two sections" width="240">](../screenshots/windows/widgets/gui_widget_separator.png) | [<img src="../screenshots/linux/widgets/gui_widget_separator.png" alt="GTK4 separator dividing two sections" width="240">](../screenshots/linux/widgets/gui_widget_separator.png) | [<img src="../screenshots/macos/widgets/gui_widget_separator.png" alt="Cocoa separator dividing two sections" width="240">](../screenshots/macos/widgets/gui_widget_separator.png) |
 
-*Preview: A visual dividing rule (Linux GTK4; `gui_widget_separator`).*
+*Preview: A visual dividing rule (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_separator`).*
 
 ### GroupBox
 
@@ -470,9 +492,11 @@ does not imply every backend supports every option.
 - Events: none group-box-specific.
 - Example: [gui_widget_group_box.rs](../../examples/gui_widget_group_box.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_group_box.png" alt="GTK4 titled frame around grouped controls" width="480">](../screenshots/linux/widgets/gui_widget_group_box.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_group_box.png" alt="Win32 titled frame around grouped controls" width="240">](../screenshots/windows/widgets/gui_widget_group_box.png) | [<img src="../screenshots/linux/widgets/gui_widget_group_box.png" alt="GTK4 titled frame around grouped controls" width="240">](../screenshots/linux/widgets/gui_widget_group_box.png) | [<img src="../screenshots/macos/widgets/gui_widget_group_box.png" alt="Cocoa titled frame around grouped controls" width="240">](../screenshots/macos/widgets/gui_widget_group_box.png) |
 
-*Preview: A titled group (Linux GTK4; `gui_widget_group_box`).*
+*Preview: A titled group (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_group_box`).*
 
 ### Tabs
 
@@ -492,9 +516,11 @@ does not imply every backend supports every option.
 - Events: `UiEvent::SelectionChanged`.
 - Example: [gui_widget_tabs.rs](../../examples/gui_widget_tabs.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_tabs.png" alt="GTK4 two-tab window showing the first page" width="480">](../screenshots/linux/widgets/gui_widget_tabs.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_tabs.png" alt="Win32 two-tab window showing the first page" width="240">](../screenshots/windows/widgets/gui_widget_tabs.png) | [<img src="../screenshots/linux/widgets/gui_widget_tabs.png" alt="GTK4 two-tab window showing the first page" width="240">](../screenshots/linux/widgets/gui_widget_tabs.png) | [<img src="../screenshots/macos/widgets/gui_widget_tabs.png" alt="Cocoa two-tab window showing the first page" width="240">](../screenshots/macos/widgets/gui_widget_tabs.png) |
 
-*Preview: A tab strip and its selected page (Linux GTK4; `gui_widget_tabs`).*
+*Preview: A tab strip and its selected page (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_tabs`).*
 
 ### Image
 
@@ -508,9 +534,11 @@ does not imply every backend supports every option.
 - Example: [gui_widget_image.rs](../../examples/gui_widget_image.rs)
 - Design: [widget expansion roadmap](../roadmaps/widget-expansion-roadmap.md) section 10.1; `ImageFit` and folder-pick mode are PG-102/PG-103.
 
-[<img src="../screenshots/linux/widgets/gui_widget_image.png" alt="GTK4 image display example" width="480">](../screenshots/linux/widgets/gui_widget_image.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_image.png" alt="Win32 image display example" width="240">](../screenshots/windows/widgets/gui_widget_image.png) | [<img src="../screenshots/linux/widgets/gui_widget_image.png" alt="GTK4 image display example" width="240">](../screenshots/linux/widgets/gui_widget_image.png) | [<img src="../screenshots/macos/widgets/gui_widget_image.png" alt="Cocoa image display example" width="240">](../screenshots/macos/widgets/gui_widget_image.png) |
 
-*Preview: An image source rendered in a native widget (Linux GTK4; `gui_widget_image`).*
+*Preview: An image source rendered in a native widget (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_image`).*
 
 ### DatePicker
 
@@ -521,9 +549,11 @@ does not imply every backend supports every option.
 - Events: `UiEvent::DateChanged`.
 - Example: [gui_widget_date_picker.rs](../../examples/gui_widget_date_picker.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_date_picker.png" alt="GTK4 date-entry example" width="480">](../screenshots/linux/widgets/gui_widget_date_picker.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_date_picker.png" alt="Win32 date-entry example" width="240">](../screenshots/windows/widgets/gui_widget_date_picker.png) | [<img src="../screenshots/linux/widgets/gui_widget_date_picker.png" alt="GTK4 date-entry example" width="240">](../screenshots/linux/widgets/gui_widget_date_picker.png) | [<img src="../screenshots/macos/widgets/gui_widget_date_picker.png" alt="Cocoa date-entry example" width="240">](../screenshots/macos/widgets/gui_widget_date_picker.png) |
 
-*Preview: Date entry (Linux GTK4; `gui_widget_date_picker`).*
+*Preview: Date entry (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_date_picker`).*
 
 ### Calendar
 
@@ -543,13 +573,15 @@ does not imply every backend supports every option.
 - Event vocabulary: `UiEvent::CalendarDateSelected { date, selected_dates, .. }`
   and `UiEvent::CalendarMonthChanged { year, month, .. }`. Native event wiring
   and option support must be verified per lane, not inferred from these variants.
-- Status: the shared model and Mock setters exist. GTK/Cocoa have creation
-  mappings, but the native calendar setters still use the backend's default
-  `UnsupportedWidget("calendar")` responses; this is not a complete native calendar
-  contract.
+- Status: the shared model, Mock behavior, and GTK mapping support the calendar
+  contract. Cocoa maps the graphical `NSDatePicker` and supports a single
+  selected date, selectable bounds, and weekday convention; range/multiple and
+  empty selection are explicit capability refusals. Win32 parity is pending.
 - Sources: [calendar model](../../src/widgets.rs),
   [shared setters](../../src/ui.rs), [event definitions](../../src/events.rs).
-- Example/preview: no dedicated Calendar capture. The
+- Example: [Calendar widget example](../../examples/gui_widget_calendar.rs)
+  exercises Calendar setters. No dedicated Calendar screenshot is captured in
+  this lane. The
   [Calendar Planner](../../examples/gui_calendar_planner.rs) uses `DatePicker`
   and collections; it is not evidence for `WidgetKind::Calendar`.
 
@@ -564,9 +596,11 @@ does not imply every backend supports every option.
 - Events: `UiEvent::LinkActivated`.
 - Example: [gui_widget_link_label.rs](../../examples/gui_widget_link_label.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_link_label.png" alt="GTK4 clickable hyperlink label" width="480">](../screenshots/linux/widgets/gui_widget_link_label.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_link_label.png" alt="Win32 clickable hyperlink label" width="240">](../screenshots/windows/widgets/gui_widget_link_label.png) | [<img src="../screenshots/linux/widgets/gui_widget_link_label.png" alt="GTK4 clickable hyperlink label" width="240">](../screenshots/linux/widgets/gui_widget_link_label.png) | [<img src="../screenshots/macos/widgets/gui_widget_link_label.png" alt="Cocoa clickable hyperlink label" width="240">](../screenshots/macos/widgets/gui_widget_link_label.png) |
 
-*Preview: A link affordance (Linux GTK4; `gui_widget_link_label`).*
+*Preview: A link affordance (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_link_label`).*
 
 ### ListView
 
@@ -596,9 +630,11 @@ does not imply every backend supports every option.
   column model, ragged rows, and selection);
   [gui_file_manager.rs](../../examples/gui_file_manager.rs) (keyed file listing, B-571).
 
-[<img src="../screenshots/linux/widgets/gui_widget_list_view.png" alt="GTK4 selectable list-view example" width="480">](../screenshots/linux/widgets/gui_widget_list_view.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_list_view.png" alt="Win32 selectable list-view example" width="240">](../screenshots/windows/widgets/gui_widget_list_view.png) | [<img src="../screenshots/linux/widgets/gui_widget_list_view.png" alt="GTK4 selectable list-view example" width="240">](../screenshots/linux/widgets/gui_widget_list_view.png) | [<img src="../screenshots/macos/widgets/gui_widget_list_view.png" alt="Cocoa selectable list-view example" width="240">](../screenshots/macos/widgets/gui_widget_list_view.png) |
 
-*Preview: A selectable list (Linux GTK4; `gui_widget_list_view`).
+*Preview: A selectable list (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_list_view`).
 The capture illustrates the example's state, not every column mode.*
 
 ### TreeView
@@ -613,9 +649,11 @@ The capture illustrates the example's state, not every column mode.*
 - Backend coverage: Mock/GTK/Win32 render the tree as indented rows; Cocoa maps it to an `NSOutlineView` (real hierarchy, expanded on load, `NGRSTableBridge` data source/delegate — B-200; captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../tests/cocoa_contracts.rs)). Expansion events are not part of the shared contract yet. Cocoa lane note (B-654): The enclosing `NSScrollView` configures native `NSBezelBorder` border framing, giving the hierarchical outline view a defined native recessed boundary that prevents white-on-white boundary clipping against current macOS window backgrounds.
 - Example: [gui_widget_tree_view.rs](../../examples/gui_widget_tree_view.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_tree_view.png" alt="GTK4 tree rendered as indented Root, Child A, and Child B rows" width="480">](../screenshots/linux/widgets/gui_widget_tree_view.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_tree_view.png" alt="Win32 tree rendered as indented Root, Child A, and Child B rows" width="240">](../screenshots/windows/widgets/gui_widget_tree_view.png) | [<img src="../screenshots/linux/widgets/gui_widget_tree_view.png" alt="GTK4 tree rendered as indented Root, Child A, and Child B rows" width="240">](../screenshots/linux/widgets/gui_widget_tree_view.png) | [<img src="../screenshots/macos/widgets/gui_widget_tree_view.png" alt="Cocoa tree rendered as indented Root, Child A, and Child B rows" width="240">](../screenshots/macos/widgets/gui_widget_tree_view.png) |
 
-*Preview: The indented-row tree contract (Linux GTK4; `gui_widget_tree_view`).
+*Preview: The indented-row tree contract (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_tree_view`).
 Native expand/collapse affordances differ by backend.*
 
 ### SplitPane
@@ -637,9 +675,11 @@ Native expand/collapse affordances differ by backend.*
 - Events: none split-pane-specific.
 - Example: [gui_widget_split_pane.rs](../../examples/gui_widget_split_pane.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_split_pane.png" alt="GTK4 split-pane layout with two visible panes" width="480">](../screenshots/linux/widgets/gui_widget_split_pane.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_split_pane.png" alt="Win32 split-pane layout with two visible panes" width="240">](../screenshots/windows/widgets/gui_widget_split_pane.png) | [<img src="../screenshots/linux/widgets/gui_widget_split_pane.png" alt="GTK4 split-pane layout with two visible panes" width="240">](../screenshots/linux/widgets/gui_widget_split_pane.png) | [<img src="../screenshots/macos/widgets/gui_widget_split_pane.png" alt="Cocoa split-pane layout with two visible panes" width="240">](../screenshots/macos/widgets/gui_widget_split_pane.png) |
 
-*Preview: Two panes in one container (Linux GTK4; `gui_widget_split_pane`).*
+*Preview: Two panes in one container (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_split_pane`).*
 
 ### FileChooserDialog
 
@@ -651,9 +691,11 @@ Native expand/collapse affordances differ by backend.*
 - Mode: `PickFolder` maps to GTK `FileDialog::select_folder` (with `open` for `OpenFile`), Win32 `SHBrowseForFolderW` (classic-dialog fallback when COM initialization fails), and Cocoa `NSOpenPanel.canChooseDirectories`; a backend without a folder picker returns the typed `UnsupportedCapability("file_chooser_pick_folder")` (PG-103).
 - Example: [gui_widget_file_chooser_dialog.rs](../../examples/gui_widget_file_chooser_dialog.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_file_chooser_dialog.png" alt="GTK4 file-chooser example capture" width="480">](../screenshots/linux/widgets/gui_widget_file_chooser_dialog.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_file_chooser_dialog.png" alt="Win32 file-chooser example capture" width="240">](../screenshots/windows/widgets/gui_widget_file_chooser_dialog.png) | [<img src="../screenshots/linux/widgets/gui_widget_file_chooser_dialog.png" alt="GTK4 file-chooser example capture" width="240">](../screenshots/linux/widgets/gui_widget_file_chooser_dialog.png) | [<img src="../screenshots/macos/widgets/gui_widget_file_chooser_dialog.png" alt="Cocoa file-chooser example capture" width="240">](../screenshots/macos/widgets/gui_widget_file_chooser_dialog.png) |
 
-*Preview: The file-chooser example (Linux GTK4; `gui_widget_file_chooser_dialog`).
+*Preview: The file-chooser example (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_file_chooser_dialog`).
 Trigger-widget captures do not necessarily show the open modal picker.*
 
 ### AlertDialog
@@ -668,9 +710,11 @@ Trigger-widget captures do not necessarily show the open modal picker.*
 - GTK renders the severity level as the dialog heading (`Information`/`Warning`/`Error`) and the message as its body; Win32 keeps the native `MessageBoxW` icon.
 - Example: [gui_widget_alert_dialog.rs](../../examples/gui_widget_alert_dialog.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_alert_dialog.png" alt="GTK4 alert-dialog example capture" width="480">](../screenshots/linux/widgets/gui_widget_alert_dialog.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_alert_dialog.png" alt="Win32 alert-dialog example capture" width="240">](../screenshots/windows/widgets/gui_widget_alert_dialog.png) | [<img src="../screenshots/linux/widgets/gui_widget_alert_dialog.png" alt="GTK4 alert-dialog example capture" width="240">](../screenshots/linux/widgets/gui_widget_alert_dialog.png) | [<img src="../screenshots/macos/widgets/gui_widget_alert_dialog.png" alt="Cocoa alert-dialog example capture" width="240">](../screenshots/macos/widgets/gui_widget_alert_dialog.png) |
 
-*Preview: The alert example (Linux GTK4; `gui_widget_alert_dialog`).
+*Preview: The alert example (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_alert_dialog`).
 The captured frame is not evidence of every severity or modal state.*
 
 ### ColorDialog
@@ -680,8 +724,8 @@ The captured frame is not evidence of every severity or modal state.*
 - Key options: `text` (button label), `color_dialog_data` (`ColorDialogData { initial, custom, full_mode, show_alpha }`, settable through the `WidgetSpec` builder or `Ui::set_color_dialog_data`).
 - Common APIs: `Ui::set_color_dialog_data(...)` (kind-guarded; the shared 16-entry `MAX_CUSTOM_COLORS` cap is enforced and a rejected update leaves the stored preferences untouched).
 - Events: `UiEvent::ColorChanged { color }` — live preview while the dialog is open, capability-gated, so callers must restore their previous state if the final selection is a cancel; `UiEvent::ColorSelected { color: Option<Rgba> }` — exactly one per activation, `None` meaning cancelled. An accepted colour refreshes the stored `initial` so reopening starts where the user finished.
-- Status: the shared model, events, and deterministic Mock behaviour (including `MockBackend::inject_color_dialog_result`) are landed (NPC-003, B-094); the GTK `gtk::ColorDialog` and Win32 `ChooseColorW` mappings are tracked as NPC-004 (B-095), so those lanes currently answer `UnsupportedWidget("color_dialog")` instead of faking a chooser. Cocoa (B-691) maps the widget to a push button that opens the shared `NSColorPanel`: edits emit `ColorChanged` live (sRGB, alpha when `show_alpha`), and closing the panel emits exactly one `ColorSelected` — `Some(last colour)` if the user changed anything, otherwise `None`, because AppKit's shared panel has no OK/Cancel buttons. Evidence is unit-level only (colour conversion and event-session tests plus a manual panel-open smoke); there is no `gui_widget_color_dialog` example or captured screenshot yet, and `custom` palette and `full_mode` are not applied on Cocoa.
-- Example: pending with the native mappings (B-095).
+- Status: the shared model, events, and deterministic Mock behaviour (including `MockBackend::inject_color_dialog_result`) are landed (NPC-003, B-094); the GTK `gtk::ColorDialog` and Win32 `ChooseColorW` mappings are tracked as NPC-004 (B-095), so those lanes currently answer `UnsupportedWidget("color_dialog")` instead of faking a chooser. Cocoa (B-691) maps the widget to a push button that opens the shared `NSColorPanel`: edits emit `ColorChanged` live (sRGB, alpha when `show_alpha`), and closing the panel emits exactly one `ColorSelected` — `Some(last colour)` if the user changed anything, otherwise `None`, because AppKit's shared panel has no OK/Cancel buttons. The `gui_widget_color_dialog` example now exercises the shared API; Cocoa capture and claim-ledger runtime evidence remain pending coordinator recapture, and `custom` palette and `full_mode` are not applied on Cocoa.
+- Example: [gui_widget_color_dialog.rs](../../examples/gui_widget_color_dialog.rs).
 - Preview: no native capture is presented here; the shared Mock contract is
   not a screenshot of a shipped native picker.
 
@@ -693,8 +737,8 @@ The captured frame is not evidence of every severity or modal state.*
 - Common APIs: `Ui::set_font_dialog_data(...)` (kind-guarded; the shared validation rejects non-finite or inverted size ranges before anything is recorded, leaving the stored preferences untouched).
 - Events: `UiEvent::FontChanged { descriptor }` — live preview with the size already clamped to the configured range, capability-gated so callers restore their previous state on a cancel; `UiEvent::FontSelected { selection: Option<(FontDescriptor, FontEffects)> }` — exactly one per activation, `None` meaning cancelled; `UiEvent::HelpRequested { widget_id }` for lanes that offer a help affordance (capability `font_dialog_help`).
 - Range and cancel rules: the accepted descriptor is clamped through `FontDialogData::clamp_size` where the answer is produced (Mock clamps before emitting and the stored `initial` is clamped again on refresh), and a cancel preserves the previously stored descriptor and effects.
-- Status: shared model, events, and deterministic Mock behaviour (`MockBackend::inject_font_dialog_result`) are landed (NPC-005, B-096); the GTK `gtk::FontDialog` and Win32 `ChooseFontW` mappings are tracked as NPC-006 (B-097), so those lanes currently answer `UnsupportedWidget("font_dialog")` instead of faking a chooser. Cocoa (B-691) maps the widget to a push button that opens the shared `NSFontPanel`: `changeFont:` edits are converted to a `FontDescriptor` (family, size, weight, italic), clamped with `FontDialogData::clamp_size`, and emitted as `FontChanged`; closing the panel emits exactly one `FontSelected` (`Some` if the user changed anything, otherwise `None`). Effects are echoed from `font_dialog_data.effects` (underline/strikeout/colour are not read from the panel), `fixed_pitch_only` is not enforced, and there is no `gui_widget_font_dialog` example or screenshot yet.
-- Example: pending with the native mappings (B-097).
+- Status: shared model, events, and deterministic Mock behaviour (`MockBackend::inject_font_dialog_result`) are landed (NPC-005, B-096); the GTK `gtk::FontDialog` and Win32 `ChooseFontW` mappings are tracked as NPC-006 (B-097), so those lanes currently answer `UnsupportedWidget("font_dialog")` instead of faking a chooser. Cocoa (B-691) maps the widget to a push button that opens the shared `NSFontPanel`: `changeFont:` edits are converted to a `FontDescriptor` (family, size, weight, italic), clamped with `FontDialogData::clamp_size`, and emitted as `FontChanged`; closing the panel emits exactly one `FontSelected` (`Some` if the user changed anything, otherwise `None`). Effects are echoed from `font_dialog_data.effects` (underline/strikeout/colour are not read from the panel), and `fixed_pitch_only` is not enforced. The `gui_widget_font_dialog` example now exercises the shared API; Cocoa capture and claim-ledger runtime evidence remain pending coordinator recapture.
+- Example: [gui_widget_font_dialog.rs](../../examples/gui_widget_font_dialog.rs).
 - Preview: no native capture is presented here; the shared Mock contract is
   not a screenshot of a shipped native picker.
 
@@ -726,9 +770,11 @@ The captured frame is not evidence of every severity or modal state.*
   does not imply support for every optional toolbar event or display behavior.
 - Example: `gui_widget_toolbar` (native) + `mock_widget_toolbar` (headless) — the pair rebuilds a toolbar from the same `ToolbarItem` list (art-provider icons with `IconAndText`/`IconOnly`/`TextOnly` rows), drives clicks/hover/context, and asserts the silent radio-exclusive `set_tool_state` and icon patches; the native twin also reports the lane's answer for a runtime `Vertical` switch (B-393).
 
-[<img src="../screenshots/linux/widgets/gui_widget_toolbar.png" alt="GTK4 toolbar example with command tools" width="480">](../screenshots/linux/widgets/gui_widget_toolbar.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_toolbar.png" alt="Win32 toolbar example with command tools" width="240">](../screenshots/windows/widgets/gui_widget_toolbar.png) | [<img src="../screenshots/linux/widgets/gui_widget_toolbar.png" alt="GTK4 toolbar example with command tools" width="240">](../screenshots/linux/widgets/gui_widget_toolbar.png) | [<img src="../screenshots/macos/widgets/gui_widget_toolbar.png" alt="Cocoa toolbar example with command tools" width="240">](../screenshots/macos/widgets/gui_widget_toolbar.png) |
 
-*Preview: A composed native tool strip (Linux GTK4; `gui_widget_toolbar`).
+*Preview: A composed native tool strip (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_toolbar`).
 Sources: [native example](../../examples/gui_widget_toolbar.rs) /
 [Mock walkthrough](../../examples/mock_widget_toolbar.rs).*
 
@@ -744,9 +790,11 @@ Sources: [native example](../../examples/gui_widget_toolbar.rs) /
 - Events: `UiEvent::TextChanged`, `UiEvent::TextSubmitted { text }` (Enter commits the field; GTK reports it through the entry's `activate`), plus the completion pair `UiEvent::SuggestionSelected { text }` (the user committed a suggestion — at most once per popup session; the app applies the accepted text with `Ui::set_text`) and `UiEvent::SuggestionDismissed` (the popup closed without acceptance; never follows a selection for the same session). Mock fixtures `inject_suggestion_selected` / `inject_suggestion_dismissed` script both events.
 - Example: [gui_widget_text_input.rs](../../examples/gui_widget_text_input.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_text_input.png" alt="GTK4 text entry with completion instructions and event log" width="480">](../screenshots/linux/widgets/gui_widget_text_input.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_text_input.png" alt="Win32 text entry with completion instructions and event log" width="240">](../screenshots/windows/widgets/gui_widget_text_input.png) | [<img src="../screenshots/linux/widgets/gui_widget_text_input.png" alt="GTK4 text entry with completion instructions and event log" width="240">](../screenshots/linux/widgets/gui_widget_text_input.png) | [<img src="../screenshots/macos/widgets/gui_widget_text_input.png" alt="Cocoa text entry with completion instructions and event log" width="240">](../screenshots/macos/widgets/gui_widget_text_input.png) |
 
-*Preview: The text-input and completion demo at rest (Linux GTK4;
+*Preview: The text-input and completion demo at rest (Windows Win32, Linux GTK4, and macOS Cocoa;
 `gui_widget_text_input`). The suggestion popup is not open in this frame.*
 
 ### TextArea
@@ -759,9 +807,11 @@ Sources: [native example](../../examples/gui_widget_toolbar.rs) /
 - Events: `UiEvent::TextChanged`.
 - Example: [gui_widget_text_area.rs](../../examples/gui_widget_text_area.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_text_area.png" alt="GTK4 multiline text-area example" width="480">](../screenshots/linux/widgets/gui_widget_text_area.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_text_area.png" alt="Win32 multiline text-area example" width="240">](../screenshots/windows/widgets/gui_widget_text_area.png) | [<img src="../screenshots/linux/widgets/gui_widget_text_area.png" alt="GTK4 multiline text-area example" width="240">](../screenshots/linux/widgets/gui_widget_text_area.png) | [<img src="../screenshots/macos/widgets/gui_widget_text_area.png" alt="Cocoa multiline text-area example" width="240">](../screenshots/macos/widgets/gui_widget_text_area.png) |
 
-*Preview: Multiline text editing (Linux GTK4; `gui_widget_text_area`).*
+*Preview: Multiline text editing (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_text_area`).*
 
 ### VulkanCanvas
 
@@ -776,18 +826,21 @@ Sources: [native example](../../examples/gui_widget_toolbar.rs) /
   `GuiError::UnsupportedWidget("vulkan_canvas")`; a MoltenVK-backed Cocoa
   surface is not implemented. Handle access and cube rendering can also return
   errors on other lanes, so propagate or handle their `GuiResult`.
-- Planned, not shipped: [CAP-026](../decisions/cap-026-gpu-surface-contract.md)
+- Proposed (CAP-026, not implemented): the [decision record](../decisions/cap-026-gpu-surface-contract.md)
   specifies `supports_capability`, `gpu_surface_capabilities`, a
-  `GpuDegradationPolicy`, diagnostic placeholders, and a 2D fallback.
-  These are design proposals, not callable `Ui` APIs in the current source.
+  `GpuDegradationPolicy`, diagnostic placeholders, and a 2D fallback. These
+  remain design proposals, not callable `Ui` APIs in the current source.
   Until implemented, an application must explicitly choose its own fallback
   (for example, a separate [Canvas](#canvas)) after handling the backend error.
 - Events: none canvas-specific.
 - Example: [gui_widget_vulkan_canvas.rs](../../examples/gui_widget_vulkan_canvas.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_vulkan_canvas.png" alt="GTK4 VulkanCanvas demo showing a colored cube" width="480">](../screenshots/linux/widgets/gui_widget_vulkan_canvas.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_vulkan_canvas.png" alt="Win32 VulkanCanvas demo showing a colored cube" width="240">](../screenshots/windows/widgets/gui_widget_vulkan_canvas.png) | [<img src="../screenshots/linux/widgets/gui_widget_vulkan_canvas.png" alt="GTK4 VulkanCanvas demo showing a colored cube" width="240">](../screenshots/linux/widgets/gui_widget_vulkan_canvas.png) | Not captured: Cocoa returns `UnsupportedWidget("vulkan_canvas")` |
 
-*Preview: The cube demonstration (Linux GTK4; `gui_widget_vulkan_canvas`).
+*Preview: The cube demonstration (Windows Win32 and Linux GTK4; `gui_widget_vulkan_canvas`).
+The manifest records the Cocoa cell as unsupported, so there is no macOS capture.
 A captured demo frame is not proof of GPU availability on another host.*
 
 ### Checkbox
@@ -799,9 +852,11 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Events: `UiEvent::Toggled`.
 - Example: [gui_widget_checkbox.rs](../../examples/gui_widget_checkbox.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_checkbox.png" alt="GTK4 boolean checkbox example" width="480">](../screenshots/linux/widgets/gui_widget_checkbox.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_checkbox.png" alt="Win32 boolean checkbox example" width="240">](../screenshots/windows/widgets/gui_widget_checkbox.png) | [<img src="../screenshots/linux/widgets/gui_widget_checkbox.png" alt="GTK4 boolean checkbox example" width="240">](../screenshots/linux/widgets/gui_widget_checkbox.png) | [<img src="../screenshots/macos/widgets/gui_widget_checkbox.png" alt="Cocoa boolean checkbox example" width="240">](../screenshots/macos/widgets/gui_widget_checkbox.png) |
 
-*Preview: A boolean toggle (Linux GTK4; `gui_widget_checkbox`).*
+*Preview: A boolean toggle (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_checkbox`).*
 
 ### ComboBox
 
@@ -814,9 +869,11 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Events: `UiEvent::SelectionChanged`.
 - Example: [gui_widget_combo_box.rs](../../examples/gui_widget_combo_box.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_combo_box.png" alt="GTK4 drop-down choice control" width="480">](../screenshots/linux/widgets/gui_widget_combo_box.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_combo_box.png" alt="Win32 drop-down choice control" width="240">](../screenshots/windows/widgets/gui_widget_combo_box.png) | [<img src="../screenshots/linux/widgets/gui_widget_combo_box.png" alt="GTK4 drop-down choice control" width="240">](../screenshots/linux/widgets/gui_widget_combo_box.png) | [<img src="../screenshots/macos/widgets/gui_widget_combo_box.png" alt="Cocoa drop-down choice control" width="240">](../screenshots/macos/widgets/gui_widget_combo_box.png) |
 
-*Preview: A compact single-choice control (Linux GTK4; `gui_widget_combo_box`).*
+*Preview: A compact single-choice control (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_combo_box`).*
 
 ### ProgressBar
 
@@ -829,9 +886,11 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Events: `UiEvent::ProgressChanged` may be emitted by backend when supported.
 - Example: [gui_widget_progress_bar.rs](../../examples/gui_widget_progress_bar.rs)
 
-[<img src="../screenshots/linux/widgets/gui_widget_progress_bar.png" alt="GTK4 task-progress indicator" width="480">](../screenshots/linux/widgets/gui_widget_progress_bar.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_progress_bar.png" alt="Win32 task-progress indicator" width="240">](../screenshots/windows/widgets/gui_widget_progress_bar.png) | [<img src="../screenshots/linux/widgets/gui_widget_progress_bar.png" alt="GTK4 task-progress indicator" width="240">](../screenshots/linux/widgets/gui_widget_progress_bar.png) | [<img src="../screenshots/macos/widgets/gui_widget_progress_bar.png" alt="Cocoa task-progress indicator" width="240">](../screenshots/macos/widgets/gui_widget_progress_bar.png) |
 
-*Preview: Task progress (Linux GTK4; `gui_widget_progress_bar`).*
+*Preview: Task progress (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_progress_bar`).*
 
 ### DataList
 
@@ -849,9 +908,11 @@ A captured demo frame is not proof of GPU availability on another host.*
   [File Manager](../../examples/gui_file_manager.rs) and
   [Photo Gallery](../../examples/gui_photo_gallery.rs) (keyed sidebars, B-571).
 
-[<img src="../screenshots/linux/widgets/gui_widget_data_list.png" alt="GTK4 simple data-list example" width="480">](../screenshots/linux/widgets/gui_widget_data_list.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_data_list.png" alt="Win32 simple data-list example" width="240">](../screenshots/windows/widgets/gui_widget_data_list.png) | [<img src="../screenshots/linux/widgets/gui_widget_data_list.png" alt="GTK4 simple data-list example" width="240">](../screenshots/linux/widgets/gui_widget_data_list.png) | [<img src="../screenshots/macos/widgets/gui_widget_data_list.png" alt="Cocoa simple data-list example" width="240">](../screenshots/macos/widgets/gui_widget_data_list.png) |
 
-*Preview: Simple selectable records (Linux GTK4; `gui_widget_data_list`).*
+*Preview: Simple selectable records (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_data_list`).*
 
 ### DataGrid
 
@@ -866,10 +927,13 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Backend coverage: Mock stores the rows; GTK/Win32 draw a custom 2D grid (frozen panes, cell selection; Win32 cells render in the system message font - theme typography when a theme is set - and per-cell attribute fonts derive from that family at DPI-scaled sizes, B-500); Cocoa maps the grid to a multi-column `NSTableView` (`NGRSTableBridge` data source/delegate) where frozen leading rows float as group rows — frozen columns and cell-range `set_data_grid_selection` return a typed `GuiError::UnsupportedCapability` because `NSTableView` selects whole rows (B-200; captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../tests/cocoa_contracts.rs)). Win32 lane note (DX-009a, B-568, 2026-09-25): `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the vertical scroll offset to the row band at the effective (override-aware) row heights; a changed rows apply preserves the scroll position. GTK lane note (DX-009b, B-569, 2026-09-25): `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the 24-pixel row band and re-anchor through it.
 - Example: [gui_widget_data_grid.rs](../../examples/gui_widget_data_grid.rs)
 
-[<img src="../screenshots/windows/widgets/gui_widget_data_grid.png" alt="Win32 task grid with ID, Task, Owner, Status, and Priority columns" width="640">](../screenshots/windows/widgets/gui_widget_data_grid.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_data_grid.png" alt="Win32 task grid with ID, Task, Owner, Status, and Priority columns" width="240">](../screenshots/windows/widgets/gui_widget_data_grid.png) | [<img src="../screenshots/linux/widgets/gui_widget_data_grid.png" alt="GTK4 task grid with ID, Task, Owner, Status, and Priority columns" width="240">](../screenshots/linux/widgets/gui_widget_data_grid.png) | [<img src="../screenshots/macos/widgets/gui_widget_data_grid.png" alt="Cocoa task grid with ID, Task, Owner, Status, and Priority columns" width="240">](../screenshots/macos/widgets/gui_widget_data_grid.png) |
 
-*Preview: A five-column task grid with sort controls (Windows Win32;
-`gui_widget_data_grid`). Cell-level capabilities vary by lane.*
+*Preview: A five-column task grid with sort controls (Windows Win32, Linux GTK4, and macOS Cocoa;
+`gui_widget_data_grid`). Cell-level capabilities vary by lane; the GTK4 capture
+shows text overlapping column boundaries, tracked as B-670.*
 
 ### Canvas
 
@@ -883,10 +947,12 @@ A captured demo frame is not proof of GPU availability on another host.*
   (editor overlays) and [Paint](../../examples/gui_paint.rs) (raster surface).
 - Backend coverage: Mock stores the scene; GTK draws it through Cairo (a backend-injected white background and grid are scheduled for removal in B-202); Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NGRSCanvasView` `drawRect:` override (B-191). A `CanvasSurface` raster layer (PA-101a, B-272) composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present; Linux CI lane pending) and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
 
-![Paint application with a canvas and drawing controls on Linux GTK4](../screenshots/linux/apps/gui_paint.png)
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| [<img src="../screenshots/windows/apps/gui_paint.png" alt="Win32 Paint application with a canvas and drawing controls" width="240">](../screenshots/windows/apps/gui_paint.png) | [<img src="../screenshots/linux/apps/gui_paint.png" alt="GTK4 Paint application with a canvas and drawing controls" width="240">](../screenshots/linux/apps/gui_paint.png) | [<img src="../screenshots/macos/apps/gui_paint.png" alt="Cocoa Paint application with a canvas and drawing controls" width="240">](../screenshots/macos/apps/gui_paint.png) |
 
 *Preview: Canvas in an application, with drawing controls around the surface
-(Linux GTK4; `gui_paint`). This is a composite application, not an isolated widget.*
+(Windows Win32, Linux GTK4, and macOS Cocoa; `gui_paint`). This is a composite application, not an isolated widget.*
 
 ## Try a widget
 
