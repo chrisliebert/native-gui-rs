@@ -134,6 +134,7 @@ impl FileIdentity {
     }
 
     /// Construct an unsupported identity sentinel for testing fallback handling.
+    #[allow(dead_code)]
     pub fn unsupported() -> Self {
         Self {
             kind: FileIdentityKind::Unsupported,

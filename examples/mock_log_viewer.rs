@@ -61,6 +61,7 @@ impl Drop for TempLog {
     }
 }
 
+#[allow(dead_code)]
 fn apply_poll(source: &mut TailSource, model: &mut Model, sequence: &mut u64) -> usize {
     let frames = source.poll().expect("poll source");
     let count = frames.len();

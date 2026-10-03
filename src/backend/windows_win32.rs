@@ -646,6 +646,8 @@ const WM_BRIDGED_TOOLBAR_CONTEXT: u32 = 0x801C;
 /// message target and builds `DragStarted` from its current selection.
 const WM_BRIDGED_DRAG_START: u32 = 0x801D;
 const WM_BRIDGED_GRID_CELLS: u32 = 0x801E;
+const WM_BRIDGED_CALENDAR_SELECT: u32 = 0x801F;
+const WM_BRIDGED_CALENDAR_MONTH_CHANGE: u32 = 0x8020;
 
 
 /// `WM_DPICHANGED` itself; module scope so `window_proc` and the runtime
@@ -948,6 +950,7 @@ pub struct Win32Backend {
     widget_selected_indices: HashMap<WidgetId, usize>,
     image_sources: HashMap<WidgetId, String>,
     date_values: HashMap<WidgetId, String>,
+    calendar_visible_months: HashMap<WidgetId, (i32, u32)>,
     link_urls: HashMap<WidgetId, String>,
     link_texts: HashMap<WidgetId, String>,
     tooltips: HashMap<WidgetId, String>,
@@ -1130,6 +1133,7 @@ impl Win32Backend {
                 widget_selected_indices: HashMap::new(),
                 image_sources: HashMap::new(),
                 date_values: HashMap::new(),
+                calendar_visible_months: HashMap::new(),
                 link_urls: HashMap::new(),
                 link_texts: HashMap::new(),
                 tooltips: HashMap::new(),
@@ -2386,6 +2390,32 @@ unsafe extern "system" fn window_proc(
                     WM_BRIDGED_DATE_CHANGE,
                     WPARAM(header.hwndFrom.0 as usize),
                     LPARAM(0),
+                );
+                return LRESULT(0);
+            }
+            if header.code == MCN_SELECT {
+                let sel = &*(lparam.0 as *const NMSELCHANGE);
+                let packed = ((sel.stSelStart.wYear as usize) << 16)
+                    | (((sel.stSelStart.wMonth as usize) & 0xFF) << 8)
+                    | ((sel.stSelStart.wDay as usize) & 0xFF);
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_CALENDAR_SELECT,
+                    WPARAM(header.hwndFrom.0 as usize),
+                    LPARAM(packed as isize),
+                );
+                return LRESULT(0);
+            }
+            if header.code == MCN_SELCHANGE {
+                let sel = &*(lparam.0 as *const NMSELCHANGE);
+                let packed = ((sel.stSelStart.wYear as usize) << 16)
+                    | (((sel.stSelStart.wMonth as usize) & 0xFF) << 8)
+                    | ((sel.stSelStart.wDay as usize) & 0xFF);
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_CALENDAR_MONTH_CHANGE,
+                    WPARAM(header.hwndFrom.0 as usize),
+                    LPARAM(packed as isize),
                 );
                 return LRESULT(0);
             }
@@ -5531,9 +5561,15 @@ impl Backend for Win32Backend {
                     // this lane refuses instead of faking a chooser.
                     return Err(GuiError::UnsupportedWidget("font_dialog"));
                 }
-                WidgetKind::Calendar => {
-                    return Err(GuiError::UnsupportedWidget("calendar"));
-                }
+                WidgetKind::Calendar => (
+                    MONTHCAL_CLASSW,
+                    WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
                 WidgetKind::Toolbar => {
                     // NPC-008a: a native `TOOLBARCLASSNAMEW` in list mode
                     // (text beside a missing image) with tooltips. `CCS_VERT`
@@ -5678,6 +5714,21 @@ impl Backend for Win32Backend {
                 // whatever it is given).
                 if let Some(value) = &spec.date_value {
                     let _ = apply_iso_date(hwnd, value);
+                }
+            }
+
+            if spec.kind == WidgetKind::Calendar {
+                if let Some(date) = spec.calendar_selected_dates.first() {
+                    let _ = apply_calendar_date(hwnd, *date);
+                    self.calendar_visible_months.insert(spec.id, (date.year, date.month));
+                } else if let Some(date) = unsafe { read_calendar_date(hwnd) } {
+                    self.calendar_visible_months.insert(spec.id, (date.year, date.month));
+                }
+                if spec.calendar_min_date.is_some() || spec.calendar_max_date.is_some() {
+                    let _ = apply_calendar_bounds(hwnd, spec.calendar_min_date, spec.calendar_max_date);
+                }
+                if spec.calendar_first_day_of_week != CalendarFirstDayOfWeek::LocaleDefault {
+                    let _ = apply_calendar_first_day_of_week(hwnd, spec.calendar_first_day_of_week);
                 }
             }
 
@@ -7605,6 +7656,75 @@ impl Backend for Win32Backend {
         }
     }
 
+    fn set_calendar_selected_dates(
+        &mut self,
+        widget_id: WidgetId,
+        dates: &[CalendarDate],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::CalendarDates)?;
+        if dates.is_empty() {
+            return Err(GuiError::UnsupportedCapability(
+                "calendar_empty_selection".to_owned(),
+            ));
+        }
+        if dates.len() > 1 {
+            return Err(GuiError::UnsupportedCapability(
+                "calendar_multiple_selection".to_owned(),
+            ));
+        }
+        let date = dates[0];
+        apply_calendar_date(widget.hwnd, date)?;
+        self.calendar_visible_months
+            .insert(widget_id, (date.year, date.month));
+        Ok(())
+    }
+
+    fn set_calendar_bounds(
+        &mut self,
+        widget_id: WidgetId,
+        min_date: Option<CalendarDate>,
+        max_date: Option<CalendarDate>,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::CalendarBounds)?;
+        apply_calendar_bounds(widget.hwnd, min_date, max_date)
+    }
+
+    fn set_calendar_first_day_of_week(
+        &mut self,
+        widget_id: WidgetId,
+        first_day: CalendarFirstDayOfWeek,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::CalendarFirstDayOfWeek)?;
+        apply_calendar_first_day_of_week(widget.hwnd, first_day)
+    }
+
+    fn set_calendar_selection_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: CalendarSelectionMode,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::CalendarSelectionMode)?;
+        if mode == CalendarSelectionMode::Single {
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedCapability(
+                "calendar_selection_mode".to_owned(),
+            ))
+        }
+    }
+
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -7970,6 +8090,7 @@ impl Backend for Win32Backend {
         // Drop the per-widget keyboard state with the widget itself.
         self.ime_preedits.remove(&widget_id);
         self.pending_high_surrogates.remove(&widget_id);
+        self.calendar_visible_months.remove(&widget_id);
         // INPUT-001b: the shell autocomplete object is referenced by the
         // control until it dies; disable it first so a dying edit cannot
         // drive it, then drop the binding to release the COM reference.
@@ -8750,6 +8871,143 @@ unsafe fn read_iso_date(picker_hwnd: HWND) -> Option<String> {
             date.wYear, date.wMonth, date.wDay
         ))
     }
+}
+
+fn systemtime_from_calendar_date(date: CalendarDate) -> SYSTEMTIME {
+    SYSTEMTIME {
+        wYear: date.year as u16,
+        wMonth: date.month as u16,
+        wDayOfWeek: 0,
+        wDay: date.day as u16,
+        ..Default::default()
+    }
+}
+
+fn calendar_date_from_systemtime(st: &SYSTEMTIME) -> Option<CalendarDate> {
+    if st.wYear == 0 || st.wMonth == 0 || st.wDay == 0 {
+        return None;
+    }
+    let date = CalendarDate::new(st.wYear as i32, st.wMonth as u32, st.wDay as u32);
+    if date.is_valid() {
+        Some(date)
+    } else {
+        None
+    }
+}
+
+fn apply_calendar_date(calendar_hwnd: HWND, date: CalendarDate) -> GuiResult<()> {
+    if !date.is_valid() {
+        return Err(GuiError::Backend(format!(
+            "Invalid calendar date: {}-{}-{}",
+            date.year, date.month, date.day
+        )));
+    }
+    let st = systemtime_from_calendar_date(date);
+    // SAFETY: The target HWND is live on the UI thread; synchronous MCM_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+    let ret = unsafe {
+        SendMessageW(
+            calendar_hwnd,
+            MCM_SETCURSEL,
+            Some(WPARAM(0)),
+            Some(LPARAM(&st as *const SYSTEMTIME as isize)),
+        )
+    };
+    if ret.0 == 0 {
+        return Err(GuiError::Backend(
+            "Failed to set calendar date".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+unsafe fn read_calendar_date(calendar_hwnd: HWND) -> Option<CalendarDate> {
+    let mut st = SYSTEMTIME::default();
+    // SAFETY: The target HWND is live on the UI thread; synchronous MCM_GETCURSEL writes only to the initialized output structure supplied here, which remains live until return.
+    let ret = unsafe {
+        SendMessageW(
+            calendar_hwnd,
+            MCM_GETCURSEL,
+            Some(WPARAM(0)),
+            Some(LPARAM(&mut st as *mut SYSTEMTIME as isize)),
+        )
+    };
+    if ret.0 != 0 {
+        calendar_date_from_systemtime(&st)
+    } else {
+        None
+    }
+}
+
+fn apply_calendar_bounds(
+    calendar_hwnd: HWND,
+    min_date: Option<CalendarDate>,
+    max_date: Option<CalendarDate>,
+) -> GuiResult<()> {
+    if let (Some(min), Some(max)) = (min_date, max_date) {
+        if min > max {
+            return Err(GuiError::Backend(
+                "Minimum calendar date must not exceed maximum date".to_owned(),
+            ));
+        }
+    }
+    let mut range = [SYSTEMTIME::default(), SYSTEMTIME::default()];
+    let mut flags = 0u32;
+    if let Some(min) = min_date {
+        if !min.is_valid() {
+            return Err(GuiError::Backend(format!(
+                "Invalid minimum calendar date: {}-{}-{}",
+                min.year, min.month, min.day
+            )));
+        }
+        range[0] = systemtime_from_calendar_date(min);
+        flags |= GDTR_MIN;
+    }
+    if let Some(max) = max_date {
+        if !max.is_valid() {
+            return Err(GuiError::Backend(format!(
+                "Invalid maximum calendar date: {}-{}-{}",
+                max.year, max.month, max.day
+            )));
+        }
+        range[1] = systemtime_from_calendar_date(max);
+        flags |= GDTR_MAX;
+    }
+    // SAFETY: The target HWND is live on the UI thread; synchronous MCM_SETRANGE parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+    let ret = unsafe {
+        SendMessageW(
+            calendar_hwnd,
+            MCM_SETRANGE,
+            Some(WPARAM(flags as usize)),
+            Some(LPARAM(range.as_ptr() as isize)),
+        )
+    };
+    if ret.0 == 0 && flags != 0 {
+        return Err(GuiError::Backend(
+            "Failed to set calendar bounds".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn apply_calendar_first_day_of_week(
+    calendar_hwnd: HWND,
+    first_day: CalendarFirstDayOfWeek,
+) -> GuiResult<()> {
+    let day: isize = match first_day {
+        CalendarFirstDayOfWeek::LocaleDefault => -1,
+        CalendarFirstDayOfWeek::Monday => 0,
+        CalendarFirstDayOfWeek::Sunday => 6,
+    };
+    // SAFETY: The target HWND is live on the UI thread; synchronous MCM_SETFIRSTDAYOFWEEK parameters obey that control message's ABI.
+    unsafe {
+        SendMessageW(
+            calendar_hwnd,
+            MCM_SETFIRSTDAYOFWEEK,
+            Some(WPARAM(0)),
+            Some(LPARAM(day)),
+        );
+    }
+    Ok(())
 }
 
 /// Win32 system art for one role (CAP-004d / B-581).
@@ -10878,6 +11136,67 @@ impl Win32Backend {
                             return Some(UiEvent::DateChanged {
                                 widget_id,
                                 iso_date,
+                            });
+                        }
+                    }
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_CALENDAR_SELECT {
+                let calendar_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(calendar_hwnd) {
+                    if native.kind == WidgetKind::Calendar {
+                        let packed = msg.lParam.0 as usize;
+                        let year = (packed >> 16) as i32;
+                        let month = ((packed >> 8) & 0xFF) as u32;
+                        let day = (packed & 0xFF) as u32;
+                        let date = CalendarDate::new(year, month, day);
+                        if date.is_valid() {
+                            let previous = self
+                                .calendar_visible_months
+                                .insert(widget_id, (year, month));
+                            let month_changed = previous.is_some_and(|prev| prev != (year, month));
+                            if month_changed {
+                                let _ = PostMessageW(
+                                    Some(msg.hwnd),
+                                    WM_BRIDGED_CALENDAR_SELECT,
+                                    msg.wParam,
+                                    msg.lParam,
+                                );
+                                return Some(UiEvent::CalendarMonthChanged {
+                                    widget_id,
+                                    year,
+                                    month,
+                                });
+                            }
+                            return Some(UiEvent::CalendarDateSelected {
+                                widget_id,
+                                date,
+                                selected_dates: vec![date],
+                            });
+                        }
+                    }
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_CALENDAR_MONTH_CHANGE {
+                let calendar_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(calendar_hwnd) {
+                    if native.kind == WidgetKind::Calendar {
+                        let packed = msg.lParam.0 as usize;
+                        let year = (packed >> 16) as i32;
+                        let month = ((packed >> 8) & 0xFF) as u32;
+                        let previous = self
+                            .calendar_visible_months
+                            .insert(widget_id, (year, month));
+                        let changed = previous.is_some_and(|prev| prev != (year, month));
+                        if changed {
+                            return Some(UiEvent::CalendarMonthChanged {
+                                widget_id,
+                                year,
+                                month,
                             });
                         }
                     }
@@ -15458,7 +15777,7 @@ mod tests {
             unsafe { element.CurrentFrameworkId() }
                 .expect("framework")
                 .to_string(),
-            "native-gui-rs"
+            "nrg"
         );
 
         // Unmodelled properties keep the host provider's answers: the native
