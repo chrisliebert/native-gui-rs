@@ -9337,6 +9337,137 @@ mod tests {
     }
 
     #[test]
+    fn color_and_font_dialogs_create_as_trigger_buttons() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        for (id, kind) in [(9101, WidgetKind::ColorDialog), (9102, WidgetKind::FontDialog)] {
+            let mut spec = WidgetSpec::new(WidgetId(id), kind);
+            spec.text = Some("Pick…".to_owned());
+            backend
+                .create_widget(&spec)
+                .unwrap_or_else(|error| panic!("{kind:?} should create: {error:?}"));
+            backend
+                .set_text(WidgetId(id), "Choose")
+                .expect("dialog button text");
+        }
+        backend
+            .set_color_dialog_data(
+                WidgetId(9101),
+                &ColorDialogData::new(Rgba::rgb(1, 2, 3)),
+            )
+            .expect("color data");
+        backend
+            .set_font_dialog_data(
+                WidgetId(9102),
+                &FontDialogData::new(FontDescriptor::new("Helvetica", 12.0)),
+            )
+            .expect("font data");
+        assert!(backend
+            .set_color_dialog_data(WidgetId(9102), &ColorDialogData::default())
+            .is_err());
+    }
+
+    #[test]
+    fn ns_color_and_font_conversions_round_trip() {
+        let _guard = class_registration_guard();
+        unsafe {
+            let color = Rgba::new(10, 120, 250, 255);
+            assert_eq!(ns_color_to_rgba(rgba_to_ns_color(color)), Some(color));
+            let descriptor = FontDescriptor::new("Helvetica", 14.0)
+                .with_weight(FontWeight::Bold)
+                .with_italic(true);
+            let font = descriptor_to_ns_font(&descriptor);
+            let back = ns_font_to_descriptor(font).expect("descriptor from font");
+            assert_eq!(back.family, "Helvetica");
+            assert_eq!(back.size_pt, 14.0);
+            assert!(back.italic);
+            assert_eq!(back.weight, FontWeight::Bold);
+        }
+    }
+
+    #[test]
+    fn picker_sessions_emit_live_and_exactly_one_final_event() {
+        let _guard = class_registration_guard();
+        drain_bridged_events();
+        let widget_id = WidgetId(9201);
+        COLOR_DIALOG_DATA.with(|map| {
+            map.borrow_mut()
+                .insert(widget_id.0, ColorDialogData::new(Rgba::rgb(0, 0, 0)));
+        });
+        let chosen = Rgba::rgb(9, 8, 7);
+        PICKER_SESSION.with(|slot| {
+            *slot.borrow_mut() = Some(PickerSession::Color {
+                widget_id,
+                last: None,
+            });
+        });
+        picker_color_changed(chosen);
+        picker_finish();
+        picker_finish();
+        assert_eq!(
+            drain_bridged_events(),
+            vec![
+                UiEvent::ColorChanged {
+                    widget_id,
+                    color: chosen
+                },
+                UiEvent::ColorSelected {
+                    widget_id,
+                    color: Some(chosen)
+                },
+            ]
+        );
+        assert_eq!(
+            COLOR_DIALOG_DATA.with(|map| map.borrow()[&widget_id.0].initial),
+            chosen
+        );
+
+        // Closing without a change is a cancel.
+        PICKER_SESSION.with(|slot| {
+            *slot.borrow_mut() = Some(PickerSession::Color {
+                widget_id,
+                last: None,
+            });
+        });
+        picker_finish();
+        assert_eq!(
+            drain_bridged_events(),
+            vec![UiEvent::ColorSelected {
+                widget_id,
+                color: None
+            }]
+        );
+
+        let font_id = WidgetId(9202);
+        let mut data = FontDialogData::new(FontDescriptor::new("Helvetica", 12.0));
+        data.max_size_pt = Some(20.0);
+        FONT_DIALOG_DATA.with(|map| map.borrow_mut().insert(font_id.0, data));
+        PICKER_SESSION.with(|slot| {
+            *slot.borrow_mut() = Some(PickerSession::Font {
+                widget_id: font_id,
+                last: None,
+            });
+        });
+        picker_font_changed(FontDescriptor::new("Menlo", 40.0));
+        picker_finish();
+        let events = drain_bridged_events();
+        let clamped = FontDescriptor::new("Menlo", 20.0);
+        assert_eq!(
+            events,
+            vec![
+                UiEvent::FontChanged {
+                    widget_id: font_id,
+                    descriptor: clamped.clone()
+                },
+                UiEvent::FontSelected {
+                    widget_id: font_id,
+                    selection: Some((clamped, FontEffects::default()))
+                },
+            ]
+        );
+    }
+
+    #[test]
     fn clipboard_text_round_trips_through_nspasteboard() {
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("backend should initialize");
