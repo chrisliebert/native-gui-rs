@@ -4,7 +4,7 @@
 //! card: the screenshot manifest (`docs/screenshots/manifest.json`: title,
 //! category, description, per-platform captures), the example's own `//!`
 //! header (the longer "About" text), and a scan of the source for the widget
-//! kinds it exercises. Filtering, text wrapping, screenshot selection, and
+//! kinds it exercises. Filtering, screenshot selection, and
 //! launch planning all live here so the native (`gui_example_browser`) and
 //! headless (`mock_example_browser`) entry points share one implementation.
 
@@ -435,41 +435,6 @@ pub fn widget_kinds(source: &str) -> Vec<String> {
         }
     }
     kinds.into_iter().collect()
-}
-
-/// Greedy word wrap to at most `width` characters per line; existing line
-/// breaks are kept. Native labels do not wrap on every backend, so the
-/// browser wraps its prose explicitly.
-pub fn wrap_text(text: &str, width: usize) -> String {
-    let width = width.max(12);
-    let mut out = Vec::new();
-    for paragraph in text.split('\n') {
-        let mut line = String::new();
-        for word in paragraph.split_whitespace() {
-            let needed =
-                line.chars().count() + usize::from(!line.is_empty()) + word.chars().count();
-            if !line.is_empty() && needed > width {
-                out.push(std::mem::take(&mut line));
-            }
-            if !line.is_empty() {
-                line.push(' ');
-            }
-            line.push_str(word);
-        }
-        out.push(line);
-    }
-    out.join("\n")
-}
-
-/// Clips `text` to at most `max_lines` lines, ending with an ellipsis.
-pub fn clamp_lines(text: &str, max_lines: usize) -> String {
-    let lines: Vec<&str> = text.lines().collect();
-    if lines.len() <= max_lines {
-        return text.to_owned();
-    }
-    let mut kept = lines[..max_lines].join("\n");
-    kept.push_str(" …");
-    kept
 }
 
 /// How the browser starts an example.

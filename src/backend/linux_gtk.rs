@@ -7608,6 +7608,27 @@ mod tests {
         result
     }
 
+    #[test]
+    fn label_presentation_setters_survive_size_updates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 901, WidgetKind::Label, Some("word wrapping"));
+        backend
+            .set_label_wrap(id, LabelWrap::Char)
+            .expect("GTK labels support character wrapping");
+        backend
+            .set_label_alignment(id, LabelAlignment::Right)
+            .expect("GTK labels support right alignment");
+        backend.set_size(id, 140, 36).expect("label size");
+
+        let Some(NativeWidget::Label(label)) = backend.widgets.get(&id) else {
+            panic!("native label should exist");
+        };
+        assert!(label.wrap());
+        assert_eq!(label.wrap_mode(), gtk::pango::WrapMode::Char);
+        assert_eq!(label.xalign(), 1.0);
+        assert_eq!(label.halign(), gtk::Align::Fill);
+    }
+
     fn controllers_of<T: IsA<gtk::EventController>>(widget: &impl IsA<gtk::Widget>) -> usize {
         let model = widget.as_ref().observe_controllers();
         (0..model.n_items())
