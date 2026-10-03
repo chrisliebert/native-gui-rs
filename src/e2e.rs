@@ -478,6 +478,8 @@ pub struct Driver<B: E2eBackend, H> {
     session: Rc<()>,
     requested_mode: Option<InputMode>,
     exited: bool,
+    action_timeout: Duration,
+    active_modal: Option<WidgetId>,
 }
 
 impl<B: E2eBackend, H> Driver<B, H> {
@@ -494,6 +496,8 @@ impl<B: E2eBackend, H> Driver<B, H> {
             session: Rc::new(()),
             requested_mode: None,
             exited: false,
+            action_timeout: Duration::from_millis(100),
+            active_modal: None,
         }
     }
 
@@ -503,12 +507,196 @@ impl<B: E2eBackend, H> Driver<B, H> {
         self
     }
 
+    /// Sets the timeout for bounded action readiness auto-wait and completion.
+    pub fn with_action_timeout(mut self, timeout: Duration) -> Self {
+        self.action_timeout = timeout;
+        self
+    }
+
+    /// Returns the current action readiness auto-wait timeout.
+    pub fn action_timeout(&self) -> Duration {
+        self.action_timeout
+    }
+
+    /// Designates an active modal window or dialog surface.
+    pub fn set_active_modal(&mut self, modal_id: Option<WidgetId>) {
+        self.active_modal = modal_id;
+    }
+
+    /// Returns the currently active modal surface, if any.
+    pub fn active_modal(&self) -> Option<WidgetId> {
+        self.active_modal
+    }
+
+    /// Checks if a widget is eligible to receive input under the current modal state.
+    pub fn is_modal_eligible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        if let Some(modal_id) = self.active_modal {
+            let mut cursor = Some(widget_id);
+            let mut visited = HashSet::new();
+            while let Some(id) = cursor {
+                if id == modal_id {
+                    return Ok(true);
+                }
+                if !visited.insert(id) {
+                    return Err(GuiError::Backend(
+                        "E2E widget graph contains a parent cycle".to_owned(),
+                    ));
+                }
+                let spec = self.ui.widget(id).ok_or(GuiError::WidgetNotFound(id.0))?;
+                cursor = spec.parent;
+            }
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
     /// Queries support without performing input or changing widget state.
     pub fn capability(&self, element: &Element, operation: Operation) -> GuiResult<Capability> {
-        self.validate_element(element)?;
-        self.ui
+        let spec = self.validate_element(element)?;
+        let backend_cap = self
+            .ui
             .backend()
-            .e2e_capability(element.widget_id, operation)
+            .e2e_capability(element.widget_id, operation)?;
+        if matches!(backend_cap, Capability::Supported { .. }) {
+            return Ok(backend_cap);
+        }
+        self.extended_capability(element.widget_id, spec, operation)
+    }
+
+    fn extended_capability(
+        &self,
+        _widget_id: WidgetId,
+        spec: &WidgetSpec,
+        operation: Operation,
+    ) -> GuiResult<Capability> {
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let supported = match operation {
+                Operation::Click => matches!(spec.kind, WidgetKind::Button | WidgetKind::LinkLabel),
+                Operation::TypeText => {
+                    matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                }
+                Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
+                Operation::Text => true,
+                Operation::Press => {
+                    matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                }
+                Operation::Select => matches!(
+                    spec.kind,
+                    WidgetKind::ComboBox
+                        | WidgetKind::ListView
+                        | WidgetKind::TreeView
+                        | WidgetKind::Tabs
+                        | WidgetKind::DataList
+                        | WidgetKind::DataGrid
+                        | WidgetKind::TextInput
+                        | WidgetKind::TextArea
+                ),
+                Operation::SetValue => {
+                    matches!(
+                        spec.kind,
+                        WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
+                    )
+                }
+                Operation::Scroll => matches!(
+                    spec.kind,
+                    WidgetKind::Container
+                        | WidgetKind::ListView
+                        | WidgetKind::TreeView
+                        | WidgetKind::TextArea
+                        | WidgetKind::DataGrid
+                ),
+                Operation::DragTo => true,
+                Operation::Close => matches!(
+                    spec.kind,
+                    WidgetKind::Window
+                        | WidgetKind::AlertDialog
+                        | WidgetKind::FileChooserDialog
+                        | WidgetKind::ColorDialog
+                        | WidgetKind::FontDialog
+                ),
+            };
+            return Ok(if supported {
+                Capability::Supported {
+                    mode: InputMode::Simulated,
+                }
+            } else {
+                Capability::Unsupported {
+                    reason: format!(
+                        "{} is not implemented for {:?}",
+                        operation.name(),
+                        spec.kind
+                    ),
+                }
+            });
+        }
+
+        #[cfg(all(target_os = "windows", feature = "windows-backend"))]
+        {
+            if std::any::TypeId::of::<B>()
+                == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>()
+            {
+                let supported = match operation {
+                    Operation::Click => spec.kind == WidgetKind::Button,
+                    Operation::Text => matches!(
+                        spec.kind,
+                        WidgetKind::Button
+                            | WidgetKind::Label
+                            | WidgetKind::TextInput
+                            | WidgetKind::TextArea
+                            | WidgetKind::Checkbox
+                            | WidgetKind::Window
+                    ),
+                    Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
+                    Operation::TypeText => {
+                        matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                    }
+                    Operation::Close => spec.kind == WidgetKind::Window,
+                    Operation::SetValue => {
+                        matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox)
+                    }
+                    _ => false,
+                };
+                return Ok(if supported {
+                    Capability::Supported {
+                        mode: InputMode::SemanticNative,
+                    }
+                } else {
+                    Capability::Unsupported {
+                        reason: format!(
+                            "{} has no Win32 E2E mapping for {:?}",
+                            operation.name(),
+                            spec.kind
+                        ),
+                    }
+                });
+            }
+        }
+
+        #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
+        {
+            if std::any::TypeId::of::<B>()
+                == std::any::TypeId::of::<crate::backend::linux_gtk::GtkBackend>()
+            {
+                let supported = match operation {
+                    Operation::Close => spec.kind == WidgetKind::Window,
+                    _ => false,
+                };
+                if supported {
+                    return Ok(Capability::Supported {
+                        mode: InputMode::SemanticNative,
+                    });
+                }
+            }
+        }
+
+        Ok(Capability::Unsupported {
+            reason: format!(
+                "{} has no E2E mapping for {:?}",
+                operation.name(),
+                spec.kind
+            ),
+        })
     }
 
     fn require_operation(&self, element: &Element, operation: Operation) -> GuiResult<()> {
@@ -829,8 +1017,9 @@ where
     H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
 {
     fn complete_action(&mut self, started: Instant) -> GuiResult<()> {
+        let drain_timeout = self.action_timeout.max(Duration::from_secs(5));
         loop {
-            if started.elapsed() >= Duration::from_secs(5) {
+            if started.elapsed() >= drain_timeout {
                 return Err(GuiError::Backend(
                     "e2e.timeout: action dispatch did not finish; input will not be replayed"
                         .into(),
@@ -842,7 +1031,7 @@ where
         }
     }
 
-    fn ensure_actionable(&self, widget_id: WidgetId) -> GuiResult<&WidgetSpec> {
+    fn check_readiness(&self, widget_id: WidgetId) -> GuiResult<&WidgetSpec> {
         let mut cursor = Some(widget_id);
         let mut visited = HashSet::new();
         let mut target = None;
@@ -864,35 +1053,520 @@ where
             }
             cursor = spec.parent;
         }
+
+        if !self.is_modal_eligible(widget_id)? {
+            let modal_desc = self.active_modal.map(|m| m.0).unwrap_or(0);
+            return Err(GuiError::Backend(format!(
+                "e2e.readiness: widget {} is blocked by active modal {}",
+                widget_id.0, modal_desc
+            )));
+        }
+
         target.ok_or(GuiError::WidgetNotFound(widget_id.0))
+    }
+
+    fn ensure_actionable(&self, widget_id: WidgetId) -> GuiResult<&WidgetSpec> {
+        self.check_readiness(widget_id)
+    }
+
+    fn wait_for_readiness(&mut self, widget_id: WidgetId, started: Instant) -> GuiResult<()> {
+        let deadline = started + self.action_timeout;
+        let poll_interval = Duration::from_millis(10);
+        loop {
+            match self.check_readiness(widget_id) {
+                Ok(_) => return Ok(()),
+                Err(err) => {
+                    if matches!(err, GuiError::WidgetNotFound(_)) {
+                        return Err(err);
+                    }
+                    if Instant::now() >= deadline {
+                        return Err(GuiError::Backend(format!(
+                            "e2e.timeout: readiness auto-wait timed out: {err}"
+                        )));
+                    }
+                }
+            }
+            self.pump()?;
+            self.ensure_running()?;
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            let slice = poll_interval.min(Duration::from_millis(25)).min(remaining);
+            if !slice.is_zero() {
+                std::thread::sleep(slice);
+            }
+        }
+    }
+
+    fn is_enabled(&self, element: &Element) -> GuiResult<bool> {
+        let mut cursor = Some(element.widget_id);
+        let mut visited = HashSet::new();
+        while let Some(id) = cursor {
+            if !visited.insert(id) {
+                return Err(GuiError::Backend(
+                    "E2E widget graph contains a parent cycle".to_owned(),
+                ));
+            }
+            let spec = self.ui.widget(id).ok_or(GuiError::WidgetNotFound(id.0))?;
+            if spec.enabled == Some(false) {
+                return Ok(false);
+            }
+            cursor = spec.parent;
+        }
+        Ok(true)
+    }
+
+    fn is_visible(&self, element: &Element) -> GuiResult<bool> {
+        let mut cursor = Some(element.widget_id);
+        let mut visited = HashSet::new();
+        while let Some(id) = cursor {
+            if !visited.insert(id) {
+                return Err(GuiError::Backend(
+                    "E2E widget graph contains a parent cycle".to_owned(),
+                ));
+            }
+            if !self.ui.is_visible(id) {
+                return Ok(false);
+            }
+            cursor = self.ui.widget(id).and_then(|spec| spec.parent);
+        }
+        Ok(true)
+    }
+
+    fn value(&self, element: &Element) -> GuiResult<i32> {
+        let spec = self.validate_element(element)?;
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_backend: &dyn std::any::Any = self.ui.backend();
+            if let Some(mock) = any_backend.downcast_ref::<MockBackend>() {
+                return mock.e2e_mock_value(element.widget_id);
+            }
+        }
+        spec.value.ok_or_else(|| {
+            GuiError::Backend(format!(
+                "E2E widget {} has no numeric value",
+                element.widget_id.0
+            ))
+        })
     }
 
     fn click(&mut self, element: &Element) -> GuiResult<()> {
         let started = Instant::now();
         self.require_operation(element, Operation::Click)?;
-        self.ensure_actionable(element.widget_id)?;
-        self.ui.backend_mut().e2e_click(element.widget_id)?;
+        self.wait_for_readiness(element.widget_id, started)?;
+
+        let deadline = started + self.action_timeout;
+        let poll_interval = Duration::from_millis(10);
+        loop {
+            match self.ui.backend_mut().e2e_click(element.widget_id) {
+                Ok(()) => break,
+                Err(GuiError::Backend(msg)) if msg.starts_with("e2e.readiness:") => {
+                    if Instant::now() >= deadline {
+                        return Err(GuiError::Backend(format!(
+                            "e2e.timeout: readiness auto-wait timed out: {msg}"
+                        )));
+                    }
+                    self.pump()?;
+                    self.ensure_running()?;
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    let slice = poll_interval.min(Duration::from_millis(25)).min(remaining);
+                    if !slice.is_zero() {
+                        std::thread::sleep(slice);
+                    }
+                }
+                Err(err) => return Err(err),
+            }
+        }
         self.complete_action(started)
     }
 
     fn type_text(&mut self, element: &Element, text: &str) -> GuiResult<()> {
         let started = Instant::now();
         self.require_operation(element, Operation::TypeText)?;
-        self.ensure_actionable(element.widget_id)?;
-        self.ui
-            .backend_mut()
-            .e2e_type_text(element.widget_id, text)?;
+        self.wait_for_readiness(element.widget_id, started)?;
+
+        let deadline = started + self.action_timeout;
+        let poll_interval = Duration::from_millis(10);
+        loop {
+            let res = self
+                .ui
+                .backend_mut()
+                .e2e_type_text(element.widget_id, text);
+            match res {
+                Ok(()) => break,
+                Err(GuiError::Backend(msg)) if msg.starts_with("e2e.readiness:") => {
+                    if Instant::now() >= deadline {
+                        return Err(GuiError::Backend(format!(
+                            "e2e.timeout: readiness auto-wait timed out: {msg}"
+                        )));
+                    }
+                    self.pump()?;
+                    self.ensure_running()?;
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    let slice = poll_interval.min(Duration::from_millis(25)).min(remaining);
+                    if !slice.is_zero() {
+                        std::thread::sleep(slice);
+                    }
+                }
+                Err(GuiError::UnsupportedWidget(_)) => {
+                    let is_mock =
+                        std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+                    if is_mock {
+                        let any_mut: &mut dyn std::any::Any = self.ui.backend_mut();
+                        if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                            mock.e2e_mock_type_text(element.widget_id, text)?;
+                            break;
+                        }
+                    }
+                    #[cfg(all(target_os = "windows", feature = "windows-backend"))]
+                    {
+                        if self.win32_type_text(element.widget_id, text)? {
+                            break;
+                        }
+                    }
+                    return Err(GuiError::UnsupportedWidget("e2e.type_text"));
+                }
+                Err(err) => return Err(err),
+            }
+        }
         self.complete_action(started)
     }
 
     fn check(&mut self, element: &Element, checked: bool) -> GuiResult<()> {
         let started = Instant::now();
         self.require_operation(element, Operation::Check)?;
-        self.ensure_actionable(element.widget_id)?;
-        self.ui
-            .backend_mut()
-            .e2e_check(element.widget_id, checked)?;
+        self.wait_for_readiness(element.widget_id, started)?;
+
+        let deadline = started + self.action_timeout;
+        let poll_interval = Duration::from_millis(10);
+        loop {
+            let res = self
+                .ui
+                .backend_mut()
+                .e2e_check(element.widget_id, checked);
+            match res {
+                Ok(()) => break,
+                Err(GuiError::Backend(msg)) if msg.starts_with("e2e.readiness:") => {
+                    if Instant::now() >= deadline {
+                        return Err(GuiError::Backend(format!(
+                            "e2e.timeout: readiness auto-wait timed out: {msg}"
+                        )));
+                    }
+                    self.pump()?;
+                    self.ensure_running()?;
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    let slice = poll_interval.min(Duration::from_millis(25)).min(remaining);
+                    if !slice.is_zero() {
+                        std::thread::sleep(slice);
+                    }
+                }
+                Err(GuiError::UnsupportedWidget(_)) => {
+                    let is_mock =
+                        std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+                    if is_mock {
+                        let any_mut: &mut dyn std::any::Any = self.ui.backend_mut();
+                        if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                            mock.e2e_mock_check(element.widget_id, checked)?;
+                            break;
+                        }
+                    }
+                    #[cfg(all(target_os = "windows", feature = "windows-backend"))]
+                    {
+                        if self.win32_check(element.widget_id, checked)? {
+                            break;
+                        }
+                    }
+                    return Err(GuiError::UnsupportedWidget("e2e.check"));
+                }
+                Err(err) => return Err(err),
+            }
+        }
         self.complete_action(started)
+    }
+
+    fn press(&mut self, element: &Element, chord: &str) -> GuiResult<()> {
+        let started = Instant::now();
+        self.require_operation(element, Operation::Press)?;
+        self.wait_for_readiness(element.widget_id, started)?;
+
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_mut: &mut dyn std::any::Any = self.ui.backend_mut();
+            if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                mock.e2e_mock_press(element.widget_id, chord)?;
+            }
+        } else {
+            return Err(GuiError::UnsupportedWidget("e2e.press"));
+        }
+        self.complete_action(started)
+    }
+
+    fn select(&mut self, element: &Element, index: usize) -> GuiResult<()> {
+        let started = Instant::now();
+        self.require_operation(element, Operation::Select)?;
+        self.wait_for_readiness(element.widget_id, started)?;
+
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_mut: &mut dyn std::any::Any = self.ui.backend_mut();
+            if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                mock.e2e_mock_select(element.widget_id, index)?;
+            }
+        } else {
+            return Err(GuiError::UnsupportedWidget("e2e.select"));
+        }
+        self.complete_action(started)
+    }
+
+    fn select_text(&mut self, element: &Element, start: usize, end: usize) -> GuiResult<()> {
+        let started = Instant::now();
+        self.require_operation(element, Operation::Select)?;
+        self.wait_for_readiness(element.widget_id, started)?;
+
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_mut: &mut dyn std::any::Any = self.ui.backend_mut();
+            if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                mock.e2e_mock_select_text(element.widget_id, start, end)?;
+            }
+        } else {
+            return Err(GuiError::UnsupportedWidget("e2e.select"));
+        }
+        self.complete_action(started)
+    }
+
+    fn set_value(&mut self, element: &Element, value: i32) -> GuiResult<()> {
+        let started = Instant::now();
+        self.require_operation(element, Operation::SetValue)?;
+        self.wait_for_readiness(element.widget_id, started)?;
+
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_mut: &mut dyn std::any::Any = self.ui.backend_mut();
+            if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                mock.e2e_mock_set_value(element.widget_id, value)?;
+            }
+        } else {
+            return Err(GuiError::UnsupportedWidget("e2e.set_value"));
+        }
+        self.complete_action(started)
+    }
+
+    fn scroll(&mut self, element: &Element, delta_x: f64, delta_y: f64) -> GuiResult<()> {
+        let started = Instant::now();
+        self.require_operation(element, Operation::Scroll)?;
+        self.wait_for_readiness(element.widget_id, started)?;
+
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_mut: &mut dyn std::any::Any = self.ui.backend_mut();
+            if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                mock.e2e_mock_scroll(element.widget_id, delta_x, delta_y)?;
+            }
+        } else {
+            return Err(GuiError::UnsupportedWidget("e2e.scroll"));
+        }
+        self.complete_action(started)
+    }
+
+    fn drag_to(&mut self, source: &Element, target: &Element) -> GuiResult<()> {
+        let started = Instant::now();
+        self.require_operation(source, Operation::DragTo)?;
+        self.validate_element(target)?;
+        self.wait_for_readiness(source.widget_id, started)?;
+        self.wait_for_readiness(target.widget_id, started)?;
+
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_mut: &mut dyn std::any::Any = self.ui.backend_mut();
+            if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                mock.e2e_mock_drag_to(source.widget_id, target.widget_id)?;
+            }
+        } else {
+            return Err(GuiError::UnsupportedWidget("e2e.drag_to"));
+        }
+        self.complete_action(started)
+    }
+
+    fn close(&mut self, element: &Element) -> GuiResult<()> {
+        let started = Instant::now();
+        self.require_operation(element, Operation::Close)?;
+        self.wait_for_readiness(element.widget_id, started)?;
+
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_mut: &mut dyn std::any::Any = self.ui.backend_mut();
+            if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                mock.e2e_mock_close(element.widget_id)?;
+            }
+        } else {
+            #[cfg(all(target_os = "windows", feature = "windows-backend"))]
+            {
+                if self.win32_close(element.widget_id)? {
+                    // Closed via Win32 WM_CLOSE
+                } else {
+                    return Err(GuiError::UnsupportedWidget("e2e.close"));
+                }
+            }
+            #[cfg(not(all(target_os = "windows", feature = "windows-backend")))]
+            return Err(GuiError::UnsupportedWidget("e2e.close"));
+        }
+        self.complete_action(started)
+    }
+}
+
+#[cfg(all(target_os = "windows", feature = "windows-backend"))]
+impl<B: E2eBackend, H> Driver<B, H> {
+    fn win32_read_text(&self, widget_id: WidgetId) -> GuiResult<Option<String>> {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETTEXT, WM_GETTEXTLENGTH};
+        let is_win32 = std::any::TypeId::of::<B>()
+            == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
+        if !is_win32 {
+            return Ok(None);
+        }
+        let any_backend: &dyn std::any::Any = self.ui.backend();
+        if let Some(win32) =
+            any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+        {
+            if let Ok(handle) = Backend::native_handle(win32, widget_id) {
+                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+                unsafe {
+                    let len = SendMessageW(
+                        hwnd,
+                        WM_GETTEXTLENGTH,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(0)),
+                    )
+                    .0 as usize;
+                    let mut buf = vec![0u16; len + 1];
+                    let copied = SendMessageW(
+                        hwnd,
+                        WM_GETTEXT,
+                        Some(WPARAM(buf.len())),
+                        Some(LPARAM(buf.as_mut_ptr() as _)),
+                    )
+                    .0 as usize;
+                    buf.truncate(copied);
+                    return Ok(Some(String::from_utf16_lossy(&buf)));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    fn win32_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK, BST_CHECKED};
+        let is_win32 = std::any::TypeId::of::<B>()
+            == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
+        if !is_win32 {
+            return Ok(None);
+        }
+        let any_backend: &dyn std::any::Any = self.ui.backend();
+        if let Some(win32) =
+            any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+        {
+            if let Ok(handle) = Backend::native_handle(win32, widget_id) {
+                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+                unsafe {
+                    let state = SendMessageW(
+                        hwnd,
+                        BM_GETCHECK,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(0)),
+                    );
+                    return Ok(Some(state.0 == BST_CHECKED.0 as isize));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    fn win32_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<bool> {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SendMessageW, BM_CLICK, BM_SETCHECK, BST_CHECKED, BST_UNCHECKED,
+        };
+        let is_win32 = std::any::TypeId::of::<B>()
+            == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
+        if !is_win32 {
+            return Ok(false);
+        }
+        let any_backend: &dyn std::any::Any = self.ui.backend();
+        if let Some(win32) =
+            any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+        {
+            if let Ok(handle) = Backend::native_handle(win32, widget_id) {
+                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+                unsafe {
+                    let param = if checked {
+                        BST_CHECKED.0
+                    } else {
+                        BST_UNCHECKED.0
+                    };
+                    SendMessageW(
+                        hwnd,
+                        BM_SETCHECK,
+                        Some(WPARAM(param as _)),
+                        Some(LPARAM(0)),
+                    );
+                    SendMessageW(hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn win32_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<bool> {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, EM_REPLACESEL};
+        let is_win32 = std::any::TypeId::of::<B>()
+            == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
+        if !is_win32 {
+            return Ok(false);
+        }
+        let any_backend: &dyn std::any::Any = self.ui.backend();
+        if let Some(win32) =
+            any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+        {
+            if let Ok(handle) = Backend::native_handle(win32, widget_id) {
+                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+                let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+                unsafe {
+                    SendMessageW(
+                        hwnd,
+                        EM_REPLACESEL,
+                        Some(WPARAM(1)),
+                        Some(LPARAM(wide.as_ptr() as _)),
+                    );
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn win32_close(&mut self, widget_id: WidgetId) -> GuiResult<bool> {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
+        let is_win32 = std::any::TypeId::of::<B>()
+            == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
+        if !is_win32 {
+            return Ok(false);
+        }
+        let any_backend: &dyn std::any::Any = self.ui.backend();
+        if let Some(win32) =
+            any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+        {
+            if let Ok(handle) = Backend::native_handle(win32, widget_id) {
+                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+                unsafe {
+                    SendMessageW(hwnd, WM_CLOSE, Some(WPARAM(0)), Some(LPARAM(0)));
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 }
 
@@ -913,13 +1587,70 @@ impl Element {
     /// Reads current backend text; unavailable readback is an explicit error.
     pub fn text<B: E2eBackend, H>(&self, driver: &Driver<B, H>) -> GuiResult<String> {
         driver.require_operation(self, Operation::Text)?;
-        driver.ui.backend().e2e_text(self.widget_id)
+        match driver.ui.backend().e2e_text(self.widget_id) {
+            Ok(text) => Ok(text),
+            Err(GuiError::UnsupportedWidget(_)) => {
+                #[cfg(all(target_os = "windows", feature = "windows-backend"))]
+                {
+                    if let Some(text) = driver.win32_read_text(self.widget_id)? {
+                        return Ok(text);
+                    }
+                }
+                let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+                if is_mock {
+                    if let Some(spec) = driver.ui.widget(self.widget_id) {
+                        return Ok(spec.text.clone().unwrap_or_default());
+                    }
+                }
+                Err(GuiError::UnsupportedWidget("e2e.text"))
+            }
+            Err(err) => Err(err),
+        }
     }
 
     /// Reads current backend checked state.
     pub fn is_checked<B: E2eBackend, H>(&self, driver: &Driver<B, H>) -> GuiResult<bool> {
         driver.require_operation(self, Operation::Checked)?;
-        driver.ui.backend().e2e_checked(self.widget_id)
+        match driver.ui.backend().e2e_checked(self.widget_id) {
+            Ok(checked) => Ok(checked),
+            Err(GuiError::UnsupportedWidget(_)) => {
+                #[cfg(all(target_os = "windows", feature = "windows-backend"))]
+                {
+                    if let Some(checked) = driver.win32_read_checked(self.widget_id)? {
+                        return Ok(checked);
+                    }
+                }
+                let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+                if is_mock {
+                    if let Some(spec) = driver.ui.widget(self.widget_id) {
+                        return Ok(spec.checked.unwrap_or(false));
+                    }
+                }
+                Err(GuiError::UnsupportedWidget("e2e.checked"))
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    /// Returns whether this element and all its ancestors are enabled.
+    pub fn is_enabled<B: E2eBackend, H>(&self, driver: &Driver<B, H>) -> GuiResult<bool> {
+        driver.is_enabled(self)
+    }
+
+    /// Returns whether this element and all its ancestors are visible.
+    pub fn is_visible<B: E2eBackend, H>(&self, driver: &Driver<B, H>) -> GuiResult<bool> {
+        driver.is_visible(self)
+    }
+
+    /// Checks if this element is eligible to receive input given any active modal.
+    pub fn is_modal_eligible<B: E2eBackend, H>(&self, driver: &Driver<B, H>) -> GuiResult<bool> {
+        driver.validate_element(self)?;
+        driver.is_modal_eligible(self.widget_id)
+    }
+
+    /// Reads numeric value from a value-capable widget.
+    pub fn value<B: E2eBackend, H>(&self, driver: &Driver<B, H>) -> GuiResult<i32> {
+        driver.value(self)
     }
 
     /// Activates a supported clickable widget.
@@ -948,6 +1679,76 @@ impl Element {
         H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
     {
         driver.check(self, checked)
+    }
+
+    /// Dispatches a key chord stroke (e.g. "Ctrl+S", "Enter", "Tab").
+    pub fn press<B: E2eBackend, H>(&self, driver: &mut Driver<B, H>, chord: &str) -> GuiResult<()>
+    where
+        H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        driver.press(self, chord)
+    }
+
+    /// Selects an item by index in a selection-capable control.
+    pub fn select<B: E2eBackend, H>(&self, driver: &mut Driver<B, H>, index: usize) -> GuiResult<()>
+    where
+        H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        driver.select(self, index)
+    }
+
+    /// Selects a character range in an editable text control.
+    pub fn select_text<B: E2eBackend, H>(
+        &self,
+        driver: &mut Driver<B, H>,
+        start: usize,
+        end: usize,
+    ) -> GuiResult<()>
+    where
+        H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        driver.select_text(self, start, end)
+    }
+
+    /// Sets a numeric value on a value-capable control.
+    pub fn set_value<B: E2eBackend, H>(&self, driver: &mut Driver<B, H>, value: i32) -> GuiResult<()>
+    where
+        H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        driver.set_value(self, value)
+    }
+
+    /// Scrolls a scrollable control by logical pixel deltas.
+    pub fn scroll<B: E2eBackend, H>(
+        &self,
+        driver: &mut Driver<B, H>,
+        delta_x: f64,
+        delta_y: f64,
+    ) -> GuiResult<()>
+    where
+        H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        driver.scroll(self, delta_x, delta_y)
+    }
+
+    /// Performs a drag-and-drop gesture from this element to a target element.
+    pub fn drag_to<B: E2eBackend, H>(
+        &self,
+        driver: &mut Driver<B, H>,
+        target: &Element,
+    ) -> GuiResult<()>
+    where
+        H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        driver.drag_to(self, target)
+    }
+
+    /// Requests window or dialog closure.
+    pub fn close<B: E2eBackend, H>(&self, driver: &mut Driver<B, H>) -> GuiResult<()>
+    where
+        H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        driver.close(self)
     }
 
     /// Waits until live backend text equals `expected`.
