@@ -272,6 +272,14 @@ def practical(result: dict[str, Any], kpi: dict[str, Any]) -> str:
     relative_interval = result["intervals"]["relative_benefit"]
     if interval is None or relative_interval is None:
         return "inconclusive"
+    if absolute == 0:
+        if relative_interval[0] > relative:
+            return "win"
+        if relative_interval[1] < -relative:
+            return "loss"
+        if relative_interval[0] >= -relative and relative_interval[1] <= relative:
+            return "practical-equivalence"
+        return "inconclusive"
     if interval[0] > margin and relative_interval[0] > relative:
         return "win"
     if interval[1] < -margin and relative_interval[1] < -relative:
@@ -447,6 +455,9 @@ def validate_cell(cell: Any, contract: dict[str, Any], artifacts: Artifacts) -> 
         raise ValidationError("Tauri provenance on non-Tauri cell")
     if not isinstance(cell["attempts"], list):
         raise ValidationError("attempts: expected list")
+    if (base in {"W5", "W6"} and cell["framework"] not in {"nrg", "tauri"}
+            and any(attempt.get("status") != "not-run" for attempt in cell["attempts"])):
+        raise ValidationError("W5/W6 other frameworks must remain explicit optional not-run cells")
 
 
 def validate_attempt(attempt: Any, cell: dict[str, Any],
@@ -492,6 +503,10 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
     if counts["expected"] != trace_count:
         raise ValidationError("semantic count differs from expanded trace")
     integer(attempt["sample_count"], "sample_count", 1)
+    if (cell["scenario"].startswith("W3/")
+            and cell["config"]["operation"] == "loaded-probe"
+            and attempt["sample_count"] != contract["workloads"]["W3"]["probes"]):
+        raise ValidationError("loaded-probe sample count differs from frozen 240 observations")
     if integer(attempt["loss"], "loss") != 0:
         raise ValidationError("lost work")
     if integer(attempt["queue_peak"], "queue_peak") > contract["limits"]["queue_batches"]:
@@ -665,6 +680,7 @@ def generate(bundle: dict[str, Any], root: Path,
             except (ValidationError, KeyError) as error:
                 attempt_issues.append(str(error))
                 invalid_count += 1
+                issues.append(f"invalid attempt {attempt.get('run_id')}: {error}")
             status = attempt.get("status", "invalid")
             counts[status] += 1
             censored += attempt.get("censored") is True
@@ -713,7 +729,9 @@ def generate(bundle: dict[str, Any], root: Path,
                                for item in detail["attempts"]
                                if item["record"].get("session") == session_id}
                     paired.append(entries)
-                    for item in entries.values():
+                    for item in detail["attempts"]:
+                        if item["record"].get("session") != session_id:
+                            continue
                         reasons.extend(item["issues"])
                         if item["record"].get("status") != "measured":
                             reasons.append("non-measured/failed attempt retained")

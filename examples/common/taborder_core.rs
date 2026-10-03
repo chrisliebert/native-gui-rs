@@ -68,6 +68,8 @@ impl TabOrderDemo {
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.set_container_padding(root, 20)?;
+        ui.set_container_gap(root, 8)?;
         ui.attach(window, root)?;
 
         let heading = ui.create(
@@ -76,53 +78,53 @@ impl TabOrderDemo {
         )?;
         ui.attach(root, heading)?;
         ui.set_position(heading, 20, 16)?;
-        ui.set_size(heading, 740, 20)?;
+        ui.set_min_size(heading, 0, 20)?;
 
         let name_label = ui.create(WidgetKind::Label, Some("Full name"))?;
         ui.attach(root, name_label)?;
         ui.set_position(name_label, 20, 52)?;
-        ui.set_size(name_label, 110, 20)?;
+        ui.set_min_size(name_label, 110, 20)?;
 
         let name_input = ui.create(WidgetKind::TextInput, Some("Ada Lovelace"))?;
         ui.attach(root, name_input)?;
         ui.set_position(name_input, 140, 50)?;
-        ui.set_size(name_input, 280, 26)?;
+        ui.set_min_size(name_input, 280, 26)?;
         ui.set_tooltip(name_input, "First focus candidate in the tab order")?;
 
         let email_label = ui.create(WidgetKind::Label, Some("Email"))?;
         ui.attach(root, email_label)?;
         ui.set_position(email_label, 20, 88)?;
-        ui.set_size(email_label, 110, 20)?;
+        ui.set_min_size(email_label, 110, 20)?;
 
         let email_input = ui.create(WidgetKind::TextInput, Some("ada@example.com"))?;
         ui.attach(root, email_input)?;
         ui.set_position(email_input, 140, 86)?;
-        ui.set_size(email_input, 280, 26)?;
+        ui.set_min_size(email_input, 280, 26)?;
         ui.set_tooltip(email_input, "Second focus candidate")?;
 
         let newsletter = ui.create(WidgetKind::Checkbox, Some("Send release notes"))?;
         ui.attach(root, newsletter)?;
         ui.set_position(newsletter, 140, 122)?;
-        ui.set_size(newsletter, 320, 24)?;
+        ui.set_min_size(newsletter, 320, 24)?;
         ui.set_checked(newsletter, true)?;
         ui.set_tooltip(newsletter, "Third focus candidate")?;
 
         let legacy_check = ui.create(WidgetKind::Checkbox, Some("Legacy renderer (disabled)"))?;
         ui.attach(root, legacy_check)?;
         ui.set_position(legacy_check, 140, 152)?;
-        ui.set_size(legacy_check, 360, 24)?;
+        ui.set_min_size(legacy_check, 360, 24)?;
         ui.set_enabled(legacy_check, false)?;
         ui.set_tooltip(legacy_check, "Disabled — the traversal skips this widget")?;
 
         let plan_label = ui.create(WidgetKind::Label, Some("Plan"))?;
         ui.attach(root, plan_label)?;
         ui.set_position(plan_label, 20, 188)?;
-        ui.set_size(plan_label, 110, 20)?;
+        ui.set_min_size(plan_label, 110, 20)?;
 
         let plan_list = ui.create(WidgetKind::DataList, None)?;
         ui.attach(root, plan_list)?;
         ui.set_position(plan_list, 140, 186)?;
-        ui.set_size(plan_list, 280, 86)?;
+        ui.set_min_size(plan_list, 280, 86)?;
         ui.set_data_list_items(
             plan_list,
             &[
@@ -156,7 +158,7 @@ impl TabOrderDemo {
         )?;
         ui.attach(root, notes_label)?;
         ui.set_position(notes_label, 140, 326)?;
-        ui.set_size(notes_label, 600, 20)?;
+        ui.set_min_size(notes_label, 0, 20)?;
 
         let next_button = ui.create(WidgetKind::Button, Some("Focus next (Tab)"))?;
         ui.attach(root, next_button)?;
@@ -173,23 +175,25 @@ impl TabOrderDemo {
         let status = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(root, status)?;
         ui.set_position(status, 20, 404)?;
-        ui.set_size(status, 740, 20)?;
+        ui.set_min_size(status, 0, 20)?;
 
         let order_label = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(root, order_label)?;
         ui.set_position(order_label, 20, 428)?;
-        ui.set_size(order_label, 740, 20)?;
+        ui.set_min_size(order_label, 0, 20)?;
 
         let log_heading = ui.create(WidgetKind::Label, Some("Focus event log"))?;
         ui.attach(root, log_heading)?;
         ui.set_position(log_heading, 20, 458)?;
-        ui.set_size(log_heading, 400, 20)?;
+        ui.set_min_size(log_heading, 0, 20)?;
 
         let log_list = ui.create(WidgetKind::DataList, None)?;
         ui.attach(root, log_list)?;
         ui.set_position(log_list, 20, 482)?;
-        ui.set_size(log_list, 740, 76)?;
+        ui.set_min_size(log_list, 0, 76)?;
+        ui.set_flex_grow(log_list, 1.0)?;
         ui.set_focusable(log_list, false)?;
+        ui.set_layout_root(window)?;
 
         let widgets = TabOrderWidgets {
             window,

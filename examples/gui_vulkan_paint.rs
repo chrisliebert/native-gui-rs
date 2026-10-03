@@ -1453,8 +1453,7 @@ fn main() {
         .expect("vulkan canvas should be created");
     ui.set_min_size(canvas, 900, 500)
         .expect("canvas minimum size should be set");
-    ui.set_flex_grow(canvas, 1.0)
-        .expect("canvas should grow");
+    ui.set_flex_grow(canvas, 1.0).expect("canvas should grow");
 
     ui.attach(window, container).expect("attach container");
 

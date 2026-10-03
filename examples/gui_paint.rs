@@ -58,8 +58,8 @@ use std::time::{Duration, Instant};
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    Backend, CanvasSurface, Color, ContainerDirection, FileChooserMode, GuiResult, MenuItemId, Ui, UiEvent,
-    WidgetId, WidgetKind,
+    Backend, CanvasSurface, Color, ContainerDirection, FileChooserMode, GuiResult, MenuItemId, Ui,
+    UiEvent, WidgetId, WidgetKind,
 };
 
 #[cfg(any(

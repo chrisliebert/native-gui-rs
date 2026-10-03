@@ -14,8 +14,8 @@ use native_gui_rs::{
 
 use super::document::{CellEdit, CsvEditorDocument};
 use super::interaction::{
-    EditorCommand, GridPosition, GridSelection, NavigationKey, copy_selection, editor_command,
-    paste_selection,
+    copy_selection, editor_command, paste_selection, EditorCommand, GridPosition, GridSelection,
+    NavigationKey,
 };
 use super::parser::{
     CsvRecord, CsvSource, Dialect, ImportChoice, ImportProposal, IndexStatus, ParserLimits,
@@ -614,6 +614,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     .child(status),
             );
         let window = ui.render(&mut root)?;
+        ui.set_min_size(window, 700, 520)?;
         ui.set_layout_root(window)?;
         ui.compute_layout(window, 1040.0, 720.0)?;
         ui.set_close_guard(window, true)?;

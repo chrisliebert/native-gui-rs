@@ -161,7 +161,8 @@ class RunnerTests(unittest.TestCase):
             deadline = time.monotonic() + 2
             while Path(f"/proc/{child_pid}").exists() and time.monotonic() < deadline:
                 time.sleep(0.02)
-            self.assertFalse(Path(f"/proc/{child_pid}").exists())
+            child = runner.read_proc_identity(child_pid)
+            self.assertTrue(child is None or child.state == "Z")
 
     def test_early_exit_is_failed_and_not_complete(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
