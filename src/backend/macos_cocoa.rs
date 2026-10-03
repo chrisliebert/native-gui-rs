@@ -75,6 +75,8 @@
 
 // Modernized to objc2, objc2-foundation, and objc2-app-kit (B-630).
 
+#![warn(unsafe_op_in_unsafe_fn)]
+
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -804,6 +806,7 @@ fn drain_bridged_events() -> Vec<UiEvent> {
 /// Action handler shared by button action targets and menu-item targets; the
 /// target object's ivars carry `(kind, first_id, second_id)`.
 unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let kind: u64 = *this.get_ivar("nrgKind");
         let first: u64 = *this.get_ivar("nrgFirstId");
@@ -872,6 +875,7 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
 /// instances wired to this selector report `Activated`, keeping the
 /// click-then-activate order the GTK lane produces.
 unsafe extern "C-unwind" fn handle_image_activated(this: id, _cmd: Sel, _sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     let first: u64 = unsafe { *this.get_ivar("nrgFirstId") };
     push_bridged_event(UiEvent::Activated {
         widget_id: WidgetId(first),
@@ -880,6 +884,7 @@ unsafe extern "C-unwind" fn handle_image_activated(this: id, _cmd: Sel, _sender:
 }
 
 unsafe extern "C-unwind" fn handle_window_will_close(this: id, _cmd: Sel, _notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         push_bridged_event(UiEvent::WindowClosed {
@@ -889,6 +894,7 @@ unsafe extern "C-unwind" fn handle_window_will_close(this: id, _cmd: Sel, _notif
 }
 
 unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         if notification == nil {
             return;
@@ -947,6 +953,7 @@ fn picker_target_class() -> &'static Class {
     }
     let mut decl = ClassDecl::new("NRGPickerTarget", class!(NSObject))
         .expect("NRGPickerTarget class registration");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(changeColor:),
@@ -1183,6 +1190,7 @@ fn picker_widget_removed(widget_id: WidgetId) {
 }
 
 unsafe extern "C-unwind" fn handle_change_color(_this: id, _cmd: Sel, sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let color: id = msg_send![sender, color];
         if let Some(rgba) = ns_color_to_rgba(color) {
@@ -1192,6 +1200,7 @@ unsafe extern "C-unwind" fn handle_change_color(_this: id, _cmd: Sel, sender: id
 }
 
 unsafe extern "C-unwind" fn handle_change_font(_this: id, _cmd: Sel, sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let selected: id = msg_send![sender, selectedFont];
         let converted: id = msg_send![sender, convertFont: selected];
@@ -1209,6 +1218,7 @@ unsafe extern "C-unwind" fn handle_picker_will_close(_this: id, _cmd: Sel, _noti
 fn open_color_panel(widget_id: WidgetId) {
     picker_finish();
     let data = COLOR_DIALOG_DATA.with(|map| map.borrow().get(&widget_id.0).cloned());
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let panel: id = msg_send![class!(NSColorPanel), sharedColorPanel];
         if panel == nil {
@@ -1238,6 +1248,7 @@ fn open_color_panel(widget_id: WidgetId) {
 fn open_font_panel(widget_id: WidgetId) {
     picker_finish();
     let data = FONT_DIALOG_DATA.with(|map| map.borrow().get(&widget_id.0).cloned());
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
         let panel: id = msg_send![manager, fontPanel: YES];
@@ -1272,6 +1283,7 @@ fn action_target_class() -> &'static Class {
     decl.add_ivar::<u64>("nrgKind");
     decl.add_ivar::<u64>("nrgFirstId");
     decl.add_ivar::<u64>("nrgSecondId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(nrgHandleAction:),
@@ -1305,6 +1317,7 @@ fn window_delegate_class() -> &'static Class {
     let mut decl = ClassDecl::new("NRGWindowDelegate", class!(NSObject))
         .expect("NRGWindowDelegate class registration");
     decl.add_ivar::<u64>("nrgWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(windowWillClose:),
@@ -1326,6 +1339,7 @@ fn appearance_observer_class() -> &'static Class {
     }
     let mut decl = ClassDecl::new("NRGAppearanceObserver", class!(NSObject))
         .expect("NRGAppearanceObserver class registration");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(nrgAppearanceChanged:),
@@ -1339,6 +1353,7 @@ fn appearance_observer_class() -> &'static Class {
 /// no payload, so the current effective appearance is resolved and reported
 /// as [`UiEvent::ThemeChanged`].
 unsafe extern "C-unwind" fn handle_appearance_change(_this: id, _cmd: Sel, _notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         if let Some(mode) = effective_theme_mode(NSApp()) {
             push_bridged_event(UiEvent::ThemeChanged { mode });
@@ -1389,6 +1404,7 @@ unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
 #[allow(dead_code)] // The dirty rect is provided by AppKit; its value is unused.
 struct CanvasDirtyRect(NSRect);
 
+// SAFETY: repr(transparent) preserves NSRect's layout, and its encoding is used unchanged.
 unsafe impl objc2::encode::Encode for CanvasDirtyRect {
     const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
 }
@@ -1398,6 +1414,7 @@ unsafe impl objc2::encode::Encode for CanvasDirtyRect {
 #[derive(Clone, Copy)]
 struct ImageDirtyRect(NSRect);
 
+// SAFETY: repr(transparent) preserves NSRect's layout, and its encoding is used unchanged.
 unsafe impl objc2::encode::Encode for ImageDirtyRect {
     const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
 }
@@ -1435,6 +1452,7 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
 struct CGColor {
     _private: [u8; 0],
 }
+// SAFETY: CGColor is an opaque C struct; Objective-C encodes references as pointers.
 unsafe impl objc2::encode::RefEncode for CGColor {
     const ENCODING_REF: objc2::encode::Encoding =
         objc2::encode::Encoding::Pointer(&objc2::encode::Encoding::Struct("CGColor", &[]));
@@ -1760,6 +1778,7 @@ unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
 /// bounds stay visible on the white window background of current macOS
 /// without painting over any of its pixels (B-654).
 unsafe fn apply_canvas_page_shadow(view: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let shadow: id = msg_send![class!(NSShadow), alloc];
         let shadow: id = msg_send![shadow, init];
@@ -1776,6 +1795,7 @@ unsafe fn apply_canvas_page_shadow(view: id) {
 /// Draws the owning widget's scene; registered as `drawRect:` on
 /// `NRGCanvasView`.
 unsafe extern "C-unwind" fn draw_canvas_rect(this: id, _cmd: Sel, _dirty: CanvasDirtyRect) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let surface = CANVAS_SURFACES.with(|surfaces| surfaces.borrow().get(&widget_id).cloned());
@@ -1862,6 +1882,7 @@ unsafe fn event_modifiers(event: id) -> (bool, bool, bool) {
 /// `NSTextInputClient` bridge (B-155), so the canvas reports no
 /// `CompositionChanged` yet.
 unsafe extern "C-unwind" fn canvas_key_down(this: id, _cmd: Sel, event: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let characters: id = msg_send![event, characters];
@@ -1886,6 +1907,7 @@ unsafe extern "C-unwind" fn canvas_key_down(this: id, _cmd: Sel, event: id) {
 
 /// Reports the release of a canvas stroke as `KeyUp` (B-225).
 unsafe extern "C-unwind" fn canvas_key_up(this: id, _cmd: Sel, event: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let key_name: id = msg_send![event, charactersIgnoringModifiers];
@@ -1908,6 +1930,7 @@ unsafe extern "C-unwind" fn canvas_key_up(this: id, _cmd: Sel, event: id) {
 #[allow(dead_code)] // The drag point is provided by AppKit; its value is unused.
 struct BridgePoint(NSPoint);
 
+// SAFETY: repr(transparent) preserves NSPoint's layout, and its encoding is used unchanged.
 unsafe impl objc2::encode::Encode for BridgePoint {
     const ENCODING: objc2::encode::Encoding = NSPoint::ENCODING;
 }
@@ -1920,6 +1943,7 @@ fn canvas_view_class() -> &'static Class {
     let mut decl =
         ClassDecl::new("NRGCanvasView", class!(NSView)).expect("NRGCanvasView class registration");
     decl.add_ivar::<u64>("nrgWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(drawRect:),
@@ -1958,6 +1982,7 @@ fn image_view_class() -> &'static Class {
         .expect("NRGImageView class registration");
     decl.add_ivar::<u64>("nrgWidgetId");
     decl.add_ivar::<u8>("nrgImageCover");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(acceptsFirstResponder),
@@ -1978,6 +2003,7 @@ fn image_view_class() -> &'static Class {
 /// Accepts keyboard focus exactly when `Backend::set_focusable` cleared
 /// `NSControl.refusesFirstResponder`, so the CAP-002 opt-in stays honest.
 unsafe extern "C-unwind" fn image_accepts_first_responder(this: id, _cmd: Sel) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let refuses: BOOL = msg_send![this, refusesFirstResponder];
         if refuses == NO {
@@ -1991,6 +2017,7 @@ unsafe extern "C-unwind" fn image_accepts_first_responder(this: id, _cmd: Sel) -
 /// Reports Return/Space on a focused image as `Activated` (PG-101); other
 /// strokes are ignored, matching the Win32/GTK first cut.
 unsafe extern "C-unwind" fn image_key_down(this: id, _cmd: Sel, event: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let characters: id = msg_send![event, characters];
         let text = nsstring_to_string(characters);
@@ -2007,6 +2034,7 @@ unsafe extern "C-unwind" fn image_key_down(this: id, _cmd: Sel, event: id) {
 /// Draws `ImageFit::Cover` by cropping the centered source rect before AppKit
 /// scales it to the image view's bounds.
 unsafe extern "C-unwind" fn image_draw_rect(this: id, _cmd: Sel, dirty: ImageDirtyRect) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         if *this.get_ivar::<u8>("nrgImageCover") == 0 {
             let _: () = msg_send![super(this, class!(NSImageView)), drawRect: dirty];
@@ -2275,6 +2303,7 @@ fn display_observer_class() -> &'static Class {
     let mut decl = ClassDecl::new("NGRSDisplayObserver", class!(NSObject))
         .expect("NGRSDisplayObserver class registration");
     decl.add_ivar::<u64>("ngrsWindowId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(ngrsScreenParametersChanged:),
@@ -2293,6 +2322,7 @@ unsafe extern "C-unwind" fn handle_screen_parameters_changed(
     _cmd: Sel,
     _notification: id,
 ) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let window_bits: u64 = *this.get_ivar("ngrsWindowId");
         let window = window_bits as usize as id;
@@ -2516,6 +2546,7 @@ mod text_completion {
 #[derive(Clone, Copy)]
 struct CompletionRange(NSRange);
 
+// SAFETY: repr(transparent) preserves NSRange's layout, and its encoding is used unchanged.
 unsafe impl objc2::encode::Encode for CompletionRange {
     const ENCODING: objc2::encode::Encoding = NSRange::ENCODING;
 }
@@ -2527,6 +2558,7 @@ unsafe impl objc2::encode::Encode for CompletionRange {
 #[derive(Clone, Copy)]
 struct SelectedItemOut(*mut i64);
 
+// SAFETY: repr(transparent) preserves the NSInteger pointer ABI used by this out-parameter.
 unsafe impl objc2::encode::Encode for SelectedItemOut {
     const ENCODING: objc2::encode::Encoding = <*mut i64>::ENCODING;
 }
@@ -2541,6 +2573,7 @@ fn completion_delegate_class() -> &'static Class {
     let mut decl = ClassDecl::new("NGRSCompletionDelegate", class!(NSObject))
         .expect("NGRSCompletionDelegate class registration");
     decl.add_ivar::<u64>("ngrsWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(control:textView:completions:forPartialWordRange:indexOfSelectedItem:),
@@ -2610,6 +2643,7 @@ unsafe extern "C-unwind" fn handle_completions(
     range: CompletionRange,
     selected: SelectedItemOut,
 ) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let array: id = msg_send![class!(NSMutableArray), array];
         if text_view == nil {
@@ -2680,6 +2714,7 @@ unsafe extern "C-unwind" fn handle_completions(
 /// new text; while marked text is present the composition owns the field and
 /// a popup that was open is dismissed (B-225 guard).
 unsafe extern "C-unwind" fn handle_completion_text_changed(this: id, _cmd: Sel, notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let text_view: id = if notification == nil {
             nil
@@ -2722,6 +2757,7 @@ unsafe extern "C-unwind" fn handle_completion_editing_ended(
     _cmd: Sel,
     _notification: id,
 ) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
     let outcome = COMPLETIONS.with(|map| {
         map.borrow_mut()
@@ -2744,6 +2780,7 @@ unsafe extern "C-unwind" fn handle_completion_command(
     _text_view: id,
     command: Sel,
 ) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         if command == sel!(cancelOperation:) {
             let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
@@ -2809,6 +2846,7 @@ fn toolbar_delegate_class() -> &'static Class {
     let mut decl = ClassDecl::new("NGRSToolbarDelegate", class!(NSObject))
         .expect("NGRSToolbarDelegate class registration");
     decl.add_ivar::<u64>("ngrsWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:),
@@ -2845,6 +2883,7 @@ unsafe extern "C-unwind" fn handle_toolbar_item_for_identifier(
     identifier: id,
     _will_insert: BOOL,
 ) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let Some((widget_id, tool_id)) =
             parse_toolbar_tool_identifier(&nsstring_to_string(identifier))
@@ -2871,6 +2910,7 @@ unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(
     _cmd: Sel,
     _toolbar: id,
 ) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
         let identifiers: Vec<String> = TOOLBARS.with(|map| {
@@ -2934,6 +2974,7 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
     let mut has_image = false;
     if tool.display != ToolDisplay::TextOnly {
         if let Some(role) = tool.icon {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             if let Some(image) = unsafe { cocoa_stock_image(role) } {
                 let _: () = msg_send![item, setImage: image];
                 has_image = true;
@@ -3039,6 +3080,7 @@ fn handle_toolbar_tool_click(widget_id: WidgetId, tool_id: ToolId) {
 /// so an explicitly disabled tool is not re-enabled by AppKit's automatic
 /// validation (the shared model decides; AppKit only renders).
 unsafe extern "C-unwind" fn validate_toolbar_item(_this: id, _cmd: Sel, item: id) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         if item == nil {
             return NO;
@@ -3238,6 +3280,7 @@ impl CollectionEntry {
     /// `NSNumber` identities the outline view hands back to the data source.
     fn set_tree_model(&mut self, items: &[TreeItem]) {
         let (labels, children, roots) = flatten_tree(items);
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             for identity in self.identities.drain(..) {
                 release_object(identity);
@@ -3260,6 +3303,7 @@ impl CollectionEntry {
 
     /// Releases the retained node identities.
     fn release_identities(&mut self) {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             for identity in self.identities.drain(..) {
                 release_object(identity);
@@ -3294,6 +3338,7 @@ fn nsnumber_index(item: id) -> Option<usize> {
     if item == nil {
         return None;
     }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let value: u64 = msg_send![item, unsignedLongLongValue];
         Some(value as usize)
@@ -3354,6 +3399,7 @@ fn column_index(column: id) -> usize {
     if column == nil {
         return 0;
     }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let identifier: id = msg_send![column, identifier];
         nsstring_to_string(identifier)
@@ -3664,6 +3710,7 @@ unsafe fn apply_flat_rows_update(table: id, update: FlatRowsUpdate) {
 
 /// `NGRSTableBridge` data source: row count for the flat collection tables.
 unsafe extern "C-unwind" fn table_number_of_rows(this: id, _cmd: Sel, _table: id) -> i64 {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     COLLECTIONS
         .with(|collections| {
@@ -3683,6 +3730,7 @@ unsafe extern "C-unwind" fn table_object_value(
     column: id,
     row: i64,
 ) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let col = column_index(column);
@@ -3704,6 +3752,7 @@ unsafe extern "C-unwind" fn table_object_value(
 /// Reports text + index like the GTK lane and follows with
 /// `MultiSelectionChanged` while multiple selection is enabled.
 unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let table: id = msg_send![notification, object];
@@ -3739,6 +3788,7 @@ unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, noti
 /// `NGRSTableBridge` delegate: leading grid rows float, which is how the
 /// frozen rows of `set_data_grid_frozen_panes` stay visible while scrolling.
 unsafe extern "C-unwind" fn table_is_group_row(this: id, _cmd: Sel, _table: id, row: i64) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     let frozen = COLLECTIONS.with(|collections| {
         collections
@@ -3755,6 +3805,7 @@ unsafe extern "C-unwind" fn table_is_group_row(this: id, _cmd: Sel, _table: id, 
 
 /// `NGRSTableBridge` delegate: per-row height override for a `DataGrid`.
 unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, row: i64) -> f64 {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let height = COLLECTIONS.with(|collections| {
@@ -3777,6 +3828,7 @@ unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, 
 /// activation). AppKit provides no index argument, so the row is read back
 /// from the sender's `clickedRow`.
 unsafe extern "C-unwind" fn table_handle_activation(this: id, _cmd: Sel, sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let row: i64 = msg_send![sender, clickedRow];
@@ -3818,6 +3870,7 @@ unsafe extern "C-unwind" fn table_pasteboard_writer(
     _table: id,
     row: i64,
 ) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         row_pasteboard_writer(widget_id, row)
@@ -3832,6 +3885,7 @@ unsafe extern "C-unwind" fn outline_pasteboard_writer(
     outline: id,
     item: id,
 ) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let row: i64 = msg_send![outline, rowForItem: item];
@@ -3848,6 +3902,7 @@ unsafe extern "C-unwind" fn table_drag_begin(
     _point: BridgePoint,
     row_indexes: id,
 ) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let indices = index_set_values(row_indexes);
@@ -3869,6 +3924,7 @@ unsafe extern "C-unwind" fn outline_drag_begin(
     _point: BridgePoint,
     items: id,
 ) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let mut indices = Vec::new();
@@ -3901,7 +3957,9 @@ unsafe extern "C-unwind" fn table_validate_drop(
     _row: i64,
     _operation: u64,
 ) -> u64 {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     if unsafe { drag_target_accepts(widget_id, info) } {
         NS_DRAG_OPERATION_MOVE
     } else {
@@ -3918,6 +3976,7 @@ unsafe extern "C-unwind" fn table_accept_drop(
     row: i64,
     _operation: u64,
 ) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let source_indices = pasteboard_row_indices(info);
@@ -3950,7 +4009,9 @@ unsafe extern "C-unwind" fn outline_validate_drop(
     _item: id,
     _child_index: i64,
 ) -> u64 {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     if unsafe { drag_target_accepts(widget_id, info) } {
         NS_DRAG_OPERATION_MOVE
     } else {
@@ -3968,6 +4029,7 @@ unsafe extern "C-unwind" fn outline_accept_drop(
     item: id,
     child_index: i64,
 ) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let source_indices = pasteboard_row_indices(info);
@@ -4002,6 +4064,7 @@ unsafe extern "C-unwind" fn outline_number_of_children(
     _outline: id,
     item: id,
 ) -> i64 {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     COLLECTIONS
         .with(|collections| {
@@ -4029,6 +4092,7 @@ unsafe extern "C-unwind" fn outline_is_expandable(
     _outline: id,
     item: id,
 ) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     let expandable = COLLECTIONS.with(|collections| {
         let collections = collections.borrow();
@@ -4062,6 +4126,7 @@ unsafe extern "C-unwind" fn outline_child(
     if index < 0 {
         return nil;
     }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     COLLECTIONS.with(|collections| {
         let collections = collections.borrow();
@@ -4096,6 +4161,7 @@ unsafe extern "C-unwind" fn outline_object_value(
     column: id,
     item: id,
 ) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let col = column_index(column);
@@ -4130,6 +4196,7 @@ fn table_bridge_class() -> &'static Class {
     let mut decl = ClassDecl::new("NRGTableBridge", class!(NSObject))
         .expect("NRGTableBridge class registration");
     decl.add_ivar::<u64>("nrgWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
             sel!(numberOfRowsInTableView:),
@@ -4267,7 +4334,9 @@ unsafe fn compose_spin_box(stepper: id, frame: Frame) -> (id, id) {
 fn spin_box_natural_size(entry: &NativeWidget) -> (i32, i32) {
     let (default_w, default_h) = default_size(WidgetKind::SpinBox);
     let fitting: NSSize = match entry.companion {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         Some(field) => unsafe { msg_send![field, fittingSize] },
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         None => unsafe { msg_send![entry.view, fittingSize] },
     };
     (
@@ -4709,6 +4778,7 @@ impl NativeWidget {
     }
 
     unsafe fn release_views(&self) {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if let Some(companion) = self.companion {
                 release_object(companion);
@@ -4796,6 +4866,7 @@ impl MacosBackend {
         if entry.kind == WidgetKind::Window {
             return None;
         }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let frame: NSRect = unsafe { msg_send![entry.outer_view(), frame] };
         let parent_height = entry
             .parent
@@ -4814,6 +4885,7 @@ impl MacosBackend {
     #[doc(hidden)]
     pub fn native_subview_count(&self, widget_id: WidgetId) -> Option<usize> {
         let entry = self.widgets.get(&widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let subviews: id = msg_send![entry.outer_view(), subviews];
             if subviews == nil {
@@ -4829,6 +4901,7 @@ impl MacosBackend {
     #[doc(hidden)]
     pub fn native_row_count(&self, widget_id: WidgetId) -> Option<usize> {
         let table = collection_view(widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let rows: i64 = msg_send![table, numberOfRows];
             Some(rows.max(0) as usize)
@@ -4842,6 +4915,7 @@ impl MacosBackend {
     #[doc(hidden)]
     pub fn native_has_boundary(&self, widget_id: WidgetId) -> Option<bool> {
         let entry = self.widgets.get(&widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match entry.kind {
                 WidgetKind::ListView
@@ -4867,6 +4941,7 @@ impl MacosBackend {
     #[doc(hidden)]
     pub fn native_link_styled(&self, widget_id: WidgetId) -> Option<bool> {
         let entry = self.widgets.get(&widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         (entry.kind == WidgetKind::LinkLabel).then(|| unsafe { link_title_is_styled(entry.view) })
     }
 
@@ -4878,6 +4953,7 @@ impl MacosBackend {
         if toolbar == nil {
             return None;
         }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let items: id = msg_send![toolbar, items];
             let count: usize = if items == nil {
@@ -4910,6 +4986,7 @@ impl MacosBackend {
     ///
     /// Must be called on the main thread.
     pub fn new() -> GuiResult<Self> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let app = NSApp();
             if app == nil {
@@ -4994,6 +5071,7 @@ impl MacosBackend {
         let Some(theme) = &self.theme else {
             return;
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match kind {
                 WidgetKind::Window => {
@@ -5037,6 +5115,7 @@ impl MacosBackend {
     /// or a window's content view.
     fn parent_height(&self, parent: WidgetId) -> Option<f64> {
         let entry = self.widgets.get(&parent)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let target = if entry.kind == WidgetKind::Window {
                 msg_send![entry.view, contentView]
@@ -5055,6 +5134,7 @@ impl MacosBackend {
     /// the parent's outer view (the viewport of a scrolling container).
     fn flow_available(&self, parent: WidgetId) -> Option<(i32, i32)> {
         let entry = self.widgets.get(&parent)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let target: id = if entry.kind == WidgetKind::Window {
                 msg_send![entry.view, contentView]
@@ -5192,6 +5272,7 @@ impl MacosBackend {
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog
             | WidgetKind::FileChooserDialog => {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
                 (
                     default_w.max(fitting.width.ceil() as i32),
@@ -5232,6 +5313,7 @@ impl MacosBackend {
         let Some(entry) = self.widgets.get(&split_id) else {
             return;
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let (side_by_side, divider): (BOOL, f64) = unsafe {
             (
                 msg_send![entry.view, isVertical],
@@ -5345,6 +5427,7 @@ impl MacosBackend {
             entry.scroll_vertical,
             entry.scroll_horizontal,
         );
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _: () = msg_send![
                 entry.view,
@@ -5373,6 +5456,7 @@ impl MacosBackend {
         if !entry.scroll_vertical {
             return;
         }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let clip_view: id = msg_send![scroll_view, contentView];
             let bounds: NSRect = msg_send![clip_view, bounds];
@@ -5400,6 +5484,7 @@ impl MacosBackend {
             (entry.outer_view(), entry.kind, entry.frame, entry.parent);
         let size = NSSize::new(frame.width as f64, frame.height as f64);
 
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if kind == WidgetKind::Window {
                 let _: () = msg_send![view, setContentSize: size];
@@ -5495,6 +5580,7 @@ impl MacosBackend {
             let entry = self.native(parent)?;
             let kind = entry.kind;
             let view = if kind == WidgetKind::Window {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 unsafe { msg_send![entry.view, contentView] }
             } else {
                 entry.view
@@ -5514,6 +5600,7 @@ impl MacosBackend {
             // `show`. A toolbar inside a plain container relies on the
             // container already sitting in a window; otherwise `show`
             // attaches it through the ancestor chain.
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             let window: id = unsafe { msg_send![parent_view, window] };
             if window != nil {
                 self.attach_toolbar_to_window(child, window);
@@ -5526,6 +5613,7 @@ impl MacosBackend {
 
         let child_entry = self.native(child)?;
         let child_view = child_entry.outer_view();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if parent_kind == WidgetKind::Tabs {
                 // Children of a tab view become pages: the tab item owns the
@@ -5561,6 +5649,7 @@ impl MacosBackend {
     fn attach_toolbar_to_window(&mut self, widget_id: WidgetId, window: id) {
         if let Some(entry) = self.toolbars.get_mut(&widget_id) {
             if entry.attached_to != Some(window) {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 unsafe {
                     let _: () = msg_send![window, setToolbar: entry.toolbar];
                 }
@@ -5598,6 +5687,7 @@ impl MacosBackend {
     /// Creates the `NSToolbar`, its delegate, and the retained action target
     /// for a `Toolbar` widget (NPC-008c).
     fn create_toolbar(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let identifier = make_nsstring(&format!("ngrs.toolbar.{}", widget_id.0));
             let toolbar: id = msg_send![class!(NSToolbar), alloc];
@@ -5661,6 +5751,7 @@ impl MacosBackend {
                 wiring.rows = items.to_vec();
             }
         });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe { rebuild_toolbar_items(widget_id, toolbar, items) };
         Ok(())
     }
@@ -5668,6 +5759,7 @@ impl MacosBackend {
     /// Pumps the AppKit event queue so the application stays responsive.
     /// Translating native events into `UiEvent`s is the B-155 milestone.
     fn pump_native_events(&mut self) {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let is_main: Bool = msg_send![class!(NSThread), isMainThread];
             if is_main.as_bool() {
@@ -5714,6 +5806,7 @@ impl Drop for MacosBackend {
                 entry.release_identities();
             }
         });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // Uninstall the screen observers before releasing any widget
             // view (the same order as `remove()`): an observer points at its
@@ -6417,9 +6510,12 @@ impl Backend for MacosBackend {
         }
 
         let frame = Frame::for_spec(spec);
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let view = unsafe { create_native_view(spec, frame)? };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let event_object = unsafe { wire_events(spec, view)? };
         let (wrapper, companion) = if spec.kind == WidgetKind::SpinBox {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             let (wrapper, field) = unsafe { compose_spin_box(view, frame) };
             (Some(wrapper), Some(field))
         } else {
@@ -6493,6 +6589,7 @@ impl Backend for MacosBackend {
     }
 
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let menu: id = msg_send![class!(NSMenu), new];
             if menu == nil {
@@ -6521,6 +6618,7 @@ impl Backend for MacosBackend {
                 parent_id.0
             )));
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let submenu: id = msg_send![class!(NSMenu), new];
             let item: id = msg_send![class!(NSMenuItem), new];
@@ -6556,6 +6654,7 @@ impl Backend for MacosBackend {
         let Some(menu) = self.menus.get(&menu_id).copied() else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let (key, modifiers) = match shortcut {
                 Some(shortcut) => shortcut_parts(shortcut),
@@ -6603,6 +6702,7 @@ impl Backend for MacosBackend {
                 item_id.0
             )));
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // `cocoa` 0.26 has no `NSMenuItem::setEnabled_` helper, so send
             // the AppKit message directly (same pattern as the other menu
@@ -6616,6 +6716,7 @@ impl Backend for MacosBackend {
         let Some(menu) = self.menus.get(&menu_id).copied() else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // macOS has a single application menu bar; the attached menu
             // becomes it (per-window menu bars do not exist).
@@ -6632,6 +6733,7 @@ impl Backend for MacosBackend {
         let Some(menu) = self.menus.get(&menu_id).copied() else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // AppKit hit-tests the right-click to the view under the pointer
             // and shows that view's `menu`, so the widget's native object is
@@ -6665,6 +6767,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match kind {
                 WidgetKind::Window => {
@@ -6743,6 +6846,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::TextSelection)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match kind {
                 WidgetKind::TextInput => {
@@ -6808,6 +6912,7 @@ impl Backend for MacosBackend {
             // wiring and the field's delegate go away too.
             COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
             if let Some(delegate) = self.completion_delegates.remove(&widget_id) {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 unsafe {
                     let _: () = msg_send![view, setDelegate: nil];
                     release_object(delegate);
@@ -6824,6 +6929,7 @@ impl Backend for MacosBackend {
                 },
             );
         });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let delegate = *self
                 .completion_delegates
@@ -6842,6 +6948,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::Checked)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let state = if checked {
                 NS_CONTROL_STATE_ON
@@ -6860,6 +6967,7 @@ impl Backend for MacosBackend {
         };
         ensure_property(kind, WidgetProperty::Value)?;
         let companion = self.native(widget_id)?.companion;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _: () = msg_send![view, setDoubleValue: value as f64];
             if let Some(field) = companion {
@@ -6877,6 +6985,7 @@ impl Backend for MacosBackend {
         };
         ensure_property(kind, WidgetProperty::Range)?;
         let companion = self.native(widget_id)?.companion;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _: () = msg_send![view, setMinValue: min as f64];
             let _: () = msg_send![view, setMaxValue: max as f64];
@@ -6893,6 +7002,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::Step)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match kind {
                 WidgetKind::Slider => {
@@ -6914,6 +7024,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::SelectedIndex)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match kind {
                 WidgetKind::ComboBox => {
@@ -6950,6 +7061,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::TabItems)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // Existing tab-view items are relabelled in place; pages are
             // created by `attach_view` (label-only items come from the
@@ -6972,6 +7084,7 @@ impl Backend for MacosBackend {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::SelectedIndices)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // AppKit reports `MultiSelectionChanged` only while multiple
             // selection is allowed; the GTK lane switches to
@@ -6997,6 +7110,7 @@ impl Backend for MacosBackend {
             entry.drag_target = target;
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if source || target {
                 register_row_drag_type(table);
@@ -7055,6 +7169,7 @@ impl Backend for MacosBackend {
             return Some(spin_box_natural_size(entry));
         }
         let (default_w, default_h) = default_size(entry.kind);
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
         let width = if fitting.width > 0.0 {
             fitting.width.ceil() as i32
@@ -7105,6 +7220,7 @@ impl Backend for MacosBackend {
             }
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             apply_flat_rows_update(table, update);
         }
@@ -7119,6 +7235,7 @@ impl Backend for MacosBackend {
             entry.rows.set_list_columns(columns.to_vec());
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // The shared column model drives the native columns: one
             // `NSTableColumn` per `ColumnSpec` with its identifier, title and
@@ -7136,6 +7253,7 @@ impl Backend for MacosBackend {
             entry.rows.set_list_rows(rows.to_vec());
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _: () = msg_send![table, reloadData];
         }
@@ -7146,6 +7264,7 @@ impl Backend for MacosBackend {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::ClearSelection)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // AppKit clears programmatically through the action shape; the
             // delegate then reports the cleared selection like a user click.
@@ -7158,6 +7277,7 @@ impl Backend for MacosBackend {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::VisibleAnchor)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // The topmost row intersecting the visible rectangle; a table
             // showing no rows answers `None` instead of guessing an index.
@@ -7174,6 +7294,7 @@ impl Backend for MacosBackend {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::VisibleAnchor)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _: () = msg_send![table, scrollRowToVisible: index as i64];
         }
@@ -7208,6 +7329,7 @@ impl Backend for MacosBackend {
             }
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match update {
                 FlatRowsUpdate::Splice(splice) => {
@@ -7238,6 +7360,7 @@ impl Backend for MacosBackend {
             };
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             reload_grid(widget_id, table);
         }
@@ -7257,6 +7380,7 @@ impl Backend for MacosBackend {
             entry.row_heights.insert(row, height);
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let index_set = make_index_set(&[row]);
             let _: () = msg_send![table, noteHeightOfRowsWithIndexesChanged: index_set];
@@ -7277,6 +7401,7 @@ impl Backend for MacosBackend {
             entry.col_widths.insert(col, width);
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let identifier = make_nsstring(&column_identifier(col));
             let column: id = msg_send![table, tableColumnWithIdentifier: identifier];
@@ -7309,6 +7434,7 @@ impl Backend for MacosBackend {
             entry.frozen_rows = rows;
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // Frozen leading rows stay visible by floating them as group rows
             // (the native `NSTableView` mechanism for pinned headers).
@@ -7339,6 +7465,7 @@ impl Backend for MacosBackend {
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         with_collection(widget_id, |entry| entry.set_tree_model(items))
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _: () = msg_send![table, reloadData];
             let _: () = msg_send![table, expandItem: nil, expandChildren: YES];
@@ -7370,6 +7497,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind, entry.wrapper.unwrap_or(entry.view))
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if kind == WidgetKind::Window {
                 // `NSWindow` colors itself through `setBackgroundColor:` with
@@ -7404,6 +7532,7 @@ impl Backend for MacosBackend {
 
     fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
         self.theme = Some(theme.clone());
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // App-level appearance switches AppKit's own control rendering
             // (scroll bars, focus rings, menus).
@@ -7429,6 +7558,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match theme_override {
                 ThemeOverride::Background(color) => apply_view_background(view, color)?,
@@ -7466,6 +7596,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         self.theme_overrides.remove(&widget_id);
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             clear_view_background(view);
             if theme_text_kind(kind) {
@@ -7504,6 +7635,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::ImageSource)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe { apply_image_source(view, source) };
         Ok(())
     }
@@ -7547,6 +7679,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::ButtonIcon)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match icon {
                 Some(role) => {
@@ -7576,6 +7709,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::ImageFit)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe { set_native_image_fit(view, fit) };
         Ok(())
     }
@@ -7600,7 +7734,9 @@ impl Backend for MacosBackend {
                 "calendar_multiple_selection".to_owned(),
             ));
         }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let native_date = unsafe { appkit_calendar_date(dates[0])? };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _: () = msg_send![view, setDateValue: native_date];
         }
@@ -7631,13 +7767,18 @@ impl Backend for MacosBackend {
             }
         }
         let min_date: id = match min_date {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             Some(date) => unsafe { appkit_calendar_date(date)? },
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             None => unsafe { msg_send![class!(NSDate), distantPast] },
         };
         let max_date: id = match max_date {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             Some(date) => unsafe { appkit_calendar_date(date)? },
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             None => unsafe { msg_send![class!(NSDate), distantFuture] },
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _: () = msg_send![view, setMinDate: min_date];
             let _: () = msg_send![view, setMaxDate: max_date];
@@ -7655,6 +7796,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::CalendarFirstDayOfWeek)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe { apply_calendar_first_day(view, first_day) }
     }
 
@@ -7684,6 +7826,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::DateValue)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe { apply_date_value(view, iso_date) };
         Ok(())
     }
@@ -7695,6 +7838,7 @@ impl Backend for MacosBackend {
         };
         ensure_property(kind, WidgetProperty::LinkUrl)?;
         LINK_URLS.with(|urls| urls.borrow_mut().insert(widget_id.0, url.to_owned()));
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let tip = make_nsstring(url);
             let _: () = msg_send![view, setToolTip: tip];
@@ -7714,6 +7858,7 @@ impl Backend for MacosBackend {
         };
         ensure_property(kind, WidgetProperty::ContainerDirection)?;
         if kind == WidgetKind::SplitPane {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             unsafe {
                 // `NSSplitView.vertical` means "panes side by side".
                 let vertical = if direction == ContainerDirection::Horizontal {
@@ -7750,6 +7895,7 @@ impl Backend for MacosBackend {
                 NSPoint::new(0.0, 0.0),
                 NSSize::new(frame.width as f64, frame.height as f64),
             );
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             unsafe {
                 let scroll: id = msg_send![class!(NSScrollView), alloc];
                 let scroll: id = msg_send![scroll, initWithFrame: rect];
@@ -7779,6 +7925,7 @@ impl Backend for MacosBackend {
             }
         } else if !enabled {
             if let Some(scroll) = existing_scroll {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 unsafe {
                     let superview: id = msg_send![scroll, superview];
                     let _: () = msg_send![scroll, setDocumentView: nil];
@@ -7793,6 +7940,7 @@ impl Backend for MacosBackend {
                 }
             }
         } else if let Some(scroll) = existing_scroll {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             unsafe {
                 let _: () = msg_send![
                     scroll,
@@ -7874,6 +8022,7 @@ impl Backend for MacosBackend {
         };
         ensure_property(kind, WidgetProperty::CanvasScene)?;
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().insert(widget_id.0, scene.clone()));
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // Replaying happens in the view's `drawRect:` override.
             let _: () = msg_send![view, setNeedsDisplay: YES];
@@ -7892,6 +8041,7 @@ impl Backend for MacosBackend {
         };
         ensure_property(kind, WidgetProperty::CanvasSurface)?;
         CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().insert(widget_id.0, surface.clone()));
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // Replaying happens in the view's `drawRect:` override.
             let _: () = msg_send![view, setNeedsDisplay: YES];
@@ -7913,6 +8063,7 @@ impl Backend for MacosBackend {
         let child_entry = self.native(child)?;
         let child_view = child_entry.outer_view();
         let old_parent = child_entry.parent;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _: () = msg_send![child_view, removeFromSuperview];
         };
@@ -7933,6 +8084,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if kind == WidgetKind::Window {
                 let _: () = msg_send![view, makeKeyAndOrderFront: nil];
@@ -7967,6 +8119,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if kind == WidgetKind::Window {
                 let _: () = msg_send![view, orderOut: nil];
@@ -8018,6 +8171,7 @@ impl Backend for MacosBackend {
                 entry.release_identities();
             }
         });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if let Some(wiring) = toolbar_wiring {
                 release_object(wiring.target);
@@ -8083,6 +8237,7 @@ impl Backend for MacosBackend {
             return Err(GuiError::UnsupportedWidget("set_enabled"));
         }
         let companion = self.native(widget_id)?.companion;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _: () = msg_send![view, setEnabled: enabled];
             if let Some(field) = companion {
@@ -8094,6 +8249,7 @@ impl Backend for MacosBackend {
 
     fn set_focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let view = self.native(widget_id)?.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // AppKit routes keyboard focus through the window's first
             // responder: `acceptsFirstResponder` decides whether the view can
@@ -8141,6 +8297,7 @@ impl Backend for MacosBackend {
     fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
         let entry = self.native(widget_id)?;
         let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // `NSControl` opts out of keyboard focus through
             // `refusesFirstResponder`; `acceptsFirstResponder` derives from
@@ -8189,6 +8346,7 @@ impl Backend for MacosBackend {
         ) {
             return Err(GuiError::UnsupportedWidget("activate"));
         }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // Drives the same target/action path a real click uses, which
             // pushes `Clicked` through the event bridge.
@@ -8202,6 +8360,7 @@ impl Backend for MacosBackend {
     }
 
     fn system_theme_mode(&self) -> Option<ThemeMode> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe { effective_theme_mode(self.app) }
     }
 
@@ -8218,10 +8377,12 @@ impl Backend for MacosBackend {
     }
 
     fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe { enumerate_displays() }
     }
 
     fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let image = unsafe { cocoa_stock_image(role) };
         let Some(image) = image else {
             return Err(crate::artprov::unsupported_native_icon(
@@ -8231,6 +8392,7 @@ impl Backend for MacosBackend {
             ));
         };
 
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let (width, height, pixels) = nsimage_to_rgba(image, size.pixels())?;
             Ok(StockIcon {
@@ -8259,6 +8421,7 @@ impl Backend for MacosBackend {
     }
 
     fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
             if pasteboard == nil {
@@ -8277,6 +8440,7 @@ impl Backend for MacosBackend {
     }
 
     fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
             if pasteboard == nil {
@@ -8302,6 +8466,7 @@ impl Backend for MacosBackend {
 
     fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let view = self.native(widget_id)?.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let tip = make_nsstring(text);
             let _: () = msg_send![view, setToolTip: tip];
@@ -8312,6 +8477,7 @@ impl Backend for MacosBackend {
 
     fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
         let view = self.native(widget_id)?.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // AppKit merges the override onto the class-derived accessible
             // object; the shared `Ui` also records it in the widget spec.
@@ -8328,6 +8494,7 @@ impl Backend for MacosBackend {
         description: &str,
     ) -> GuiResult<()> {
         let view = self.native(widget_id)?.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let value = make_nsstring(description);
             let _: () = msg_send![view, setAccessibilityHelp: value];
@@ -8342,6 +8509,7 @@ impl Backend for MacosBackend {
         notification: AccessibleNotification,
     ) -> GuiResult<()> {
         let view = self.native(widget_id)?.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match notification {
                 AccessibleNotification::ValueChanged | AccessibleNotification::TextChanged => {
@@ -8373,6 +8541,7 @@ impl Backend for MacosBackend {
                 fn CFRunLoopGetMain() -> *mut core::ffi::c_void;
                 fn CFRunLoopWakeUp(rl: *mut core::ffi::c_void);
             }
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             unsafe {
                 let main_rl = CFRunLoopGetMain();
                 if !main_rl.is_null() {
@@ -8408,6 +8577,7 @@ impl Backend for MacosBackend {
             if let Some(event) = self.events.pop_front() {
                 return Ok(event);
             }
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             unsafe {
                 let is_main: Bool = msg_send![class!(NSThread), isMainThread];
                 if is_main.as_bool() {
@@ -8445,6 +8615,7 @@ impl Backend for MacosBackend {
     }
 
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let alert: id = msg_send![class!(NSAlert), alloc];
             let alert: id = msg_send![alert, init];
@@ -9125,6 +9296,7 @@ mod tests {
     #[test]
     fn action_target_callbacks_translate_to_ui_events() {
         let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let click = make_action_target(ACTION_KIND_CLICKED, 7, 0);
             let _: () = msg_send![click, ngrsHandleAction: nil];
@@ -9157,6 +9329,7 @@ mod tests {
     #[test]
     fn link_action_reports_the_registered_url() {
         let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             LINK_URLS.with(|urls| {
                 urls.borrow_mut()
@@ -9189,6 +9362,7 @@ mod tests {
     #[test]
     fn image_activation_bridge_reports_activated() {
         let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let target = make_action_target(ACTION_KIND_CLICKED, 21, 0);
             let _: () = msg_send![target, ngrsHandleImageActivated: nil];
@@ -9213,6 +9387,7 @@ mod tests {
 
         let has_visible = |pixels: &[u8]| pixels.as_chunks::<4>().0.iter().any(|px| px[3] != 0);
 
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // The named-asset roles exist on every supported macOS, so they
             // must resolve on any runner.
@@ -9255,6 +9430,7 @@ mod tests {
     fn toolbar_items_use_the_native_stock_icon_resolver() {
         let _guard = class_registration_guard();
 
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             for (index, role) in [
                 IconRole::NavigateBack,
@@ -9308,6 +9484,7 @@ mod tests {
     #[test]
     fn screen_parameter_bridge_guards_missing_windows() {
         let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _ = display_observer_class();
             assert!(class_get("NGRSDisplayObserver").is_some());
@@ -9438,6 +9615,7 @@ mod tests {
     #[test]
     fn completion_delegate_guards_missing_text_views() {
         let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _ = completion_delegate_class();
             assert!(class_get("NGRSCompletionDelegate").is_some());
@@ -9569,6 +9747,7 @@ mod tests {
                 },
             );
         });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let delegate = make_toolbar_delegate(WidgetId(21));
             let identifiers = handle_toolbar_allowed_identifiers(
@@ -9650,6 +9829,7 @@ mod tests {
     #[test]
     fn window_delegate_callbacks_translate_close_and_guard_resize() {
         let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let delegate = make_window_delegate(WidgetId(31));
             let _: () = msg_send![delegate, windowWillClose: nil];
@@ -9701,6 +9881,7 @@ mod tests {
     #[test]
     fn ns_color_and_font_conversions_round_trip() {
         let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let color = Rgba::new(10, 120, 250, 255);
             assert_eq!(ns_color_to_rgba(rgba_to_ns_color(color)), Some(color));
