@@ -4,8 +4,8 @@
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    declarative::{Button, Container, DeclarativeUi, Label, Window},
-    Ui, UiEvent, WidgetId,
+    declarative::{Button, Container, DeclarativeUi, Label, TextArea, Window},
+    Color, Ui, UiEvent, WidgetId,
 };
 
 #[cfg(any(
@@ -40,7 +40,15 @@ fn main() {
                         .size(200.0, 36.0)
                         .bind_id(&mut button_id),
                 )
-                .child(Label::new("Counter: 0").bind_id(&mut counter_label)),
+                .child(Label::new("Counter: 0").bind_id(&mut counter_label))
+                .child(
+                    TextArea::new(
+                        "Resizable declarative content area\n\
+                         The button and labels keep natural height; this pane grows with the window.",
+                    )
+                    .bg_color(Color::rgb(245, 248, 252))
+                    .flex_grow(1.0),
+                ),
         );
 
     // Render the declarative tree into raw native WidgetIds

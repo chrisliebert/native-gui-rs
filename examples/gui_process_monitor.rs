@@ -31,7 +31,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetKind};
+use native_gui_rs::{Color, ContainerDirection, TaskEvent, Ui, UiEvent, WidgetKind};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -156,6 +156,8 @@ fn main() {
     ui.attach(root, log_widget).expect("attach log");
     ui.set_min_size(log_widget, 648, 300).expect("log minimum");
     ui.set_flex_grow(log_widget, 1.0).expect("log grow");
+    ui.set_background_color(log_widget, Color::rgb(0xFF, 0xFF, 0xFF))
+        .expect("log background");
     ui.set_layout_root(window).expect("layout root");
 
     let targets = ProcessTargets {

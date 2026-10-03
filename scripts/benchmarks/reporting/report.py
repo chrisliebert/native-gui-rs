@@ -296,8 +296,12 @@ class Artifacts:
         self.root = root.resolve()
         self.manifest = manifest
         self.cache: dict[str, bytes] = {}
+        self.errors: dict[str, str] = {}
         for name in sorted(manifest):
-            self.read(name)
+            try:
+                self.read(name)
+            except ValidationError as error:
+                self.errors[name] = str(error)
 
     def read(self, name: Any) -> bytes:
         text(name, "artifact reference")
@@ -480,6 +484,12 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
         text(attempt["reason"], "non-measured reason")
         if attempt["value"] is not None:
             raise ValidationError("non-measured KPI must be null, never boundary/zero")
+        evidence = artifacts.json(attempt["raw"])
+        failure_keys = {"run_id", "session", "block", "status", "reason",
+                        "censored", "censor_boundary"}
+        keys(evidence, failure_keys, "non-measured raw evidence")
+        if evidence != {name: attempt[name] for name in failure_keys}:
+            raise ValidationError("non-measured raw evidence disagrees with status/censoring")
         return [f"{attempt['status']}: {attempt['reason']}"]
     if attempt["reason"] is not None:
         raise ValidationError("measured attempt has failure reason")
@@ -603,10 +613,12 @@ def generate(bundle: dict[str, Any], root: Path,
     if bundle["contract_id"] != CONTRACT_ID or bundle["contract_hashes"] != FROZEN_HASHES:
         global_issues.append("contract identity/hash provenance mismatch")
     artifacts = Artifacts(root, bundle["artifacts"])
+    global_issues.extend(artifacts.errors[name] for name in sorted(artifacts.errors))
     keys(bundle["host"], HOST, "host")
     for name, value in bundle["host"].items():
         if name in {"ram_bytes", "refresh_hz", "scale"}:
-            number(value, f"host.{name}")
+            if number(value, f"host.{name}") == 0:
+                raise ValidationError(f"host.{name}: must be positive")
         elif name == "font":
             artifacts.read(value)
         else:

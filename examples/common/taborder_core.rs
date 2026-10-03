@@ -19,7 +19,9 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{
+    Backend, Color, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
+};
 
 /// Widgets created by [`TabOrderDemo::build`].
 #[derive(Debug, Clone, Copy)]
@@ -192,6 +194,7 @@ impl TabOrderDemo {
         ui.set_position(log_list, 20, 482)?;
         ui.set_min_size(log_list, 0, 76)?;
         ui.set_flex_grow(log_list, 1.0)?;
+        ui.set_background_color(log_list, Color::rgb(0xFF, 0xFF, 0xFF))?;
         ui.set_focusable(log_list, false)?;
         ui.set_layout_root(window)?;
 

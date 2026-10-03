@@ -18,7 +18,7 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, Ui, UiEvent, WidgetKind};
+use native_gui_rs::{Color, ContainerDirection, Ui, UiEvent, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -70,6 +70,14 @@ fn main() {
     let spin_speed = ui
         .create(WidgetKind::ComboBox, Some("1.0x|0.5x|0.25x|2.0x|4.0x"))
         .expect("speed combo should be created");
+    let preview = ui
+        .create(
+            WidgetKind::TextArea,
+            Some(
+                "Preview\n\nResize this window: controls keep their natural height while this preview pane grows.",
+            ),
+        )
+        .expect("preview should be created");
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, title).expect("attach title");
@@ -78,6 +86,12 @@ fn main() {
         .expect("attach checkbox");
     ui.attach(container, spin_speed)
         .expect("attach speed combo");
+    ui.attach(container, preview).expect("attach preview");
+    ui.set_min_size(preview, 320, 120)
+        .expect("preview minimum size should be set");
+    ui.set_flex_grow(preview, 1.0).expect("preview should grow");
+    ui.set_background_color(preview, Color::rgb(245, 248, 252))
+        .expect("preview background should be set");
 
     ui.set_layout_root(window).expect("register layout root");
     ui.show(window).expect("show window");
