@@ -4,9 +4,9 @@ use nrg::{
     AccessibilityState, AccessibleRole, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasScene, CanvasSurface, ColorDialogData, ColumnSpec,
     ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
-    GuiResult, IconRole, ImageFit, LoopFlow, Rgba, RowSet, TaskCommand, TaskEvent, Theme,
-    ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec, ToolUpdate, ToolbarItem,
-    ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
+    GuiResult, IconRole, ImageFit, LabelAlignment, LabelWrap, LoopFlow, Rgba, RowSet, TaskCommand,
+    TaskEvent, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec, ToolUpdate,
+    ToolbarItem, ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
 };
 
 #[test]
@@ -1615,7 +1615,9 @@ type Setter = fn(&mut Ui<MockBackend>, WidgetId) -> GuiResult<()>;
 
 fn setter_for(property: WidgetProperty) -> Setter {
     match property {
-        WidgetProperty::LabelAlignment => |ui, id| ui.set_label_alignment(id, LabelAlignment::Center),
+        WidgetProperty::LabelAlignment => {
+            |ui, id| ui.set_label_alignment(id, LabelAlignment::Center)
+        }
         WidgetProperty::LabelWrap => |ui, id| ui.set_label_wrap(id, LabelWrap::WordChar),
         WidgetProperty::Checked => |ui, id| ui.set_checked(id, true),
         WidgetProperty::Value => |ui, id| ui.set_value(id, 7),

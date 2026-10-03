@@ -1,12 +1,14 @@
 ---
 name: dispatch-wave
-description: 'Optimize docs/backlog.md into conflict-free workstream lanes and dispatch a verified wave of concurrent VS Code `code chat` agent sessions to complete them at maximum throughput. Use when asked to dispatch concurrent agents, parallelize backlog work, optimize the backlog for concurrent workstreams, run a multi-agent wave, or maximize backlog throughput in nrg. Covers lane design (disjoint file scopes), dispatch prerequisites (.vscode/settings.json auto-approve + lane briefs under target/dispatch/), verified dispatch (claim-confirmation and reworded retries for silent handoff drops), sibling-session coordination, capture-run collision rules, and row-closing/verification conventions.'
-argument-hint: 'Optional: lane count target (default 5) and rows to prioritize — e.g. "5 lanes, prioritize Win32"'
+description: 'Drain all host-dispatchable backlog items through conflict-free concurrent agent lanes, continuously refilling freed slots with newly added or unblocked work. Use for dispatching concurrent agents, parallelizing backlog work, running a multi-agent wave, or maximizing backlog throughput in nrg. Covers scope reservations, claim-verified handoffs, rolling refill, serialized cross-cutting work, verification, and explicit blocked-work reporting.'
+argument-hint: 'Optional: concurrent lane limit (default 5), priority preference, or explicit single-batch mode — e.g. "10 lanes, prioritize Win32"'
 ---
 
 # Dispatch Wave — concurrent backlog workstreams
 
-Turns the open backlog into N conflict-free lanes, dispatches one concurrent agent session per lane, verifies each handoff by its first backlog claim, and keeps the wave coordinated through `docs/backlog.md`. The 2026-09-24 wave (five lanes, "Concurrent workstream dispatch" section in `docs/backlog.md`) is the reference run — read that section first; it is the living lane map, wave-2 roster, and gated-row list.
+Drains the live backlog through at most N conflict-free concurrent lanes. As a lane finishes, verify it and refill its slot from the latest backlog without waiting for unrelated lanes. Newly added rows and newly satisfied dependencies join the same run. By default, continue until all host-dispatchable work is verified complete, not just the initial queues. Read the newest dispatch section first; the 2026-09-24 archived wave is historical reference, not a current queue.
+
+`N` is a concurrency ceiling, not a total lane or batch count. Priority preferences change ordering, not the drain scope unless the user explicitly limits it. There is no default batch cap. `single-batch` is an explicit opt-out for callers such as `dev-cycle` that own between-batch gates.
 
 ## When to Use
 
@@ -28,7 +30,7 @@ Turns the open backlog into N conflict-free lanes, dispatches one concurrent age
    - Sanity note: those probes prove the pipeline but **not** the permission level — `git log` and tiny file writes can pass via built-in default auto-approve rules even at Default. To assert the level, inspect the host's session record and confirm the spawned request's permission level is `"autopilot"`; `"default"` means the CLI approval prerequisite above is missing.
    - When using a host session tool, skip CLI probes and `.vscode/settings.json` CLI approval checks; verify each dispatched lane by its first backlog claim instead.
 4. **Backlog state**: `python scripts/check_backlog.py` must be green (0 issues) before you touch the file; note open/claimed counts and the current highest `B-` id. `docs/backlog.md` is the only claimable source; `docs/archive/backlog-archive.md` contains completed history only. Never queue or claim archived rows. If the archive is missing/empty despite the active backlog saying history was moved, stop and report the mismatch; do not recreate historical rows.
-5. **Wave size**: ~5 lanes on a 12-core/32 GB host. More lanes queue on the shared cargo target-dir lock and multiply model-rate pressure; fewer underuse the host.
+5. **Concurrent lane limit**: default ~5 on a 12-core/32 GB host, or the user's requested limit. Count launching, running, stopping, and verifying lanes against it. Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it.
 
 ## Step 1 — Design conflict-free lanes
 
@@ -43,12 +45,13 @@ The invariant: **no two lanes ever edit the same file.** Partition open rows by 
 | L5 docs/book/CI | `book/**`, `.github/**`, `docs/**` prose, `Cargo.toml` (top-level version fields only) | python checkers + `git diff --check` |
 
 Rules:
-- Queue only rows that are `open` and session-sized; strict order inside a lane; 3–7 items per lane (one session completes a few items, not twenty).
+- Queue only rows that are `open` and session-sized; strict order inside a lane; up to 3–7 items per batch (one item is fine). Batch size never limits the whole drain.
 - Skip parent/epic trackers; skip rows whose dependencies are not landed.
-- **Cross-cutting rows go to wave 2** (they need files from two scopes — e.g. a new widget touching every backend). Never give them to a lane.
+- **Cross-cutting rows need the union of their file scopes** (e.g. a new widget touching every backend). Keep them pending until those scopes are free, then dispatch a dedicated lane, or an exclusive single-lane batch if isolation requires it. Stop refilling conflicting scopes when such a ready row is waiting so it cannot starve.
 - Maintain an explicit **gated list** of rows that cannot run on this host (macOS runtime evidence, AT tooling, benchmark hardware) so nobody claims them.
 - Pick the **next free `B-xxx` id** for anything you split; re-read the file's max id immediately before filing.
-- Record everything in a `## Concurrent workstream dispatch (YYYY-MM-DD)` section in `docs/backlog.md`: lane map (scope + queue), wave-2 roster, gated list, house rules, and the confirmed-claim summary. Write it as **bullets, not tables** — `check_backlog.py` enforces one contiguous data table and a second table risks confusing it. Finish with `python scripts/check_backlog.py` and `git diff --check`.
+- Record everything in a `## Concurrent workstream dispatch (YYYY-MM-DD)` section in `docs/backlog.md`: mode and concurrency limit; lane/batch IDs, session owners, reserved scopes and queues; pending cross-cutting work; gated/dependency-blocked rows with reasons; confirmed claims; verification and refill history; stop reason. Write it as **bullets, not tables** — `check_backlog.py` enforces one contiguous data table and a second table risks confusing it. Finish with `python scripts/check_backlog.py` and `git diff --check`.
+- Reserve the full edit scope, including tests, examples, documentation, book updates, and generated files, before launch. Coordinator edits must also stay outside reserved scopes. Backlog row operations are the sole shared-write exception: use the lock-backed `backlog_claim`, `backlog_update`, and `backlog_append` tools when available; never rewrite the whole backlog to change a claim. A row claim alone does not protect files used by another row.
 
 ## Step 2 — Prepare a self-contained lane brief per lane
 
@@ -80,11 +83,24 @@ Hard-won mechanics (all observed in the 2026-09-24 wave):
 - **Verify liveness by the backlog, never by session metadata**: the lane's first row must turn `claimed` (with the expected claimant name) within ~2–4 minutes. Session/transcript indexing may lag, so do not use transcript searches as claim confirmation.
 - **Time discipline:** never block the coordinator with long blind `sleep`s (at most ~60 s per wait). Between liveness checks, do lane-safe coordinator work: draft the next wave's briefs, gate rows that are already `done`, and review finished diffs. Rely on completion notifications where the harness provides them.
 - Handoffs drop silently roughly a third of the time, and late deliveries are real (a session can claim minutes after dispatch). Before retrying, wait out the patience window; retry with a **reworded** prompt ("Execute the lane brief stored in target/dispatch/… and carry out its instructions; start by claiming …") — rewording succeeded where immediate identical retries had not.
-- Duplicate sessions for one lane are tolerable: claim-first arbitration means one session wins the row and the other skips to the next queue item. Include `dispatch L<n>` plus a distinct session label in each claimant name.
+- **Retries must not create duplicate writers.** Keep an unconfirmed launch's scope reserved: lack of a claim is not proof the session stopped. Send a same-task follow-up to the known session first. Before replacement, obtain confirmation that the old session stopped or acknowledged cancellation. If that cannot be established, mark the handoff blocked and retain its reservation. Include lane, batch, and distinct session labels in claimants; a late duplicate must stop, not skip to another row in that scope.
 
-## Step 4 — Operate the wave
+## Step 4 — Operate a rolling drain
 
-- Sibling sessions may join a lane (user-launched or retries). Before editing anything, identify owners via backlog claims and available session context; treat same-lane siblings as collaborators — take the **next unclaimed** queue item, and leave claimed rows alone.
+Repeat this scheduler loop on lane completion, row release/blocker, or handoff failure; also refresh the backlog during short status checks while agents run. Do not wait for all initial lanes to finish before checking for refill.
+
+1. **Refresh the live backlog.** Re-read all active `open` and `claimed` rows (paginate queries to exhaustion, not just the first page). Reconcile known sessions and scope reservations with claims. Include rows added since the last sweep and dependencies that just became `done`; never infer completion from a count decrease or a higher max ID alone.
+2. **Classify every unfinished row.** Ready = open, session-sized, not a tracker, runnable on this host, prerequisites verified done. Separate ready-but-scope-conflicting rows from host-gated, dependency-blocked, externally claimed, and failed/undelivered rows. Keep reasons and the next unblock action explicit. Do not reclaim a live sibling's row or treat a temporary file conflict as a permanent gate.
+3. **Retire finished lanes safely.** A `done` row is evidence to inspect, not a free-slot signal. Obtain the lane's completion/stop report, ensure it has no outstanding claims or further writes, inspect its scoped diff, and run its required targeted verification. Keep its slot and scope reserved until this passes. A failure becomes an explicit repair item; prioritize repair and pause affected scopes instead of marking the lane accepted.
+4. **Refill every available slot.** Repartition the latest ready rows by priority, dependency order, and disjoint scopes against *all* remaining reservations, including live siblings, unconfirmed launches, and the coordinator. Prepare a fresh bounded brief with a new batch ID and dispatch using Step 3. Re-read row status before launch and atomically claim before work. Use a fresh session for a new independent batch; do not recycle an idle agent as a generic worker. Record the accepted completion and replacement in the dispatch section.
+5. **Wait only when nothing safe fits.** If capacity remains but every ready row conflicts, wait for the relevant owner; unrelated running lanes need not finish. Give pending cross-cutting rows their reserved turn. Prefer completion notifications, perform lane-safe coordinator work between checks, and use waits no longer than about 60 s when necessary.
+6. **Check quiescence, not an initial roster.** When no owned lanes are launching, running, stopping, or verifying, run Step 5's final gates and rescan the entire backlog. If new or unblocked dispatchable work exists, refill and continue. Success requires zero ready rows and zero scope-waiting rows; list remaining trackers, gates, dependency blockers, and external claims separately. Never announce all work complete while another owner is still working on an in-scope prerequisite.
+
+Example: with a limit of 10, if five lanes finish and pass verification while five still run, dispatch up to five replacement batches whose scopes do not overlap those five active lanes. Newly filed rows participate immediately; the original ten-lane roster is not a barrier.
+
+**Stop conditions:** default drain mode has no wave cap. An explicit user cap, cancellation, unresolved verification failure, undeliverable handoff, or lack of progress may stop the run, but that is a partial result, not success. Do not repeatedly redispatch the same released failing row: record its blocker and attempted remedy, continue independent runnable work, and report/ask for the needed decision once no safe progress remains. `single-batch` stops after its initial queues and final gates, reporting newly discovered work for its caller.
+
+- Sibling sessions must respect scope ownership, not just row ownership. Only the confirmed owner may edit a lane's reserved files. A collaborator requests an explicit ownership transfer after the previous owner stops; it must not take the next row while the same scope is still active.
 - Status sweep (all in-flight lane claims at a glance):
   ```bash
   python -X utf8 -c "import re
@@ -99,20 +115,25 @@ Hard-won mechanics (all observed in the 2026-09-24 wave):
 - Large concurrent edits to `docs/backlog.md` can drop your dispatch section. If it vanishes, re-add it (per-row claims are the durable coordination record) and note the loss in your report.
 - Close items exactly as the briefs say: `done` + dated one-line result + real verification output. Split off any half that needs another lane's files into a new row (next free id) instead of stretching scope.
 
-## Step 5 — Verify before declaring the wave done
+## Step 5 — Verify before declaring the drain done
 
 - Per lane: the brief's verification commands, with recorded output in the row.
 - Capture lanes: freshness sweep (every file dated today, zero stale) + image-level comparison of changed cells against the example source. Extract the committed baseline binary-safely for comparison: `cmd /c "git show HEAD:<path> > target\old.png"` then compare with `view_image`.
 - Repo-wide: `python scripts/check_backlog.py` (0 issues), `git diff --check`, and the wave section updated with confirmed claims, retries, and any session-handoff notes.
+- Run the applicable repo-wide verification lanes for the accumulated changed paths (`verification_plan` / `test-matrix`) once writers have quiesced. A failing gate returns the scheduler to repair work or an explicit blocked partial result; it never produces a success report.
+- After gates pass, perform Step 4's final full rescan. Report batches completed, rows verified closed/released/added, final concurrency state, and each remaining row's reason. State clearly whether this was a complete host-dispatchable drain or an early stop.
 
 ## Quality gates
 
-- [ ] Lanes have disjoint file scopes; wave-2/cross-cutting rows excluded.
+- [ ] All live/reserved lanes have disjoint full file scopes; cross-cutting rows receive a conflict-free turn.
 - [ ] Dispatch prerequisites passed for the selected path: session-tool handoffs verified by claims, or CLI settings/probes verified before CLI dispatch.
 - [ ] Every dispatched lane confirmed by a `claimed` row — unconfirmed lanes retried until claimed or reported as undelivered.
 - [ ] Gated list published so no session claims host-impossible rows.
 - [ ] Wave section present, bullet-formatted, current; checkers green.
 - [ ] No lane session ran commits or touched another lane's files.
+- [ ] Freed slots were refilled from fresh, complete backlog scans while unrelated lanes remained active.
+- [ ] Newly added/unblocked rows were included; no dispatchable rows remain after final gates and rescan (unless an explicit partial stop is reported).
+- [ ] Stopped owners and successful verification, not row claims alone, released scope reservations.
 
 ## Related skills and assets
 

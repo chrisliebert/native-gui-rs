@@ -6651,7 +6651,9 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let text = match widget.kind {
+        let hwnd = widget.hwnd;
+        let kind = widget.kind;
+        let text = match kind {
             WidgetKind::TextArea => to_multiline_text(text),
             WidgetKind::LinkLabel => {
                 // Keep the plain label so an unconfigured link still reports
@@ -6661,38 +6663,108 @@ impl Backend for Win32Backend {
             }
             _ => text.to_owned(),
         };
-        let old_text =
-        // SAFETY: The edit HWND is live on the UI thread; text and UTF-16 buffers remain valid through synchronous control calls and selection offsets are clamped to current text length.
-        unsafe { window_text(widget.hwnd) };
+        let old_text = if kind == WidgetKind::Label {
+            self.label_states
+                .get(&widget_id)
+                .ok_or_else(|| {
+                    GuiError::Backend(format!("missing label state for widget {}", widget_id.0))
+                })?
+                .text
+                .clone()
+        } else {
+            // SAFETY: The control HWND is live on the UI thread; its current text is copied into owned Rust storage.
+            unsafe { window_text(hwnd) }
+        };
         // B-809: SetWindowTextW on an edit control moves the caret to 0, so
         // echoing unchanged text from a TextChanged handler would reverse
         // typed input; identical text is a no-op.
         if old_text == text {
             return Ok(());
         }
-        let text_w = to_wide(&text);
+        let rendered = if kind == WidgetKind::Label {
+            let state = self.label_states.get(&widget_id).ok_or_else(|| {
+                GuiError::Backend(format!("missing label state for widget {}", widget_id.0))
+            })?;
+            render_label_text(hwnd, &text, state.width, state.wrap)?
+        } else {
+            text.clone()
+        };
+        let text_w = to_wide(&rendered);
 
-        // SAFETY: The edit HWND is live on the UI thread; text and UTF-16 buffers remain valid through synchronous control calls and selection offsets are clamped to current text length.
+        // SAFETY: The control HWND is live on the UI thread; the UTF-16 buffer remains valid through the synchronous control call.
         unsafe {
-            SetWindowTextW(widget.hwnd, PCWSTR(text_w.as_ptr()))
+            SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+        if kind == WidgetKind::Label {
+            self.label_states
+                .get_mut(&widget_id)
+                .expect("label state checked before native update")
+                .text = text.clone();
         }
         let has_explicit_name =
         // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
         unsafe {
-            read_a11y_snapshot(widget.hwnd)
+            read_a11y_snapshot(hwnd)
                 .and_then(|s| s.name)
                 .is_some()
         };
         if !has_explicit_name && old_text != text {
             let old_var = variant_bstr(&old_text);
             let new_var = variant_bstr(&text);
-            uia_notify_property_changed(widget.hwnd, UIA_NamePropertyId, old_var, new_var);
+            uia_notify_property_changed(hwnd, UIA_NamePropertyId, old_var, new_var);
         }
         if old_text != text {
-            notify_win_event(EVENT_OBJECT_VALUECHANGE, widget.hwnd, OBJID_CLIENT.0, 0);
-            uia_notify_text_changed(widget.hwnd, &text);
+            notify_win_event(EVENT_OBJECT_VALUECHANGE, hwnd, OBJID_CLIENT.0, 0);
+            uia_notify_text_changed(hwnd, &text);
         }
+        Ok(())
+    }
+
+    fn set_label_alignment(
+        &mut self,
+        widget_id: WidgetId,
+        alignment: LabelAlignment,
+    ) -> GuiResult<()> {
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        widget.ensure_property(WidgetProperty::LabelAlignment)?;
+        let hwnd = widget.hwnd;
+        let state = self.label_states.get(&widget_id).ok_or_else(|| {
+            GuiError::Backend(format!("missing label state for widget {}", widget_id.0))
+        })?;
+        apply_label_static_style(hwnd, alignment, state.wrap)?;
+        self.label_states
+            .get_mut(&widget_id)
+            .expect("label state checked before style update")
+            .alignment = alignment;
+        Ok(())
+    }
+
+    fn set_label_wrap(&mut self, widget_id: WidgetId, wrap: LabelWrap) -> GuiResult<()> {
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        widget.ensure_property(WidgetProperty::LabelWrap)?;
+        let hwnd = widget.hwnd;
+        let state = self.label_states.get(&widget_id).cloned().ok_or_else(|| {
+            GuiError::Backend(format!("missing label state for widget {}", widget_id.0))
+        })?;
+        let rendered = render_label_text(hwnd, &state.text, state.width, wrap)?;
+        let rendered_w = to_wide(&rendered);
+        apply_label_static_style(hwnd, state.alignment, wrap)?;
+        // SAFETY: The live label HWND and owned UTF-16 line buffer remain valid through the synchronous text update.
+        unsafe {
+            SetWindowTextW(hwnd, PCWSTR(rendered_w.as_ptr()))
+                .map_err(|error| GuiError::Backend(error.to_string()))?;
+        }
+        self.label_states
+            .get_mut(&widget_id)
+            .expect("label state checked before text update")
+            .wrap = wrap;
         Ok(())
     }
 
@@ -7169,6 +7241,18 @@ impl Backend for Win32Backend {
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
             )
             .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+
+        if let Some(mut state) = self.label_states.get(&widget_id).cloned() {
+            state.width = applied_width;
+            let rendered = render_label_text(widget.hwnd, &state.text, state.width, state.wrap)?;
+            let rendered_w = to_wide(&rendered);
+            // SAFETY: The live label HWND and owned UTF-16 line buffer remain valid through the synchronous text update.
+            unsafe {
+                SetWindowTextW(widget.hwnd, PCWSTR(rendered_w.as_ptr()))
+                    .map_err(|error| GuiError::Backend(error.to_string()))?;
+            }
+            self.label_states.insert(widget_id, state);
         }
 
         if explicit_size {
@@ -8504,6 +8588,7 @@ impl Backend for Win32Backend {
         // Drop the per-widget keyboard state with the widget itself.
         self.ime_preedits.remove(&widget_id);
         self.pending_high_surrogates.remove(&widget_id);
+        self.label_states.remove(&widget_id);
         self.calendar_visible_months.remove(&widget_id);
         // INPUT-001b: the shell autocomplete object is referenced by the
         // control until it dies; disable it first so a dying edit cannot
