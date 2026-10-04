@@ -1,7 +1,7 @@
 ---
 name: dev-cycle
-description: 'Run the full composite development cycle for nrg end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review`, backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, then re-capture, docs/book/changelog closeout, and optional re-examination. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave.'
-argument-hint: 'Optional: review scope, lane count, wave cap, phase controls — e.g. "scope: Cocoa layout; 4 lanes; max 6 waves; skip review" or "resume"'
+description: 'Run the full composite development cycle for nrg end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review`, backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, then re-capture, docs/book/changelog closeout, and optional re-examination. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
+argument-hint: 'Optional: iteration count, review scope, lane count, wave cap, phase controls — e.g. "iterations: 10", "scope: Cocoa layout; 4 lanes; max 6 waves; skip review", or "resume"'
 ---
 
 # Composite Development Cycle
@@ -21,6 +21,9 @@ flowchart TD
     P5 -- "no / stalled / cap" --> B["7. Post-wave bug hunt & fixes"]
     B --> C["8. Re-capture & closeout"]
     C --> R["9. Re-examination (optional) & report"]
+    R --> Q{"Iterations left?"}
+    Q -- yes --> P0
+    Q -- "no / blocker" --> Z["Report"]
 ```
 
 ## Git discipline (non-negotiable)
@@ -39,6 +42,7 @@ When a phase seems to need a git write, stop and report it as a blocker.
 
 | Input | Default | Notes |
 |---|---|---|
+| Iterations | 1 | Complete cycles to run sequentially (Phase 0→9 each); early-stops on a blocker or when nothing is left to do |
 | Review scope | Whole project, weighted to work landed since the newest `docs/defense/` record | Passed to `phd-review` |
 | Lanes per wave | `dispatch-wave` default (~5; fewer when scopes overlap) | Never fabricate lanes to hit a count |
 | Wave cap | 8 waves | Hard stop against runaway loops; the user may raise it |
@@ -46,6 +50,18 @@ When a phase seems to need a git write, stop and report it as a blocker.
 | Phase controls | all phases on | `skip review`, `skip captures`, `skip gallery`, `skip bug hunt`, `waves only`, `resume` |
 
 Do not ask the user for these — use defaults, record them in the cycle section (Phase 0), and proceed. Ask only when a stop condition needs a human decision (see Termination).
+
+## Sequential iterations
+
+When `Iterations = N > 1`, run `N` complete cycles **sequentially**, one Phase 0→9 pass after another. The count is a parameter (`/dev-cycle 10`, `iterations: 10`, `10x`); the default is `1`.
+
+- **Each iteration is a full cycle.** Start every iteration at Phase 0 — a fresh preflight (host/matrix, repo state, backlog health, the corruption guard, stale processes). Never reuse the previous iteration's baseline.
+- **Handoff at the boundary.** The cycle still never commits (see *Git discipline*). The previous iteration's changes stay in the tree as a reviewable diff; the operator may commit between iterations. Do not revert, reset, or stash another iteration's work to "start clean".
+- **Per-iteration controls are independent.** The wave cap and stall limit apply **inside** each iteration; the outer loop decides whether to run the next one.
+- **Advance only after a clean stop.** Begin iteration `k+1` only when iteration `k`'s wave loop terminated normally (dispatchable set empty, or only gated rows remain) and no lane is still running. If iteration `k` stopped for a human decision (stall, wave cap, unrestorable baseline), stop the whole run and report — do not silently continue.
+- **Stop early when there is nothing to do.** If an iteration finds an empty dispatchable set and files no new findings, report "no further work" and stop the run rather than spinning empty iterations.
+
+**Record.** Keep one `## Development cycle (YYYY-MM-DD)` section in `docs/backlog.md`, with a `### Iteration k of N` bullet block per iteration (stop reason, waves, rows closed/filed) — never a table.
 
 ## Cycle record
 
@@ -167,6 +183,8 @@ Stop the loop when the first of these holds, and record the reason:
 | Wave cap reached | Stop; report remaining dispatchable rows; ask whether to continue |
 | Baseline cannot be restored green after a wave | Stop; report the failing cell and the suspect rows |
 
+These terminate a **single iteration**. With `Iterations > 1`, the outer loop advances to the next iteration only after a normal single-iteration stop (`dispatchable set empty` or `only gated rows remain`); any other stop ends the whole run.
+
 Waves routinely discover follow-on work, so the open count can rise between waves. That is expected; the stall rule — not the open count — measures progress.
 
 ## Phase 7 — Post-wave bug hunt and fixes
@@ -215,7 +233,8 @@ If the cycle closed P0/P1 review findings, run a short `phd-review` re-examinati
 
 Final report:
 
-- **Inputs and stop reason** (with wave count)
+- **Inputs and stop reason** (with iteration count and total wave count)
+- **Iterations**: per iteration — stop reason and headline (waves, rows closed, findings filed)
 - **Phase results**: review document path + IDs filed; lanes captured; gallery IDs filed
 - **Waves**: per wave — lanes, rows closed/released/split, gate result
 - **Post-wave bug hunt**: inspected scope, bugs fixed/filed/gated, regression tests and verification
@@ -234,6 +253,7 @@ Final report:
 - [ ] Post-wave bug hunt completed or explicitly skipped; findings fixed with regression coverage or left gated/open with evidence.
 - [ ] Stop reason recorded; gated rows listed with their closing lane.
 - [ ] Book, claims ledger, changelog, and status docs synchronized; all checkers green.
+- [ ] Every requested iteration ran its own Phase 0 preflight (including the corruption guard), and the run advanced only after a normal single-iteration stop — or stopped early with a recorded blocker / "no further work".
 - [ ] The cycle committed nothing and ran no destructive git command; `git status` shows only the cycle's intended changes, with no dirty editor buffers or debris (see *Git discipline*).
 
 ## Related skills
