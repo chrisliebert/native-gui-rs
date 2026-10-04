@@ -1161,6 +1161,7 @@ dependencies = [
  "pretty_assertions",
  "serde",
  "serde_json",
+ "taffy",
 ]
 
 [[package]]

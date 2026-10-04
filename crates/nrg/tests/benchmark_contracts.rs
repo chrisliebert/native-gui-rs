@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-const CONTRACT: &str = include_str!("../docs/prds/competitive-task-benchmarks/contract-v1.json");
+const CONTRACT: &str = include_str!("../../../docs/prds/competitive-task-benchmarks/contract-v1.json");
 const ORACLES: &str = include_str!("fixtures/benchmark_contracts/oracles-v1.json");
 const REJECTIONS: &str = include_str!("fixtures/benchmark_contracts/rejections-v1.json");
 

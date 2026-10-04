@@ -18,7 +18,8 @@ criterion = { workspace = true, optional = true }
 pretty_assertions = "1.4"
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-nrg_compat = { path = "../nrg_shim", package = "native-gui-rs" }
+taffy = { workspace = true }
+native-gui-rs = { path = "../nrg_shim", package = "native-gui-rs" }
 
 [features]
 default = ["serde", "mock"]

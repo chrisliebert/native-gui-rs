@@ -1,4 +1,4 @@
-use nrg::backend::mock::{MockBackend, ModalLoopOutcome};
+use nrg::backend::mock::{MockBackend, ModalLoopOutcome, MockUiExt};
 use nrg::widgets::{SimpleDataGridModel, ALL_KINDS};
 use nrg::{
     AccessibilityState, AccessibleRole, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
