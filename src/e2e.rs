@@ -430,6 +430,21 @@ impl Locator {
         Self::with_selector(Selector::Kind(kind))
     }
 
+    /// Matches any top-level window widget (`WidgetKind::Window`).
+    pub fn window() -> Self {
+        Self::kind(WidgetKind::Window)
+    }
+
+    /// Matches any standard dialog widget (`AlertDialog`, `FileChooserDialog`, `ColorDialog`, `FontDialog`).
+    pub fn dialog() -> Self {
+        Self::with_selector(Selector::Dialog)
+    }
+
+    /// Matches any top-level surface (window or dialog).
+    pub fn top_level() -> Self {
+        Self::with_selector(Selector::TopLevel)
+    }
+
     /// Matches the exact shared text projection.
     pub fn text(text: impl Into<String>) -> Self {
         Self::with_selector(Selector::Text(text.into()))
@@ -470,6 +485,8 @@ enum Selector {
     Role(AccessibleRole, String),
     Kind(WidgetKind),
     Text(String),
+    Dialog,
+    TopLevel,
 }
 
 #[derive(Debug, Clone)]
@@ -556,6 +573,27 @@ impl CaptureImage {
         let bytes = self.to_png()?;
         std::fs::write(path, bytes)
             .map_err(|e| GuiError::Backend(format!("e2e.screenshot: failed to save PNG: {e}")))
+    }
+
+    /// Decodes a PNG byte slice into a `CaptureImage`.
+    pub fn from_png(bytes: &[u8]) -> GuiResult<Self> {
+        decode_png_rgba(bytes)
+    }
+
+    /// Reads and decodes a PNG file from disk into a `CaptureImage`.
+    pub fn load_png(path: impl AsRef<std::path::Path>) -> GuiResult<Self> {
+        let bytes = std::fs::read(path.as_ref()).map_err(|e| {
+            GuiError::Backend(format!(
+                "e2e.screenshot: failed to read PNG '{}': {e}",
+                path.as_ref().display()
+            ))
+        })?;
+        Self::from_png(&bytes)
+    }
+
+    /// Compares this image with an expected baseline image using visual diff options.
+    pub fn diff(&self, expected: &Self, options: &ImageDiffOptions) -> GuiResult<ImageDiffResult> {
+        compare_images(self, expected, options, &[])
     }
 }
 
@@ -1565,6 +1603,12 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 }
                 Selector::Kind(kind) => spec.kind == *kind,
                 Selector::Text(text) => spec.text.as_deref().unwrap_or_default() == text,
+                Selector::Dialog => {
+                    is_dialog(spec.kind)
+                        || spec.accessibility.role == AccessibleRole::Dialog
+                        || spec.accessibility.role == AccessibleRole::Alert
+                }
+                Selector::TopLevel => is_window_or_dialog(spec.kind),
             };
             if !matches {
                 return Ok(false);
@@ -1616,7 +1660,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 ));
             }
             let ancestor = self.require_live_parent(ancestor_id)?;
-            if include_self && ancestor.kind == WidgetKind::Window {
+            if include_self && is_window_or_dialog(ancestor.kind) {
                 if self.matches_locator(ancestor_id, locator)? {
                     return Ok(true);
                 }
@@ -1731,6 +1775,159 @@ impl<B: E2eBackend, H> Driver<B, H> {
             ))
         })
     }
+
+    /// Returns every top-level window in the UI.
+    pub fn windows(&self) -> GuiResult<Vec<Element>> {
+        self.find_all(&Locator::kind(WidgetKind::Window))
+    }
+
+    /// Returns every dialog surface (alerts, file pickers, color/font dialogs, custom modal windows).
+    pub fn dialogs(&self) -> GuiResult<Vec<DialogHandle>> {
+        let mut result = Vec::new();
+        for spec in self.ui.e2e_widget_specs() {
+            if is_dialog(spec.kind)
+                || (spec.kind == WidgetKind::Window
+                    && (spec.accessibility.role == AccessibleRole::Dialog
+                        || spec.accessibility.role == AccessibleRole::Alert
+                        || self.active_modal == Some(spec.id)))
+            {
+                result.push(DialogHandle::new(spec.id, spec.kind));
+            }
+        }
+
+        // Include any pending confirm dialog requests on MockBackend
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_backend: &dyn std::any::Any = self.ui.backend();
+            if let Some(mock) = any_backend.downcast_ref::<MockBackend>() {
+                for (token, _title, _msg) in &mock.confirm_requests {
+                    let fake_id = self.active_modal.unwrap_or(WidgetId(999_000 + *token));
+                    result.push(DialogHandle::for_token(fake_id, *token));
+                }
+            }
+        }
+
+        Ok(result)
+    }
+
+    /// Finds a dialog matching the given locator.
+    pub fn find_dialog(&self, locator: &Locator) -> GuiResult<Option<DialogHandle>> {
+        let matching = self.find(locator)?;
+        if let Some(elem) = matching {
+            let spec = self.ui.widget(elem.id()).ok_or(GuiError::WidgetNotFound(elem.id().0))?;
+            if is_window_or_dialog(spec.kind) {
+                return Ok(Some(DialogHandle::new(elem.id(), spec.kind)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Requires exactly one dialog matching `locator`.
+    pub fn expect_dialog(&self, locator: &Locator) -> GuiResult<DialogHandle> {
+        let elem = self.expect_one(locator)?;
+        let spec = self.ui.widget(elem.id()).ok_or(GuiError::WidgetNotFound(elem.id().0))?;
+        if is_window_or_dialog(spec.kind) {
+            Ok(DialogHandle::new(elem.id(), spec.kind))
+        } else {
+            Err(GuiError::Backend(format!(
+                "e2e.dialog: widget {} is not a window or dialog (kind {:?})",
+                elem.id().0, spec.kind
+            )))
+        }
+    }
+
+    /// Finds an element scoped within a specific window or dialog surface.
+    pub fn find_in_window(&self, window_id: WidgetId, locator: &Locator) -> GuiResult<Option<Element>> {
+        self.find(&locator.clone().in_window(Locator::id(window_id)))
+    }
+
+    /// Finds all elements scoped within a specific window or dialog surface.
+    pub fn find_all_in_window(&self, window_id: WidgetId, locator: &Locator) -> GuiResult<Vec<Element>> {
+        self.find_all(&locator.clone().in_window(Locator::id(window_id)))
+    }
+
+    /// Requires exactly one element scoped within a specific window or dialog surface.
+    pub fn expect_one_in_window(&self, window_id: WidgetId, locator: &Locator) -> GuiResult<Element> {
+        self.expect_one(&locator.clone().in_window(Locator::id(window_id)))
+    }
+
+    /// Returns recorded confirm dialog requests `(token, title, message)` if running on MockBackend.
+    pub fn pending_confirm_requests(&self) -> Vec<(u64, String, String)> {
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_backend: &dyn std::any::Any = self.ui.backend();
+            if let Some(mock) = any_backend.downcast_ref::<MockBackend>() {
+                return mock.confirm_requests.clone();
+            }
+        }
+        Vec::new()
+    }
+
+    /// Returns the stable backend identifier string used for per-backend baseline directory paths.
+    pub fn backend_name() -> &'static str {
+        if std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>() {
+            "mock"
+        } else {
+            #[cfg(all(target_os = "windows", feature = "windows-backend"))]
+            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>() {
+                return "win32";
+            }
+            #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
+            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<crate::backend::linux_gtk::GtkBackend>() {
+                return "gtk";
+            }
+            #[cfg(target_os = "macos")]
+            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<crate::backend::macos_cocoa::MacosBackend>() {
+                return "cocoa";
+            }
+            "unknown"
+        }
+    }
+
+    /// Compares a screenshot with an expected baseline image and options, without erroring on mismatch.
+    pub fn compare_screenshot(
+        &mut self,
+        target: CaptureTarget,
+        expected: &CaptureImage,
+        options: &ImageDiffOptions,
+    ) -> GuiResult<ImageDiffResult> {
+        let actual = self.screenshot(target.clone())?;
+        let mask_rects = self.resolve_mask_rects(&target, options)?;
+        compare_images(&actual, expected, options, &mask_rects)
+    }
+
+    fn resolve_mask_rects(
+        &self,
+        target: &CaptureTarget,
+        options: &ImageDiffOptions,
+    ) -> GuiResult<Vec<Rect>> {
+        let mut resolved = Vec::new();
+        for mask in &options.masks {
+            match mask {
+                MaskRegion::Rect(rect) => resolved.push(*rect),
+                MaskRegion::Element(locator) => {
+                    if let Ok(Some(elem)) = self.find(locator) {
+                        if let Some(spec) = self.ui.widget(elem.widget_id) {
+                            let (cw, ch) = Self::mock_widget_dimensions(spec);
+                            let pos = match target {
+                                CaptureTarget::Window(win_id) => {
+                                    self.relative_position(elem.widget_id, *win_id)?.unwrap_or((0, 0))
+                                }
+                                CaptureTarget::Element(_) => (0, 0),
+                                CaptureTarget::Viewport => {
+                                    spec.position.unwrap_or((0, 0))
+                                }
+                            };
+                            let rx = pos.0.max(0) as u32;
+                            let ry = pos.1.max(0) as u32;
+                            resolved.push(Rect::new(rx, ry, cw, ch));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(resolved)
+    }
 }
 
 impl<B: E2eBackend, H> Driver<B, H>
@@ -1786,6 +1983,7 @@ where
         target.ok_or(GuiError::WidgetNotFound(widget_id.0))
     }
 
+    #[allow(dead_code)]
     fn ensure_actionable(&self, widget_id: WidgetId) -> GuiResult<&WidgetSpec> {
         self.check_readiness(widget_id)
     }
@@ -2079,6 +2277,145 @@ where
             return Err(GuiError::UnsupportedWidget("e2e.close"));
         }
         self.complete_action(started)
+    }
+
+    /// Waits until a dialog matching `locator` appears.
+    pub fn wait_for_dialog(
+        &mut self,
+        locator: &Locator,
+        options: WaitOptions,
+    ) -> GuiResult<DialogHandle> {
+        let elem = self.wait_for(locator, options)?;
+        let spec = self
+            .ui
+            .widget(elem.id())
+            .ok_or(GuiError::WidgetNotFound(elem.id().0))?;
+        if is_window_or_dialog(spec.kind) {
+            Ok(DialogHandle::new(elem.id(), spec.kind))
+        } else {
+            Err(GuiError::Backend(format!(
+                "e2e.dialog: widget {} is not a window or dialog (kind {:?})",
+                elem.id().0,
+                spec.kind
+            )))
+        }
+    }
+
+    /// Waits for an element scoped within a specific window or dialog surface.
+    pub fn wait_for_in_window(
+        &mut self,
+        window_id: WidgetId,
+        locator: &Locator,
+        options: WaitOptions,
+    ) -> GuiResult<Element> {
+        self.wait_for(&locator.clone().in_window(Locator::id(window_id)), options)
+    }
+
+    /// Responds to a modal confirm dialog by token and dispatches the response event.
+    pub fn respond_confirm_dialog(&mut self, token: u64, confirmed: bool) -> GuiResult<()> {
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_mut: &mut dyn std::any::Any = self.ui.backend_mut();
+            if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                mock.events
+                    .push_back(UiEvent::DialogResponse { token, confirmed });
+            }
+        }
+        self.pump()?;
+        Ok(())
+    }
+
+    /// Compares a captured screenshot against a golden baseline file on disk.
+    ///
+    /// The baseline is looked up in `tests/e2e-baselines/[backend]/[baseline_name].png`
+    /// (or custom path from `NRG_E2E_BASELINES_DIR`).
+    ///
+    /// If `NRG_E2E_UPDATE_BASELINES=1` is set in the environment, the current screenshot
+    /// will overwrite or initialize the baseline image and return a passing result.
+    ///
+    /// If the comparison fails (mismatch exceeds `max_mismatch_percent`), diff and actual
+    /// PNG artifacts are automatically saved to `target/nrg-e2e/diffs/[backend]/` and
+    /// an error describing the percentage and diff bounds is returned.
+    pub fn assert_screenshot_matches(
+        &mut self,
+        target: CaptureTarget,
+        baseline_name: &str,
+        options: &ImageDiffOptions,
+    ) -> GuiResult<ImageDiffResult> {
+        let actual = self.screenshot(target.clone())?;
+        let backend_name = Self::backend_name();
+
+        let base_dir = std::env::var("NRG_E2E_BASELINES_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| std::path::PathBuf::from("tests/e2e-baselines"));
+        let backend_dir = base_dir.join(backend_name);
+        let baseline_path = backend_dir.join(format!("{baseline_name}.png"));
+
+        let update_env = std::env::var("NRG_E2E_UPDATE_BASELINES")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+
+        if update_env {
+            std::fs::create_dir_all(&backend_dir).map_err(|e| {
+                GuiError::Backend(format!(
+                    "e2e.visual: failed to create baseline directory '{}': {e}",
+                    backend_dir.display()
+                ))
+            })?;
+            actual.save_png(&baseline_path)?;
+            let total = (actual.width as usize) * (actual.height as usize);
+            return Ok(ImageDiffResult {
+                passed: true,
+                mismatch_percentage: 0.0,
+                mismatched_pixels: 0,
+                total_pixels: total,
+                diff_bounds: None,
+                diff_image: None,
+            });
+        }
+
+        if !baseline_path.exists() {
+            return Err(GuiError::Backend(format!(
+                "e2e.visual: baseline image not found at '{}'. Run with NRG_E2E_UPDATE_BASELINES=1 to record it.",
+                baseline_path.display()
+            )));
+        }
+
+        let expected = CaptureImage::load_png(&baseline_path)?;
+        let mask_rects = self.resolve_mask_rects(&target, options)?;
+        let result = compare_images(&actual, &expected, options, &mask_rects)?;
+
+        if !result.passed {
+            let diff_dir = options.diff_output_dir.clone().unwrap_or_else(|| {
+                std::path::PathBuf::from("target/nrg-e2e/diffs").join(backend_name)
+            });
+            let _ = std::fs::create_dir_all(&diff_dir);
+            let diff_file = diff_dir.join(format!("{baseline_name}_diff.png"));
+            let actual_file = diff_dir.join(format!("{baseline_name}_actual.png"));
+            if let Some(diff_img) = &result.diff_image {
+                let _ = diff_img.save_png(&diff_file);
+            }
+            let _ = actual.save_png(&actual_file);
+
+            return Err(GuiError::Backend(format!(
+                "e2e.visual: screenshot '{}' differs from baseline ({:.2}% mismatch, {} differing pixels). Diff saved to '{}'",
+                baseline_name,
+                result.mismatch_percentage,
+                result.mismatched_pixels,
+                diff_file.display()
+            )));
+        }
+
+        Ok(result)
+    }
+
+    /// Captures the full viewport and asserts it matches the baseline with default options.
+    pub fn expect_screenshot(&mut self, baseline_name: &str) -> GuiResult<ImageDiffResult> {
+        self.assert_screenshot_matches(
+            CaptureTarget::Viewport,
+            baseline_name,
+            &ImageDiffOptions::default(),
+        )
     }
 }
 
@@ -3082,5 +3419,359 @@ mod tests {
         assert!(vp_img.height() > 0);
         let png = vp_img.to_png().expect("to png");
         assert!(!png.is_empty());
+    }
+
+    #[test]
+    fn visual_assertions_identical_images_match() {
+        let pixels = [100u8, 150, 200, 255].repeat(16); // 4x4 image
+        let img1 = CaptureImage::new(4, 4, pixels.clone());
+        let img2 = CaptureImage::new(4, 4, pixels);
+
+        let options = ImageDiffOptions::default();
+        let result = img1.diff(&img2, &options).expect("diff");
+        assert!(result.passed());
+        assert_eq!(result.mismatched_pixels(), 0);
+        assert_eq!(result.mismatch_percentage(), 0.0);
+        assert_eq!(result.diff_bounds(), None);
+    }
+
+    #[test]
+    fn visual_assertions_pixel_difference_and_diff_bounds_detected() {
+        let mut pixels1 = [0u8, 0, 0, 255].repeat(100); // 10x10 image
+        let pixels2 = pixels1.clone();
+
+        // Change a 2x2 area from (3, 3) to (4, 4)
+        for y in 3..=4 {
+            for x in 3..=4 {
+                let idx = ((y * 10 + x) * 4) as usize;
+                pixels1[idx] = 255;
+            }
+        }
+
+        let img1 = CaptureImage::new(10, 10, pixels1);
+        let img2 = CaptureImage::new(10, 10, pixels2);
+
+        let options = ImageDiffOptions::default();
+        let result = img1.diff(&img2, &options).expect("diff");
+        assert!(!result.passed());
+        assert_eq!(result.mismatched_pixels(), 4);
+        assert_eq!(result.mismatch_percentage(), 4.0); // 4 out of 100 pixels = 4%
+        assert_eq!(result.diff_bounds(), Some(Rect::new(3, 3, 2, 2)));
+
+        // Diff image highlights changed pixels in magenta
+        let diff_img = result.diff_image().expect("diff image");
+        let diff_px = diff_img.pixel(3, 3).expect("pixel");
+        assert_eq!(diff_px, [255, 0, 128, 255]); // Mismatched highlight
+        let same_px = diff_img.pixel(0, 0).expect("pixel");
+        assert_ne!(same_px, [255, 0, 128, 255]); // Baseline faded
+    }
+
+    #[test]
+    fn visual_assertions_tolerance_allows_small_variations() {
+        let img1 = CaptureImage::new(2, 2, [100u8, 100, 100, 255].repeat(4));
+        // Slight delta of +3 per channel
+        let img2 = CaptureImage::new(2, 2, [103u8, 102, 101, 255].repeat(4));
+
+        // Zero tolerance fails
+        let strict = ImageDiffOptions::new().with_tolerance(0);
+        let res_strict = img1.diff(&img2, &strict).expect("diff strict");
+        assert!(!res_strict.passed());
+        assert_eq!(res_strict.mismatched_pixels(), 4);
+
+        // Tolerance of 5 allows the difference to pass
+        let lenient = ImageDiffOptions::new().with_tolerance(5);
+        let res_lenient = img1.diff(&img2, &lenient).expect("diff lenient");
+        assert!(res_lenient.passed());
+        assert_eq!(res_lenient.mismatched_pixels(), 0);
+    }
+
+    #[test]
+    fn visual_assertions_masked_regions_are_ignored() {
+        let mut pixels1 = [50u8, 50, 50, 255].repeat(100); // 10x10 image
+        let pixels2 = pixels1.clone();
+
+        // Change region (5, 5, 3, 3)
+        for y in 5..8 {
+            for x in 5..8 {
+                let idx = ((y * 10 + x) * 4) as usize;
+                pixels1[idx] = 220;
+            }
+        }
+
+        let img1 = CaptureImage::new(10, 10, pixels1);
+        let img2 = CaptureImage::new(10, 10, pixels2);
+
+        // Without mask, it fails
+        let no_mask = ImageDiffOptions::default();
+        let res_no_mask = img1.diff(&img2, &no_mask).expect("no mask");
+        assert!(!res_no_mask.passed());
+        assert_eq!(res_no_mask.mismatched_pixels(), 9);
+
+        // With mask covering the changed region, it passes!
+        let masked = ImageDiffOptions::default().with_mask_rect(5, 5, 3, 3);
+        let resolved = vec![Rect::new(5, 5, 3, 3)];
+        let res_masked = compare_images(&img1, &img2, &masked, &resolved).expect("masked");
+        assert!(res_masked.passed());
+        assert_eq!(res_masked.mismatched_pixels(), 0);
+        assert_eq!(res_masked.total_pixels, 91); // 100 - 9 masked pixels evaluated
+    }
+
+    #[test]
+    fn png_encode_decode_round_trip() {
+        let width = 8u32;
+        let height = 6u32;
+        let mut raw = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                raw.push((x * 30) as u8);
+                raw.push((y * 40) as u8);
+                raw.push(180);
+                raw.push(255);
+            }
+        }
+        let original = CaptureImage::new(width, height, raw);
+        let encoded_png = original.to_png().expect("encode png");
+        assert!(encoded_png.len() > 8);
+
+        let decoded = CaptureImage::from_png(&encoded_png).expect("decode png");
+        assert_eq!(decoded.width(), original.width());
+        assert_eq!(decoded.height(), original.height());
+        assert_eq!(decoded.data(), original.data());
+    }
+
+    #[test]
+    fn visual_golden_baseline_lifecycle_and_intentional_failure() {
+        let scratch_dir = std::env::temp_dir().join(format!("nrg_e2e_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&scratch_dir);
+        let _ = std::fs::create_dir_all(&scratch_dir);
+
+        let orig_baseline_env = std::env::var("NRG_E2E_BASELINES_DIR").ok();
+        let orig_update_env = std::env::var("NRG_E2E_UPDATE_BASELINES").ok();
+
+        std::env::set_var("NRG_E2E_BASELINES_DIR", &scratch_dir);
+
+        let (mut driver, win, button) = driver();
+
+        // 1. Missing baseline fails when update env is false
+        std::env::remove_var("NRG_E2E_UPDATE_BASELINES");
+        let miss_err = driver.assert_screenshot_matches(
+            CaptureTarget::Window(win),
+            "sample_win",
+            &ImageDiffOptions::default(),
+        );
+        assert!(miss_err.is_err(), "missing baseline should fail");
+
+        // 2. Setting NRG_E2E_UPDATE_BASELINES=1 writes the baseline and passes
+        std::env::set_var("NRG_E2E_UPDATE_BASELINES", "1");
+        let record_res = driver.assert_screenshot_matches(
+            CaptureTarget::Window(win),
+            "sample_win",
+            &ImageDiffOptions::default(),
+        );
+        assert!(record_res.is_ok(), "recording baseline should succeed");
+        std::env::remove_var("NRG_E2E_UPDATE_BASELINES");
+
+        // Baseline file must now exist
+        let baseline_file = scratch_dir.join("mock").join("sample_win.png");
+        assert!(baseline_file.exists(), "baseline png must exist on disk");
+
+        // 3. Unchanged UI matches the newly recorded baseline
+        let match_res = driver.assert_screenshot_matches(
+            CaptureTarget::Window(win),
+            "sample_win",
+            &ImageDiffOptions::default(),
+        );
+        assert!(match_res.is_ok(), "identical UI should match baseline");
+
+        // 4. Intentional failure: modify UI state, assertion must fail and produce diff artifact
+        driver.ui_mut().set_text(button, "MODIFIED_LABEL").unwrap();
+        let diff_dir = scratch_dir.join("diffs");
+        let fail_options = ImageDiffOptions::default().with_diff_output_dir(&diff_dir);
+        let fail_res = driver.assert_screenshot_matches(
+            CaptureTarget::Window(win),
+            "sample_win",
+            &fail_options,
+        );
+        assert!(fail_res.is_err(), "modified UI must fail visual assertion");
+
+        let diff_file = diff_dir.join("sample_win_diff.png");
+        let actual_file = diff_dir.join("sample_win_actual.png");
+        assert!(diff_file.exists(), "diff artifact png must be created");
+        assert!(actual_file.exists(), "actual artifact png must be created");
+
+        // Clean up environment
+        if let Some(val) = orig_baseline_env {
+            std::env::set_var("NRG_E2E_BASELINES_DIR", val);
+        } else {
+            std::env::remove_var("NRG_E2E_BASELINES_DIR");
+        }
+        if let Some(val) = orig_update_env {
+            std::env::set_var("NRG_E2E_UPDATE_BASELINES", val);
+        } else {
+            std::env::remove_var("NRG_E2E_UPDATE_BASELINES");
+        }
+        let _ = std::fs::remove_dir_all(&scratch_dir);
+    }
+
+    #[test]
+    fn dialog_and_secondary_window_automation_on_mock() {
+        let mut ui = Ui::new(MockBackend::default());
+        let main_win = ui.create(WidgetKind::Window, Some("Main Window")).unwrap();
+        ui.show(main_win).unwrap();
+
+        // Secondary window
+        let sec_win = ui.create(WidgetKind::Window, Some("Settings")).unwrap();
+        let sec_btn = ui.create(WidgetKind::Button, Some("Save")).unwrap();
+        ui.attach(sec_win, sec_btn).unwrap();
+        ui.show(sec_win).unwrap();
+
+        // Alert dialog
+        let alert = ui.create(WidgetKind::AlertDialog, Some("Confirm Exit")).unwrap();
+        let alert_ok = ui.create(WidgetKind::Button, Some("OK")).unwrap();
+        ui.attach(alert, alert_ok).unwrap();
+        ui.show(alert).unwrap();
+
+        // File chooser dialog
+        let chooser = ui.create(WidgetKind::FileChooserDialog, Some("Open File")).unwrap();
+        ui.show(chooser).unwrap();
+
+        // Color dialog
+        let color_dlg = ui.create(WidgetKind::ColorDialog, Some("Choose Color")).unwrap();
+        ui.set_color_dialog_data(color_dlg, crate::ColorDialogData::new(crate::Rgba::new(255, 0, 0, 255))).unwrap();
+        ui.show(color_dlg).unwrap();
+
+        // Font dialog
+        let font_dlg = ui.create(WidgetKind::FontDialog, Some("Choose Font")).unwrap();
+        ui.set_font_dialog_data(font_dlg, crate::FontDialogData::new(crate::FontDescriptor::new("Consolas", 14.0))).unwrap();
+        ui.show(font_dlg).unwrap();
+
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&events);
+        let mut driver = Driver::new(ui, move |_ui, event| {
+            seen.borrow_mut().push(event);
+            Ok(LoopFlow::Continue)
+        });
+
+        // 1. Discover windows
+        let windows = driver.windows().expect("driver.windows()");
+        assert_eq!(windows.len(), 2);
+
+        // 2. Discover dialogs
+        let dialogs = driver.dialogs().expect("driver.dialogs()");
+        assert_eq!(dialogs.len(), 4); // alert, chooser, color_dlg, font_dlg
+
+        // 3. Scoped search inside secondary window
+        let btn_in_sec = driver.find_in_window(sec_win, &Locator::text("Save")).expect("find in window");
+        assert!(btn_in_sec.is_some());
+        assert_eq!(btn_in_sec.unwrap().id(), sec_btn);
+
+        // 4. Find dialog by kind
+        let mut alert_handle = driver
+            .find_dialog(&Locator::kind(WidgetKind::AlertDialog))
+            .expect("find alert")
+            .expect("alert exists");
+        assert_eq!(alert_handle.id(), alert);
+        assert_eq!(alert_handle.title(&driver).unwrap(), "Confirm Exit");
+
+        // 5. Screenshot dialog
+        let alert_img = alert_handle.screenshot(&mut driver).expect("dialog screenshot");
+        assert!(alert_img.width() > 0 && alert_img.height() > 0);
+
+        // 6. Accept alert dialog clicks OK button inside alert
+        alert_handle.accept(&mut driver).expect("accept alert");
+        assert_eq!(
+            *events.borrow(),
+            vec![UiEvent::Clicked { widget_id: alert_ok }]
+        );
+        events.borrow_mut().clear();
+
+        // 7. Choose file on FileChooserDialog
+        let mut chooser_handle = driver.expect_dialog(&Locator::kind(WidgetKind::FileChooserDialog)).expect("expect chooser");
+        chooser_handle.choose_file(&mut driver, "C:/projects/nrg/test.txt").expect("choose file");
+        assert_eq!(
+            *events.borrow(),
+            vec![UiEvent::TextChanged {
+                widget_id: chooser,
+                text: "C:/projects/nrg/test.txt".into()
+            }]
+        );
+        events.borrow_mut().clear();
+
+        // 8. Color dialog accept and cancel
+        let mut color_handle = driver.expect_dialog(&Locator::kind(WidgetKind::ColorDialog)).expect("expect color dlg");
+        color_handle.accept(&mut driver).expect("accept color dlg");
+        assert_eq!(
+            *events.borrow(),
+            vec![UiEvent::ColorSelected {
+                widget_id: color_dlg,
+                color: Some(crate::Rgba::new(255, 0, 0, 255))
+            }]
+        );
+        events.borrow_mut().clear();
+
+        color_handle.cancel(&mut driver).expect("cancel color dlg");
+        assert_eq!(
+            *events.borrow(),
+            vec![UiEvent::ColorSelected {
+                widget_id: color_dlg,
+                color: None
+            }]
+        );
+        events.borrow_mut().clear();
+
+        // 9. Font dialog accept and cancel
+        let mut font_handle = driver.expect_dialog(&Locator::kind(WidgetKind::FontDialog)).expect("expect font dlg");
+        font_handle.accept(&mut driver).expect("accept font dlg");
+        assert!(matches!(
+            events.borrow().first(),
+            Some(UiEvent::FontSelected { widget_id, selection: Some(_) }) if *widget_id == font_dlg
+        ));
+        events.borrow_mut().clear();
+
+        font_handle.cancel(&mut driver).expect("cancel font dlg");
+        assert_eq!(
+            *events.borrow(),
+            vec![UiEvent::FontSelected {
+                widget_id: font_dlg,
+                selection: None
+            }]
+        );
+        events.borrow_mut().clear();
+    }
+
+    #[test]
+    fn confirm_dialog_automation() {
+        let mut ui = Ui::new(MockBackend::default());
+        let main_win = ui.create(WidgetKind::Window, Some("Main")).unwrap();
+        ui.show(main_win).unwrap();
+
+        let token = ui.show_confirm_dialog("Delete file?", "Are you sure?").expect("show confirm");
+
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&events);
+        let mut driver = Driver::new(ui, move |_ui, event| {
+            seen.borrow_mut().push(event);
+            Ok(LoopFlow::Continue)
+        });
+
+        let requests = driver.pending_confirm_requests();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].0, token);
+        assert_eq!(requests[0].1, "Delete file?");
+
+        // Dialogs includes the pending confirm dialog
+        let dialogs = driver.dialogs().expect("dialogs");
+        assert_eq!(dialogs.len(), 1);
+        assert_eq!(dialogs[0].token(), Some(token));
+
+        // Responding confirms the dialog
+        driver.respond_confirm_dialog(token, true).expect("respond confirm");
+        assert_eq!(
+            *events.borrow(),
+            vec![UiEvent::DialogResponse {
+                token,
+                confirmed: true
+            }]
+        );
     }
 }
