@@ -1159,6 +1159,8 @@ dependencies = [
  "nrg-mock",
  "nrg-win32",
  "pretty_assertions",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

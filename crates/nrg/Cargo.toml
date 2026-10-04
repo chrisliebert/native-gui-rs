@@ -16,6 +16,8 @@ criterion = { workspace = true, optional = true }
 
 [dev-dependencies]
 pretty_assertions = "1.4"
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
 nrg_compat = { path = "../nrg_shim", package = "native-gui-rs" }
 
 [features]
