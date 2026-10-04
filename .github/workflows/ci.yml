@@ -356,6 +356,10 @@ jobs:
         run: python3 scripts/check_mojibake.py
       - name: Check mojibake checker self-tests
         run: python3 scripts/check_mojibake.py --self-test
+      - name: Check placeholder-content corruption
+        run: python3 scripts/check_corruption.py
+      - name: Check corruption checker self-tests
+        run: python3 scripts/check_corruption.py --self-test
       - name: Check claim-to-evidence ledger
         run: python3 scripts/check_claims.py
       - name: Check claim ledger self-tests

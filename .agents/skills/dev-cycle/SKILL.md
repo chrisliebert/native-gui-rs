@@ -44,11 +44,22 @@ The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle 
 1. **Host + matrix.** Load `test-matrix`; detect the OS and run the runnable cells (Mock L0–L2 everywhere; native cells for this host). A red baseline is fixed or filed **before** review — otherwise every later phase inherits noise. On macOS also follow `macos-verify` for the cross-target check.
 2. **Repo state.** `git --no-pager status --short` and `git --no-pager log --oneline -5`. Note uncommitted work from sibling sessions; never stash, reset, or revert it.
 3. **Backlog health.** `python scripts/check_backlog.py` must report 0 issues. Record open/claimed counts and the highest `B-` id. If rows are `claimed` by a live sibling wave, **do not start a parallel cycle** — join or wait (see `dispatch-wave` Step 4). Claims older than 24 h are flagged by the checker; release them with a note only when the owner is clearly gone.
-4. **Repo checkers (baseline).** `python scripts/check_mojibake.py`, `python scripts/check_claims.py`, `python scripts/check_example_coverage.py`, `python scripts/check_book.py`, `python scripts/update_screenshot_gallery.py --verify`. Pre-existing failures become backlog rows, not silent fixes.
+4. **Repo checkers (baseline).** `python scripts/check_corruption.py`, `python scripts/check_mojibake.py`, `python scripts/check_claims.py`, `python scripts/check_example_coverage.py`, `python scripts/check_book.py`, `python scripts/update_screenshot_gallery.py --verify`. A corruption finding is a **P0** — repair it (see *Corruption guard and repair*) before review. Pre-existing failures become backlog rows, not silent fixes.
 5. **Stale processes.** No running example binaries or capture scripts (`pgrep -fl "capture_|gui_"` on Unix; `scripts/check_stale_target_processes.ps1` on Windows). Leftover windows contaminate captures.
 6. Write the cycle section with inputs and `Phase 0 done`.
 
 `ngrs-mcp` shortcuts: `backlog_validate`, `backlog_query {status: open}`, `verification_plan`, `run_lane`.
+
+## Corruption guard and repair (every iteration)
+
+An agent file write can silently replace a file's body with a "summary" that promises the real content is still there. The guard below runs at Phase 0 and after **every** wave, before the tree is trusted for the next one.
+
+1. **Detect.** `python scripts/check_corruption.py` — fails on placeholder signatures in tracked text files (a bracketed promise that the full original content survives, an ellipsis-only `// ...` comment, a claim that previous rows were retained, an assertion that nothing was lost), and on ellipsis placeholder comments left in Rust source. A finding is a **P0**: stop, do not gate, repair first.
+2. **Cross-check deletions the signatures cannot see.** `git log --numstat --format='%h %s' -40`, and flag any file that shrank by more than half with no matching rewrite — especially `.rs`, `.md`, `.json`. Commit messages lie ("normalize line endings", "reorganize book"), so trust the numbers, not the subject.
+3. **Repair** from the revision that predates the corrupting commit — never the corrupting commit, never HEAD: `git restore --source=<corrupting_commit>^ -- <path>`. Confirm the restored file is the real content (line count, `cargo check`, and the checker that owns it — `check_book.py`, `check_claims.py`, `check_backlog.py`), then record the corrupting commit and the restore source in the cycle section.
+4. **Re-verify.** Re-run the guard plus the phase's other checkers; only then resume the cycle.
+
+Never "fix" corruption by editing the stub or deleting the file — that erases both the evidence and the content. Corrupting commits stay in history; the repair is a normal forward commit.
 
 ## Phase 1 — Adversarial review (`phd-review`)
 
@@ -125,7 +136,8 @@ The coordinator's wall-clock time is the scarcest resource in a cycle. Idle bloc
 Every wave must leave the tree green before the next one starts.
 
 - `test-matrix` runnable cells for this host (at minimum `cargo test` and `cargo check --examples`; native `--features` checks for the backends touched by the wave). Use `verification_plan` with the wave's changed paths to pick lanes.
-- `python scripts/check_backlog.py`, `python scripts/check_mojibake.py`, `git diff --check`.
+- `python scripts/check_backlog.py`, `python scripts/check_mojibake.py`, `python scripts/check_corruption.py`, `git diff --check`.
+- **Corruption guard**: `check_corruption.py` must be clean; a finding is a **P0** — restore from the pre-corruption revision (see *Corruption guard and repair*), never patch the stub.
 - **Clean working tree**: `git status` must be clean; no stray uncommitted files or dirty modifications from finished or aborted lanes.
 - If the wave touched docs/book/claims/examples: `check_book.py`, `check_claims.py`, `check_example_coverage.py`, `check_dx_metrics.py --run` as relevant.
 - If the wave touched captures: `update_screenshot_gallery.py --verify`.
@@ -202,6 +214,7 @@ Final report:
 ## Quality gates
 
 - [ ] Baseline green (or failures filed) before the review began.
+- [ ] Corruption guard ran at Phase 0 and after every wave; findings repaired from the pre-corruption revision and recorded.
 - [ ] Review document archived and indexed; every finding maps to a row.
 - [ ] Captures ran serially; gallery regenerated and `--verify` clean.
 - [ ] Every wave's lanes were claim-verified and finished before the next wave.
