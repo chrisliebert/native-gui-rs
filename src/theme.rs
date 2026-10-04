@@ -40,6 +40,8 @@ pub struct ThemeCapabilities {
     /// The backend reports light/dark transitions through
     /// [`crate::UiEvent::ThemeChanged`] as the OS preference changes.
     pub change_events: bool,
+    /// The backend can detect the OS high-contrast accessibility mode (B-832).
+    pub high_contrast_detection: bool,
 }
 
 impl ThemeCapabilities {
@@ -48,6 +50,7 @@ impl ThemeCapabilities {
         Self {
             system_detection: false,
             change_events: false,
+            high_contrast_detection: false,
         }
     }
 
@@ -56,6 +59,7 @@ impl ThemeCapabilities {
         Self {
             system_detection: true,
             change_events: true,
+            high_contrast_detection: true,
         }
     }
 }
@@ -251,6 +255,14 @@ impl HighContrastPreset {
         match self {
             Self::BlackOnWhite | Self::Desert => ThemeMode::Light,
             Self::WhiteOnBlack | Self::NightSky => ThemeMode::Dark,
+        }
+    }
+
+    /// Returns the default high-contrast preset for a given light/dark mode (B-832).
+    pub fn for_mode(mode: ThemeMode) -> Self {
+        match mode {
+            ThemeMode::Light => Self::BlackOnWhite,
+            ThemeMode::Dark => Self::WhiteOnBlack,
         }
     }
 }

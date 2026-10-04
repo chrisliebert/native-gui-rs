@@ -162,6 +162,8 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::DragStarted { widget_id, .. }
         | UiEvent::Dropped { widget_id, .. }
         | UiEvent::FilesDropped { widget_id, .. }
+        | UiEvent::UrlsDropped { widget_id, .. }
+        | UiEvent::TextDropped { widget_id, .. }
         | UiEvent::WindowResized { widget_id, .. }
         | UiEvent::CloseRequested { widget_id }
         | UiEvent::WindowClosed { widget_id }
@@ -294,7 +296,8 @@ mod tests {
         // Not widget-addressed at all.
         assert_eq!(
             routes.translate(&UiEvent::ThemeChanged {
-                mode: crate::ThemeMode::Dark
+                mode: crate::ThemeMode::Dark,
+                high_contrast: false,
             }),
             None
         );

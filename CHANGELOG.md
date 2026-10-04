@@ -7,6 +7,24 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- `WidgetKind::RichText` styled document widget (`src/widgets.rs`, `src/ui.rs`)
+  supporting rich text formatting runs (`TextRun`, `TextStyle`), character-level
+  formatting, and in-flow inline images (`RichTextImage`). Implemented on GTK4
+  (`GtkTextView` + `GtkTextBuffer` with text tags and child anchors), Win32
+  (`MSFTEDIT_CLASS` RichEdit 4.1), and Cocoa (`NSTextView` with `NSAttributedString`).
+- Caret-projected drag-and-drop and image paste contract (B-799, MD-004):
+  `UiEvent::UrlsDropped` and `UiEvent::TextDropped` with target character offset calculation;
+  `Ui::paste_image_from_clipboard` reading raw pixel buffers and converting to PNG with
+  `encode_rgba_to_png`; native GTK texture download and Win32 CF_DIB DIB-to-RGBA decoding.
+- Inline flow images in `RichText` (B-800, MD-005): `Ui::set_rich_text_images`
+  rendering in-flow inline graphics with `GtkTextChildAnchor` and `GtkPicture` without
+  shifting source offsets.
+- `MarkPad` native Markdown word processor application (`gui_markpad`, B-792–B-803):
+  WordPad-style editor featuring live-rendered Typora/Obsidian-style formatting,
+  drag-and-drop file/URL/text insertion, clipboard screenshot pasting to local `assets/`,
+  ArtProvider toolbar icons, multi-level undo/redo, and table editing.
+- System high-contrast detection (B-832): `ThemeCapabilities::high_contrast_detection`,
+  `UiEvent::ThemeChanged { mode, high_contrast }`, and native GTK settings detection.
 - `HighContrastPreset` (`BlackOnWhite`, `WhiteOnBlack`, `Desert`, `NightSky`)
   and `Theme::high_contrast(preset)` in `src/theme.rs`. Unit tests verify that
   every text, accent, border, warning, and error token meets WCAG 2.1 AAA

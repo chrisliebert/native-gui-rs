@@ -597,7 +597,8 @@ fn functional_mock_system_theme_detection_is_injectable() {
     assert_eq!(
         ui.poll_event().unwrap(),
         Some(UiEvent::ThemeChanged {
-            mode: ThemeMode::Dark
+            mode: ThemeMode::Dark,
+            high_contrast: false,
         })
     );
     assert_eq!(ui.poll_event().unwrap(), None);
@@ -1716,6 +1717,7 @@ fn setter_for(property: WidgetProperty) -> Setter {
             |ui, id| ui.set_calendar_selection_mode(id, CalendarSelectionMode::Range)
         }
         WidgetProperty::RichTextRuns => |ui, id| ui.set_rich_text_runs(id, &[]),
+        WidgetProperty::RichTextImages => |ui, id| ui.set_rich_text_images(id, &[]),
         WidgetProperty::PlaceholderText => |ui, id| ui.set_placeholder_text(id, "Search..."),
     }
 }
@@ -2948,4 +2950,41 @@ fn functional_rich_text_widget_spec_and_lifecycle() {
 
     ui.show(window).unwrap();
     assert_eq!(ui.backend().shown, vec![window]);
+}
+
+#[test]
+fn functional_rich_text_inline_images() {
+    use nrg::widgets::RichTextImage;
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("RichText Images")).unwrap();
+    let rich_text = ui
+        .create(WidgetKind::RichText, Some("Text before image
+
+Text after image"))
+        .unwrap();
+    ui.attach(window, rich_text).unwrap();
+
+    let image = RichTextImage::new(17, "diagram.png", Some(600));
+
+    assert!(ui.widget(rich_text).unwrap().rich_text_images.is_empty());
+    ui.set_rich_text_images(rich_text, &[image.clone()]).unwrap();
+
+    let spec = ui.widget(rich_text).unwrap();
+    assert_eq!(spec.rich_text_images.len(), 1);
+    assert_eq!(spec.rich_text_images[0].offset, 17);
+    assert_eq!(spec.rich_text_images[0].max_width, Some(600));
+
+    // Also assert that MockBackend recorded the images
+    assert_eq!(ui.backend().rich_text_images.get(&rich_text).map(|v| v.len()), Some(1));
+
+    // Reject on widget kind that does not support RichTextImages
+    let button = ui.create(WidgetKind::Button, Some("Click")).unwrap();
+    let err = ui.set_rich_text_images(button, &[image]).unwrap_err();
+    assert_eq!(
+        err,
+        nrg::error::GuiError::UnsupportedWidget("set_rich_text_images")
+    );
 }

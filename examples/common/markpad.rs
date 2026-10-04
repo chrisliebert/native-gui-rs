@@ -1120,7 +1120,7 @@ impl<B: Backend> App<B> for MarkPad {
             }
 
             // System theme changes
-            UiEvent::ThemeChanged { mode } => {
+            UiEvent::ThemeChanged { mode, .. } => {
                 if self.follow_system_theme {
                     self.set_theme_mode(ui, mode)?;
                 }
