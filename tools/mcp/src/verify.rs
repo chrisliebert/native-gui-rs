@@ -584,16 +584,22 @@ static PATH_RULES: &[PathRule] = &[
         reason: "mock walkthrough changes need the example's own tests and coverage wiring",
     },
     PathRule {
+        prefixes: &["examples/common/notepad_core.rs"],
+        suffixes: &[],
+        lanes: &["e2e_lib_tests", "e2e_reference_suites"],
+        reason: "shared core imported by tests/e2e_reference_suites.rs, so the opt-in e2e lanes cover it too (B-847)",
+    },
+    PathRule {
         prefixes: &["examples/common/"],
         suffixes: &[],
         lanes: &["mock_tests", "check_examples", "check_tests_win32"],
         reason: "shared example cores are covered by the Mock suite and example checks; cross-target Win32 test-surface check catches a target-gated unstable API pulled into a test target (B-833)",
     },
     PathRule {
-        prefixes: &["tests/e2e_"],
-        suffixes: &[".rs"],
+        prefixes: &["tests/e2e_reference_suites.rs"],
+        suffixes: &[],
         lanes: &["e2e_reference_suites"],
-        reason: "E2E reference suites run under the opt-in e2e feature",
+        reason: "the reference E2E suites run under the opt-in e2e feature",
     },
     PathRule {
         prefixes: &["tests/gtk_contracts.rs"],
@@ -1854,6 +1860,31 @@ mod tests {
             .as_array()
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn plan_routes_e2e_consumed_cores_to_the_e2e_lanes() {
+        let payload = plan(&["examples/common/notepad_core.rs"]);
+        let lanes = lane_ids_of(&payload);
+        assert!(lanes.contains(&"e2e_lib_tests".to_owned()), "{lanes:?}");
+        assert!(
+            lanes.contains(&"e2e_reference_suites".to_owned()),
+            "{lanes:?}"
+        );
+        // The generic shared-core rule still applies.
+        assert!(lanes.contains(&"mock_tests".to_owned()), "{lanes:?}");
+        assert!(payload["paths_without_lanes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+
+        // A sibling e2e test file must not claim the reference-suite lane.
+        let sibling = plan(&["tests/e2e_gallery_scenarios.rs"]);
+        let sibling_lanes = lane_ids_of(&sibling);
+        assert!(
+            !sibling_lanes.contains(&"e2e_reference_suites".to_owned()),
+            "{sibling_lanes:?}"
+        );
     }
 
     #[test]

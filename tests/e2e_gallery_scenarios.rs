@@ -2,12 +2,7 @@
 
 #![cfg(feature = "e2e")]
 
-use nrg::e2e::gallery::{
-    capture_scenario_alert_dialog, capture_scenario_by_id, capture_scenario_color_picker,
-    capture_scenario_confirm_dialog, capture_scenario_file_chooser, capture_scenario_font_picker,
-    capture_scenario_form_validation, capture_scenario_multi_state_tabs, run_all_gallery_captures,
-    standard_gallery_scenarios,
-};
+use nrg::e2e::gallery::{capture_scenario_by_id, run_all_gallery_captures};
 
 #[test]
 fn test_all_gallery_scenarios_execute_and_produce_valid_images() {
