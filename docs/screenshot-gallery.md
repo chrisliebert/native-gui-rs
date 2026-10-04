@@ -27,9 +27,9 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 53 / 68 | 77.9% |
-| **macOS** | Cocoa | In Development | 56 / 68 | 82.4% |
-| **Linux** | GTK4 | Live Reference | 61 / 68 | 89.7% |
+| **Windows** | Win32 | Live / In-Progress | 53 / 69 | 76.8% |
+| **macOS** | Cocoa | In Development | 56 / 69 | 81.2% |
+| **Linux** | GTK4 | Live Reference | 61 / 69 | 88.4% |
 
 ## Application Examples Matrix
 
@@ -68,6 +68,7 @@ Targeted demonstration applications showcasing architectural capabilities such a
 | [Http Inspector](reference/widget-reference.md)<br/>`gui_http_inspector` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
 | [Job Runner](reference/widget-reference.md)<br/>`gui_job_runner` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
 | [Keyboard & IME](reference/widget-reference.md#keyboard-char-ime-and-accelerator-precedence)<br/>`gui_keyboard` | Live keyboard/IME event stream: `KeyDown` -> `Char` -> `KeyUp` ordering, `CompositionChanged` preedits, and commits with contract guards. | [<img src="screenshots/windows/widgets/gui_keyboard.png" alt="Keyboard & IME Windows" width="240">](screenshots/windows/widgets/gui_keyboard.png) | [<img src="screenshots/macos/widgets/gui_keyboard.png" alt="Keyboard & IME macOS" width="240">](screenshots/macos/widgets/gui_keyboard.png) | [<img src="screenshots/linux/widgets/gui_keyboard.png" alt="Keyboard & IME Linux" width="240">](screenshots/linux/widgets/gui_keyboard.png) |
+| [Log Viewer](reference/widget-reference.md)<br/>`gui_log_viewer` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
 | [Markpad](reference/widget-reference.md)<br/>`gui_markpad` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
 | [Native Menus & Shortcuts](examples-index.md#application-and-api-demonstrations)<br/>`gui_menu_example` | Top-level application menu bars, cascading submenus, checkable items, accelerators, and event callbacks. | [<img src="screenshots/windows/widgets/gui_menu_example.png" alt="Native Menus & Shortcuts Windows" width="240">](screenshots/windows/widgets/gui_menu_example.png) | [<img src="screenshots/macos/widgets/gui_menu_example.png" alt="Native Menus & Shortcuts macOS" width="240">](screenshots/macos/widgets/gui_menu_example.png) | [<img src="screenshots/linux/widgets/gui_menu_example.png" alt="Native Menus & Shortcuts Linux" width="240">](screenshots/linux/widgets/gui_menu_example.png) |
 | [Multi-Widget Baseline](examples-index.md#application-and-api-demonstrations)<br/>`gui_multi_widget` | Composite window demonstrating multiple core controls assembled in one responsive native layout. | [<img src="screenshots/windows/widgets/gui_multi_widget.png" alt="Multi-Widget Baseline Windows" width="240">](screenshots/windows/widgets/gui_multi_widget.png) | [<img src="screenshots/macos/widgets/gui_multi_widget.png" alt="Multi-Widget Baseline macOS" width="240">](screenshots/macos/widgets/gui_multi_widget.png) | [<img src="screenshots/linux/widgets/gui_multi_widget.png" alt="Multi-Widget Baseline Linux" width="240">](screenshots/linux/widgets/gui_multi_widget.png) |
@@ -161,4 +162,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-04T04:49:30.021465+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-04T04:54:46.792297+00:00 UTC.*
