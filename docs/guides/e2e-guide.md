@@ -248,17 +248,34 @@ The server accepts newline-delimited JSON or JSON-RPC 2.0 requests:
 
 The `ngrs-mcp` stdio server exposes dedicated tools for AI pair-programming agents:
 
-- `e2e_run`: Runs an E2E test or scenario headlessly using `cargo test --features e2e`.
+- `e2e_run`: Runs an E2E suite headlessly using `cargo test --features e2e`. Pass
+  `"suite": "reference"` to target `tests/e2e_reference_suites.rs` instead of the
+  library unit suite (default `"lib"`).
+- `e2e_scenarios`: Lists registered scenario names discovered from the library,
+  harness, and reference suite sources, so an agent can find a runnable name
+  without reading the tests.
 - `e2e_screenshot`: Inspects or executes scenario screenshot failure artifacts.
 - `e2e_tree`: Inspects the widget tree hierarchy from scenario artifacts.
+- `e2e_artifacts`: Lists a scenario's artifact bundle (`screenshot.png`,
+  `widget_tree.txt`, `events.log`, `error.txt`) and previews the error report and
+  the recent event log tail — the fastest way to triage a failed run.
+
+All artifact tools read from the harness artifacts root (`NRG_E2E_ARTIFACTS_DIR`
+when set, otherwise `target/nrg-e2e`), and run the scenario first only when no
+bundle exists.
 
 Example MCP CLI usage:
 ```console
-# Run a specific scenario headlessly
-cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"login_flow","backend":"mock"}'
+# Discover scenario names
+cargo run -p ngrs-mcp -- --tool e2e_scenarios
 
-# Inspect generated widget tree
+# Run a specific scenario headlessly (library suite, or the reference suite)
+cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"login_flow","backend":"mock"}'
+cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"notepad_e2e_flow","suite":"reference"}'
+
+# Inspect generated widget tree or the whole failure bundle
 cargo run -p ngrs-mcp -- --tool e2e_tree '{"scenario":"login_flow"}'
+cargo run -p ngrs-mcp -- --tool e2e_artifacts '{"scenario":"login_flow"}'
 ```
 
 ---
