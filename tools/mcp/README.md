@@ -146,7 +146,7 @@ data — `mock_tests`, `nextest_ci`, `check_examples`, `lib_tests_win32`,
 `check_examples_win32`, `check_tests_win32`, `e2e_lib_tests`,
 `e2e_reference_suites`, `e2e_examples_check`, `gtk_lib_check`,
 `gtk_examples_check`, `gtk_e2e_contract`, `cocoa_cross_check`, `clippy`,
-`fmt_check`, `mcp_tests`, `book_check`, `book_samples_check`,
+`fmt_check`, `mcp_tests`, `mcp_stdio_smoke`, `book_check`, `book_samples_check`,
 `backlog_check`, `example_coverage`, `dx_metrics`, and `gallery_verify` — plus
 two dynamic families that are validated against the checkout before they
 resolve: `example_run:<mock_name>` (the example file must exist) and
@@ -161,7 +161,8 @@ adds `e2e_reference_suites`, and `tests/gtk_contracts.rs` adds the Linux-only
 `cocoa_cross_check` from any host); examples add the coverage checker and,
 for `mock_*`, their own runnable lane; `docs/backlog.md` adds
 `backlog_check`; `docs/screenshots/` adds `gallery_verify`; `book/` adds
-`book_check`; `tools/mcp/` adds `mcp_tests`; the skill trees
+`book_check`; `tools/mcp/` adds `mcp_tests` + `mcp_stdio_smoke` (the protocol-level
+stdio smoke test); the skill trees
 (`.agents/skills/`, `.github/skills/`) add the `script_test:check_skill_parity`
 lane; `AGENTS.md` and `.github/agents/`/`.github/instructions/` add
 `script_test:check_agent_customization`; build/CI configuration adds the default lanes. Lanes that need another host report `available_on_this_host:

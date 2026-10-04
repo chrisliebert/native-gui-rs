@@ -21,6 +21,11 @@ The format is based on Keep a Changelog.
 - Windows file metadata FFI in `batch_renamer` (B-833): replaced unstable `windows_by_handle` APIs with stable `creation_time()` and `last_write_time()` in `std::os::windows::fs::MetadataExt`.
 
 ### Added
+- MCP protocol smoke lane (B-846): `mcp_stdio_smoke` runs
+  `python scripts/mcp_stdio_smoke.py`, and `verification_plan` now routes
+  `tools/mcp/**` changes to it alongside `mcp_tests`, so an agent can exercise the
+  real stdio session (initialize, tools/list, tools/call, backlog write path) from
+  `run_lane` instead of raw shell.
 - Custom-agent and instruction lint (B-852): `scripts/check_agent_customization.py`
   fails on missing agent frontmatter/`description`, tabs, duplicate agent names,
   and unparseable `tools` lists, and warns on unknown tool tokens; it also lints

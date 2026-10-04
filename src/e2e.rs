@@ -1252,6 +1252,8 @@ impl<B: E2eBackend, H> Driver<B, H> {
                     return Ok(CaptureImage::new(w, h, data));
                 }
             }
+        }
+
         #[cfg(all(target_os = "windows", feature = "windows-backend"))]
         {
             if std::any::TypeId::of::<B>()
