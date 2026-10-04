@@ -441,6 +441,9 @@ $WidgetExamples = @(
     'gui_widget_text_area',
     'gui_widget_alert_dialog',
     'gui_widget_file_chooser_dialog',
+    'gui_widget_color_dialog',
+    'gui_widget_font_dialog',
+    'gui_dialog_confirm',
     'gui_widget_background_colors',
     'gui_widget_theme',
     'gui_widget_vulkan_canvas'
@@ -457,7 +460,13 @@ $AppExamples = @(
     'gui_wizard',
     'gui_paint',
     'gui_photo_gallery',
-    'gui_example_browser'
+    'gui_example_browser',
+    'gui_csv_editor',
+    'gui_http_inspector',
+    'gui_job_runner',
+    'gui_log_viewer',
+    'gui_markpad',
+    'gui_sqlite_explorer'
 )
 
 $DemoExamples = @(
@@ -477,7 +486,9 @@ $DemoExamples = @(
     'gui_download_manager',
     'gui_folder_watcher',
     'gui_socket_chat',
-    'gui_spreadsheet'
+    'gui_spreadsheet',
+    'gui_form_validation',
+    'gui_multi_state_tabs'
 )
 
 $TargetExamples = @()
