@@ -2431,6 +2431,18 @@ impl Win32Backend {
         if self.widgets.contains_key(&root) {
             self.reflow_children(root)?;
         }
+        // Tab pages are child windows placed by `layout_tab_pages`, but the
+        // shared layout pass (`Ui::compute_layout`) also writes taffy-derived
+        // geometry for every node, pages included. Reassert the
+        // strip-relative placement after every reflow so a control that was
+        // just resized keeps its pages inside the display area instead of on
+        // the headers (B-862).
+        let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
+        for tabs_id in tab_ids {
+            if self.widgets.contains_key(&tabs_id) {
+                let _ = self.layout_tab_pages(tabs_id);
+            }
+        }
         Ok(())
     }
 
@@ -7591,6 +7603,13 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        // Pages hosted by a `Tabs` control are sized by `layout_tab_pages` to
+        // the control's display area; a shared-layout size would shrink them
+        // to their natural content size and let them sit on the strip
+        // (B-862).
+        if self.is_tab_page(widget_id) {
+            return Ok(());
+        }
         // Non-positive dimensions mean "no preference" (GTK parity: a zero
         // `set_size_request` is not a size). `Ui::compute_layout` emits `0x0`
         // for nodes taffy cannot measure, which must not collapse the native
@@ -8250,6 +8269,13 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        // Pages hosted by a `Tabs` control are placed by `layout_tab_pages`
+        // inside the control's display area, not by the shared layout; a
+        // taffy-derived position would drag the page over the tab strip and
+        // hide the headers (B-862).
+        if self.is_tab_page(widget_id) {
+            return Ok(());
+        }
 
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
         unsafe {
@@ -11974,6 +12000,16 @@ impl Win32Backend {
             }
         }
         Ok(())
+    }
+
+    /// Whether `widget_id` is a page hosted by a `Tabs` control. Such pages
+    /// are positioned and sized exclusively by `layout_tab_pages` inside the
+    /// control's display area, so the shared layout's taffy-derived geometry
+    /// must not move them over the tab strip (B-862).
+    fn is_tab_page(&self, widget_id: WidgetId) -> bool {
+        self.tab_pages
+            .values()
+            .any(|pages| pages.contains(&widget_id))
     }
 
     /// Joins one `WM_CHAR` UTF-16 code unit into portable text: surrogate
@@ -19522,6 +19558,33 @@ mod tests {
             let mut tabs_rect = RECT::default();
             let _ = GetWindowRect(tabs_hwnd, &mut tabs_rect);
             eprintln!("[diag] tabs screen rect={tabs_rect:?}");
+            for (name, id) in [("one", tab_one), ("two", tab_two)] {
+                let h = ui.backend().widgets.get(&id).expect(name).hwnd;
+                let mut r = RECT::default();
+                let _ = GetWindowRect(h, &mut r);
+                eprintln!(
+                    "[diag] page {name} screen rect={r:?} client=({},{}) visible={}",
+                    r.left - tabs_rect.left,
+                    r.top - tabs_rect.top,
+                    IsWindowVisible(h).as_bool()
+                );
+            }
+        }
+
+        // Reproduce the shared layout pass that `WindowResized` triggers for
+        // a registered layout root: this is what overwrites page geometry in
+        // the real example.
+        ui.compute_layout(window, 640.0, 480.0)
+            .expect("layout pass");
+
+        // SAFETY: live HWNDs on the UI thread; scalar queries only.
+        unsafe {
+            let mut tabs_rect = RECT::default();
+            let _ = GetWindowRect(tabs_hwnd, &mut tabs_rect);
+            eprintln!(
+                "[diag] after compute_layout: tabs screen rect={tabs_rect:?} inset={}",
+                tab_strip_inset(tabs_hwnd)
+            );
             for (name, id) in [("one", tab_one), ("two", tab_two)] {
                 let h = ui.backend().widgets.get(&id).expect(name).hwnd;
                 let mut r = RECT::default();
