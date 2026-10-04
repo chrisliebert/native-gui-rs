@@ -1,6 +1,8 @@
+use std::collections::HashMap;
 use std::error::Error;
 use std::fmt;
 use std::fs::{self, File, Metadata, OpenOptions};
+use std::hash::Hash;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -178,7 +180,7 @@ impl StorageConfig {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct SourceOffset(u64);
 
 impl SourceOffset {
@@ -191,7 +193,7 @@ impl SourceOffset {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct RecordId(u64);
 
 impl RecordId {
@@ -784,3 +786,300 @@ fn create_private_directory(path: &Path) -> io::Result<()> {
 fn create_private_directory(path: &Path) -> io::Result<()> {
     fs::create_dir(path)
 }
+
+#[derive(Debug)]
+struct LruNode<K, V> {
+    key: K,
+    value: V,
+    prev: Option<usize>,
+    next: Option<usize>,
+}
+
+/// A strictly bounded Least-Recently-Used (LRU) cache.
+///
+/// Lookups, insertions, and removals run in O(1) time without unsafe code.
+/// Cache eviction occurs when `len() >= capacity` upon inserting a new key.
+#[derive(Debug)]
+pub struct BoundedLruCache<K, V> {
+    entries: HashMap<K, usize>,
+    nodes: Vec<Option<LruNode<K, V>>>,
+    free: Vec<usize>,
+    head: Option<usize>,
+    tail: Option<usize>,
+    capacity: usize,
+    hits: u64,
+    misses: u64,
+    evictions: u64,
+}
+
+impl<K: Eq + Hash + Clone, V> BoundedLruCache<K, V> {
+    pub fn new(capacity: usize) -> Self {
+        let cap = capacity.max(1);
+        Self {
+            entries: HashMap::with_capacity(cap),
+            nodes: Vec::with_capacity(cap),
+            free: Vec::new(),
+            head: None,
+            tail: None,
+            capacity: cap,
+            hits: 0,
+            misses: 0,
+            evictions: 0,
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn capacity(&self) -> usize {
+        self.capacity
+    }
+
+    pub fn hits(&self) -> u64 {
+        self.hits
+    }
+
+    pub fn misses(&self) -> u64 {
+        self.misses
+    }
+
+    pub fn evictions(&self) -> u64 {
+        self.evictions
+    }
+
+    pub fn set_capacity(&mut self, capacity: usize) {
+        let new_cap = capacity.max(1);
+        self.capacity = new_cap;
+        while self.len() > self.capacity {
+            self.evict_tail();
+        }
+    }
+
+    pub fn contains_key(&self, key: &K) -> bool {
+        self.entries.contains_key(key)
+    }
+
+    pub fn peek(&self, key: &K) -> Option<&V> {
+        let &slot = self.entries.get(key)?;
+        self.nodes.get(slot)?.as_ref().map(|node| &node.value)
+    }
+
+    pub fn get(&mut self, key: &K) -> Option<&V> {
+        if let Some(&slot) = self.entries.get(key) {
+            self.hits += 1;
+            self.detach(slot);
+            self.attach_head(slot);
+            self.nodes[slot].as_ref().map(|node| &node.value)
+        } else {
+            self.misses += 1;
+            None
+        }
+    }
+
+    pub fn get_mut(&mut self, key: &K) -> Option<&mut V> {
+        if let Some(&slot) = self.entries.get(key) {
+            self.hits += 1;
+            self.detach(slot);
+            self.attach_head(slot);
+            self.nodes[slot].as_mut().map(|node| &mut node.value)
+        } else {
+            self.misses += 1;
+            None
+        }
+    }
+
+    pub fn put(&mut self, key: K, value: V) -> Option<V> {
+        if let Some(&slot) = self.entries.get(&key) {
+            self.detach(slot);
+            self.attach_head(slot);
+            if let Some(node) = self.nodes[slot].as_mut() {
+                let old = std::mem::replace(&mut node.value, value);
+                return Some(old);
+            }
+            return None;
+        }
+
+        if self.len() >= self.capacity {
+            self.evict_tail();
+        }
+
+        let slot = if let Some(free_slot) = self.free.pop() {
+            self.nodes[free_slot] = Some(LruNode {
+                key: key.clone(),
+                value,
+                prev: None,
+                next: None,
+            });
+            free_slot
+        } else {
+            let slot = self.nodes.len();
+            self.nodes.push(Some(LruNode {
+                key: key.clone(),
+                value,
+                prev: None,
+                next: None,
+            }));
+            slot
+        };
+
+        self.attach_head(slot);
+        self.entries.insert(key, slot);
+        None
+    }
+
+    pub fn remove(&mut self, key: &K) -> Option<V> {
+        let slot = self.entries.remove(key)?;
+        self.detach(slot);
+        let node = self.nodes[slot].take()?;
+        self.free.push(slot);
+        Some(node.value)
+    }
+
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.nodes.clear();
+        self.free.clear();
+        self.head = None;
+        self.tail = None;
+    }
+
+    fn detach(&mut self, slot: usize) {
+        let (prev, next) = if let Some(node) = &self.nodes[slot] {
+            (node.prev, node.next)
+        } else {
+            return;
+        };
+
+        if let Some(p) = prev {
+            if let Some(prev_node) = &mut self.nodes[p] {
+                prev_node.next = next;
+            }
+        } else {
+            self.head = next;
+        }
+
+        if let Some(n) = next {
+            if let Some(next_node) = &mut self.nodes[n] {
+                next_node.prev = prev;
+            }
+        } else {
+            self.tail = prev;
+        }
+
+        if let Some(node) = &mut self.nodes[slot] {
+            node.prev = None;
+            node.next = None;
+        }
+    }
+
+    fn attach_head(&mut self, slot: usize) {
+        let old_head = self.head;
+        if let Some(node) = &mut self.nodes[slot] {
+            node.prev = None;
+            node.next = old_head;
+        }
+
+        if let Some(h) = old_head {
+            if let Some(head_node) = &mut self.nodes[h] {
+                head_node.prev = Some(slot);
+            }
+        }
+
+        self.head = Some(slot);
+        if self.tail.is_none() {
+            self.tail = Some(slot);
+        }
+    }
+
+    fn evict_tail(&mut self) -> Option<(K, V)> {
+        let tail_slot = self.tail?;
+        self.detach(tail_slot);
+        let node = self.nodes[tail_slot].take()?;
+        self.entries.remove(&node.key);
+        self.free.push(tail_slot);
+        self.evictions += 1;
+        Some((node.key, node.value))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lru_cache_eviction_and_access_order() {
+        let mut cache = BoundedLruCache::new(3);
+        assert_eq!(cache.capacity(), 3);
+        assert_eq!(cache.len(), 0);
+
+        cache.put("a", 10);
+        cache.put("b", 20);
+        cache.put("c", 30);
+        assert_eq!(cache.len(), 3);
+        assert_eq!(cache.evictions(), 0);
+
+        // Access "a" to make it MRU (order now: a, c, b with b being LRU)
+        assert_eq!(cache.get(&"a"), Some(&10));
+        assert_eq!(cache.hits(), 1);
+
+        // Insert "d": should evict "b"
+        cache.put("d", 40);
+        assert_eq!(cache.len(), 3);
+        assert_eq!(cache.evictions(), 1);
+        assert_eq!(cache.get(&"b"), None);
+        assert_eq!(cache.misses(), 1);
+
+        // Order is now: d (MRU), a, c (LRU)
+        // Peek does not alter LRU order
+        assert_eq!(cache.peek(&"a"), Some(&10));
+        assert_eq!(cache.peek(&"c"), Some(&30));
+        assert_eq!(cache.peek(&"d"), Some(&40));
+
+        // Shrink capacity to 2: should evict LRU (which is "c")
+        cache.set_capacity(2);
+        assert_eq!(cache.len(), 2);
+        assert_eq!(cache.evictions(), 2);
+        assert_eq!(cache.get(&"c"), None);
+        assert_eq!(cache.get(&"a"), Some(&10));
+        assert_eq!(cache.get(&"d"), Some(&40));
+    }
+
+    #[test]
+    fn checked_64_bit_offset_safety_and_large_values() {
+        // SourceOffset and RecordId can represent large 64-bit offsets > 4 GiB
+        let large_offset = SourceOffset::new(0x2_8000_0000); // 10 GiB
+        assert_eq!(large_offset.get(), 10 * 1024 * 1024 * 1024);
+
+        let large_id = RecordId::new(1 << 32); // 4 billion records
+        assert_eq!(large_id.get(), 4_294_967_296);
+        assert_eq!(
+            large_id.checked_next().unwrap().get(),
+            4_294_967_297
+        );
+
+        // Index byte offset checked multiplications
+        let ok_id = RecordId::new(u64::MAX / 8);
+        assert_eq!(
+            record_index_byte_offset(ok_id).unwrap(),
+            (u64::MAX / 8) * 8
+        );
+
+        let overflow_id = RecordId::new((u64::MAX / 8) + 1);
+        assert!(matches!(
+            record_index_byte_offset(overflow_id),
+            Err(StorageError::OffsetOverflow)
+        ));
+
+        let max_id = RecordId::new(u64::MAX);
+        assert!(matches!(
+            record_index_byte_offset(max_id),
+            Err(StorageError::OffsetOverflow)
+        ));
+    }
+}
+
