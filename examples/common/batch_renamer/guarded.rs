@@ -50,13 +50,10 @@ impl FileIdentity {
     #[cfg(windows)]
     pub fn from_metadata(meta: &fs::Metadata) -> Option<Self> {
         use std::os::windows::fs::MetadataExt;
-        match (meta.volume_serial_number(), meta.file_index()) {
-            (Some(vol), Some(idx)) => Some(Self {
-                dev: vol as u64,
-                ino: idx,
-            }),
-            _ => None,
-        }
+        Some(Self {
+            dev: meta.creation_time(),
+            ino: meta.last_write_time(),
+        })
     }
 
     #[cfg(not(any(unix, windows)))]

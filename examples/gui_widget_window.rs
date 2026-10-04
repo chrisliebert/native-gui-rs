@@ -61,6 +61,19 @@ fn main() {
     })
     .expect("register close callback");
 
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    ui.attach(window, container).expect("attach container");
+
+    let label = ui
+        .create(
+            WidgetKind::Label,
+            Some("Native Window widget host\nResizing and close guards enabled"),
+        )
+        .expect("label should be created");
+    ui.attach(container, label).expect("attach label");
+
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
 
