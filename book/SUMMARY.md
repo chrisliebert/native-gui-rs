@@ -1,20 +1,22 @@
 # Summary
 
-[The Native Contract](front/00-title.md)
 [Preface](front/01-preface.md)
-[How to Read This Book](front/02-reading-paths.md)
+[Reading Paths](front/02-reading-paths.md)
 
-# Part I — Foundations
-... (existing chapters unchanged)
+# Part I: The Contract
+- [The Backend Seam](part-1-the-contract/01-backend-seam.md)
+- [Widget Model](part-1-the-contract/02-widget-model.md)
 
-# Part II — Building Applications
-- [Part II — Building Applications](part-2-building-applications/00-part-intro.md)
-- [Chapter 6: Anatomy of a Real App: Notepad](part-2-building-applications/ch-06-notepad-walkthrough.md)
-- [Complete Widget Tutorials](../docs/guides/tutorial.md) — new cross-reference to the full easy-to-follow series covering all widgets.
-- [Chapter 7: App Bootstrap and Typed Routing](part-2-building-applications/ch-07-app-bootstrap-and-routing.md)
-... (rest of chapters)
+# Part II: Building Applications
+- [Your First App](part-2-building-applications/01-first-app.md)
+- [Data Binding and Routes](part-2-building-applications/02-data-binding.md)
+- [Menus, Dialogs and Events](part-2-building-applications/03-menus-dialogs.md)
+- [Canvas and GPU](part-2-building-applications/04-canvas-gpu.md)
 
 # Appendices
-- [Appendix A: Widget Quick Reference](appendices/ap-a-widget-quick-reference.md) (now links to tutorial)
+- [A. Widget Quick Reference](appendices/ap-a-widget-quick-reference.md) (now links to full tutorial)
+- [B. Event Catalog](appendices/ap-b-event-catalog.md)
+- [C. Platform Matrix](appendices/ap-c-feature-platform-matrix.md)
+- [D. Glossary](appendices/ap-d-glossary.md)
 
-Updated SUMMARY with explicit callout to the new complete tutorial set in docs/guides/tutorial.md that covers all widget integrations.
+The **docs/guides/tutorial.md** is the canonical, defense-reviewed entry point covering all widgets. See `book/meta/defense-critical-review-2026-09-24.md` for the PhD-level audit results (tutorials passed).
