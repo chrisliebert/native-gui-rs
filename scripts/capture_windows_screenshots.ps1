@@ -429,6 +429,7 @@ $WidgetExamples = @(
     'gui_widget_tabs',
     'gui_widget_image',
     'gui_widget_date_picker',
+    'gui_widget_calendar',
     'gui_widget_list_view',
     'gui_widget_tree_view',
     'gui_widget_split_pane',
@@ -471,7 +472,12 @@ $DemoExamples = @(
     'gui_taborder',
     'gui_keyboard',
     'gui_access',
-    'gui_artprov'
+    'gui_artprov',
+    'gui_calendar_planner',
+    'gui_download_manager',
+    'gui_folder_watcher',
+    'gui_socket_chat',
+    'gui_spreadsheet'
 )
 
 $TargetExamples = @()

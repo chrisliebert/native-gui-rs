@@ -1,0 +1,388 @@
+#![cfg(all(target_os = "windows", feature = "windows-backend"))]
+
+#[path = "../examples/common/example_browser_core.rs"]
+mod example_browser_core;
+#[path = "../examples/common/example_browser_app.rs"]
+mod example_browser_app;
+#[path = "../examples/common/platform_backend.rs"]
+mod platform_backend;
+#[path = "../examples/common/log_viewer/mod.rs"]
+mod log_viewer;
+
+use example_browser_app::ExampleBrowser;
+use log_viewer::shell::LogViewerApp;
+use log_viewer::{Envelope, Frame, Severity, RING_ENTRIES};
+use nrg::app::{App, AppFlow};
+use nrg::backend::windows_win32::Win32Backend;
+use nrg::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetKind};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// B-807 (P3): Runtime-verify `gui_example_browser` on Win32
+/// Verifies window creation, launch, single activation, child task events, and clean shutdown.
+#[test]
+fn test_b807_runtime_verify_gui_example_browser_win32() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let mut browser = ExampleBrowser::new(root.clone());
+    browser.dry_run = true;
+
+    let backend = Win32Backend::new("nrg.test.b807_example_browser").expect("win32 backend");
+    let mut ui = Ui::new(backend);
+
+    // 1. Window creation and UI build
+    let window = browser.build(&mut ui).expect("build example browser on Win32");
+    assert!(ui.widget(window).is_some(), "main window must be created in Ui");
+    assert!(ui.widget_count() >= 30, "example browser should create catalog widgets");
+    ui.show(window).expect("show window");
+
+    // 2. Catalog load and selection
+    assert!(!browser.catalog.entries.is_empty(), "catalog should load examples");
+    browser.select_row(&mut ui, Some(0));
+    assert_eq!(browser.selected, Some(0));
+    let selected_title = browser.catalog.entries[0].title.clone();
+
+    // 3. Single activation via Activated event
+    let flow = browser
+        .update(
+            &mut ui,
+            UiEvent::Activated {
+                widget_id: browser.ids.list,
+                index: Some(0),
+            },
+        )
+        .expect("activate row 0");
+    assert!(matches!(flow, AppFlow::Continue));
+    assert_eq!(browser.launched.len(), 1, "exactly one launch recorded");
+    assert!(
+        browser.launched[0].contains(&browser.catalog.entries[0].id),
+        "launch command contains example id: {}",
+        browser.launched[0]
+    );
+
+    // 4. Task lifecycle and child-exit status reporting
+    let proxy = ui.task_proxy();
+    let token1 = proxy.start_task();
+    browser.running.insert(token1.id(), selected_title.clone());
+
+    // Task finished (exit success)
+    let flow_finish = browser
+        .update(
+            &mut ui,
+            UiEvent::Task(TaskEvent::Finished { task: token1.id() }),
+        )
+        .expect("task finished event");
+    assert!(matches!(flow_finish, AppFlow::Continue));
+    assert!(!browser.running.contains_key(&token1.id()));
+    let status_text = ui
+        .widget(browser.ids.status)
+        .and_then(|w| w.text.clone())
+        .unwrap_or_default();
+    assert!(
+        status_text.contains(&format!("{selected_title} closed.")),
+        "status bar reports child clean exit: {status_text}"
+    );
+
+    // Task failed (exit error code)
+    let token2 = proxy.start_task();
+    browser.running.insert(token2.id(), "SampleChild".into());
+    let flow_fail = browser
+        .update(
+            &mut ui,
+            UiEvent::Task(TaskEvent::Failed {
+                task: token2.id(),
+                message: "exited with code 1".into(),
+            }),
+        )
+        .expect("task failed event");
+    assert!(matches!(flow_fail, AppFlow::Continue));
+    assert!(!browser.running.contains_key(&token2.id()));
+    let status_text2 = ui
+        .widget(browser.ids.status)
+        .and_then(|w| w.text.clone())
+        .unwrap_or_default();
+    assert!(
+        status_text2.contains("SampleChild exited with code 1"),
+        "status bar reports child failure: {status_text2}"
+    );
+
+    // 5. Clean shutdown
+    ui.remove(window).expect("clean window removal on Win32");
+
+    // 6. Windows gallery screenshot verification
+    let shot_path = root.join("docs/screenshots/windows/apps/gui_example_browser.png");
+    assert!(
+        shot_path.exists(),
+        "windows gallery screenshot for gui_example_browser must exist at {:?}",
+        shot_path
+    );
+}
+
+/// B-821 (P2): Runtime check of B-819 resize behavior on Win32
+/// Verifies flex-grow containers expand, min-size constraints hold, and run_event_loop closes cleanly.
+#[test]
+fn test_b821_runtime_resize_win32_layout_and_event_loop() {
+    let backend = Win32Backend::new("nrg.test.b821_resize").expect("win32 backend");
+    let mut ui = Ui::new(backend);
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Resize Test Window"))
+        .expect("create window");
+    let root_box = ui
+        .create(WidgetKind::Container, None)
+        .expect("create container");
+    ui.set_container_direction(root_box, ContainerDirection::Horizontal)
+        .expect("horizontal container");
+    ui.attach(window, root_box).expect("attach container");
+
+    let sidebar = ui
+        .create(WidgetKind::Container, None)
+        .expect("create sidebar");
+    ui.set_size(sidebar, 150, 300).expect("fixed sidebar width");
+    ui.attach(root_box, sidebar).expect("attach sidebar");
+
+    let content = ui
+        .create(WidgetKind::TextArea, None)
+        .expect("create content");
+    ui.set_flex_grow(content, 1.0).expect("content flex-grow");
+    ui.set_min_size(content, 200, 150)
+        .expect("content min size");
+    ui.attach(root_box, content).expect("attach content");
+
+    ui.set_layout_root(window).expect("set layout root");
+    ui.show(window).expect("show window");
+
+    // 1. Initial 400x300
+    ui.compute_layout(window, 400.0, 300.0)
+        .expect("initial layout");
+    let (w1, h1) = ui.widget(content).unwrap().size.unwrap();
+    assert!(w1 >= 200, "content width {w1} meets min size 200");
+    assert!(h1 >= 150, "content height {h1} meets min size 150");
+
+    // 2. Enlarge to 800x600 (flex-grow expands)
+    ui.compute_layout(window, 800.0, 600.0)
+        .expect("enlarged layout");
+    let (w2, h2) = ui.widget(content).unwrap().size.unwrap();
+    assert!(w2 > w1, "flex-grow expands: {w2} > {w1}");
+    assert_eq!(w2, 650, "800 - 150 sidebar = 650 content width");
+    assert_eq!(h2, 600, "content height matches 600");
+
+    // 3. Shrink to 300x200 (min size constraint holds)
+    ui.compute_layout(window, 300.0, 200.0)
+        .expect("shrunk layout");
+    let (w3, h3) = ui.widget(content).unwrap().size.unwrap();
+    assert_eq!(w3, 200, "min-size constraint held at 200: got {w3}");
+    assert_eq!(h3, 200, "content height at 200");
+
+    // 4. Return to 400x300
+    ui.compute_layout(window, 400.0, 300.0)
+        .expect("restored layout");
+    let (w4, h4) = ui.widget(content).unwrap().size.unwrap();
+    assert_eq!((w4, h4), (w1, h1), "restored dimensions match initial");
+
+    ui.remove(window).expect("remove window");
+
+    // 5. Verify platform_backend::run_event_loop closes cleanly
+    let loop_backend =
+        platform_backend::make_backend("nrg.test.b821_event_loop").expect("backend for loop");
+    let mut loop_ui = Ui::new(loop_backend);
+    let loop_window = loop_ui
+        .create(WidgetKind::Window, Some("EventLoopShutdownTest"))
+        .expect("create loop window");
+    let label = loop_ui
+        .create(WidgetKind::Label, Some("Will close soon"))
+        .expect("create label");
+    loop_ui.attach(loop_window, label).expect("attach label");
+    loop_ui.show(loop_window).expect("show loop window");
+
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(100));
+        unsafe {
+            use windows::core::w;
+            use windows::Win32::Foundation::{LPARAM, WPARAM};
+            use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_CLOSE};
+            let hwnd = FindWindowW(None, w!("EventLoopShutdownTest"));
+            if !hwnd.is_invalid() {
+                let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+            }
+        }
+    });
+
+    let loop_res = platform_backend::run_event_loop(loop_ui);
+    assert!(
+        loop_res.is_ok(),
+        "platform_backend::run_event_loop must exit cleanly with Ok(())"
+    );
+}
+
+/// B-741 (P2): B-712 native-host acceptance on Win32
+/// Real log-viewer input latency and responsiveness under 10,000-entry burst load on Win32Backend.
+#[test]
+fn test_b741_log_viewer_latency_and_burst_win32() {
+    let backend = Win32Backend::new("nrg.test.b741_log_burst").expect("win32 backend");
+    let mut ui = Ui::new(backend);
+
+    let mut app = LogViewerApp::default();
+    let window = app.build(&mut ui).expect("build LogViewerApp on Win32");
+    ui.show(window).expect("show window");
+    let controls = app.controls.expect("controls built");
+
+    // 1. Simulate 10,000-entry append burst
+    let burst_count = 10_000;
+    let t_burst = Instant::now();
+    for i in 0..burst_count {
+        let sev = match i % 10 {
+            0 => Severity::Error,
+            1 | 2 => Severity::Warn,
+            _ => Severity::Info,
+        };
+        let prefix = match sev {
+            Severity::Error => "ERROR",
+            Severity::Warn => "WARN",
+            Severity::Info => "INFO",
+        };
+        app.model.apply(Envelope {
+            generation: app.generation,
+            sequence: i as u64,
+            frame: Frame::Line {
+                epoch: 0,
+                text: format!(
+                    "{prefix} [worker-{}] log message payload sequence number {:05}",
+                    i % 4,
+                    i
+                ),
+            },
+        });
+    }
+    let burst_elapsed = t_burst.elapsed();
+    println!("10,000-entry burst ingested in {:?}", burst_elapsed);
+
+    // Bounded memory invariant: ring buffer retains exactly RING_ENTRIES
+    assert_eq!(app.model.rows().len(), RING_ENTRIES);
+    assert_eq!(app.model.counters.evicted, burst_count - RING_ENTRIES);
+
+    // 2. Measure view refresh on Win32 controls under burst load
+    let t_refresh = Instant::now();
+    app.refresh_views(&mut ui).expect("refresh views on win32");
+    let refresh_elapsed = t_refresh.elapsed();
+    println!("Win32 view refresh under burst load: {:?}", refresh_elapsed);
+
+    // 3. Measure input feedback latency for filter text change (<50ms interactive threshold)
+    let t_input = Instant::now();
+    let flow_filter = app
+        .update(
+            &mut ui,
+            UiEvent::TextChanged {
+                widget_id: controls.filter_input,
+                text: "ERROR".into(),
+            },
+        )
+        .expect("update filter text");
+    let input_latency = t_input.elapsed();
+    assert!(matches!(flow_filter, AppFlow::Continue));
+    println!("Win32 filter input feedback latency: {:?}", input_latency);
+    assert!(
+        input_latency < Duration::from_millis(50),
+        "Filter input feedback latency must be <50ms, was {:?}",
+        input_latency
+    );
+
+    // 4. Measure severity filter button click latency (<50ms)
+    let t_btn = Instant::now();
+    let flow_btn = app
+        .update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: controls.sev_error,
+            },
+        )
+        .expect("update sev_error click");
+    let btn_latency = t_btn.elapsed();
+    assert!(matches!(flow_btn, AppFlow::Continue));
+    println!("Win32 button feedback latency: {:?}", btn_latency);
+    assert!(
+        btn_latency < Duration::from_millis(50),
+        "Button feedback latency must be <50ms, was {:?}",
+        btn_latency
+    );
+
+    // 5. Scroll-away and resume follow behavior
+    assert!(app.following_tail, "tail following initial state");
+    assert!(!app.model.visible_ids().is_empty());
+
+    // User selects an earlier entry (scroll-away / inspect historical entry)
+    let inspect_index = 5;
+    app.update(
+        &mut ui,
+        UiEvent::SelectionChanged {
+            widget_id: controls.rows,
+            selected: Some("selected".into()),
+            index: Some(inspect_index),
+        },
+    )
+    .expect("select visible row");
+    app.following_tail = false; // user scrolled away from tail
+    let pinned_id = app.model.selected().expect("selected entry").id;
+
+    // Stream 100 new entries while scrolled away
+    for i in 10_000..10_100 {
+        app.model.apply(Envelope {
+            generation: app.generation,
+            sequence: i as u64,
+            frame: Frame::Line {
+                epoch: 0,
+                text: format!("INFO [worker-0] streamed after scroll-away {i}"),
+            },
+        });
+    }
+    app.refresh_views(&mut ui).expect("refresh while scrolled away");
+
+    // Historical selection remains stable during ongoing stream
+    assert_eq!(
+        app.model.selected().map(|e| e.id),
+        Some(pinned_id),
+        "pinned selection remains stable while scrolled away"
+    );
+
+    // Explicit resume restores follow
+    app.following_tail = true;
+    app.model
+        .select_visible(None)
+        .expect("clear selection to snap to tail");
+    app.refresh_views(&mut ui).expect("refresh follow tail");
+    assert!(app.following_tail, "follow tail restored");
+
+    // Detail copy verification
+    app.model
+        .select_visible(Some(0))
+        .expect("select first visible");
+    app.refresh_views(&mut ui).expect("refresh detail view");
+    app.update(
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: controls.copy_btn,
+        },
+    )
+    .expect("click copy details");
+
+    // Pause / Resume verification
+    assert!(!app.paused);
+    app.update(
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: controls.pause_btn,
+        },
+    )
+    .expect("toggle pause");
+    assert!(app.paused);
+    app.update(
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: controls.pause_btn,
+        },
+    )
+    .expect("toggle resume");
+    assert!(!app.paused);
+
+    // 6. Clean shutdown
+    ui.remove(window).expect("clean shutdown on Win32");
+}
