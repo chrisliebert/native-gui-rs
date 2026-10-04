@@ -22,7 +22,7 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use nrg_core::access::AccessibleRole;
-use nrg_core::MockBackend;
+use crate::MockBackend;
 use nrg_core::error::{GuiError, GuiResult};
 use nrg_core::events::UiEvent;
 use nrg_core::ui::{Backend, LoopFlow, Ui};
@@ -320,57 +320,7 @@ impl MockBackend {
     }
 }
 
-/// The input path actually exercised by an operation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InputMode {
-    Simulated,
-    SemanticNative,
-    HardwareNative,
-}
-
-/// Per-widget support for an E2E operation.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Capability {
-    Supported { mode: InputMode },
-    Unsupported { reason: String },
-}
-
-/// Independently queried actions and observations.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Operation {
-    Click,
-    TypeText,
-    Check,
-    Text,
-    Checked,
-    Press,
-    Select,
-    SetValue,
-    Scroll,
-    DragTo,
-    Close,
-    Screenshot,
-}
-
-impl Operation {
-    /// Stable identifier used by unsupported-operation errors.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Click => "e2e.click",
-            Self::TypeText => "e2e.type_text",
-            Self::Check => "e2e.check",
-            Self::Text => "e2e.text",
-            Self::Checked => "e2e.checked",
-            Self::Press => "e2e.press",
-            Self::Select => "e2e.select",
-            Self::SetValue => "e2e.set_value",
-            Self::Scroll => "e2e.scroll",
-            Self::DragTo => "e2e.drag_to",
-            Self::Close => "e2e.close",
-            Self::Screenshot => "e2e.screenshot",
-        }
-    }
-}
+pub use nrg_core::{Capability, InputMode, Operation};
 
 /// Options for a bounded E2E wait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1012,62 +962,52 @@ impl<B: E2eBackend, H> Driver<B, H> {
             });
         }
 
-        #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-        {
-            if std::any::TypeId::of::<B>()
-                == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>()
-            {
-                let supported = match operation {
-                    Operation::Click => spec.kind == WidgetKind::Button,
-                    Operation::Text => matches!(
-                        spec.kind,
-                        WidgetKind::Button
-                            | WidgetKind::Label
-                            | WidgetKind::TextInput
-                            | WidgetKind::TextArea
-                            | WidgetKind::Checkbox
-                            | WidgetKind::Window
+        if self.backend_name() == "win32" {
+            let supported = match operation {
+                Operation::Click => spec.kind == WidgetKind::Button,
+                Operation::Text => matches!(
+                    spec.kind,
+                    WidgetKind::Button
+                        | WidgetKind::Label
+                        | WidgetKind::TextInput
+                        | WidgetKind::TextArea
+                        | WidgetKind::Checkbox
+                        | WidgetKind::Window
+                ),
+                Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
+                Operation::TypeText => {
+                    matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                }
+                Operation::Close => spec.kind == WidgetKind::Window,
+                Operation::SetValue => {
+                    matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox)
+                }
+                _ => false,
+            };
+            return Ok(if supported {
+                Capability::Supported {
+                    mode: InputMode::SemanticNative,
+                }
+            } else {
+                Capability::Unsupported {
+                    reason: format!(
+                        "{} has no Win32 E2E mapping for {:?}",
+                        operation.name(),
+                        spec.kind
                     ),
-                    Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
-                    Operation::TypeText => {
-                        matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
-                    }
-                    Operation::Close => spec.kind == WidgetKind::Window,
-                    Operation::SetValue => {
-                        matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox)
-                    }
-                    _ => false,
-                };
-                return Ok(if supported {
-                    Capability::Supported {
-                        mode: InputMode::SemanticNative,
-                    }
-                } else {
-                    Capability::Unsupported {
-                        reason: format!(
-                            "{} has no Win32 E2E mapping for {:?}",
-                            operation.name(),
-                            spec.kind
-                        ),
-                    }
-                });
-            }
+                }
+            });
         }
 
-        #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-        {
-            if std::any::TypeId::of::<B>()
-                == std::any::TypeId::of::<nrg_core::backend::linux_gtk::GtkBackend>()
-            {
-                let supported = match operation {
-                    Operation::Close => spec.kind == WidgetKind::Window,
-                    _ => false,
-                };
-                if supported {
-                    return Ok(Capability::Supported {
-                        mode: InputMode::SemanticNative,
-                    });
-                }
+        if self.backend_name() == "gtk" {
+            let supported = match operation {
+                Operation::Close => spec.kind == WidgetKind::Window,
+                _ => false,
+            };
+            if supported {
+                return Ok(Capability::Supported {
+                    mode: InputMode::SemanticNative,
+                });
             }
         }
 
@@ -1218,76 +1158,54 @@ impl<B: E2eBackend, H> Driver<B, H> {
             return self.mock_screenshot(target);
         }
 
-        #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-        {
-            if std::any::TypeId::of::<B>()
-                == std::any::TypeId::of::<nrg_core::backend::macos_cocoa::MacosBackend>()
-            {
-                let any_backend: &dyn std::any::Any = self.ui.backend();
-                if let Some(macos) =
-                    any_backend.downcast_ref::<nrg_core::backend::macos_cocoa::MacosBackend>()
-                {
-                    let (w, h, data) = match target {
-                        CaptureTarget::Window(wid) => macos.capture_window_rgba(wid, false)?,
-                        CaptureTarget::Element(loc) => {
-                            let elem = self.expect_one(&loc)?;
-                            macos.capture_widget_rgba(elem.widget_id)?
-                        }
-                        CaptureTarget::Viewport => {
-                            let window_id = self
-                                .ui
-                                .e2e_widget_specs()
-                                .into_iter()
-                                .find(|s| s.kind == WidgetKind::Window && self.ui.is_visible(s.id))
-                                .map(|s| s.id)
-                                .ok_or_else(|| {
-                                    GuiError::Backend(
-                                        "Cocoa capture: no active window for Viewport target"
-                                            .to_owned(),
-                                    )
-                                })?;
-                            macos.capture_window_rgba(window_id, true)?
-                        }
-                    };
-                    return Ok(CaptureImage::new(w, h, data));
+        if self.backend_name() == "cocoa" {
+            let (w, h, data) = match target {
+                CaptureTarget::Window(wid) => self.ui.backend().capture_window_rgba(wid, false)?,
+                CaptureTarget::Element(loc) => {
+                    let elem = self.expect_one(&loc)?;
+                    self.ui.backend().capture_widget_rgba(elem.widget_id)?
                 }
-            }
+                CaptureTarget::Viewport => {
+                    let window_id = self
+                        .ui
+                        .e2e_widget_specs()
+                        .find(|s| s.kind == WidgetKind::Window && self.ui.is_visible(s.id))
+                        .map(|s| s.id)
+                        .ok_or_else(|| {
+                            GuiError::Backend(
+                                "Cocoa capture: no active window for Viewport target"
+                                    .to_owned(),
+                            )
+                        })?;
+                    self.ui.backend().capture_window_rgba(window_id, true)?
+                }
+            };
+            return Ok(CaptureImage::new(w, h, data));
         }
 
-        #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-        {
-            if std::any::TypeId::of::<B>()
-                == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>()
-            {
-                let any_backend: &dyn std::any::Any = self.ui.backend();
-                if let Some(win32) =
-                    any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
-                {
-                    let (w, h, data) = match target {
-                        CaptureTarget::Window(wid) => win32.capture_window_rgba(wid, true)?,
-                        CaptureTarget::Element(loc) => {
-                            let elem = self.expect_one(&loc)?;
-                            win32.capture_widget_rgba(elem.widget_id)?
-                        }
-                        CaptureTarget::Viewport => {
-                            let window_id = self
-                                .ui
-                                .e2e_widget_specs()
-                                .into_iter()
-                                .find(|s| s.kind == WidgetKind::Window && self.ui.is_visible(s.id))
-                                .map(|s| s.id)
-                                .ok_or_else(|| {
-                                    GuiError::Backend(
-                                        "Win32 capture: no active window for Viewport target"
-                                            .to_owned(),
-                                    )
-                                })?;
-                            win32.capture_window_rgba(window_id, true)?
-                        }
-                    };
-                    return Ok(CaptureImage::new(w, h, data));
+        if self.backend_name() == "win32" {
+            let (w, h, data) = match target {
+                CaptureTarget::Window(wid) => self.ui.backend().capture_window_rgba(wid, true)?,
+                CaptureTarget::Element(loc) => {
+                    let elem = self.expect_one(&loc)?;
+                    self.ui.backend().capture_widget_rgba(elem.widget_id)?
                 }
-            }
+                CaptureTarget::Viewport => {
+                    let window_id = self
+                        .ui
+                        .e2e_widget_specs()
+                        .find(|s| s.kind == WidgetKind::Window && self.ui.is_visible(s.id))
+                        .map(|s| s.id)
+                        .ok_or_else(|| {
+                            GuiError::Backend(
+                                "Win32 capture: no active window for Viewport target"
+                                    .to_owned(),
+                            )
+                        })?;
+                    self.ui.backend().capture_window_rgba(window_id, true)?
+                }
+            };
+            return Ok(CaptureImage::new(w, h, data));
         }
 
         Err(GuiError::UnsupportedCapability("e2e.screenshot".to_owned()))
@@ -1936,24 +1854,8 @@ impl<B: E2eBackend, H> Driver<B, H> {
     }
 
     /// Returns the stable backend identifier string used for per-backend baseline directory paths.
-    pub fn backend_name() -> &'static str {
-        if std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>() {
-            "mock"
-        } else {
-            #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>() {
-                return "win32";
-            }
-            #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<nrg_core::backend::linux_gtk::GtkBackend>() {
-                return "gtk";
-            }
-            #[cfg(target_os = "macos")]
-            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<nrg_core::backend::macos_cocoa::MacosBackend>() {
-                return "cocoa";
-            }
-            "unknown"
-        }
+    pub fn backend_name(&self) -> &'static str {
+        self.ui.backend().backend_name()
     }
 
     /// Compares a screenshot with an expected baseline image and options, without erroring on mismatch.
@@ -2155,11 +2057,8 @@ where
                             break;
                         }
                     }
-                    #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-                    {
-                        if self.win32_type_text(element.widget_id, text)? {
-                            break;
-                        }
+                    if self.ui.backend_mut().native_type_text(element.widget_id, text)? {
+                        break;
                     }
                     return Err(GuiError::UnsupportedWidget("e2e.type_text"));
                 }
@@ -2207,11 +2106,8 @@ where
                             break;
                         }
                     }
-                    #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-                    {
-                        if self.win32_check(element.widget_id, checked)? {
-                            break;
-                        }
+                    if self.ui.backend_mut().native_click(element.widget_id)? {
+                        break;
                     }
                     return Err(GuiError::UnsupportedWidget("e2e.check"));
                 }
@@ -2337,16 +2233,11 @@ where
                 mock.e2e_mock_close(element.widget_id)?;
             }
         } else {
-            #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-            {
-                if self.win32_close(element.widget_id)? {
-                    // Closed via Win32 WM_CLOSE
-                } else {
-                    return Err(GuiError::UnsupportedWidget("e2e.close"));
-                }
+            if self.ui.backend_mut().native_close(element.widget_id)? {
+                // Closed via native WM_CLOSE
+            } else {
+                return Err(GuiError::UnsupportedWidget("e2e.close"));
             }
-            #[cfg(not(all(target_os = "windows", feature = "windows-backend")))]
-            return Err(GuiError::UnsupportedWidget("e2e.close"));
         }
         self.complete_action(started)
     }
@@ -2415,7 +2306,7 @@ where
         options: &ImageDiffOptions,
     ) -> GuiResult<ImageDiffResult> {
         let actual = self.screenshot(target.clone())?;
-        let backend_name = Self::backend_name();
+        let backend_name = self.backend_name();
 
         let base_dir = std::env::var("NRG_E2E_BASELINES_DIR")
             .map(std::path::PathBuf::from)
@@ -2491,165 +2382,6 @@ where
     }
 }
 
-#[cfg(all(target_os = "windows", feature = "windows-backend"))]
-impl<B: E2eBackend, H> Driver<B, H> {
-    fn win32_read_text(&self, widget_id: WidgetId) -> GuiResult<Option<String>> {
-        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETTEXT, WM_GETTEXTLENGTH};
-        let is_win32 = std::any::TypeId::of::<B>()
-            == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>();
-        if !is_win32 {
-            return Ok(None);
-        }
-        let any_backend: &dyn std::any::Any = self.ui.backend();
-        if let Some(win32) =
-            any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
-        {
-            if let Ok(handle) = Backend::native_handle(win32, widget_id) {
-                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
-                unsafe {
-                    let len = SendMessageW(
-                        hwnd,
-                        WM_GETTEXTLENGTH,
-                        Some(WPARAM(0)),
-                        Some(LPARAM(0)),
-                    )
-                    .0 as usize;
-                    let mut buf = vec![0u16; len + 1];
-                    let copied = SendMessageW(
-                        hwnd,
-                        WM_GETTEXT,
-                        Some(WPARAM(buf.len())),
-                        Some(LPARAM(buf.as_mut_ptr() as _)),
-                    )
-                    .0 as usize;
-                    buf.truncate(copied);
-                    return Ok(Some(String::from_utf16_lossy(&buf)));
-                }
-            }
-        }
-        Ok(None)
-    }
-
-    fn win32_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
-        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
-        const BST_CHECKED: isize = 1;
-        let is_win32 = std::any::TypeId::of::<B>()
-            == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>();
-        if !is_win32 {
-            return Ok(None);
-        }
-        let any_backend: &dyn std::any::Any = self.ui.backend();
-        if let Some(win32) =
-            any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
-        {
-            if let Ok(handle) = Backend::native_handle(win32, widget_id) {
-                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
-                unsafe {
-                    let state = SendMessageW(
-                        hwnd,
-                        BM_GETCHECK,
-                        Some(WPARAM(0)),
-                        Some(LPARAM(0)),
-                    );
-                    return Ok(Some(state.0 == BST_CHECKED));
-                }
-            }
-        }
-        Ok(None)
-    }
-
-    fn win32_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<bool> {
-        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_CLICK, BM_SETCHECK};
-        const BST_CHECKED: usize = 1;
-        const BST_UNCHECKED: usize = 0;
-        let is_win32 = std::any::TypeId::of::<B>()
-            == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>();
-        if !is_win32 {
-            return Ok(false);
-        }
-        let any_backend: &dyn std::any::Any = self.ui.backend();
-        if let Some(win32) =
-            any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
-        {
-            if let Ok(handle) = Backend::native_handle(win32, widget_id) {
-                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
-                unsafe {
-                    let param = if checked {
-                        BST_CHECKED
-                    } else {
-                        BST_UNCHECKED
-                    };
-                    SendMessageW(
-                        hwnd,
-                        BM_SETCHECK,
-                        Some(WPARAM(param)),
-                        Some(LPARAM(0)),
-                    );
-                    SendMessageW(hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
-                    return Ok(true);
-                }
-            }
-        }
-        Ok(false)
-    }
-
-    fn win32_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<bool> {
-        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
-        const EM_REPLACESEL: u32 = 0x00C2;
-        let is_win32 = std::any::TypeId::of::<B>()
-            == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>();
-        if !is_win32 {
-            return Ok(false);
-        }
-        let any_backend: &dyn std::any::Any = self.ui.backend();
-        if let Some(win32) =
-            any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
-        {
-            if let Ok(handle) = Backend::native_handle(win32, widget_id) {
-                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
-                let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-                unsafe {
-                    SendMessageW(
-                        hwnd,
-                        EM_REPLACESEL,
-                        Some(WPARAM(1)),
-                        Some(LPARAM(wide.as_ptr() as _)),
-                    );
-                    return Ok(true);
-                }
-            }
-        }
-        Ok(false)
-    }
-
-    fn win32_close(&mut self, widget_id: WidgetId) -> GuiResult<bool> {
-        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
-        let is_win32 = std::any::TypeId::of::<B>()
-            == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>();
-        if !is_win32 {
-            return Ok(false);
-        }
-        let any_backend: &dyn std::any::Any = self.ui.backend();
-        if let Some(win32) =
-            any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
-        {
-            if let Ok(handle) = Backend::native_handle(win32, widget_id) {
-                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
-                unsafe {
-                    SendMessageW(hwnd, WM_CLOSE, Some(WPARAM(0)), Some(LPARAM(0)));
-                    return Ok(true);
-                }
-            }
-        }
-        Ok(false)
-    }
-}
-
 /// A detached handle to one widget in a single driver session.
 #[derive(Debug, Clone)]
 pub struct Element {
@@ -2670,11 +2402,8 @@ impl Element {
         match driver.ui.backend().e2e_text(self.widget_id) {
             Ok(text) => Ok(text),
             Err(GuiError::UnsupportedWidget(_)) => {
-                #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-                {
-                    if let Some(text) = driver.win32_read_text(self.widget_id)? {
-                        return Ok(text);
-                    }
+                if let Some(text) = driver.ui.backend().native_read_text(self.widget_id)? {
+                    return Ok(text);
                 }
                 let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
                 if is_mock {
@@ -2694,11 +2423,8 @@ impl Element {
         match driver.ui.backend().e2e_checked(self.widget_id) {
             Ok(checked) => Ok(checked),
             Err(GuiError::UnsupportedWidget(_)) => {
-                #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-                {
-                    if let Some(checked) = driver.win32_read_checked(self.widget_id)? {
-                        return Ok(checked);
-                    }
+                if let Some(checked) = driver.ui.backend().native_read_checked(self.widget_id)? {
+                    return Ok(checked);
                 }
                 let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
                 if is_mock {

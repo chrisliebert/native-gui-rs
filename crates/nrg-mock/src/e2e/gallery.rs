@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nrg_core::MockBackend;
+use crate::MockBackend;
 use nrg_core::error::{GuiError, GuiResult};
 use nrg_core::events::UiEvent;
 use nrg_core::ui::{LoopFlow, Ui};

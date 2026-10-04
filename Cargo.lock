@@ -1220,6 +1220,9 @@ name = "nrg-mock"
 version = "1.0.0"
 dependencies = [
  "nrg-core",
+ "serde",
+ "serde_json",
+ "taffy",
 ]
 
 [[package]]

@@ -8,7 +8,15 @@ license.workspace = true
 
 [dependencies]
 nrg-core = { workspace = true }
+taffy = { workspace = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 
 [features]
 default = []
 e2e = []
+serde = ["dep:serde", "dep:serde_json", "nrg-core/serde"]
+property-grid = ["nrg-core/property-grid"]
+windows-backend = []
+gtk-backend = []
+cocoa-backend = []
