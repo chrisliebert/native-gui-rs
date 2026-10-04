@@ -19,7 +19,11 @@ serde_json = { workspace = true, optional = true }
 ash = { workspace = true, optional = true }
 
 [dev-dependencies]
-nrg-mock = { workspace = true }
+# Path-only (no `version`) so cargo strips this dev-dependency from the
+# published `.crate` (B-824). A versioned dev-dependency keeps `nrg-mock` as a
+# registry requirement, which blocks the first publish until `nrg-mock` itself
+# is on crates.io - a cycle, because `nrg-mock` depends on `nrg-core`.
+nrg-mock = { path = "../nrg-mock" }
 
 [features]
 default = ["serde"]
