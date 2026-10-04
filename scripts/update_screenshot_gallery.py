@@ -787,7 +787,11 @@ def generate_gallery_section(manifest: Dict[str, Any], section: str) -> str:
         ex_id = entry["id"]
         twin = mock_twin_for(ex_id)
         label = entry["title"] if category == "application" else f"`{ex_id}`"
-        source = f"[{label}](../examples/{ex_id}.rs)"
+        # Links are emitted into docs/examples-index.md, so the relative depth
+        # is ../apps/nrg-examples/examples/... . The root `examples/` is an
+        # untracked junction, so emitting a root-relative link would break on a
+        # clean clone (B-864, regressing B-863).
+        source = f"[{label}](../apps/nrg-examples/examples/{ex_id}.rs)"
         if category == "application":
             row = [source, f"`{ex_id}`", f"`{twin}`" if twin else "—"]
         else:
@@ -882,7 +886,7 @@ def verify_gallery_and_manifest(
                 if heading not in text:
                     errors.append(f"Examples index is missing the heading '{heading}'")
             # Every generated source link must resolve.
-            for rel_path in re.findall(r"\]\((\.\./examples/[^)\s]+\.rs)\)", text):
+            for rel_path in re.findall(r"\]\((\.\./apps/nrg-examples/examples/[^)\s]+\.rs)\)", text):
                 if not (examples_index_md_path.parent / rel_path).resolve().is_file():
                     errors.append(f"Examples index references a missing example: {rel_path}")
 
