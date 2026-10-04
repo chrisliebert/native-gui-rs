@@ -3064,6 +3064,27 @@ impl<B: Backend> Ui<B> {
                     continue;
                 }
                 if let Ok(layout) = self.taffy.layout(*node) {
+                    if std::env::var_os("NRG_LAYOUT_PROBE").is_some() {
+                        let kind = self
+                            .widgets
+                            .get(id)
+                            .map(|spec| format!("{:?}", spec.kind))
+                            .unwrap_or_default();
+                        let style = self.taffy.style(*node).cloned().ok();
+                        println!(
+                            "TAFFY id={:?} kind={} rect=({},{},{},{}) size_style={:?} min_size={:?} grow={:?} dir={:?}",
+                            id.0,
+                            kind,
+                            layout.location.x,
+                            layout.location.y,
+                            layout.size.width,
+                            layout.size.height,
+                            style.as_ref().map(|s| (s.size.width, s.size.height)),
+                            style.as_ref().map(|s| (s.min_size.width, s.min_size.height)),
+                            style.as_ref().map(|s| s.flex_grow),
+                            style.as_ref().map(|s| s.flex_direction),
+                        );
+                    }
                     let is_hidden = self.is_effectively_hidden(*id);
                     let (w, h) = if is_hidden {
                         (0, 0)
