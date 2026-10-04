@@ -336,7 +336,7 @@
 ### `NRG_*` window-property prefix correction (2026-10-04 UTC)
 
 - Trigger: B-867. The Win32 backend has always installed and consumed window
-  properties under the `NRG_*` prefix (all 27 names verified in
+  properties under the `NRG_*` prefix (all 26 distinct names verified in
   `crates/nrg-win32/src/lib.rs`); live documentation still named them `NGRS_*`.
   Corrected the window-property names only (no prose or claim changes) in
   `part-2-building-applications/ch-12-themes-styling-artprov.md` (1) and
