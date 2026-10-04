@@ -22,7 +22,7 @@ OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/linux/widgets"
 LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.0"
 FEATURE=""
-XVFB_ARGS="-a -s -screen 0 1440x900x24"
+XVFB_ARGS=(-a -s "-screen 0 1440x900x24")
 
 usage() {
   cat <<'EOF'
@@ -103,9 +103,9 @@ if [[ -z "${NGRS_SCREENSHOT_UNDER_XVFB:-}" ]]; then
   if command -v xvfb-run >/dev/null 2>&1; then
     export NGRS_SCREENSHOT_UNDER_XVFB=1
     if [[ "${#ORIGINAL_ARGS[@]}" -gt 0 ]]; then
-      exec xvfb-run ${XVFB_ARGS} "$0" "${ORIGINAL_ARGS[@]}"
+      exec xvfb-run "${XVFB_ARGS[@]}" bash "$0" "${ORIGINAL_ARGS[@]}"
     fi
-    exec xvfb-run ${XVFB_ARGS} "$0"
+    exec xvfb-run "${XVFB_ARGS[@]}" bash "$0"
   fi
   echo "Refusing to capture: xvfb-run was not found and this script is not running under Xvfb." >&2
   echo "Install xvfb (e.g. 'sudo apt-get install -y xvfb') so captures cannot pick up the live desktop." >&2
