@@ -23,6 +23,18 @@ flowchart TD
     C --> R["9. Re-examination (optional) & report"]
 ```
 
+## Git discipline (non-negotiable)
+
+The cycle **never mutates git state**. It reviews, builds, and reports; the operator commits. This holds in every phase and every lane:
+
+- **Never commit or push.** No `git commit`, `git push`, `git tag`, or force-push.
+- **Never rewrite history or discard work.** No `git reset`, `git rebase`, `git merge`, `git cherry-pick`, `git revert`, `git checkout`, `git switch`, `git restore`, `git stash`, `git clean`, `git rm`, or `git branch -D` — and never discard another session's uncommitted work.
+- **Read-only git is expected**: `git status`, `git log`, `git show`, `git diff`, `git blame`, `git grep`, `git ls-files`, `git rev-parse`.
+- **Repair without git writes.** To restore a corrupted file, *read* the good bytes from a revision (`git show <rev>:<path>`) and write the file back with the normal file-write path; do not use `git restore`/`checkout`/`reset`.
+- **Clean up only your own debris**, with non-git means; if a lane left conflicting changes, release its claim and report rather than resetting.
+
+When a phase seems to need a git write, stop and report it as a blocker.
+
 ## Inputs and defaults
 
 | Input | Default | Notes |
@@ -42,7 +54,7 @@ The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle 
 ## Phase 0 — Preflight and baseline
 
 1. **Host + matrix.** Load `test-matrix`; detect the OS and run the runnable cells (Mock L0–L2 everywhere; native cells for this host). A red baseline is fixed or filed **before** review — otherwise every later phase inherits noise. On macOS also follow `macos-verify` for the cross-target check.
-2. **Repo state.** `git --no-pager status --short` and `git --no-pager log --oneline -5`. Note uncommitted work from sibling sessions; never stash, reset, or revert it.
+2. **Repo state.** `git --no-pager status --short` and `git --no-pager log --oneline -5`. Note uncommitted work from sibling sessions; never stash, reset, revert, restore, or clean it (see *Git discipline*).
 3. **Backlog health.** `python scripts/check_backlog.py` must report 0 issues. Record open/claimed counts and the highest `B-` id. If rows are `claimed` by a live sibling wave, **do not start a parallel cycle** — join or wait (see `dispatch-wave` Step 4). Claims older than 24 h are flagged by the checker; release them with a note only when the owner is clearly gone.
 4. **Repo checkers (baseline).** `python scripts/check_corruption.py`, `python scripts/check_mojibake.py`, `python scripts/check_claims.py`, `python scripts/check_example_coverage.py`, `python scripts/check_book.py`, `python scripts/update_screenshot_gallery.py --verify`. A corruption finding is a **P0** — repair it (see *Corruption guard and repair*) before review. Pre-existing failures become backlog rows, not silent fixes.
 5. **Stale processes.** No running example binaries or capture scripts (`pgrep -fl "capture_|gui_"` on Unix; `scripts/check_stale_target_processes.ps1` on Windows). Leftover windows contaminate captures.
@@ -56,7 +68,7 @@ An agent file write can silently replace a file's body with a "summary" that pro
 
 1. **Detect.** `python scripts/check_corruption.py` — fails on placeholder signatures in tracked text files (a bracketed promise that the full original content survives, an ellipsis-only `// ...` comment, a claim that previous rows were retained, an assertion that nothing was lost), and on ellipsis placeholder comments left in Rust source. A finding is a **P0**: stop, do not gate, repair first.
 2. **Cross-check deletions the signatures cannot see.** `git log --numstat --format='%h %s' -40`, and flag any file that shrank by more than half with no matching rewrite — especially `.rs`, `.md`, `.json`. Commit messages lie ("normalize line endings", "reorganize book"), so trust the numbers, not the subject.
-3. **Repair** from the revision that predates the corrupting commit — never the corrupting commit, never HEAD: `git restore --source=<corrupting_commit>^ -- <path>`. Confirm the restored file is the real content (line count, `cargo check`, and the checker that owns it — `check_book.py`, `check_claims.py`, `check_backlog.py`), then record the corrupting commit and the restore source in the cycle section.
+3. **Repair without git writes.** Read the good bytes from the revision that predates the corrupting commit — never the corrupting commit, never HEAD — with a read-only command (for example `git show <corrupting_commit>^:<path>`), and write the file back through the normal file-write path. Never `git restore`, `git checkout`, or `git reset` (see *Git discipline*). Confirm the restored file is the real content (line count, `cargo check`, and the checker that owns it — `check_book.py`, `check_claims.py`, `check_backlog.py`), then record the corrupting commit and the source revision in the cycle section.
 4. **Re-verify.** Re-run the guard plus the phase's other checkers; only then resume the cycle.
 
 Never "fix" corruption by editing the stub or deleting the file — that erases both the evidence and the content. Corrupting commits stay in history; the repair is a normal forward commit.
@@ -194,8 +206,8 @@ actually touched, not another architecture defense or screenshot review.
 4. **Status docs.** Sync `docs/quality/testing-matrix.md`, the widget reference/README widget table (when widgets changed), and roadmap status — never overstate capability.
 5. **Release notes.** Add `CHANGELOG.md` `[Unreleased]` entries for meaningful work; review `README.md` messaging for accuracy.
 6. **Backlog hygiene.** All cycle rows are `done` with dated verification evidence or are explicitly gated/open with a blocker note; follow the archive convention noted at the top of `docs/backlog.md` if the done tail is being archived. `python scripts/check_backlog.py` clean.
-7. **Commits.** Do not commit unless the user asked; offer a checkpoint commit (with the Co-authored-by trailer) in the report.
-8. **Clean working tree.** Ensure `git status` reports nothing to commit; all accepted changes are committed or cleanly finalized, and no uncommitted modifications or dirty editor buffers remain to prompt the user.
+7. **No commits.** The cycle never commits or runs any destructive git command (see *Git discipline*). Leave the work as a reviewable diff and hand off to the operator, who commits.
+8. **Clean handoff.** `git status` shows only the cycle's intended changes — no broken fragments, scratch files, or dirty editor buffers. Do not commit, reset, or clean to tidy up; report anything that would need it.
 
 ## Phase 9 — Re-examination (optional) and report
 
@@ -222,7 +234,7 @@ Final report:
 - [ ] Post-wave bug hunt completed or explicitly skipped; findings fixed with regression coverage or left gated/open with evidence.
 - [ ] Stop reason recorded; gated rows listed with their closing lane.
 - [ ] Book, claims ledger, changelog, and status docs synchronized; all checkers green.
-- [ ] Working tree is clean (`git status` reports nothing to commit); no dirty editor buffers or uncommitted debris left behind.
+- [ ] The cycle committed nothing and ran no destructive git command; `git status` shows only the cycle's intended changes, with no dirty editor buffers or debris (see *Git discipline*).
 
 ## Related skills
 
