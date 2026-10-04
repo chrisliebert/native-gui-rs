@@ -422,6 +422,7 @@ impl Server {
                     "properties": {
                         "scenario": { "type": "string", "description": "Scenario name or filter string." },
                         "backend": { "type": "string", "enum": ["mock", "gtk", "win32", "cocoa"], "description": "Backend override passed via NRG_E2E_BACKEND." },
+                        "suite": { "type": "string", "enum": ["lib", "reference"], "description": "Which suite to run: the library unit suite (default) or the tests/e2e_reference_suites.rs integration suite." },
                         "timeout": { "type": "integer", "minimum": 1, "maximum": 1800, "description": "Seconds; defaults to 300." },
                         "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400, "description": "Log lines returned in tail; defaults to 60." },
                     },
@@ -456,6 +457,25 @@ impl Server {
                     "additionalProperties": false,
                 },
             },
+            {
+                "name": "e2e_artifacts",
+                "description": "Lists a scenario's artifact bundle (screenshot, widget tree, events log, error report) and previews the error and event tail. Runs the scenario first when no bundle exists. Exec class.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "scenario": { "type": "string", "description": "Scenario name whose artifact bundle to inspect." },
+                        "timeout": { "type": "integer", "minimum": 1, "maximum": 1800 },
+                        "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400 },
+                    },
+                    "required": ["scenario"],
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "e2e_scenarios",
+                "description": "Lists the E2E scenario names registered in the library, harness, and reference suites (static scan). Read-only.",
+                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+            },
         ])
     }
 
@@ -476,6 +496,8 @@ impl Server {
             "e2e_run" => verify::e2e_run(&self.repo_root, arguments),
             "e2e_screenshot" => verify::e2e_screenshot(&self.repo_root, arguments),
             "e2e_tree" => verify::e2e_tree(&self.repo_root, arguments),
+            "e2e_artifacts" => verify::e2e_artifacts(&self.repo_root, arguments),
+            "e2e_scenarios" => verify::e2e_scenarios(&self.repo_root, arguments),
             "widget_props" => authoring::widget_props(arguments),
             "ui_snippet" => authoring::ui_snippet(arguments),
             "design_validate" => design::design_validate(&self.repo_root, arguments),
@@ -730,7 +752,9 @@ mod tests {
                 "new_example_pair",
                 "e2e_run",
                 "e2e_screenshot",
-                "e2e_tree"
+                "e2e_tree",
+                "e2e_artifacts",
+                "e2e_scenarios"
             ]
         );
         for tool in tools {
