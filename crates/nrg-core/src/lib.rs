@@ -120,27 +120,24 @@ pub use window_state::{
 };
 
 // ---------------------------------------------------------------------------
-// Test-only Mock backend (B-880)
+// Test-only Mock backend (B-880 resolved)
 // ---------------------------------------------------------------------------
 //
-// The unit tests in `ui.rs`, `declarative.rs`, `bindings.rs`, and `advanced.rs`
-// drive the shared Mock backend to assert the `Ui` contract. They cannot use
-// the `nrg-mock` crate directly: a crate's unit tests are compiled into a
-// *distinct* crate identity from the rlib that `nrg-mock` was built against, so
-// `nrg-mock`'s `impl Backend for MockBackend` satisfies the rlib's `Backend`,
-// not the test build's (`E0277`: "the trait `ui::Backend` is not implemented
-// for `MockBackend`"). A dev-dependency on `nrg-mock` cannot fix that.
+// Unit tests in `ui.rs`, `declarative.rs`, `bindings.rs`, and `advanced.rs` use
+// the shared Mock backend. A direct dependency on `nrg-mock` does not work for
+// `#[cfg(test)]` because tests compile as a distinct crate. We therefore embed
+// `nrg-mock/src/lib.rs` under this crate's identity (via `extern crate self as nrg_core`
+// and the `test_support` module). The module is `#[cfg(test)]`-gated only.
 //
-// Compiling the Mock backend's own source into this test build, under this
-// crate's identity, makes its `impl Backend for MockBackend` target exactly the
-// `Backend` these unit tests use. `extern crate self as nrg_core` lets the
-// included source's `use nrg_core::…` paths resolve back to this crate. All of
-// it is `#[cfg(test)]`-gated: the library, its examples, and a packaged release
-// never compile or reference it.
+// See `crates/nrg-core/Cargo.toml` dev-dependency note and the CI step that
+// runs `cargo check -p nrg-core --all-targets`.
 #[cfg(test)]
 extern crate self as nrg_core;
 
 #[cfg(test)]
 #[doc(hidden)]
+// The included source is `nrg-mock`'s, so its `#[cfg(feature = "e2e")]` gates
+// are never expected in this crate's feature set; they stay disabled here.
+#[allow(unexpected_cfgs)]
 #[path = "../../nrg-mock/src/lib.rs"]
 pub mod test_support;

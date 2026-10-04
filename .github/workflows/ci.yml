@@ -81,6 +81,16 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo nextest run --profile ci
 
+      # B-880: `crates/nrg-core` is not in the workspace `default-members`, so
+      # `cargo nextest run` (and plain `cargo test`) never compile its own test
+      # targets — the in-crate `#[cfg(test)]` modules silently rotted after the
+      # Mock backend moved out to `nrg-mock`. Type-check every nrg-core target
+      # (unit, integration, and example) with every feature, so the
+      # feature-gated modules (`property-grid`, ...) cannot go dark again.
+      - name: Check nrg-core test targets (B-880)
+        if: matrix.backend == 'mock'
+        run: cargo check -p nrg-core --all-targets --all-features
+
       # Backlog B-328 / DEFENSE-003: the cores under `examples/common/` carry
       # their own unit tests (wysiwyg editor, file manager, paint engine, photo
       # gallery, calculator, ...) that `cargo check --examples` only compiles.

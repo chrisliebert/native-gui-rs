@@ -890,25 +890,32 @@ pub struct DataGridState {
     /// metric/model mutation; the reader also rebuilds when the DPI or the
     /// model dimensions stop matching, so a depleted cache can never be served.
     metrics: RefCell<Option<GridMetrics>>,
+    /// B-872: bumped by `invalidate_grid_metrics`. A generation counter (not a
+    /// `borrow_mut`) keeps invalidation panic-free when a read already holds a
+    /// shared borrow of `metrics` — e.g. a scrollbar update re-enters
+    /// `WM_SIZE` mid-read; the next read sees the new generation and rebuilds.
+    metrics_generation: Cell<u64>,
 }
 
 impl DataGridState {
     /// Effective metrics for `dpi`, built on first use and reused until a
-    /// mutation clears the slot or the cached DPI/model shape stops matching
-    /// (B-872). Callers share the same view the paint pass uses.
+    /// mutation bumps the generation or the cached DPI/model shape stops
+    /// matching (B-872). Callers share the same view the paint pass uses.
     fn grid_metrics(&self, dpi: u32) -> Ref<'_, GridMetrics> {
+        let generation = self.metrics_generation.get();
         let stale = {
             // Shared peek: no long-lived mutable borrow, so the rebuild below
             // can read `self.model` while the slot is merely inspected.
             let slot = self.metrics.borrow();
             slot.as_ref().is_none_or(|metrics| {
-                metrics.dpi != dpi
+                metrics.generation != generation
+                    || metrics.dpi != dpi
                     || metrics.row_heights.len() != self.model.row_count()
                     || metrics.col_widths.len() != self.model.col_count()
             })
         };
         if stale {
-            let fresh = GridMetrics::build(self, dpi);
+            let fresh = GridMetrics::build(self, dpi, generation);
             *self.metrics.borrow_mut() = Some(fresh);
         }
         Ref::map(self.metrics.borrow(), |slot| {
@@ -917,10 +924,12 @@ impl DataGridState {
         })
     }
 
-    /// Drops the cached metrics after a row/column/metric/model or DPI
-    /// mutation (B-872).
+    /// Marks the cached metrics stale after a row/column/metric/model or DPI
+    /// mutation (B-872). Only bumps a generation counter so it can never panic
+    /// against an in-flight borrow.
     fn invalidate_grid_metrics(&self) {
-        self.metrics.borrow_mut().take();
+        self.metrics_generation
+            .set(self.metrics_generation.get().wrapping_add(1));
     }
 }
 
@@ -932,6 +941,8 @@ impl DataGridState {
 /// size change invalidates them.
 #[derive(Debug, Clone)]
 struct GridMetrics {
+    /// `DataGridState::metrics_generation` the sizes were built for.
+    generation: u64,
     /// `data_grid_window_dpi` value the sizes were scaled for.
     dpi: u32,
     row_heights: Vec<i32>,
@@ -944,7 +955,7 @@ impl GridMetrics {
     /// Builds the effective metrics for `state` at `dpi`: stored overrides
     /// where present (non-positive values fall back), the DPI-scaled default
     /// otherwise, plus the `max(1)`-clamped prefix sums.
-    fn build(state: &DataGridState, dpi: u32) -> Self {
+    fn build(state: &DataGridState, dpi: u32, generation: u64) -> Self {
         let default_height = data_grid_default_row_height(dpi);
         let default_width = data_grid_default_col_width(dpi);
         let row_heights: Vec<i32> = (0..state.model.row_count())
@@ -970,6 +981,7 @@ impl GridMetrics {
         let row_tops = data_grid_prefix_tops(&row_heights);
         let col_tops = data_grid_prefix_tops(&col_widths);
         Self {
+            generation,
             dpi,
             row_heights,
             col_widths,
@@ -1038,15 +1050,15 @@ unsafe fn data_grid_cell_at(
     unsafe {
         use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
 
+        // Scroll positions first: the cached-metrics borrow then spans only
+        // pure math, never a native call that could re-enter (B-872).
         let dpi = data_grid_window_dpi(hwnd);
-        let metrics = state.grid_metrics(dpi);
-        let row_tops = &metrics.row_tops;
-        let col_tops = &metrics.col_tops;
         let scroll_x = GetScrollPos(hwnd, SB_HORZ);
         let scroll_y = GetScrollPos(hwnd, SB_VERT);
+        let metrics = state.grid_metrics(dpi);
 
-        let row = data_grid_axis_cell(y, scroll_y, &row_tops, state.frozen_rows);
-        let col = data_grid_axis_cell(x, scroll_x, &col_tops, state.frozen_cols);
+        let row = data_grid_axis_cell(y, scroll_y, &metrics.row_tops, state.frozen_rows);
+        let col = data_grid_axis_cell(x, scroll_x, &metrics.col_tops, state.frozen_cols);
         let max_row = state.model.row_count().saturating_sub(1);
         let max_col = state.model.col_count().saturating_sub(1);
         (row.min(max_row), col.min(max_col))
@@ -1095,6 +1107,7 @@ unsafe fn grid_state_or_create(
             row_heights: std::collections::HashMap::new(),
             col_widths: std::collections::HashMap::new(),
             metrics: RefCell::new(None),
+            metrics_generation: Cell::new(0),
         });
         let raw = Box::into_raw(state);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw as isize);
@@ -1110,9 +1123,15 @@ fn refresh_data_grid_scrollbars(hwnd: windows::Win32::Foundation::HWND, state: &
         GetClientRect, SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE, SIF_RANGE,
     };
     let dpi = data_grid_window_dpi(hwnd);
-    let metrics = state.grid_metrics(dpi);
-    let total_height: i32 = metrics.row_heights.iter().sum();
-    let total_width: i32 = metrics.col_widths.iter().sum();
+    // Scoped: the cached-metrics borrow must not span the scrollbar calls
+    // below, which can re-enter the grid's `WM_SIZE` handler (B-872).
+    let (total_height, total_width) = {
+        let metrics = state.grid_metrics(dpi);
+        (
+            metrics.row_heights.iter().sum::<i32>(),
+            metrics.col_widths.iter().sum::<i32>(),
+        )
+    };
     let mut rect = windows::Win32::Foundation::RECT::default();
     let _ =
     // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
@@ -4778,17 +4797,21 @@ unsafe fn grid_row_screen_rect(hwnd: HWND, row: usize) -> Option<RECT> {
             return None;
         }
         let dpi = data_grid_window_dpi(hwnd);
-        let metrics = state.grid_metrics(dpi);
-        let row_tops = &metrics.row_tops;
-        let col_total: i32 = metrics.col_widths.iter().sum();
         let scroll_y = GetScrollPos(hwnd, SB_VERT);
-        let frozen_band = row_tops.get(state.frozen_rows).copied().unwrap_or(0);
         let frozen = row < state.frozen_rows;
-        let top = if frozen {
-            row_tops[row]
-        } else {
-            row_tops[row] - scroll_y
+        // Scoped: the cached-metrics borrow must not span the native
+        // geometry calls below, which can re-enter the window procedure (B-872).
+        let (frozen_band, row_top, row_bottom, col_total) = {
+            let metrics = state.grid_metrics(dpi);
+            let row_tops = &metrics.row_tops;
+            (
+                row_tops.get(state.frozen_rows).copied().unwrap_or(0),
+                row_tops[row],
+                row_tops[row + 1],
+                metrics.col_widths.iter().sum::<i32>(),
+            )
         };
+        let top = if frozen { row_top } else { row_top - scroll_y };
         let mut client = RECT::default();
         let _ = GetClientRect(hwnd, &mut client);
         let (clip_top, clip_bottom) = if frozen {
@@ -4797,7 +4820,7 @@ unsafe fn grid_row_screen_rect(hwnd: HWND, row: usize) -> Option<RECT> {
             (frozen_band, client.bottom)
         };
         let top = top.max(clip_top);
-        let bottom = row_tops[row + 1].min(clip_bottom);
+        let bottom = row_bottom.min(clip_bottom);
         let right = col_total.min(client.right).max(0);
         if bottom <= top || right <= 0 {
             return None;
@@ -4836,12 +4859,15 @@ unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
             return;
         }
         let dpi = data_grid_window_dpi(hwnd);
-        let metrics = state.grid_metrics(dpi);
-        let row_tops = &metrics.row_tops;
-        let target = if row < state.frozen_rows {
-            0
-        } else {
-            row_tops[row]
+        // Scoped: the cached-metrics borrow must not span the scroll calls
+        // below, which can re-enter the window procedure (B-872).
+        let target = {
+            let metrics = state.grid_metrics(dpi);
+            if row < state.frozen_rows {
+                0
+            } else {
+                metrics.row_tops[row]
+            }
         };
         let mut info = SCROLLINFO {
             cbSize: size_of::<SCROLLINFO>() as u32,
@@ -8006,9 +8032,14 @@ impl Backend for Win32Backend {
                         GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
                     };
                     let state = grid_state_or_create(hwnd)?;
-                    let metrics = (*state).grid_metrics(data_grid_window_dpi(hwnd));
-                    let tops = &metrics.row_tops;
-                    let target = tops[index.min(tops.len() - 1)];
+                    // Scoped: the cached-metrics borrow must not span the
+                    // scroll calls below, which can re-enter the window
+                    // procedure (B-872).
+                    let target = {
+                        let metrics = (*state).grid_metrics(data_grid_window_dpi(hwnd));
+                        let tops = &metrics.row_tops;
+                        tops[index.min(tops.len() - 1)]
+                    };
                     let mut si = SCROLLINFO {
                         cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
                         fMask: SIF_ALL,
@@ -8205,6 +8236,7 @@ impl Backend for Win32Backend {
                 // A model swap invalidates the metrics, so start with an empty
                 // cache (B-872).
                 metrics: RefCell::new(None),
+                metrics_generation: Cell::new(0),
             });
             let thin_ptr = Box::into_raw(state);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);
@@ -18546,6 +18578,7 @@ mod tests {
             row_heights: std::collections::HashMap::new(),
             col_widths: std::collections::HashMap::new(),
             metrics: RefCell::new(None),
+            metrics_generation: Cell::new(0),
         };
 
         let first = state.grid_metrics(96);
@@ -18553,38 +18586,35 @@ mod tests {
         assert_eq!(first.col_widths, vec![120]);
         assert_eq!(first.row_tops, vec![0, 24, 48]);
         assert_eq!(first.col_tops, vec![0, 120]);
-        let address = &*first as *const GridMetrics;
         drop(first);
 
-        // A second read at the same DPI reuses the cached allocation.
-        let second = state.grid_metrics(96);
-        assert!(
-            std::ptr::eq(&*second as *const GridMetrics, address),
-            "same-DPI reads share one cached allocation"
-        );
-        drop(second);
-
-        // A DPI change rebuilds even without an explicit invalidation.
-        let scaled = state.grid_metrics(120);
-        assert_eq!(scaled.row_heights, vec![30, 30]);
-        assert!(
-            !std::ptr::eq(&*scaled as *const GridMetrics, address),
-            "a new DPI forces a rebuild"
-        );
-        drop(scaled);
-
-        // An override plus an explicit invalidation is picked up.
+        // A same-DPI read keeps serving the cached copy: mutating the
+        // overrides without invalidating changes nothing yet.
         state.row_heights.insert(0, 90);
+        let cached = state.grid_metrics(96);
+        assert_eq!(
+            cached.row_heights,
+            vec![24, 24],
+            "the cache is reused until it is invalidated"
+        );
+        drop(cached);
+
+        // An explicit invalidation at the same DPI picks the override up.
         state.invalidate_grid_metrics();
         let updated = state.grid_metrics(96);
         assert_eq!(updated.row_heights, vec![90, 24]);
         assert_eq!(updated.row_tops, vec![0, 90, 114]);
         drop(updated);
 
-        // A model shape change invalidates without an explicit call.
-        let before = state.grid_metrics(96);
-        let before_address = &*before as *const GridMetrics;
-        drop(before);
+        // A DPI change rebuilds without an explicit invalidation, keeping the
+        // override and rescaling the defaults.
+        let scaled = state.grid_metrics(120);
+        assert_eq!(scaled.dpi, 120);
+        assert_eq!(scaled.row_heights, vec![90, 30]);
+        assert_eq!(scaled.col_widths, vec![150]);
+        drop(scaled);
+
+        // A model shape change is detected without an explicit invalidation.
         state.model = Box::new(nrg_core::widgets::SimpleDataGridModel {
             rows: vec![
                 vec!["a".to_owned()],
@@ -18592,12 +18622,9 @@ mod tests {
                 vec!["c".to_owned()],
             ],
         });
-        let reshaped = state.grid_metrics(96);
-        assert_eq!(reshaped.row_heights, vec![90, 24, 24]);
-        assert!(
-            !std::ptr::eq(&*reshaped as *const GridMetrics, before_address),
-            "a changed model shape forces a rebuild"
-        );
+        let reshaped = state.grid_metrics(120);
+        assert_eq!(reshaped.row_heights, vec![90, 30, 30]);
+        assert_eq!(reshaped.row_tops, vec![0, 90, 120, 150]);
     }
 
     /// B-872 runtime evidence: hit tests follow the cached effective metrics
