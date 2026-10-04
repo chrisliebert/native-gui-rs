@@ -507,7 +507,7 @@ Then reassess usage and parity gaps before Tier 2/3.
 
 ## File manager epic designs (FS-006)
 
-These designs gate Phase 2 (Sprint 2) of the file manager example pair (`docs/prds/prd-file-manager.md`, GH-027/GH-028/GH-030/GH-031). Implement in this order with the same gate as the widgets above (doc → Mock → GTK + Win32 → paired apps/nrg-examples/examples/tests → release checklist + changelog).
+These designs gate Phase 2 (Sprint 2) of the file manager example pair (`docs/prds/prd-file-manager.md`, GH-027/GH-028/GH-030/GH-031). Implement in this order with the same gate as the widgets above (doc → Mock → GTK + Win32 → paired examples/tests → release checklist + changelog).
 
 ### 1) `TreeItem` + `Ui::set_tree_items` (GH-027)
 

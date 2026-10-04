@@ -19405,6 +19405,139 @@ mod tests {
         ui.remove(window).ok();
     }
 
+    /// TEMPORARY DIAGNOSTIC (L1 / B-862): mirrors `gui_widget_tabs.rs`
+    /// exactly and dumps the native tab state so the header bug can be
+    /// located. Removed once the fix and its contract test land.
+    #[test]
+    fn diagnostic_tabs_example_parity() {
+        let _guard = native_test_guard();
+        use windows::Win32::UI::Controls::TCM_GETITEMW;
+
+        let backend = Win32Backend::new("NgrsTabsDiag").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Tabs widget example"))
+            .expect("window");
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        let container = ui
+            .create(WidgetKind::Container, None)
+            .expect("container");
+        ui.set_container_direction(container, ContainerDirection::Vertical)
+            .expect("direction");
+        let tab_one = ui
+            .create(WidgetKind::Label, Some("Tab one content"))
+            .expect("tab one");
+        let tab_two = ui
+            .create(WidgetKind::Label, Some("Tab two content"))
+            .expect("tab two");
+
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, tabs).expect("attach tabs");
+        ui.set_flex_grow(container, 1.0).expect("grow container");
+        ui.attach(tabs, tab_one).expect("attach tab one");
+        ui.attach(tabs, tab_two).expect("attach tab two");
+        ui.set_min_size(tabs, 480, 240).expect("min size");
+        ui.set_flex_grow(tabs, 1.0).expect("grow tabs");
+        ui.set_background_color(tab_one, Color::rgb(232, 244, 255))
+            .expect("bg one");
+        ui.set_background_color(tab_two, Color::rgb(246, 239, 255))
+            .expect("bg two");
+
+        let tabs_hwnd = ui.backend().widgets.get(&tabs).expect("tabs").hwnd;
+        let read_label = |index: usize| -> String {
+            // SAFETY: The tabs HWND is live on the UI thread; the buffer
+            // outlives the synchronous TCM_GETITEMW call.
+            unsafe {
+                let mut buffer = [0u16; 128];
+                let mut item = TCITEMW {
+                    mask: TCIF_TEXT,
+                    pszText: PWSTR(buffer.as_mut_ptr()),
+                    cchTextMax: buffer.len() as i32,
+                    ..Default::default()
+                };
+                let _ = SendMessageW(
+                    tabs_hwnd,
+                    TCM_GETITEMW,
+                    Some(WPARAM(index)),
+                    Some(LPARAM(&mut item as *mut _ as isize)),
+                );
+                let len = buffer
+                    .iter()
+                    .position(|&value| value == 0)
+                    .unwrap_or(buffer.len());
+                String::from_utf16_lossy(&buffer[..len])
+            }
+        };
+        // SAFETY: live HWNDs on the UI thread; scalar queries only.
+        unsafe {
+            let count =
+                SendMessageW(tabs_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            eprintln!("[diag] before set_tab_items: count={count}");
+            for i in 0..count.max(0) {
+                eprintln!("[diag]   item {i} = {:?}", read_label(i as usize));
+            }
+        }
+
+        ui.set_tab_items(
+            tabs,
+            &["One".to_owned(), "Two".to_owned()],
+        )
+        .expect("tab items");
+        ui.set_selected_index(tabs, 0).expect("select 0");
+        // SAFETY: live HWNDs on the UI thread; scalar queries only.
+        unsafe {
+            let count =
+                SendMessageW(tabs_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            eprintln!("[diag] after set_tab_items (before show): count={count}");
+            for i in 0..count.max(0) {
+                eprintln!("[diag]   item {i} = {:?}", read_label(i as usize));
+            }
+        }
+
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+
+        // SAFETY: live HWNDs on the UI thread; scalar queries only.
+        unsafe {
+            let count =
+                SendMessageW(tabs_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            eprintln!("[diag] after show: count={count}");
+            for i in 0..count.max(0) {
+                eprintln!("[diag]   item {i} = {:?}", read_label(i as usize));
+            }
+            let mut client = RECT::default();
+            let _ = GetClientRect(tabs_hwnd, &mut client);
+            let mut item0 = RECT::default();
+            let _ = SendMessageW(
+                tabs_hwnd,
+                TCM_GETITEMRECT,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut item0 as *mut _ as isize)),
+            );
+            eprintln!(
+                "[diag] tabs client={client:?} item0={item0:?} inset={}",
+                tab_strip_inset(tabs_hwnd)
+            );
+            let mut tabs_rect = RECT::default();
+            let _ = GetWindowRect(tabs_hwnd, &mut tabs_rect);
+            eprintln!("[diag] tabs screen rect={tabs_rect:?}");
+            for (name, id) in [("one", tab_one), ("two", tab_two)] {
+                let h = ui.backend().widgets.get(&id).expect(name).hwnd;
+                let mut r = RECT::default();
+                let _ = GetWindowRect(h, &mut r);
+                eprintln!(
+                    "[diag] page {name} screen rect={r:?} client=({},{}) visible={}",
+                    r.left - tabs_rect.left,
+                    r.top - tabs_rect.top,
+                    IsWindowVisible(h).as_bool()
+                );
+            }
+        }
+
+        ui.remove(window).ok();
+    }
+
     /// Runtime evidence for B-214: the picker stores an ISO date through
     /// `DTM_SETSYSTEMTIME`, rejects malformed input with a typed error, and a
     /// `DTN_DATETIMECHANGE` notification reaches the pump as `DateChanged`.
