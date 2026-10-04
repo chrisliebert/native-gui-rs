@@ -48,7 +48,8 @@ fn test_individual_scenarios() {
 
 #[test]
 fn test_seed_windows_gallery_captures() {
-    let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest_dir.parent().and_then(|p| p.parent()).unwrap_or(manifest_dir);
     let win_widgets = repo_root.join("docs/screenshots/windows/widgets");
     let win_root = repo_root.join("docs/screenshots/windows");
 
