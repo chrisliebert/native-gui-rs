@@ -15,6 +15,12 @@ The format is based on Keep a Changelog.
 - Windows file metadata FFI in `batch_renamer` (B-833): replaced unstable `windows_by_handle` APIs with stable `creation_time()` and `last_write_time()` in `std::os::windows::fs::MetadataExt`.
 
 ### Added
+- MCP E2E verification lanes (`tools/mcp/src/verify.rs`): `e2e_lib_tests`,
+  `e2e_reference_suites`, `e2e_examples_check`, and the Linux-only
+  `gtk_e2e_contract` are now allowlisted `run_lane` targets, and
+  `verification_plan` routes `src/e2e.rs`/`src/e2e/**`, `tests/e2e_*.rs`, and
+  `tests/gtk_contracts.rs` to them. A path whose lanes an earlier path already
+  covered is no longer misreported as needing none.
 - `WidgetKind::RichText` styled document widget (`src/widgets.rs`, `src/ui.rs`)
   supporting rich text formatting runs (`TextRun`, `TextStyle`), character-level
   formatting, and in-flow inline images (`RichTextImage`). Implemented on GTK4
