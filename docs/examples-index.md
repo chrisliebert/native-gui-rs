@@ -146,6 +146,7 @@ five-lane comparisons live in the
 | [`gui_http_inspector`](../examples/gui_http_inspector.rs) | `mock_http_inspector` |
 | [`gui_job_runner`](../examples/gui_job_runner.rs) | `mock_job_runner` |
 | [`gui_keyboard`](../examples/gui_keyboard.rs) | `mock_keyboard` |
+| [`gui_log_viewer`](../examples/gui_log_viewer.rs) | `mock_log_viewer` |
 | [`gui_markpad`](../examples/gui_markpad.rs) | `mock_markpad` |
 | [`gui_menu_example`](../examples/gui_menu_example.rs) | — |
 | [`gui_multi_widget`](../examples/gui_multi_widget.rs) | — |
