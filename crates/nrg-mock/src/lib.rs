@@ -6,7 +6,7 @@ use std::sync::{Arc, Condvar, Mutex};
 #[cfg(feature = "e2e")]
 pub mod e2e;
 
-use nrg_core::widgets::RichTextImage;
+use nrg_core::widgets::{DataGridModel, RichTextImage};
 use nrg_core::artprov::IconRole;
 use nrg_core::error::{GuiError, GuiResult};
 use nrg_core::events::AccessibleNotification;
@@ -31,6 +31,24 @@ pub struct MockModalFrame {
     pub script: VecDeque<UiEvent>,
     /// How many scripted events the nested pump has delivered so far.
     pub delivered: usize,
+}
+
+/// A virtual data-grid model retained by the Mock backend (B-871).
+///
+/// `WidgetSpec` has no slot for the boxed model: `Ui::set_data_grid_model`
+/// hands it straight to the lane, so the backend owns it. The shared
+/// [`DataGridModel`] trait is object-safe without a `Debug` bound, so this
+/// newtype supplies the `Debug` impl `MockBackend`'s derive needs while the
+/// model stays reachable through [`MockBackend::data_grid_model`].
+pub struct RetainedDataGridModel(Box<dyn DataGridModel>);
+
+impl std::fmt::Debug for RetainedDataGridModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RetainedDataGridModel")
+            .field("row_count", &self.0.row_count())
+            .field("col_count", &self.0.col_count())
+            .finish()
+    }
 }
 
 #[derive(Debug, Default)]
@@ -124,6 +142,11 @@ pub struct MockBackend {
     pub data_grid_row_heights: HashMap<(WidgetId, usize), i32>,
     /// Per-column width overrides recorded by `set_data_grid_col_width`.
     pub data_grid_col_widths: HashMap<(WidgetId, usize), i32>,
+    /// Virtual data-grid models retained per widget by `set_data_grid_model`
+    /// (B-871). The Mock keeps the boxed model itself and never expands it
+    /// into `WidgetSpec::data_grid_rows`, so a fixture can prove a virtual
+    /// grid stayed virtual.
+    pub data_grid_models: HashMap<WidgetId, RetainedDataGridModel>,
     /// Advanced family hosts recorded by `host_advanced_control` (ADV-002b).
     #[cfg(feature = "property-grid")]
     pub advanced_hosts: std::collections::HashSet<WidgetId>,
@@ -224,6 +247,28 @@ impl MockBackend {
     /// Surface most recently recorded by `set_canvas_surface`.
     pub fn last_canvas_surface(&self) -> Option<&nrg_core::CanvasSurface> {
         self.last_canvas_surface.as_ref()
+    }
+
+    /// Virtual data-grid model retained for `widget_id` (B-871), or `None`
+    /// when the widget was never given one. The Mock retains the model the
+    /// manager handed to `set_data_grid_model` verbatim - it is never
+    /// materialised into rows - so fixtures can read its shape back.
+    pub fn data_grid_model(&self, widget_id: WidgetId) -> Option<&dyn DataGridModel> {
+        self.data_grid_models
+            .get(&widget_id)
+            .map(|model| model.0.as_ref())
+    }
+
+    /// Row count of the retained virtual model, or `None` when the widget has
+    /// no model (B-871).
+    pub fn data_grid_model_row_count(&self, widget_id: WidgetId) -> Option<usize> {
+        self.data_grid_model(widget_id).map(DataGridModel::row_count)
+    }
+
+    /// Column count of the retained virtual model, or `None` when the widget
+    /// has no model (B-871).
+    pub fn data_grid_model_col_count(&self, widget_id: WidgetId) -> Option<usize> {
+        self.data_grid_model(widget_id).map(DataGridModel::col_count)
     }
 
     /// Injects the reported OS light/dark preference (CAP-004c).
@@ -1099,12 +1144,18 @@ impl Backend for MockBackend {
     fn set_data_grid_model(
         &mut self,
         widget_id: WidgetId,
-        _model: Box<dyn nrg_core::widgets::DataGridModel>,
+        model: Box<dyn nrg_core::widgets::DataGridModel>,
     ) -> GuiResult<()> {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.ensure_property(WidgetProperty::DataGridModel)?;
+        // Retain the model instead of dropping it (B-871). Row data stays
+        // virtual: `WidgetSpec::data_grid_rows` is untouched and no
+        // `row_writes` entry is recorded, so the two population paths remain
+        // distinguishable.
+        self.data_grid_models
+            .insert(widget_id, RetainedDataGridModel(model));
         Ok(())
     }
 
@@ -2197,5 +2248,79 @@ mod tests {
         assert!(!ui.backend_mut().script_modal_event(clicked));
         assert!(ui.backend_mut().end_modal_loop().is_empty());
         assert!(ui.backend().events.is_empty());
+    }
+
+    /// A tiny virtual model used to prove the Mock retains it (B-871):
+    /// 3 rows x 2 columns, with `value_at` encoding its coordinates.
+    struct CountingDataGridModel;
+
+    impl DataGridModel for CountingDataGridModel {
+        fn row_count(&self) -> usize {
+            3
+        }
+
+        fn col_count(&self) -> usize {
+            2
+        }
+
+        fn value_at(&self, row: usize, col: usize) -> String {
+            format!("{row}:{col}")
+        }
+    }
+
+    #[test]
+    fn set_data_grid_model_is_retained_and_materialises_no_rows() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Grid")).unwrap();
+        let grid = ui.create(WidgetKind::DataGrid, None).unwrap();
+        ui.attach(window, grid).unwrap();
+        ui.show(window).unwrap();
+
+        ui.set_data_grid_model(grid, Box::new(CountingDataGridModel))
+            .expect("virtual model accepted");
+
+        // The model itself is retained and its shape is readable back.
+        let backend = ui.backend();
+        let model = backend.data_grid_model(grid).expect("retained model");
+        assert_eq!(model.row_count(), 3);
+        assert_eq!(model.col_count(), 2);
+        assert_eq!(model.value_at(1, 1), "1:1");
+        assert_eq!(backend.data_grid_model_row_count(grid), Some(3));
+        assert_eq!(backend.data_grid_model_col_count(grid), Some(2));
+
+        // Nothing was materialised: the legacy row matrix stays empty and no
+        // row write is accounted, so the model never took the rows path.
+        assert!(
+            backend.created[&grid].data_grid_rows.is_empty(),
+            "a virtual model must not populate WidgetSpec::data_grid_rows"
+        );
+        assert_eq!(backend.row_writes.get(&grid).copied().unwrap_or(0), 0);
+
+        // Widgets without a model report `None` rather than a default shape.
+        assert!(backend.data_grid_model(window).is_none());
+        assert_eq!(backend.data_grid_model_row_count(window), None);
+        assert_eq!(backend.data_grid_model_col_count(window), None);
+    }
+
+    #[test]
+    fn set_data_grid_rows_still_shares_one_allocation_and_counts_writes() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Grid")).unwrap();
+        let grid = ui.create(WidgetKind::DataGrid, None).unwrap();
+        ui.attach(window, grid).unwrap();
+        ui.show(window).unwrap();
+
+        let rows = vec![vec!["A1".to_owned()], vec!["A2".to_owned()]];
+        ui.set_data_grid_rows(grid, &rows).expect("rows accepted");
+
+        // B-870 stays intact: one allocation is shared and accounted.
+        let spec_rows = &ui.widget(grid).expect("manager spec").data_grid_rows;
+        let backend_rows = &ui.backend().created[&grid].data_grid_rows;
+        assert!(Arc::ptr_eq(spec_rows, backend_rows));
+        assert_eq!(spec_rows.as_ref(), &rows);
+        assert_eq!(ui.backend().row_writes.get(&grid).copied(), Some(1));
+
+        // The rows path does not fabricate a virtual model.
+        assert!(ui.backend().data_grid_model(grid).is_none());
     }
 }

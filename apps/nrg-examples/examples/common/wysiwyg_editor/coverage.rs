@@ -589,7 +589,7 @@ mod tests {
     #[test]
     fn checked_in_ledger_matches_the_generator() {
         assert_eq!(
-            include_str!("../../../docs/design/wysiwyg-coverage.md"),
+            include_str!("../../../../../docs/design/wysiwyg-coverage.md"),
             markdown(),
             "regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`"
         );
