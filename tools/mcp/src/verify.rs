@@ -1258,7 +1258,7 @@ pub fn e2e_artifacts_root(repo_root: &Path) -> PathBuf {
 pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
     let scenario = optional_str(arguments, "scenario")?;
     let backend = optional_str(arguments, "backend")?;
-    let suite = optional_str(arguments, "suite")?.unwrap_or_else(|| "lib".to_owned());
+    let suite = optional_str(arguments, "suite")?.unwrap_or("lib");
     let timeout_secs = timeout_argument(arguments)?.unwrap_or(300);
     let tail_lines = tail_argument(arguments)?;
 
@@ -1967,5 +1967,95 @@ mock_notepad FAIL — 1 scenario(s) failed
         // 5. e2e_tree requires scenario
         let missing_tree_sc = e2e_tree(&repo, &json!({}));
         assert!(matches!(missing_tree_sc, Err(ToolError::InvalidArguments(_))));
+
+        // 6. e2e_run rejects an unknown suite before spawning anything
+        let bad_suite = e2e_run(&repo, &json!({ "suite": "nightly" }));
+        assert!(matches!(bad_suite, Err(ToolError::InvalidArguments(_))));
+
+        // 7. e2e_artifacts requires a scenario and rejects invalid characters
+        assert!(matches!(
+            e2e_artifacts(&repo, &json!({})),
+            Err(ToolError::InvalidArguments(_))
+        ));
+        assert!(matches!(
+            e2e_artifacts(&repo, &json!({ "scenario": "foo/bar" })),
+            Err(ToolError::InvalidArguments(_))
+        ));
+    }
+
+    #[test]
+    fn e2e_artifacts_lists_and_previews_a_bundle() {
+        // The tool reads NRG_E2E_ARTIFACTS_DIR when set; skip rather than
+        // assert against a redirected root.
+        if std::env::var_os("NRG_E2E_ARTIFACTS_DIR").is_some() {
+            return;
+        }
+        let root = std::env::temp_dir().join(format!("ngrs-mcp-artifacts-{}", std::process::id()));
+        let dir = root.join("target").join("nrg-e2e").join("demo_flow");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("error.txt"), "Error: boom\n\nSteps executed (1):\n1. open\n").unwrap();
+        std::fs::write(dir.join("events.log"), "[000] a\n[001] b\n[002] c\n").unwrap();
+        std::fs::write(dir.join("widget_tree.txt"), "Window\n").unwrap();
+        std::fs::write(dir.join("screenshot.png"), [0u8, 1, 2]).unwrap();
+
+        let text = e2e_artifacts(&root, &json!({ "scenario": "demo_flow", "tail_lines": 2 }))
+            .expect("bundle lists");
+        let payload: Value = serde_json::from_str(&text).expect("json");
+        assert_eq!(payload["exists"], true);
+        assert_eq!(payload["has_screenshot"], true);
+        assert_eq!(payload["has_widget_tree"], true);
+        let names: Vec<&str> = payload["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|file| file["name"].as_str())
+            .collect();
+        assert!(names.contains(&"error.txt"), "{names:?}");
+        assert!(names.contains(&"events.log"), "{names:?}");
+        assert!(payload["error"].as_str().unwrap().contains("boom"));
+        let tail = payload["events_tail"].as_array().unwrap();
+        assert_eq!(tail.len(), 2);
+        assert_eq!(tail[1], "[002] c");
+        assert_eq!(payload["events_truncated"], true);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn e2e_scenarios_discovers_reference_suite_names() {
+        let text = e2e_scenarios(&repo(), &json!({})).expect("discovery succeeds");
+        let payload: Value = serde_json::from_str(&text).expect("json");
+        let names: Vec<&str> = payload["scenarios"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert!(names.contains(&"notepad_e2e_flow"), "{names:?}");
+        assert!(names.contains(&"todo_board_e2e_flow"), "{names:?}");
+        assert!(names.contains(&"dialog_flows_e2e"), "{names:?}");
+        let suites: Vec<&str> = payload["suites"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|suite| suite["suite"].as_str())
+            .collect();
+        assert!(suites.contains(&"reference"), "{suites:?}");
+        // The scanner never invents names containing whitespace or punctuation.
+        assert!(names
+            .iter()
+            .all(|name| name.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')));
+    }
+
+    #[test]
+    fn e2e_artifacts_root_defaults_to_target_nrg_e2e() {
+        if std::env::var_os("NRG_E2E_ARTIFACTS_DIR").is_some() {
+            return;
+        }
+        let root = PathBuf::from("C:/repo");
+        assert_eq!(
+            e2e_artifacts_root(&root),
+            root.join("target").join("nrg-e2e")
+        );
     }
 }
