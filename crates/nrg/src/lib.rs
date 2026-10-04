@@ -9,6 +9,9 @@
 
 pub use nrg_core::*;
 
+pub mod app;
+pub mod prelude;
+
 pub mod backend {
     #[cfg(feature = "mock")]
     pub use nrg_mock as mock;
