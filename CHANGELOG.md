@@ -19,8 +19,16 @@ The format is based on Keep a Changelog.
 - Linux GTK4 inline flow images in `RichText` (B-842): implement `Backend::set_rich_text_images` on `GtkBackend` via `GtkTextChildAnchor` and `GtkPicture`.
 - Linux gallery capture for `gui_widget_window` (B-844): added container and content label so window client area paints properly under headless Xvfb, eliminating 193-byte monochrome black capture.
 - Windows file metadata FFI in `batch_renamer` (B-833): replaced unstable `windows_by_handle` APIs with stable `creation_time()` and `last_write_time()` in `std::os::windows::fs::MetadataExt`.
+- Cocoa cross-target build restored (B-879): `crates/nrg-cocoa` could not compile for its own target - a stale `#[path = "grid_selection.rs"] mod grid_selection;` left behind when the workspace split moved the module to `nrg-core::backend_support`, a missing `taffy` dependency, a `pub(crate)` icon-resample helper called across crates, and a non-exhaustive `WidgetKind` match. `cargo check --target aarch64-apple-darwin --features cocoa --lib/--tests` is green again, restoring the documented off-Mac verification lane.
+- nrg-core test targets revived (B-880): the `#[cfg(test)]` modules still used pre-split `crate::backend::mock` paths, and a plain re-point cannot work because unit tests compile under a distinct crate identity; a cfg(test)-only source-inclusion shim plus 18 import repoints make `cargo check -p nrg-core --all-targets` green and 335 previously-dead tests now execute.
+- Win32 data-grid metric caching (B-872): row heights, column widths and prefix sums are cached on `DataGridState` with generation-based invalidation instead of being rebuilt on every hit-test and paint.
+- Tab-order demo geometry (B-877): the fixed-geometry form sized its two data lists with `set_min_size` only, and the Win32 automatic layout falls back to natural size (320x180), so the lists covered the Delete/Save buttons and ran past the window; both lists are now pinned with `set_size` and the gallery cell was re-captured.
+- WYSIWYG editor bottom-bar clipping (B-878): the window size is re-applied after the menu is attached, because Win32 treats `set_size` as a content size and expands for a menu-less window (the menu strip was eating 25 px of client height). `docs/design/wysiwyg-coverage.md` was also regenerated (missing `RichText` row) so the example test target is green.
+- Gallery verifier hermeticity (B-876): `--verify` builds and validates in memory without rewriting the manifest, gallery or examples-index, and the examples-index link loop now asserts a manifest-derived minimum count instead of passing vacuously.
 
 ### Added
+- Mock virtual-model retention (B-871): `MockBackend::set_data_grid_model` retains the model and exposes row/column counts, so virtual fixtures can be hosted headlessly.
+- CI checks (B-880): a `cargo check -p nrg-core --all-targets --all-features` step so the restored nrg-core test targets cannot go dark again.
 - Hygiene entry point (B-853): `scripts/check_all.py` runs the fast documentation
   and customization checkers (plus their fixture suites) from one table, with
   `--list`/`--only`/`--self-test`/`--json`, exposed as the `hygiene_all` MCP lane.
