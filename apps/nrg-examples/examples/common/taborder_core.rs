@@ -437,8 +437,7 @@ pub fn geometry_violations<B: Backend>(ui: &Ui<B>, widgets: &TabOrderWidgets) ->
     }
     for (index, (id, name, (x, y, width, height))) in boxes.iter().copied().enumerate() {
         for (other_id, other_name, (ox, oy, ow, oh)) in boxes[index + 1..].iter().copied() {
-            let overlaps =
-                x < ox + ow && ox < x + width && y < oy + oh && oy < y + height;
+            let overlaps = x < ox + ow && ox < x + width && y < oy + oh && oy < y + height;
             if overlaps {
                 violations.push(format!(
                     "{name} (#{}) overlaps {other_name} (#{})",
