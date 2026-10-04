@@ -1,6 +1,6 @@
 ---
 name: dev-cycle
-description: 'Run the full composite development cycle for nrg end to end: preflight baseline, an adversarial `phd-review` that files remediation rows, fresh serialized screenshot collection for every lane this host can capture, a `gallery-review` that files visual-defect rows, backlog triage, then successive `dispatch-wave` cycles with between-wave verification gates until no dispatchable open rows remain, followed by re-capture, docs/book/changelog closeout, and an optional re-examination. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave.'
+description: 'Run the full composite development cycle for nrg end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review`, backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, then re-capture, docs/book/changelog closeout, and optional re-examination. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave.'
 argument-hint: 'Optional: review scope, lane count, wave cap, phase controls — e.g. "scope: Cocoa layout; 4 lanes; max 6 waves; skip review" or "resume"'
 ---
 
@@ -18,8 +18,9 @@ flowchart TD
     P5 -- yes --> W["5. /dispatch-wave N"]
     W --> G["6. Between-wave gate"]
     G --> P5
-    P5 -- "no / stalled / cap" --> C["7. Re-capture & closeout"]
-    C --> R["8. Re-examination (optional) & report"]
+    P5 -- "no / stalled / cap" --> B["7. Post-wave bug hunt & fixes"]
+    B --> C["8. Re-capture & closeout"]
+    C --> R["9. Re-examination (optional) & report"]
 ```
 
 ## Inputs and defaults
@@ -30,13 +31,13 @@ flowchart TD
 | Lanes per wave | `dispatch-wave` default (~5; fewer when scopes overlap) | Never fabricate lanes to hit a count |
 | Wave cap | 8 waves | Hard stop against runaway loops; the user may raise it |
 | Stall limit | 2 consecutive waves that close zero rows | Stop and report blockers |
-| Phase controls | all phases on | `skip review`, `skip captures`, `skip gallery`, `waves only`, `resume` |
+| Phase controls | all phases on | `skip review`, `skip captures`, `skip gallery`, `skip bug hunt`, `waves only`, `resume` |
 
 Do not ask the user for these — use defaults, record them in the cycle section (Phase 0), and proceed. Ask only when a stop condition needs a human decision (see Termination).
 
 ## Cycle record
 
-The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle (YYYY-MM-DD)` section placed above the items table, written as **bullets, never a table** (`check_backlog.py` enforces one contiguous data table). Track: inputs, phase status with UTC timestamps, IDs filed per phase, wave numbers with their dispatch section names, gated list, and the stop reason. Each wave still writes its own `dispatch-wave` section; the cycle section only links them. `resume` means: read this section, find the first incomplete phase, and continue from there.
+The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle (YYYY-MM-DD)` section placed above the items table, written as **bullets, never a table** (`check_backlog.py` enforces one contiguous data table). Track: inputs, phase status with UTC timestamps, IDs filed per phase, wave numbers with their dispatch section names, gated list, bug-hunt findings/fixes and their verification, and the stop reason. Each wave still writes its own `dispatch-wave` section; the cycle section only links them. `resume` means: read this section, find the first incomplete phase, and continue from there.
 
 ## Phase 0 — Preflight and baseline
 
@@ -143,7 +144,36 @@ Stop the loop when the first of these holds, and record the reason:
 
 Waves routinely discover follow-on work, so the open count can rise between waves. That is expected; the stall rule — not the open count — measures progress.
 
-## Phase 7 — Re-capture and closeout
+## Phase 7 — Post-wave bug hunt and fixes
+
+Run this once after the wave loop reaches a termination condition and before
+closeout. It is a focused final regression hunt over the work this cycle
+actually touched, not another architecture defense or screenshot review.
+
+1. Confirm every wave lane has finished or released its claim. Review the
+   cumulative cycle diff and wave verification output; identify changed
+   source, tests, examples and contracts that deserve an independent
+   edge-case check. Do not edit another live lane's claimed scope.
+2. Query open P0/P1 backlog rows and compare them with the changed surfaces.
+   Check for concrete missed regressions, stale assumptions or incomplete
+   fixes; avoid speculative cleanup and duplicate findings already filed by
+   `phd-review`, `gallery-review` or wave lanes.
+3. For each actionable bug found, record or extend a backlog row, claim it
+   before editing, add a regression test where practical, make the smallest
+   complete fix, and run the targeted test plus the applicable
+   `test-matrix` lanes. Mark the row done only with the actual verification
+   result. Process fixes serially so each has a clear owner and green gate.
+4. If a finding needs another host, human evidence, broad cross-lane work or
+   unavailable resources, leave it open with the exact blocker and closing
+   host/lane. Do not fabricate a fix or reopen a full dispatch wave at
+   closeout. New work that cannot be completed in this bounded pass remains
+   queued for the next cycle.
+5. Finish with the relevant verification gate for all paths changed by this
+   phase, `git diff --check`, and a clean backlog check. Record the inspected
+   scope, findings filed/fixed or gated, commands and results in the cycle
+   section. If explicitly skipped, record that and why.
+
+## Phase 8 — Re-capture and closeout
 
 1. **Re-capture** the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), then regenerate and `--verify` the gallery. Spot-check changed captures visually against the defects they were meant to fix.
 2. **Book.** Load `book-update`: update chapters that own changed files (`book/meta/SOURCES.md`), refresh `book/meta/OUTLINE.md`, append a polish-log pass; `python scripts/check_book.py`.
@@ -153,7 +183,7 @@ Waves routinely discover follow-on work, so the open count can rise between wave
 6. **Backlog hygiene.** All cycle rows are `done` with dated verification evidence or are explicitly gated/open with a blocker note; follow the archive convention noted at the top of `docs/backlog.md` if the done tail is being archived. `python scripts/check_backlog.py` clean.
 7. **Commits.** Do not commit unless the user asked; offer a checkpoint commit (with the Co-authored-by trailer) in the report.
 
-## Phase 8 — Re-examination (optional) and report
+## Phase 9 — Re-examination (optional) and report
 
 If the cycle closed P0/P1 review findings, run a short `phd-review` re-examination scoped to those rows (precedent: `docs/defense/phd-defense-reexamination-2026-09-16.md`) to confirm each finding is resolved with evidence; any unresolved finding re-opens as a row for the next cycle.
 
@@ -162,6 +192,7 @@ Final report:
 - **Inputs and stop reason** (with wave count)
 - **Phase results**: review document path + IDs filed; lanes captured; gallery IDs filed
 - **Waves**: per wave — lanes, rows closed/released/split, gate result
+- **Post-wave bug hunt**: inspected scope, bugs fixed/filed/gated, regression tests and verification
 - **Remaining**: gated rows (with closing host/CI lane), open rows if stopped early
 - **Verification**: final matrix cells and checker results
 - **Suggested next cycle**: highest-value follow-ups and any library-level API gaps noticed along the way
@@ -173,13 +204,14 @@ Final report:
 - [ ] Captures ran serially; gallery regenerated and `--verify` clean.
 - [ ] Every wave's lanes were claim-verified and finished before the next wave.
 - [ ] Between-wave gate green after every wave.
+- [ ] Post-wave bug hunt completed or explicitly skipped; findings fixed with regression coverage or left gated/open with evidence.
 - [ ] Stop reason recorded; gated rows listed with their closing lane.
 - [ ] Book, claims ledger, changelog, and status docs synchronized; all checkers green.
 
 ## Related skills
 
-- `phd-review` — Phase 1 and the optional Phase 8 re-examination.
+- `phd-review` — Phase 1 and the optional Phase 9 re-examination.
 - `gallery-review` — Phase 3 and capture conventions.
 - `dispatch-wave` — Phase 5 wave mechanics.
-- `test-matrix`, `macos-verify` — Phase 0 baseline and Phase 6 gates.
+- `test-matrix`, `macos-verify` — Phase 0 baseline, Phase 6 gates, and Phase 7 fix verification.
 - `add-widget`, `cocoa-backend`, `book-update` — routed from lane briefs.

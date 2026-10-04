@@ -20,8 +20,9 @@ maintainer should expect from a cycle and how to steer it.
 | 4. Triage | Classify open rows as dispatchable or gated (needs another OS, CI, or a human) | — | Lane map and gated list |
 | 5. Waves | Run concurrent agent lanes with disjoint file scopes; each lane claims its rows first | `dispatch-wave` | Closed rows |
 | 6. Gate | Re-verify between waves; a regression becomes a P0 row at the head of the next wave | `test-matrix` | Green tree |
-| 7. Closeout | Re-capture changed examples; update `CHANGELOG.md`, the book, claims and README | `book-update` | Docs in sync |
-| 8. Report | Optional re-examination, then a final report with the stop reason | `phd-review` | Summary to the user |
+| 7. Bug hunt | Independently inspect cycle changes after the wave loop; claim and fix actionable regressions, add tests, and verify | Backlog + `test-matrix` | Fixed findings or explicitly gated/open rows |
+| 8. Closeout | Re-capture changed examples; update `CHANGELOG.md`, the book, claims and README | `book-update` | Docs in sync |
+| 9. Report | Optional re-examination, then a final report with the stop reason | `phd-review` | Summary to the user |
 
 Phases 5 and 6 repeat until one of these holds:
 
@@ -50,6 +51,7 @@ between-wave gates, wave cap, and stall limit remain effective.
   - `/dev-cycle scope: Cocoa layout; 4 lanes; max 6 waves`
   - `/dev-cycle skip review`
   - `/dev-cycle waves only`
+  - `/dev-cycle skip bug hunt` (explicit opt-out; the default is to run it)
 - `/dev-cycle resume` reads the cycle section of the backlog and continues from
   the first incomplete phase.
 - The coordinator never commits. You review the combined diff and commit
@@ -65,7 +67,7 @@ between-wave gates, wave cap, and stall limit remain effective.
     and on every refill.
 - **Captures are serialized.**
   - Never run two capture runs at once.
-  - Lanes never write into `docs/screenshots/`; the coordinator re-captures in Phase 7.
+  - Lanes never write into `docs/screenshots/`; the coordinator re-captures in Phase 8.
 - **Lanes are isolated.**
   - Each lane has its own `CARGO_TARGET_DIR` and a disjoint file scope.
   - A scope stays reserved until its owner stops and verification passes.
