@@ -262,13 +262,15 @@ impl MockBackend {
     /// Row count of the retained virtual model, or `None` when the widget has
     /// no model (B-871).
     pub fn data_grid_model_row_count(&self, widget_id: WidgetId) -> Option<usize> {
-        self.data_grid_model(widget_id).map(DataGridModel::row_count)
+        self.data_grid_model(widget_id)
+            .map(DataGridModel::row_count)
     }
 
     /// Column count of the retained virtual model, or `None` when the widget
     /// has no model (B-871).
     pub fn data_grid_model_col_count(&self, widget_id: WidgetId) -> Option<usize> {
-        self.data_grid_model(widget_id).map(DataGridModel::col_count)
+        self.data_grid_model(widget_id)
+            .map(DataGridModel::col_count)
     }
 
     /// Injects the reported OS light/dark preference (CAP-004c).
