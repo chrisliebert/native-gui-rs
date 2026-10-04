@@ -248,7 +248,7 @@ batteries included.**
 ## Starting a real project
 
 The `starter-template/` directory is this chapter compressed into a repository you
-can copy: a `Cargo.toml` with the four features, a `src/main.rs` with the counter
+can copy: a `Cargo.toml` with the four features, a `main.rs` with the counter
 app, and a README explaining the two commands that matter:
 
 ```bash

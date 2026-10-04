@@ -67,19 +67,19 @@ The same rules are encoded as data in `ngrs-mcp`: `verification_plan {changed_pa
 2. `cargo check --examples` — L0 (default features).
 
 **Native cell on Linux (GTK, `MATRIX-002`)**
-3. `cargo check --examples --features gtk-backend` — L0.
-4. `cargo test --no-default-features --features gtk-backend` (or nextest equivalent) — L2 under the GTK feature.
-5. L3 headless smoke — only if `xvfb-run=yes` **and** `scripts/run_widget_examples_headless.sh=yes`: `bash scripts/run_widget_examples_headless.sh`. Otherwise skip L3 and note `TASK-013` (script) + `xvfb` are pending; fall back to `cargo check --features gtk-backend --lib` as the compile check.
+3. `cargo check --examples --features gtk` — L0.
+4. `cargo test --no-default-features --features gtk` (or nextest equivalent) — L2 under the GTK feature.
+5. L3 headless smoke — only if `xvfb-run=yes` **and** `scripts/run_widget_examples_headless.sh=yes`: `bash scripts/run_widget_examples_headless.sh`. Otherwise skip L3 and note `TASK-013` (script) + `xvfb` are pending; fall back to `cargo check --features gtk --lib` as the compile check.
 6. L4 screenshots — only if `xvfb-run=yes` **and** `magick=yes`/`convert=yes` **and** the capture script exists: `bash scripts/capture_gui_widget_screenshots.sh` then `bash scripts/verify_screenshot_manifest.sh`. Otherwise skip L4 and note `TASK-014`/`TASK-015` + missing tooling.
 
 **Native cell on Windows (Win32, `MATRIX-005`)**
-- `cargo check --examples --features windows-backend`
-- `cargo test --no-default-features --features windows-backend`
+- `cargo check --examples --features win32`
+- `cargo test --no-default-features --features win32`
 - L3: `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`
 
 **Native cell on macOS (Cocoa, `MATRIX-007`)**
-- Cross-target L0 from any host — load the `macos-verify` skill for the full lane: `rustup target add aarch64-apple-darwin`, then `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` and `cargo check --target aarch64-apple-darwin --examples --features cocoa-backend` (both verified working from Windows; type-check only, no linking).
-- On a macOS host: `cargo check --examples --features cocoa-backend`; runtime behavior and L4 screenshots (`scripts/capture_macos_screenshots.sh`) need a real Mac.
+- Cross-target L0 from any host — load the `macos-verify` skill for the full lane: `rustup target add aarch64-apple-darwin`, then `cargo check --target aarch64-apple-darwin --lib --features cocoa` and `cargo check --target aarch64-apple-darwin --examples --features cocoa` (both verified working from Windows; type-check only, no linking).
+- On a macOS host: `cargo check --examples --features cocoa`; runtime behavior and L4 screenshots (`scripts/capture_macos_screenshots.sh`) need a real Mac.
 
 ## Step 6 — Decide the next course of action (no user input)
 

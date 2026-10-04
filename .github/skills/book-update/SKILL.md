@@ -1,6 +1,6 @@
 ---
 name: book-update
-description: 'Maintain and extend "The Native Contract", the technical book in `book/` (plain Markdown, ~500-page first-edition target, mdBook-compatible). Use when a user-visible change lands (new widget, API/behavior change, capability status, example rework, roadmap shift), when asked to update/resync the book, when adding a chapter or appendix, or after any session that changed `src/`, `examples/`, or canonical `docs/`.'
+description: 'Maintain and extend "The Native Contract", the technical book in `book/` (plain Markdown, ~500-page first-edition target, mdBook-compatible). Use when a user-visible change lands (new widget, API/behavior change, capability status, example rework, roadmap shift), when asked to update/resync the book, when adding a chapter or appendix, or after any session that changed `crates/`, `apps/nrg-examples/examples/`, or canonical `docs/`.'
 argument-hint: '[optional: chapter, capability, or changed file]'
 ---
 
@@ -28,17 +28,17 @@ plumbing, backlog bookkeeping).
 
 1. **Identify affected chapters.** Map the changed files through
    `book/meta/SOURCES.md`. The "High-traffic files" table there widens the fan-out
-   (`src/ui.rs` and `src/widgets.rs` touch most of Parts I–III).
+   (`crates/nrg-core/src/ui.rs` and `crates/nrg-core/src/widgets.rs` touch most of Parts I–III).
 2. **Re-read `book/meta/STYLE.md`** before editing: voice, terminology, sample rules,
    platform-note and honesty callouts, chapter skeleton.
 3. **Update the chapters.** For each affected chapter:
    - fix prose, tables, and code samples against the current API (signatures, names,
-     feature gates — verify against `src/`, never guess);
+     feature gates — verify against `crates/`, never guess);
    - update capability status honestly (mirror `docs/quality/testing-matrix.md` and
      `docs/backlog.md`); never claim parity the matrix does not show;
      For backlog status, treat `docs/backlog.md` as active work and `docs/archive/backlog-archive.md` as completed history only; archived rows are not open or claimable.
    - add or adjust **Platform note** / **Honesty** callouts where behavior differs;
-   - keep samples under ~40 lines and point long programs at the `examples/` file.
+   - keep samples under ~40 lines and point long programs at the `apps/nrg-examples/examples/` file.
 4. **Refresh the ledger.** Update `Current pp` (1 page ≈ 300 words) and `Status` for
    changed chapters in `book/meta/OUTLINE.md`. If a chapter was added/renamed/moved,
    update `book/SUMMARY.md` and the chapter's row in `meta/SOURCES.md` in the same
@@ -67,7 +67,7 @@ plumbing, backlog bookkeeping).
 
 - Never delete or renumber chapter headings without updating `SUMMARY.md`,
   `OUTLINE.md`, and every cross-reference, in one edit.
-- Never invent API. If a sample cannot be verified against `src/`, rewrite it to the
+- Never invent API. If a sample cannot be verified against `crates/`, rewrite it to the
   verified fragment instead of guessing.
 - Keep the page overhang: the OUTLINE targets ≈ 500 pages total, so expansions and
   retirements both have room.

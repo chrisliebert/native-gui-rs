@@ -299,7 +299,7 @@ cause and identifies residual paths and cleanup failures (B-747), rather than
 implying that rollback completed.
 
 A generated project contains its manifest, run instructions, saved design and
-`src/main.rs`. Its `nrg` dependency names the current checkout explicitly:
+a `main.rs` source file. Its `nrg` dependency names the current checkout explicitly:
 moving the project requires updating that path. Default features run the
 generated tree on Mock; native commands select the host's backend feature.
 `tests/design_export.rs` validates save/reopen, tree/property projection,
