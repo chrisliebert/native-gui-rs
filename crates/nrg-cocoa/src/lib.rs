@@ -86,8 +86,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-#[path = "grid_selection.rs"]
-mod grid_selection;
+use nrg_core::backend_support::grid_selection;
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
