@@ -110,6 +110,24 @@ def _split_tokens(body: str) -> list[str]:
     return [token.strip().strip("'\"") for token in body.split(",") if token.strip()]
 
 
+def strip_code(text: str) -> str:
+    """Remove fenced blocks and inline code spans.
+
+    Documentation that *mentions* a pattern in backticks must not be mistaken
+    for the pattern itself (AGENTS.md documents the ``file:`` URL rule).
+    """
+    out: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        out.append(re.sub(r"`+[^`]*`+", "", line))
+    return "\n".join(out)
+
+
 def agent_issues(path: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -154,7 +172,7 @@ def instruction_issues(path: Path) -> tuple[list[str], list[str]]:
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
 
-    if ABSOLUTE_LINK.search(text):
+    if ABSOLUTE_LINK.search(strip_code(text)):
         errors.append(f"{label}: absolute file:/// link (use a repo-relative link)")
 
     if path.name == AGENTS_MD.name and not any(line.startswith("## ") for line in lines):
