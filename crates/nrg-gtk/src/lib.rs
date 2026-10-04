@@ -1,4 +1,4 @@
-#![cfg(all(target_os = "linux", feature = "gtk-backend"))]
+#![cfg(target_os = "linux")]
 
 use std::cell::Cell;
 use std::cell::RefCell;
