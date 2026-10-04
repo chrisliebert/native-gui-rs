@@ -5,9 +5,11 @@
 //! Capture, dialogs, hardware input, and backend parity remain separate gates.
 
 pub mod dialog;
+pub mod harness;
 pub mod visual;
 
 pub use dialog::*;
+pub use harness::*;
 pub use visual::*;
 
 use std::collections::{HashMap, HashSet};
@@ -3773,5 +3775,170 @@ mod tests {
                 confirmed: true
             }]
         );
+    }
+
+    #[test]
+    fn harness_backend_type_selection() {
+        assert_eq!(BackendType::Mock.as_str(), "mock");
+        assert_eq!(BackendType::Gtk.as_str(), "gtk");
+        assert_eq!(BackendType::Win32.as_str(), "win32");
+        assert_eq!(BackendType::Cocoa.as_str(), "cocoa");
+        assert!(BackendType::Mock.is_available());
+
+        // Test environment override parsing
+        std::env::set_var("NRG_E2E_BACKEND", "mock");
+        assert_eq!(BackendType::from_env(), BackendType::Mock);
+
+        std::env::set_var("NRG_E2E_BACKEND", "win32");
+        assert_eq!(BackendType::from_env(), BackendType::Win32);
+
+        std::env::set_var("NRG_E2E_BACKEND", "gtk4");
+        assert_eq!(BackendType::from_env(), BackendType::Gtk);
+
+        std::env::set_var("NRG_E2E_BACKEND", "cocoa");
+        assert_eq!(BackendType::from_env(), BackendType::Cocoa);
+
+        std::env::remove_var("NRG_E2E_BACKEND");
+    }
+
+    #[test]
+    fn harness_scenario_execution_and_artifacts() {
+        let test_dir = std::env::temp_dir().join(format!("nrg-e2e-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&test_dir);
+
+        let config = HarnessConfig {
+            backend: BackendType::Mock,
+            default_timeout: Duration::from_secs(5),
+            step_timeout: Duration::from_secs(2),
+            artifacts_root: test_dir.clone(),
+        };
+
+        let mut registry = ScenarioRegistry::new().with_config(config);
+
+        registry.register_fn("scenario_success", |ctx| {
+            ctx.step("Create main window and button");
+            let win = ctx.driver.ui_mut().create(WidgetKind::Window, Some("App")).unwrap();
+            let btn = ctx.driver.ui_mut().create(WidgetKind::Button, Some("Submit")).unwrap();
+            ctx.driver.ui_mut().attach(btn, win).unwrap();
+            ctx.driver.ui_mut().show(win).unwrap();
+            ctx.driver.ui_mut().show(btn).unwrap();
+
+            ctx.step("Click submit button");
+            ctx.driver.click(Locator::role(AccessibleRole::Button))?;
+            assert!(!ctx.events().is_empty());
+            Ok(())
+        });
+
+        registry.register_fn("scenario_failure", |ctx| {
+            ctx.step("Initialize window");
+            let win = ctx.driver.ui_mut().create(WidgetKind::Window, Some("Error Window")).unwrap();
+            let label = ctx.driver.ui_mut().create(WidgetKind::Label, Some("Status Label")).unwrap();
+            ctx.driver.ui_mut().attach(label, win).unwrap();
+            ctx.driver.ui_mut().show(win).unwrap();
+
+            ctx.step("Simulate unexpected condition");
+            Err(GuiError::Backend("intentional test assertion failure".into()))
+        });
+
+        assert_eq!(registry.len(), 2);
+        assert!(!registry.is_empty());
+
+        let report = registry.run_all();
+        assert_eq!(report.total(), 2);
+        assert_eq!(report.passed(), 1);
+        assert_eq!(report.failed(), 1);
+        assert_eq!(report.skipped(), 0);
+
+        // Verify successful scenario
+        let pass_res = report.results.iter().find(|r| r.name == "scenario_success").unwrap();
+        assert!(pass_res.is_pass());
+        assert!(!pass_res.is_failure());
+        assert_eq!(pass_res.steps.len(), 2);
+        assert!(pass_res.artifacts_dir.is_none());
+
+        // Verify failing scenario and generated artifacts
+        let fail_res = report.results.iter().find(|r| r.name == "scenario_failure").unwrap();
+        assert!(!fail_res.is_pass());
+        assert!(fail_res.is_failure());
+        assert_eq!(fail_res.steps.len(), 2);
+
+        let artifacts_path = fail_res.artifacts_dir.as_ref().expect("artifacts dir");
+        assert!(artifacts_path.exists());
+        assert!(artifacts_path.join("screenshot.png").exists());
+        assert!(artifacts_path.join("widget_tree.txt").exists());
+        assert!(artifacts_path.join("events.log").exists());
+        assert!(artifacts_path.join("error.txt").exists());
+
+        // Inspect widget tree artifact
+        let tree_content = std::fs::read_to_string(artifacts_path.join("widget_tree.txt")).unwrap();
+        assert!(tree_content.contains("Window"));
+        assert!(tree_content.contains("Error Window"));
+        assert!(tree_content.contains("Label"));
+        assert!(tree_content.contains("Status Label"));
+
+        // Inspect error log artifact
+        let err_content = std::fs::read_to_string(artifacts_path.join("error.txt")).unwrap();
+        assert!(err_content.contains("intentional test assertion failure"));
+        assert!(err_content.contains("1. Initialize window"));
+        assert!(err_content.contains("2. Simulate unexpected condition"));
+
+        // Verify JUnit XML serialization
+        let junit = report.to_junit_xml();
+        assert!(junit.contains("<testsuites tests=\"2\" failures=\"1\""));
+        assert!(junit.contains("<testcase name=\"scenario_success\""));
+        assert!(junit.contains("<testcase name=\"scenario_failure\""));
+        assert!(junit.contains("<failure message=\"intentional test assertion failure\""));
+
+        // Verify JSON serialization
+        let json = report.to_json();
+        assert!(json.contains("\"total\": 2"));
+        assert!(json.contains("\"passed\": 1"));
+        assert!(json.contains("\"failed\": 1"));
+        assert!(json.contains("\"status\": \"passed\""));
+        assert!(json.contains("\"status\": \"failed\""));
+
+        let _ = std::fs::remove_dir_all(&test_dir);
+    }
+
+    #[test]
+    fn harness_scenario_filtering() {
+        let mut registry = ScenarioRegistry::new();
+        registry.register_fn("auth_login", |_ctx| Ok(()));
+        registry.register_fn("auth_logout", |_ctx| Ok(()));
+        registry.register_fn("settings_update", |_ctx| Ok(()));
+
+        let report_auth = registry.run_filtered("auth");
+        assert_eq!(report_auth.total(), 2);
+        assert_eq!(report_auth.passed(), 2);
+
+        let report_settings = registry.run_filtered("settings");
+        assert_eq!(report_settings.total(), 1);
+        assert_eq!(report_settings.passed(), 1);
+
+        let report_none = registry.run_filtered("nonexistent");
+        assert_eq!(report_none.total(), 0);
+    }
+
+    #[test]
+    fn dump_widget_tree_formatting() {
+        let mut ui = Ui::new(MockBackend::default());
+        let win = ui.create(WidgetKind::Window, Some("Main Window")).unwrap();
+        let cont = ui.create(WidgetKind::Container, None).unwrap();
+        let btn = ui.create(WidgetKind::Button, Some("OK")).unwrap();
+        let text = ui.create(WidgetKind::TextInput, Some("Hello")).unwrap();
+
+        ui.attach(cont, win).unwrap();
+        ui.attach(btn, cont).unwrap();
+        ui.attach(text, cont).unwrap();
+        ui.show(win).unwrap();
+
+        let dump = dump_widget_tree(&ui);
+        assert!(dump.contains("Window"));
+        assert!(dump.contains("\"Main Window\""));
+        assert!(dump.contains("Container"));
+        assert!(dump.contains("Button"));
+        assert!(dump.contains("\"OK\""));
+        assert!(dump.contains("TextInput"));
+        assert!(dump.contains("\"Hello\""));
     }
 }
