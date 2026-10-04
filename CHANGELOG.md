@@ -15,6 +15,14 @@ The format is based on Keep a Changelog.
 - Windows file metadata FFI in `batch_renamer` (B-833): replaced unstable `windows_by_handle` APIs with stable `creation_time()` and `last_write_time()` in `std::os::windows::fs::MetadataExt`.
 
 ### Added
+- MCP E2E tooling completion (B-848): `e2e_run` gained a `suite` argument
+  (`lib` or `reference` for `tests/e2e_reference_suites.rs`); new `e2e_artifacts`
+  lists a scenario's failure bundle (`screenshot.png`, `widget_tree.txt`,
+  `events.log`, `error.txt`) and previews the error report plus the event tail;
+  new `e2e_scenarios` discovers runnable `#[test]` names and registry scenario
+  names. The artifact tools honour `NRG_E2E_ARTIFACTS_DIR`, and a `scenario`
+  filter that matches no test now reports `no_tests_matched` with a hint instead
+  of a silent pass.
 - MCP E2E verification lanes (`tools/mcp/src/verify.rs`): `e2e_lib_tests`,
   `e2e_reference_suites`, `e2e_examples_check`, and the Linux-only
   `gtk_e2e_contract` are now allowlisted `run_lane` targets, and
