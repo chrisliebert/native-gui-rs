@@ -3824,7 +3824,8 @@ mod tests {
             ctx.driver.ui_mut().show(btn).unwrap();
 
             ctx.step("Click submit button");
-            ctx.driver.click(Locator::role(AccessibleRole::Button))?;
+            let el = ctx.driver.expect_one(&Locator::role(AccessibleRole::Button, "Submit"))?;
+            ctx.driver.click(&el)?;
             assert!(!ctx.events().is_empty());
             Ok(())
         });
