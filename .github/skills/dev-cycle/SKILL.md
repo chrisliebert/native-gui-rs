@@ -126,6 +126,7 @@ Every wave must leave the tree green before the next one starts.
 
 - `test-matrix` runnable cells for this host (at minimum `cargo test` and `cargo check --examples`; native `--features` checks for the backends touched by the wave). Use `verification_plan` with the wave's changed paths to pick lanes.
 - `python scripts/check_backlog.py`, `python scripts/check_mojibake.py`, `git diff --check`.
+- **Clean working tree**: `git status` must be clean; no stray uncommitted files or dirty modifications from finished or aborted lanes.
 - If the wave touched docs/book/claims/examples: `check_book.py`, `check_claims.py`, `check_example_coverage.py`, `check_dx_metrics.py --run` as relevant.
 - If the wave touched captures: `update_screenshot_gallery.py --verify`.
 - A regression introduced by the wave becomes a **P0 row** at the head of the next wave; never paper over it by reverting another lane's work.
@@ -182,6 +183,7 @@ actually touched, not another architecture defense or screenshot review.
 5. **Release notes.** Add `CHANGELOG.md` `[Unreleased]` entries for meaningful work; review `README.md` messaging for accuracy.
 6. **Backlog hygiene.** All cycle rows are `done` with dated verification evidence or are explicitly gated/open with a blocker note; follow the archive convention noted at the top of `docs/backlog.md` if the done tail is being archived. `python scripts/check_backlog.py` clean.
 7. **Commits.** Do not commit unless the user asked; offer a checkpoint commit (with the Co-authored-by trailer) in the report.
+8. **Clean working tree.** Ensure `git status` reports nothing to commit; all accepted changes are committed or cleanly finalized, and no uncommitted modifications or dirty editor buffers remain to prompt the user.
 
 ## Phase 9 — Re-examination (optional) and report
 
@@ -207,6 +209,7 @@ Final report:
 - [ ] Post-wave bug hunt completed or explicitly skipped; findings fixed with regression coverage or left gated/open with evidence.
 - [ ] Stop reason recorded; gated rows listed with their closing lane.
 - [ ] Book, claims ledger, changelog, and status docs synchronized; all checkers green.
+- [ ] Working tree is clean (`git status` reports nothing to commit); no dirty editor buffers or uncommitted debris left behind.
 
 ## Related skills
 
