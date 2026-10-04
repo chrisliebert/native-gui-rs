@@ -21,6 +21,12 @@ The format is based on Keep a Changelog.
 - Windows file metadata FFI in `batch_renamer` (B-833): replaced unstable `windows_by_handle` APIs with stable `creation_time()` and `last_write_time()` in `std::os::windows::fs::MetadataExt`.
 
 ### Added
+- Custom-agent and instruction lint (B-852): `scripts/check_agent_customization.py`
+  fails on missing agent frontmatter/`description`, tabs, duplicate agent names,
+  and unparseable `tools` lists, and warns on unknown tool tokens; it also lints
+  `AGENTS.md` and `.github/instructions/*.instructions.md` for tabs outside fenced
+  code, absolute `file:///` links, a missing `##` heading, a >150-line budget, and
+  duplicate bullets. Wired into CI and the MCP lane router.
 - MCP E2E tooling completion (B-848): `e2e_run` gained a `suite` argument
   (`lib` or `reference` for `tests/e2e_reference_suites.rs`); new `e2e_artifacts`
   lists a scenario's failure bundle (`screenshot.png`, `widget_tree.txt`,
