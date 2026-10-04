@@ -7,6 +7,12 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Fixed
+- Skill-tree drift (B-849): `.agents/skills/` (the runtime-discovered copy) had
+  stale `add-widget` guidance (`DatePicker` as `gtk::Entry`, no `Calendar` row)
+  while the code implements `GtkMenuButton` + popover `GtkCalendar` (B-351) and a
+  CAP-024 `Calendar`. Both trees are now identical, `.github/skills/phd-review/`
+  exists, and `scripts/check_skill_parity.py` (with fixture tests, CI wiring, and
+  an MCP lane) fails the build if they ever diverge again.
 - Restored host-portable MCP editor commands: resolve `cargo` and `rust-analyzer-mcp` from `PATH` with the workspace as their working directory, without platform-specific paths or backend flags.
 - Win32 `WM_SETTINGCHANGE` high-contrast state caching (B-840): track `(Option<ThemeMode>, bool)` rather than only `Option<ThemeMode>` so high-contrast toggles without theme-mode changes correctly emit `UiEvent::ThemeChanged { mode, high_contrast }`.
 - Linux GTK4 multi-format MIME drag-and-drop ingress and caret offset projection (B-841): handle URL schemes (`http://`, `https://`, `ftp://`), file paths, and plain text with exact caret character-offset projection via `gtk_text_view_get_iter_at_location`.

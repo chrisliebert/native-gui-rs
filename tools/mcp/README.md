@@ -161,8 +161,9 @@ adds `e2e_reference_suites`, and `tests/gtk_contracts.rs` adds the Linux-only
 `cocoa_cross_check` from any host); examples add the coverage checker and,
 for `mock_*`, their own runnable lane; `docs/backlog.md` adds
 `backlog_check`; `docs/screenshots/` adds `gallery_verify`; `book/` adds
-`book_check`; `tools/mcp/` adds `mcp_tests`; build/CI configuration adds the
-default lanes. Lanes that need another host report `available_on_this_host:
+`book_check`; `tools/mcp/` adds `mcp_tests`; the skill trees
+(`.agents/skills/`, `.github/skills/`) add the `script_test:check_skill_parity`
+lane; build/CI configuration adds the default lanes. Lanes that need another host report `available_on_this_host:
 false` with the reason instead of failing at spawn time, and prose-only paths
 are reported as needing no lanes.
 
