@@ -82,7 +82,7 @@ moving parts:
   `Msg::Quit` instead of matching every `UiEvent` variant and comparing
   widget ids.
 
-Run the checked-in copy of this listing (`examples/first_app.rs`, identical
+Run the checked-in copy of this listing (`apps/nrg-examples/examples/first_app.rs`, identical
 apart from a headless guard in `main`):
 
 ```bash
@@ -344,20 +344,20 @@ commands belong to compile, Mock, native-smoke, and screenshot validation.
 
 ## Complete runnable references
 
-- First app from this tutorial: `examples/first_app.rs`
+- First app from this tutorial: `apps/nrg-examples/examples/first_app.rs`
 - Project scaffold built on the same APIs: [`starter-template/`](../../starter-template)
-- Background color demo (all widget kinds): `examples/gui_widget_background_colors.rs`
-- Multi-widget baseline demo: `examples/gui_multi_widget.rs`
-- Vulkan canvas host demo: `examples/gui_widget_vulkan_canvas.rs`
-- Spin-control demo (checkbox + speed): `examples/gui_spin_control.rs`
-- DataList widget demo: `examples/gui_widget_data_list.rs`
-- DataGrid widget demo: `examples/gui_widget_data_grid.rs`
-- File chooser dialog widget demo: `examples/gui_widget_file_chooser_dialog.rs`
-- Alert dialog widget demo: `examples/gui_widget_alert_dialog.rs`
-- Event dispatch flow: `examples/gui_event_dispatch.rs`
-- Native menu flow: `examples/gui_menu_example.rs`
-- Paint app shell pair: `examples/gui_paint.rs` + `examples/mock_paint.rs`
-- Container directions side-by-side: `examples/gui_widget_container_directions.rs`
+- Background color demo (all widget kinds): `apps/nrg-examples/examples/gui_widget_background_colors.rs`
+- Multi-widget baseline demo: `apps/nrg-examples/examples/gui_multi_widget.rs`
+- Vulkan canvas host demo: `apps/nrg-examples/examples/gui_widget_vulkan_canvas.rs`
+- Spin-control demo (checkbox + speed): `apps/nrg-examples/examples/gui_spin_control.rs`
+- DataList widget demo: `apps/nrg-examples/examples/gui_widget_data_list.rs`
+- DataGrid widget demo: `apps/nrg-examples/examples/gui_widget_data_grid.rs`
+- File chooser dialog widget demo: `apps/nrg-examples/examples/gui_widget_file_chooser_dialog.rs`
+- Alert dialog widget demo: `apps/nrg-examples/examples/gui_widget_alert_dialog.rs`
+- Event dispatch flow: `apps/nrg-examples/examples/gui_event_dispatch.rs`
+- Native menu flow: `apps/nrg-examples/examples/gui_menu_example.rs`
+- Paint app shell pair: `apps/nrg-examples/examples/gui_paint.rs` + `apps/nrg-examples/examples/mock_paint.rs`
+- Container directions side-by-side: `apps/nrg-examples/examples/gui_widget_container_directions.rs`
 - Headless widget coverage: `crates/nrg/tests/functional_flow.rs` (Mock backend)
 
 ### Thumbnail grids and background work
@@ -381,7 +381,7 @@ Designs saved by the WYSIWYG editor use a versioned `.ngrs-design.json` schema.
 Any app can load one through the backend-agnostic editor core:
 
 ```rust
-//! `examples/common/wysiwyg_editor` is an example module; in an app, copy the
+//! `apps/nrg-examples/examples/common/wysiwyg_editor` is an example module; in an app, copy the
 //! module (or the needed files) and declare it the same way.
 #[path = "common/wysiwyg_editor/mod.rs"]
 mod wysiwyg_editor;

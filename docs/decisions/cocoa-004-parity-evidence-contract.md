@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L2 cocoa-004-parity-evidence
-- **Scope:** `crates/nrg-cocoa/src/lib.rs`, `examples/common/platform_backend.rs`, `docs/platforms/macos.md`, `.github/workflows/ci.yml`
+- **Scope:** `crates/nrg-cocoa/src/lib.rs`, `apps/nrg-examples/examples/common/platform_backend.rs`, `docs/platforms/macos.md`, `.github/workflows/ci.yml`
 
 ---
 
@@ -21,7 +21,7 @@ However, developer environments vary:
 This contract establishes the formal parity evidence and integration protocol for macOS AppKit:
 1. Cross-target CI compilation verification (`aarch64-apple-darwin`).
 2. Headless Mock oracle parity for every macOS capability.
-3. Unification of `examples/common/platform_backend.rs` for seamless cross-platform example compilation.
+3. Unification of `apps/nrg-examples/examples/common/platform_backend.rs` for seamless cross-platform example compilation.
 4. Definitive runtime verification protocols in `docs/platforms/macos.md`.
 5. Official closure of `B-150` via proven multi-stage verification gates.
 
@@ -48,17 +48,17 @@ cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backen
 
 To ensure macOS-targeted application logic is verifiable on any host:
 1. Every AppKit feature (menus, sheets, table view data source, toolbar, canvas, first responder focus) must have a behavioral twin on `MockBackend`.
-2. Running `cargo test` (which executes on the headless Mock backend) guarantees full functional workflow verification (`crates/nrg/tests/functional_flow.rs`, `examples/mock_*`).
+2. Running `cargo test` (which executes on the headless Mock backend) guarantees full functional workflow verification (`crates/nrg/tests/functional_flow.rs`, `apps/nrg-examples/examples/mock_*`).
 3. If an application runs correctly on `MockBackend`, it is structurally guaranteed to interact with `CocoaBackend` via the shared `Backend` trait interface without API shape mismatches.
 
 ---
 
-## 4. `examples/common/platform_backend.rs` Integration
+## 4. `apps/nrg-examples/examples/common/platform_backend.rs` Integration
 
-All native desktop examples in `examples/` must instantiate the active platform backend transparently:
+All native desktop examples in `apps/nrg-examples/examples/` must instantiate the active platform backend transparently:
 
 ```rust
-// examples/common/platform_backend.rs
+// apps/nrg-examples/examples/common/platform_backend.rs
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 pub type NativeBackend = nrg::backend::macos_cocoa::CocoaBackend;
 

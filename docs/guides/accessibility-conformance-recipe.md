@@ -748,7 +748,7 @@ Use this checklist during code review and QA release gating:
 
 ### Anti-Pattern 5: Crashing on Unimplemented Backend Bridges
 - On evolving platform backends where a specific accessibility feature is in development, `ui.set_accessible_name` may return `GuiError::UnsupportedCapability`.
-- **Best Practice**: Follow the resilient pattern established in [`examples/common/access_core.rs`](../../examples/common/access_core.rs):
+- **Best Practice**: Follow the resilient pattern established in [`apps/nrg-examples/examples/common/access_core.rs`](../../apps/nrg-examples/examples/common/access_core.rs):
   ```rust
   fn apply_accessible_metadata<B: Backend>(
       ui: &mut Ui<B>,

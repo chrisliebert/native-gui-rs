@@ -21,7 +21,7 @@ The application is built exclusively on the shared, backend-agnostic API (`Widge
 2. **`ImageFit`** — contain/cover/fill/none semantics so tiles and the viewer render identically on every backend.
 3. **Folder-pick mode for `FileChooserDialog`** — "Open Folder…" is the app's primary entry point; the chooser is currently open-file only.
 
-Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ships as a paired native and headless example (`gui_photo_gallery` + `mock_photo_gallery`). All application logic (library scanning, filtering, sorting, selection, viewer/slideshow state, ratings, thumbnail cache keying, grid layout math) lives in a backend-agnostic core under `examples/common/photo_gallery/`, so the complete workflow is unit-testable and CI-testable through the Mock backend without a display.
+Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ships as a paired native and headless example (`gui_photo_gallery` + `mock_photo_gallery`). All application logic (library scanning, filtering, sorting, selection, viewer/slideshow state, ratings, thumbnail cache keying, grid layout math) lives in a backend-agnostic core under `apps/nrg-examples/examples/common/photo_gallery/`, so the complete workflow is unit-testable and CI-testable through the Mock backend without a display.
 
 ### 1.3 Why this epic now
 
@@ -439,15 +439,15 @@ Tasks: PG-115.
 ### 7.1 Module layout
 
 ```
-examples/common/photo_gallery/
+apps/nrg-examples/examples/common/photo_gallery/
     mod.rs          — GalleryModel facade + re-exports
     library.rs      — PhotoSource trait, RealPhotoSource, MockPhotoSource, scan + album model
     state.rs        — selection, filter/sort/search, page window, viewer state, slideshow state machine
     ratings.rs      — versioned ratings/favorites/settings store (atomic JSON)
     thumbs.rs       — thumbnail requests, cache keys, worker pool, UiProxy messages
     layout.rs       — tile grid math (columns, page windows, content size)
-examples/gui_photo_gallery.rs    — thin native shell (cfg-gated native + fallback main)
-examples/mock_photo_gallery.rs   — headless scenario walkthrough (default features)
+apps/nrg-examples/examples/gui_photo_gallery.rs    — thin native shell (cfg-gated native + fallback main)
+apps/nrg-examples/examples/mock_photo_gallery.rs   — headless scenario walkthrough (default features)
 ```
 
 The thin entries contain no application logic; the native shell translates `UiEvent`s into `GalleryModel` actions and renders the model.

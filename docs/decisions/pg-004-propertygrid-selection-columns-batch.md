@@ -507,4 +507,4 @@ The implementation must pass the following 17 normative conformance tests:
 - **Arbitrary Custom Value Codecs & Editors:** Plugin registration for user-defined third-party widget editors (`PropertyEditor::Custom(u32)`).
 - **Theme Tokens & Visual Styling:** Custom color swatches, icon graphics, alternating row backgrounds, and custom theme tokens.
 - **Full State Serialization to Disk:** Whole-grid JSON/binary state snapshots including expansion, selection, and scroll positions.
-- **WYSIWYG Inspector Migration:** Replacing the hand-built inspector controls in `examples/gui_wysiwyg_editor.rs` with the unified `PropertyGrid`.
+- **WYSIWYG Inspector Migration:** Replacing the hand-built inspector controls in `apps/nrg-examples/examples/gui_wysiwyg_editor.rs` with the unified `PropertyGrid`.

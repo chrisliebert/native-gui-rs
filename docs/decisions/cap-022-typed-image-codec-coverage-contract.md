@@ -16,7 +16,7 @@
   `UnsupportedWidget("canvas_image")`), `crates/nrg-win32/src/lib.rs` (GDI+
   `GdipCreateBitmapFromFile` `decode_image`; `UnsupportedWidget("canvas_image")`),
   `crates/nrg-cocoa/src/lib.rs` (`NSImage initWithContentsOfFile:`; `draw_canvas_surface`),
-  `examples/common/paint_core.rs` (`image::load_from_memory`, `PngEncoder`),
+  `apps/nrg-examples/examples/common/paint_core.rs` (`image::load_from_memory`, `PngEncoder`),
   `docs/decisions/cap-009-drag-mime-preview-contract.md` (`ImageResourceId`),
   `docs/decisions/cap-010-motion-timers-animated-images.md` (decode typed-gated to this row),
   `docs/backlog.md` (B-121, B-125, B-128, B-131, B-175, B-272).
@@ -28,7 +28,7 @@ string and every backend re-interprets it with its native loader; retained Canva
 reference images as path strings (`CanvasPrimitive::Image { rect, source }`) and GTK/Win32
 refuse them outright (`UnsupportedWidget("canvas_image")`). The only in-memory raster input
 is `CanvasSurface` (PA-101a, B-272), and the only place formats are actually decoded today is
-**example-level** code (`examples/common/paint_core.rs` via the `image` dev-dependency).
+**example-level** code (`apps/nrg-examples/examples/common/paint_core.rs` via the `image` dev-dependency).
 
 Two contract siblings are already waiting on this row:
 
@@ -55,7 +55,7 @@ without a bespoke renderer."*
 | Scene images | `CanvasPrimitive::Image { rect, source: String }` - **path-based**; GTK and Win32 refuse scenes containing images (`UnsupportedWidget("canvas_image")`), Cocoa replays them from the path | `crates/nrg-core/src/widgets.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` |
 | Typed resources | Not shipped. `ImageResourceId` is designed in cap-009 (`Ui::load_image_resource`), B-125 owns the Canvas identity (`CanvasImageId`), CAP-010 wraps frames; all three defer codecs here | `docs/decisions/cap-009-*.md`, `docs/decisions/cap-010-*.md`, `docs/backlog.md` |
 | Art provider | `StockIcon` RGBA8 rasters + box-filter resampling (`resample_rgba`, `resample_rgba_centered`); its module doc records the wait for "typed image resources accept[ing] pixels directly" | `crates/nrg-core/src/artprov.rs` |
-| Example-level codecs | Dev-dependency `image` 0.25 (png/jpeg/gif/bmp/webp, default features off); paint engine decodes via `image::load_from_memory` and encodes PNG via `PngEncoder`; photo-gallery thumbnail cache encodes PNG the same way. PRD constraint: *"Example-level only; never library code"* / *"No new runtime dependencies"* | `Cargo.toml`, `examples/common/paint_core.rs`, `examples/common/photo_gallery/thumbs.rs`, `docs/prds/prd-paint-app.md` |
+| Example-level codecs | Dev-dependency `image` 0.25 (png/jpeg/gif/bmp/webp, default features off); paint engine decodes via `image::load_from_memory` and encodes PNG via `PngEncoder`; photo-gallery thumbnail cache encodes PNG the same way. PRD constraint: *"Example-level only; never library code"* / *"No new runtime dependencies"* | `Cargo.toml`, `apps/nrg-examples/examples/common/paint_core.rs`, `apps/nrg-examples/examples/common/photo_gallery/thumbs.rs`, `docs/prds/prd-paint-app.md` |
 | Export/vector | B-128 owns offscreen RGBA targets, deterministic PNG export, capability-gated SVG/PDF vector export, print adapters, and raster fallback for unsupported vector commands - **not shipped** | `docs/backlog.md` B-128 |
 | Reference rasterizer | B-121 compares `tiny-skia` vs `raqote` behind a two-week prototype gate (canvas RFC section 12); not landed | `docs/backlog.md` B-121, `docs/design/canvas-api-rfc.md` |
 | Capability precedents | `ThemeCapabilities`/`ArtCapabilities`/`DisplayCapabilities` (defaults `none()`), `GuiError::UnsupportedCapability(String)` | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/error.rs` |

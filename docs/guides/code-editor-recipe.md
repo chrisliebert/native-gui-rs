@@ -1,7 +1,7 @@
 # Code Editor and Syntax Highlighting Recipe
 
 > Normative Specifications: [ST-002 Decision: StyledText Document Core](../decisions/st-002-styledtext-document-core.md) · [ST-003 Decision: StyledText Presentation and Lexing](../decisions/st-003-styledtext-presentation-lexing.md) · [ST-004 Decision: StyledText Diagnostics and Structure](../decisions/st-004-styledtext-diagnostics-structure.md)  
-> Reference Implementation: [`examples/common/code_editor/buffer.rs`](../../examples/common/code_editor/buffer.rs) · [`examples/common/code_editor/mod.rs`](../../examples/common/code_editor/mod.rs)  
+> Reference Implementation: [`apps/nrg-examples/examples/common/code_editor/buffer.rs`](../../apps/nrg-examples/examples/common/code_editor/buffer.rs) · [`apps/nrg-examples/examples/common/code_editor/mod.rs`](../../apps/nrg-examples/examples/common/code_editor/mod.rs)  
 > Tracking Item: `B-623`
 
 Modern code editors—from lightweight script runners and config inspectors to full-fledged IDE text panes—demand architectural capabilities far beyond standard multi-line text boxes. A production-grade editor must deliver instant keystroke responsiveness on large files, preserve multi-step undo transactions, guarantee strict UTF-8 Unicode character boundary safety, render an interactive line numbering gutter, and colorize code syntax without stalling the UI thread.
@@ -81,7 +81,7 @@ The Piece Table architecture chosen for `nrg`'s code editor core provides an opt
 
 ## 2. The Piece Table Buffer Core (`PieceTableBuffer`)
 
-The foundational document model is implemented in [`examples/common/code_editor/buffer.rs`](../../examples/common/code_editor/buffer.rs) per the [ST-002 Document Core Contract](../decisions/st-002-styledtext-document-core.md).
+The foundational document model is implemented in [`apps/nrg-examples/examples/common/code_editor/buffer.rs`](../../apps/nrg-examples/examples/common/code_editor/buffer.rs) per the [ST-002 Document Core Contract](../decisions/st-002-styledtext-document-core.md).
 
 ### The Invariant Model: Original and Add Buffers
 

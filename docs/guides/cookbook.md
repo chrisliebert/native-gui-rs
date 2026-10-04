@@ -87,7 +87,7 @@ fn main() -> GuiResult<()> {
 ```
 
 `app::backend_name()` returns `"win32"`, `"gtk"`, `"cocoa"`, or `"mock"` for
-logs and diagnostics. See `examples/first_app.rs` for the checked-in version
+logs and diagnostics. See `apps/nrg-examples/examples/first_app.rs` for the checked-in version
 of this skeleton.
 
 ## Route events to typed messages
@@ -327,7 +327,7 @@ fn load(path: &std::path::Path) -> Option<Saved> {
 ```
 
 Every app in this repository follows the same shape — see
-`examples/common/todo_board.rs`, `preferences_core.rs`, and
+`apps/nrg-examples/examples/common/todo_board.rs`, `preferences_core.rs`, and
 `photo_gallery/ratings.rs` for versioned stores with pruning and error
 surfacing. Save after a short idle debounce (the TODO board uses 500 ms) so a
 typing burst does not write on every keystroke.

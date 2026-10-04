@@ -16,7 +16,7 @@ These are typically:
 - Simple bug fixes or API cleanups
 - Adding new properties to existing widgets (e.g., adding `set_text_color` to `Label`)
 - Porting an existing widget from one backend to another
-- Writing a new example in the `examples/` directory
+- Writing a new example in the `apps/nrg-examples/examples/` directory
 
 Leave a comment on the issue saying you'd like to work on it, and the maintainers will help guide you!
 
@@ -162,7 +162,7 @@ stored evidence.
 1. Open or reference an issue describing scope and expected behavior.
 2. If introducing a widget or cross-platform API, update the [widget expansion roadmap](docs/roadmaps/widget-expansion-roadmap.md) first.
 3. Implement behavior in at least Mock plus one native backend, then complete parity.
-4. Add or update examples under examples/.
+4. Add or update examples under apps/nrg-examples/examples/.
 5. Add tests under tests/ and run cargo test.
 6. Update README.md and docs/ when user-facing behavior changes.
 7. For user-visible changes, update the book (`book/`) via the `book-update` skill:

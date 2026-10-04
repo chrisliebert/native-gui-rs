@@ -82,7 +82,7 @@ resizable-chart and zoom/pan acceptance scenarios named in B-131.
 | Qt example / family | What it demonstrates | Disposition | nrg coverage or next action |
 |---|---|---|---|
 | Application | Main-window skeleton, settings, geometry save/restore | **API first** | WSTATE-001 files window-state persistence (roadmap M14). |
-| Address Book | Form + list + persistence tutorial | **Covered** | Module boundaries live in `examples/common/` cores (notepad, todo, preferences); a second address-book shell would duplicate them. |
+| Address Book | Form + list + persistence tutorial | **Covered** | Module boundaries live in `apps/nrg-examples/examples/common/` cores (notepad, todo, preferences); a second address-book shell would duplicate them. |
 | Analog Clock | Timer-driven custom drawing | **Covered** | B-163 (timers/motion) plus the Canvas program B-118…B-131. |
 | Basic Drawing / Composition Modes / Concentric Circles / Gradients / Image Composition / Path Stroking / Shared Painting / Transformations | Painting primitives, buffers, perf | **API first** | Canvas program B-118…B-131 (B-124 renderer parity, B-127 damage/perf, B-128 export). |
 | Border Layout / Basic Layouts / Dynamic Layouts / Flow Layout | Layout composition | **Covered** | Taffy-backed declarative layout; flex-wrap shipped under B-167. |
