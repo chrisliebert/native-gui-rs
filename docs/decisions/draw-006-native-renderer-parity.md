@@ -259,7 +259,7 @@ In accordance with DRAW-005:
 
 When a Canvas widget is removed from the UI hierarchy via `Ui::remove(canvas_id)`:
 1. **Window / Control Destruction:**
-   - Win32: `DestroyWindow(hwnd)` is called; window subclassing hooks and window properties (`NGRS_CANVAS_SCENE`, `NGRS_BG_BRUSH`) are removed.
+   - Win32: `DestroyWindow(hwnd)` is called; window subclassing hooks and window properties (`NRG_CANVAS_SCENE`, `NRG_BG_BRUSH`) are removed.
    - GTK4: The `GtkDrawingArea` is unparented from its container; draw functions and gesture event controllers are detached and freed.
    - Cocoa: `[canvasView removeFromSuperview]` is invoked; delegate references are released.
 2. **Resource Deallocation:**

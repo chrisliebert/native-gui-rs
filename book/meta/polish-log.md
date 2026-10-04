@@ -332,3 +332,17 @@
   now covers `Theme::high_contrast` / `HighContrastPreset`, which were salvaged from the
   deleted, never-compiled `theme_listener.rs` module. It points to B-832 for OS high-contrast
   detection. Verification: `cargo test --lib` (338 passed), `python scripts/check_book.py`.
+
+### `NRG_*` window-property prefix correction (2026-10-04 UTC)
+
+- Trigger: B-867. The Win32 backend has always installed and consumed window
+  properties under the `NRG_*` prefix (all 27 names verified in
+  `crates/nrg-win32/src/lib.rs`); live documentation still named them `NGRS_*`.
+  Corrected the window-property names only (no prose or claim changes) in
+  `part-2-building-applications/ch-12-themes-styling-artprov.md` (1) and
+  `part-3-backends/ch-19-win32-backend.md` (9). Environment variables
+  (`NGRS_GALLERY_FOLDER`, `NGRS_PAINT_SELF_DEMO`, …) are unaffected.
+- Word/page counts unchanged: `book/meta/OUTLINE.md` already records
+  114,152 words ≈ 380.5 pages, which `python scripts/check_book.py --pages`
+  reproduces exactly.
+- Verification: `python scripts/check_book.py` (0 issues).
