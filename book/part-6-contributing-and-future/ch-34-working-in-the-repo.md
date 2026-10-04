@@ -165,8 +165,10 @@ matrix?). Style debates come last; architecture debates cite the roadmap.
 
 ## Skills: encoded process
 
-The repository encodes recurring workflows as skills under `.github/skills/`, each a
-short document an agent or human follows:
+The repository encodes recurring workflows as skills, each a short document an
+agent or human follows. `.agents/skills/` is the runtime-discovered copy and
+`.github/skills/` is its mirror; the two must stay byte-identical, which
+`scripts/check_skill_parity.py` enforces in CI (`--fix` re-syncs the mirror).
 
 | Skill | For |
 |---|---|
@@ -174,10 +176,12 @@ short document an agent or human follows:
 | `test-matrix` | Choosing what to run on the current host (Chapter 24) |
 | `cocoa-backend` | macOS lane work (Chapter 21) |
 | `macos-verify` | Cross-target verification from any host (Chapter 21) |
+| `macos-dev` | Planning and executing native macOS/Cocoa work |
 | `gallery-review` | The screenshot review loop (Chapter 25) |
 | `book-update` | Maintaining this book (Appendix F) |
 | `dispatch-wave` | Rolling backlog drain: verify finished lanes and refill free slots while unrelated agents continue |
 | `dev-cycle` | The composite loop: review, capture, gallery triage, then backlog waves until only host-gated rows remain |
+| `phd-review` | Adversarial multi-persona review that files remediation rows |
 
 The pattern is worth copying wholesale: when a workflow has more than three steps and
 gets repeated, write it down where the tooling will find it. A skill is cheaper than
