@@ -1203,6 +1203,8 @@ dependencies = [
  "open",
  "pretty_assertions",
  "pulldown-cmark",
+ "serde",
+ "serde_json",
  "trash",
  "ureq",
 ]
