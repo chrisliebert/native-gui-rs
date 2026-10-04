@@ -28,7 +28,11 @@ from typing import Dict, List, Optional, Tuple, Any
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DOCS_DIR = ROOT_DIR / "docs"
 SCREENSHOTS_DIR = DOCS_DIR / "screenshots"
-EXAMPLES_DIR = ROOT_DIR / "examples"
+EXAMPLES_DIR = (
+    (ROOT_DIR / "apps" / "nrg-examples" / "examples")
+    if (ROOT_DIR / "apps" / "nrg-examples" / "examples").is_dir()
+    else (ROOT_DIR / "examples")
+)
 
 PLATFORMS = [
     {
