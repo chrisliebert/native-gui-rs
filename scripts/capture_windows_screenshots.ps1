@@ -577,6 +577,29 @@ try {
 foreach ($ex in $TargetExamples) {
     Write-Host "`n>>> Processing [$ex]..." -ForegroundColor Yellow
 
+    # E2E Scenario-driven capture (B-764): delegate dialog & multi-state flows to nrg-e2e
+    $e2eScenarios = @(
+        'gui_dialog_confirm',
+        'gui_widget_color_dialog',
+        'gui_widget_font_dialog',
+        'gui_form_validation',
+        'gui_multi_state_tabs'
+    )
+    if ($ex -in $e2eScenarios) {
+        Write-Host "  Executing E2E scenario capture for $ex..."
+        try {
+            $e2eProc = Start-Process -FilePath "cargo" -ArgumentList "test --features e2e,windows-backend --test e2e_gallery_scenarios test_seed_windows_gallery_captures -- --nocapture" -Wait -NoNewWindow -PassThru
+            if ($e2eProc.ExitCode -eq 0 -and (Test-Path "$OutputDir\$ex.png")) {
+                Write-Host "  [OK] E2E scenario captured: $OutputDir\$ex.png" -ForegroundColor Green
+                $SuccessCount++
+                continue
+            }
+        }
+        catch {
+            Write-Host "  E2E scenario runner fallback to executable launch..."
+        }
+    }
+
     if (-not $SkipBuild) {
         Write-Host "  Building $ex (windows-backend)..."
         try {
