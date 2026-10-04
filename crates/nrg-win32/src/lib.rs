@@ -1861,6 +1861,7 @@ impl Win32Backend {
             WidgetKind::ColorDialog => (220, 36),
             WidgetKind::FontDialog => (220, 36),
             WidgetKind::Toolbar => (320, 32),
+            _ => (100, 30),
         }
     }
 
@@ -6036,6 +6037,7 @@ impl Backend for Win32Backend {
                         32,
                     )
                 }
+                _ => return Err(GuiError::UnsupportedWidget("unsupported widget kind")),
             };
 
             let hwnd = {

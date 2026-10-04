@@ -110,8 +110,6 @@ fn main() {
         "/MANIFESTUAC:level='asInvoker'",
         manifest_input.as_str(),
     ] {
-        println!("cargo:rustc-link-arg-examples={flag}");
-        println!("cargo:rustc-link-arg-benches={flag}");
         println!("cargo:rustc-link-arg-bins={flag}");
     }
 }

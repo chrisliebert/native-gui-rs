@@ -1230,6 +1230,7 @@ name = "nrg-win32"
 version = "1.0.0"
 dependencies = [
  "nrg-core",
+ "taffy",
  "windows 0.62.2",
  "windows-core 0.62.2",
 ]

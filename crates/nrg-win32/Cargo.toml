@@ -8,5 +8,12 @@ license.workspace = true
 
 [dependencies]
 nrg-core = { workspace = true }
+taffy = { workspace = true }
 windows = { workspace = true }
 windows-core = { workspace = true }
+
+[features]
+default = []
+property-grid = ["nrg-core/property-grid"]
+e2e = []
+
