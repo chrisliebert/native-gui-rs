@@ -1166,6 +1166,8 @@ name = "nrg-builder"
 version = "1.0.0"
 dependencies = [
  "nrg",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
