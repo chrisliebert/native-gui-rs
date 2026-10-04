@@ -13175,10 +13175,12 @@ unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> 
             Some(LPARAM(packed as isize)),
         )
         .0 as u32;
-        eprintln!("DBG2 ret={:#010x} count={} x={} y={}", ret, count, x, y);
 
-        // HIWORD is 0 if coordinates are outside the client area, 1 if inside.
-        if (ret >> 16) == 0 {
+        // `LB_ITEMFROMPOINT` reports the nearest item in LOWORD and sets
+        // HIWORD to 0 when the point is in the list box's client area (over
+        // the item rows) or 1 when it is outside; a non-zero high word means
+        // the point hit no row.
+        if (ret >> 16) != 0 {
             return None;
         }
 

@@ -102,6 +102,16 @@ jobs:
         if: matrix.backend != 'mock' && matrix.backend != 'gtk'
         run: cargo nextest run --profile ci --no-default-features --features ${{ matrix.features }}
 
+      # B-865: `crates/nrg-win32` is not in the workspace `default-members`, so
+      # `cargo nextest run` (and the Mock cells' plain `cargo test`) never
+      # compile or execute its unit tests. Run them explicitly on the Windows
+      # cell. They stay out of `default-members` because the crate is
+      # `#![cfg(target_os = "windows")]` and its tests drive real top-level
+      # windows, GDI brushes, and `WindowFromPoint` hit-testing.
+      - name: Run Win32 backend unit tests (B-865)
+        if: matrix.backend == 'win32'
+        run: cargo test -p nrg-win32 --lib
+
       # RBE-002 / B-463: the Cocoa cell's headless suite (widget-creation
       # metadata, setter kind-guards, and Objective-C target/delegate to
       # `UiEvent` translation) must execute on every run. nextest already
