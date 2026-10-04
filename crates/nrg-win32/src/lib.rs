@@ -13194,7 +13194,7 @@ unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> 
             )
             .0;
             eprintln!(
-                "DBG hwnd={:p} class={} x={} y={} count={} client=({},{})-({},{}) itemrect_res={} item0=({},{})-({},{}) probes=[{}]",
+                "DBG hwnd={:p} class={} x={} y={} count={} client=({},{})-({},{}) itemrect_res={} item0=({},{})-({},{}) vis={} pvis={} probes=[{}]",
                 hwnd.0,
                 String::from_utf16_lossy(&cbuf[..clen.max(0) as usize]),
                 x,
@@ -13209,6 +13209,11 @@ unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> 
                 irect.top,
                 irect.right,
                 irect.bottom,
+                windows::Win32::UI::WindowsAndMessaging::IsWindowVisible(hwnd).as_bool(),
+                windows::Win32::UI::WindowsAndMessaging::IsWindowVisible(
+                    GetParent(hwnd).unwrap_or_default()
+                )
+                .as_bool(),
                 probe
             );
         }
