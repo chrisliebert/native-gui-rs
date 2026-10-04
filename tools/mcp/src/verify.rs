@@ -1326,6 +1326,15 @@ pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
     )?;
 
     let summary = summarize(&read_capped(&outcome.log), tail_lines);
+    // A cargo test-name filter that matches nothing reports "0 passed … N filtered
+    // out" and exits 0; surface that instead of letting it read as a real pass.
+    let no_tests_matched = scenario.is_some()
+        && summary.summary_lines.iter().any(|line| {
+            line.starts_with("test result: ok. 0 passed") && line.contains("filtered out")
+        });
+    let hint = no_tests_matched.then_some(
+        "scenario matched no test; call e2e_scenarios for runnable names (registry scenario names differ from cargo test names)",
+    );
     let relative_log = outcome
         .log_path
         .strip_prefix(repo_root)
@@ -1351,6 +1360,8 @@ pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
         "tail": summary.tail,
         "log_path": relative_log,
         "artifacts_exist": artifacts_exist,
+        "no_tests_matched": no_tests_matched,
+        "hint": hint,
     }))
 }
 
@@ -1532,10 +1543,43 @@ fn scenario_names_in(source: &str) -> Vec<String> {
     names
 }
 
-/// `e2e_scenarios` - pure discovery of registered scenario names.
+/// `#[test]` function names in one suite source file (the names a cargo
+/// test-name filter matches).
+fn test_fns_in(source: &str) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    let lines: Vec<&str> = source.lines().collect();
+    for (index, line) in lines.iter().enumerate() {
+        if line.trim() != "#[test]" {
+            continue;
+        }
+        for follow in lines.iter().skip(index + 1).take(4) {
+            let trimmed = follow.trim();
+            if trimmed.starts_with("fn ") {
+                let name: String = trimmed[3..]
+                    .chars()
+                    .take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '_')
+                    .collect();
+                if !name.is_empty() && !names.iter().any(|seen| seen == &name) {
+                    names.push(name);
+                }
+                break;
+            }
+            if trimmed.is_empty() || trimmed.starts_with("#[") {
+                continue;
+            }
+            break;
+        }
+    }
+    names
+}
+
+/// `e2e_scenarios` - pure discovery of registered scenario names and runnable
+/// `#[test]` names.
 ///
-/// Static scan of the suite sources so agents can find a runnable scenario
-/// name without reading source; run one with [`e2e_run`].
+/// Static scan of the suite sources so agents can find a runnable name without
+/// reading source; run one with [`e2e_run`]. The `scenarios` list holds registry
+/// names (`Scenario::new`/`register_fn`); the `tests` list holds the cargo
+/// filter names (`#[test] fn`).
 pub fn e2e_scenarios(repo_root: &Path, _arguments: &Value) -> ToolResult {
     const SOURCES: &[(&str, &str)] = &[
         ("library", "src/e2e.rs"),
@@ -1551,20 +1595,26 @@ pub fn e2e_scenarios(repo_root: &Path, _arguments: &Value) -> ToolResult {
         }
         let text = std::fs::read_to_string(&path)
             .map_err(|err| ToolError::Io(format!("read {}: {err}", path.display())))?;
-        let names = scenario_names_in(&text);
-        if names.is_empty() {
+        let scenarios = scenario_names_in(&text);
+        let tests = test_fns_in(&text);
+        if scenarios.is_empty() && tests.is_empty() {
             continue;
         }
-        all.extend(names.iter().cloned());
-        suites.push(json!({ "suite": suite, "path": rel, "scenarios": names }));
+        all.extend(tests.iter().cloned());
+        suites.push(json!({
+            "suite": suite,
+            "path": rel,
+            "scenarios": scenarios,
+            "tests": tests,
+        }));
     }
     all.sort();
     all.dedup();
     to_text(&json!({
         "count": all.len(),
-        "scenarios": all,
+        "tests": all,
         "suites": suites,
-        "note": "static scan of Scenario::new(\"…\") and register_fn(\"…\") call sites; run one with e2e_run { scenario }",
+        "note": "`tests` are cargo test-name filters usable as e2e_run's scenario; `scenarios` are the registry names used inside those tests",
     }))
 }
 
