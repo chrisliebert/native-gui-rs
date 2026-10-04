@@ -1167,7 +1167,7 @@ mod tests {
 
     #[test]
     fn ui_macro_builds_attaches_and_binds_a_tree() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
 
         let mut ui = Ui::new(MockBackend::default());
@@ -1217,7 +1217,7 @@ mod tests {
 
     #[test]
     fn ui_macro_supports_generic_kinds_and_empty_containers() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
 
         let mut ui = Ui::new(MockBackend::default());
@@ -1253,7 +1253,7 @@ mod tests {
     /// DX-006: per-node attribute groups apply through the `Ui::set_*` calls.
     #[test]
     fn ui_macro_applies_attribute_groups() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::{Color, ContainerDirection, Ui};
 
         let mut ui = Ui::new(MockBackend::default());
@@ -1309,7 +1309,7 @@ mod tests {
     /// setters, so a macro-authored tree cannot smuggle in invalid spacing.
     #[test]
     fn ui_macro_gap_and_padding_clamp_negatives() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
 
         let mut ui = Ui::new(MockBackend::default());
@@ -1332,7 +1332,7 @@ mod tests {
     /// the separators between them.
     #[test]
     fn ui_macro_accepts_optional_trailing_comma_in_attributes() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
 
         let mut ui = Ui::new(MockBackend::default());
@@ -1358,7 +1358,7 @@ mod tests {
     /// shortcuts, attaches the bar, and binds ids the event loop can match.
     #[test]
     fn menu_macro_builds_attaches_and_binds_menu_ids() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::{MenuItemId, Ui, UiEvent};
 
         let mut ui = Ui::new(MockBackend::default());
@@ -1411,7 +1411,7 @@ mod tests {
     /// menu.
     #[test]
     fn menu_macro_binds_the_bar_when_named() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
 
         let mut ui = Ui::new(MockBackend::default());
@@ -1429,7 +1429,7 @@ mod tests {
 
     #[test]
     fn flex_wrap_reflows_children_on_resize() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
         use taffy::style::FlexWrap;
 
@@ -1492,7 +1492,7 @@ mod tests {
 
     #[test]
     fn justify_content_and_align_items_shape_the_row() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
         use taffy::style::{AlignItems, JustifyContent};
 
@@ -1544,7 +1544,7 @@ mod tests {
     /// aligning with the GTK flow container layout contract and Mock/Win32 specs.
     #[test]
     fn declarative_node_forwards_gap_and_padding_to_backend_container_properties() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
 
         let mut ui = Ui::new(MockBackend::default());
@@ -1641,7 +1641,7 @@ mod tests {
     /// flow gap forwarded to backend container properties.
     #[test]
     fn declarative_node_flex_direction_updates_flow_gap() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
         use taffy::style::FlexDirection;
 
@@ -1679,7 +1679,7 @@ mod tests {
     /// B-790: `align_self`, `flex_shrink`, and `flex_basis` roundtrip into Taffy style.
     #[test]
     fn declarative_node_align_self_and_flex_properties_roundtrip() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
         use taffy::style::{AlignSelf, Dimension};
 
@@ -1721,7 +1721,7 @@ mod tests {
     /// styles and forward minimums to `Ui::set_min_size`.
     #[test]
     fn declarative_node_min_max_size_and_set_min_size_forwarding() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
         use taffy::style::LengthPercentageAuto;
 
@@ -1782,7 +1782,7 @@ mod tests {
     /// distribute free space like `wxSizer::AddStretchSpacer`.
     #[test]
     fn declarative_spacer_and_grid_helpers() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
         use taffy::style::{Dimension, Display};
 
@@ -1844,7 +1844,7 @@ mod tests {
     /// B-790: `align_self` overrides container alignment on the cross axis.
     #[test]
     fn declarative_align_self_positions_child_on_cross_axis() {
-        use nrg_mock::MockBackend;
+        use crate::test_support::MockBackend;
         use crate::Ui;
         use taffy::style::AlignSelf;
 

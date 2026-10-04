@@ -118,3 +118,29 @@ pub use window_state::{
     clamp_to_displays, get_window_state_path, load_window_geometry_from_path,
     save_window_geometry_to_path, RectGeometry, WindowGeometry, WindowShowState,
 };
+
+// ---------------------------------------------------------------------------
+// Test-only Mock backend (B-880)
+// ---------------------------------------------------------------------------
+//
+// The unit tests in `ui.rs`, `declarative.rs`, `bindings.rs`, and `advanced.rs`
+// drive the shared Mock backend to assert the `Ui` contract. They cannot use
+// the `nrg-mock` crate directly: a crate's unit tests are compiled into a
+// *distinct* crate identity from the rlib that `nrg-mock` was built against, so
+// `nrg-mock`'s `impl Backend for MockBackend` satisfies the rlib's `Backend`,
+// not the test build's (`E0277`: "the trait `ui::Backend` is not implemented
+// for `MockBackend`"). A dev-dependency on `nrg-mock` cannot fix that.
+//
+// Compiling the Mock backend's own source into this test build, under this
+// crate's identity, makes its `impl Backend for MockBackend` target exactly the
+// `Backend` these unit tests use. `extern crate self as nrg_core` lets the
+// included source's `use nrg_core::…` paths resolve back to this crate. All of
+// it is `#[cfg(test)]`-gated: the library, its examples, and a packaged release
+// never compile or reference it.
+#[cfg(test)]
+extern crate self as nrg_core;
+
+#[cfg(test)]
+#[doc(hidden)]
+#[path = "../../nrg-mock/src/lib.rs"]
+pub mod test_support;
