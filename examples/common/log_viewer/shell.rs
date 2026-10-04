@@ -1,16 +1,15 @@
 //! Native Log Viewer Application Shell (B-712).
 //!
-//! Provides a responsive, live-tailing log viewer with real file open/tail,
+//! Provides a responsive, live-tailing log viewer with file chooser,
 //! pause/resume, severity/literal filtering, DataList keyed updates,
 //! detail inspection, and clipboard copy.
 
-use super::{Entry, Envelope, Model, Severity, Worker};
+use super::{Model, Severity, Worker};
 use nrg::app::{App, AppFlow};
 use nrg::{
-    Backend, ContainerDirection, FileChooserMode, GuiError, GuiResult, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, ContainerDirection, FileChooserMode, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
 };
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 #[derive(Clone, Copy)]
@@ -181,7 +180,7 @@ impl<B: Backend> App<B> for LogViewerApp {
         ui.set_container_gap(toolbar, 8)?;
 
         let file_chooser = child(ui, toolbar, WidgetKind::FileChooserDialog, "Open Log File")?;
-        ui.set_file_chooser_mode(file_chooser, FileChooserMode::Open)?;
+        ui.set_file_chooser_mode(file_chooser, FileChooserMode::OpenFile)?;
 
         let pause_btn = child(ui, toolbar, WidgetKind::Button, "Pause")?;
         ui.set_size(pause_btn, 80, 28)?;
@@ -246,28 +245,27 @@ impl<B: Backend> App<B> for LogViewerApp {
 
         match event {
             UiEvent::CloseRequested { .. } => Ok(AppFlow::Exit),
-            UiEvent::FileSelected { widget_id, path } if widget_id == c.file_chooser => {
-                self.open_file(ui, path)?;
+            UiEvent::SelectionChanged { widget_id, selected: Some(ref path_str), .. }
+                if widget_id == c.file_chooser =>
+            {
+                self.open_file(ui, PathBuf::from(path_str))?;
                 Ok(AppFlow::Continue)
             }
             UiEvent::Clicked { widget_id } if widget_id == c.pause_btn => {
                 self.paused = !self.paused;
                 if let Some(ref w) = self.worker {
+                    w.pause(self.paused);
                     if self.paused {
-                        w.pause();
                         ui.set_text(c.pause_btn, "Resume")?;
                     } else {
-                        w.resume();
                         ui.set_text(c.pause_btn, "Pause")?;
                     }
                 }
                 Ok(AppFlow::Continue)
             }
             UiEvent::Clicked { widget_id } if widget_id == c.copy_btn => {
-                if let Ok(text) = self.model.copy_details() {
-                    ui.set_clipboard_text(&text)?;
-                    ui.set_text(c.status, "Copied entry details to clipboard")?;
-                }
+                ui.copy_to_clipboard(c.detail)?;
+                ui.set_text(c.status, "Copied entry details to clipboard")?;
                 Ok(AppFlow::Continue)
             }
             UiEvent::Clicked { widget_id } if widget_id == c.sev_all => {
@@ -300,9 +298,8 @@ impl<B: Backend> App<B> for LogViewerApp {
                 self.refresh_views(ui)?;
                 Ok(AppFlow::Continue)
             }
-            UiEvent::SelectionChanged { widget_id, selected_indices } if widget_id == c.rows => {
-                let idx = selected_indices.first().copied();
-                let _ = self.model.select_visible(idx);
+            UiEvent::SelectionChanged { widget_id, index, .. } if widget_id == c.rows => {
+                let _ = self.model.select_visible(index);
                 self.refresh_views(ui)?;
                 Ok(AppFlow::Continue)
             }
