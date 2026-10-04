@@ -142,6 +142,42 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Branded launcher for every native example: browse by category or search, read each example's description and docs, preview its gallery screenshot, and launch it with one click.",
         "widget_doc": "examples-index.md#app-style-applications",
     },
+    "gui_csv_editor": {
+        "title": "CSV Workbench",
+        "category": "application",
+        "description": "Flagship tabular data workbench with formula evaluation, sort/filter, cell formatting, sliding viewport, and CSV export.",
+        "widget_doc": "examples-index.md#app-style-applications",
+    },
+    "gui_http_inspector": {
+        "title": "HTTP Inspector",
+        "category": "application",
+        "description": "Network request and response inspector with header viewer, JSON body formatter, and status codes.",
+        "widget_doc": "examples-index.md#app-style-applications",
+    },
+    "gui_job_runner": {
+        "title": "Job Runner",
+        "category": "application",
+        "description": "Asynchronous background task runner with priority queue, progress bars, cancellation, and job logs.",
+        "widget_doc": "examples-index.md#app-style-applications",
+    },
+    "gui_log_viewer": {
+        "title": "Log Viewer",
+        "category": "application",
+        "description": "High-throughput streaming log viewer with regex search, level filtering, autoscroll, and time deltas.",
+        "widget_doc": "examples-index.md#app-style-applications",
+    },
+    "gui_markpad": {
+        "title": "MarkPad",
+        "category": "application",
+        "description": "Markdown editor with live preview, syntax formatting commands, accelerator shortcuts, and document statistics.",
+        "widget_doc": "examples-index.md#app-style-applications",
+    },
+    "gui_sqlite_explorer": {
+        "title": "SQLite Explorer",
+        "category": "application",
+        "description": "SQLite database explorer with table navigation, SQL query runner, schema inspector, and pagination.",
+        "widget_doc": "examples-index.md#app-style-applications",
+    },
 
     # Demonstrations & Composite Patterns
     "gui_multi_widget": {
@@ -245,6 +281,18 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "category": "demo",
         "description": "Interactive spreadsheet table utilizing DataGrid inline cell editors and attributes with dynamic formula calculation.",
         "widget_doc": "reference/widget-reference.md#datagrid",
+    },
+    "gui_form_validation": {
+        "title": "Form Validation Errors",
+        "category": "demo",
+        "description": "Active form validation error state displaying invalid field highlights, warning icons, and inline validation banners.",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
+    },
+    "gui_multi_state_tabs": {
+        "title": "Multi-State Tabs",
+        "category": "demo",
+        "description": "Secondary active tab state displaying advanced diagnostics, memory limits, and nested slider configuration.",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
 
 
@@ -416,6 +464,30 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "category": "widget",
         "description": "Native file open/save dialog integrating with OS file system pickers.",
         "widget_doc": "reference/widget-reference.md#filechooserdialog",
+    },
+    "gui_dialog_confirm": {
+        "title": "ConfirmationDialog",
+        "category": "widget",
+        "description": "Modal confirmation prompt for unsaved changes with Save, Don't Save, and Cancel options.",
+        "widget_doc": "reference/widget-reference.md#alertdialog",
+    },
+    "gui_widget_calendar": {
+        "title": "Calendar",
+        "category": "widget",
+        "description": "Calendar date selection widget with month/year navigation and date range selection.",
+        "widget_doc": "reference/widget-reference.md#calendar",
+    },
+    "gui_widget_color_dialog": {
+        "title": "ColorPickerDialog",
+        "category": "widget",
+        "description": "Native OS color picker dialog with custom palette, RGB channels, and live preview swatch.",
+        "widget_doc": "reference/widget-reference.md#color-dialog",
+    },
+    "gui_widget_font_dialog": {
+        "title": "FontPickerDialog",
+        "category": "widget",
+        "description": "Native OS font selection dialog with font family list, size slider, style effects, and sample text.",
+        "widget_doc": "reference/widget-reference.md#font-dialog",
     },
     "gui_widget_background_colors": {
         "title": "Background Colors",
