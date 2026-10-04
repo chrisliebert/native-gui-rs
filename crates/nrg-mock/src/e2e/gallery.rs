@@ -7,13 +7,13 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::backend::mock::MockBackend;
-use crate::error::{GuiError, GuiResult};
-use crate::events::UiEvent;
-use crate::ui::{LoopFlow, Ui};
-use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
-use crate::widgets::{AlertLevel, ContainerDirection, WidgetKind};
-use crate::Rgba;
+use nrg_core::MockBackend;
+use nrg_core::error::{GuiError, GuiResult};
+use nrg_core::events::UiEvent;
+use nrg_core::ui::{LoopFlow, Ui};
+use nrg_core::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
+use nrg_core::widgets::{AlertLevel, ContainerDirection, WidgetKind};
+use nrg_core::Rgba;
 use crate::e2e::{CaptureImage, CaptureTarget, Driver};
 
 /// Metadata and execution spec for a screenshot gallery scenario.

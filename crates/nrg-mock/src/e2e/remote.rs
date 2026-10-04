@@ -16,11 +16,11 @@
 
 use std::io::{BufRead, Write};
 
-use crate::access::AccessibleRole;
-use crate::error::{GuiError, GuiResult};
-use crate::events::UiEvent;
-use crate::ui::{LoopFlow, Ui};
-use crate::widgets::{WidgetId, WidgetKind, WidgetSpec};
+use nrg_core::access::AccessibleRole;
+use nrg_core::error::{GuiError, GuiResult};
+use nrg_core::events::UiEvent;
+use nrg_core::ui::{LoopFlow, Ui};
+use nrg_core::widgets::{WidgetId, WidgetKind, WidgetSpec};
 use crate::e2e::{
     dump_widget_tree, CaptureTarget, Driver, E2eBackend, Locator,
 };
@@ -209,7 +209,7 @@ impl RemoteLocator {
 
 fn parse_widget_kind(s: &str) -> GuiResult<WidgetKind> {
     let trimmed = s.trim();
-    for kind in crate::widgets::abstractable_widget_types() {
+    for kind in nrg_core::widgets::abstractable_widget_types() {
         if trimmed.eq_ignore_ascii_case(&format!("{kind:?}")) {
             return Ok(*kind);
         }
@@ -905,7 +905,7 @@ impl<R: BufRead, W: Write> RemoteDriverClient<R, W> {
 mod tests {
     use super::*;
     use std::io::Cursor;
-    use crate::backend::mock::MockBackend;
+    use nrg_core::MockBackend;
 
     #[test]
     fn base64_encode_round_trip() {

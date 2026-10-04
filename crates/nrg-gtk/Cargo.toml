@@ -1,0 +1,13 @@
+[package]
+name = "nrg-gtk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Native GTK4 backend for NRG"
+license.workspace = true
+
+[dependencies]
+nrg-core = { workspace = true }
+gtk4 = { workspace = true }
+gdk4-wayland = { workspace = true }
+gdk4-x11 = { workspace = true }

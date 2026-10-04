@@ -1,0 +1,13 @@
+[package]
+name = "nrg-cocoa"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Native Cocoa/AppKit backend for NRG"
+license.workspace = true
+
+[dependencies]
+nrg-core = { workspace = true }
+objc2 = { workspace = true }
+objc2-foundation = { workspace = true }
+objc2-app-kit = { workspace = true }

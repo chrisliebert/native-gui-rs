@@ -3,13 +3,16 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
-use crate::widgets::RichTextImage;
-use crate::artprov::IconRole;
-use crate::error::{GuiError, GuiResult};
-use crate::events::AccessibleNotification;
-use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
-use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
-use crate::{
+#[cfg(feature = "e2e")]
+pub mod e2e;
+
+use nrg_core::widgets::RichTextImage;
+use nrg_core::artprov::IconRole;
+use nrg_core::error::{GuiError, GuiResult};
+use nrg_core::events::AccessibleNotification;
+use nrg_core::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
+use nrg_core::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
+use nrg_core::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
     ImageFit, LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, TextRun, Ui, UiEvent, WidgetId,
@@ -61,26 +64,26 @@ pub struct MockBackend {
     /// Widget that currently holds keyboard focus (CAP-002).
     pub focused: Option<WidgetId>,
     /// Active theme recorded by `set_theme` (CAP-004).
-    pub theme: Option<crate::Theme>,
+    pub theme: Option<nrg_core::Theme>,
     /// Per-widget theme overrides recorded by `set_theme_override`.
-    pub theme_overrides: HashMap<WidgetId, Vec<crate::ThemeOverride>>,
+    pub theme_overrides: HashMap<WidgetId, Vec<nrg_core::ThemeOverride>>,
     /// Colour-dialog outcomes injected by `inject_color_dialog_result`
     /// (NPC-003); an absent entry means "cancelled" so activation stays
     /// deterministic without a fixture.
-    pub color_dialog_results: HashMap<WidgetId, Option<crate::Rgba>>,
+    pub color_dialog_results: HashMap<WidgetId, Option<nrg_core::Rgba>>,
     /// Font-dialog outcomes injected by `inject_font_dialog_result`
     /// (NPC-005); an absent entry means "cancelled".
     pub font_dialog_results: HashMap<WidgetId, Option<(FontDescriptor, FontEffects)>>,
     /// System light/dark preference injected by `inject_system_theme_mode`
     /// (CAP-004c); `None` models "unknown / no detection".
-    pub system_theme: Option<crate::ThemeMode>,
+    pub system_theme: Option<nrg_core::ThemeMode>,
     /// Detection capability flags reported by `theme_capabilities`.
-    pub theme_capabilities: crate::ThemeCapabilities,
+    pub theme_capabilities: nrg_core::ThemeCapabilities,
     /// Display fixture reported by `displays` (CAP-005); empty until a
     /// fixture calls `set_displays`.
-    pub displays: Vec<crate::DisplayInfo>,
+    pub displays: Vec<nrg_core::DisplayInfo>,
     /// Display capability flags reported by `display_capabilities`.
-    pub display_capabilities: crate::DisplayCapabilities,
+    pub display_capabilities: nrg_core::DisplayCapabilities,
     /// Optional GPU capability profile; the default is the fully enabled
     /// deterministic Mock profile.
     pub gpu_surface_capabilities_override: Option<GpuSurfaceCapabilities>,
@@ -113,9 +116,9 @@ pub struct MockBackend {
     pub menu_submenu_slots: HashMap<MenuId, MenuItemId>,
     /// Inline images recorded by .
     pub rich_text_images: HashMap<WidgetId, Vec<RichTextImage>>,
-    pub last_canvas_scene: Option<crate::CanvasScene>,
+    pub last_canvas_scene: Option<nrg_core::CanvasScene>,
     /// Last surface recorded by `set_canvas_surface` (PA-101a).
-    pub last_canvas_surface: Option<crate::CanvasSurface>,
+    pub last_canvas_surface: Option<nrg_core::CanvasSurface>,
     /// Per-row height overrides recorded by `set_data_grid_row_height`
     /// (GALLERY-012, B-362); absent rows keep the backend default.
     pub data_grid_row_heights: HashMap<(WidgetId, usize), i32>,
@@ -126,13 +129,13 @@ pub struct MockBackend {
     pub advanced_hosts: std::collections::HashSet<WidgetId>,
     /// Diagnostic engine record injected by tests (`None` = engine-free Mock).
     #[cfg(feature = "property-grid")]
-    pub advanced_engine: Option<crate::advanced::EngineInfo>,
+    pub advanced_engine: Option<nrg_core::advanced::EngineInfo>,
     /// Bound PropertyGrid models per host.
     #[cfg(feature = "property-grid")]
-    pub property_grid_models: HashMap<WidgetId, crate::PropertyModel>,
+    pub property_grid_models: HashMap<WidgetId, nrg_core::PropertyModel>,
     /// Node ids applied through `set_property_value`, in call order.
     #[cfg(feature = "property-grid")]
-    pub property_grid_applied: Vec<(WidgetId, crate::PropertyId)>,
+    pub property_grid_applied: Vec<(WidgetId, nrg_core::PropertyId)>,
     /// Coalesced refresh counts per host.
     #[cfg(feature = "property-grid")]
     pub property_grid_refreshes: HashMap<WidgetId, usize>,
@@ -214,12 +217,12 @@ impl MockBackend {
         !self.modal_loops.is_empty()
     }
 
-    pub fn last_canvas_scene(&self) -> Option<&crate::CanvasScene> {
+    pub fn last_canvas_scene(&self) -> Option<&nrg_core::CanvasScene> {
         self.last_canvas_scene.as_ref()
     }
 
     /// Surface most recently recorded by `set_canvas_surface`.
-    pub fn last_canvas_surface(&self) -> Option<&crate::CanvasSurface> {
+    pub fn last_canvas_surface(&self) -> Option<&nrg_core::CanvasSurface> {
         self.last_canvas_surface.as_ref()
     }
 
@@ -228,11 +231,11 @@ impl MockBackend {
     /// The Mock never reads the operating system. Fixtures call this to model
     /// a system transition: the mode becomes readable through
     /// `system_theme_mode`, the detection capability flags switch to
-    /// [`crate::ThemeCapabilities::all`], and the matching
+    /// [`nrg_core::ThemeCapabilities::all`], and the matching
     /// [`UiEvent::ThemeChanged`] is queued for the event loop.
-    pub fn inject_system_theme_mode(&mut self, mode: crate::ThemeMode) {
+    pub fn inject_system_theme_mode(&mut self, mode: nrg_core::ThemeMode) {
         self.system_theme = Some(mode);
-        self.theme_capabilities = crate::ThemeCapabilities::all();
+        self.theme_capabilities = nrg_core::ThemeCapabilities::all();
         self.push_event(UiEvent::ThemeChanged {
             mode,
             high_contrast: self.system_high_contrast(),
@@ -244,7 +247,7 @@ impl MockBackend {
     /// The Mock never reads the operating system. Fixtures call this with a
     /// deterministic multi-display set; the enumeration capability flag
     /// switches on so `display_capabilities` stays consistent with the data.
-    pub fn set_displays(&mut self, displays: Vec<crate::DisplayInfo>) {
+    pub fn set_displays(&mut self, displays: Vec<nrg_core::DisplayInfo>) {
         self.displays = displays;
         self.display_capabilities.enumeration = true;
     }
@@ -253,7 +256,7 @@ impl MockBackend {
     ///
     /// Lets fixtures model hostile lanes (data present but enumeration
     /// advertised as unsupported, or the reverse).
-    pub fn set_display_capabilities(&mut self, capabilities: crate::DisplayCapabilities) {
+    pub fn set_display_capabilities(&mut self, capabilities: nrg_core::DisplayCapabilities) {
         self.display_capabilities = capabilities;
     }
 
@@ -262,7 +265,7 @@ impl MockBackend {
     /// Models the platform event behind a display change: the event support
     /// flag switches on and the matching [`UiEvent::DisplayChanged`] is
     /// queued for the event loop with `display` as the fresh payload.
-    pub fn inject_display_change(&mut self, display: crate::DisplayInfo) {
+    pub fn inject_display_change(&mut self, display: nrg_core::DisplayInfo) {
         self.display_capabilities.dpi_change_events = true;
         self.push_event(UiEvent::DisplayChanged { display });
     }
@@ -283,7 +286,7 @@ impl MockBackend {
     /// `ColorSelected { color: Some(..) }`), and `None` models cancel (one
     /// `ColorSelected { color: None }`, with the stored initial colour
     /// untouched). An activation with no injected result is a cancel.
-    pub fn inject_color_dialog_result(&mut self, widget_id: WidgetId, result: Option<crate::Rgba>) {
+    pub fn inject_color_dialog_result(&mut self, widget_id: WidgetId, result: Option<nrg_core::Rgba>) {
         self.color_dialog_results.insert(widget_id, result);
     }
 
@@ -309,7 +312,7 @@ impl MockBackend {
     /// Models the native popup committing `text`: the matching
     /// [`UiEvent::SuggestionSelected`] is queued, and the shared model does
     /// **not** rewrite `spec.text` — the application applies the accepted
-    /// text through [`crate::Ui::set_text`]. Widgets that are not
+    /// text through [`nrg_core::Ui::set_text`]. Widgets that are not
     /// `TextInput`s refuse with the shared typed error instead of producing
     /// a popup event.
     pub fn inject_suggestion_selected(
@@ -343,7 +346,7 @@ impl MockBackend {
 
     /// Simulates a user click on a toolbar tool (NPC-007).
     ///
-    /// Applies the shared [`crate::toolbar::click_tool`] rules to the stored
+    /// Applies the shared [`nrg_core::toolbar::click_tool`] rules to the stored
     /// rows and queues the resulting event: a plain tool reports
     /// `ToolActivated`, a dropdown tool `ToolDropdown`, a checkable tool one
     /// `ToolToggled` per changed tool (radio exclusivity can uncheck one
@@ -388,7 +391,7 @@ impl MockBackend {
         if let Some(tool_id) = tool_id {
             if toolbar::find_tool(&spec.toolbar_items, tool_id).is_none() {
                 return Err(GuiError::Backend(
-                    crate::toolbar::ToolbarError::UnknownTool(tool_id).to_string(),
+                    nrg_core::toolbar::ToolbarError::UnknownTool(tool_id).to_string(),
                 ));
             }
         }
@@ -405,7 +408,7 @@ impl MockBackend {
         spec.ensure_property(WidgetProperty::ToolbarItems)?;
         if toolbar::find_tool(&spec.toolbar_items, tool_id).is_none() {
             return Err(GuiError::Backend(
-                crate::toolbar::ToolbarError::UnknownTool(tool_id).to_string(),
+                nrg_core::toolbar::ToolbarError::UnknownTool(tool_id).to_string(),
             ));
         }
         self.push_event(UiEvent::ToolContext { widget_id, tool_id });
@@ -485,10 +488,10 @@ impl MockBackend {
     }
 }
 
-impl crate::ui::TextMeasure for MockBackend {
+impl nrg_core::ui::TextMeasure for MockBackend {
     fn measure_text(
         &self,
-        widget_id: crate::widgets::WidgetId,
+        widget_id: nrg_core::widgets::WidgetId,
         known_dimensions: taffy::geometry::Size<Option<f32>>,
         available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
     ) -> Option<taffy::geometry::Size<f32>> {
@@ -498,7 +501,10 @@ impl crate::ui::TextMeasure for MockBackend {
 }
 
 impl Backend for MockBackend {
-    #[cfg(feature = "e2e")]
+    fn backend_name(&self) -> &'static str {
+        "mock"
+    }
+
     fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         self.poll_event()
     }
@@ -603,19 +609,19 @@ impl Backend for MockBackend {
     fn host_advanced_control(
         &mut self,
         host: WidgetId,
-        family: crate::advanced::AdvancedFamily,
-    ) -> GuiResult<crate::advanced::AdvancedHostCapabilities> {
+        family: nrg_core::advanced::AdvancedFamily,
+    ) -> GuiResult<nrg_core::advanced::AdvancedHostCapabilities> {
         if !self.created.contains_key(&host) {
             return Err(GuiError::WidgetNotFound(host.0));
         }
         match family {
-            crate::advanced::AdvancedFamily::PropertyGrid => {
+            nrg_core::advanced::AdvancedFamily::PropertyGrid => {
                 self.advanced_hosts.insert(host);
-                Ok(crate::advanced::AdvancedHostCapabilities {
+                Ok(nrg_core::advanced::AdvancedHostCapabilities {
                     supported: true,
                     portable: true,
                     engine: self.advanced_engine.clone(),
-                    decisions: crate::advanced::DecisionCounters::new(),
+                    decisions: nrg_core::advanced::DecisionCounters::new(),
                 })
             }
             other => Err(GuiError::UnsupportedCapability(format!(
@@ -1088,7 +1094,7 @@ impl Backend for MockBackend {
     fn set_data_grid_model(
         &mut self,
         widget_id: WidgetId,
-        _model: Box<dyn crate::widgets::DataGridModel>,
+        _model: Box<dyn nrg_core::widgets::DataGridModel>,
     ) -> GuiResult<()> {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -1158,7 +1164,7 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[crate::TreeItem]) -> GuiResult<()> {
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[nrg_core::TreeItem]) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -1352,7 +1358,7 @@ impl Backend for MockBackend {
     fn set_canvas_scene(
         &mut self,
         widget_id: WidgetId,
-        scene: &crate::CanvasScene,
+        scene: &nrg_core::CanvasScene,
     ) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -1370,7 +1376,7 @@ impl Backend for MockBackend {
     fn set_canvas_surface(
         &mut self,
         widget_id: WidgetId,
-        surface: &crate::CanvasSurface,
+        surface: &nrg_core::CanvasSurface,
     ) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -1686,7 +1692,7 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_theme(&mut self, theme: &crate::Theme) -> GuiResult<()> {
+    fn set_theme(&mut self, theme: &nrg_core::Theme) -> GuiResult<()> {
         self.theme = Some(theme.clone());
         Ok(())
     }
@@ -1694,7 +1700,7 @@ impl Backend for MockBackend {
     fn set_theme_override(
         &mut self,
         widget_id: WidgetId,
-        theme_override: crate::ThemeOverride,
+        theme_override: nrg_core::ThemeOverride,
     ) -> GuiResult<()> {
         if !self.created.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -1714,15 +1720,15 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn theme_capabilities(&self) -> crate::ThemeCapabilities {
+    fn theme_capabilities(&self) -> nrg_core::ThemeCapabilities {
         self.theme_capabilities
     }
 
-    fn system_theme_mode(&self) -> Option<crate::ThemeMode> {
+    fn system_theme_mode(&self) -> Option<nrg_core::ThemeMode> {
         self.system_theme
     }
 
-    fn display_capabilities(&self) -> crate::DisplayCapabilities {
+    fn display_capabilities(&self) -> nrg_core::DisplayCapabilities {
         self.display_capabilities
     }
 
@@ -1731,7 +1737,7 @@ impl Backend for MockBackend {
             .unwrap_or_else(GpuSurfaceCapabilities::all)
     }
 
-    fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
+    fn displays(&self) -> GuiResult<Vec<nrg_core::DisplayInfo>> {
         // Honest default: with no fixture and no advertised enumeration the
         // Mock answers like a lane without display metrics; as soon as a
         // fixture installs data (or advertises the capability) the recorded
@@ -1833,7 +1839,19 @@ pub enum ModalLoopOutcome {
     },
 }
 
-impl Ui<MockBackend> {
+pub trait MockUiExt {
+    fn run_modal_loop<F, T>(
+        &mut self,
+        script: Vec<UiEvent>,
+        terminator: T,
+        handler: F,
+    ) -> GuiResult<ModalLoopOutcome>
+    where
+        F: FnMut(&mut Ui<MockBackend>, UiEvent) -> GuiResult<LoopFlow>,
+        T: Fn(&UiEvent) -> bool;
+}
+
+impl MockUiExt for Ui<MockBackend> {
     /// Runs a scripted OS-style modal loop (TEST-006, B-520) on the Mock
     /// lane, re-entrantly dispatching its script before the outer queue.
     ///
@@ -1861,7 +1879,7 @@ impl Ui<MockBackend> {
     /// The modal frame is closed on every path - normal completion, a
     /// deadlock report, a handler error - so a refused modal operation
     /// cannot leak an open pump into later work.
-    pub fn run_modal_loop<F, T>(
+    fn run_modal_loop<F, T>(
         &mut self,
         script: Vec<UiEvent>,
         terminator: T,
@@ -1901,9 +1919,9 @@ impl Ui<MockBackend> {
 }
 
 #[cfg(feature = "property-grid")]
-impl crate::advanced::PropertyGridBackend for MockBackend {
-    fn property_grid_capabilities(&self) -> crate::advanced::PropertyGridCapabilities {
-        crate::advanced::PropertyGridCapabilities {
+impl nrg_core::advanced::PropertyGridBackend for MockBackend {
+    fn property_grid_capabilities(&self) -> nrg_core::advanced::PropertyGridCapabilities {
+        nrg_core::advanced::PropertyGridCapabilities {
             supported: true,
             portable: true,
             engine: self.advanced_engine.clone(),
@@ -1915,7 +1933,7 @@ impl crate::advanced::PropertyGridBackend for MockBackend {
     fn bind_property_model(
         &mut self,
         host: WidgetId,
-        model: &crate::properties::PropertyModel,
+        model: &nrg_core::properties::PropertyModel,
     ) -> GuiResult<()> {
         self.property_grid_models.insert(host, model.clone());
         Ok(())
@@ -1924,8 +1942,8 @@ impl crate::advanced::PropertyGridBackend for MockBackend {
     fn set_property_value(
         &mut self,
         host: WidgetId,
-        id: crate::properties::PropertyId,
-        value: &crate::properties::PropertyValue,
+        id: nrg_core::properties::PropertyId,
+        value: &nrg_core::properties::PropertyValue,
     ) -> GuiResult<()> {
         let Some(model) = self.property_grid_models.get_mut(&host) else {
             return Err(GuiError::UnsupportedCapability(

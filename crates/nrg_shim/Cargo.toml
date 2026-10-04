@@ -7,7 +7,7 @@ description = "[DEPRECATED] native-gui-rs has been rebranded to nrg v1.0.0. This
 license = "MIT"
 
 [dependencies]
-nrg = { path = "../.." }
+nrg = { path = "../nrg" }
 
 [features]
 default = []

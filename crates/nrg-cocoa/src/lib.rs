@@ -240,18 +240,18 @@ fn class_get(name: &str) -> Option<&'static AnyClass> {
     AnyClass::get(&c_name)
 }
 
-use crate::access::AccessibleRole;
-use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
-use crate::error::{GuiError, GuiResult};
-use crate::events::{AccessibleNotification, UiEvent};
-use crate::menus::{MenuId, MenuItemId};
-use crate::pickers::{
+use nrg_core::access::AccessibleRole;
+use nrg_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
+use nrg_core::error::{GuiError, GuiResult};
+use nrg_core::events::{AccessibleNotification, UiEvent};
+use nrg_core::menus::{MenuId, MenuItemId};
+use nrg_core::pickers::{
     ColorDialogData, FontDescriptor, FontDialogData, FontEffects, FontWeight, Rgba,
 };
-use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
-use crate::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
-use crate::ui::{Backend, VulkanCanvasHandle};
-use crate::widgets::{
+use nrg_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use nrg_core::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
+use nrg_core::ui::{Backend, VulkanCanvasHandle};
+use nrg_core::widgets::{
     AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, CanvasPrimitive,
     CanvasRect, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, TextRun,
     TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
@@ -793,10 +793,10 @@ thread_local! {
 thread_local! {
     /// Latest `CanvasScene` per canvas widget id; `NRGCanvasView` replays it
     /// in `drawRect:` and `set_canvas_scene` requests a redraw.
-    static CANVAS_SCENES: RefCell<HashMap<u64, crate::CanvasScene>> =
+    static CANVAS_SCENES: RefCell<HashMap<u64, nrg_core::CanvasScene>> =
         RefCell::new(HashMap::new());
     /// Latest raster surface per canvas widget id (PA-101a).
-    static CANVAS_SURFACES: RefCell<HashMap<u64, crate::CanvasSurface>> =
+    static CANVAS_SURFACES: RefCell<HashMap<u64, nrg_core::CanvasSurface>> =
         RefCell::new(HashMap::new());
 }
 
@@ -1646,7 +1646,7 @@ unsafe fn apply_ns_color(color: Color, for_stroke: bool) {
 
 /// Draws a `CanvasSurface` at the view origin (PA-101a). The bitmap rep is
 /// filled with premultiplied RGB (AppKit requirement); alpha is preserved.
-unsafe fn draw_canvas_surface(surface: &crate::CanvasSurface) {
+unsafe fn draw_canvas_surface(surface: &nrg_core::CanvasSurface) {
     // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
     unsafe {
         let width = surface.width() as isize;
@@ -1709,7 +1709,7 @@ unsafe fn draw_canvas_surface(surface: &crate::CanvasSurface) {
 
 /// Replays a canvas scene into the current graphics context (called from the
 /// flipped canvas view's `drawRect:`).
-unsafe fn draw_canvas_scene(scene: &crate::CanvasScene, paint_background: bool) {
+unsafe fn draw_canvas_scene(scene: &nrg_core::CanvasScene, paint_background: bool) {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         // Explicit white background keeps the canvas visually consistent with the
@@ -2265,10 +2265,10 @@ fn display_scale(scale: f64) -> f64 {
 /// single-screen and same-factor arrangements and stay an anchor-relative
 /// approximation across a chain of differently-scaled screens (AppKit's
 /// unified point space cannot express an exact global pixel tiling there).
-fn display_rect_from_appkit(rect: NSRect, scale: f64, anchor_scale: f64) -> crate::DisplayRect {
+fn display_rect_from_appkit(rect: NSRect, scale: f64, anchor_scale: f64) -> nrg_core::DisplayRect {
     let scale = display_scale(scale);
     let anchor_scale = display_scale(anchor_scale);
-    crate::DisplayRect::new(
+    nrg_core::DisplayRect::new(
         (rect.origin.x * anchor_scale).round() as i32,
         (rect.origin.y * anchor_scale).round() as i32,
         (rect.size.width * scale).round() as i32,
@@ -2304,7 +2304,7 @@ unsafe fn display_info_for_screen(
     index: usize,
     main: id,
     anchor: f64,
-) -> crate::DisplayInfo {
+) -> nrg_core::DisplayInfo {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let frame: NSRect = msg_send![screen, frame];
@@ -2339,7 +2339,7 @@ unsafe fn display_info_for_screen(
             format!("Display {}", index + 1)
         };
 
-        crate::DisplayInfo::new(
+        nrg_core::DisplayInfo::new(
             id_value,
             &name,
             display_rect_from_appkit(frame, scale, anchor),
@@ -2360,7 +2360,7 @@ unsafe fn display_info_for_screen(
 /// exactly one primary is always reported: `NSScreen.mainScreen` when AppKit
 /// lists it, otherwise the anchor screen. Order mirrors Win32/GTK — primary
 /// first, then left-to-right, top-to-bottom.
-unsafe fn enumerate_displays() -> GuiResult<Vec<crate::DisplayInfo>> {
+unsafe fn enumerate_displays() -> GuiResult<Vec<nrg_core::DisplayInfo>> {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let screens: id = msg_send![class!(NSScreen), screens];
@@ -2377,7 +2377,7 @@ unsafe fn enumerate_displays() -> GuiResult<Vec<crate::DisplayInfo>> {
         }
         let main: id = msg_send![class!(NSScreen), mainScreen];
         let anchor = anchor_scale(screens);
-        let mut displays: Vec<crate::DisplayInfo> = Vec::with_capacity(count);
+        let mut displays: Vec<nrg_core::DisplayInfo> = Vec::with_capacity(count);
         for index in 0..count {
             let screen: id = msg_send![screens, objectAtIndex: index];
             if screen == nil {
@@ -2412,7 +2412,7 @@ unsafe fn enumerate_displays() -> GuiResult<Vec<crate::DisplayInfo>> {
 /// the screen-parameter bridge to re-report the window's display. `None`
 /// while the window has no screen and when that screen is no longer in the
 /// enumerated list (the detection is stale by definition then).
-unsafe fn display_info_for_window(window: id) -> Option<crate::DisplayInfo> {
+unsafe fn display_info_for_window(window: id) -> Option<nrg_core::DisplayInfo> {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let screens: id = msg_send![class!(NSScreen), screens];
@@ -3581,7 +3581,7 @@ enum CollectionRows {
     },
     Grid {
         rows: Vec<Vec<String>>,
-        model: Option<Box<dyn crate::widgets::DataGridModel>>,
+        model: Option<Box<dyn nrg_core::widgets::DataGridModel>>,
     },
     Tree {
         /// Label per node, indexed by node (not by display row).
@@ -7155,7 +7155,7 @@ unsafe fn nsimage_to_rgba(image: id, requested: u32) -> GuiResult<(u32, u32, Vec
             }
         }
 
-        crate::artprov::resample_rgba_centered(&rgba, width as u32, height as u32, requested)
+        nrg_core::artprov::resample_rgba_centered(&rgba, width as u32, height as u32, requested)
     }
 }
 
@@ -7906,10 +7906,10 @@ impl MacosBackend {
     }
 }
 
-impl crate::ui::TextMeasure for MacosBackend {
+impl nrg_core::ui::TextMeasure for MacosBackend {
     fn measure_text(
         &self,
-        widget_id: crate::widgets::WidgetId,
+        widget_id: nrg_core::widgets::WidgetId,
         known_dimensions: taffy::geometry::Size<Option<f32>>,
         available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
     ) -> Option<taffy::geometry::Size<f32>> {
@@ -7919,6 +7919,22 @@ impl crate::ui::TextMeasure for MacosBackend {
 }
 
 impl Backend for MacosBackend {
+    fn backend_name(&self) -> &'static str {
+        "cocoa"
+    }
+
+    fn capture_window_rgba(
+        &self,
+        widget_id: WidgetId,
+        include_decorations: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        MacosBackend::capture_window_rgba(self, widget_id, include_decorations)
+    }
+
+    fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        MacosBackend::capture_widget_rgba(self, widget_id)
+    }
+
     type NativeHandle = VulkanCanvasHandle;
 
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
@@ -8051,7 +8067,7 @@ impl Backend for MacosBackend {
             // macOS menus have no mnemonic underlines; strip the shared
             // `&` access-key marker so the title stays clean (FS-312).
             let plain =
-                crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Plain);
+                nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Plain);
             let title = make_nsstring(&plain);
             let _: () = msg_send![item, setTitle: title];
             release_object(title);
@@ -8083,7 +8099,7 @@ impl Backend for MacosBackend {
             // macOS menus have no mnemonic underlines; strip the shared
             // `&` access-key marker so the title stays clean (FS-312).
             let plain =
-                crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Plain);
+                nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Plain);
             let title = make_nsstring(&plain);
             let key_string = make_nsstring(&key);
             let uninit: id = msg_send![class!(NSMenuItem), alloc];
@@ -8827,7 +8843,7 @@ impl Backend for MacosBackend {
     fn set_data_grid_model(
         &mut self,
         widget_id: WidgetId,
-        model: Box<dyn crate::widgets::DataGridModel>,
+        model: Box<dyn nrg_core::widgets::DataGridModel>,
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DataGridModel)?;
@@ -9176,7 +9192,7 @@ impl Backend for MacosBackend {
             match icon {
                 Some(role) => {
                     let Some(image) = cocoa_stock_image(role) else {
-                        return Err(crate::artprov::unsupported_native_icon(
+                        return Err(nrg_core::artprov::unsupported_native_icon(
                             role,
                             IconSize::Small,
                             "no AppKit SF Symbol or NSImageName asset for this role",
@@ -9506,7 +9522,7 @@ impl Backend for MacosBackend {
     fn set_canvas_scene(
         &mut self,
         widget_id: WidgetId,
-        scene: &crate::CanvasScene,
+        scene: &nrg_core::CanvasScene,
     ) -> GuiResult<()> {
         let (view, kind) = {
             let entry = self.native(widget_id)?;
@@ -9525,7 +9541,7 @@ impl Backend for MacosBackend {
     fn set_canvas_surface(
         &mut self,
         widget_id: WidgetId,
-        surface: &crate::CanvasSurface,
+        surface: &nrg_core::CanvasSurface,
     ) -> GuiResult<()> {
         let (view, kind) = {
             let entry = self.native(widget_id)?;
@@ -9862,17 +9878,17 @@ impl Backend for MacosBackend {
         ArtCapabilities::native(true, false)
     }
 
-    fn display_capabilities(&self) -> crate::DisplayCapabilities {
+    fn display_capabilities(&self) -> nrg_core::DisplayCapabilities {
         // `NSScreen.screens` enumerates and the screen-parameter observer
         // bridge reports transitions (CAP-005c).
-        crate::DisplayCapabilities::all()
+        nrg_core::DisplayCapabilities::all()
     }
 
-    fn gpu_surface_capabilities(&self) -> crate::GpuSurfaceCapabilities {
-        crate::GpuSurfaceCapabilities::none()
+    fn gpu_surface_capabilities(&self) -> nrg_core::GpuSurfaceCapabilities {
+        nrg_core::GpuSurfaceCapabilities::none()
     }
 
-    fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
+    fn displays(&self) -> GuiResult<Vec<nrg_core::DisplayInfo>> {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe { enumerate_displays() }
     }
@@ -9881,7 +9897,7 @@ impl Backend for MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let image = unsafe { cocoa_stock_image(role) };
         let Some(image) = image else {
-            return Err(crate::artprov::unsupported_native_icon(
+            return Err(nrg_core::artprov::unsupported_native_icon(
                 role,
                 size,
                 "no AppKit SF Symbol or NSImageName asset for this role",
@@ -10166,9 +10182,9 @@ impl Backend for MacosBackend {
     fn e2e_capability(
         &self,
         widget_id: WidgetId,
-        operation: crate::e2e::Operation,
-    ) -> GuiResult<crate::e2e::Capability> {
-        use crate::e2e::{Capability, InputMode, Operation};
+        operation: nrg_core::e2e::Operation,
+    ) -> GuiResult<nrg_core::e2e::Capability> {
+        use nrg_core::e2e::{Capability, InputMode, Operation};
         let entry = self
             .widgets
             .get(&widget_id)
@@ -10316,7 +10332,7 @@ mod tests {
     use std::sync::{Mutex, MutexGuard};
 
     use super::*;
-    use crate::widgets::ALL_KINDS;
+    use nrg_core::widgets::ALL_KINDS;
 
     #[test]
     fn scroll_document_extent_tracks_only_enabled_axes() {
@@ -10512,7 +10528,7 @@ mod tests {
 
         let model_grid = CollectionRows::Grid {
             rows: Vec::new(),
-            model: Some(Box::new(crate::widgets::SimpleDataGridModel {
+            model: Some(Box::new(nrg_core::widgets::SimpleDataGridModel {
                 rows: vec![vec!["m".to_owned()]],
             })),
         };
@@ -11123,18 +11139,18 @@ mod tests {
         let external = NSRect::new(NSPoint::new(1440.0, 0.0), NSSize::new(1920.0, 1080.0));
         assert_eq!(
             display_rect_from_appkit(external, 1.0, 2.0),
-            crate::DisplayRect::new(2880, 0, 1920, 1080)
+            nrg_core::DisplayRect::new(2880, 0, 1920, 1080)
         );
 
         let retina_left = NSRect::new(NSPoint::new(-1440.0, 0.0), NSSize::new(1440.0, 900.0));
         assert_eq!(
             display_rect_from_appkit(retina_left, 2.0, 2.0),
-            crate::DisplayRect::new(-2880, 0, 2880, 1800)
+            nrg_core::DisplayRect::new(-2880, 0, 2880, 1800)
         );
 
         assert_eq!(
             display_rect_from_appkit(external, 0.0, f64::NAN),
-            crate::DisplayRect::new(1440, 0, 1920, 1080)
+            nrg_core::DisplayRect::new(1440, 0, 1920, 1080)
         );
         assert_eq!(display_scale(0.0), 1.0);
         assert_eq!(display_scale(f64::NAN), 1.0);
