@@ -5842,32 +5842,106 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn set_rich_text_images(
+        &mut self,
+        widget_id: WidgetId,
+        images: &[crate::widgets::RichTextImage],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let view = match widget {
+            NativeWidget::RichText(view) => view,
+            _ => return Err(GuiError::UnsupportedWidget("set_rich_text_images")),
+        };
+
+        let buffer = view.buffer();
+        for img in images {
+            let total_chars = buffer.char_count() as usize;
+            let offset = img.offset.min(total_chars) as i32;
+            let mut iter = buffer.iter_at_offset(offset);
+            let anchor = buffer.create_child_anchor(&mut iter);
+            let picture = gtk::Picture::new();
+            let _ = load_image_texture(&picture, &img.source);
+            if let Some(max_w) = img.max_width {
+                picture.set_content_fit(gtk::ContentFit::Contain);
+                picture.set_width_request(max_w as i32);
+            }
+            view.add_child_at_anchor(&picture, &anchor);
+        }
+        Ok(())
+    }
+
     fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         if enabled {
             let events = Rc::clone(&self.events);
+            let maybe_text_view = match widget {
+                NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => Some(tv.clone()),
+                _ => None,
+            };
             let drop_target =
                 gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
             drop_target.connect_drop(move |_target, value, _x, _y| {
                 if let Ok(text) = value.get::<String>() {
-                    let paths: Vec<String> = text
+                    let offset = if let Some(ref tv) = maybe_text_view {
+                        tv.iter_at_position(_x as i32, _y as i32)
+                            .map(|(iter, _)| iter.offset() as usize)
+                    } else {
+                        None
+                    };
+
+                    let lines: Vec<&str> = text
                         .lines()
                         .map(|line| line.trim())
                         .filter(|line| !line.is_empty())
-                        .map(|line| {
-                            if let Some(stripped) = line.strip_prefix("file://") {
-                                stripped.to_string()
-                            } else {
-                                line.to_string()
-                            }
-                        })
                         .collect();
-                    if !paths.is_empty() {
+
+                    let all_urls = !lines.is_empty()
+                        && lines.iter().all(|l| {
+                            l.starts_with("http://")
+                                || l.starts_with("https://")
+                                || l.starts_with("ftp://")
+                        });
+
+                    if all_urls {
+                        events.borrow_mut().push_back(UiEvent::UrlsDropped {
+                            widget_id,
+                            urls: lines.iter().map(|s| s.to_string()).collect(),
+                            offset,
+                        });
+                        return true;
+                    }
+
+                    let all_files = !lines.is_empty()
+                        && lines.iter().all(|l| l.starts_with("file://") || l.starts_with('/'));
+
+                    if all_files {
+                        let paths: Vec<String> = lines
+                            .iter()
+                            .map(|line| {
+                                if let Some(stripped) = line.strip_prefix("file://") {
+                                    stripped.to_string()
+                                } else {
+                                    line.to_string()
+                                }
+                            })
+                            .collect();
                         events
                             .borrow_mut()
                             .push_back(UiEvent::FilesDropped { widget_id, paths });
+                        return true;
+                    }
+
+                    // Otherwise emit plain text dropped (B-841)
+                    if !text.is_empty() {
+                        events.borrow_mut().push_back(UiEvent::TextDropped {
+                            widget_id,
+                            text,
+                            offset,
+                        });
                         return true;
                     }
                 }
