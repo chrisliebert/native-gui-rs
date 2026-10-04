@@ -155,6 +155,7 @@ fn main() {
         match ui.poll_event() {
             Ok(Some(UiEvent::ThemeChanged {
                 mode: ThemeMode::Light,
+                ..
             })) => {
                 saw_theme_changed = true;
             }

@@ -31,7 +31,7 @@ native preview where captures exist.
 |---|---|
 | Structure a window | [Window](#window), [Container](#container), [GroupBox](#groupbox), [Tabs](#tabs), [SplitPane](#splitpane), [Separator](#separator) |
 | Show text or trigger a command | [Label](#label), [Button](#button), [LinkLabel](#linklabel), [Toolbar](#toolbar) |
-| Edit text | [TextInput](#textinput) for one line; [TextArea](#textarea) for a document |
+| Edit text | [TextInput](#textinput) for one line; [TextArea](#textarea) for a document; [RichText](#richtext) for styled documents with inline formatting and images |
 | Make a choice | [Checkbox](#checkbox) for a boolean, [RadioButton](#radiobutton) for grouped options, [ComboBox](#combobox) for a drop-down |
 | Set a number or date | [Slider](#slider), [SpinBox](#spinbox), [DatePicker](#datepicker), [Calendar](#calendar) (partial native contract) |
 | Report task progress | [ProgressBar](#progressbar) |
@@ -865,6 +865,16 @@ Sources: [native example](../../examples/gui_widget_toolbar.rs) /
 | [<img src="../screenshots/windows/widgets/gui_widget_text_area.png" alt="Win32 multiline text-area example" width="240">](../screenshots/windows/widgets/gui_widget_text_area.png) | [<img src="../screenshots/linux/widgets/gui_widget_text_area.png" alt="GTK4 multiline text-area example" width="240">](../screenshots/linux/widgets/gui_widget_text_area.png) | [<img src="../screenshots/macos/widgets/gui_widget_text_area.png" alt="Cocoa multiline text-area example" width="240">](../screenshots/macos/widgets/gui_widget_text_area.png) |
 
 *Preview: Multiline text editing (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_widget_text_area`).*
+
+### RichText
+
+- Kind: `WidgetKind::RichText`
+- Purpose: styled, rich-text presentation and interactive document editing with font variations, weights, links, background highlights, and in-flow inline images.
+- Key options: `text`, `rich_text_runs` (a collection of `TextRun` styling spans with `TextStyle`), `rich_text_images` (in-flow inline images).
+- Common APIs: `Ui::set_text(...)`, `Ui::set_rich_text_runs(id, runs)`, `Ui::set_rich_text_images(id, images)`, `Ui::set_text_selection(id, start, end)`.
+- Backend coverage: Mock stores text, runs, and inline image anchors; GTK4 uses `GtkTextView` + `GtkTextBuffer` with named text tags and `GtkTextChildAnchor` + `GtkPicture` for inline images; Win32 uses Microsoft RichEdit 4.1 (`MSFTEDIT_CLASS`) with `EM_SETCHARFORMAT` and OLE picture insertion; Cocoa uses `NSTextView` with `NSAttributedString` and `NSTextAttachment`.
+- Events: `UiEvent::TextChanged`, `UiEvent::LinkClicked`, `UiEvent::UrlsDropped`, `UiEvent::TextDropped`, `UiEvent::FilesDropped`.
+- Example: [gui_markpad.rs](../../examples/gui_markpad.rs)
 
 ### VulkanCanvas
 

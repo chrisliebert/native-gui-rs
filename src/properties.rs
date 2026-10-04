@@ -29,7 +29,6 @@
 use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 
-use serde::{Deserialize, Serialize};
 
 use crate::widgets::Color;
 
@@ -38,7 +37,8 @@ use crate::widgets::Color;
 /// Ids are minted by the model, never reused, and stay valid across
 /// expansion changes, projection modes, sibling removals, and serde round
 /// trips.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PropertyId(pub u64);
 
 impl fmt::Display for PropertyId {
@@ -48,7 +48,8 @@ impl fmt::Display for PropertyId {
 }
 
 /// The portable property value set (capability group P1).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum PropertyValue {
     /// Free-form single-line text.
     Text(String),
@@ -214,7 +215,8 @@ impl PropertyValue {
 }
 
 /// Editor family compatible with a [`PropertyValue`] (capability groups P1/P3).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum PropertyEditor {
     /// Single-line text editor.
     Text,
@@ -254,7 +256,8 @@ impl PropertyEditor {
 }
 
 /// What a node represents: a group row or an editable property.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum PropertyNodeKind {
     /// Collapsible group row; carries no value.
     Category,
@@ -263,7 +266,8 @@ pub enum PropertyNodeKind {
 }
 
 /// One node in a [`PropertyModel`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PropertyNode {
     /// Stable identifier.
     pub id: PropertyId,
@@ -281,32 +285,34 @@ pub struct PropertyNode {
     pub children: Vec<PropertyId>,
     /// Whether the node accepts user edits (default true). The programmatic
     /// [`PropertyModel::set_value`] path still applies to disabled nodes.
-    #[serde(default = "default_enabled")]
+    #[cfg_attr(feature = "serde", serde(default = "default_enabled"))]
     pub enabled: bool,
     /// Whether the node and its subtree are omitted from projections
     /// (default false).
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub hidden: bool,
     /// Whether both edit paths reject value changes (default false).
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub read_only: bool,
     /// Dirty marker set by a real value change; cleared by the application
     /// through [`PropertyModel::clear_modified`].
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub modified: bool,
     /// Application-facing validation message (`None` when the value is
     /// considered valid).
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub validation: Option<String>,
 }
 
 /// Serde default for [`PropertyNode::enabled`].
+#[cfg_attr(not(feature = "serde"), allow(dead_code))]
 const fn default_enabled() -> bool {
     true
 }
 
 /// How [`PropertyModel::rows`] projects the tree.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ProjectionMode {
     /// Emit category group rows (the grouped inspector view).
     #[default]
@@ -584,23 +590,24 @@ pub type PropertyResult<T> = Result<T, PropertyError>;
 ///
 /// Equality compares durable state (arena, roots, id counter, collapse set,
 /// selection); the transient event log and any pending change are excluded.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PropertyModel {
     nodes: Vec<PropertyNode>,
     roots: Vec<PropertyId>,
     next_id: u64,
     collapsed: BTreeSet<PropertyId>,
     /// Single stable-id selection (persisted).
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     selected: Option<PropertyId>,
     /// Ordered event log; transient and never persisted.
-    #[serde(skip)]
+    #[cfg_attr(feature = "serde", serde(skip))]
     events: Vec<PropertyEvent>,
     /// The staged user edit, when one is awaiting a decision.
-    #[serde(skip)]
+    #[cfg_attr(feature = "serde", serde(skip))]
     pending: Option<PendingChange>,
     /// Counter for [`ChangeToken`]s; transient and never reused.
-    #[serde(skip)]
+    #[cfg_attr(feature = "serde", serde(skip))]
     next_change_token: u64,
 }
 
@@ -1848,6 +1855,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn serde_round_trip_preserves_the_model() {
         let mut model = sample();
         model.set_expanded(PropertyId(3), false).unwrap();
@@ -1862,6 +1870,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn fixture_document_validates_and_projects() {
         let fixture = r#"{
             "nodes": [
@@ -1892,6 +1901,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn crafted_duplicate_ids_are_rejected() {
         let model = sample();
         let mut json: serde_json::Value = serde_json::to_value(&model).unwrap();
@@ -1905,6 +1915,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn crafted_dangling_parent_is_rejected() {
         let model = sample();
         let mut json: serde_json::Value = serde_json::to_value(&model).unwrap();
@@ -1918,6 +1929,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn crafted_value_editor_mismatch_is_rejected() {
         let model = sample();
         let mut json: serde_json::Value = serde_json::to_value(&model).unwrap();
@@ -2720,6 +2732,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn pg_p5_010_events_drain_and_state_survives_serde() {
         let mut model = PropertyModel::new();
         let id = text_property(&mut model, "Name", "a");

@@ -33,7 +33,8 @@ resolver = "2"
 members = ["tools/mcp", "crates/nrg_shim"]
 
 [features]
-default = []
+default = ["serde"]
+serde = ["dep:serde", "dep:serde_json"]
 e2e = []
 gtk-backend = ["dep:gtk4", "dep:gdk4-wayland", "dep:gdk4-x11"]
 windows-backend = ["dep:windows", "dep:windows-core"]
@@ -61,9 +62,9 @@ bench = ["dep:criterion"]
 [dependencies]
 ash = { version = "0.38", optional = true }
 criterion = { version = "0.8.2", optional = true }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-taffy = "0.14.0"
+serde = { version = "1.0.229", features = ["derive"], optional = true }
+serde_json = { version = "1.0.151", optional = true }
+taffy = { version = "0.14.0", default-features = false, features = ["std", "flexbox", "taffy_tree", "content_size", "grid"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6.4", optional = true }

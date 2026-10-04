@@ -3,7 +3,6 @@
 //! Provides data structures and multi-monitor clamping algorithms for persisting
 //! and restoring window positions, sizes, and maximized states across application sessions.
 
-use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -12,7 +11,8 @@ use crate::displays::DisplayInfo;
 use crate::error::{GuiError, GuiResult};
 
 /// Window display state (normal, maximized, minimized, or fullscreen).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum WindowShowState {
     /// Normal floating window.
     #[default]
@@ -26,7 +26,8 @@ pub enum WindowShowState {
 }
 
 /// 2D rectangle in logical desktop coordinates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RectGeometry {
     /// Horizontal offset from desktop origin in DIPs.
     pub x: i32,
@@ -66,7 +67,8 @@ impl RectGeometry {
 }
 
 /// Persistent window geometry specification.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct WindowGeometry {
     /// The window state when closed (e.g. Normal or Maximized).
     pub show_state: WindowShowState,
@@ -227,8 +229,13 @@ pub fn save_window_geometry_to_path(
 
     let temp_path = target_path.with_extension(format!("tmp.{}", std::process::id()));
 
+    #[cfg(feature = "serde")]
     let json_data = serde_json::to_string_pretty(geometry)
         .map_err(|e| GuiError::Backend(format!("Failed to serialize window geometry: {e}")))?;
+    #[cfg(not(feature = "serde"))]
+    let json_data = String::new();
+    #[cfg(not(feature = "serde"))]
+    let _ = geometry;
 
     {
         let mut file = File::create(&temp_path)
@@ -256,15 +263,19 @@ pub fn load_window_geometry_from_path(
         return WindowGeometry::default();
     }
 
+    #[cfg_attr(not(feature = "serde"), allow(unused_variables))]
     let content = match fs::read_to_string(target_path) {
         Ok(c) => c,
         Err(_) => return WindowGeometry::default(),
     };
 
+    #[cfg(feature = "serde")]
     let parsed: WindowGeometry = match serde_json::from_str(&content) {
         Ok(g) => g,
         Err(_) => return WindowGeometry::default(),
     };
+    #[cfg(not(feature = "serde"))]
+    let parsed = WindowGeometry::default();
 
     if parsed.schema_version != 1 {
         return WindowGeometry::default();
@@ -336,6 +347,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn serialization_round_trip() {
         let geom = WindowGeometry::new_maximized(120, 150, 1024, 768);
         let serialized = serde_json::to_string(&geom).expect("serialize");

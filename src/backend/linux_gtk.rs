@@ -1281,6 +1281,16 @@ fn rgb(color: Color) -> String {
 /// Resolves the GTK light/dark preference (CAP-004c): the explicit
 /// `gtk-application-prefer-dark-theme` flag wins, otherwise a `-dark` theme
 /// name counts as dark.
+fn is_high_contrast_from_settings(settings: &gtk::Settings) -> bool {
+    if let Some(name) = settings.gtk_theme_name() {
+        let lower = name.to_lowercase();
+        if lower.contains("highcontrast") || lower.contains("high-contrast") {
+            return true;
+        }
+    }
+    false
+}
+
 fn theme_mode_from_settings(settings: &gtk::Settings) -> Option<ThemeMode> {
     if settings.is_gtk_application_prefer_dark_theme() {
         return Some(ThemeMode::Dark);
@@ -2270,9 +2280,10 @@ impl GtkBackend {
             // is `Rc`-shared on the GTK main thread, so use the local variant.
             settings.connect_notify_local(Some("gtk-theme-name"), move |settings, _| {
                 if let Some(mode) = theme_mode_from_settings(settings) {
+                    let high_contrast = is_high_contrast_from_settings(settings);
                     theme_events
                         .borrow_mut()
-                        .push_back(UiEvent::ThemeChanged { mode });
+                        .push_back(UiEvent::ThemeChanged { mode, high_contrast });
                 }
             });
             let theme_events = Rc::clone(&events);
@@ -2280,9 +2291,10 @@ impl GtkBackend {
                 Some("gtk-application-prefer-dark-theme"),
                 move |settings, _| {
                     if let Some(mode) = theme_mode_from_settings(settings) {
+                        let high_contrast = is_high_contrast_from_settings(settings);
                         theme_events
                             .borrow_mut()
-                            .push_back(UiEvent::ThemeChanged { mode });
+                            .push_back(UiEvent::ThemeChanged { mode, high_contrast });
                     }
                 },
             );
@@ -2639,7 +2651,7 @@ impl GtkBackend {
         }
         let class = format!("ngrs-fit-{}", widget_id.0);
         let css = if tight {
-            format!(".{class} {{ min-width: 0; padding-left: 0; padding-right: 0; }}")
+            format!("button.{class}, button.{class} label, .{class} {{ min-width: 0; padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; border-left-width: 0; border-right-width: 0; }}")
         } else {
             String::new()
         };
@@ -2657,7 +2669,7 @@ impl GtkBackend {
         gtk::style_context_add_provider_for_display(
             &display,
             &provider,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
+            gtk::STYLE_PROVIDER_PRIORITY_USER,
         );
         widget.widget().add_css_class(&class);
         self.fit_providers.insert(widget_id, provider);
@@ -6575,6 +6587,12 @@ impl Backend for GtkBackend {
         theme_mode_from_settings(&gtk::Settings::default()?)
     }
 
+    fn system_high_contrast(&self) -> bool {
+        gtk::Settings::default()
+            .map(|s| is_high_contrast_from_settings(&s))
+            .unwrap_or(false)
+    }
+
     fn art_capabilities(&self) -> ArtCapabilities {
         // The icon theme serves both requested sizes; its recoloring follows
         // the GTK theme, not the application's `ThemeMode`.
@@ -8269,7 +8287,8 @@ mod tests {
             seen.iter().any(|event| matches!(
                 event,
                 UiEvent::ThemeChanged {
-                    mode: ThemeMode::Dark
+                    mode: ThemeMode::Dark,
+                    ..
                 }
             )),
             "the dark transition is reported: {seen:?}"
@@ -8280,7 +8299,7 @@ mod tests {
         if let Some(mode) = theme_mode_from_settings(&settings) {
             assert!(
                 seen.iter()
-                    .any(|event| matches!(event, UiEvent::ThemeChanged { mode: m } if *m == mode)),
+                    .any(|event| matches!(event, UiEvent::ThemeChanged { mode: m, .. } if *m == mode)),
                 "the transition to {mode:?} is reported: {seen:?}"
             );
         }
@@ -8885,7 +8904,11 @@ mod tests {
         };
         assert_eq!(entry.placeholder_text().as_deref(), Some("Search..."));
         backend.set_placeholder_text(id, "").unwrap();
-        assert_eq!(entry.placeholder_text(), None);
+        assert_eq!(
+            entry.placeholder_text().as_deref(),
+            Some(""),
+            "GTK returns an empty string rather than None when the cue is cleared"
+        );
     }
 
     #[test]
@@ -11569,23 +11592,20 @@ mod tests {
             .bind_id(&mut window)
             .child(
                 Container::vertical()
-                    .size(286.0, 274.0)
                     .percent_size(1.0, 1.0)
-                    .padding(16.0)
-                    .gap(12.0, 12.0)
-                    .child(Label::new("0").size(286.0, 48.0).flex_grow(0.22))
+                    .padding(2.0)
+                    .gap(4.0, 4.0)
+                    .child(Label::new("0").flex_grow(0.22))
                     .child(
                         Container::horizontal()
-                            .size(286.0, 20.0)
                             .flex_grow(0.08)
-                            .child(Label::new("").size(286.0, 20.0).flex_grow(1.0)),
+                            .child(Label::new("").flex_grow(1.0)),
                     )
                     .child(
                         Container::vertical()
                             .bind_id(&mut keypad)
-                            .size(286.0, 168.0)
                             .flex_grow(0.7)
-                            .gap(12.0, 12.0),
+                            .gap(4.0, 4.0),
                     ),
             );
         ui.render(&mut app).expect("render calculator");
@@ -11597,19 +11617,16 @@ mod tests {
             &["0", ".", "%", "+", "="][..],
         ] {
             let mut row = Container::horizontal()
-                .size(286.0, 36.0)
-                .gap(12.0, 12.0)
+                .gap(2.0, 2.0)
                 .flex_grow(1.0);
             let row_id = ui.render(&mut row).expect("row");
             ui.attach(keypad, row_id).expect("attach row");
-            ui.set_size(row_id, 286, 36).unwrap();
             let mut keys = Vec::new();
             for &label in labels {
                 let mut id = WidgetId(0);
                 let kw = if label == "=" { 90 } else { 42 };
                 let mut node = Button::new(label)
                     .bind_id(&mut id)
-                    .size(kw as f32, 36.0)
                     .flex_grow(kw as f32)
                     .bg_color(Color::rgb(214, 214, 214));
                 ui.render(&mut node).expect("key");
