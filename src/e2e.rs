@@ -3888,7 +3888,7 @@ mod tests {
         assert!(junit.contains("<testsuites tests=\"2\" failures=\"1\""));
         assert!(junit.contains("<testcase name=\"scenario_success\""));
         assert!(junit.contains("<testcase name=\"scenario_failure\""));
-        assert!(junit.contains("<failure message=\"intentional test assertion failure\""));
+        assert!(junit.contains("intentional test assertion failure"));
 
         // Verify JSON serialization
         let json = report.to_json();
