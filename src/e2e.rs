@@ -2533,7 +2533,8 @@ impl<B: E2eBackend, H> Driver<B, H> {
 
     fn win32_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK, BST_CHECKED};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
+        const BST_CHECKED: isize = 1;
         let is_win32 = std::any::TypeId::of::<B>()
             == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
         if !is_win32 {
@@ -2552,7 +2553,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                         Some(WPARAM(0)),
                         Some(LPARAM(0)),
                     );
-                    return Ok(Some(state.0 == BST_CHECKED.0 as isize));
+                    return Ok(Some(state.0 == BST_CHECKED));
                 }
             }
         }
@@ -2561,9 +2562,9 @@ impl<B: E2eBackend, H> Driver<B, H> {
 
     fn win32_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<bool> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{
-            SendMessageW, BM_CLICK, BM_SETCHECK, BST_CHECKED, BST_UNCHECKED,
-        };
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_CLICK, BM_SETCHECK};
+        const BST_CHECKED: usize = 1;
+        const BST_UNCHECKED: usize = 0;
         let is_win32 = std::any::TypeId::of::<B>()
             == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
         if !is_win32 {
@@ -2577,14 +2578,14 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
                 unsafe {
                     let param = if checked {
-                        BST_CHECKED.0
+                        BST_CHECKED
                     } else {
-                        BST_UNCHECKED.0
+                        BST_UNCHECKED
                     };
                     SendMessageW(
                         hwnd,
                         BM_SETCHECK,
-                        Some(WPARAM(param as _)),
+                        Some(WPARAM(param)),
                         Some(LPARAM(0)),
                     );
                     SendMessageW(hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
@@ -2597,7 +2598,8 @@ impl<B: E2eBackend, H> Driver<B, H> {
 
     fn win32_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<bool> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, EM_REPLACESEL};
+        use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
+        const EM_REPLACESEL: u32 = 0x00C2;
         let is_win32 = std::any::TypeId::of::<B>()
             == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
         if !is_win32 {
