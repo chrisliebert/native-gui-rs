@@ -5,11 +5,13 @@
 //! Capture, dialogs, hardware input, and backend parity remain separate gates.
 
 pub mod dialog;
+pub mod gallery;
 pub mod harness;
 pub mod remote;
 pub mod visual;
 
 pub use dialog::*;
+pub use gallery::*;
 pub use harness::*;
 pub use remote::*;
 pub use visual::*;
@@ -1245,6 +1247,40 @@ impl<B: E2eBackend, H> Driver<B, H> {
                                     )
                                 })?;
                             macos.capture_window_rgba(window_id, true)?
+                        }
+                    };
+                    return Ok(CaptureImage::new(w, h, data));
+                }
+            }
+        #[cfg(all(target_os = "windows", feature = "windows-backend"))]
+        {
+            if std::any::TypeId::of::<B>()
+                == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>()
+            {
+                let any_backend: &dyn std::any::Any = self.ui.backend();
+                if let Some(win32) =
+                    any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+                {
+                    let (w, h, data) = match target {
+                        CaptureTarget::Window(wid) => win32.capture_window_rgba(wid, true)?,
+                        CaptureTarget::Element(loc) => {
+                            let elem = self.expect_one(&loc)?;
+                            win32.capture_widget_rgba(elem.widget_id)?
+                        }
+                        CaptureTarget::Viewport => {
+                            let window_id = self
+                                .ui
+                                .e2e_widget_specs()
+                                .into_iter()
+                                .find(|s| s.kind == WidgetKind::Window && self.ui.is_visible(s.id))
+                                .map(|s| s.id)
+                                .ok_or_else(|| {
+                                    GuiError::Backend(
+                                        "Win32 capture: no active window for Viewport target"
+                                            .to_owned(),
+                                    )
+                                })?;
+                            win32.capture_window_rgba(window_id, true)?
                         }
                     };
                     return Ok(CaptureImage::new(w, h, data));
