@@ -14,19 +14,22 @@ use windows::Win32::Foundation::{
     HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CHANGED_MODE, SIZE, SYSTEMTIME,
     S_FALSE, S_OK, VARIANT_FALSE, VARIANT_TRUE, WIN32_ERROR, WPARAM,
 };
-use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
+use windows::Win32::Graphics::Dwm::{
+    DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS,
+    DWMWA_USE_IMMERSIVE_DARK_MODE,
+};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, ClientToScreen, CreateCompatibleDC, CreateDIBSection, CreateFontIndirectW,
-    CreateFontW, CreatePen, CreateSolidBrush, DeleteDC, DeleteObject, EndPaint,
-    EnumDisplayMonitors, FillRect, GetCurrentObject, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW,
-    GetStockObject, GetTextExtentPoint32W, InvalidateRect, LineTo, MapWindowPoints,
-    MonitorFromWindow, MoveToEx, Polygon, Rectangle, ReleaseDC, ScreenToClient, SelectObject,
-    SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE,
-    BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS,
-    DEFAULT_CHARSET, DEFAULT_GUI_FONT, DEFAULT_PITCH, DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP,
-    HBRUSH, HDC, HFONT, HGDIOBJ, HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW,
-    MONITOR_DEFAULTTONEAREST, NULL_BRUSH, OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID,
-    SRCCOPY, TRANSPARENT, WHITE_BRUSH,
+    BeginPaint, BitBlt, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC,
+    CreateDIBSection, CreateFontIndirectW, CreateFontW, CreatePen, CreateSolidBrush, DeleteDC,
+    DeleteObject, EndPaint, EnumDisplayMonitors, FillRect, GetCurrentObject, GetDC, GetDIBits,
+    GetMonitorInfoW, GetObjectW, GetStockObject, GetTextExtentPoint32W, GetWindowDC,
+    InvalidateRect, LineTo, MapWindowPoints, MonitorFromWindow, MoveToEx, Polygon, Rectangle,
+    ReleaseDC, ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor,
+    StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+    CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT, DEFAULT_PITCH,
+    DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ, HMONITOR, LOGFONTW,
+    MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, NULL_BRUSH, OBJ_FONT, OUT_DEFAULT_PRECIS,
+    PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
     GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
@@ -172,7 +175,7 @@ use crate::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
     ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId,
-    TextRun, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    RichTextImage, TextRun, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -1219,6 +1222,7 @@ pub struct Win32Backend {
     class_name: Vec<u16>,
     last_window_hwnd: Option<HWND>,
     rich_text_runs: HashMap<WidgetId, Vec<TextRun>>,
+    rich_text_images: HashMap<WidgetId, Vec<RichTextImage>>,
     /// Posted dynamic accessibility notifications, kept for inspection and tests (B-721).
     pub posted_accessible_notifications: Vec<(WidgetId, AccessibleNotification)>,
 }
@@ -1378,6 +1382,7 @@ impl Win32Backend {
                 class_name: class_name_w,
                 last_window_hwnd: None,
                 rich_text_runs: HashMap::new(),
+                rich_text_images: HashMap::new(),
                 posted_accessible_notifications: Vec::new(),
             })
         }
@@ -6192,6 +6197,9 @@ impl Backend for Win32Backend {
                 if !spec.rich_text_runs.is_empty() {
                     self.set_rich_text_runs(spec.id, &spec.rich_text_runs)?;
                 }
+                if !spec.rich_text_images.is_empty() {
+                    self.set_rich_text_images(spec.id, &spec.rich_text_images)?;
+                }
             }
 
             if spec.kind == WidgetKind::ListView {
@@ -6923,6 +6931,7 @@ impl Backend for Win32Backend {
                 );
             }
 
+            // SAFETY: Zeroed CHARFORMAT2W structure initialization for Win32 API.
             let mut cf: CHARFORMAT2W = unsafe { std::mem::zeroed() };
             cf.cbSize = std::mem::size_of::<CHARFORMAT2W>() as u32;
 
@@ -6983,6 +6992,7 @@ impl Backend for Win32Backend {
             }
 
             if run.style.paragraph_indent > 0 {
+                // SAFETY: Zeroed PARAFORMAT structure initialization for Win32 API.
                 let mut pf: PARAFORMAT = unsafe { std::mem::zeroed() };
                 pf.cbSize = std::mem::size_of::<PARAFORMAT>() as u32;
                 pf.dwMask = PFM_STARTINDENT;
@@ -7000,6 +7010,86 @@ impl Backend for Win32Backend {
         }
 
         // SAFETY: EM_EXSETSEL restores the user selection saved before restyling.
+        unsafe {
+            let _ = SendMessageW(
+                hwnd,
+                EM_EXSETSEL,
+                Some(WPARAM(0)),
+                Some(LPARAM(&orig_sel as *const _ as isize)),
+            );
+        }
+
+        // SAFETY: WM_SETREDRAW with TRUE re-enables control redrawing, and InvalidateRect schedules a full repaint.
+        unsafe {
+            let _ = SendMessageW(hwnd, WM_SETREDRAW, Some(WPARAM(1)), Some(LPARAM(0)));
+            let _ = InvalidateRect(Some(hwnd), None, true);
+        }
+
+        Ok(())
+    }
+
+    fn set_rich_text_images(
+        &mut self,
+        widget_id: WidgetId,
+        images: &[RichTextImage],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::RichTextImages)?;
+        let hwnd = widget.hwnd;
+        self.rich_text_images.insert(widget_id, images.to_vec());
+
+        if images.is_empty() {
+            return Ok(());
+        }
+
+        let mut sorted_images = images.to_vec();
+        // Sort descending by offset so that inserting an image does not perturb earlier offsets.
+        sorted_images.sort_by(|a, b| b.offset.cmp(&a.offset));
+
+        let mut orig_sel = CHARRANGE { cpMin: 0, cpMax: 0 };
+        // SAFETY: EM_EXGETSEL retrieves the current selection range from the live RichEdit control to restore after streaming images.
+        unsafe {
+            let _ = SendMessageW(
+                hwnd,
+                EM_EXGETSEL,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut orig_sel as *mut _ as isize)),
+            );
+        }
+
+        // SAFETY: WM_SETREDRAW with FALSE suspends control redrawing during image insertion to avoid flicker.
+        unsafe {
+            let _ = SendMessageW(hwnd, WM_SETREDRAW, Some(WPARAM(0)), Some(LPARAM(0)));
+        }
+
+        // SAFETY: window_text reads the current control text from the UI thread.
+        let text = unsafe { window_text(hwnd) };
+        let clean_text = from_multiline_text(&text);
+
+        for img in &sorted_images {
+            let cp = utf16_units_for_byte_offset(&clean_text, img.offset) as i32;
+            let sel = CHARRANGE {
+                cpMin: cp,
+                cpMax: cp,
+            };
+            // SAFETY: EM_EXSETSEL sets the insertion point at the character offset before streaming in the RTF image.
+            unsafe {
+                let _ = SendMessageW(
+                    hwnd,
+                    EM_EXSETSEL,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&sel as *const _ as isize)),
+                );
+            }
+
+            if let Some(rtf_bytes) = format_image_rtf(img) {
+                stream_in_rtf(hwnd, &rtf_bytes);
+            }
+        }
+
+        // SAFETY: EM_EXSETSEL restores the user selection saved before image insertion.
         unsafe {
             let _ = SendMessageW(
                 hwnd,
@@ -7821,6 +7911,7 @@ impl Backend for Win32Backend {
                 }
             }
             WidgetKind::DataGrid => {
+                // SAFETY: grid_state_ptr retrieves backend-owned state for the live HWND.
                 let row_count = unsafe {
                     let Some(state) = grid_state_ptr(widget.hwnd) else {
                         return Ok(false);
@@ -8816,6 +8907,7 @@ impl Backend for Win32Backend {
         self.pending_high_surrogates.remove(&widget_id);
         self.label_states.remove(&widget_id);
         self.rich_text_runs.remove(&widget_id);
+        self.rich_text_images.remove(&widget_id);
         self.calendar_visible_months.remove(&widget_id);
         // INPUT-001b: the shell autocomplete object is referenced by the
         // control until it dies; disable it first so a dying edit cannot
@@ -9107,8 +9199,7 @@ impl Backend for Win32Backend {
         if widget.kind != WidgetKind::Button {
             return Err(GuiError::UnsupportedWidget("e2e.click"));
         }
-        // SAFETY: The backend owns this live button HWND on the current UI thread;
-        // geometry/readiness calls and BM_CLICK use scalar, pointer-free payloads.
+        // SAFETY: The backend owns this live button HWND on the current UI thread; geometry/readiness calls and BM_CLICK use scalar, pointer-free payloads.
         unsafe {
             let mut bounds = RECT::default();
             GetClientRect(widget.hwnd, &mut bounds).map_err(|error| {
@@ -12662,6 +12753,31 @@ impl Win32Backend {
         }
         Ok(())
     }
+
+    /// Captures any registered widget (window, control, or container) in-process to top-down RGBA pixels.
+    pub fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe { capture_hwnd_rgba(widget.hwnd, false) }
+    }
+
+    /// Captures a Win32 window by widget id, optionally including window decorations/frame.
+    pub fn capture_window_rgba(
+        &self,
+        window_id: WidgetId,
+        frame_inclusive: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let Some(widget) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        if widget.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("capture_window"));
+        }
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe { capture_hwnd_rgba(widget.hwnd, frame_inclusive) }
+    }
 }
 
 /// Reads a live IME string for `hwnd`: the preedit (`GCS_COMPSTR`) or the
@@ -14652,6 +14768,237 @@ unsafe extern "system" fn collect_display_info(
         displays.push(display);
     }
     windows::core::BOOL(1)
+}
+
+const EM_STREAMIN: u32 = 0x0449;
+const SF_RTF: usize = 0x0002;
+const SFF_SELECTION: usize = 0x8000;
+
+#[repr(C)]
+#[allow(non_snake_case)]
+struct EDITSTREAM {
+    dwCookie: usize,
+    dwError: u32,
+    pfnCallback: Option<unsafe extern "system" fn(dwCookie: usize, pbBuff: *mut u8, cb: i32, pcb: *mut i32) -> u32>,
+}
+
+struct StreamCookie<'a> {
+    data: &'a [u8],
+    offset: usize,
+}
+
+unsafe extern "system" fn stream_in_callback(
+    cookie: usize,
+    buff: *mut u8,
+    cb: i32,
+    pcb: *mut i32,
+) -> u32 {
+    if cookie == 0 || buff.is_null() || pcb.is_null() {
+        return 1;
+    }
+    // SAFETY: cookie points to a valid live StreamCookie on the stack of stream_in_rtf.
+    let state = unsafe { &mut *(cookie as *mut StreamCookie) };
+    let remaining = state.data.len().saturating_sub(state.offset);
+    let to_copy = (cb.max(0) as usize).min(remaining);
+    if to_copy > 0 {
+        // SAFETY: buff has space for cb bytes; to_copy <= cb and to_copy <= remaining data.
+        unsafe {
+            std::ptr::copy_nonoverlapping(state.data.as_ptr().add(state.offset), buff, to_copy);
+        }
+        state.offset += to_copy;
+    }
+    // SAFETY: pcb is non-null as checked above.
+    unsafe {
+        *pcb = to_copy as i32;
+    }
+    0
+}
+
+fn stream_in_rtf(hwnd: HWND, rtf_bytes: &[u8]) {
+    let mut cookie = StreamCookie {
+        data: rtf_bytes,
+        offset: 0,
+    };
+    let mut es = EDITSTREAM {
+        dwCookie: &mut cookie as *mut _ as usize,
+        dwError: 0,
+        pfnCallback: Some(stream_in_callback),
+    };
+    // SAFETY: EM_STREAMIN with SF_RTF | SFF_SELECTION streams RTF bytes into current selection via callback.
+    unsafe {
+        let _ = SendMessageW(
+            hwnd,
+            EM_STREAMIN,
+            Some(WPARAM(SF_RTF | SFF_SELECTION)),
+            Some(LPARAM(&mut es as *mut _ as isize)),
+        );
+    }
+}
+
+fn format_image_rtf(img: &RichTextImage) -> Option<Vec<u8>> {
+    let raw_bytes = std::fs::read(&img.source).ok()?;
+    if raw_bytes.is_empty() {
+        return None;
+    }
+
+    let is_png = raw_bytes.starts_with(&[0x89, b'P', b'N', b'G']);
+    let is_jpeg = raw_bytes.starts_with(&[0xFF, 0xD8]);
+    let is_bmp = raw_bytes.starts_with(b"BM");
+
+    let (tag, data_slice): (&str, &[u8]) = if is_png {
+        (r"\pngblip", &raw_bytes)
+    } else if is_jpeg {
+        (r"\jpegblip", &raw_bytes)
+    } else if is_bmp && raw_bytes.len() > 14 {
+        (r"\dibitmap0", &raw_bytes[14..])
+    } else {
+        (r"\pngblip", &raw_bytes)
+    };
+
+    let (orig_w, orig_h) = if let Ok(asset) = decode_image(&img.source) {
+        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+        unsafe {
+            let _ = DeleteObject(HGDIOBJ(asset.bitmap.0));
+        }
+        (asset.width.max(1) as u32, asset.height.max(1) as u32)
+    } else {
+        (100, 100)
+    };
+
+    let (disp_w, disp_h) = if let Some(max_w) = img.max_width {
+        if orig_w > max_w && orig_w > 0 {
+            let scaled_h = (orig_h as u64 * max_w as u64 / orig_w as u64) as u32;
+            (max_w, scaled_h.max(1))
+        } else {
+            (orig_w, orig_h)
+        }
+    } else {
+        (orig_w, orig_h)
+    };
+
+    let w_twips = disp_w * 15;
+    let h_twips = disp_h * 15;
+
+    let mut hex_data = String::with_capacity(data_slice.len() * 2);
+    for b in data_slice {
+        use std::fmt::Write;
+        let _ = write!(hex_data, "{:02x}", b);
+    }
+
+    let rtf = format!(
+        "{{\\rtf1\\ansi {{\\pict{tag}\\picw{orig_w}\\pich{orig_h}\\picwgoal{w_twips}\\pichgoal{h_twips} {hex_data}}}}}",
+    );
+    Some(rtf.into_bytes())
+}
+
+/// Captures a window or control HWND as top-down RGBA pixels via `BitBlt` into a 32-bit DIB.
+pub(crate) unsafe fn capture_hwnd_rgba(
+    hwnd: HWND,
+    frame_inclusive: bool,
+) -> GuiResult<(u32, u32, Vec<u8>)> {
+    // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+    unsafe {
+        let mut rect = RECT::default();
+        if frame_inclusive {
+            let got_bounds = DwmGetWindowAttribute(
+                hwnd,
+                DWMWA_EXTENDED_FRAME_BOUNDS,
+                &mut rect as *mut _ as *mut core::ffi::c_void,
+                std::mem::size_of::<RECT>() as u32,
+            );
+            if got_bounds.is_err() {
+                let _ = GetWindowRect(hwnd, &mut rect);
+            }
+        } else {
+            let _ = GetClientRect(hwnd, &mut rect);
+        }
+        let width = (rect.right - rect.left).max(1) as u32;
+        let height = (rect.bottom - rect.top).max(1) as u32;
+
+        let src_dc = if frame_inclusive {
+            GetWindowDC(Some(hwnd))
+        } else {
+            GetDC(Some(hwnd))
+        };
+        if src_dc.0.is_null() {
+            return Err(GuiError::Backend("failed to get DC for window capture".into()));
+        }
+
+        let mem_dc = CreateCompatibleDC(Some(src_dc));
+        if mem_dc.0.is_null() {
+            let _ = ReleaseDC(Some(hwnd), src_dc);
+            return Err(GuiError::Backend(
+                "failed to create memory DC for window capture".into(),
+            ));
+        }
+
+        let bitmap = CreateCompatibleBitmap(src_dc, width as i32, height as i32);
+        if bitmap.0.is_null() {
+            let _ = DeleteDC(mem_dc);
+            let _ = ReleaseDC(Some(hwnd), src_dc);
+            return Err(GuiError::Backend(
+                "failed to create compatible bitmap for window capture".into(),
+            ));
+        }
+        let previous = SelectObject(mem_dc, bitmap.into());
+
+        let blitted = BitBlt(
+            mem_dc,
+            0,
+            0,
+            width as i32,
+            height as i32,
+            Some(src_dc),
+            0,
+            0,
+            SRCCOPY,
+        );
+        if blitted.is_err() {
+            let _ = SelectObject(mem_dc, previous);
+            let _ = DeleteObject(bitmap.into());
+            let _ = DeleteDC(mem_dc);
+            let _ = ReleaseDC(Some(hwnd), src_dc);
+            return Err(GuiError::Backend("BitBlt failed during window capture".into()));
+        }
+
+        let mut info = BITMAPINFO::default();
+        info.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+        info.bmiHeader.biWidth = width as i32;
+        info.bmiHeader.biHeight = -(height as i32);
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB.0;
+
+        let mut buffer = vec![0u8; (width * height * 4) as usize];
+        let lines = GetDIBits(
+            mem_dc,
+            bitmap,
+            0,
+            height,
+            Some(buffer.as_mut_ptr() as *mut _),
+            &mut info,
+            DIB_RGB_COLORS,
+        );
+
+        let _ = SelectObject(mem_dc, previous);
+        let _ = DeleteObject(bitmap.into());
+        let _ = DeleteDC(mem_dc);
+        let _ = ReleaseDC(Some(hwnd), src_dc);
+
+        if lines != height as i32 {
+            return Err(GuiError::Backend(
+                "GetDIBits failed to copy all scanlines".into(),
+            ));
+        }
+
+        // The DIB carries BGRA quads without an alpha channel; publish RGBA.
+        for pixel in buffer.chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+            pixel[3] = 255;
+        }
+
+        Ok((width, height, buffer))
+    }
 }
 
 #[cfg(test)]
@@ -17977,68 +18324,8 @@ mod tests {
     /// Captures a window's client area as top-down RGBA pixels via `BitBlt`
     /// into a 32-bit DIB (B-203 paint-evidence harness).
     unsafe fn capture_client_rgba(hwnd: HWND) -> (u32, u32, Vec<u8>) {
-        // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-        unsafe {
-            use windows::Win32::Graphics::Gdi::{BitBlt, CreateCompatibleBitmap};
-
-            let mut rect = RECT::default();
-            let _ = GetClientRect(hwnd, &mut rect);
-            let width = (rect.right - rect.left).max(1) as u32;
-            let height = (rect.bottom - rect.top).max(1) as u32;
-
-            let src_dc = GetDC(Some(hwnd));
-            assert!(!src_dc.0.is_null(), "source DC");
-            let mem_dc = CreateCompatibleDC(Some(src_dc));
-            assert!(!mem_dc.0.is_null(), "memory DC");
-            let bitmap = CreateCompatibleBitmap(src_dc, width as i32, height as i32);
-            assert!(!bitmap.0.is_null(), "compatible bitmap");
-            let previous = SelectObject(mem_dc, bitmap.into());
-
-            let blitted = BitBlt(
-                mem_dc,
-                0,
-                0,
-                width as i32,
-                height as i32,
-                Some(src_dc),
-                0,
-                0,
-                SRCCOPY,
-            );
-            assert!(blitted.is_ok(), "BitBlt the client area");
-
-            let mut info = BITMAPINFO::default();
-            info.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
-            info.bmiHeader.biWidth = width as i32;
-            info.bmiHeader.biHeight = -(height as i32);
-            info.bmiHeader.biPlanes = 1;
-            info.bmiHeader.biBitCount = 32;
-            info.bmiHeader.biCompression = BI_RGB.0;
-
-            let mut buffer = vec![0u8; (width * height * 4) as usize];
-            let lines = GetDIBits(
-                mem_dc,
-                bitmap,
-                0,
-                height,
-                Some(buffer.as_mut_ptr() as *mut _),
-                &mut info,
-                DIB_RGB_COLORS,
-            );
-            assert_eq!(lines, height as i32, "GetDIBits rows");
-
-            let _ = SelectObject(mem_dc, previous);
-            let _ = DeleteObject(bitmap.into());
-            let _ = DeleteDC(mem_dc);
-            let _ = ReleaseDC(Some(hwnd), src_dc);
-
-            // The DIB carries BGRA quads without an alpha channel; publish RGBA.
-            for pixel in buffer.chunks_exact_mut(4) {
-                pixel.swap(0, 2);
-                pixel[3] = 255;
-            }
-            (width, height, buffer)
-        }
+        // SAFETY: Delegated to capture_hwnd_rgba for live test hwnd.
+        unsafe { capture_hwnd_rgba(hwnd, false).expect("capture client") }
     }
 
     fn rgba_at(pixels: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
@@ -22418,4 +22705,96 @@ mod tests {
             unsafe { CoUninitialize() };
         }
     }
+
+    #[test]
+    fn win32_rich_text_images_smoke() {
+        let backend = Win32Backend::new("NgrsRichTextImagesSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("RichText Images Smoke"))
+            .expect("window");
+        let rich_text = ui
+            .create(WidgetKind::RichText, Some("Initial text in rich edit control"))
+            .expect("rich_text");
+        ui.attach(window, rich_text).expect("attach");
+        ui.show(window).expect("show");
+
+        let img = RichTextImage::new(7, "nonexistent_diagram.png", Some(300));
+        assert!(ui.widget(rich_text).expect("widget").rich_text_images.is_empty());
+
+        ui.set_rich_text_images(rich_text, &[img.clone()]).expect("set images");
+
+        let spec = ui.widget(rich_text).expect("widget");
+        assert_eq!(spec.rich_text_images.len(), 1);
+        assert_eq!(spec.rich_text_images[0].offset, 7);
+        assert_eq!(spec.rich_text_images[0].max_width, Some(300));
+
+        assert_eq!(
+            ui.backend().rich_text_images.get(&rich_text).map(|v| v.len()),
+            Some(1)
+        );
+
+        // Reject on widget kind that does not support RichTextImages
+        let button = ui.create(WidgetKind::Button, Some("Click")).expect("button");
+        let err = ui.set_rich_text_images(button, &[img]).unwrap_err();
+        assert_eq!(
+            err,
+            GuiError::UnsupportedWidget("set_rich_text_images")
+        );
+
+        ui.remove(rich_text).ok();
+        ui.remove(button).ok();
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_in_process_capture_smoke() {
+        let backend = Win32Backend::new("NgrsInProcessCaptureSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Capture Smoke Window"))
+            .expect("window");
+        let button = ui
+            .create(WidgetKind::Button, Some("Capture Target"))
+            .expect("button");
+        ui.attach(window, button).expect("attach");
+        ui.show(window).expect("show");
+
+        // 1. Capture widget (button)
+        let (btn_w, btn_h, btn_pixels) = ui
+            .backend()
+            .capture_widget_rgba(button)
+            .expect("capture button widget");
+        assert!(btn_w > 0, "button capture width must be > 0");
+        assert!(btn_h > 0, "button capture height must be > 0");
+        assert_eq!(btn_pixels.len(), (btn_w * btn_h * 4) as usize);
+
+        // 2. Capture window client area
+        let (win_w, win_h, win_pixels) = ui
+            .backend()
+            .capture_window_rgba(window, false)
+            .expect("capture window client");
+        assert!(win_w > 0, "window client capture width must be > 0");
+        assert!(win_h > 0, "window client capture height must be > 0");
+        assert_eq!(win_pixels.len(), (win_w * win_h * 4) as usize);
+
+        // 3. Capture window frame-inclusive
+        let (frame_w, frame_h, frame_pixels) = ui
+            .backend()
+            .capture_window_rgba(window, true)
+            .expect("capture window frame");
+        assert!(frame_w >= win_w, "frame width must be >= client width");
+        assert!(frame_h >= win_h, "frame height must be >= client height");
+        assert_eq!(frame_pixels.len(), (frame_w * frame_h * 4) as usize);
+
+        // 4. UnsupportedWidget check for non-window on capture_window_rgba
+        let err = ui.backend().capture_window_rgba(button, false).unwrap_err();
+        assert_eq!(err, GuiError::UnsupportedWidget("capture_window"));
+
+        ui.remove(button).ok();
+        ui.remove(window).ok();
+    }
 }
+

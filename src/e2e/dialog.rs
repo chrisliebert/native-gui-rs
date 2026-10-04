@@ -4,7 +4,6 @@
 //! secondary windows, alerts, message boxes, pickers (file, color, font),
 //! and custom modal or modeless dialog surfaces.
 
-use crate::access::AccessibleRole;
 use crate::backend::mock::MockBackend;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
@@ -154,6 +153,7 @@ impl DialogHandle {
                     });
                 }
             }
+            driver.pump()?;
             Ok(())
         } else {
             // Search for an input inside this dialog to fill
@@ -187,8 +187,8 @@ impl DialogHandle {
                         .ui
                         .widget(self.widget_id)
                         .and_then(|s| s.color_dialog_data.as_ref())
-                        .and_then(|d| d.initial)
-                        .unwrap_or(crate::Rgba(0, 0, 0, 255));
+                        .map(|d| d.initial)
+                        .unwrap_or_else(|| crate::Rgba::new(0, 0, 0, 255));
                     let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();
                     if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
                         mock.inject_color_dialog_result(self.widget_id, Some(initial));
@@ -207,11 +207,11 @@ impl DialogHandle {
                         .and_then(|s| s.font_dialog_data.clone());
                     let desc = data
                         .as_ref()
-                        .map(|d| d.initial_descriptor.clone())
+                        .map(|d| d.initial.clone())
                         .unwrap_or_else(|| crate::FontDescriptor::new("sans-serif", 12.0));
                     let effects = data
                         .as_ref()
-                        .map(|d| d.initial_effects)
+                        .map(|d| d.effects)
                         .unwrap_or_default();
                     let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();
                     if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
@@ -228,9 +228,8 @@ impl DialogHandle {
                 let confirm_labels = ["OK", "Ok", "Save", "Submit", "Yes", "Accept", "Confirm", "Open"];
                 let mut clicked = false;
                 for label in &confirm_labels {
-                    let btn_loc = Locator::kind(WidgetKind::Button)
-                        .child_of(Locator::id(self.widget_id))
-                        .text(*label);
+                    let btn_loc = Locator::text(*label)
+                        .child_of(Locator::id(self.widget_id));
                     if let Ok(Some(btn)) = driver.find(&btn_loc) {
                         btn.click(driver)?;
                         clicked = true;
@@ -266,6 +265,7 @@ impl DialogHandle {
             driver.set_active_modal(None);
         }
 
+        driver.pump()?;
         Ok(())
     }
 
@@ -309,9 +309,8 @@ impl DialogHandle {
                 let cancel_labels = ["Cancel", "cancel", "No", "no", "Close", "close", "Discard", "Abort"];
                 let mut clicked = false;
                 for label in &cancel_labels {
-                    let btn_loc = Locator::kind(WidgetKind::Button)
-                        .child_of(Locator::id(self.widget_id))
-                        .text(*label);
+                    let btn_loc = Locator::text(*label)
+                        .child_of(Locator::id(self.widget_id));
                     if let Ok(Some(btn)) = driver.find(&btn_loc) {
                         btn.click(driver)?;
                         clicked = true;
@@ -342,6 +341,7 @@ impl DialogHandle {
             driver.set_active_modal(None);
         }
 
+        driver.pump()?;
         Ok(())
     }
 

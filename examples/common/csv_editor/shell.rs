@@ -12,13 +12,13 @@ use nrg::{
     Backend, FileChooserMode, GuiError, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
-use super::document::{CellEdit, CsvEditorDocument};
+use super::document::{CellEdit, CsvEditorDocument, IndexingJob};
 use super::interaction::{
     copy_selection, editor_command, paste_selection, EditorCommand, GridPosition, GridSelection,
     NavigationKey,
 };
 use super::parser::{
-    CsvRecord, CsvSource, Dialect, ImportChoice, ImportProposal, IndexStatus, ParserLimits,
+    CsvRecord, CsvSource, Dialect, ImportChoice, ImportProposal, ParserLimits,
 };
 use super::query::{
     export_visible, validate_headers, DiskRecordProjection, LiteralFilter, LiteralQueryJob,
@@ -28,6 +28,89 @@ use super::storage::{CancellationToken, RecordId, ScratchSpace, StorageConfig};
 
 const PAGE_ROWS: usize = 16;
 const MAX_COLUMNS: usize = 4096;
+
+/// A bounded sliding window / viewport for native grid rendering.
+///
+/// Ensures only a bounded number of rows and columns are ever materialized,
+/// preventing unbounded widget creation or out-of-core memory exhaustion.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct GridViewport {
+    pub page_start: u64,
+    pub page_size: usize,
+    pub max_columns: usize,
+}
+
+impl GridViewport {
+    pub const DEFAULT_PAGE_ROWS: usize = PAGE_ROWS;
+    pub const DEFAULT_MAX_COLUMNS: usize = MAX_COLUMNS;
+
+    pub fn new(page_size: usize, max_columns: usize) -> Self {
+        Self {
+            page_start: 0,
+            page_size: page_size.max(1),
+            max_columns: max_columns.max(1),
+        }
+    }
+
+    pub fn window_range(&self, total_records: u64) -> (u64, u64) {
+        let start = self.page_start.min(total_records);
+        let end = total_records.min(start.saturating_add(self.page_size as u64));
+        (start, end)
+    }
+
+    pub fn next_page(&mut self, total_records: u64) -> bool {
+        let target = self.page_start.saturating_add(self.page_size as u64);
+        if target < total_records {
+            self.page_start = target;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn prev_page(&mut self) -> bool {
+        if self.page_start > 0 {
+            self.page_start = self.page_start.saturating_sub(self.page_size as u64);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn jump_to(&mut self, row: u64) {
+        self.page_start = (row / self.page_size as u64) * self.page_size as u64;
+    }
+
+    pub fn reset(&mut self) {
+        self.page_start = 0;
+    }
+
+    /// Materializes only the bounded visible rows and columns into grid strings,
+    /// strictly avoiding unbounded memory allocation or native widget creation.
+    pub fn materialize_rows(
+        &self,
+        records: &[CsvRecord],
+        num_columns: usize,
+    ) -> Vec<Vec<String>> {
+        let width = num_columns.min(self.max_columns);
+        let count = records.len().min(self.page_size);
+        let mut rows = Vec::with_capacity(count);
+        for record in records.iter().take(count) {
+            let mut row = Vec::with_capacity(width);
+            for col in 0..width {
+                row.push(record.cell(col).unwrap_or("").to_owned());
+            }
+            rows.push(row);
+        }
+        rows
+    }
+}
+
+impl Default for GridViewport {
+    fn default() -> Self {
+        Self::new(Self::DEFAULT_PAGE_ROWS, Self::DEFAULT_MAX_COLUMNS)
+    }
+}
 
 #[derive(Clone, Copy)]
 pub struct WidgetIds {
@@ -96,13 +179,14 @@ pub struct CsvEditorApp {
     active_projection: Option<DiskRecordProjection>,
     sort_column: Option<usize>,
     sort_direction: SortDirection,
-    page_start: u64,
+    viewport: GridViewport,
     visible: Vec<CsvRecord>,
     selection: Option<GridSelection>,
     status: String,
     clipboard: String,
     metrics_note: Option<String>,
     close_confirmation: Option<u64>,
+    indexing_job: Option<IndexingJob>,
 }
 
 impl Default for CsvEditorApp {
@@ -117,13 +201,14 @@ impl Default for CsvEditorApp {
             active_projection: None,
             sort_column: None,
             sort_direction: SortDirection::Ascending,
-            page_start: 0,
+            viewport: GridViewport::default(),
             visible: Vec::new(),
             selection: None,
             status: "Open a UTF-8 CSV file to inspect its import preview".to_owned(),
             clipboard: String::new(),
             metrics_note: None,
             close_confirmation: None,
+            indexing_job: None,
         }
     }
 }
@@ -135,6 +220,18 @@ impl CsvEditorApp {
 
     pub fn widget_ids(&self) -> Option<WidgetIds> {
         self.ids
+    }
+
+    pub fn viewport(&self) -> &GridViewport {
+        &self.viewport
+    }
+
+    pub fn viewport_mut(&mut self) -> &mut GridViewport {
+        &mut self.viewport
+    }
+
+    pub fn page_start(&self) -> u64 {
+        self.viewport.page_start
     }
 
     fn status_text(&self) -> String {
@@ -185,7 +282,8 @@ impl CsvEditorApp {
         self.document = None;
         self.active_projection = None;
         self.sort_column = None;
-        self.page_start = 0;
+        self.viewport.reset();
+        self.indexing_job = None;
         self.visible = proposal.preview.records.clone();
         self.selection = self.visible.first().and_then(|record| {
             (!record.fields.is_empty()).then(|| {
@@ -227,7 +325,8 @@ impl CsvEditorApp {
         self.active_projection = None;
         self.sort_column = None;
         self.visible.clear();
-        self.page_start = 0;
+        self.viewport.reset();
+        self.indexing_job = Some(IndexingJob::new(self.viewport.page_size as u64));
         self.selection = None;
         Ok(())
     }
@@ -243,14 +342,14 @@ impl CsvEditorApp {
         } else {
             document.indexed_records()
         };
-        let end = total_view_records.min(self.page_start.saturating_add(PAGE_ROWS as u64));
-        let page_len = usize::try_from(end.saturating_sub(self.page_start)).unwrap_or(0);
+        let (start, end) = self.viewport.window_range(total_view_records);
+        let page_len = usize::try_from(end.saturating_sub(start)).unwrap_or(0);
         let mut visible = Vec::new();
         visible
             .try_reserve_exact(page_len)
             .map_err(|_| "Could not reserve the visible grid page".to_owned())?;
 
-        for view_idx in self.page_start..end {
+        for view_idx in start..end {
             let id = if has_header && view_idx == 0 {
                 RecordId::new(0)
             } else if let Some(ref mut proj) = self.active_projection {
@@ -288,7 +387,7 @@ impl CsvEditorApp {
         let Some(ids) = self.ids else {
             return Ok(());
         };
-        let has_header = self.page_start == 0
+        let has_header = self.viewport.page_start == 0
             && self
                 .document
                 .as_ref()
@@ -299,17 +398,8 @@ impl CsvEditorApp {
             .map_or_else(
                 || self.visible.iter().map(CsvRecord::width).max().unwrap_or(0),
                 |document| document.width_stats().max,
-            )
-            .min(MAX_COLUMNS);
-        let rows: Vec<Vec<String>> = self
-            .visible
-            .iter()
-            .map(|record| {
-                (0..width)
-                    .map(|column| record.cell(column).unwrap_or("").to_owned())
-                    .collect()
-            })
-            .collect();
+            );
+        let rows = self.viewport.materialize_rows(&self.visible, width);
         ui.set_data_grid_rows(ids.grid, &rows)?;
         ui.set_data_grid_model(ids.grid, Box::new(CsvGridModel { rows, has_header }))?;
         if let Some(selection) = self.selection {
@@ -339,20 +429,17 @@ impl CsvEditorApp {
         let Some(document) = self.document.as_mut() else {
             return Err("Confirm an import before indexing records".to_owned());
         };
-        let status = document
-            .source_index_step(PAGE_ROWS as u64, &CancellationToken::new())
-            .map_err(|error| error.to_string())?;
-        self.status = match status {
-            IndexStatus::Provisional {
-                indexed,
-                scanned_bytes,
-            } => format!(
-                "Indexed {indexed} records · {scanned_bytes} source bytes · totals provisional"
-            ),
-            IndexStatus::Complete { total } => format!("Indexed {total} records · ready"),
-            IndexStatus::Failed {
-                indexed, reason, ..
-            } => format!("Import incomplete after {indexed} records: {reason}"),
+        let job = self
+            .indexing_job
+            .get_or_insert_with(|| IndexingJob::new(self.viewport.page_size as u64));
+        let progress = job.step(document).map_err(|error| error.to_string())?;
+        self.status = if progress.is_complete {
+            format!("Indexed {} records · ready", progress.indexed_records)
+        } else {
+            format!(
+                "Indexed {} records · {} source bytes · totals provisional",
+                progress.indexed_records, progress.scanned_bytes
+            )
         };
         self.refresh_page()?;
         Ok(())
@@ -364,7 +451,10 @@ impl CsvEditorApp {
         };
         let has_header = document.header_mode() == super::parser::HeaderMode::Present;
         if next {
-            let target = self.page_start.saturating_add(PAGE_ROWS as u64);
+            let target = self
+                .viewport
+                .page_start
+                .saturating_add(self.viewport.page_size as u64);
             if self.active_projection.is_none() && target >= document.indexed_records() {
                 self.advance_index()?;
             }
@@ -375,8 +465,7 @@ impl CsvEditorApp {
                     .as_ref()
                     .map_or(0, CsvEditorDocument::indexed_records)
             };
-            if target < total {
-                self.page_start = target;
+            if self.viewport.next_page(total) {
                 self.selection = None;
             } else if self
                 .document
@@ -386,8 +475,7 @@ impl CsvEditorApp {
             {
                 self.status = "End of view".to_owned();
             }
-        } else if self.page_start > 0 {
-            self.page_start = self.page_start.saturating_sub(PAGE_ROWS as u64);
+        } else if self.viewport.prev_page() {
             self.selection = None;
         }
         self.refresh_page()
@@ -404,7 +492,7 @@ impl CsvEditorApp {
         let trimmed = needle.trim();
         if trimmed.is_empty() {
             self.active_projection = None;
-            self.page_start = 0;
+            self.viewport.reset();
             self.selection = None;
             self.status = "Filter cleared; showing all records".to_owned();
             self.refresh_page()?;
@@ -433,7 +521,7 @@ impl CsvEditorApp {
         let proj = job.into_projection().map_err(|e| e.to_string())?;
         let matches = proj.len();
         self.active_projection = Some(proj);
-        self.page_start = 0;
+        self.viewport.reset();
         self.selection = None;
         self.status = format!("Filter '{trimmed}': {matches} matching record(s)");
         self.refresh_page()?;
@@ -443,7 +531,7 @@ impl CsvEditorApp {
     fn reset_view<B: Backend>(&mut self, ui: &mut Ui<B>) -> Result<(), String> {
         self.active_projection = None;
         self.sort_column = None;
-        self.page_start = 0;
+        self.viewport.reset();
         self.selection = None;
         self.status = "Reset view to all document records".to_owned();
         self.refresh_page()?;
@@ -488,7 +576,7 @@ impl CsvEditorApp {
         let sorted = job.into_projection().map_err(|e| e.to_string())?;
         let count = sorted.len();
         self.active_projection = Some(sorted);
-        self.page_start = 0;
+        self.viewport.reset();
         self.selection = None;
         let dir_str = match direction {
             SortDirection::Ascending => "ascending",
@@ -1127,9 +1215,9 @@ impl<B: Backend> App<B> for CsvEditorApp {
                         }
                         self.selection = Some(selection);
                         let focus_row = selection.focus.record_id.get();
-                        let page_end = self.page_start.saturating_add(PAGE_ROWS as u64);
-                        if focus_row < self.page_start || focus_row >= page_end {
-                            self.page_start = focus_row / PAGE_ROWS as u64 * PAGE_ROWS as u64;
+                        let (start, end) = self.viewport.window_range(row_count);
+                        if focus_row < start || focus_row >= end {
+                            self.viewport.jump_to(focus_row);
                             self.refresh_page().map_err(GuiError::Backend)?;
                         }
                         self.status = "Cell selection moved".to_owned();
@@ -1180,5 +1268,76 @@ impl<B: Backend> App<B> for CsvEditorApp {
             _ => {}
         }
         Ok(AppFlow::Continue)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::csv_editor::storage::{RecordId, SourceOffset};
+
+    #[test]
+    fn viewport_window_range_and_paging() {
+        let mut vp = GridViewport::new(16, 4096);
+        assert_eq!(vp.page_start, 0);
+        assert_eq!(vp.page_size, 16);
+
+        // Under 100 records
+        assert_eq!(vp.window_range(100), (0, 16));
+
+        // Next page
+        assert!(vp.next_page(100));
+        assert_eq!(vp.page_start, 16);
+        assert_eq!(vp.window_range(100), (16, 32));
+
+        // Previous page
+        assert!(vp.prev_page());
+        assert_eq!(vp.page_start, 0);
+        assert_eq!(vp.window_range(100), (0, 16));
+
+        // Cannot go before 0
+        assert!(!vp.prev_page());
+        assert_eq!(vp.page_start, 0);
+
+        // Jump to row 55 -> jumps to page start 48
+        vp.jump_to(55);
+        assert_eq!(vp.page_start, 48);
+        assert_eq!(vp.window_range(100), (48, 64));
+
+        // Clamped at end of view for 50 records
+        assert_eq!(vp.window_range(50), (48, 50));
+
+        // Reset
+        vp.reset();
+        assert_eq!(vp.page_start, 0);
+    }
+
+    #[test]
+    fn viewport_bounded_row_and_column_materialization() {
+        let vp = GridViewport::new(4, 3);
+        let records: Vec<CsvRecord> = (0..10)
+            .map(|i| CsvRecord {
+                id: RecordId::new(i),
+                start: SourceOffset::new(i * 10),
+                end: SourceOffset::new((i + 1) * 10),
+                fields: vec![
+                    format!("c0_{i}"),
+                    format!("c1_{i}"),
+                    format!("c2_{i}"),
+                    format!("c3_{i}"),
+                    format!("c4_{i}"),
+                ],
+            })
+            .collect();
+
+        // 10 records provided, but viewport.page_size = 4, so at most 4 rows materialized
+        // 5 columns per record, but viewport.max_columns = 3, so at most 3 columns materialized
+        let rows = vp.materialize_rows(&records, 5);
+        assert_eq!(rows.len(), 4, "bounded row count prevents unbounded allocation");
+        for row in &rows {
+            assert_eq!(row.len(), 3, "bounded column count avoids unbounded width");
+        }
+        assert_eq!(rows[0], vec!["c0_0", "c1_0", "c2_0"]);
+        assert_eq!(rows[3], vec!["c0_3", "c1_3", "c2_3"]);
     }
 }

@@ -391,3 +391,145 @@ fn main() -> GuiResult<()> {
     fs::remove_file(path).map_err(|error| nrg::GuiError::Backend(error.to_string()))?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests_b707 {
+    use super::*;
+    use csv_editor::document::{CsvEditorDocument, IndexingJob};
+    use csv_editor::parser::{ConfirmedImport, CsvSource, Dialect, HeaderMode, ParserLimits};
+    use csv_editor::storage::{
+        record_index_byte_offset, CancellationToken, DiskOffsetIndex, RecordId, ScratchSpace,
+        SourceOffset, StorageConfig, StorageError,
+    };
+
+    #[test]
+    fn test_large_file_chunked_indexing_and_cancellation() {
+        let id = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("nrg-mock-chunk-{}-{id}.csv", std::process::id()));
+        let mut sample = String::from("id,val\n");
+        for i in 1..=120 {
+            sample.push_str(&format!("{i},val_{i}\n"));
+        }
+        fs::write(&path, &sample).unwrap();
+
+        let config = StorageConfig::new(4096, 64 * 1024, 256 * 1024, 64 * 1024 * 1024).unwrap();
+        let limits = ParserLimits {
+            max_field_bytes: 64 * 1024,
+            max_record_bytes: 64 * 1024,
+            max_columns: 128,
+            sniff_bytes: 1024,
+            sniff_records: 16,
+            preview_records: 16,
+            preview_bytes: 32 * 1024,
+        };
+        let cancellation = CancellationToken::new();
+        let source = CsvSource::open(&path, config, limits, &cancellation).unwrap();
+        let scratch = ScratchSpace::create(&std::env::temp_dir(), 64 * 1024 * 1024).unwrap();
+        let import = ConfirmedImport::explicit(Dialect::default(), HeaderMode::Present).unwrap();
+        let parsed = source.into_document(import, &scratch).unwrap();
+        let mut doc = CsvEditorDocument::new(parsed);
+
+        // Step in chunks of 30
+        let job = IndexingJob::new(30);
+        let p1 = job.step(&mut doc).unwrap();
+        assert_eq!(p1.indexed_records, 30);
+        assert!(!p1.is_complete);
+        assert!(p1.is_provisional);
+
+        let p2 = job.step(&mut doc).unwrap();
+        assert_eq!(p2.indexed_records, 60);
+
+        // Cancel the job
+        job.cancel();
+        assert!(job.is_cancelled());
+        assert!(job.step(&mut doc).is_err());
+
+        // Resume with new job
+        let resume = IndexingJob::new(50);
+        let p_done = resume.run_to_completion(&mut doc).unwrap();
+        assert!(p_done.is_complete);
+        assert_eq!(p_done.indexed_records, 121); // header + 120
+
+        doc.close();
+        let _ = scratch.cleanup();
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_bounded_page_cache_eviction() {
+        let id = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("nrg-mock-lru-{}-{id}.csv", std::process::id()));
+        let mut sample = String::from("col\n");
+        for i in 1..=20 {
+            sample.push_str(&format!("row_{i}\n"));
+        }
+        fs::write(&path, &sample).unwrap();
+
+        let config = StorageConfig::new(4096, 64 * 1024, 256 * 1024, 64 * 1024 * 1024).unwrap();
+        let limits = ParserLimits {
+            max_field_bytes: 64 * 1024,
+            max_record_bytes: 64 * 1024,
+            max_columns: 128,
+            sniff_bytes: 1024,
+            sniff_records: 16,
+            preview_records: 16,
+            preview_bytes: 32 * 1024,
+        };
+        let cancel = CancellationToken::new();
+        let source = CsvSource::open(&path, config, limits, &cancel).unwrap();
+        let scratch = ScratchSpace::create(&std::env::temp_dir(), 64 * 1024 * 1024).unwrap();
+        let import = ConfirmedImport::explicit(Dialect::default(), HeaderMode::Present).unwrap();
+        let parsed = source.into_document(import, &scratch).unwrap();
+        let mut doc = CsvEditorDocument::new(parsed);
+        doc.index_all(&cancel).unwrap();
+
+        doc.set_record_cache_capacity(2);
+        assert_eq!(doc.record_cache_stats(), (0, 0, 0, 0));
+
+        let _ = doc.record(RecordId::new(1), &cancel).unwrap();
+        let _ = doc.record(RecordId::new(2), &cancel).unwrap();
+        assert_eq!(doc.record_cache_stats(), (2, 0, 2, 0));
+
+        // Read 1 again -> hit!
+        let _ = doc.record(RecordId::new(1), &cancel).unwrap();
+        assert_eq!(doc.record_cache_stats(), (2, 1, 2, 0));
+
+        // Read 3 -> evicts record 2 (since 1 was MRU)
+        let _ = doc.record(RecordId::new(3), &cancel).unwrap();
+        assert_eq!(doc.record_cache_stats(), (2, 1, 3, 1));
+
+        doc.close();
+        let _ = scratch.cleanup();
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_64_bit_offset_safety_limits() {
+        let scratch_dir = std::env::temp_dir();
+        let space = ScratchSpace::create(&scratch_dir, 64 * 1024).unwrap();
+        let large_source_len = 10 * 1024 * 1024 * 1024; // 10 GiB source (> 4 GiB)
+        let mut index = DiskOffsetIndex::create(&space, large_source_len).unwrap();
+        let cancel = CancellationToken::new();
+
+        // Append 64-bit offsets crossing the 4 GiB boundary
+        let id0 = index.append(SourceOffset::new(0), &cancel).unwrap();
+        let id1 = index.append(SourceOffset::new(0xFFFF_FFFF), &cancel).unwrap(); // 4 GiB - 1
+        let id2 = index.append(SourceOffset::new(0x1_0000_0000), &cancel).unwrap(); // 4 GiB
+        let id3 = index.append(SourceOffset::new(0x2_0000_0000), &cancel).unwrap(); // 8 GiB
+
+        assert_eq!(index.get(id0, &cancel).unwrap().get(), 0);
+        assert_eq!(index.get(id1, &cancel).unwrap().get(), 0xFFFF_FFFF);
+        assert_eq!(index.get(id2, &cancel).unwrap().get(), 0x1_0000_0000);
+        assert_eq!(index.get(id3, &cancel).unwrap().get(), 0x2_0000_0000);
+
+        // Checked multiplication and offset overflow
+        assert!(matches!(
+            record_index_byte_offset(RecordId::new(u64::MAX)),
+            Err(StorageError::OffsetOverflow)
+        ));
+
+        drop(index);
+        let _ = space.cleanup();
+    }
+}
+
