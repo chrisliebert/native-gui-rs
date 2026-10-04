@@ -1018,7 +1018,7 @@ stay blank. An empty selection or clipboard failure is reported in the status
 line. Cocoa currently selects/copies whole rows and displays that limitation;
 cell-range parity is tracked in B-818. GTK mouse gestures and clipboard content
 are covered by `gtk_mouse_selection_and_clipboard` in
-[spreadsheet_selection.rs](../../tests/spreadsheet_selection.rs); Win32 is
+[spreadsheet_selection.rs](../../apps/nrg-examples/tests/spreadsheet_selection.rs); Win32 is
 cross-target compile-checked, not runtime-verified on Linux.
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
