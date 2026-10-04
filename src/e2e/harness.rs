@@ -7,12 +7,12 @@
 
 use std::cell::RefCell;
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use crate::backend::mock::MockBackend;
-use crate::error::{GuiError, GuiResult};
+use crate::error::GuiResult;
 use crate::events::UiEvent;
 use crate::ui::{Backend, LoopFlow, Ui};
 use crate::widgets::{WidgetId, WidgetKind, WidgetSpec};
@@ -584,7 +584,7 @@ impl ScenarioRegistry {
 /// Dumps a formatted text visualization of the UI widget hierarchy.
 pub fn dump_widget_tree<B: Backend>(ui: &Ui<B>) -> String {
     let mut out = String::new();
-    let specs = ui.e2e_widget_specs();
+    let specs: Vec<WidgetSpec> = ui.e2e_widget_specs().cloned().collect();
 
     // Find root widgets (widgets without parents, or Window kinds)
     let roots: Vec<&WidgetSpec> = specs
@@ -639,25 +639,20 @@ fn format_widget_node<B: Backend>(
     } else {
         "disabled"
     };
-    let visible_str = if spec.visible.unwrap_or(true) {
-        "visible"
-    } else {
-        "hidden"
-    };
 
     out.push_str(&format!(
-        "{indent}{:?} #{}{text_part}{size_part}{pos_part} [{visible_str}, {enabled_str}]\n",
+        "{indent}{:?} #{}{text_part}{size_part}{pos_part} [{enabled_str}]\n",
         spec.kind, spec.id.0
     ));
 
     // Find children
-    let children: Vec<&WidgetSpec> = ui
+    let children: Vec<WidgetSpec> = ui
         .e2e_widget_specs()
-        .into_iter()
         .filter(|s| s.parent == Some(spec.id) && !visited.contains(&s.id))
+        .cloned()
         .collect();
 
-    for child in children {
+    for child in &children {
         format_widget_node(ui, child, depth + 1, out, visited);
     }
 }

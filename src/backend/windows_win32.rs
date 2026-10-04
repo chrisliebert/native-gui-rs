@@ -14774,7 +14774,7 @@ const EM_STREAMIN: u32 = 0x0449;
 const SF_RTF: usize = 0x0002;
 const SFF_SELECTION: usize = 0x8000;
 
-#[repr(C)]
+#[repr(C, packed(4))]
 #[allow(non_snake_case)]
 struct EDITSTREAM {
     dwCookie: usize,
@@ -22742,6 +22742,24 @@ mod tests {
             err,
             GuiError::UnsupportedWidget("set_rich_text_images")
         );
+
+        // Also test streaming a real PNG file into RichEdit
+        let tmp_png = std::env::temp_dir().join("nrg_test_inline_img.png");
+        let png_bytes: [u8; 67] = [
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+            0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+            0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+            0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+            0x54, 0x78, 0x9c, 0x63, 0xf8, 0x0f, 0x00, 0x01,
+            0x01, 0x01, 0x00, 0x18, 0xdd, 0x8d, 0xb0, 0x00,
+            0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+            0x42, 0x60, 0x82,
+        ];
+        let _ = std::fs::write(&tmp_png, png_bytes);
+        let real_img = RichTextImage::new(0, tmp_png.to_str().unwrap(), Some(50));
+        ui.set_rich_text_images(rich_text, &[real_img]).expect("set real image");
+        let _ = std::fs::remove_file(&tmp_png);
 
         ui.remove(rich_text).ok();
         ui.remove(button).ok();
