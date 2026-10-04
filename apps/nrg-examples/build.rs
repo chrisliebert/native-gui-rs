@@ -111,7 +111,6 @@ fn main() {
         manifest_input.as_str(),
     ] {
         println!("cargo:rustc-link-arg-examples={flag}");
-        println!("cargo:rustc-link-arg-benches={flag}");
-        println!("cargo:rustc-link-arg-bins={flag}");
+        println!("cargo:rustc-link-arg-tests={flag}");
     }
 }
