@@ -163,6 +163,33 @@ static STATIC_LANES: &[LaneSpec] = &[
         exit_criteria: "exit 0; needs the x86_64-pc-windows-msvc target installed",
     },
     LaneSpec {
+        id: "e2e_lib_tests",
+        description: "Library suite with the opt-in `e2e` feature (driver, harness, dialogs, and visual assertions).",
+        program: "cargo",
+        args: &["test", "--features", "e2e", "--lib"],
+        platforms: &[],
+        default_timeout_secs: 1800,
+        exit_criteria: "exit 0; every suite reports 0 failed",
+    },
+    LaneSpec {
+        id: "e2e_reference_suites",
+        description: "Reference E2E scenarios (notepad, todo board, dialog flows) under the opt-in `e2e` feature.",
+        program: "cargo",
+        args: &["test", "--features", "e2e", "--test", "e2e_reference_suites"],
+        platforms: &[],
+        default_timeout_secs: 900,
+        exit_criteria: "exit 0; every scenario passes or is explicitly skipped",
+    },
+    LaneSpec {
+        id: "e2e_examples_check",
+        description: "Type-check every example with the opt-in `e2e` feature enabled.",
+        program: "cargo",
+        args: &["check", "--examples", "--features", "e2e"],
+        platforms: &[],
+        default_timeout_secs: 900,
+        exit_criteria: "exit 0",
+    },
+    LaneSpec {
         id: "gtk_lib_check",
         description: "Check the GTK4 backend library (Linux lane).",
         program: "cargo",
@@ -179,6 +206,26 @@ static STATIC_LANES: &[LaneSpec] = &[
         platforms: &[Platform::Linux],
         default_timeout_secs: 900,
         exit_criteria: "exit 0; needs GTK4 development libraries",
+    },
+    LaneSpec {
+        id: "gtk_e2e_contract",
+        description: "GTK4 E2E native-action contract fixture, run in its own process under Xvfb (Linux lane).",
+        program: "xvfb-run",
+        args: &[
+            "-a",
+            "cargo",
+            "test",
+            "--features",
+            "e2e,gtk-backend",
+            "--test",
+            "gtk_contracts",
+            "e2e_native_actions_use_signals_and_live_readback",
+            "--",
+            "--test-threads=1",
+        ],
+        platforms: &[Platform::Linux],
+        default_timeout_secs: 1800,
+        exit_criteria: "exit 0; needs GTK4 development libraries and xvfb-run",
     },
     LaneSpec {
         id: "cocoa_cross_check",
@@ -497,6 +544,12 @@ static PATH_RULES: &[PathRule] = &[
         reason: "Mock backend changes need the headless suite and example checks",
     },
     PathRule {
+        prefixes: &["src/e2e.rs", "src/e2e/"],
+        suffixes: &[],
+        lanes: &["e2e_lib_tests", "e2e_examples_check"],
+        reason: "E2E driver changes need the opt-in e2e-feature library suite and its example check",
+    },
+    PathRule {
         prefixes: &["src/"],
         suffixes: &[],
         lanes: &["mock_tests", "check_examples", "clippy"],
@@ -519,6 +572,18 @@ static PATH_RULES: &[PathRule] = &[
         suffixes: &[],
         lanes: &["mock_tests", "check_examples", "check_tests_win32"],
         reason: "shared example cores are covered by the Mock suite and example checks; cross-target Win32 test-surface check catches a target-gated unstable API pulled into a test target (B-833)",
+    },
+    PathRule {
+        prefixes: &["tests/e2e_"],
+        suffixes: &[".rs"],
+        lanes: &["e2e_reference_suites"],
+        reason: "E2E reference suites run under the opt-in e2e feature",
+    },
+    PathRule {
+        prefixes: &["tests/gtk_contracts.rs"],
+        suffixes: &[],
+        lanes: &["gtk_e2e_contract"],
+        reason: "the GTK contract fixture drives the E2E native-action path under Xvfb",
     },
     PathRule {
         prefixes: &["tests/"],
@@ -1399,6 +1464,55 @@ mod tests {
     }
 
     #[test]
+    fn plan_routes_e2e_sources_and_suites_to_e2e_lanes() {
+        let payload = plan(&[
+            "src/e2e.rs",
+            "src/e2e/harness.rs",
+            "tests/e2e_reference_suites.rs",
+            "tests/gtk_contracts.rs",
+        ]);
+        let lanes = lane_ids_of(&payload);
+        assert!(lanes.contains(&"e2e_lib_tests".to_owned()), "{lanes:?}");
+        assert!(lanes.contains(&"e2e_examples_check".to_owned()), "{lanes:?}");
+        assert!(
+            lanes.contains(&"e2e_reference_suites".to_owned()),
+            "{lanes:?}"
+        );
+        assert!(lanes.contains(&"gtk_e2e_contract".to_owned()), "{lanes:?}");
+        // The generic rules still apply.
+        assert!(lanes.contains(&"mock_tests".to_owned()), "{lanes:?}");
+        assert!(lanes.contains(&"check_tests_win32".to_owned()), "{lanes:?}");
+        assert!(payload["paths_without_lanes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+        // The GTK contract lane is Linux-only and reports why elsewhere.
+        let contract = payload["lanes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|lane| lane["id"] == "gtk_e2e_contract")
+            .expect("gtk contract lane");
+        assert_eq!(contract["platforms"], "linux");
+        assert_eq!(contract["available_on_this_host"], cfg!(target_os = "linux"));
+    }
+
+    #[test]
+    fn e2e_lanes_resolve_to_shell_free_commands() {
+        let lib = resolve_lane(&repo(), "e2e_lib_tests").expect("lane resolves");
+        assert_eq!(lib.command_line(), "cargo test --features e2e --lib");
+        let suites = resolve_lane(&repo(), "e2e_reference_suites").expect("lane resolves");
+        assert_eq!(
+            suites.command_line(),
+            "cargo test --features e2e --test e2e_reference_suites"
+        );
+        let contract = resolve_lane(&repo(), "gtk_e2e_contract").expect("lane resolves");
+        assert_eq!(contract.program, "xvfb-run");
+        assert!(contract.command_line().contains("gtk_contracts"));
+        assert!(!contract.command_line().contains(';'));
+    }
+
+    #[test]
     fn plan_is_explicitly_empty_for_prose_only_changes() {
         let payload = plan(&["README.md", "docs/team-notes.md"]);
         assert_eq!(lane_ids_of(&payload).len(), 0);
@@ -1482,7 +1596,9 @@ mod tests {
         for id in lane_ids() {
             let lane = resolve_lane(&repo(), id).expect("lane resolves");
             assert!(
-                lane.program == "cargo" || lane.program == "python",
+                lane.program == "cargo"
+                    || lane.program == "python"
+                    || lane.program == "xvfb-run",
                 "{id} uses unexpected program {}",
                 lane.program
             );
