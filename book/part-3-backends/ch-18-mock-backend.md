@@ -83,7 +83,7 @@ Every setter in the library has tests shaped like this, including negative cases
 
 ### Level 2: functional flows
 
-`tests/functional_flow.rs` builds graphs and exercises lifecycle semantics: create,
+`crates/nrg/tests/functional_flow.rs` builds graphs and exercises lifecycle semantics: create,
 attach, show, remove, hide, enable — plus the canary test that must enumerate *every*
 `WidgetKind` variant (`functional_all_widget_kinds_create_attach_show`). The canary
 matters: adding a widget kind without wiring it through the functional suite fails

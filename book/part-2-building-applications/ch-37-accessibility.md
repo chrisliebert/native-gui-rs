@@ -151,12 +151,12 @@ On macOS, AppKit controls inherit from `NSAccessibilityElement` or conform to th
 - **Custom drawing surfaces (`WidgetKind::Canvas`):** In AppKit, custom `NSView` subclasses are not accessibility elements by default. Standard controls opt in automatically, but for `Canvas`, the backend explicitly invokes `[view setAccessibilityElement: YES]`. This single instruction ensures that canvas scenes bearing accessible names and descriptions are recognized by VoiceOver as `AXImage` elements rather than invisible background chrome.
 - **Live dynamic mutation:** When an application calls `ui.set_accessible_name(id, ...)` or `ui.set_accessible_description(id, ...)`, the Cocoa backend immediately pushes the updated `NSString` to the underlying `NSView` on the main thread, updating the accessibility tree in real time without recreating the control.
 
-#### Live Contract Verification (tests/cocoa_contracts.rs)
+#### Live Contract Verification (crates/nrg/tests/cocoa_contracts.rs)
 
-The project tests this bridge directly against the macOS display server using bare-metal AppKit contract assertions (`accessibility_attribute_propagation_contract` in `tests/cocoa_contracts.rs`, B-663). Rather than mocking the operating system, the test creates live native controls, attaches them to an `NSWindow`, and inspects the live `NSView` hierarchy via the Objective-C runtime:
+The project tests this bridge directly against the macOS display server using bare-metal AppKit contract assertions (`accessibility_attribute_propagation_contract` in `crates/nrg/tests/cocoa_contracts.rs`, B-663). Rather than mocking the operating system, the test creates live native controls, attaches them to an `NSWindow`, and inspects the live `NSView` hierarchy via the Objective-C runtime:
 
 ```rust
-// In tests/cocoa_contracts.rs (B-663)
+// In crates/nrg/tests/cocoa_contracts.rs (B-663)
 unsafe fn read_accessibility_snapshot(view: *mut objc2::runtime::AnyObject) -> LiveAccessibilitySnapshot {
     let label = nsstring_to_string(msg_send![view, accessibilityLabel]);
     let title = if msg_send![view, respondsToSelector: sel!(accessibilityTitle)] {
@@ -179,7 +179,7 @@ unsafe fn read_accessibility_snapshot(view: *mut objc2::runtime::AnyObject) -> L
 The test exercises both declarative initialization (`create_with`) and runtime imperative mutation (`ui.set_accessible_name`, `ui.set_accessible_description`), asserting exact attribute propagation across every major widget kind:
 
 ```rust
-// Verified live AppKit contract assertions in tests/cocoa_contracts.rs
+// Verified live AppKit contract assertions in crates/nrg/tests/cocoa_contracts.rs
 let btn_snap = read_accessibility_snapshot(btn_view);
 assert_eq!(btn_snap.label, "Submit Document");
 assert_eq!(btn_snap.title, "Submit Form");
@@ -320,7 +320,7 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 1. **Verify accessible name projection in the Mock backend.** Write a test using `MockBackend` that creates an icon-only button, attaches `IconRole::Save`, sets an accessible name `"Save Project"`, and asserts that `spec.accessibility.name == Some("Save Project".to_string())`.
 2. **Inspect Win32 controls with Accessibility Insights.** On Windows, download the free *Accessibility Insights for Windows* tool. Launch `cargo run --example gui_notepad --features windows-backend`. Hover over the Open and Save buttons to verify that the UIA Name and ControlType properties match their visual representations.
 3. **Inspect GTK dynamic accessibility through AT-SPI.** Run `xvfb-run -a cargo test --no-default-features --features gtk-backend --test gtk_contracts` on Linux with GTK 4.14+. With a PyAT-SPI listener registered, inspect the text/value queries and focus/announcement events. This verifies the AT-SPI bridge, not Orca's spoken output.
-4. **Verify live AppKit accessibility contracts on macOS.** On macOS, run `cargo test --test cocoa_contracts --features cocoa-backend`. Inspect `accessibility_attribute_propagation_contract` in `tests/cocoa_contracts.rs` to observe how `LiveAccessibilitySnapshot` queries live `accessibilityLabel`, `accessibilityHelp`, and `accessibilityRole` directly through the Objective-C runtime.
+4. **Verify live AppKit accessibility contracts on macOS.** On macOS, run `cargo test --test cocoa_contracts --features cocoa-backend`. Inspect `accessibility_attribute_propagation_contract` in `crates/nrg/tests/cocoa_contracts.rs` to observe how `LiveAccessibilitySnapshot` queries live `accessibilityLabel`, `accessibilityHelp`, and `accessibilityRole` directly through the Objective-C runtime.
 
 ---
 

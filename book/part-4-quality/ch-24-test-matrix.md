@@ -27,7 +27,7 @@ The library organizes all testing into a five-level evidence ladder. Each level 
 flowchart TD
     L0["L0: Compile Validity<br/><i>cargo check --features</i><br/>Proves: Type system & platform bindings"]
     L1["L1: Unit Semantics<br/><i>cargo test (MockBackend)</i><br/>Proves: State models, setters, kind guards"]
-    L2["L2: Functional Flows<br/><i>tests/functional_flow.rs & mock_*</i><br/>Proves: Multi-widget trees, dispatch, actions"]
+    L2["L2: Functional Flows<br/><i>crates/nrg/tests/functional_flow.rs & mock_*</i><br/>Proves: Multi-widget trees, dispatch, actions"]
     L3["L3: Native Smoke<br/><i>Xvfb / Windows runners</i><br/>Proves: Real OS controls, handles, pump survival"]
     L4["L4: Visual Evidence<br/><i>capture_*.sh & manifest.json</i><br/>Proves: True rasterized pixel output"]
 
@@ -116,7 +116,7 @@ The matrix records three deliberate architectural scope boundaries:
 - **macOS Cocoa Progression (`MATRIX-007`)**: The Cocoa lane has advanced across all levels `L0` through `L4` following bare-metal Apple Silicon verification (`B-645`) and Wave 5/6 AppKit convergence (`B-650`..`B-657`). In CI and local verification, `MATRIX-007` exercises:
   1. `L0` cross-compilation via `cargo check --target aarch64-apple-darwin` with zero warnings under modern `objc2` (`B-632`);
   2. `L1` unit semantics and `L2` functional flows across 339 library tests;
-  3. `L3` live AppKit contract testing in `tests/cocoa_contracts.rs`, which validates runtime invariants on live `NSView` instances without mocking: transactional refusal taxonomy (`UnsupportedWidget` on buttons, `Backend` error on inverted slider ranges), tree cycle rejection, cascading window destruction, automatic container flow frames (`plan_flow`), link styling and SF Symbols toolbar mapping, separator aspect filling, split pane ratios (`plan_split`), and surface boundary persistence (`NSBezelBorder` and `NSShadow`);
+  3. `L3` live AppKit contract testing in `crates/nrg/tests/cocoa_contracts.rs`, which validates runtime invariants on live `NSView` instances without mocking: transactional refusal taxonomy (`UnsupportedWidget` on buttons, `Backend` error on inverted slider ranges), tree cycle rejection, cascading window destruction, automatic container flow frames (`plan_flow`), link styling and SF Symbols toolbar mapping, separator aspect filling, split pane ratios (`plan_split`), and surface boundary persistence (`NSBezelBorder` and `NSShadow`);
   4. `L4` visual ground truth: 56 of 58 native examples captured as window-scoped Retina PNGs in `docs/screenshots/macos/`, with only Vulkan-dependent examples (`gui_widget_vulkan_canvas`, `gui_vulkan_paint`) cleanly returning `UnsupportedWidget` (CAP-026).
 
 ---
@@ -248,7 +248,7 @@ Execution takes 4 ms. Semantics are verified before native code is written.
 
 ### Step 2: `L2` Functional Flows and Walkthroughs
 
-Next, we extend `tests/functional_flow.rs` to verify that `ProgressBar` with `ProgressMode::Indeterminate` survives container reparenting, window hide/show cycles, and mock event loops. We also verify the mock twin walkthrough:
+Next, we extend `crates/nrg/tests/functional_flow.rs` to verify that `ProgressBar` with `ProgressMode::Indeterminate` survives container reparenting, window hide/show cycles, and mock event loops. We also verify the mock twin walkthrough:
 
 ```bash
 cargo test --test functional_flow
@@ -499,7 +499,7 @@ When introducing a new operating system target, containerized runtime, or distin
 
 - The **Evidence Ladder** grades claims across five strict levels: `L0` (Compile), `L1` (Unit Semantics), `L2` (Mock Functional Flows), `L3` (Native Backend Smoke), and `L4` (Visual Ground Truth).
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
-- `MATRIX-007` records live AppKit contract tests in `tests/cocoa_contracts.rs` and 56/61 Cocoa screenshot examples captured; two Vulkan cells are unsupported and three newer captures remain pending.
+- `MATRIX-007` records live AppKit contract tests in `crates/nrg/tests/cocoa_contracts.rs` and 56/61 Cocoa screenshot examples captured; two Vulkan cells are unsupported and three newer captures remain pending.
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
 - The 2026-10-02 Doctoral Review Board Examination established formal proofs for four runtime invariants: dynamic visibility monotonicity (Taffy `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, and uniform top-left coordinate isomorphism via `isFlipped`.
@@ -523,6 +523,6 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, `docs/quality/test-plan.md`, `tests/gtk_contracts.rs`, `tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
+*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, `docs/quality/test-plan.md`, `crates/nrg/tests/gtk_contracts.rs`, `crates/nrg/tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

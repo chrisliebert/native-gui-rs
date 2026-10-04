@@ -4,7 +4,7 @@ The macOS lane is an active and advancing backend in the repository, and this
 chapter treats that as the engineering fact it is. What exists: a working `MacosBackend`
 behind the `cocoa-backend` Cargo feature running on real Mac hardware (all 56 supported native
 examples launch and render with window-scoped Retina captures under B-645), powered by a modern
-`objc2` runtime (B-632), live AppKit contract tests (`tests/cocoa_contracts.rs`), an automatic
+`objc2` runtime (B-632), live AppKit contract tests (`crates/nrg/tests/cocoa_contracts.rs`), an automatic
 container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
 that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
 What remains in development: direct GPU surfaces,
@@ -92,7 +92,7 @@ The operational reality of the backend is summarized in Table 21.1:
 | Backend module | `crates/nrg-cocoa/src/lib.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
 | Dependencies | `objc2 = "0.6.4"`, `objc2-foundation = "0.3.2"`, `objc2-app-kit = "0.3.2"` (migrated in `B-632`; deprecated `cocoa`/`objc` removed) | `B-150`, `B-632` |
 | Widget coverage | Cocoa core and collection controls map to native views; support remains capability-specific, with current gaps listed in the testing matrix | `MATRIX-007`, `B-719` |
-| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`tests/cocoa_contracts.rs`), and 56/61 screenshot examples captured | `MATRIX-007`, `B-645`, `B-696` |
+| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/nrg/tests/cocoa_contracts.rs`), and 56/61 screenshot examples captured | `MATRIX-007`, `B-645`, `B-696` |
 | Parity gate | Core shipped and verified on Apple Silicon; two Vulkan cells are unsupported and three screenshot cells remain pending | `MATRIX-007`, `B-696`, `B-719` |
 | Documentation | `docs/platforms/macos.md` (normative spec, AppKit mappings, test plan, bounty ledger) | `B-152` |
 
@@ -657,7 +657,7 @@ cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D 
   guarantees type safety, correct signatures, and SDK symbol resolution.
 - **`L1`/`L2` CI Headless**: Runs on GitHub Actions `macos-latest` runners (`MATRIX-007`). Runs
   headless tests, verifies class declarations, and exercises memory bridges.
-- **`L3` Live Contract Verification**: Runs on live macOS hardware via `tests/cocoa_contracts.rs`,
+- **`L3` Live Contract Verification**: Runs on live macOS hardware via `crates/nrg/tests/cocoa_contracts.rs`,
   asserting live `NSView` geometry, refusal taxonomy, outline hierarchies, and native affordances.
 - **`L4` Hardware & Screenshot Smoke**: Requires a physical Mac display or virtual window session
   (`scripts/capture_macos_screenshots.sh`). All 56 supported examples generate verified Retina PNGs.
@@ -704,7 +704,7 @@ in PR descriptions and backlog claims.
 ---
 
 *Sources:* `crates/nrg-cocoa/src/lib.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
-`docs/decisions/cap-026-gpu-surface-contract.md`, `tests/cocoa_contracts.rs`,
+`docs/decisions/cap-026-gpu-surface-contract.md`, `crates/nrg/tests/cocoa_contracts.rs`,
 `docs/quality/testing-matrix.md`, `.github/skills/macos-verify/SKILL.md`, `docs/backlog.md`
 (`MATRIX-007`, `B-150`, `B-152`, `B-178`, `B-179`, `B-190`, `B-440`, `B-463`, `B-632`,
 `B-645`, `B-650`, `B-651`, `B-652`, `B-653`, `B-654`, `B-655`, `B-656`, `B-657`).

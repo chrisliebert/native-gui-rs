@@ -363,7 +363,7 @@ Two habits keep this table accurate as the lane grows:
 
 *Sources:* `crates/nrg-gtk/src/lib.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs` (computed
 layout hooks), `Cargo.toml`,
-`tests/gtk_contracts.rs`, `examples/gui_widget_calendar.rs`,
+`crates/nrg/tests/gtk_contracts.rs`, `examples/gui_widget_calendar.rs`,
 `docs/guides/backend-development.md`,
 `.github/skills/add-widget/SKILL.md` (mapping table),
 `scripts/run_widget_examples_headless.sh`, `docs/backlog.md` (`B-205`,

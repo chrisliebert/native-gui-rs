@@ -19,7 +19,7 @@ your own application.
 
 ## The four suites
 
-`benches/` holds Criterion benchmarks over MockBackend — headless, deterministic,
+`crates/nrg/benches/` holds Criterion benchmarks over MockBackend — headless, deterministic,
 CI-able:
 
 | Benchmark | Measures | Why it exists |
@@ -277,7 +277,7 @@ lane. A number without provenance is an anecdote, however precise it looks.
    re-runs per frame) and write the budget you would add for it — envelope or slope
    — and the test that would enforce it.
 
-*Sources:* `benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
+*Sources:* `crates/nrg/benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
 `docs/ways-of-work/plan/competitive-task-benchmarks/epic.md`,
 `docs/benchmarks/comparison.md`, `scripts/measure_memory.sh`,
 `scripts/measure_binary_size.sh`, `scripts/benchmarks/run_comparison.ps1`,

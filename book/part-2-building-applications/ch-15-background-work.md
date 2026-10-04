@@ -238,7 +238,7 @@ a platform watcher behind the same `WatcherSource` trait when you want immediacy
 The B-712 foundation in `examples/common/log_viewer/` tests bounded entry
 storage and worker queues, explicit drop counts, partial UTF-8 lines,
 generation rejection, pause/resume and cancellation with real temporary
-files. `tests/log_viewer.rs` includes a 10,000-entry burst and Mock selection
+files. `apps/nrg-examples/tests/log_viewer.rs` includes a 10,000-entry burst and Mock selection
 and clipboard workflows.
 
 This is not yet a native live-tail application. A top-row anchor cannot tell

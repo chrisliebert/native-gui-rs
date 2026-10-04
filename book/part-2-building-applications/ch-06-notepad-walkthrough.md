@@ -504,7 +504,7 @@ cargo run --features gtk-backend --example gui_notepad   # or windows-backend
 *Sources:* `examples/common/notepad_core.rs`, `examples/gui_notepad.rs`,
 `examples/mock_notepad.rs`, `crates/nrg-core/src/declarative.rs` (introduction),
 `crates/nrg-core/src/ui.rs` (`compute_layout`), `crates/nrg-gtk/src/lib.rs`,
-`tests/gtk_contracts.rs`, `docs/backlog.md` (`B-727`),
+`crates/nrg/tests/gtk_contracts.rs`, `docs/backlog.md` (`B-727`),
 `docs/defense/notepad-calculator-defense-analysis.md`.
 
 **Next:** [Chapter 7 — App Bootstrap and Typed Routing](ch-07-app-bootstrap-and-routing.md) →
