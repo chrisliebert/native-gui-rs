@@ -1,0 +1,66 @@
+use nrg::backend::mock::MockBackend;
+use nrg::{ContainerDirection, Ui, WidgetKind};
+
+fn main() {
+    let mut ui = Ui::new(MockBackend::default());
+
+    let window = ui
+        .create(WidgetKind::Window, Some("System Configuration - Advanced Settings"))
+        .expect("window should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("vertical direction");
+
+    let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs created");
+    let tab_items = vec![
+        "General".to_string(),
+        "Network & Proxy".to_string(),
+        "Advanced Diagnostics (Active)".to_string(),
+    ];
+    ui.set_tab_items(tabs, &tab_items).expect("set tab items");
+    ui.set_selected_index(tabs, 2).expect("select advanced tab");
+    ui.attach(container, tabs).expect("attach tabs");
+
+    let pane = ui.create(WidgetKind::Container, None).expect("pane created");
+    ui.set_container_direction(pane, ContainerDirection::Vertical).expect("vertical pane");
+
+    let desc = ui
+        .create(
+            WidgetKind::Label,
+            Some("Hardware Acceleration & Diagnostics Subsystem:"),
+        )
+        .expect("desc label");
+    let chk_gpu = ui
+        .create(WidgetKind::Checkbox, Some("Enable High-DPI Vulkan Compositor"))
+        .expect("gpu checkbox");
+    ui.set_checked(chk_gpu, true).expect("check gpu");
+
+    let chk_logs = ui
+        .create(WidgetKind::Checkbox, Some("Verbose Ring Buffer Event Tracing"))
+        .expect("logs checkbox");
+    ui.set_checked(chk_logs, true).expect("check logs");
+
+    let slider_lbl = ui
+        .create(WidgetKind::Label, Some("Memory Pool Size: 512 MB"))
+        .expect("slider label");
+    let slider = ui.create(WidgetKind::Slider, None).expect("slider created");
+    ui.set_range(slider, 64, 2048).expect("set slider range");
+    ui.set_value(slider, 512).expect("set slider value");
+
+    ui.attach(pane, desc).expect("attach desc");
+    ui.attach(pane, chk_gpu).expect("attach chk_gpu");
+    ui.attach(pane, chk_logs).expect("attach chk_logs");
+    ui.attach(pane, slider_lbl).expect("attach slider_lbl");
+    ui.attach(pane, slider).expect("attach slider");
+
+    ui.attach(container, pane).expect("attach pane");
+    ui.attach(window, container).expect("attach container");
+
+    ui.set_layout_root(window).expect("layout root");
+    ui.show(window).expect("show window");
+
+    assert!(ui.widget_count() >= 8);
+    println!("PASS");
+}

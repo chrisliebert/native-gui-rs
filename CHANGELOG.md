@@ -21,6 +21,10 @@ The format is based on Keep a Changelog.
 - Windows file metadata FFI in `batch_renamer` (B-833): replaced unstable `windows_by_handle` APIs with stable `creation_time()` and `last_write_time()` in `std::os::windows::fs::MetadataExt`.
 
 ### Added
+- MCP lane-routing fixes (B-847): a change to `examples/common/notepad_core.rs`
+  (imported by `tests/e2e_reference_suites.rs`) now selects the opt-in e2e lanes
+  as well as the shared-core lanes, and the reference-suite rule is pinned to its
+  exact test file so sibling `tests/e2e_*.rs` files no longer claim it.
 - MCP protocol smoke lane (B-846): `mcp_stdio_smoke` runs
   `python scripts/mcp_stdio_smoke.py`, and `verification_plan` now routes
   `tools/mcp/**` changes to it alongside `mcp_tests`, so an agent can exercise the

@@ -140,6 +140,7 @@ five-lane comparisons live in the
 | [`gui_calendar_planner`](../examples/gui_calendar_planner.rs) | `mock_calendar_planner` |
 | [`gui_csv_editor`](../examples/gui_csv_editor.rs) | `mock_csv_editor` |
 | [`gui_declarative_demo`](../examples/gui_declarative_demo.rs) | — |
+| [`gui_dialog_confirm`](../examples/gui_dialog_confirm.rs) | `mock_dialog_confirm` |
 | [`gui_download_manager`](../examples/gui_download_manager.rs) | `mock_download_manager` |
 | [`gui_event_dispatch`](../examples/gui_event_dispatch.rs) | — |
 | [`gui_folder_watcher`](../examples/gui_folder_watcher.rs) | `mock_folder_watcher` |
