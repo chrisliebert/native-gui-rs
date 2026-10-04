@@ -21,6 +21,9 @@
 //!   lane routing and allowlisted execution; see [`verify`].
 //! - `widget_props` / `ui_snippet` / `new_example_pair` — authoring and
 //!   scaffolding generators (MCP-004); see [`authoring`].
+//! - `e2e_run` / `e2e_screenshot` / `e2e_tree` / `e2e_artifacts` /
+//!   `e2e_scenarios` — run the opt-in E2E suites, inspect failure artifact
+//!   bundles, and discover registered scenario names; see [`verify`].
 //! - `design_validate` / `design_to_rust` — the `.ngrs-design.json` schema
 //!   mirror and its Rust code generator; see [`design`].
 //!
