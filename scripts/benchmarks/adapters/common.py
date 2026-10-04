@@ -785,6 +785,7 @@ def generate_w2l_trace(rows: int = 10000, columns: int = 8,
 def w2l_oracle(rows: int = 10000, columns: int = 8,
                profile: str = "resident") -> dict[str, Any]:
     """Independent W2-L ground-truth oracle for one grid cell (no adapter code)."""
+    export = w2l_export_bytes(rows, columns)
     return {
         "rows": rows,
         "columns": columns,
@@ -799,6 +800,7 @@ def w2l_oracle(rows: int = 10000, columns: int = 8,
         "edit_rows": [w2l_edit_row(i, rows) for i in range(W2L_EDITS)],
         "edit_rows_distinct": len({w2l_edit_row(i, rows) for i in range(W2L_EDITS)}),
         "update_last_write_wins": w2l_last_write_wins(rows),
-        "export_fingerprint": f"{fnv1a_64(w2l_export_bytes(rows, columns)):016x}",
-        "export_sha256": sha256_hex(w2l_export_bytes(rows, columns)),
+        "export_bytes": len(export),
+        "export_fingerprint": f"{fnv1a_64(export):016x}",
+        "export_sha256": sha256_hex(export),
     }
