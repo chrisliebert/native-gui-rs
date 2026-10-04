@@ -41,6 +41,9 @@ The format is based on Keep a Changelog.
   B-832. The accessibility conformance recipe now uses the shipped API.
 
 ### Documentation
+- Updated `/dev-cycle` to run a focused post-wave bug hunt, claim and fix
+  actionable regressions with tests and verification, and record any gated
+  findings before closeout.
 - Added the lean integration release plan
   (`docs/roadmaps/lean-integration-release-plan.md`, revision 3). Everything
   stays in one repository as a multi-crate Cargo workspace: an `nrg` facade,
