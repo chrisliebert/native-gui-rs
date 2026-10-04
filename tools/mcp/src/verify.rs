@@ -809,6 +809,18 @@ pub fn run_process(
     timeout: Duration,
     tag: &str,
 ) -> Result<ProcessOutcome, ToolError> {
+    run_process_with_env(repo_root, program, args, &[], timeout, tag)
+}
+
+/// Runs one command with the repository root pinned as cwd and explicit environment variables.
+pub fn run_process_with_env(
+    repo_root: &Path,
+    program: &str,
+    args: &[String],
+    envs: &[(&str, &str)],
+    timeout: Duration,
+    tag: &str,
+) -> Result<ProcessOutcome, ToolError> {
     let log_dir = repo_root.join(LOG_DIR);
     std::fs::create_dir_all(&log_dir)
         .map_err(|err| ToolError::Io(format!("create {}: {err}", log_dir.display())))?;
@@ -835,13 +847,16 @@ pub fn run_process(
         .map_err(|err| ToolError::Io(format!("clone log handle: {err}")))?;
 
     let started = Instant::now();
-    let mut child = match Command::new(program)
-        .args(args)
+    let mut cmd = Command::new(program);
+    cmd.args(args)
         .current_dir(repo_root)
         .stdin(Stdio::null())
         .stdout(Stdio::from(stdout))
-        .stderr(Stdio::from(stderr))
-        .spawn()
+        .stderr(Stdio::from(stderr));
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
+    let mut child = match cmd.spawn()
     {
         Ok(child) => child,
         Err(err) => {
