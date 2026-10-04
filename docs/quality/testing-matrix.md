@@ -28,6 +28,14 @@ cargo test --features e2e e2e::tests
 xvfb-run -a cargo test --features e2e,gtk-backend --test gtk_contracts e2e_native_actions_use_signals_and_live_readback -- --test-threads=1
 ```
 
+The same commands are exposed to agent tooling as allowlisted `ngrs-mcp`
+lanes: `e2e_lib_tests` (`cargo test --features e2e --lib`),
+`e2e_reference_suites` (`cargo test --features e2e --test e2e_reference_suites`),
+`e2e_examples_check` (`cargo check --examples --features e2e`), and the
+Linux-only `gtk_e2e_contract` (the Xvfb GTK fixture above). `verification_plan`
+routes `src/e2e.rs`/`src/e2e/**` and `tests/e2e_*.rs` to them, and
+`run_lane` executes one with a pinned cwd, timeout, and capped output.
+
 Run the selected GTK fixture in its own process. Driver event slices are
 limited to 64 events/5 ms and GTK polls use bounded GLib iterations; continuously
 enqueued Mock events no longer prevent a wait deadline from expiring.
