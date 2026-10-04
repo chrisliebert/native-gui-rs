@@ -83,6 +83,7 @@ def covered_by(stem: str, texts: dict[str, str]) -> list[str]:
     return [name for name, text in texts.items() if stem in text]
 
 
+def check(repo: Path) -> dict:
     examples = repo / "apps" / "nrg-examples" / "examples"
     if not examples.is_dir():
         examples = repo / "examples"
