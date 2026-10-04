@@ -73,7 +73,7 @@ There is no public contract for the actual canvas viewport, device scale, invali
 |---|---|---|
 | Mock | Stores the scene in the widget spec and also stores one global `last_canvas_scene` | Useful for basic assertions, but it cannot prove painting, invalidation, per-canvas isolation, clipping, DPI, or pixel output |
 | GTK4 | Uses `GtkDrawingArea`, retains a scene in an `Rc<RefCell<_>>`, replays it through Cairo, and calls `queue_draw()` on replacement | This is the closest implementation of the intended retained lifecycle |
-| Win32 | Replays scenes with GDI from `window_proc`'s `WM_PAINT` (scene owned by the window through an `NGRS_CANVAS_SCENE` property, `set_canvas_scene` invalidates, resize repaints); scenes containing `Image` primitives are rejected with `UnsupportedWidget("canvas_image")` (updated 2026-09-12 via B-201 - the pre-audit entry stored scenes without painting them) | Paint-artifact evidence is still capture-based work (B-203) |
+| Win32 | Replays scenes with GDI from `window_proc`'s `WM_PAINT` (scene owned by the window through an `NRG_CANVAS_SCENE` property, `set_canvas_scene` invalidates, resize repaints); scenes containing `Image` primitives are rejected with `UnsupportedWidget("canvas_image")` (updated 2026-09-12 via B-201 - the pre-audit entry stored scenes without painting them) | Paint-artifact evidence is still capture-based work (B-203) |
 | Cocoa | `NGRSCanvasView` (runtime-declared `NSView` subclass) replays Rect/Line/Text/Image in a flipped `drawRect:`; `set_canvas_scene` stores the scene and calls `setNeedsDisplay:` (B-191) | Compile-verified only; runtime and pixel evidence need a macOS host (B-203 context) |
 
 ### Rendering-specific gaps in the GTK first cut
