@@ -229,7 +229,20 @@ fn main() {
         "the event log is rendered into the list view",
     );
 
-    // 11. Removing the focused widget clears the record; the display degrades
+    // 11. The fixed-geometry boxes the native capture renders (B-877): every
+    //     pinned control has a positive box at its authored position, the
+    //     boxes are pairwise disjoint, and the plan list ends above the
+    //     Delete/Save row it used to paint over.
+    let violations = taborder_core::geometry_violations(&ui, &widgets);
+    for violation in &violations {
+        println!("  [geometry] {violation}");
+    }
+    harness.check(
+        violations.is_empty(),
+        "the pinned boxes are positive, non-overlapping, and clear of the buttons below the plan list",
+    );
+
+    // 12. Removing the focused widget clears the record; the display degrades
     //     to the no-focus state because the stale id leaves the order.
     ui.focus(widgets.save_button)
         .expect("focusing the save button should succeed");
