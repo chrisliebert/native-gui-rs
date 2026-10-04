@@ -150,6 +150,9 @@ fn check_directory_path(directory: &Path) -> Result<(), Error> {
             ));
         }
         ancestor.push(component);
+        if matches!(component, Component::Prefix(_)) {
+            continue;
+        }
         let metadata = fs::symlink_metadata(&ancestor)
             .map_err(|error| io_error("Inspect directory", &ancestor, error))?;
         if metadata.file_type().is_symlink() || !metadata.is_dir() {
