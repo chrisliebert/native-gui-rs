@@ -6,22 +6,22 @@
 >
 > - **Fictional Personas:** The committee members, professors, and external examiners are completely fictitious names and personas constructed by AI agents. They are **not real people**.
 > - **Fictional Institutions & Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](file:///Users/chris/Documents/nrg/.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
 
 ---
 
 ## Overview & Methodology
 
-The documents in this directory represent snapshots of a multi-perspective, adversarial auditing methodology developed for [`nrg`](file:///Users/chris/Documents/nrg/README.md).
+The documents in this directory represent snapshots of a multi-perspective, adversarial auditing methodology developed for [`nrg`](../../README.md).
 
 Rather than relying on informal or celebratory engineering reviews, the core development process periodically convenes a simulated "Doctoral Review Board". Each simulated persona interrogates the codebase from a distinct specialization:
 
 1. **Systems Architecture & OS Runtimes:** Inspects native message pumps, coordinate space transformations, thread-affinity rules, and platform FFI boundaries.
-2. **Formal Methods & Concurrency:** Verifies algebraic homomorphisms, observational bisimulation between [`MockBackend`](file:///Users/chris/Documents/nrg/src/backend/mock.rs) and native toolkits, and lossless task queue backpressure.
+2. **Formal Methods & Concurrency:** Verifies algebraic homomorphisms, observational bisimulation between [`MockBackend`](../../src/backend/mock.rs) and native toolkits, and lossless task queue backpressure.
 3. **HCI, Typography & Accessibility:** Audits platform HIG compliance, font rendering, subpixel anti-aliasing, native affordances, and accessibility tree integration.
 4. **Native Platform Engineering:** Audits composite control realization, window chrome management, direct GPU surface isolation, and scroll view containment.
 
-Every critique session produces a set of concrete, falsifiable findings mapped directly to prioritized remediation items in [`docs/backlog.md`](file:///Users/chris/Documents/nrg/docs/backlog.md).
+Every critique session produces a set of concrete, falsifiable findings mapped directly to prioritized remediation items in [`docs/backlog.md`](../backlog.md).
 
 ---
 
@@ -52,7 +52,7 @@ Every critique session produces a set of concrete, falsifiable findings mapped d
 ## Operating Instructions for AI Agents & Contributors
 
 When executing a new defense examination or review board session:
-1. Always activate and follow the [`phd-review` skill](file:///Users/chris/Documents/nrg/.agents/skills/phd-review/SKILL.md).
+1. Always activate and follow the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md).
 2. Ensure the **Synthetic AI Simulation Persona Notice** is prominently placed at the top of any newly generated defense document.
 3. Verify that all findings cite reproducible line ranges, test outputs, or screenshot assets.
-4. Convert every finding into an actionable, prioritized row in [`docs/backlog.md`](file:///Users/chris/Documents/nrg/docs/backlog.md) and validate using `python scripts/check_backlog.py`.
+4. Convert every finding into an actionable, prioritized row in [`docs/backlog.md`](../backlog.md) and validate using `python scripts/check_backlog.py`.
