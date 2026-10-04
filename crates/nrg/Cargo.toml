@@ -1,0 +1,61 @@
+[package]
+name = "nrg"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "High-energy, cross-platform native GUI library for Windows, Linux, and macOS."
+license.workspace = true
+
+[dependencies]
+nrg-core = { workspace = true }
+nrg-mock = { workspace = true, optional = true }
+nrg-gtk = { workspace = true, optional = true }
+nrg-win32 = { workspace = true, optional = true }
+nrg-cocoa = { workspace = true, optional = true }
+criterion = { workspace = true, optional = true }
+
+[dev-dependencies]
+pretty_assertions = "1.4"
+nrg_compat = { path = "../nrg_shim", package = "native-gui-rs" }
+
+[features]
+default = ["serde", "mock"]
+serde = ["nrg-core/serde"]
+mock = ["dep:nrg-mock"]
+e2e = ["dep:nrg-mock", "nrg-mock/e2e"]
+gtk = ["dep:nrg-gtk"]
+gtk-backend = ["gtk"]
+win32 = ["dep:nrg-win32"]
+windows-backend = ["win32"]
+cocoa = ["dep:nrg-cocoa"]
+cocoa-backend = ["cocoa"]
+vulkan-demo = ["nrg-core/vulkan-demo"]
+property-grid = ["nrg-core/property-grid"]
+styled-text = ["nrg-core/styled-text"]
+webview = ["nrg-core/webview"]
+advanced-controls = ["nrg-core/advanced-controls"]
+bench = ["dep:criterion"]
+
+[[bench]]
+name = "widget_creation"
+harness = false
+required-features = ["bench"]
+
+[[bench]]
+name = "event_dispatch"
+harness = false
+required-features = ["bench"]
+
+[[bench]]
+name = "layout_computation"
+harness = false
+required-features = ["bench"]
+
+[[bench]]
+name = "memory_footprint"
+harness = false
+
+[[test]]
+name = "cocoa_contracts"
+harness = false
+required-features = ["cocoa-backend"]

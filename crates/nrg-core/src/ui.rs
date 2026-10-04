@@ -137,6 +137,59 @@ pub trait TextMeasure {
     ) -> Option<taffy::geometry::Size<f32>>;
 }
 
+
+/// The input path actually exercised by an operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputMode {
+    Simulated,
+    SemanticNative,
+    HardwareNative,
+}
+
+/// Per-widget support for an E2E operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Capability {
+    Supported { mode: InputMode },
+    Unsupported { reason: String },
+}
+
+/// Independently queried actions and observations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Operation {
+    Click,
+    TypeText,
+    Check,
+    Text,
+    Checked,
+    Press,
+    Select,
+    SetValue,
+    Scroll,
+    DragTo,
+    Close,
+    Screenshot,
+}
+
+impl Operation {
+    /// Stable identifier used by unsupported-operation errors.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Click => "e2e.click",
+            Self::TypeText => "e2e.type_text",
+            Self::Check => "e2e.check",
+            Self::Text => "e2e.text",
+            Self::Checked => "e2e.checked",
+            Self::Press => "e2e.press",
+            Self::Select => "e2e.select",
+            Self::SetValue => "e2e.set_value",
+            Self::Scroll => "e2e.scroll",
+            Self::DragTo => "e2e.drag_to",
+            Self::Close => "e2e.close",
+            Self::Screenshot => "e2e.screenshot",
+        }
+    }
+}
+
 pub trait Backend: TextMeasure {
     /// Creates a native widget from a shared specification.
     ///
@@ -605,50 +658,82 @@ pub trait Backend: TextMeasure {
     fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()>;
     /// Programmatically activates a clickable widget, as if it were clicked.
     fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()>;
-    /// Queries the native or simulated E2E path for one live target.
-    #[cfg(feature = "e2e")]
+    /// Returns the backend's short identifier (e.g. "mock", "win32", "gtk", "cocoa").
+    fn backend_name(&self) -> &'static str {
+        "unknown"
+    }
+
+    /// Captures a screenshot of the specified window as RGBA pixels.
+    fn capture_window_rgba(
+        &self,
+        _widget_id: WidgetId,
+        _include_decorations: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        Err(GuiError::UnsupportedWidget("capture_window_rgba"))
+    }
+
+    /// Captures a screenshot of the specified widget as RGBA pixels.
+    fn capture_widget_rgba(&self, _widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        Err(GuiError::UnsupportedWidget("capture_widget_rgba"))
+    }
+
+    /// Reads live text for a widget (E2E readback).
+    fn native_read_text(&self, _widget_id: WidgetId) -> GuiResult<Option<String>> {
+        Ok(None)
+    }
+
+    /// Reads live checked state for a checkbox (E2E readback).
+    fn native_read_checked(&self, _widget_id: WidgetId) -> GuiResult<Option<bool>> {
+        Ok(None)
+    }
+
+    /// Native click simulation (E2E).
+    fn native_click(&self, _widget_id: WidgetId) -> GuiResult<bool> {
+        Ok(false)
+    }
+
+    /// Native type text simulation (E2E).
+    fn native_type_text(&self, _widget_id: WidgetId, _text: &str) -> GuiResult<bool> {
+        let _ = _text;
+        Ok(false)
+    }
+
+    /// Native close simulation (E2E).
+    fn native_close(&self, _widget_id: WidgetId) -> GuiResult<bool> {
+        Ok(false)
+    }
+
+    /// Services a bounded native-work slice; unverified adapters refuse it.
     fn e2e_capability(
         &self,
         _widget_id: WidgetId,
-        _operation: crate::e2e::Operation,
-    ) -> GuiResult<crate::e2e::Capability> {
-        Ok(crate::e2e::Capability::Unsupported {
+        _operation: Operation,
+    ) -> GuiResult<Capability> {
+        Ok(Capability::Unsupported {
             reason: "This backend has no E2E adapter".into(),
         })
     }
 
-    /// Performs an E2E activation without a setter or injected-event fallback.
-    #[cfg(feature = "e2e")]
     fn e2e_click(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("e2e.click"))
     }
 
-    /// Inserts committed text through the target control's editing path.
-    #[cfg(feature = "e2e")]
     fn e2e_type_text(&mut self, _widget_id: WidgetId, _text: &str) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("e2e.type_text"))
     }
 
-    /// Idempotently changes a checkbox through its control semantics.
-    #[cfg(feature = "e2e")]
     fn e2e_check(&mut self, _widget_id: WidgetId, _checked: bool) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("e2e.check"))
     }
 
-    /// Reads the backend's live text rather than shared creation metadata.
-    #[cfg(feature = "e2e")]
     fn e2e_text(&self, _widget_id: WidgetId) -> GuiResult<String> {
         Err(GuiError::UnsupportedWidget("e2e.text"))
     }
 
-    /// Reads the backend's live checkbox state.
-    #[cfg(feature = "e2e")]
     fn e2e_checked(&self, _widget_id: WidgetId) -> GuiResult<bool> {
         Err(GuiError::UnsupportedWidget("e2e.checked"))
     }
 
-    /// Services a bounded native-work slice; unverified adapters refuse it.
-    #[cfg(feature = "e2e")]
     fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         Err(GuiError::UnsupportedWidget("e2e.poll"))
     }
@@ -4502,13 +4587,13 @@ impl<B: Backend> Ui<B> {
         self.widgets.get(&widget_id)
     }
 
-    #[cfg(feature = "e2e")]
-    pub(crate) fn e2e_widget_specs(&self) -> impl Iterator<Item = &WidgetSpec> {
+    #[doc(hidden)]
+    pub fn e2e_widget_specs(&self) -> impl Iterator<Item = &WidgetSpec> {
         self.widgets.values()
     }
 
-    #[cfg(feature = "e2e")]
-    pub(crate) fn e2e_dispatch_one<F>(&mut self, handler: &mut F) -> GuiResult<Option<LoopFlow>>
+    #[doc(hidden)]
+    pub fn e2e_dispatch_one<F>(&mut self, handler: &mut F) -> GuiResult<Option<LoopFlow>>
     where
         F: FnMut(&mut Self, UiEvent) -> GuiResult<LoopFlow>,
     {
@@ -4573,7 +4658,7 @@ fn parse_data_grid_rows(content: &str) -> Vec<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use crate::access::AccessibleRole;
-    use crate::backend::mock::MockBackend;
+    use nrg_mock::MockBackend;
     use crate::events::{AccessibleNotification, UiEvent};
     use crate::pickers::Rgba;
     use crate::theme::{Theme, ThemeMode, ThemeOverride};

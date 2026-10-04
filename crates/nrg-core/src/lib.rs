@@ -46,22 +46,20 @@
 
 pub mod access;
 pub mod advanced;
-pub mod app;
 pub mod artprov;
 pub mod async_ui;
-pub mod backend;
+#[doc(hidden)]
+pub mod backend_support;
 pub mod bindings;
 pub mod declarative;
 pub mod displays;
 pub mod error;
 pub mod events;
-#[cfg(feature = "e2e")]
-pub mod e2e;
+
 pub mod focus;
 pub mod i18n;
 pub mod menus;
 pub mod pickers;
-pub mod prelude;
 pub mod properties;
 pub mod routes;
 pub mod state;
@@ -78,7 +76,6 @@ pub use advanced::{
 };
 #[cfg(feature = "property-grid")]
 pub use advanced::{BatchReport, BatchScope, PropertyGridBackend, PropertyGridCapabilities};
-pub use app::{App, AppFlow};
 pub use artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 pub use async_ui::{
     TaskClass, TaskCommand, TaskDrainReport, TaskEvent, TaskId, TaskSendError, TaskToken, UiProxy,
@@ -109,7 +106,7 @@ pub use toolbar::{
     ToolDisplay, ToolId, ToolInteraction, ToolSpec, ToolUpdate, ToolbarError, ToolbarItem,
     ToolbarOrientation,
 };
-pub use ui::{Backend, LoopFlow, Ui, VulkanCanvasHandle};
+pub use ui::{Backend, Capability, InputMode, LoopFlow, Operation, Ui, VulkanCanvasHandle};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,

@@ -1,74 +1,71 @@
-[package]
-name = "nrg"
-version = "1.0.0"
-edition = "2021"
-# Real floor: `slice::as_chunks`/`as_chunks_mut` stabilized in 1.88 (and
-# `is_multiple_of` in 1.87) - proven by `cargo +1.88 check --lib`; see B-503.
-rust-version = "1.88"
-description = "High-energy, cross-platform native GUI library for Windows, Linux, and macOS."
-license = "MIT"
-include = [
-  "/src/**",
-  "/Cargo.toml",
-  "/build.rs",
-  "/README.md",
-  "/LICENSE*",
-  "/CHANGELOG.md",
-  "/benches/**",
-  "/tests/**",
-  "/examples/**/*.rs",
-  "/examples/shaders/*.spv",
-  "/examples/assets/image.png",
-  "/docs/design/wysiwyg-coverage.md",
-]
-
-[lib]
-name = "nrg"
-path = "src/lib.rs"
-
-# Development tooling lives in workspace members under `tools/` and shims under `crates/`.
-# The root package stays the default `cargo test` target, so existing lanes are untouched.
 [workspace]
 resolver = "2"
-members = ["tools/mcp", "crates/nrg_shim"]
-
-[features]
-default = ["serde"]
-serde = ["dep:serde", "dep:serde_json"]
-e2e = []
-gtk-backend = ["dep:gtk4", "dep:gdk4-wayland", "dep:gdk4-x11"]
-windows-backend = ["dep:windows", "dep:windows-core"]
-vulkan-demo = ["dep:ash"]
-cocoa-backend = [
-  "dep:objc2",
-  "dep:objc2-foundation",
-  "dep:objc2-app-kit",
+members = [
+  "crates/nrg",
+  "crates/nrg-core",
+  "crates/nrg-gtk",
+  "crates/nrg-win32",
+  "crates/nrg-cocoa",
+  "crates/nrg-mock",
+  "apps/nrg-builder",
+  "apps/nrg-examples",
+  "tools/mcp",
+  "tools/size-probe",
+  "crates/nrg_shim",
 ]
-# Advanced-control families (ADV-002 RFC, docs/spikes/advanced-control-architecture-rfc.md).
-# Independent families plus the aggregate; `styled-text` and `webview` are
-# placeholders until their substrate rows land (B-359 lands `property-grid`).
-property-grid = []
-styled-text = []
-webview = []
-advanced-controls = ["property-grid", "styled-text", "webview"]
+default-members = [
+  "crates/nrg",
+  "apps/nrg-examples",
+]
 
-# Benchmark toolchain (B-452, host-only): Criterion is optional so the default
-# `cargo check --examples`/`--tests` graph never pulls it - its `alloca`
-# dependency compiles C code and needs a target `cc`, which broke the
-# cross-target Cocoa example lanes on Windows/Linux hosts. The Criterion bench
-# targets require this feature: `cargo bench --features bench`.
-bench = ["dep:criterion"]
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
 
-[dependencies]
-ash = { version = "0.38", optional = true }
-criterion = { version = "0.8.2", optional = true }
-serde = { version = "1.0.229", features = ["derive"], optional = true }
-serde_json = { version = "1.0.151", optional = true }
+[workspace.dependencies]
+nrg = { path = "crates/nrg", version = "1.0.0" }
+nrg-core = { path = "crates/nrg-core", version = "1.0.0" }
+nrg-gtk = { path = "crates/nrg-gtk", version = "1.0.0" }
+nrg-win32 = { path = "crates/nrg-win32", version = "1.0.0" }
+nrg-cocoa = { path = "crates/nrg-cocoa", version = "1.0.0" }
+nrg-mock = { path = "crates/nrg-mock", version = "1.0.0" }
 taffy = { version = "0.14.0", default-features = false, features = ["std", "flexbox", "taffy_tree", "content_size", "grid"] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2 = { version = "0.6.4", optional = true }
-objc2-foundation = { version = "0.3.2", optional = true, features = [
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+ash = "0.38"
+criterion = "0.8.2"
+windows = { version = "0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_UI_Controls_Dialogs",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Input_Ime",
+  "Win32_System_LibraryLoader",
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
+  "Win32_System_Threading",
+  "Win32_System_Ole",
+  "Win32_System_Com",
+  "Win32_System_Variant",
+  "Win32_System_SystemServices",
+  "Win32_System_ApplicationInstallationAndServicing",
+  "Win32_UI_Accessibility",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_GdiPlus",
+  "Win32_Graphics_Dwm",
+  "Win32_System_Registry",
+] }
+windows-core = "0.62.2"
+gtk4 = { version = "0.11.4", features = ["v4_14"] }
+gdk4-wayland = "0.11.4"
+gdk4-x11 = "0.11.4"
+objc2 = "0.6.4"
+objc2-foundation = { version = "0.3.2", features = [
   "NSArray",
   "NSData",
   "NSDate",
@@ -85,7 +82,7 @@ objc2-foundation = { version = "0.3.2", optional = true, features = [
   "NSThread",
   "NSValue",
 ] }
-objc2-app-kit = { version = "0.3.2", optional = true, features = [
+objc2-app-kit = { version = "0.3.2", features = [
   "NSAccessibility",
   "NSActionCell",
   "NSAlert",
@@ -148,118 +145,6 @@ objc2-app-kit = { version = "0.3.2", optional = true, features = [
   "NSWindowController",
 ] }
 
-
-[target.'cfg(target_os = "linux")'.dependencies]
-gtk4 = { version = "0.11.4", optional = true, features = ["v4_14"] }
-gdk4-wayland = { version = "0.11.4", optional = true }
-gdk4-x11 = { version = "0.11.4", optional = true }
-
-[target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "0.62.2", optional = true, features = [
-  "Win32_Foundation",
-  "Win32_UI_Controls_Dialogs",
-  "Win32_UI_WindowsAndMessaging",
-  "Win32_UI_Input_KeyboardAndMouse",
-  "Win32_UI_Input_Ime",
-  "Win32_System_LibraryLoader",
-  "Win32_System_DataExchange",
-  "Win32_System_Memory",
-  "Win32_System_Threading",
-  "Win32_System_Ole",
-  "Win32_System_Com",
-  "Win32_System_Variant",
-  "Win32_System_SystemServices",
-  "Win32_System_ApplicationInstallationAndServicing",
-  "Win32_UI_Accessibility",
-  "Win32_UI_HiDpi",
-  "Win32_UI_Shell",
-  "Win32_UI_Shell_Common",
-  "Win32_Graphics_Gdi",
-  "Win32_Graphics_GdiPlus",
-  "Win32_Graphics_Dwm",
-  "Win32_System_Registry",
-] }
-windows-core = { version = "0.62.2", optional = true }
-
-[dev-dependencies]
-csv = "1.4.0"
-csv-core = "0.1.13"
-# B-705's in-flight CSV editor still imports the former crate alias.
-native_gui_rs = { path = "crates/nrg_shim", package = "native-gui-rs" }
-pretty_assertions = "1.4"
-dirs = "6.0"
-open = "5"
-trash = "5"
-# Download-manager pair (B-309): the real HTTP transport is example-level
-# code; the library stays transport-free and the demo server is std-only.
-# TLS is off deliberately: `ring`/`rustls` compile C code (and need clang on
-# the aarch64 Windows lane), which must never enter the shared dev graph
-# (same constraint as criterion in B-452); the demo and tests use http://.
-ureq = { version = "2", default-features = false }
-# Paint engine and (planned) photo-gallery thumbnails: example-level codec
-# dependency only; the library itself stays codec-free. See docs/prds/prd-paint-app.md.
-image = { version = "0.25", default-features = false, features = [
-  "png",
-  "jpeg",
-  "gif",
-  "bmp",
-  "webp",
-] }
-# MarkPad Markdown engine (MD-002, B-794): example-level parser only; the
-# library stays parser-free. See docs/prds/prd-markpad.md.
-pulldown-cmark = { version = "0.13.4", default-features = false }
-# `criterion` is deliberately NOT a dev-dependency here: dev-dependencies are
-# compiled for every example/test target, which dragged `alloca` (cc) into the
-# cross-target lanes. It is an optional host dependency behind the `bench`
-# feature instead (B-452).
-
-# Backlog B-326 / DEFENSE-001: Criterion benchmark suite (MockBackend, headless).
-# The three Criterion targets require the optional `bench` feature (B-452), so
-# the default example/test dependency graph stays free of criterion's
-# C-compiling `alloca` transitive.
-[[bench]]
-name = "widget_creation"
-harness = false
-required-features = ["bench"]
-
-[[bench]]
-name = "event_dispatch"
-harness = false
-required-features = ["bench"]
-
-[[bench]]
-name = "layout_computation"
-harness = false
-required-features = ["bench"]
-
-# Plain counting-allocator harness: no criterion surface, so it stays runnable
-# without the feature (`cargo bench --bench memory_footprint`).
-[[bench]]
-name = "memory_footprint"
-harness = false
-
-# Cocoa integration contract suite (runs directly on main thread for AppKit compliance).
-[[test]]
-name = "cocoa_contracts"
-harness = false
-required-features = ["cocoa-backend"]
-
-
-# Modernized to objc2 0.6+ in B-630.
-[lints.rust.unexpected_cfgs]
-level = "warn"
-check-cfg = ['cfg(test_standalone)']
-
-# Implemented open backlog items B-556 (unsafe audit) and B-554 (UIA) in this session.
-
-# Size/speed release profiles (lean integration plan, decision D7). Profiles
-# only apply to builds of this workspace (examples, size probe); apps that
-# embed nrg copy these into their own Cargo.toml. See
-# docs/roadmaps/lean-integration-release-plan.md section 2.
-#
-# `release-small`: documented default for shipping apps. opt-level "s" keeps
-# most of the speed; "z" measured about 5% smaller (690 KB vs 729 KB stripped
-# on the GTK hello-button probe) at a larger runtime cost.
 [profile.release-small]
 inherits = "release"
 opt-level = "s"
@@ -268,7 +153,6 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
-# `release-fast`: best runtime speed, still LTO-linked and stripped.
 [profile.release-fast]
 inherits = "release"
 opt-level = 3

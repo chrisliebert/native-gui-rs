@@ -166,12 +166,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
-use crate::access::{AccessibilityState, AccessibleAction, AccessibleRole};
-use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
-use crate::error::{GuiError, GuiResult};
-use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
-use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
-use crate::{
+use nrg_core::access::{AccessibilityState, AccessibleAction, AccessibleRole};
+use nrg_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
+use nrg_core::error::{GuiError, GuiResult};
+use nrg_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use nrg_core::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
+use nrg_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
     ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId,
@@ -624,7 +624,7 @@ fn apply_label_static_style(
 }
 
 fn render_label_text(hwnd: HWND, text: &str, width: i32, wrap: LabelWrap) -> GuiResult<String> {
-    crate::backend::label_wrap::wrap_label_text(text, width, wrap, |candidate| {
+    nrg_core::backend_support::label_wrap::wrap_label_text(text, width, wrap, |candidate| {
         // SAFETY: `hwnd` is the live label control being laid out; GDI selects its current font only for the duration of measurement.
         unsafe { measure_text(hwnd, candidate) }
             .map(|(measured, _)| measured)
@@ -874,11 +874,11 @@ struct ShortcutBinding {
 }
 
 pub struct DataGridState {
-    pub model: Box<dyn crate::widgets::DataGridModel>,
+    pub model: Box<dyn nrg_core::widgets::DataGridModel>,
     pub frozen_rows: usize,
     pub frozen_cols: usize,
     pub selection: std::collections::HashSet<(usize, usize)>,
-    selection_gesture: super::grid_selection::GridSelectionGesture,
+    selection_gesture: nrg_core::backend_support::grid_selection::GridSelectionGesture,
     pub active_editor: Option<(usize, usize, windows::Win32::Foundation::HWND)>,
     /// Per-row height overrides in device pixels (`set_data_grid_row_height`,
     /// GALLERY-012/B-362); absent rows use the DPI-scaled default.
@@ -1025,7 +1025,7 @@ unsafe fn grid_state_or_create(
             return Ok(ptr);
         }
         let state = Box::new(DataGridState {
-            model: Box::new(crate::widgets::SimpleDataGridModel { rows: Vec::new() }),
+            model: Box::new(nrg_core::widgets::SimpleDataGridModel { rows: Vec::new() }),
             frozen_rows: 0,
             frozen_cols: 0,
             selection: std::collections::HashSet::new(),
@@ -1160,10 +1160,10 @@ pub struct Win32Backend {
     /// Bound PropertyGrid models per host (the spike keeps the Rust-owned
     /// model server-side so value application stays validated).
     #[cfg(feature = "property-grid")]
-    property_grid_models: HashMap<WidgetId, crate::PropertyModel>,
+    property_grid_models: HashMap<WidgetId, nrg_core::PropertyModel>,
     /// Node ids applied through `set_property_value`, in call order.
     #[cfg(feature = "property-grid")]
-    property_grid_applied: Vec<(WidgetId, crate::PropertyId)>,
+    property_grid_applied: Vec<(WidgetId, nrg_core::PropertyId)>,
     /// Coalesced refresh counts per host.
     #[cfg(feature = "property-grid")]
     property_grid_refreshes: HashMap<WidgetId, usize>,
@@ -1603,7 +1603,7 @@ impl Win32Backend {
                     let mut bitmap = I_IMAGENONE;
                     if tool.display != ToolDisplay::TextOnly {
                         if let (Some(role), Some(list)) = (tool.icon, image_list) {
-                            let icon = crate::artprov::render_stock_icon(
+                            let icon = nrg_core::artprov::render_stock_icon(
                                 role,
                                 IconSize::Small,
                                 icon_mode,
@@ -5525,10 +5525,10 @@ impl Drop for Win32Backend {
     }
 }
 
-impl crate::ui::TextMeasure for Win32Backend {
+impl nrg_core::ui::TextMeasure for Win32Backend {
     fn measure_text(
         &self,
-        widget_id: crate::widgets::WidgetId,
+        widget_id: nrg_core::widgets::WidgetId,
         known_dimensions: taffy::geometry::Size<Option<f32>>,
         available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
     ) -> Option<taffy::geometry::Size<f32>> {
@@ -5539,23 +5539,122 @@ impl crate::ui::TextMeasure for Win32Backend {
 
 impl Backend for Win32Backend {
     type NativeHandle = (usize, usize);
+
+    fn backend_name(&self) -> &'static str {
+        "win32"
+    }
+
+    fn capture_window_rgba(
+        &self,
+        widget_id: WidgetId,
+        include_decorations: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        Win32Backend::capture_window_rgba(self, widget_id, include_decorations)
+    }
+
+    fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        Win32Backend::capture_widget_rgba(self, widget_id)
+    }
+
+    fn native_read_text(&self, widget_id: WidgetId) -> GuiResult<Option<String>> {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETTEXT, WM_GETTEXTLENGTH};
+        if let Ok(handle) = Backend::native_handle(self, widget_id) {
+            let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+            unsafe {
+                let len = SendMessageW(hwnd, WM_GETTEXTLENGTH, Some(WPARAM(0)), Some(LPARAM(0))).0 as usize;
+                let mut buf = vec![0u16; len + 1];
+                let copied = SendMessageW(hwnd, WM_GETTEXT, Some(WPARAM(buf.len())), Some(LPARAM(buf.as_mut_ptr() as _))).0 as usize;
+                buf.truncate(copied);
+                return Ok(Some(String::from_utf16_lossy(&buf)));
+            }
+        }
+        Ok(None)
+    }
+
+    fn native_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
+        const BST_CHECKED: isize = 1;
+        if let Ok(handle) = Backend::native_handle(self, widget_id) {
+            let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+            unsafe {
+                let state = SendMessageW(hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
+                return Ok(Some(state.0 == BST_CHECKED));
+            }
+        }
+        Ok(None)
+    }
+
+    fn native_click(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_CLICK, BM_SETCHECK};
+        const BST_CHECKED: usize = 1;
+        if let Ok(handle) = Backend::native_handle(self, widget_id) {
+            let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+            unsafe {
+                if let Some(spec) = self.widgets.get(&widget_id) {
+                    if spec.kind == WidgetKind::Checkbox {
+                        SendMessageW(hwnd, BM_SETCHECK, Some(WPARAM(BST_CHECKED)), Some(LPARAM(0)));
+                    } else {
+                        SendMessageW(hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
+                    }
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn native_type_text(&self, widget_id: WidgetId, text: &str) -> GuiResult<bool> {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
+        const EM_REPLACESEL: u32 = 0x00C2;
+        if let Ok(handle) = Backend::native_handle(self, widget_id) {
+            let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+            let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+            unsafe {
+                SendMessageW(
+                    hwnd,
+                    EM_REPLACESEL,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(wide.as_ptr() as isize)),
+                );
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn native_close(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
+        if let Ok(handle) = Backend::native_handle(self, widget_id) {
+            let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+            unsafe {
+                SendMessageW(hwnd, WM_CLOSE, Some(WPARAM(0)), Some(LPARAM(0)));
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
     #[cfg(feature = "property-grid")]
     fn host_advanced_control(
         &mut self,
         host: WidgetId,
-        family: crate::advanced::AdvancedFamily,
-    ) -> GuiResult<crate::advanced::AdvancedHostCapabilities> {
+        family: nrg_core::advanced::AdvancedFamily,
+    ) -> GuiResult<nrg_core::advanced::AdvancedHostCapabilities> {
         if !self.widgets.contains_key(&host) {
             return Err(GuiError::WidgetNotFound(host.0));
         }
         match family {
-            crate::advanced::AdvancedFamily::PropertyGrid => {
+            nrg_core::advanced::AdvancedFamily::PropertyGrid => {
                 self.property_grid_hosts.insert(host);
-                Ok(crate::advanced::AdvancedHostCapabilities {
+                Ok(nrg_core::advanced::AdvancedHostCapabilities {
                     supported: true,
                     portable: true,
                     engine: None,
-                    decisions: crate::advanced::DecisionCounters::new(),
+                    decisions: nrg_core::advanced::DecisionCounters::new(),
                 })
             }
             other => Err(GuiError::UnsupportedCapability(format!(
@@ -6210,7 +6309,7 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::DataGrid && !spec.data_grid_rows.is_empty() {
                 // Legacy rows support is now mapped to setting a SimpleDataGridModel
-                let model = Box::new(crate::widgets::SimpleDataGridModel {
+                let model = Box::new(nrg_core::widgets::SimpleDataGridModel {
                     rows: spec.data_grid_rows.clone(),
                 });
                 self.set_data_grid_model(spec.id, model)?;
@@ -7958,7 +8057,7 @@ impl Backend for Win32Backend {
         // window-text update alone leaves the grid visually empty.
         self.set_data_grid_model(
             widget_id,
-            Box::new(crate::widgets::SimpleDataGridModel {
+            Box::new(nrg_core::widgets::SimpleDataGridModel {
                 rows: rows.to_vec(),
             }),
         )?;
@@ -7969,7 +8068,7 @@ impl Backend for Win32Backend {
     fn set_data_grid_model(
         &mut self,
         widget_id: WidgetId,
-        model: Box<dyn crate::widgets::DataGridModel>,
+        model: Box<dyn nrg_core::widgets::DataGridModel>,
     ) -> GuiResult<()> {
         self.widgets
             .get(&widget_id)
@@ -8128,7 +8227,7 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[crate::TreeItem]) -> GuiResult<()> {
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[nrg_core::TreeItem]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -8389,7 +8488,7 @@ impl Backend for Win32Backend {
                     .as_ref()
                     .map(|theme| theme.mode)
                     .unwrap_or(ThemeMode::Light);
-                let raster = crate::artprov::render_stock_icon(role, IconSize::Small, mode, scale);
+                let raster = nrg_core::artprov::render_stock_icon(role, IconSize::Small, mode, scale);
                 button_icon_list(&raster)
             })
             .transpose()?;
@@ -9166,9 +9265,9 @@ impl Backend for Win32Backend {
     fn e2e_capability(
         &self,
         widget_id: WidgetId,
-        operation: crate::e2e::Operation,
-    ) -> GuiResult<crate::e2e::Capability> {
-        use crate::e2e::{Capability, InputMode, Operation};
+        operation: nrg_core::e2e::Operation,
+    ) -> GuiResult<nrg_core::e2e::Capability> {
+        use nrg_core::e2e::{Capability, InputMode, Operation};
         let widget = self
             .widgets
             .get(&widget_id)
@@ -9238,12 +9337,12 @@ impl Backend for Win32Backend {
         ArtCapabilities::native(true, false)
     }
 
-    fn display_capabilities(&self) -> crate::DisplayCapabilities {
-        crate::DisplayCapabilities::all()
+    fn display_capabilities(&self) -> nrg_core::DisplayCapabilities {
+        nrg_core::DisplayCapabilities::all()
     }
 
-    fn gpu_surface_capabilities(&self) -> crate::GpuSurfaceCapabilities {
-        crate::GpuSurfaceCapabilities {
+    fn gpu_surface_capabilities(&self) -> nrg_core::GpuSurfaceCapabilities {
+        nrg_core::GpuSurfaceCapabilities {
             vulkan_surface: true,
             metal_surface: false,
             directx_surface: true,
@@ -9253,8 +9352,8 @@ impl Backend for Win32Backend {
         }
     }
 
-    fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
-        let mut displays: Vec<crate::DisplayInfo> = Vec::new();
+    fn displays(&self) -> GuiResult<Vec<nrg_core::DisplayInfo>> {
+        let mut displays: Vec<nrg_core::DisplayInfo> = Vec::new();
         let ok =
         // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
         unsafe {
@@ -9262,7 +9361,7 @@ impl Backend for Win32Backend {
                 None,
                 None,
                 Some(collect_display_info),
-                LPARAM(&mut displays as *mut Vec<crate::DisplayInfo> as isize),
+                LPARAM(&mut displays as *mut Vec<nrg_core::DisplayInfo> as isize),
             )
         };
         if !ok.as_bool() {
@@ -9304,7 +9403,7 @@ impl Backend for Win32Backend {
 
     fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
         let Some(system_art) = win32_stock_icon(role) else {
-            return Err(crate::artprov::unsupported_native_icon(
+            return Err(nrg_core::artprov::unsupported_native_icon(
                 role,
                 size,
                 "no Win32 system icon for this role",
@@ -10079,7 +10178,7 @@ unsafe fn compose_icon_bitmaps(
         if source_width == requested && source_height == requested {
             Ok((source_width, source_height, rgba))
         } else {
-            crate::artprov::resample_rgba(
+            nrg_core::artprov::resample_rgba(
                 &rgba,
                 source_width,
                 source_height,
@@ -11199,7 +11298,7 @@ unsafe fn make_ui_font(hwnd: HWND, point_size: f32) -> GuiResult<HFONT> {
 unsafe fn data_grid_attribute_logfont(
     hdc: HDC,
     hwnd: HWND,
-    attr: &crate::widgets::GridCellAttr,
+    attr: &nrg_core::widgets::GridCellAttr,
 ) -> LOGFONTW {
     // SAFETY: The grid state is borrowed from its live HWND on the UI thread; the LOGFONTW result is copied by value.
     unsafe {
@@ -12194,7 +12293,7 @@ impl Win32Backend {
                                 self.pending_events
                                     .push_back(UiEvent::GridSelectionChanged {
                                         widget_id,
-                                        selected_ranges: super::grid_selection::ordered_cells(
+                                        selected_ranges: nrg_core::backend_support::grid_selection::ordered_cells(
                                             &state.selection,
                                         ),
                                     });
@@ -12223,7 +12322,7 @@ impl Win32Backend {
                         if !ptr.is_null() {
                             return Some(UiEvent::GridSelectionChanged {
                                 widget_id,
-                                selected_ranges: super::grid_selection::ordered_cells(
+                                selected_ranges: nrg_core::backend_support::grid_selection::ordered_cells(
                                     &(*ptr).selection,
                                 ),
                             });
@@ -14341,16 +14440,16 @@ unsafe extern "system" fn data_grid_window_proc(
                         | windows::Win32::Graphics::Gdi::DT_VCENTER.0;
                     match attr
                         .alignment
-                        .unwrap_or(crate::widgets::TextAlignment::Left)
+                        .unwrap_or(nrg_core::widgets::TextAlignment::Left)
                     {
-                        crate::widgets::TextAlignment::Left => {
+                        nrg_core::widgets::TextAlignment::Left => {
                             dt_flags |= windows::Win32::Graphics::Gdi::DT_LEFT.0;
                             rect.left += 4;
                         }
-                        crate::widgets::TextAlignment::Center => {
+                        nrg_core::widgets::TextAlignment::Center => {
                             dt_flags |= windows::Win32::Graphics::Gdi::DT_CENTER.0;
                         }
-                        crate::widgets::TextAlignment::Right => {
+                        nrg_core::widgets::TextAlignment::Right => {
                             dt_flags |= windows::Win32::Graphics::Gdi::DT_RIGHT.0;
                             rect.right -= 4;
                         }
@@ -14492,7 +14591,7 @@ unsafe extern "system" fn data_grid_window_proc(
                 let x = ((lparam.0 as u32) & 0xFFFF) as i32;
                 let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
                 let (r, c) = data_grid_cell_at(hwnd, state, x, y);
-                if let Some(crate::widgets::GridCellEditor::Text) = state.model.get_editor(r, c) {
+                if let Some(nrg_core::widgets::GridCellEditor::Text) = state.model.get_editor(r, c) {
                     // The editor overlays the painted cell, so its geometry uses
                     // the same effective metrics as the paint pass (B-501).
                     use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
@@ -14625,9 +14724,9 @@ unsafe extern "system" fn data_grid_window_proc(
 /// real `InvalidateRect` on the host window. No native grid engine is
 /// involved, so the family reports `portable: true` with no engine record.
 #[cfg(feature = "property-grid")]
-impl crate::advanced::PropertyGridBackend for Win32Backend {
-    fn property_grid_capabilities(&self) -> crate::advanced::PropertyGridCapabilities {
-        crate::advanced::PropertyGridCapabilities {
+impl nrg_core::advanced::PropertyGridBackend for Win32Backend {
+    fn property_grid_capabilities(&self) -> nrg_core::advanced::PropertyGridCapabilities {
+        nrg_core::advanced::PropertyGridCapabilities {
             supported: true,
             portable: true,
             engine: None,
@@ -14639,7 +14738,7 @@ impl crate::advanced::PropertyGridBackend for Win32Backend {
     fn bind_property_model(
         &mut self,
         host: WidgetId,
-        model: &crate::properties::PropertyModel,
+        model: &nrg_core::properties::PropertyModel,
     ) -> GuiResult<()> {
         if !self.widgets.contains_key(&host) {
             return Err(GuiError::WidgetNotFound(host.0));
@@ -14651,8 +14750,8 @@ impl crate::advanced::PropertyGridBackend for Win32Backend {
     fn set_property_value(
         &mut self,
         host: WidgetId,
-        id: crate::properties::PropertyId,
-        value: &crate::properties::PropertyValue,
+        id: nrg_core::properties::PropertyId,
+        value: &nrg_core::properties::PropertyValue,
     ) -> GuiResult<()> {
         let Some(model) = self.property_grid_models.get_mut(&host) else {
             return Err(GuiError::UnsupportedCapability(
@@ -14695,7 +14794,7 @@ fn display_id_from_name(name: &str) -> u32 {
 }
 
 /// Reads one monitor's portable metrics (CAP-005).
-fn display_info_for_monitor(hmonitor: HMONITOR) -> Option<crate::DisplayInfo> {
+fn display_info_for_monitor(hmonitor: HMONITOR) -> Option<nrg_core::DisplayInfo> {
     // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
     unsafe {
         let mut info = MONITORINFOEXW::default();
@@ -14722,16 +14821,16 @@ fn display_info_for_monitor(hmonitor: HMONITOR) -> Option<crate::DisplayInfo> {
         let dpi = if dpi_ok && dpi_x > 0 { dpi_x } else { 96 };
         let rect = info.monitorInfo.rcMonitor;
         let work = info.monitorInfo.rcWork;
-        Some(crate::DisplayInfo::new(
+        Some(nrg_core::DisplayInfo::new(
             display_id_from_name(&name),
             &name,
-            crate::DisplayRect::new(
+            nrg_core::DisplayRect::new(
                 rect.left,
                 rect.top,
                 rect.right - rect.left,
                 rect.bottom - rect.top,
             ),
-            crate::DisplayRect::new(
+            nrg_core::DisplayRect::new(
                 work.left,
                 work.top,
                 work.right - work.left,
@@ -14744,7 +14843,7 @@ fn display_info_for_monitor(hmonitor: HMONITOR) -> Option<crate::DisplayInfo> {
 }
 
 /// Reads the metrics of the monitor a window is on (nearest on failure).
-fn display_info_for_window(hwnd: HWND) -> Option<crate::DisplayInfo> {
+fn display_info_for_window(hwnd: HWND) -> Option<nrg_core::DisplayInfo> {
     let hmonitor =
     // SAFETY: The HWND/HMONITOR is queried while live on the UI thread; Win32 writes only initialized local metrics and returned scalar dimensions are range-checked before conversion.
     unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
@@ -14763,7 +14862,7 @@ unsafe extern "system" fn collect_display_info(
 ) -> windows::core::BOOL {
     let displays =
     // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
-    unsafe { &mut *(data.0 as *mut Vec<crate::DisplayInfo>) };
+    unsafe { &mut *(data.0 as *mut Vec<nrg_core::DisplayInfo>) };
     if let Some(display) = display_info_for_monitor(hmonitor) {
         displays.push(display);
     }
@@ -15004,7 +15103,7 @@ pub(crate) unsafe fn capture_hwnd_rgba(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{CanvasRect, Ui};
+    use nrg_core::{CanvasRect, Ui};
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Accessibility::AccessibleObjectFromWindow;
     use windows::Win32::UI::Controls::LVM_GETCOLUMNW;
@@ -15570,7 +15669,7 @@ mod tests {
     /// Mock suite covers.
     #[test]
     fn keyed_apply_follows_selection_and_anchor_on_win32() {
-        use crate::{RowKey, RowSet};
+        use nrg_core::{RowKey, RowSet};
         const LB_GETCURSEL: u32 = 0x0188;
         const LB_GETTOPINDEX: u32 = 0x018E;
 
@@ -17056,7 +17155,7 @@ mod tests {
     /// action vocabulary declares.
     #[test]
     fn uia_pattern_mapping_follows_the_action_vocabulary() {
-        use crate::access::{AccessibleAction, AccessibleRole};
+        use nrg_core::access::{AccessibleAction, AccessibleRole};
 
         assert_eq!(
             uia_pattern_for_action(AccessibleAction::Press),
@@ -17150,7 +17249,7 @@ mod tests {
         let rows: Vec<Vec<String>> = (0..12)
             .map(|index| vec![format!("Row {index}"), format!("#{index}")])
             .collect();
-        ui.set_data_grid_model(grid, Box::new(crate::widgets::SimpleDataGridModel { rows }))
+        ui.set_data_grid_model(grid, Box::new(nrg_core::widgets::SimpleDataGridModel { rows }))
             .expect("model should apply");
         ui.show(window).expect("show should succeed");
 
@@ -17608,7 +17707,7 @@ mod tests {
     #[cfg(feature = "property-grid")]
     #[test]
     fn property_grid_substrate_hosts_binds_and_refreshes() {
-        use crate::properties::{PropertyEditor, PropertyModel, PropertyValue};
+        use nrg_core::properties::{PropertyEditor, PropertyModel, PropertyValue};
 
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NgrsAdvSpike").expect("backend");
@@ -17619,7 +17718,7 @@ mod tests {
         ui.show(window).expect("window shows");
 
         let caps = ui
-            .host_advanced_control(window, crate::advanced::AdvancedFamily::PropertyGrid)
+            .host_advanced_control(window, nrg_core::advanced::AdvancedFamily::PropertyGrid)
             .expect("hosts property grid");
         assert!(caps.supported);
         assert!(caps.portable, "the Rust-owned model drives the control");
@@ -17627,7 +17726,7 @@ mod tests {
             caps.engine.is_none(),
             "PropertyGrid composes native controls"
         );
-        ui.host_advanced_control(window, crate::advanced::AdvancedFamily::PropertyGrid)
+        ui.host_advanced_control(window, nrg_core::advanced::AdvancedFamily::PropertyGrid)
             .expect("hosting is idempotent");
 
         let mut model = PropertyModel::new();
@@ -17667,10 +17766,10 @@ mod tests {
 
         let unknown = ui.host_advanced_control(
             WidgetId(424242),
-            crate::advanced::AdvancedFamily::PropertyGrid,
+            nrg_core::advanced::AdvancedFamily::PropertyGrid,
         );
         assert!(matches!(unknown, Err(GuiError::WidgetNotFound(_))));
-        let styled = ui.host_advanced_control(window, crate::advanced::AdvancedFamily::StyledText);
+        let styled = ui.host_advanced_control(window, nrg_core::advanced::AdvancedFamily::StyledText);
         assert!(matches!(styled, Err(GuiError::UnsupportedCapability(_))));
     }
 
@@ -17808,7 +17907,7 @@ mod tests {
         .expect("grid rows");
         ui.set_data_list_items(places, &["Home".to_owned()])
             .expect("places rows");
-        ui.set_tree_items(tree, &[crate::TreeItem::new("Home")])
+        ui.set_tree_items(tree, &[nrg_core::TreeItem::new("Home")])
             .expect("tree rows");
 
         ui.compute_layout(window, 960.0, 600.0)
@@ -17913,7 +18012,7 @@ mod tests {
             &["dir   docs".to_owned(), "file  notes.txt".to_owned()],
         )
         .expect("grid rows");
-        ui.set_tree_items(tree, &[crate::TreeItem::new("Home")])
+        ui.set_tree_items(tree, &[nrg_core::TreeItem::new("Home")])
             .expect("tree rows");
         ui.set_selected_index(grid, 1).expect("select row");
         ui.set_row_drag(grid, true, false)
@@ -18154,7 +18253,7 @@ mod tests {
 
         struct EditorModel;
 
-        impl crate::widgets::DataGridModel for EditorModel {
+        impl nrg_core::widgets::DataGridModel for EditorModel {
             fn row_count(&self) -> usize {
                 4
             }
@@ -18168,8 +18267,8 @@ mod tests {
                 &self,
                 _row: usize,
                 _col: usize,
-            ) -> Option<crate::widgets::GridCellEditor> {
-                Some(crate::widgets::GridCellEditor::Text)
+            ) -> Option<nrg_core::widgets::GridCellEditor> {
+                Some(nrg_core::widgets::GridCellEditor::Text)
             }
         }
 
@@ -19759,8 +19858,8 @@ mod tests {
     /// real DPI instead of the virtualized 96.
     #[test]
     fn win32_layout_scaling_drift() {
-        use crate::declarative::{Button as DeclButton, Container as DeclContainer};
-        use crate::declarative::{DeclarativeUi, Window as DeclWindow};
+        use nrg_core::declarative::{Button as DeclButton, Container as DeclContainer};
+        use nrg_core::declarative::{DeclarativeUi, Window as DeclWindow};
 
         let _guard = native_test_guard();
         const DPI_150: u32 = 144;
@@ -20581,7 +20680,7 @@ mod tests {
         let previous =
         // SAFETY: The DC/GDI handles are live for this operation; selected objects are restored, acquired DCs are paired with release, and pixel buffers match bitmap dimensions.
         unsafe { SelectObject(hdc, HGDIOBJ(ui_font.0)) };
-        let attr = crate::widgets::GridCellAttr {
+        let attr = nrg_core::widgets::GridCellAttr {
             font_bold: true,
             font_size: Some(14),
             ..Default::default()
@@ -21268,9 +21367,9 @@ mod tests {
         ui.attach(window, canvas).expect("attach canvas");
         ui.set_size(canvas, 64, 48).expect("canvas size");
 
-        let mut scene = crate::CanvasScene::new(64.0, 48.0);
+        let mut scene = nrg_core::CanvasScene::new(64.0, 48.0);
         scene.primitives.push(CanvasPrimitive::Rect {
-            rect: crate::CanvasRect {
+            rect: nrg_core::CanvasRect {
                 x: 4,
                 y: 4,
                 width: 20,
@@ -21312,9 +21411,9 @@ mod tests {
         );
 
         // 2. Replacement: the new scene renders and the old shape is gone.
-        let mut replaced = crate::CanvasScene::new(64.0, 48.0);
+        let mut replaced = nrg_core::CanvasScene::new(64.0, 48.0);
         replaced.primitives.push(CanvasPrimitive::Rect {
-            rect: crate::CanvasRect {
+            rect: nrg_core::CanvasRect {
                 x: 30,
                 y: 10,
                 width: 20,
@@ -21433,13 +21532,13 @@ mod tests {
         for _ in 0..(8 * 8) {
             pixels.extend_from_slice(&[255, 0, 0, 255]);
         }
-        let surface = crate::CanvasSurface::from_rgba(8, 8, pixels).expect("surface");
+        let surface = nrg_core::CanvasSurface::from_rgba(8, 8, pixels).expect("surface");
         ui.set_canvas_surface(canvas, &surface)
             .expect("surface set");
 
-        let mut scene = crate::CanvasScene::new(8.0, 8.0);
+        let mut scene = nrg_core::CanvasScene::new(8.0, 8.0);
         scene.primitives.push(CanvasPrimitive::Rect {
-            rect: crate::CanvasRect {
+            rect: nrg_core::CanvasRect {
                 x: 4,
                 y: 4,
                 width: 2,
@@ -21507,7 +21606,7 @@ mod tests {
         ui.set_position(panel, 20, 60).expect("position panel");
         ui.set_size(panel, 300, 24).expect("size panel");
 
-        let dark = crate::Theme::dark();
+        let dark = nrg_core::Theme::dark();
         let surface = dark.colors.surface;
         ui.set_theme_override(panel, ThemeOverride::Background(surface))
             .expect("panel override");
@@ -21798,7 +21897,7 @@ mod tests {
         let label_hwnd = ui.backend().widgets.get(&label).expect("label").hwnd;
         let input_hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
 
-        let dark = crate::Theme::dark();
+        let dark = nrg_core::Theme::dark();
         ui.set_theme_mode(ThemeMode::Dark)
             .expect("apply dark theme");
 
@@ -21842,7 +21941,7 @@ mod tests {
             Some(colorref(accent))
         );
 
-        let light = crate::Theme::light();
+        let light = nrg_core::Theme::light();
         ui.set_theme_mode(ThemeMode::Light)
             .expect("apply light theme");
         assert_eq!(

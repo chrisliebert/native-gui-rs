@@ -1,0 +1,20 @@
+[package]
+name = "nrg-builder"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "NRG visual GUI builder application"
+license.workspace = true
+
+[dependencies]
+nrg = { workspace = true, features = ["serde"] }
+
+[features]
+default = []
+gtk-backend = ["nrg/gtk-backend"]
+windows-backend = ["nrg/windows-backend"]
+cocoa-backend = ["nrg/cocoa-backend"]
+
+[[bin]]
+name = "nrg-builder"
+path = "src/main.rs"

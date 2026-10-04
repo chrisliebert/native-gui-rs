@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::error::{GuiError, GuiResult};
+use nrg_core::error::{GuiError, GuiResult};
 use crate::e2e::{CaptureImage, Locator};
 
 /// A 2D pixel rectangle used for visual assertions, masks, and diff bounds.
