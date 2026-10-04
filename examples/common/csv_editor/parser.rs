@@ -23,8 +23,8 @@ use std::path::Path;
 use csv_core::{ReadRecordResult, Reader, ReaderBuilder, Terminator};
 
 use super::storage::{
-    CancellationToken, DiskOffsetIndex, RecordId, ScratchSpace, SourceOffset, SourceReader,
-    SourceSnapshot, StorageConfig, StorageError,
+    BoundedLruCache, CancellationToken, DiskOffsetIndex, RecordId, ScratchSpace, SourceOffset,
+    SourceReader, SourceSnapshot, StorageConfig, StorageError,
 };
 
 const CANDIDATE_DELIMITERS: [u8; 3] = [b',', b'\t', b';'];
@@ -867,6 +867,75 @@ impl CsvRecord {
     }
 }
 
+/// A bounded LRU cache for decoded logical CSV records.
+///
+/// Decoded records with their parsed fields are cached by stable `RecordId`
+/// to avoid repeated seeks, byte slices, and CSV string decoding.
+#[derive(Debug)]
+pub struct BoundedRecordCache {
+    lru: BoundedLruCache<RecordId, CsvRecord>,
+}
+
+impl BoundedRecordCache {
+    pub const DEFAULT_CAPACITY: usize = 256;
+
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            lru: BoundedLruCache::new(capacity),
+        }
+    }
+
+    pub fn get(&mut self, id: &RecordId) -> Option<&CsvRecord> {
+        self.lru.get(id)
+    }
+
+    pub fn peek(&self, id: &RecordId) -> Option<&CsvRecord> {
+        self.lru.peek(id)
+    }
+
+    pub fn put(&mut self, id: RecordId, record: CsvRecord) {
+        self.lru.put(id, record);
+    }
+
+    pub fn len(&self) -> usize {
+        self.lru.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.lru.is_empty()
+    }
+
+    pub fn capacity(&self) -> usize {
+        self.lru.capacity()
+    }
+
+    pub fn set_capacity(&mut self, capacity: usize) {
+        self.lru.set_capacity(capacity);
+    }
+
+    pub fn hits(&self) -> u64 {
+        self.lru.hits()
+    }
+
+    pub fn misses(&self) -> u64 {
+        self.lru.misses()
+    }
+
+    pub fn evictions(&self) -> u64 {
+        self.lru.evictions()
+    }
+
+    pub fn clear(&mut self) {
+        self.lru.clear();
+    }
+}
+
+impl Default for BoundedRecordCache {
+    fn default() -> Self {
+        Self::new(Self::DEFAULT_CAPACITY)
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HeaderLabel {
     /// Raw header text exactly as stored; `None` when the record has no such cell.
@@ -1300,6 +1369,7 @@ impl CsvSource {
         )?;
         let index = DiskOffsetIndex::create(scratch, self.source_len)?;
         let tracker = Tracker::new(self.data_start(), 0, true);
+        let cache_cap = self.limits.preview_records.max(256);
         Ok(CsvDocument {
             reader: self.reader,
             index,
@@ -1315,6 +1385,7 @@ impl CsvSource {
             min_width: None,
             max_width: 0,
             last_terminated: None,
+            record_cache: BoundedRecordCache::new(cache_cap),
         })
     }
 }
@@ -1426,6 +1497,7 @@ pub struct CsvDocument {
     min_width: Option<usize>,
     max_width: usize,
     last_terminated: Option<bool>,
+    record_cache: BoundedRecordCache,
 }
 
 impl CsvDocument {
@@ -1595,17 +1667,22 @@ impl CsvDocument {
         }
     }
 
-    /// Reads one already-indexed logical record from disk (header record included).
+    /// Reads one already-indexed logical record from disk (header record included),
+    /// caching decoded records in a bounded LRU cache to avoid repeated disk I/O.
     pub fn record(
         &mut self,
         id: RecordId,
         cancellation: &CancellationToken,
     ) -> Result<CsvRecord, ParseError> {
+        cancellation.check()?;
         if id.get() >= self.index.len() {
             return Err(ParseError::RecordNotIndexed {
                 id: id.get(),
                 indexed: self.index.len(),
             });
+        }
+        if let Some(cached) = self.record_cache.get(&id) {
+            return Ok(cached.clone());
         }
         let start = self.index.get(id, cancellation)?.get();
         let next = id.checked_next()?;
@@ -1622,14 +1699,48 @@ impl CsvDocument {
             cancellation,
         )?;
         match event {
-            ScanEvent::Record(record) => Ok(CsvRecord {
-                id,
-                start: SourceOffset::new(record.start),
-                end: SourceOffset::new(record.end),
-                fields: self.scanner.materialize(&record, &tracker)?,
-            }),
+            ScanEvent::Record(record) => {
+                let csv_record = CsvRecord {
+                    id,
+                    start: SourceOffset::new(record.start),
+                    end: SourceOffset::new(record.end),
+                    fields: self.scanner.materialize(&record, &tracker)?,
+                };
+                self.record_cache.put(id, csv_record.clone());
+                Ok(csv_record)
+            }
             _ => Err(ParseError::Internal("indexed record could not be re-read")),
         }
+    }
+
+    /// Access the bounded record cache.
+    pub fn record_cache(&self) -> &BoundedRecordCache {
+        &self.record_cache
+    }
+
+    /// Mutably access the bounded record cache.
+    pub fn record_cache_mut(&mut self) -> &mut BoundedRecordCache {
+        &mut self.record_cache
+    }
+
+    /// Returns `(cached_records, hits, misses, evictions)` from the decoded record cache.
+    pub fn record_cache_stats(&self) -> (usize, u64, u64, u64) {
+        (
+            self.record_cache.len(),
+            self.record_cache.hits(),
+            self.record_cache.misses(),
+            self.record_cache.evictions(),
+        )
+    }
+
+    /// Reconfigures the maximum number of decoded records kept in the LRU cache.
+    pub fn set_record_cache_capacity(&mut self, capacity: usize) {
+        self.record_cache.set_capacity(capacity);
+    }
+
+    /// Clears all entries from the decoded record cache.
+    pub fn clear_record_cache(&mut self) {
+        self.record_cache.clear();
     }
 
     /// Reads a data row (header excluded).
