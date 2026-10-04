@@ -151,6 +151,7 @@ fn print_usage() {
          Tools: widget_catalog, example_parity, backlog_query, backlog_validate,\n\
            backlog_claim, backlog_update, backlog_append,\n\
            verification_plan, run_lane, gallery_verify, example_run,\n\
+           e2e_run, e2e_screenshot, e2e_tree,\n\
            widget_props, ui_snippet, design_validate, design_to_rust,\n\
            new_example_pair.",
         env!("CARGO_PKG_VERSION")
