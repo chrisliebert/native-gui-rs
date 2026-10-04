@@ -13,12 +13,12 @@ backend lanes):
 
 | Surface | Unsafe blocks | Lane size (lines) | Tooling |
 |---|---:|---:|---|
-| Shared core (`src/lib.rs`, `src/ui.rs`, `src/widgets.rs`, `src/events.rs`, `src/properties.rs`, …) | 0 | — | Miri (UB oracle) |
-| Mock backend (`src/backend/mock.rs`) | 0 | 1,171 | Miri |
-| Win32 backend (`src/backend/windows_win32.rs`) | 413 | 15,648 | ASan |
-| GTK backend (`src/backend/linux_gtk.rs`) | 8 | 4,804 | ASan, LSan |
-| Cocoa backend (`src/backend/macos_cocoa.rs`) | 122 | 5,724 | — (see the audit below) |
-| `UiProxy` async path (`src/async_ui.rs`) | 0 | — | TSan |
+| Shared core (`crates/nrg-core/src/lib.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/properties.rs`, …) | 0 | — | Miri (UB oracle) |
+| Mock backend (`crates/nrg-mock/src/lib.rs`) | 0 | 1,171 | Miri |
+| Win32 backend (`crates/nrg-win32/src/lib.rs`) | 413 | 15,648 | ASan |
+| GTK backend (`crates/nrg-gtk/src/lib.rs`) | 8 | 4,804 | ASan, LSan |
+| Cocoa backend (`crates/nrg-cocoa/src/lib.rs`) | 122 | 5,724 | — (see the audit below) |
+| `UiProxy` async path (`crates/nrg-core/src/async_ui.rs`) | 0 | — | TSan |
 
 The Win32 and Cocoa rows were re-measured 2026-09-25 for the B-335 audit
 (same method: `unsafe {` occurrences); the earlier 2026-09-23 counts were 300
@@ -126,8 +126,8 @@ quoted line numbers are those of the snapshot).
 
 | Surface | `unsafe {` blocks | `unsafe fn` | `unsafe extern` | Lines |
 |---|---:|---:|---:|---:|
-| `src/backend/windows_win32.rs` | 413 | 67 | 12 | 15,648 |
-| `src/backend/macos_cocoa.rs` | 122 | 45 | 0 | 5,724 |
+| `crates/nrg-win32/src/lib.rs` | 413 | 67 | 12 | 15,648 |
+| `crates/nrg-cocoa/src/lib.rs` | 122 | 45 | 0 | 5,724 |
 
 Method: mechanical census of the ownership-relevant calls (`SetPropW` 33 /
 `GetPropW` 69 / `RemovePropW` 25; `SetWindowLongPtrW` 12 /

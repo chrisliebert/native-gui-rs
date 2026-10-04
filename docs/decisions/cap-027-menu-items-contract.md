@@ -7,7 +7,7 @@
 - **Sources consulted:**
   - `docs/audits/qt-sample-audit.md` (QAction checkable, action groups).
   - `docs/audits/gtk-sample-audit.md` (gio::Menu stateful boolean/string SimpleAction models).
-  - `src/menus.rs` (`MenuId`, `MenuItemId`, `menu!` macro).
+  - `crates/nrg-core/src/menus.rs` (`MenuId`, `MenuItemId`, `menu!` macro).
   - `docs/reference/widget-reference.md` (Menu models and accelerator bindings).
 
 ---

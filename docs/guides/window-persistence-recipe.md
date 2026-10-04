@@ -1,12 +1,12 @@
 # Window Geometry Persistence Recipe
 
 > Normative specification: [CAP-025 Window State Persistence Contract](../decisions/cap-025-window-state-persistence-contract.md)  
-> API Reference: [`crate::window_state`](../../src/window_state.rs)  
+> API Reference: [`crate::window_state`](../../crates/nrg-core/src/window_state.rs)  
 > Tracking Item: `B-603`
 
 A polished desktop application remembers where the user put it. When launched, it should return to its previous position, size, and maximized state. Crucially, it must handle external display topology shifts gracefully: if the user disconnects an external monitor while the application is closed, the window must **never open off-screen in an unreachable void**.
 
-This guide demonstrates how to persist window geometry on exit and restore it on launch using `nrg`'s built-in, platform-agnostic [`WindowGeometry`](../../src/window_state.rs) engine and [`DisplayInfo`](../../src/displays.rs) query APIs.
+This guide demonstrates how to persist window geometry on exit and restore it on launch using `nrg`'s built-in, platform-agnostic [`WindowGeometry`](../../crates/nrg-core/src/window_state.rs) engine and [`DisplayInfo`](../../crates/nrg-core/src/displays.rs) query APIs.
 
 ---
 
@@ -14,11 +14,11 @@ This guide demonstrates how to persist window geometry on exit and restore it on
 
 The window persistence engine lives in `nrg::window_state` and provides:
 
-- **[`WindowGeometry`](../../src/window_state.rs)**: Portable record containing normal restore rectangle, show state (`Normal`, `Maximized`, `Minimized`), and optional target display id.
-- **[`WindowShowState`](../../src/window_state.rs)**: Explicit window display mode (`Normal`, `Maximized`, `Minimized`).
-- **[`RectGeometry`](../../src/window_state.rs)**: Top-left oriented bounding box `(x, y, width, height)`.
-- **[`clamp_to_displays`](../../src/window_state.rs)**: Clamping oracle that validates normal bounds against available display work areas, ensuring at least 120×80 px of the title bar remains accessible, or recentering onto the primary monitor if the previous monitor no longer exists.
-- **Atomic Persistence**: [`save_window_geometry_to_path`](../../src/window_state.rs) and [`load_window_geometry_from_path`](../../src/window_state.rs) serialize to structured JSON using atomic file replacement (write-to-temp then atomic rename), preventing file truncation on unexpected power loss or crashes.
+- **[`WindowGeometry`](../../crates/nrg-core/src/window_state.rs)**: Portable record containing normal restore rectangle, show state (`Normal`, `Maximized`, `Minimized`), and optional target display id.
+- **[`WindowShowState`](../../crates/nrg-core/src/window_state.rs)**: Explicit window display mode (`Normal`, `Maximized`, `Minimized`).
+- **[`RectGeometry`](../../crates/nrg-core/src/window_state.rs)**: Top-left oriented bounding box `(x, y, width, height)`.
+- **[`clamp_to_displays`](../../crates/nrg-core/src/window_state.rs)**: Clamping oracle that validates normal bounds against available display work areas, ensuring at least 120×80 px of the title bar remains accessible, or recentering onto the primary monitor if the previous monitor no longer exists.
+- **Atomic Persistence**: [`save_window_geometry_to_path`](../../crates/nrg-core/src/window_state.rs) and [`load_window_geometry_from_path`](../../crates/nrg-core/src/window_state.rs) serialize to structured JSON using atomic file replacement (write-to-temp then atomic rename), preventing file truncation on unexpected power loss or crashes.
 
 ---
 
@@ -120,7 +120,7 @@ impl PersistenceManager {
 
 ## Complete Runnable Example
 
-Below is a complete, copy-pasteable example implementing the [`App`](../../src/app.rs) trait with window persistence:
+Below is a complete, copy-pasteable example implementing the [`App`](../../crates/nrg/src/app.rs) trait with window persistence:
 
 ```rust
 use nrg::prelude::*;

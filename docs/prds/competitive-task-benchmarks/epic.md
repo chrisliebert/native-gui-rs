@@ -188,8 +188,8 @@ during the scenario with equal calibrated overhead.
 
 Editing, selection, scrolling and model-change notification must work through
 each framework's actual supported UI path. For nrg, feasibility review inspects
-[`DataGridModel`](../../../src/widgets.rs),
-[`Ui::set_data_grid_model`](../../../src/ui.rs) and the native backends.
+[`DataGridModel`](../../../crates/nrg-core/src/widgets.rs),
+[`Ui::set_data_grid_model`](../../../crates/nrg-core/src/ui.rs) and the native backends.
 The model exposes row/column counts and cell access; eager `set_data_grid_rows`
 copies rows in the shared manager and GTK adapter. GTK's drawing path uses clip
 bounds to choose cells, Win32 installs a model and refreshes scrollbars, and Cocoa

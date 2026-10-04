@@ -358,7 +358,7 @@ commands belong to compile, Mock, native-smoke, and screenshot validation.
 - Native menu flow: `examples/gui_menu_example.rs`
 - Paint app shell pair: `examples/gui_paint.rs` + `examples/mock_paint.rs`
 - Container directions side-by-side: `examples/gui_widget_container_directions.rs`
-- Headless widget coverage: `tests/functional_flow.rs` (Mock backend)
+- Headless widget coverage: `crates/nrg/tests/functional_flow.rs` (Mock backend)
 
 ### Thumbnail grids and background work
 

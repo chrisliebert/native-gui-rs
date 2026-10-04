@@ -590,7 +590,7 @@ impl LexerCache {
 
 ## 4. Line Numbering Gutter & Visual Presentation
 
-The visual surface is rendered onto an `nrg` [`WidgetKind::Canvas`](../../src/widgets.rs) using an atomic display list ([`CanvasScene`](../../src/widgets.rs)).
+The visual surface is rendered onto an `nrg` [`WidgetKind::Canvas`](../../crates/nrg-core/src/widgets.rs) using an atomic display list ([`CanvasScene`](../../crates/nrg-core/src/widgets.rs)).
 
 ```text
 ┌────────┬────────────────────────────────────────────────────────────────────────┐

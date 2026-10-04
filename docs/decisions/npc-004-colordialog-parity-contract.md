@@ -6,7 +6,7 @@
 - **Author:** Antigravity (cli-dispatch L4 design-colordialog-parity)
 - **Sources consulted:**
   - `docs/roadmaps/widget-expansion-roadmap.md` (§12 Native Productivity Controls: ColorDialog C1–C3).
-  - `src/pickers.rs` (`Rgba`, `ColorDialogData`, `MAX_CUSTOM_COLORS`).
+  - `crates/nrg-core/src/pickers.rs` (`Rgba`, `ColorDialogData`, `MAX_CUSTOM_COLORS`).
   - `docs/reference/widget-reference.md` (`WidgetKind::ColorDialog`, picker events and capabilities).
   - `docs/roadmaps/advanced-controls-five-year-plan.md` (§NPC rebaseline).
   - `book/part-2-building-applications/ch-11-dialogs.md` (Pickers and dialog ownership).
@@ -21,7 +21,7 @@ data foundation established in B-093 and B-094 into native Win32, GTK4, Cocoa, a
 
 ### Key Decisions
 
-1. **Shared Contract Grounding:** Extends the existing `src/pickers.rs` (`Rgba`, `ColorDialogData`) and
+1. **Shared Contract Grounding:** Extends the existing `crates/nrg-core/src/pickers.rs` (`Rgba`, `ColorDialogData`) and
    `WidgetKind::ColorDialog` model without introducing breaking changes.
 2. **Explicit Capability Reporting (No Silent Degenerations):**
    - `color_dialog_alpha`: Supported natively on GTK4 and Cocoa; **unsupported on Win32 classic `ChooseColorW`**.
@@ -46,7 +46,7 @@ data foundation established in B-093 and B-094 into native Win32, GTK4, Cocoa, a
 
 A native color chooser is essential for productivity applications (image editors, diagram builders,
 custom theme designers). Prior to this contract:
-- The shared `WidgetKind::ColorDialog` was defined in `src/widgets.rs`, but backends returned typed
+- The shared `WidgetKind::ColorDialog` was defined in `crates/nrg-core/src/widgets.rs`, but backends returned typed
   refusals (`UnsupportedWidget("color_dialog")`).
 - Platform color choosers differ drastically in capability:
   - Windows `ChooseColorW` is a legacy 32-bit Win32 dialog that natively understands 24-bit RGB and 16 custom
@@ -62,7 +62,7 @@ on GTK/macOS) nor silently drop alpha on Windows. This contract establishes an h
 
 ## 3. Core Domain Model & Event Life Cycle
 
-### 3.1 Data Model Review (`src/pickers.rs`)
+### 3.1 Data Model Review (`crates/nrg-core/src/pickers.rs`)
 
 ```rust
 pub const MAX_CUSTOM_COLORS: usize = 16;

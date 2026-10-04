@@ -55,7 +55,7 @@ Focus:
 Success criteria:
 - All unit tests pass on default build (`cargo test`).
 
-### 2) Functional tests (`tests/functional_flow.rs`)
+### 2) Functional tests (`crates/nrg/tests/functional_flow.rs`)
 
 Focus:
 - Build a realistic widget tree with multiple widget types.

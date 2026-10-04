@@ -8,10 +8,10 @@ In modern desktop applications, complex user interface elements rarely exist as 
 
 While traditional GUI frameworks often force developers to subclass platform controls or write unsafe native C/C++ bindings (such as custom Win32 `WNDCLASS` window procedures or GTK `GtkWidget` class declarations), `nrg` (`nrg`) provides a cleaner, safer, and 100% portable architectural pattern: **Custom Composite Widgets**.
 
-By composing native primitives—[`WidgetKind::Container`](../../src/widgets.rs), [`WidgetKind::Button`](../../src/widgets.rs), [`WidgetKind::TextInput`](../../src/widgets.rs), [`WidgetKind::Label`](../../src/widgets.rs), and [`WidgetKind::Canvas`](../../src/widgets.rs)—within encapsulated Rust data structures, you achieve:
+By composing native primitives—[`WidgetKind::Container`](../../crates/nrg-core/src/widgets.rs), [`WidgetKind::Button`](../../crates/nrg-core/src/widgets.rs), [`WidgetKind::TextInput`](../../crates/nrg-core/src/widgets.rs), [`WidgetKind::Label`](../../crates/nrg-core/src/widgets.rs), and [`WidgetKind::Canvas`](../../crates/nrg-core/src/widgets.rs)—within encapsulated Rust data structures, you achieve:
 1. **Zero Unsafe FFI**: 100% safe Rust code with zero platform-specific C glue.
 2. **Native Parity**: Native look-and-feel, OS rendering, and high-DPI scaling across Windows (Win32), Linux (GTK4), and macOS (Cocoa).
-3. **Headless Testability**: Complete functional and unit verification running headlessly on [`MockBackend`](../../src/backend/mock.rs) without a display server or window manager.
+3. **Headless Testability**: Complete functional and unit verification running headlessly on [`MockBackend`](../../crates/nrg-mock/src/lib.rs) without a display server or window manager.
 4. **Strong Encapsulation**: Private child widget hierarchies exposing only clean, high-level semantic domain events and properties to host applications.
 
 This recipe provides a complete architectural guide and reference implementations for building production-grade composite widgets using both **Container Composition** and **Canvas Composition**.
@@ -63,11 +63,11 @@ flowchart TD
 
 Every well-architected composite widget in `nrg` implements five essential structural elements:
 
-1. **State Encapsulation**: Internal state (values, bounds, formats, drag state) and private child [`WidgetId`](../../src/widgets.rs) handles remain private fields of the component struct.
-2. **Hierarchical Mounting**: A dedicated mounting method (e.g. `mount(&mut self, ui: &mut Ui<B>, parent: WidgetId) -> GuiResult<WidgetId>`) constructs the child widgets inside a root [`WidgetKind::Container`](../../src/widgets.rs) and attaches the root to the parent window or container.
-3. **Event Interception & Bubbling**: An event handling method (e.g. `handle_event(&mut self, ui: &mut Ui<B>, event: &UiEvent) -> Option<MyEvent>`) examines incoming [`UiEvent`](../../src/events.rs) instances. If an event belongs to an internal child, the component consumes it, updates internal state, synchronizes child UI elements, and returns a high-level semantic event. Unrelated events return `None`, allowing them to bubble up to the host application.
+1. **State Encapsulation**: Internal state (values, bounds, formats, drag state) and private child [`WidgetId`](../../crates/nrg-core/src/widgets.rs) handles remain private fields of the component struct.
+2. **Hierarchical Mounting**: A dedicated mounting method (e.g. `mount(&mut self, ui: &mut Ui<B>, parent: WidgetId) -> GuiResult<WidgetId>`) constructs the child widgets inside a root [`WidgetKind::Container`](../../crates/nrg-core/src/widgets.rs) and attaches the root to the parent window or container.
+3. **Event Interception & Bubbling**: An event handling method (e.g. `handle_event(&mut self, ui: &mut Ui<B>, event: &UiEvent) -> Option<MyEvent>`) examines incoming [`UiEvent`](../../crates/nrg-core/src/events.rs) instances. If an event belongs to an internal child, the component consumes it, updates internal state, synchronizes child UI elements, and returns a high-level semantic event. Unrelated events return `None`, allowing them to bubble up to the host application.
 4. **Property Setters with Invariant Enforcement**: Public mutator methods (e.g. `set_value`, `set_range`) validate inputs, enforce business logic invariants (clamping, formatting), update internal fields, and synchronize child native controls transactionally.
-5. **Headless Mock Verification**: Comprehensive unit test suites running against [`MockBackend`](../../src/backend/mock.rs) that simulate user interactions, verify widget tree construction, and assert state invariants without opening a graphical window.
+5. **Headless Mock Verification**: Comprehensive unit test suites running against [`MockBackend`](../../crates/nrg-mock/src/lib.rs) that simulate user interactions, verify widget tree construction, and assert state invariants without opening a graphical window.
 
 ---
 
@@ -82,7 +82,7 @@ Depending on whether your custom control relies on standard native UI primitives
 | **Typical Use Cases** | Numeric steppers, search boxes, breadcrumb bars, pagination bars, labeled inputs | Rotary dials, audio knobs, sparkline charts, color wheels, custom gauges |
 | **Layout Responsibility** | Taffy flexbox layout via `ContainerDirection`, gap, and padding | Fixed logical viewport (DIPs) inside a container; internal geometry math |
 | **Input Processing** | Native click (`UiEvent::Clicked`), text change (`UiEvent::TextChanged`) | Pointer math (`UiEvent::PointerDown`, `PointerMove`, `PointerUp`) |
-| **Native Theming** | Fully automatic via OS style sheets and control styles | Explicit palette resolution using [`Theme`](../../src/theme.rs) tokens or defaults |
+| **Native Theming** | Fully automatic via OS style sheets and control styles | Explicit palette resolution using [`Theme`](../../crates/nrg-core/src/theme.rs) tokens or defaults |
 
 ---
 
@@ -90,7 +90,7 @@ Depending on whether your custom control relies on standard native UI primitives
 
 ### Anatomy of Container Composition
 
-Container composition groups existing native widgets inside a [`WidgetKind::Container`](../../src/widgets.rs). The container orchestrates child layout, spacing, and orientation using `nrg`'s layout integration.
+Container composition groups existing native widgets inside a [`WidgetKind::Container`](../../crates/nrg-core/src/widgets.rs). The container orchestrates child layout, spacing, and orientation using `nrg`'s layout integration.
 
 ```text
 ┌────────────────────────────────────────────────────────┐
@@ -136,7 +136,7 @@ pub fn build_container_layout<B: Backend>(
 
 ### Managing Child Lifecycles and Private IDs
 
-A critical design requirement of composite controls is that internal child [`WidgetId`](../../src/widgets.rs)s **must remain private**. Exposing child IDs invites external code to attach unintended children, mutate child properties directly, or bypass component invariants.
+A critical design requirement of composite controls is that internal child [`WidgetId`](../../crates/nrg-core/src/widgets.rs)s **must remain private**. Exposing child IDs invites external code to attach unintended children, mutate child properties directly, or bypass component invariants.
 
 ```rust
 // GOOD: Encapsulated struct owns private child identifiers
@@ -161,10 +161,10 @@ pub struct BadSearchBox {
 
 ### Retained Display-List Core
 
-When standard OS controls cannot render the desired visual form (such as circular gauges, waveform monitors, or dials), pair a [`WidgetKind::Canvas`](../../src/widgets.rs) with an immutable [`CanvasScene`](../../src/widgets.rs).
+When standard OS controls cannot render the desired visual form (such as circular gauges, waveform monitors, or dials), pair a [`WidgetKind::Canvas`](../../crates/nrg-core/src/widgets.rs) with an immutable [`CanvasScene`](../../crates/nrg-core/src/widgets.rs).
 
 `nrg` enforces an atomic, retained scene model:
-- The component constructs a `CanvasScene` populated with [`CanvasPrimitive`](../../src/widgets.rs) variants:
+- The component constructs a `CanvasScene` populated with [`CanvasPrimitive`](../../crates/nrg-core/src/widgets.rs) variants:
   - `CanvasPrimitive::Rect { rect, fill, stroke, stroke_width }`
   - `CanvasPrimitive::Line { from, to, color, width }`
   - `CanvasPrimitive::Text { pos, text, color, size }`
@@ -268,7 +268,7 @@ if new_clamped_value != self.value {
 
 ### The Event Routing Dilemma
 
-In `nrg`, the application event loop receives flat [`UiEvent`](../../src/events.rs) instances:
+In `nrg`, the application event loop receives flat [`UiEvent`](../../crates/nrg-core/src/events.rs) instances:
 
 ```rust
 while let Some(event) = ui.poll_event() {
@@ -569,9 +569,9 @@ impl NumericStepper {
 ## 8. Comprehensive Tutorial 2: Building an Interactive `RotaryKnob` (Canvas Composition)
 
 We will now build an audio-style `RotaryKnob` composite widget. It consists of:
-- A custom 2D vector [`WidgetKind::Canvas`](../../src/widgets.rs) rendering a circular dial body, needle angle indicator, center pivot, and percentage readout text.
+- A custom 2D vector [`WidgetKind::Canvas`](../../crates/nrg-core/src/widgets.rs) rendering a circular dial body, needle angle indicator, center pivot, and percentage readout text.
 - Interactive mouse dragging to scrub the dial value.
-- An integrated native [`WidgetKind::Button`](../../src/widgets.rs) beneath the canvas to reset the value to its configured default.
+- An integrated native [`WidgetKind::Button`](../../crates/nrg-core/src/widgets.rs) beneath the canvas to reset the value to its configured default.
 - High-level semantic events: `RotaryKnobEvent::ValueChanged(f32)` and `RotaryKnobEvent::Reset`.
 
 ### 1. Geometry and Rendering Calculations
@@ -839,7 +839,7 @@ impl RotaryKnob {
 
 ## 9. Headless Test Mock Verification
 
-A core design strength of `nrg` is that any composite widget can be fully verified headlessly using [`MockBackend`](../../src/backend/mock.rs). You do not need an X11/Wayland display server on Linux, a desktop session on Windows, or an active Cocoa window server on macOS.
+A core design strength of `nrg` is that any composite widget can be fully verified headlessly using [`MockBackend`](../../crates/nrg-mock/src/lib.rs). You do not need an X11/Wayland display server on Linux, a desktop session on Windows, or an active Cocoa window server on macOS.
 
 ### Testing the `NumericStepper` on MockBackend
 
@@ -990,7 +990,7 @@ To ensure composite widgets meet enterprise desktop standards, integrate `nrg`'s
 
 ### 1. Accessibility Metadata
 
-Use [`Ui::set_accessible_name`](../../src/ui.rs) and [`Ui::set_accessible_description`](../../src/ui.rs) to provide screen readers with context for the composite control and its interactive children:
+Use [`Ui::set_accessible_name`](../../crates/nrg-core/src/ui.rs) and [`Ui::set_accessible_description`](../../crates/nrg-core/src/ui.rs) to provide screen readers with context for the composite control and its interactive children:
 
 ```rust
 ui.set_accessible_name(input, "Numeric input value")?;
@@ -1018,7 +1018,7 @@ pub fn focus<B: Backend>(&self, ui: &mut Ui<B>) -> GuiResult<()> {
 
 ### 3. Theme Adaptation
 
-When an application switches between light and dark modes ([`UiEvent::ThemeChanged`](../../src/events.rs)), canvas-based composite widgets should refresh their scenes using theme-appropriate colors:
+When an application switches between light and dark modes ([`UiEvent::ThemeChanged`](../../crates/nrg-core/src/events.rs)), canvas-based composite widgets should refresh their scenes using theme-appropriate colors:
 
 ```rust
 use nrg::theme::ThemeMode;
@@ -1063,11 +1063,11 @@ Before releasing or merging a custom composite widget into production, verify ea
 
 - [ ] **Private Child Handles**: All child `WidgetId`s are private `Option<WidgetId>` fields.
 - [ ] **Validated Invariants**: Constructors and setters validate constraints (`min <= max`, `step > 0`, finite floats).
-- [ ] **Single Root Node**: Mounting returns a single root [`WidgetKind::Container`](../../src/widgets.rs).
+- [ ] **Single Root Node**: Mounting returns a single root [`WidgetKind::Container`](../../crates/nrg-core/src/widgets.rs).
 - [ ] **Semantic Event Stream**: Dedicated `enum MyWidgetEvent` decoupling raw inputs from application domain logic.
 - [ ] **Clean Event Bubbling**: `handle_event` returns `None` for unhandled or non-state-changing events.
 - [ ] **Atomic Scene Uploads**: Canvas components build complete `CanvasScene` display lists and upload via `ui.set_canvas_scene`.
 - [ ] **No Immediate Paint Callbacks**: Zero OS paint inversion; retained display lists only.
 - [ ] **DIP Unit Discipline**: All geometric coordinates, line widths, and padding use Device-Independent Pixels.
-- [ ] **Headless Mock Tests**: Comprehensive test suite utilizing [`MockBackend`](../../src/backend/mock.rs) covering mounting, event handling, setters, and boundary conditions.
+- [ ] **Headless Mock Tests**: Comprehensive test suite utilizing [`MockBackend`](../../crates/nrg-mock/src/lib.rs) covering mounting, event handling, setters, and boundary conditions.
 - [ ] **Accessibility and Focus**: Accessible names, descriptions, and keyboard navigation verified.

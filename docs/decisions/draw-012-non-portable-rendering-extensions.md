@@ -11,7 +11,7 @@
   - `docs/decisions/draw-009-canvas-damage-scheduling.md` (B-127: Damage, scheduling, and coordinate space).
   - `docs/decisions/draw-010-target-independent-rendering.md` (B-128: Target-independent rendering and export).
   - `docs/decisions/draw-011-canvas-accessibility-semantics.md` (B-129: Canvas accessibility semantics).
-  - `src/widgets.rs`, `src/ui.rs`, `src/error.rs`, `src/backend/mod.rs`.
+  - `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg/src/lib.rs`.
 
 ---
 
@@ -47,15 +47,15 @@ In unconstrained frameworks, developers often reach for raw handles (e.g. `wxDC:
 
 | Area | Exists Today | Where | Status / Gap |
 |---|---|---|---|
-| **Vulkan Canvas** | `WidgetKind::VulkanCanvas`, `Ui::set_vulkan_surface` | `src/widgets.rs`, `src/ui.rs` | Exists for full 3D swapchains; distinct from 2D Canvas |
-| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `src/widgets.rs` | Exists; retains immutable `CanvasScene` |
-| **Win32 Canvas Replay** | GDI paint during `WM_PAINT` | `src/backend/windows_win32.rs` | Replays Rect/Line/Text; rejects Image |
-| **GTK4 Canvas Replay** | Cairo draw function on `GtkDrawingArea` | `src/backend/linux_gtk.rs` | Replays Rect/Line/Text; hard-coded white background |
-| **Cocoa Canvas Replay** | Core Graphics in `NGRSCanvasView.drawRect:` | `src/backend/macos_cocoa.rs` | Replays basic primitives in flipped coordinates |
+| **Vulkan Canvas** | `WidgetKind::VulkanCanvas`, `Ui::set_vulkan_surface` | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` | Exists for full 3D swapchains; distinct from 2D Canvas |
+| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `crates/nrg-core/src/widgets.rs` | Exists; retains immutable `CanvasScene` |
+| **Win32 Canvas Replay** | GDI paint during `WM_PAINT` | `crates/nrg-win32/src/lib.rs` | Replays Rect/Line/Text; rejects Image |
+| **GTK4 Canvas Replay** | Cairo draw function on `GtkDrawingArea` | `crates/nrg-gtk/src/lib.rs` | Replays Rect/Line/Text; hard-coded white background |
+| **Cocoa Canvas Replay** | Core Graphics in `NGRSCanvasView.drawRect:` | `crates/nrg-cocoa/src/lib.rs` | Replays basic primitives in flipped coordinates |
 | **Native Extension Traits** | None | - | **GAP**: No typed extension traits for Cairo, Direct2D, or Core Graphics |
 | **Scoped Context Access** | None | - | **GAP**: No callback-scoped borrow mechanism for native paint contexts |
-| **Panic Containment** | None on paint paths | `src/backend/*` | **GAP**: Panics in native callbacks unwind across FFI |
-| **Device-Loss Recovery** | None | `src/backend/windows_win32.rs` | **GAP**: D2D device loss crashes or fails silently |
+| **Panic Containment** | None on paint paths | `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` | **GAP**: Panics in native callbacks unwind across FFI |
+| **Device-Loss Recovery** | None | `crates/nrg-win32/src/lib.rs` | **GAP**: D2D device loss crashes or fails silently |
 | **GPU 2D Acceleration** | None | - | **GAP**: No Vello / wgpu compute evaluation or prototype |
 
 ---
@@ -306,7 +306,7 @@ In accordance with `docs/quality/test-plan.md`:
 
 ### L0: API & Compile Isolation Checks
 - Verify that crate builds cleanly with default features (zero native graphics headers referenced).
-- Verify that `windows-backend` compiles without leaking Direct2D types into `src/widgets.rs` or `src/ui.rs`.
+- Verify that `windows-backend` compiles without leaking Direct2D types into `crates/nrg-core/src/widgets.rs` or `crates/nrg-core/src/ui.rs`.
 - Verify that `gtk-backend` compiles without leaking `cairo::Context` into portable code.
 - Verify cross-target compile: `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend`.
 

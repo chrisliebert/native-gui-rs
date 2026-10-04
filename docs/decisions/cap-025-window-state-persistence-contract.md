@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L4 cap-025-window-state-persistence
-- **Scope:** `src/window_state.rs`, `src/displays.rs`, `src/ui.rs`, `src/backend/{mock.rs, windows_win32.rs, linux_gtk.rs, macos_cocoa.rs}`
+- **Scope:** `crates/nrg-core/src/window_state.rs`, `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/ui.rs`, `crates/{nrg-mock,nrg-win32,nrg-gtk,nrg-cocoa}/src/lib.rs`
 
 ---
 
@@ -24,10 +24,10 @@ Existing ad hoc persistence solutions suffer from common failure modes:
 
 ## 2. Window State and Geometry Data Model
 
-The data structures reside in `src/window_state.rs`:
+The data structures reside in `crates/nrg-core/src/window_state.rs`:
 
 ```rust
-// In src/window_state.rs
+// In crates/nrg-core/src/window_state.rs
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]

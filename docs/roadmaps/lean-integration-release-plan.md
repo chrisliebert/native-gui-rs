@@ -246,7 +246,7 @@ Budget targets, to be re-baselined after each step and committed in B-826:
 |---|---|---|
 | D1 | Default features | **Full library** (`default = ["full"]`); minimal = `default-features = false` |
 | D2 | `#[non_exhaustive]` on `UiEvent`/`WidgetKind`/`GuiError` | **Yes**, before first publish |
-| D3 | Publish the `native-gui-rs` shim | **No.** Delete `crates/nrg_shim` and `crates/native-gui-rs` after migrating `tests/csv_interaction.rs` and B-705 off the `native_gui_rs` alias |
+| D3 | Publish the `native-gui-rs` shim | **No.** Delete `crates/nrg_shim` and `crates/native-gui-rs` after migrating `apps/nrg-examples/tests/csv_interaction.rs` and B-705 off the `native_gui_rs` alias |
 | D4 | `src/theme_listener.rs` | **Decided 2026-10-03: deleted.** The four presets now ship as `HighContrastPreset` + `Theme::high_contrast` in `theme.rs` (B-831, done). High-contrast detection follows as B-832 |
 | D5 | Builder as its own crate | **Yes**: `apps/nrg-builder`, in this repository |
 | D6 | Repository strategy | **One repository, multi-crate Cargo workspace.** The git-submodule proposal from revision 2 is withdrawn |

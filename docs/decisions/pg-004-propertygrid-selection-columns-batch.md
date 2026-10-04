@@ -2,14 +2,14 @@
 
 - **Backlog row:** B-075 (PG-004), lane L1 (adv-propertygrid-selection-batch) of the 2026-09-30 wave.
 - **Status:** **Design contract landed 2026-09-30 — implementation NOT started.** This document is the normative specification and acceptance contract that the P6–P8 implementation rows must satisfy.
-- **Scope:** Capability groups P6 ("Selection and Focus"), P7 ("Columns and Splitters"), and P8 ("Sort, Filter, and Batch Operations") of the PropertyGrid advanced control family (`docs/roadmaps/advanced-controls-five-year-plan.md`). Builds directly upon the shared model in `src/properties.rs` (PG-001/PG-002, B-072/B-073), the native editor design contract (PG-003, B-074, `docs/decisions/pg-003-native-property-grid-editors.md`), and the advanced control architecture RFC (ADV-002, B-358/B-359).
-- **Sources read:** `docs/roadmaps/advanced-controls-five-year-plan.md` (Section 2, Bet 2, P1–P10 manifest), `src/properties.rs` (`PropertyId`, `PropertyValue`, `PropertyEditor`, `PropertyModel`, `PropertyEvent`, `ProjectionMode`, `PropertyRow`, `ChangeToken`, `DenialReason`), `src/widgets.rs`, `src/ui.rs`, `src/focus.rs`, `docs/quality/advanced-controls-test-plan.md` (§7 cases PG-P6-001..005, PG-P7-001..005, PG-P8-001..007), `docs/spikes/advanced-control-architecture-rfc.md` (`PropertyGridBackend`, `DecisionToken`, `host_advanced_control`), `docs/decisions/pg-003-native-property-grid-editors.md`.
+- **Scope:** Capability groups P6 ("Selection and Focus"), P7 ("Columns and Splitters"), and P8 ("Sort, Filter, and Batch Operations") of the PropertyGrid advanced control family (`docs/roadmaps/advanced-controls-five-year-plan.md`). Builds directly upon the shared model in `crates/nrg-core/src/properties.rs` (PG-001/PG-002, B-072/B-073), the native editor design contract (PG-003, B-074, `docs/decisions/pg-003-native-property-grid-editors.md`), and the advanced control architecture RFC (ADV-002, B-358/B-359).
+- **Sources read:** `docs/roadmaps/advanced-controls-five-year-plan.md` (Section 2, Bet 2, P1–P10 manifest), `crates/nrg-core/src/properties.rs` (`PropertyId`, `PropertyValue`, `PropertyEditor`, `PropertyModel`, `PropertyEvent`, `ProjectionMode`, `PropertyRow`, `ChangeToken`, `DenialReason`), `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/focus.rs`, `docs/quality/advanced-controls-test-plan.md` (§7 cases PG-P6-001..005, PG-P7-001..005, PG-P8-001..007), `docs/spikes/advanced-control-architecture-rfc.md` (`PropertyGridBackend`, `DecisionToken`, `host_advanced_control`), `docs/decisions/pg-003-native-property-grid-editors.md`.
 
 ---
 
 ## 1. Problem Statement
 
-The PropertyGrid control must scale from an isolated single-property inspector into an industrial desktop configuration and data-editing engine. While capability groups P1/P2 established the typed hierarchical property tree (`src/properties.rs`, B-072), P4/P5 established two-phase validation and mutation events (B-073), and P3 established the 9 native inline editors (`docs/decisions/pg-003-native-property-grid-editors.md`, B-074), real-world CAD, game-engine, and developer tools impose three critical operational requirements:
+The PropertyGrid control must scale from an isolated single-property inspector into an industrial desktop configuration and data-editing engine. While capability groups P1/P2 established the typed hierarchical property tree (`crates/nrg-core/src/properties.rs`, B-072), P4/P5 established two-phase validation and mutation events (B-073), and P3 established the 9 native inline editors (`docs/decisions/pg-003-native-property-grid-editors.md`, B-074), real-world CAD, game-engine, and developer tools impose three critical operational requirements:
 
 1. **P6 Selection and Focus:** Inspecting and operating on multiple properties simultaneously (bulk changes, copy/paste, multi-row reset) requires flexible selection models (single, contiguous range, disjoint sets) that decouple keyboard focus traversal from selection anchors and preserve selections through dynamic tree sorting and filtering.
 2. **P7 Columns and Splitters:** Property presentation requires multi-column metadata (e.g. Property Name, Value, Units, Description, Status), user-draggable splitters with persistent width storage across application sessions, in-place label renaming for user-defined schemas, flat alphabetic versus grouped categorized projection modes, and real-time filtering that dynamically prunes rows while maintaining ancestral context.
@@ -23,12 +23,12 @@ The PropertyGrid control must scale from an isolated single-property inspector i
 
 | Symbol / Concept | Location | Status & Role in PG-004 |
 |---|---|---|
-| `PropertyId` | `src/properties.rs` | Stable 64-bit identifier. Never reused. Remains invariant across sort/filter projections. |
-| Single `selected` | `src/properties.rs` | Currently stores `Option<PropertyId>`. Restricted to single selection. |
-| `ProjectionMode` | `src/properties.rs` | Currently supports `Categorized` and `CategoryFree`. Needs extension for sorting/filtering. |
-| `PropertyRow<'a>` | `src/properties.rs` | Projected row containing `id`, `depth`, `category`, `label`, `value`, `editor`, `expanded`, `selected`. Needs column support and multi-select markers. |
-| `PropertyEvent` | `src/properties.rs` | `SelectionChanged { previous, current }` only handles single `Option<PropertyId>`. |
-| Subtree removals | `src/properties.rs` | `remove(id)` cleans single selection; needs extension for multi-select pruning. |
+| `PropertyId` | `crates/nrg-core/src/properties.rs` | Stable 64-bit identifier. Never reused. Remains invariant across sort/filter projections. |
+| Single `selected` | `crates/nrg-core/src/properties.rs` | Currently stores `Option<PropertyId>`. Restricted to single selection. |
+| `ProjectionMode` | `crates/nrg-core/src/properties.rs` | Currently supports `Categorized` and `CategoryFree`. Needs extension for sorting/filtering. |
+| `PropertyRow<'a>` | `crates/nrg-core/src/properties.rs` | Projected row containing `id`, `depth`, `category`, `label`, `value`, `editor`, `expanded`, `selected`. Needs column support and multi-select markers. |
+| `PropertyEvent` | `crates/nrg-core/src/properties.rs` | `SelectionChanged { previous, current }` only handles single `Option<PropertyId>`. |
+| Subtree removals | `crates/nrg-core/src/properties.rs` | `remove(id)` cleans single selection; needs extension for multi-select pruning. |
 | Flyweight editors | `docs/decisions/pg-003-native-property-grid-editors.md` | Active inline editor activation state machine. Requires integration with selection focus and virtualization boundaries. |
 
 ### Gaps Closed by this PG-004 Contract

@@ -173,7 +173,7 @@ stored evidence.
 
 ## The widget model is closed — extend it on purpose
 
-`WidgetKind` (`src/widgets.rs`) is a deliberately closed enum — 31 variants today,
+`WidgetKind` (`crates/nrg-core/src/widgets.rs`) is a deliberately closed enum — 31 variants today,
 listed in `ALL_KINDS` — and the Mock oracle is only sound because that set is finite
 and known (the book's Closed-World Soundness Theorem, Chapter 5). Adding or extending
 a widget does not break that assumption; bypassing the model does.
@@ -194,7 +194,7 @@ a widget does not break that assumption; bypassing the model does.
   no Mock analogue, so they silently leave the proven envelope.
 - **The escape hatch is explicit and non-portable.** When a control genuinely cannot
   be expressed in the portable model, use the advanced-control substrate
-  (`src/advanced.rs`, Chapter 28): the `host_advanced_control` hook, its capability
+  (`crates/nrg-core/src/advanced.rs`, Chapter 28): the `host_advanced_control` hook, its capability
   records, and feature-gated extension traits such as `PropertyGridBackend`. These are
   opt-in and typed — a lane without the family returns
   `GuiError::UnsupportedCapability` rather than approximating — and the book documents

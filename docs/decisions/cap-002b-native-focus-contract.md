@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L1 cap-002b-native-focus
-- **Scope:** `src/focus.rs`, `src/ui.rs`, `src/events.rs`, `src/backend/{mock.rs, windows_win32.rs, linux_gtk.rs, macos_cocoa.rs}`
+- **Scope:** `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/{nrg-mock,nrg-win32,nrg-gtk,nrg-cocoa}/src/lib.rs`
 
 ---
 
@@ -32,7 +32,7 @@ This normative decision contract defines the cross-platform specification, backe
 
 The focusability of a widget in `nrg` is governed by a two-tier evaluation hierarchy:
 
-1. **Per-Kind Natural Defaults (`src/focus.rs::default_focusable`)**:
+1. **Per-Kind Natural Defaults (`crates/nrg-core/src/focus.rs::default_focusable`)**:
    Standard interactive controls default to focusable (`true`):
    - `Button`, `Checkbox`, `RadioButton`, `TextInput`, `TextArea`, `Slider`, `SpinBox`, `ComboBox`, `DatePicker`, `LinkLabel`, `ListView`, `DataList`, `DataGrid`, `TreeView`, `Canvas`, `VulkanCanvas`.
    Non-interactive or pure container widgets default to non-focusable (`false`):
@@ -70,7 +70,7 @@ Whenever focus moves from Widget $A$ to Widget $B$ ($A \ne B$):
 
 ### 3.1 Style Flags and Native Focus Transitions
 
-In `src/backend/windows_win32.rs`:
+In `crates/nrg-win32/src/lib.rs`:
 - **Style Flag Application (`set_focusable`)**:
   When focusability is enabled on an HWND, `WS_TABSTOP` is added to the window's style via `GetWindowLongPtrW` / `SetWindowLongPtrW(GWL_STYLE, ...)`:
   ```rust
@@ -102,7 +102,7 @@ Native focus changes triggered by user clicks or keyboard navigation arrive via 
 
 ### 4.1 WidgetExt and CanFocus Property
 
-In `src/backend/linux_gtk.rs`:
+In `crates/nrg-gtk/src/lib.rs`:
 - **Focusability Configuration**:
   `LinuxGtkBackend::set_focusable` delegates directly to GTK4:
   ```rust
@@ -150,7 +150,7 @@ To observe organic focus transitions:
 
 ### 5.1 NSWindow Responder Chain
 
-In `src/backend/macos_cocoa.rs`:
+In `crates/nrg-cocoa/src/lib.rs`:
 - **Responder Activation (`set_focus`)**:
   When `set_focus` is called on a valid widget:
   ```objc
@@ -178,7 +178,7 @@ AppKit does not have a global `NSWindowDidMoveFirstResponderNotification`. Focus
 
 ## 6. Headless Mock Reference Model
 
-The `MockBackend` in `src/backend/mock.rs` serves as the authoritative behavioral reference:
+The `MockBackend` in `crates/nrg-mock/src/lib.rs` serves as the authoritative behavioral reference:
 1. **Focus Storage**: Retains `current_focus: Option<WidgetId>`.
 2. **State Updates**:
    - `set_focus(id)`: Verifies widget exists, is visible, and is enabled. If `current_focus` was `Some(prev)` and `prev != id`, pushes `FocusChanged { widget_id: prev, focused: false }`. Sets `current_focus = Some(id)` and pushes `FocusChanged { widget_id: id, focused: true }`.

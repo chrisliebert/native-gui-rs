@@ -146,22 +146,22 @@ required for the documented capability gates.
 | Feature name `e2e`; Mock remains usable without a native feature | [Validated: B-754; current default features are empty in Cargo.toml] |
 | In-process ownership and operation-specific Capability enum | [Design intent: avoid unsafe cross-thread widget handles and optimistic backend-wide booleans] |
 | Preserve application handler and one event consumer | [Design intent: normal events must exercise the application, not be swallowed by tests] |
-| Use current GuiError vocabulary for initial implementation | [Validated: src/error.rs; Design intent: no assumed future timeout/parameter variants] |
+| Use current GuiError vocabulary for initial implementation | [Validated: crates/nrg-core/src/error.rs; Design intent: no assumed future timeout/parameter variants] |
 
 ### Existing Evidence and Missing Prerequisites
 
 | Surface | Current capability, not future intent | Gap and implementation owner |
 |---|---|---|
-| [Backend and Ui](../../src/ui.rs) | `activate`, setters, focus, row scroll, event poll/wait and dispatch exist | No portable general automation/capture methods; B-756/B-757 |
-| [WidgetSpec and WidgetId](../../src/widgets.rs) | `WidgetId(pub u64)` allocated per Ui; text, kind, parent, enabled/checked/selection and accessibility metadata | No general widget name/test-id field; B-755 registry below |
-| [Ui lookup](../../src/ui.rs) | `widget(id)` and count are public; widget map/child index are private; multiple layout roots exist | Complete locator/window enumeration needs a feature-local shared-model view, not integer probing; B-755 |
-| [AccessibilitySpec](../../src/access.rs) | Role derived from kind; optional accessible `name` and `description`; no `label` field | Role+label queries use effective name, not a presumed native AX tree; B-755/B-761 |
-| [UiEvent](../../src/events.rs) | Click, text, toggle, selection, keyboard, pointer, drag, close and dialog result vocabulary exists | Event presence does not prove portable synthesis or automatic WidgetSpec readback; B-755/B-756 |
-| [UiProxy](../../src/async_ui.rs) | Bounded Send command channel; commands apply only on UI-thread drain | Not a sendable driver or general action RPC; no modal progress guarantee; B-762 |
-| [MockBackend](../../src/backend/mock.rs) | `push_event`, activation, color/font result injection, scripted modal frames | Not a full click/type/key/drag driver or dialog screenshot renderer; B-755/B-757/B-761 |
-| [GTK backend](../../src/backend/linux_gtk.rs) | Poll drives GLib context; confirm uses async AlertDialog `choose`; wake hook exists | General automation and owned dialog capture unverified; B-756/B-758/B-761 |
-| [Win32 backend](../../src/backend/windows_win32.rs) | Confirm calls blocking MessageBoxW; `capture_client_rgba` is a private test helper with assertions | Must not expose test helper unchanged as a production capture API; B-759/B-761 |
-| [Cocoa backend](../../src/backend/macos_cocoa.rs) | Poll pumps native events; confirm uses blocking NSAlert `runModal`; wake hook exists | Main-thread modal progress and generalized native capture need Mac evidence; B-760/B-761 |
+| [Backend and Ui](../../crates/nrg-core/src/ui.rs) | `activate`, setters, focus, row scroll, event poll/wait and dispatch exist | No portable general automation/capture methods; B-756/B-757 |
+| [WidgetSpec and WidgetId](../../crates/nrg-core/src/widgets.rs) | `WidgetId(pub u64)` allocated per Ui; text, kind, parent, enabled/checked/selection and accessibility metadata | No general widget name/test-id field; B-755 registry below |
+| [Ui lookup](../../crates/nrg-core/src/ui.rs) | `widget(id)` and count are public; widget map/child index are private; multiple layout roots exist | Complete locator/window enumeration needs a feature-local shared-model view, not integer probing; B-755 |
+| [AccessibilitySpec](../../crates/nrg-core/src/access.rs) | Role derived from kind; optional accessible `name` and `description`; no `label` field | Role+label queries use effective name, not a presumed native AX tree; B-755/B-761 |
+| [UiEvent](../../crates/nrg-core/src/events.rs) | Click, text, toggle, selection, keyboard, pointer, drag, close and dialog result vocabulary exists | Event presence does not prove portable synthesis or automatic WidgetSpec readback; B-755/B-756 |
+| [UiProxy](../../crates/nrg-core/src/async_ui.rs) | Bounded Send command channel; commands apply only on UI-thread drain | Not a sendable driver or general action RPC; no modal progress guarantee; B-762 |
+| [MockBackend](../../crates/nrg-mock/src/lib.rs) | `push_event`, activation, color/font result injection, scripted modal frames | Not a full click/type/key/drag driver or dialog screenshot renderer; B-755/B-757/B-761 |
+| [GTK backend](../../crates/nrg-gtk/src/lib.rs) | Poll drives GLib context; confirm uses async AlertDialog `choose`; wake hook exists | General automation and owned dialog capture unverified; B-756/B-758/B-761 |
+| [Win32 backend](../../crates/nrg-win32/src/lib.rs) | Confirm calls blocking MessageBoxW; `capture_client_rgba` is a private test helper with assertions | Must not expose test helper unchanged as a production capture API; B-759/B-761 |
+| [Cocoa backend](../../crates/nrg-cocoa/src/lib.rs) | Poll pumps native events; confirm uses blocking NSAlert `runModal`; wake hook exists | Main-thread modal progress and generalized native capture need Mac evidence; B-760/B-761 |
 | [Existing screen-capture ADR](../decisions/cap-026-screen-capture-contract.md) | CAP-026 defines a broader proposed capture design | Not implemented evidence; desktop targets and an `InvalidParameter` variant cannot be assumed here; B-757 reconciliation |
 
 ### Dependencies

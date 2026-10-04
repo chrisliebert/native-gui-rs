@@ -4,10 +4,10 @@
 - **Status:** **design contract landed 2026-09-28 - implementation NOT started.** This document
   is the acceptance contract an implementation row must satisfy. No API named in section 3 exists
   in `src/` yet unless section 2 explicitly records it as shipped.
-- **Sources read:** `src/widgets.rs` (`WidgetKind::VulkanCanvas`, `WidgetKind::Canvas`, `WidgetSpec`),
-  `examples/gui_vulkan_paint.rs` (`vulkan_cube` mod, Win32 mouse/frame loop), `src/backend/windows_win32.rs`
-  (child HWND creation, message loop), `src/backend/linux_gtk.rs` (Paned/Box child handling),
-  `src/backend/macos_cocoa.rs` (`UnsupportedWidget("vulkan_canvas")`), `src/backend/mock.rs`,
+- **Sources read:** `crates/nrg-core/src/widgets.rs` (`WidgetKind::VulkanCanvas`, `WidgetKind::Canvas`, `WidgetSpec`),
+  `examples/gui_vulkan_paint.rs` (`vulkan_cube` mod, Win32 mouse/frame loop), `crates/nrg-win32/src/lib.rs`
+  (child HWND creation, message loop), `crates/nrg-gtk/src/lib.rs` (Paned/Box child handling),
+  `crates/nrg-cocoa/src/lib.rs` (`UnsupportedWidget("vulkan_canvas")`), `crates/nrg-mock/src/lib.rs`,
   `docs/decisions/cap-022-typed-image-codec-coverage-contract.md`, `docs/decisions/cap-012-rich-text-scope.md`,
   `docs/backlog.md` (B-001, B-008, B-175, B-180, B-191).
 
@@ -42,13 +42,13 @@ Mock determinism.
 
 | Area | Exists today | Where |
 |---|---|---|
-| Existing GPU widget | `WidgetKind::VulkanCanvas` | `src/widgets.rs` |
+| Existing GPU widget | `WidgetKind::VulkanCanvas` | `crates/nrg-core/src/widgets.rs` |
 | Native handle extraction | Manual `hwnd` extraction via unsafe Win32 calls inside `examples/gui_vulkan_paint.rs` | `examples/gui_vulkan_paint.rs` |
-| Win32 Vulkan implementation | Creates child `HWND` with `WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN`; does not manage Vulkan instance or device | `src/backend/windows_win32.rs` |
-| GTK4 implementation | Creates `GtkBox` container; foreign sub-surface / `GdkPaintable` not formalized | `src/backend/linux_gtk.rs` |
-| macOS Cocoa implementation | **Refused.** Returns `GuiError::UnsupportedWidget("vulkan_canvas")` | `src/backend/macos_cocoa.rs` |
-| Headless Mock implementation | Registers widget kind in count and shows in `shown`, but returns no handles | `src/backend/mock.rs` |
-| Structured errors | `GuiError::UnsupportedWidget(String)`, `GuiError::UnsupportedCapability(String)` | `src/error.rs` |
+| Win32 Vulkan implementation | Creates child `HWND` with `WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN`; does not manage Vulkan instance or device | `crates/nrg-win32/src/lib.rs` |
+| GTK4 implementation | Creates `GtkBox` container; foreign sub-surface / `GdkPaintable` not formalized | `crates/nrg-gtk/src/lib.rs` |
+| macOS Cocoa implementation | **Refused.** Returns `GuiError::UnsupportedWidget("vulkan_canvas")` | `crates/nrg-cocoa/src/lib.rs` |
+| Headless Mock implementation | Registers widget kind in count and shows in `shown`, but returns no handles | `crates/nrg-mock/src/lib.rs` |
+| Structured errors | `GuiError::UnsupportedWidget(String)`, `GuiError::UnsupportedCapability(String)` | `crates/nrg-core/src/error.rs` |
 
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
@@ -148,7 +148,7 @@ pub struct GpuSurfaceOptions {
 
 ### Events
 
-The event stream (`src/events.rs`) gains dedicated swapchain synchronization notifications:
+The event stream (`crates/nrg-core/src/events.rs`) gains dedicated swapchain synchronization notifications:
 
 ```rust
 pub enum UiEvent {
@@ -247,10 +247,10 @@ To allow continuous integration testing of full applications using GPU viewports
 
 - **Phase 1: Shared vocabulary & Mock implementation.**
   - Add `src/gpu.rs` with `GpuSurfaceCapabilities`, `GpuApi`, `GpuNativeHandle`, `GpuSurfaceOptions`.
-  - Add `WidgetKind::GpuSurface` alongside `VulkanCanvas` in `src/widgets.rs`.
-  - Add `UiEvent::GpuSurfaceResized` and `UiEvent::GpuSurfaceDamaged` in `src/events.rs`.
-  - Implement full Mock handle synthesis and resize tracking in `src/backend/mock.rs`.
-  - Functional tests verifying resize calculations in `tests/functional_flow.rs`.
+  - Add `WidgetKind::GpuSurface` alongside `VulkanCanvas` in `crates/nrg-core/src/widgets.rs`.
+  - Add `UiEvent::GpuSurfaceResized` and `UiEvent::GpuSurfaceDamaged` in `crates/nrg-core/src/events.rs`.
+  - Implement full Mock handle synthesis and resize tracking in `crates/nrg-mock/src/lib.rs`.
+  - Functional tests verifying resize calculations in `crates/nrg/tests/functional_flow.rs`.
 - **Phase 2: Windows Win32 implementation.**
   - Upgrade child HWND styling with proper clipping bits (`WS_CLIPCHILDREN | WS_CLIPSIBLINGS`).
   - Wire `WM_SIZE` on the child control to emit `UiEvent::GpuSurfaceResized`.

@@ -9,8 +9,8 @@
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`printing`; summary row at line 103
   and detail row at line 170), `docs/backlog.md` (B-170, B-128, B-160, B-169, B-149, B-158),
   `examples/canvas_api_prototype.rs` (`CanvasRecorder`, `CanvasScene`, `CanvasCommand`,
-  `CanvasError` - the frozen B-120/DRAW-002 prototype), `src/error.rs`, `src/ui.rs`
-  (`app_data_dir`, `backend_name`), `src/events.rs`, `src/async_ui.rs`,
+  `CanvasError` - the frozen B-120/DRAW-002 prototype), `crates/nrg-core/src/error.rs`, `crates/nrg-core/src/ui.rs`
+  (`app_data_dir`, `backend_name`), `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/async_ui.rs`,
   `docs/decisions/cap-007-tray-taskbar-notifications-contract.md` (house style).
 
 ## 1. Problem statement
@@ -41,12 +41,12 @@ deterministically (a recorded page sequence + job status), and (c) the cancellat
 |---|---|---|
 | Rendering substrate (reused by print) | `CanvasRecorder` (frozen prototype: `fill_rect`, `stroke_rect`, `fill_ellipse`, `stroke_ellipse`, `fill_path`, `stroke_path`, `draw_image`, `draw_text`, `transform`, `clip_rect`, `save`/`restore`), `CanvasScene`, `CanvasCommand`, `CanvasError`, `Rgba8`, `Point`, `Size`, `Rect`, `Affine`, `Path` | `examples/canvas_api_prototype.rs` (B-120/DRAW-002 prototype; **not yet in `src/`** - B-128 lands it) |
 | B-128 scope (the print adapters) | B-128 (DRAW-010) names "print/page adapters around scenes without putting printer dialogs or `StartDoc` lifecycle into `CanvasRecorder`" as its own deliverable; B-170 consumes those adapters | `docs/backlog.md` (B-128, line 259) |
-| Error contract (reused by print) | `GuiError::{WidgetNotFound, UnsupportedWidget, UnsupportedCapability, Backend, ResourceExhausted}`, `GuiResult<T>` | `src/error.rs` |
-| App bootstrap + backend name | `app::run`, `backend_name()` (`"win32"`/`"gtk"`/`"cocoa"`/`"mock"`) | `src/app.rs` |
-| Local persistence location (preview cache) | `Ui::app_data_dir()` | `src/ui.rs` |
-| Event vocabulary (precedent) | `UiEvent` (flat enum) | `src/events.rs` |
-| Async readiness substrate (job delivery) | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}` (B-149) | `src/async_ui.rs`, `src/ui.rs` |
-| Capability reporting precedent | `DisplayCapabilities`/`ArtCapabilities` with `none()`/`all()`/`is_supported()`, `GuiError::UnsupportedCapability(String)` identifiers | `src/displays.rs`, `src/artprov.rs`, `src/error.rs` |
+| Error contract (reused by print) | `GuiError::{WidgetNotFound, UnsupportedWidget, UnsupportedCapability, Backend, ResourceExhausted}`, `GuiResult<T>` | `crates/nrg-core/src/error.rs` |
+| App bootstrap + backend name | `app::run`, `backend_name()` (`"win32"`/`"gtk"`/`"cocoa"`/`"mock"`) | `crates/nrg/src/app.rs` |
+| Local persistence location (preview cache) | `Ui::app_data_dir()` | `crates/nrg-core/src/ui.rs` |
+| Event vocabulary (precedent) | `UiEvent` (flat enum) | `crates/nrg-core/src/events.rs` |
+| Async readiness substrate (job delivery) | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}` (B-149) | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` |
+| Capability reporting precedent | `DisplayCapabilities`/`ArtCapabilities` with `none()`/`all()`/`is_supported()`, `GuiError::UnsupportedCapability(String)` identifiers | `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/error.rs` |
 
 **Gaps this contract closes (none of these exist):** a print service; a `PrintCapabilities`
 report; a `PrintDevice` enumeration; a print-setup dialog; a preview surface; a paginated
@@ -58,7 +58,7 @@ in `src/` or `examples/`**. The `CanvasRecorder` is a frozen prototype in
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
 Shared vocabulary in a new portable module (proposal: `src/print.rs`, mirroring
-`src/displays.rs`; the exact module name is an implementation-phase decision):
+`crates/nrg-core/src/displays.rs`; the exact module name is an implementation-phase decision):
 
 ```rust
 pub struct PrintCapabilities {           // honest per-backend report; defaults all-false
