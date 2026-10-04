@@ -1,4 +1,4 @@
-#![cfg(all(target_os = "windows", feature = "windows-backend"))]
+#![cfg(target_os = "windows")]
 #![warn(unsafe_op_in_unsafe_fn)]
 
 use std::cell::Cell;
