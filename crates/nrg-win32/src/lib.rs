@@ -12005,11 +12005,14 @@ impl Win32Backend {
     /// Whether `widget_id` is a page hosted by a `Tabs` control. Such pages
     /// are positioned and sized exclusively by `layout_tab_pages` inside the
     /// control's display area, so the shared layout's taffy-derived geometry
-    /// must not move them over the tab strip (B-862).
+    /// must not move them over the tab strip (B-862). A child of a `Tabs`
+    /// widget is always one of its registered pages, so the parent lookup is
+    /// exact and O(1).
     fn is_tab_page(&self, widget_id: WidgetId) -> bool {
-        self.tab_pages
-            .values()
-            .any(|pages| pages.contains(&widget_id))
+        self.widget_parents
+            .get(&widget_id)
+            .and_then(|parent| self.widgets.get(parent))
+            .is_some_and(|parent| parent.kind == WidgetKind::Tabs)
     }
 
     /// Joins one `WM_CHAR` UTF-16 code unit into portable text: surrogate
