@@ -517,8 +517,9 @@ pub fn resample_rgba(
 /// Scales a straight-alpha RGBA raster to fit a transparent `edge`-sized
 /// square, preserving the aspect ratio and centering the result. Native icons
 /// are square in practice; this keeps non-square assets well-formed.
-#[allow(dead_code)]
-pub(crate) fn resample_rgba_centered(
+///
+/// Public because the native backend crates (GTK, Win32, Cocoa) share it.
+pub fn resample_rgba_centered(
     source: &[u8],
     source_width: u32,
     source_height: u32,
