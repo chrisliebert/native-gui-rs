@@ -40,7 +40,7 @@ verified non-visually beyond the viewport.
 Two generations of APIs matter, and one naming correction matters for the roadmap:
 
 - **MSAA (oleacc.h)**: the base `IAccessible` interface (name/role/state/location, child
-  enumeration) is what `NgrsAccessible` implements (T1). The `Oleacc.h` interface index lists
+  enumeration) is what `NrgAccessible` implements (T1). The `Oleacc.h` interface index lists
   only `IAccessible`, `IAccessibleHandler`, `IAccessibleWindowlessSite`, `IAccIdentity`,
   `IAccPropServer`, `IAccPropServices` (T3) — **there is no `IAccessibleTable`/`IAccessibleTable2`
   in oleacc.h**. Those table interfaces belong to the **IAccessible2** specification family:
@@ -199,8 +199,8 @@ them.
 ## 8. Sources
 
 Repository (T1, read 2026-09-25): `crates/nrg-core/src/access.rs` (CAP-001 model and bridge rules);
-`crates/nrg-win32/src/lib.rs` (DataGrid class, `WM_PAINT` realization, `NgrsAccessible`,
-`NgrsUiaProvider`, `uia_control_type`; B-332 doc comment); `crates/nrg-gtk/src/lib.rs`
+`crates/nrg-win32/src/lib.rs` (DataGrid class, `WM_PAINT` realization, `NrgAccessible`,
+`NrgUiaProvider`, `uia_control_type`; B-332 doc comment); `crates/nrg-gtk/src/lib.rs`
 (`NativeDataGrid` drawing area, `grid_visible_anchor`, scroll helpers);
 `crates/nrg-cocoa/src/lib.rs` (collection bridge, `NSTableView`/`NSOutlineView` creation);
 `docs/backlog.md` (B-332 done, B-554 in flight, B-333 open);

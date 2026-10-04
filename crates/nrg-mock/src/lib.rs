@@ -1080,13 +1080,18 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+    fn set_data_grid_rows(
+        &mut self,
+        widget_id: WidgetId,
+        rows: Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.ensure_property(WidgetProperty::DataGridRows)?;
 
-        spec.data_grid_rows = rows.to_vec();
+        // Shares the manager's allocation instead of copying it (B-870).
+        spec.data_grid_rows = rows;
         *self.row_writes.entry(widget_id).or_insert(0) += 1;
         Ok(())
     }

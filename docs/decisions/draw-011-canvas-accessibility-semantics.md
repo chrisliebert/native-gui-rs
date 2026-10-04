@@ -335,7 +335,7 @@ In GTK4, accessibility is built around `GtkAccessible`. For custom drawing areas
 
 On macOS AppKit:
 
-1. **Child Array:** The `NGRSCanvasView` (subclass of `NSView`) overrides `accessibilityChildren` to return an `NSArray` of `NSAccessibilityElement` instances corresponding to the top-level nodes of `CanvasSemantics`.
+1. **Child Array:** The `NRGCanvasView` (subclass of `NSView`) overrides `accessibilityChildren` to return an `NSArray` of `NSAccessibilityElement` instances corresponding to the top-level nodes of `CanvasSemantics`.
 2. **Element Attributes:** Each `NSAccessibilityElement` defines:
    - `accessibilityRole`: mapped from `CanvasSemanticRole` (e.g. `NSAccessibilityButtonRole`, `NSAccessibilitySliderRole`, `NSAccessibilityGroupRole`).
    - `accessibilityLabel`: node `label`.
@@ -447,7 +447,7 @@ In accordance with `docs/quality/test-plan.md` (Level 4: Visual, interaction, an
 
 ### L3: Native Provider Probes (Win32 / GTK / Cocoa)
 - **Win32:** Call `WM_GETOBJECT` with `OBJID_CLIENT`; query `IRawElementProviderFragmentRoot`. Walk children via `Navigate(NavigateDirection_FirstChild)`; assert returned child count and properties match `CanvasSemantics`. Verify `ElementProviderFromPoint` returns expected node COM pointer.
-- **Cocoa:** Query `accessibilityChildren` on `NGRSCanvasView`; verify array length and inspect `accessibilityLabel` of children.
+- **Cocoa:** Query `accessibilityChildren` on `NRGCanvasView`; verify array length and inspect `accessibilityLabel` of children.
 - **GTK:** Inspect AT-SPI component interface over D-Bus test fixture.
 
 ### L4: End-to-End Assistive Scenarios

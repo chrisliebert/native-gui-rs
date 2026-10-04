@@ -162,7 +162,7 @@ flowchart TD
 - **Paint Pass:** In the draw function (`gtk_drawing_area_set_draw_func`), Cairo provides `cairo_clip_extents(cr)` indicating the clip region. If the backend retains the coalesced `CanvasDamage::Rect`, it applies `cairo_rectangle(cr, r.x, r.y, r.width, r.height)` and `cairo_clip(cr)` before issuing commands, preventing unneeded raster work.
 
 ### 3. macOS (Cocoa)
-- **Damage submission:** `NGRSCanvasView` calls `setNeedsDisplayInRect:(NSRect)`. Flipped coordinate conversion maps top-left Canvas DIPs to AppKit view bounds.
+- **Damage submission:** `NRGCanvasView` calls `setNeedsDisplayInRect:(NSRect)`. Flipped coordinate conversion maps top-left Canvas DIPs to AppKit view bounds.
 - **Paint Pass:** `drawRect:(NSRect)dirtyRect` receives the exact damaged slice. Core Graphics automatically clips the current `CGContext` to `dirtyRect`.
 
 ### 4. Headless Mock

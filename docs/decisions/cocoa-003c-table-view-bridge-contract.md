@@ -27,15 +27,15 @@ This contract defines the normative specification for the AppKit table-view coll
 
 ---
 
-## 2. Architecture of the NGRSTableBridge
+## 2. Architecture of the NRGTableBridge
 
 ### 2.1 Runtime Class Registration
 
-In `crates/nrg-cocoa/src/lib.rs`, a custom Objective-C class `NGRSTableBridge` is registered with the Objective-C runtime:
+In `crates/nrg-cocoa/src/lib.rs`, a custom Objective-C class `NRGTableBridge` is registered with the Objective-C runtime:
 ```rust
 let superclass = class!(NSObject);
-let mut decl = ClassDecl::new("NGRSTableBridge", superclass)
-    .expect("NGRSTableBridge class declaration");
+let mut decl = ClassDecl::new("NRGTableBridge", superclass)
+    .expect("NRGTableBridge class declaration");
 decl.add_ivar::<usize>("ngrsWidgetId");
 // Register explicit selector implementations:
 // ... Data Source methods ...
@@ -59,7 +59,7 @@ decl.register();
 
 ## 3. Objective-C Protocol and Selector Contract
 
-The `NGRSTableBridge` instance implements the exact selector signatures required by AppKit:
+The `NRGTableBridge` instance implements the exact selector signatures required by AppKit:
 
 ### 3.1 NSTableViewDataSource Methods
 
@@ -148,7 +148,7 @@ When `Ui::set_row_drag(widget_id, is_source, is_target)` is enabled:
 
 1. **Identity Release**: On `remove(widget_id)`:
    - Any retained `NSNumber` tokens associated with tree items are explicitly released.
-   - The `NGRSTableBridge` instance is detached from `[tableView setDelegate:nil]` and `[tableView setDataSource:nil]`.
+   - The `NRGTableBridge` instance is detached from `[tableView setDelegate:nil]` and `[tableView setDataSource:nil]`.
    - The table view is unhooked from its parent `NSScrollView`.
 2. **Zero Dangling Selectors**: Detaching delegate and data source pointers prior to view deallocation guarantees no asynchronous OS pump ticks trigger callbacks into destroyed Rust state.
 
@@ -210,7 +210,7 @@ UiEvent::Activated {
 
 | Scenario ID | Test Case | Target Assertion |
 |---|---|---|
-| `COCOA-TBL-001` | NSTableView Dynamic Class Creation | Verify `NGRSTableBridge` class registers successfully with runtime ivars. |
+| `COCOA-TBL-001` | NSTableView Dynamic Class Creation | Verify `NRGTableBridge` class registers successfully with runtime ivars. |
 | `COCOA-TBL-002` | List Row Population Count | Call `set_data_list_items` with 5 items; verify `numberOfRowsInTableView:` returns 5. |
 | `COCOA-TBL-003` | Cell String Value Vend | Request object value for row 2, col 0; verify returns matching `NSString`. |
 | `COCOA-TBL-004` | Selection Changed Single Event | Select row 3; verify `UiEvent::SelectionChanged { index: Some(3) }` is emitted. |

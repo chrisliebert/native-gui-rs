@@ -159,7 +159,7 @@ logical_height }` is a **legacy scene** until the implementation rows land:
 
 1. B-122–B-126 build the new model alongside it; current backends keep
    replaying legacy scenes (GTK Cairo, Win32 GDI since B-201, Cocoa
-   `NGRSCanvasView` since B-191).
+   `NRGCanvasView` since B-191).
 2. Legacy primitives map to the new vocabulary 1:1
    (`Rect`→fill/stroke rect, `Line`→path stroke, `Text`→layout once §8 lands,
    `Image { source: String }`→typed image resource).

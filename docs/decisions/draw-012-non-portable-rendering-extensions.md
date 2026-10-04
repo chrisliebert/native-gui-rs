@@ -51,7 +51,7 @@ In unconstrained frameworks, developers often reach for raw handles (e.g. `wxDC:
 | **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `crates/nrg-core/src/widgets.rs` | Exists; retains immutable `CanvasScene` |
 | **Win32 Canvas Replay** | GDI paint during `WM_PAINT` | `crates/nrg-win32/src/lib.rs` | Replays Rect/Line/Text; rejects Image |
 | **GTK4 Canvas Replay** | Cairo draw function on `GtkDrawingArea` | `crates/nrg-gtk/src/lib.rs` | Replays Rect/Line/Text; hard-coded white background |
-| **Cocoa Canvas Replay** | Core Graphics in `NGRSCanvasView.drawRect:` | `crates/nrg-cocoa/src/lib.rs` | Replays basic primitives in flipped coordinates |
+| **Cocoa Canvas Replay** | Core Graphics in `NRGCanvasView.drawRect:` | `crates/nrg-cocoa/src/lib.rs` | Replays basic primitives in flipped coordinates |
 | **Native Extension Traits** | None | - | **GAP**: No typed extension traits for Cairo, Direct2D, or Core Graphics |
 | **Scoped Context Access** | None | - | **GAP**: No callback-scoped borrow mechanism for native paint contexts |
 | **Panic Containment** | None on paint paths | `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` | **GAP**: Panics in native callbacks unwind across FFI |

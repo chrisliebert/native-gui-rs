@@ -88,7 +88,7 @@ The core milestone (backlog B-178) replaced the earlier free-function stub with
   GTK/Win32 gating model (`crates/nrg/src/lib.rs`).
 
 B-179 added native input translation and the menu/dialog/clipboard surface:
-runtime-declared Objective-C classes (`NGRSActionTarget`, `NGRSWindowDelegate`)
+runtime-declared Objective-C classes (`NRGActionTarget`, `NRGWindowDelegate`)
 push `Clicked`/`MenuItemSelected`/`WindowClosed`/`WindowResized` into a
 main-thread event queue drained by the pump. The window delegate implements
 `windowShouldClose:` for `set_close_guard`: guarded requests emit
@@ -109,7 +109,7 @@ B-191 added the dialog/canvas catalog: `SplitPane` (`NSSplitView`, with
 path as `SelectionChanged`), `AlertDialog` (a native button that shows the
 registered message as an `NSAlert` with an `NSAlertStyle` per level;
 `set_alert_level` updates the severity and `set_text` keeps the message in
-sync), and `Canvas` (an `NGRSCanvasView` ObjC subclass registered at runtime;
+sync), and `Canvas` (an `NRGCanvasView` ObjC subclass registered at runtime;
 `isFlipped` gives top-left scene coordinates and `drawRect:` replays
 `CanvasScene` Rect/Line/Text/Image primitives with
 `NSBezierPath`/`NSColor`/`NSString`/`NSImage`; `set_canvas_scene` stores the

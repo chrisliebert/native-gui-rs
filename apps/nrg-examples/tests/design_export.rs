@@ -367,7 +367,7 @@ fn save_reopen_generate_and_mock_preview_preserve_tree_and_properties() {
         )
         .unwrap();
     assert_eq!(
-        grid_spec.data_grid_rows,
+        grid_spec.data_grid_rows.as_ref().clone(),
         vec![vec!["Cell".to_owned(), "A|B".to_owned()]]
     );
     let image_spec = ui

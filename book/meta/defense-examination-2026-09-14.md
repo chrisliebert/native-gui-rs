@@ -124,7 +124,7 @@ polish. What else in the mapping tables deserves suspicion?
 **Assessment.** The tables were re-verified against `linux_gtk.rs` traps
 (`ComboBoxText`, `DrawingArea` canvases, `Entry` date pickers, `ListBox` trees) and
 `windows_win32.rs` class names (`TRACKBAR_CLASSW`, `UPDOWN_CLASSW`,
-`msctls_progress32`, `NgrsDataGrid`, `DATETIMEPICK_CLASSW`). The board notes the
+`msctls_progress32`, `NrgDataGrid`, `DATETIMEPICK_CLASSW`). The board notes the
 verification was *manual and incident-driven* and endorses R-6/B-378 as the durable
 answer.
 
