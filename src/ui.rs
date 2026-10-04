@@ -15,9 +15,9 @@ use crate::routes::Routes;
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::widgets::{
-    diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
+    diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, ClipboardImage, Color,
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    ImageFit, LabelAlignment, LabelWrap, RowDelta, RowKey, RowSet, TextRun, TreeItem, WidgetId, WidgetKind,
+    ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey, RowSet, TextRun, TreeItem, WidgetId, WidgetKind,
     WidgetProperty, WidgetSpec,
 };
 
@@ -253,6 +253,10 @@ pub trait Backend: TextMeasure {
     fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
         let _ = (widget_id, enabled);
         Ok(())
+    }
+    /// Enables/disables drop target support for files, URLs, and text (MD-004).
+    fn set_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        self.set_file_drop_target(widget_id, enabled)
     }
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
@@ -662,6 +666,10 @@ pub trait Backend: TextMeasure {
     fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
         Ok(None)
     }
+    /// Reads an image from the platform clipboard (MD-004), returning RGBA pixels and PNG bytes.
+    fn paste_image_from_clipboard(&mut self) -> GuiResult<Option<ClipboardImage>> {
+        Ok(None)
+    }
     /// Returns the platform-specific application data directory.
     fn data_dir(&self) -> GuiResult<PathBuf>;
     /// Sets tooltip text for a widget.
@@ -758,6 +766,10 @@ pub trait Backend: TextMeasure {
     /// Change notifications arrive as [`UiEvent::ThemeChanged`].
     fn system_theme_mode(&self) -> Option<ThemeMode> {
         None
+    }
+    /// Returns whether the OS high-contrast accessibility mode is active (B-832).
+    fn system_high_contrast(&self) -> bool {
+        false
     }
     /// Reports the lane's native stock-art support (CAP-004d).
     ///
@@ -955,6 +967,15 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedCapability(
             "set_rich_text_runs".to_owned(),
         ))
+    }
+
+    /// Sets inline images for a rich text widget (MD-005, B-800).
+    fn set_rich_text_images(
+        &mut self,
+        _widget_id: WidgetId,
+        _images: &[RichTextImage],
+    ) -> GuiResult<()> {
+        Ok(())
     }
 }
 
@@ -1579,6 +1600,17 @@ impl<B: Backend> Ui<B> {
         self.backend.set_rich_text_runs(widget_id, runs)
     }
 
+    /// Sets inline images on a `RichText` widget (MD-005, B-800).
+    pub fn set_rich_text_images(
+        &mut self,
+        widget_id: WidgetId,
+        images: &[RichTextImage],
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::RichTextImages)?;
+        spec.rich_text_images = images.to_vec();
+        self.backend.set_rich_text_images(widget_id, images)
+    }
+
     /// Updates checked state for a widget that supports it.
     pub fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::Checked)?;
@@ -1703,12 +1735,23 @@ impl<B: Backend> Ui<B> {
     /// (e.g. Windows Explorer, macOS Finder, GNOME Files/Nautilus) emit
     /// `UiEvent::FilesDropped { widget_id, paths }`.
     pub fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        self.set_drop_target(widget_id, enabled)
+    }
+
+    /// Enables or disables drop target support on a widget for files, URLs, and text (MD-004).
+    ///
+    /// When enabled, dropping files emits [`UiEvent::FilesDropped`], dropping
+    /// URLs emits [`UiEvent::UrlsDropped`], and dropping plain text emits
+    /// [`UiEvent::TextDropped`]. When dropped onto text widgets (such as
+    /// [`WidgetKind::RichText`] or [`WidgetKind::TextArea`]), the drop event
+    /// includes the character caret offset where the drop occurred.
+    pub fn set_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
         spec.file_drop_target = enabled;
-        self.backend.set_file_drop_target(widget_id, enabled)
+        self.backend.set_drop_target(widget_id, enabled)
     }
 
     /// Sets preferred dimensions for a widget.
@@ -1729,6 +1772,11 @@ impl<B: Backend> Ui<B> {
 
         spec.size = Some((width, height));
         self.sync_taffy_size(widget_id, width, height);
+        if self.layout_roots.contains(&widget_id) {
+            self.layout_root_sizes
+                .insert(widget_id, (width as f32, height as f32));
+            self.invalidate_layout(widget_id);
+        }
         self.backend.set_size(widget_id, width, height)
     }
 
@@ -2429,6 +2477,11 @@ impl<B: Backend> Ui<B> {
             }
             _ => Err(GuiError::UnsupportedWidget("paste_from_clipboard")),
         }
+    }
+
+    /// Pastes an image from the platform clipboard (MD-004), returning raw RGBA pixels and encoded PNG bytes.
+    pub fn paste_image_from_clipboard(&mut self) -> GuiResult<Option<ClipboardImage>> {
+        self.backend.paste_image_from_clipboard()
     }
 
     /// Sets preferred position for a widget.
@@ -3760,6 +3813,11 @@ impl<B: Backend> Ui<B> {
     /// (CAP-004c).
     pub fn system_theme_mode(&self) -> Option<ThemeMode> {
         self.backend.system_theme_mode()
+    }
+
+    /// Returns whether the OS high-contrast accessibility mode is active (B-832).
+    pub fn system_high_contrast(&self) -> bool {
+        self.backend.system_high_contrast()
     }
 
     /// Resolves a portable stock icon at the 96 dpi baseline (CAP-004d).

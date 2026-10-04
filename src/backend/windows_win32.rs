@@ -11837,7 +11837,7 @@ impl Win32Backend {
                 if let Some(mode) = self.system_theme_mode() {
                     if self.last_system_theme != Some(mode) {
                         self.last_system_theme = Some(mode);
-                        return Some(UiEvent::ThemeChanged { mode });
+                        return Some(UiEvent::ThemeChanged { mode, high_contrast: self.system_high_contrast() });
                     }
                 }
                 return None;
@@ -21626,7 +21626,7 @@ mod tests {
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { backend.map_message_to_event(&broadcast) },
-            Some(UiEvent::ThemeChanged { mode: current })
+            Some(UiEvent::ThemeChanged { mode: current, high_contrast: backend.system_high_contrast() })
         );
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.

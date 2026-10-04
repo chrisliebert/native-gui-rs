@@ -236,6 +236,18 @@ pub enum UiEvent {
         widget_id: WidgetId,
         paths: Vec<String>,
     },
+    /// URLs dropped onto a window or widget (e.g. from an external browser or link drag; MD-004).
+    UrlsDropped {
+        widget_id: WidgetId,
+        urls: Vec<String>,
+        offset: Option<usize>,
+    },
+    /// Plain text dropped onto a window or widget (MD-004).
+    TextDropped {
+        widget_id: WidgetId,
+        text: String,
+        offset: Option<usize>,
+    },
     WindowResized {
         widget_id: WidgetId,
         width: i32,
@@ -352,6 +364,7 @@ pub enum UiEvent {
     /// preference can always be re-read through `Ui::system_theme_mode`.
     ThemeChanged {
         mode: ThemeMode,
+        high_contrast: bool,
     },
     /// The window's display metrics changed (CAP-005): a DPI or monitor
     /// transition was observed.

@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
 
 use crate::access::AccessibilitySpec;
 use crate::artprov::IconRole;
@@ -89,7 +88,8 @@ pub enum GpuDegradationPolicy {
 
 /// Cross-platform widget kinds supported by the abstraction layer.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum WidgetKind {
     Window,
     Container,
@@ -315,6 +315,8 @@ pub enum WidgetProperty {
     LabelWrap,
     /// Rich text styled runs (`RichText`, MD-003a, B-795).
     RichTextRuns,
+    /// Inline images in rich text (`RichText`, MD-005, B-800).
+    RichTextImages,
 }
 
 impl WidgetProperty {
@@ -375,6 +377,7 @@ impl WidgetProperty {
         WidgetProperty::LabelWrap,
         WidgetProperty::RichTextRuns,
         WidgetProperty::PlaceholderText,
+        WidgetProperty::RichTextImages,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -471,7 +474,7 @@ impl WidgetProperty {
             | WidgetProperty::CalendarFirstDayOfWeek
             | WidgetProperty::CalendarSelectionMode => &[WidgetKind::Calendar],
             WidgetProperty::LabelAlignment | WidgetProperty::LabelWrap => &[WidgetKind::Label],
-            WidgetProperty::RichTextRuns => &[WidgetKind::RichText],
+            WidgetProperty::RichTextRuns | WidgetProperty::RichTextImages => &[WidgetKind::RichText],
             WidgetProperty::PlaceholderText => &[WidgetKind::TextInput],
         }
     }
@@ -535,6 +538,7 @@ impl WidgetProperty {
             WidgetProperty::LabelWrap => "set_label_wrap",
             WidgetProperty::RichTextRuns => "set_rich_text_runs",
             WidgetProperty::PlaceholderText => "set_placeholder_text",
+            WidgetProperty::RichTextImages => "set_rich_text_images",
         }
     }
 
@@ -557,7 +561,8 @@ impl WidgetKind {
 }
 
 /// A Gregorian calendar date with year, month (1..=12), and day (1..=31) (CAP-024).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CalendarDate {
     pub year: i32,
     pub month: u32,
@@ -602,7 +607,8 @@ impl CalendarDate {
 }
 
 /// The first day of the week convention used in calendar views (CAP-024).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CalendarFirstDayOfWeek {
     /// Follow host platform or locale default convention.
     #[default]
@@ -614,7 +620,8 @@ pub enum CalendarFirstDayOfWeek {
 }
 
 /// Date selection mode supported by a calendar widget (CAP-024).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CalendarSelectionMode {
     /// Exactly one date can be selected at a time.
     #[default]
@@ -626,7 +633,8 @@ pub enum CalendarSelectionMode {
 }
 
 /// Text alignment for `WidgetKind::Label` (B-805).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum LabelAlignment {
     /// Left-aligned text (default).
     #[default]
@@ -638,7 +646,8 @@ pub enum LabelAlignment {
 }
 
 /// Word-wrap behavior for `WidgetKind::Label` (B-805).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum LabelWrap {
     /// No line wrapping (default).
     #[default]
@@ -699,7 +708,8 @@ impl From<LabelAlignment> for TextAlignment {
 }
 
 /// Direction used by container widgets to stack their children.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ContainerDirection {
     /// Stack children top-to-bottom.
     Vertical,
@@ -708,7 +718,8 @@ pub enum ContainerDirection {
 }
 
 /// Alert severity for `WidgetKind::AlertDialog`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum AlertLevel {
     Info,
     Warning,
@@ -719,7 +730,8 @@ pub enum AlertLevel {
 ///
 /// Every mode centers its result; `None` draws at the image's natural size
 /// (one image pixel per device-independent pixel) and clips to the widget.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ImageFit {
     /// Scale uniformly so both axes fit (letterbox on the shorter axis).
     #[default]
@@ -745,7 +757,8 @@ impl ImageFit {
 }
 
 /// What a `WidgetKind::FileChooserDialog` lets the user pick (PG-103).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum FileChooserMode {
     /// Pick an existing file (the historical behavior).
     #[default]
@@ -768,7 +781,8 @@ impl FileChooserMode {
 }
 
 /// RGB background color used for widget styling.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Color {
     pub r: u8,
     pub g: u8,
@@ -783,7 +797,8 @@ impl Color {
 }
 
 /// Visual and semantic style attributes for a text run in a rich text widget (MD-003a, B-795).
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TextStyle {
     pub bold: bool,
     pub italic: bool,
@@ -884,7 +899,8 @@ impl TextStyle {
 }
 
 /// A styled run of text spanning a byte range within a rich text widget (MD-003a, B-795).
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TextRun {
     pub range: std::ops::Range<usize>,
     pub style: TextStyle,
@@ -895,6 +911,170 @@ impl TextRun {
     pub fn new(range: std::ops::Range<usize>, style: TextStyle) -> Self {
         Self { range, style }
     }
+}
+
+/// An inline image rendered in-flow within a rich text widget (MD-005, B-800).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct RichTextImage {
+    pub offset: usize,
+    pub source: String,
+    pub max_width: Option<u32>,
+}
+
+impl RichTextImage {
+    /// Creates a new inline image description at `offset` with `source` and optional `max_width`.
+    pub fn new(offset: usize, source: impl Into<String>, max_width: Option<u32>) -> Self {
+        Self {
+            offset,
+            source: source.into(),
+            max_width,
+        }
+    }
+}
+
+/// Raw image payload from the system clipboard or screenshot buffer (B-799, MD-004).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct ClipboardImage {
+    pub width: u32,
+    pub height: u32,
+    /// Raw RGBA8 pixel bytes (row-major, 4 bytes per pixel: [R, G, B, A, ...]).
+    pub rgba: Vec<u8>,
+    /// Encoded PNG image bytes (from native clipboard or encoded on demand).
+    pub png_bytes: Vec<u8>,
+}
+
+impl ClipboardImage {
+    /// Creates a new `ClipboardImage` from raw RGBA8 pixels, automatically encoding PNG bytes.
+    pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Self {
+        let png_bytes = encode_rgba_to_png(width, height, &rgba);
+        Self {
+            width,
+            height,
+            rgba,
+            png_bytes,
+        }
+    }
+
+    /// Creates a `ClipboardImage` with pre-encoded PNG bytes.
+    pub fn with_png(width: u32, height: u32, rgba: Vec<u8>, png_bytes: Vec<u8>) -> Self {
+        Self {
+            width,
+            height,
+            rgba,
+            png_bytes,
+        }
+    }
+}
+
+/// Pure, dependency-free RGBA to PNG encoder (MD-004).
+pub fn encode_rgba_to_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
+    fn crc32(data: &[u8]) -> u32 {
+        let mut crc = 0xFFFF_FFFFu32;
+        for &byte in data {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                let mask = (crc & 1).wrapping_neg();
+                crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+            }
+        }
+        !crc
+    }
+
+    fn adler32(data: &[u8]) -> u32 {
+        let mut s1 = 1u32;
+        let mut s2 = 0u32;
+        for &byte in data {
+            s1 = (s1 + u32::from(byte)) % 65521;
+            s2 = (s2 + s1) % 65521;
+        }
+        (s2 << 16) | s1
+    }
+
+    let mut out = Vec::new();
+    out.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+
+    // IHDR
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend_from_slice(&width.to_be_bytes());
+    ihdr.extend_from_slice(&height.to_be_bytes());
+    ihdr.push(8); // 8-bit depth
+    ihdr.push(6); // color type 6: RGBA
+    ihdr.push(0); // compression 0
+    ihdr.push(0); // filter 0
+    ihdr.push(0); // interlace 0
+
+    let mut ihdr_chunk = Vec::new();
+    ihdr_chunk.extend_from_slice(b"IHDR");
+    ihdr_chunk.extend_from_slice(&ihdr);
+    let ihdr_crc = crc32(&ihdr_chunk);
+
+    out.extend_from_slice(&(ihdr.len() as u32).to_be_bytes());
+    out.extend_from_slice(&ihdr_chunk);
+    out.extend_from_slice(&ihdr_crc.to_be_bytes());
+
+    // Scanlines with filter byte 0 (None)
+    let w_bytes = (width as usize) * 4;
+    let mut raw = Vec::with_capacity((height as usize) * (w_bytes + 1));
+    for y in 0..(height as usize) {
+        raw.push(0); // Filter type 0
+        let start = y * w_bytes;
+        let end = (start + w_bytes).min(rgba.len());
+        if start < rgba.len() {
+            raw.extend_from_slice(&rgba[start..end]);
+            if end - start < w_bytes {
+                raw.resize(raw.len() + (w_bytes - (end - start)), 0);
+            }
+        } else {
+            raw.resize(raw.len() + w_bytes, 0);
+        }
+    }
+
+    // zlib stream: 0x78, 0x01 (deflate uncompressed)
+    let mut zlib = Vec::new();
+    zlib.push(0x78);
+    zlib.push(0x01);
+
+    let chunks: Vec<&[u8]> = if raw.is_empty() {
+        vec![&[]]
+    } else {
+        raw.chunks(65535).collect()
+    };
+    let total_chunks = chunks.len();
+    for (i, chunk) in chunks.iter().enumerate() {
+        let is_final = i == total_chunks - 1;
+        let header = if is_final { 0x01 } else { 0x00 };
+        zlib.push(header);
+        let len = chunk.len() as u16;
+        let nlen = !len;
+        zlib.extend_from_slice(&len.to_le_bytes());
+        zlib.extend_from_slice(&nlen.to_le_bytes());
+        zlib.extend_from_slice(chunk);
+    }
+    let adler = adler32(&raw);
+    zlib.extend_from_slice(&adler.to_be_bytes());
+
+    // IDAT
+    let mut idat_chunk = Vec::new();
+    idat_chunk.extend_from_slice(b"IDAT");
+    idat_chunk.extend_from_slice(&zlib);
+    let idat_crc = crc32(&idat_chunk);
+
+    out.extend_from_slice(&(zlib.len() as u32).to_be_bytes());
+    out.extend_from_slice(&idat_chunk);
+    out.extend_from_slice(&idat_crc.to_be_bytes());
+
+    // IEND
+    let mut iend_chunk = Vec::new();
+    iend_chunk.extend_from_slice(b"IEND");
+    let iend_crc = crc32(&iend_chunk);
+
+    out.extend_from_slice(&0u32.to_be_bytes());
+    out.extend_from_slice(&iend_chunk);
+    out.extend_from_slice(&iend_crc.to_be_bytes());
+
+    out
 }
 
 /// Rectangle geometry used by `CanvasScene` primitives.
@@ -1202,7 +1382,8 @@ pub fn diff_rows(old_rows: &[RowSet], new_rows: &[RowSet]) -> GuiResult<RowDelta
 }
 
 /// Text alignment for widgets and grid cells.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum TextAlignment {
     Left,
     Center,
@@ -1428,6 +1609,8 @@ pub struct WidgetSpec {
     pub label_wrap: LabelWrap,
     /// Styled text runs for rich text widgets (MD-003a, B-795).
     pub rich_text_runs: Vec<TextRun>,
+    /// Inline images for rich text widgets (MD-005, B-800).
+    pub rich_text_images: Vec<RichTextImage>,
 }
 
 impl WidgetSpec {
@@ -1500,6 +1683,7 @@ impl WidgetSpec {
             label_alignment: LabelAlignment::default(),
             label_wrap: LabelWrap::default(),
             rich_text_runs: Vec::new(),
+            rich_text_images: Vec::new(),
             placeholder_text: None,
         }
     }
@@ -1845,6 +2029,12 @@ impl WidgetSpec {
     /// Sets the styled text runs for rich text widgets (MD-003a, B-795).
     pub fn with_rich_text_runs(mut self, runs: impl IntoIterator<Item = TextRun>) -> Self {
         self.rich_text_runs = runs.into_iter().collect();
+        self
+    }
+
+    /// Sets the inline images for rich text widgets (MD-005, B-800).
+    pub fn with_rich_text_images(mut self, images: impl IntoIterator<Item = RichTextImage>) -> Self {
+        self.rich_text_images = images.into_iter().collect();
         self
     }
 
@@ -2326,6 +2516,35 @@ mod tests {
         );
     }
 
+    #[test]
+    fn rich_text_images_widget_spec() {
+        let img = RichTextImage::new(10, "assets/diagram.png", Some(640));
+        assert_eq!(img.offset, 10);
+        assert_eq!(img.source, "assets/diagram.png");
+        assert_eq!(img.max_width, Some(640));
+
+        let spec = WidgetSpec::new(WidgetId(31), WidgetKind::RichText)
+            .with_rich_text_images(vec![img.clone()]);
+        assert_eq!(spec.kind, WidgetKind::RichText);
+        assert_eq!(spec.rich_text_images, vec![img]);
+
+        // Property checks
+        assert!(spec.ensure_property(WidgetProperty::RichTextImages).is_ok());
+        assert!(spec.requires_property(WidgetProperty::RichTextImages).is_ok());
+        assert_eq!(WidgetProperty::RichTextImages.name(), "set_rich_text_images");
+        assert_eq!(WidgetProperty::RichTextImages.operation(), "set_rich_text_images");
+
+        let button_spec = WidgetSpec::new(WidgetId(32), WidgetKind::Button);
+        assert_eq!(
+            button_spec.ensure_property(WidgetProperty::RichTextImages),
+            Err(GuiError::UnsupportedWidget("set_rich_text_images"))
+        );
+        assert_eq!(
+            button_spec.requires_property(WidgetProperty::RichTextImages),
+            Err(GuiError::UnsupportedWidget("set_rich_text_images"))
+        );
+    }
+
     /// Compile-time exhaustive index for [`WidgetProperty`] (THEOREM-001).
     ///
     /// Adding a variant without listing it here fails to compile, which
@@ -2389,6 +2608,7 @@ mod tests {
             WidgetProperty::LabelWrap => 52,
             WidgetProperty::RichTextRuns => 53,
             WidgetProperty::PlaceholderText => 54,
+            WidgetProperty::RichTextImages => 55,
         }
     }
 

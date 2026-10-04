@@ -21,11 +21,11 @@
 
 use std::fmt;
 
-use serde::{Deserialize, Serialize};
 
 use crate::widgets::Color;
 
 /// Serde default for the `true`-by-default preference flags.
+#[cfg_attr(not(feature = "serde"), allow(dead_code))]
 const fn default_true() -> bool {
     true
 }
@@ -87,7 +87,8 @@ pub type PickerResult<T> = Result<T, PickerError>;
 /// Additive to the RGB-only [`Color`]: converting from [`Color`] is opaque
 /// (`a = 255`), and the reverse conversion drops the alpha channel — the loss
 /// stays visible in the call site instead of hiding behind an implicit cast.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Rgba {
     /// Red channel.
     pub r: u8,
@@ -160,8 +161,9 @@ impl From<Rgba> for Color {
 }
 
 /// Font weight steps available to the portable font descriptor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum FontWeight {
     /// Thinnest stroke.
     Thin,
@@ -200,7 +202,8 @@ impl FontWeight {
 /// This descriptor is also the base the Canvas text work (DRAW-008, B-126)
 /// consumes; fallback chains, stretch, and variable-font axes stay out of the
 /// portable tier.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FontDescriptor {
     /// Font family name, for example `Inter`.
     pub family: String,
@@ -253,16 +256,17 @@ impl FontDescriptor {
 }
 
 /// Optional font effects a dialog can offer (capability group F2).
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FontEffects {
     /// Underline the text.
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub underline: bool,
     /// Strike the text through.
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub strikeout: bool,
     /// Foreground colour, when the lane supports it.
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub color: Option<Color>,
 }
 
@@ -272,18 +276,19 @@ pub struct FontEffects {
 /// restore dialog preferences without backend help; on accept the initial
 /// colour is refreshed through [`Self::remember_accepted`] so reopening starts
 /// where the user left off.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ColorDialogData {
     /// The colour the dialog opens with; refreshed on accept.
     pub initial: Rgba,
     /// Application-owned custom palette entries (at most [`MAX_CUSTOM_COLORS`]).
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub custom: Vec<Rgba>,
     /// Whether the full chooser is requested instead of the basic palette.
-    #[serde(default = "default_true")]
+    #[cfg_attr(feature = "serde", serde(default = "default_true"))]
     pub full_mode: bool,
     /// Whether an alpha chooser is requested (capability-gated per lane).
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub show_alpha: bool,
 }
 
@@ -338,24 +343,25 @@ impl Default for ColorDialogData {
 }
 
 /// Serializable preferences and current state of a font dialog (F1-F2).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FontDialogData {
     /// The font the dialog opens with; refreshed on accept.
     pub initial: FontDescriptor,
     /// The effect toggles shown and echoed with the selection.
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub effects: FontEffects,
     /// Whether effect controls are requested (capability-gated variants).
-    #[serde(default = "default_true")]
+    #[cfg_attr(feature = "serde", serde(default = "default_true"))]
     pub show_effects: bool,
     /// Inclusive minimum point size, when the caller restricts the range.
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub min_size_pt: Option<f32>,
     /// Inclusive maximum point size, when the caller restricts the range.
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub max_size_pt: Option<f32>,
     /// Whether only fixed-pitch families may be chosen.
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub fixed_pitch_only: bool,
 }
 
@@ -436,6 +442,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn font_weight_ids_are_stable_and_match_serde() {
         let all = [
             FontWeight::Thin,
@@ -603,6 +610,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn dialog_preferences_round_trip_and_default_optional_fields() {
         let mut colors = ColorDialogData::new(Rgba::new(4, 5, 6, 255));
         colors.push_custom(Rgba::new(7, 8, 9, 255)).unwrap();

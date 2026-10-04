@@ -14,7 +14,6 @@
 
 use std::fmt;
 
-use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "property-grid")]
 use crate::error::GuiError;
@@ -26,7 +25,8 @@ use crate::WidgetId;
 use crate::properties::{PropertyId, PropertyModel, PropertyValue};
 
 /// The feature-gated advanced-control families (ADV-002).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum AdvancedFamily {
     /// Typed property inspection and editing (`property-grid`).
     PropertyGrid,
@@ -51,7 +51,8 @@ impl AdvancedFamily {
 ///
 /// A version report is required whenever a capability record carries an
 /// engine, so bug reports and diagnostics pages can name the exact provider.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct EngineInfo {
     /// Engine or provider name.
     pub name: String,
@@ -189,7 +190,8 @@ impl DecisionToken {
 ///
 /// Allocated by [`Ui`] (monotonic per instance) so two backends in one
 /// process cannot collide; apps never mint ids.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct OperationId(pub u64);
 
 impl fmt::Display for OperationId {

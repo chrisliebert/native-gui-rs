@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
+use crate::widgets::RichTextImage;
 use crate::artprov::IconRole;
 use crate::error::{GuiError, GuiResult};
 use crate::events::AccessibleNotification;
@@ -110,6 +111,8 @@ pub struct MockBackend {
     /// Row slot minted for each submenu by the shared model, so submenu rows
     /// live in the same ordered list as items without sharing their id space.
     pub menu_submenu_slots: HashMap<MenuId, MenuItemId>,
+    /// Inline images recorded by .
+    pub rich_text_images: HashMap<WidgetId, Vec<RichTextImage>>,
     pub last_canvas_scene: Option<crate::CanvasScene>,
     /// Last surface recorded by `set_canvas_surface` (PA-101a).
     pub last_canvas_surface: Option<crate::CanvasSurface>,
@@ -230,7 +233,10 @@ impl MockBackend {
     pub fn inject_system_theme_mode(&mut self, mode: crate::ThemeMode) {
         self.system_theme = Some(mode);
         self.theme_capabilities = crate::ThemeCapabilities::all();
-        self.push_event(UiEvent::ThemeChanged { mode });
+        self.push_event(UiEvent::ThemeChanged {
+            mode,
+            high_contrast: self.system_high_contrast(),
+        });
     }
 
     /// Installs the display fixture reported by `displays` (CAP-005).
@@ -862,6 +868,20 @@ impl Backend for MockBackend {
         };
         spec.ensure_property(WidgetProperty::RichTextRuns)?;
         spec.rich_text_runs = runs.to_vec();
+        Ok(())
+    }
+
+    fn set_rich_text_images(
+        &mut self,
+        widget_id: WidgetId,
+        images: &[RichTextImage],
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::RichTextImages)?;
+        spec.rich_text_images = images.to_vec();
+        self.rich_text_images.insert(widget_id, images.to_vec());
         Ok(())
     }
 

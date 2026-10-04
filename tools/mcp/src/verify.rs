@@ -146,6 +146,23 @@ static STATIC_LANES: &[LaneSpec] = &[
         exit_criteria: "exit 0",
     },
     LaneSpec {
+        id: "check_tests_win32",
+        description: "Cross-target type-check of the Win32 *test* surface (B-833); runs off-Windows so a `tests/` target that only compiles on stable Windows is caught before a native runner.",
+        program: "cargo",
+        args: [
+            "check",
+            "--target",
+            "x86_64-pc-windows-msvc",
+            "--features",
+            "windows-backend",
+            "--tests",
+        ]
+        .as_slice(),
+        platforms: &[],
+        default_timeout_secs: 900,
+        exit_criteria: "exit 0; needs the x86_64-pc-windows-msvc target installed",
+    },
+    LaneSpec {
         id: "gtk_lib_check",
         description: "Check the GTK4 backend library (Linux lane).",
         program: "cargo",
@@ -500,8 +517,14 @@ static PATH_RULES: &[PathRule] = &[
     PathRule {
         prefixes: &["examples/common/"],
         suffixes: &[],
-        lanes: &["mock_tests", "check_examples"],
-        reason: "shared example cores are covered by the Mock suite and example checks",
+        lanes: &["mock_tests", "check_examples", "check_tests_win32"],
+        reason: "shared example cores are covered by the Mock suite and example checks; cross-target Win32 test-surface check catches a target-gated unstable API pulled into a test target (B-833)",
+    },
+    PathRule {
+        prefixes: &["tests/"],
+        suffixes: &[],
+        lanes: &["check_tests_win32"],
+        reason: "test targets must type-check on the Win32 test surface, cross-target (B-833)",
     },
     PathRule {
         prefixes: &["docs/backlog.md"],

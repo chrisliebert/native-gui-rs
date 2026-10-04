@@ -97,7 +97,8 @@ native backend feature when you are ready to open a window.
 
 - Use `TextInput` for single-line values (short fields and compact forms).
 - Use `TextArea` for multiline editing with word wrap (notes, descriptions, and longer text).
-- Both are updated with `Ui::set_text(...)` and emit `UiEvent::TextChanged`.
+- Use `RichText` for styled documents with inline formatting runs (`TextRun`), links, and in-flow images.
+- All are updated with `Ui::set_text(...)` and emit `UiEvent::TextChanged`.
 
 ### Vulkan canvas
 
@@ -463,6 +464,7 @@ See the complete [Embedding Guide](docs/guides/embedding-nrg.md) for target-spec
 
 ### App-style demo
 
+- `gui_markpad` — native Markdown word processor (WordPad-style with `.md` native format): live-rendered Typora/Obsidian-style preview, drag-and-drop of files, URLs, and text, clipboard image pasting into `assets/`, ArtProvider toolbar icons, multi-level undo/redo, and table formatting.
 - `gui_calculator`
 - `gui_notepad` — minimal notepad clone (backend-agnostic document core, File/Edit menus, open/save, undo/redo, find & replace, recent files). Headless twin: `mock_notepad`.
 - `gui_todo_board` — kanban TODO board (To Do / In Progress / Done) built as the project-template starting point: backend-agnostic app core, JSON persistence, native menus, progress tracking. Headless coverage via Mock backend tests.

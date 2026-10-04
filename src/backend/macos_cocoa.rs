@@ -1410,7 +1410,10 @@ unsafe extern "C-unwind" fn handle_appearance_change(_this: id, _cmd: Sel, _noti
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         if let Some(mode) = effective_theme_mode(NSApp()) {
-            push_bridged_event(UiEvent::ThemeChanged { mode });
+            push_bridged_event(UiEvent::ThemeChanged {
+                mode,
+                high_contrast: false,
+            });
         }
     }
 }
