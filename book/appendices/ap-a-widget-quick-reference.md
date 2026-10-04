@@ -134,7 +134,7 @@ same native control the `gui_widget_*` pairs would show.
 `set_accessible_description`), art (`stock_icon`, `native_stock_icon`),
 lifecycle (`show`, `hide`, `remove`, `set_enabled`, `activate`, `reparent`).
 
-**Canary contract:** `tests/functional_flow.rs` enumerates every kind above; adding
+**Canary contract:** `crates/nrg/tests/functional_flow.rs` enumerates every kind above; adding
 a variant without updating it fails the suite (Chapter 23).
 
 *Sources:* `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `docs/reference/widget-reference.md`,

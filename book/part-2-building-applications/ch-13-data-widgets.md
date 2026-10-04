@@ -173,7 +173,7 @@ including computed totals. Empty selections and clipboard errors produce a
 status message without overwriting the selection line.
 
 > **Platform note.** GTK mouse gestures and exact clipboard text are verified by
-> the ignored X11 test in `tests/spreadsheet_selection.rs` (run explicitly under
+> the ignored X11 test in `apps/nrg-examples/tests/spreadsheet_selection.rs` (run explicitly under
 > Xvfb with xdotool). Win32 is cross-target compile-checked on Linux; its native
 > runtime check remains a Windows-host task. Cocoa still selects whole rows and
 > the shell says so rather than presenting row highlights as cell selection
@@ -404,6 +404,6 @@ all, and the shell's half is three lines that cannot go wrong quietly.
 *Sources:* `crates/nrg-core/src/widgets.rs` (`TreeItem`, `DataGridModel`, `GridCell*`),
 `crates/nrg-core/src/ui.rs` (content/selection/drag APIs), `examples/common/data_grid_demo.rs`,
 `examples/common/file_manager_core.rs`, `examples/gui_widget_data_grid.rs`,
-`examples/common/csv_editor/**`, `tests/csv_interaction.rs`.
+`examples/common/csv_editor/**`, `apps/nrg-examples/tests/csv_interaction.rs`.
 
 **Next:** [Chapter 14 — Canvas, Surfaces, and Custom Painting](ch-14-canvas-and-painting.md) →

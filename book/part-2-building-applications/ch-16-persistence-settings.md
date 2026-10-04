@@ -207,12 +207,12 @@ you *skipped*; migrate one step at a time and the chain stays trivial.
 The CSV workbench foundation (`examples/common/csv_editor/`, B-701) separates
 bounded buffered source reads from a disk-backed offset index and quota-managed
 scratch files. Checked 64-bit offsets, cancellation and observable source changes
-have deterministic tests in `tests/csv_storage.rs`. The phase-1 parser (B-702)
+have deterministic tests in `apps/nrg-examples/tests/csv_storage.rs`. The phase-1 parser (B-702)
 streams through `csv-core` with bounded preview/sniffing and disk-backed logical
 record offsets. You confirm ambiguous delimiter/header choices explicitly;
 invalid UTF-8, malformed quoting and oversized fields/records produce located
 errors and an incomplete browsing state, not a complete editable import.
-`tests/csv_parser.rs` covers real-file cases including BOM/newline metadata,
+`apps/nrg-examples/tests/csv_parser.rs` covers real-file cases including BOM/newline metadata,
 ragged widths, leading zeros, cancellation and page-boundary records.
 
 Phase 2 (B-703) adds `CsvEditorDocument`: it keeps the parsed source immutable,
@@ -266,7 +266,7 @@ identity rather than offering an unverified Undo.
 `examples/common/file_manager_bookmarks.rs`, `examples/gui_preferences.rs`,
 `examples/common/calendar_planner_core.rs`, `examples/gui_calendar_planner.rs`,
 `examples/mock_calendar_planner.rs`, `examples/mock_todo_board.rs`,
-`examples/common/csv_editor/**`, `tests/csv_storage.rs`, `tests/csv_parser.rs`,
-`tests/csv_document.rs`, `docs/guides/backend-development.md` (Mock data dir).
+`examples/common/csv_editor/**`, `apps/nrg-examples/tests/csv_storage.rs`, `apps/nrg-examples/tests/csv_parser.rs`,
+`apps/nrg-examples/tests/csv_document.rs`, `docs/guides/backend-development.md` (Mock data dir).
 
 **Next:** [Part III — The Backends](../part-3-backends/00-part-intro.md) →

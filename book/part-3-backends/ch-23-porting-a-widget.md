@@ -189,7 +189,7 @@ python scripts/check_example_coverage.py
 
 Three additions, all mandatory:
 
-1. **The canary.** `tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show`
+1. **The canary.** `crates/nrg/tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show`
    enumerates *every* `WidgetKind`; a new kind that is not added there fails the
    suite. This is the single most effective guard in the repository — forgetting a
    kind is a compile-or-test failure, not a discovery months later.

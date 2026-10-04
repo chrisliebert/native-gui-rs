@@ -128,7 +128,7 @@ Chapter 12 covers the newly expanded CLDR-lite plural engine and string-level Bi
 Chapter 24 (`ch-24-test-matrix.md`) defines the verification levels:
 - L0: Compile-check (`cargo check --examples`)
 - L1: Unit tests on pure models (`#[cfg(test)]`)
-- L2: Headless mock functional flows (`tests/functional_flow.rs`)
+- L2: Headless mock functional flows (`crates/nrg/tests/functional_flow.rs`)
 - L3: Headless native smoke under Xvfb / PowerShell runners
 - L4: Visual screenshot manifest and pixel verification
 

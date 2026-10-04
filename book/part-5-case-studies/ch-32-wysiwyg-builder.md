@@ -282,7 +282,7 @@ allocations the panes scroll instead of rescaling design coordinates.
 
 You use the shared Ui sizing/scrolling methods and public Taffy tree; the
 example contains no platform layout workaround. Mock regressions in
-`tests/dialog_layout_regression.rs` include an actual notebook page, root
+`apps/nrg-examples/tests/dialog_layout_regression.rs` include an actual notebook page, root
 growth/shrink policy and status bounds. A separate GTK4 capture verifies the
 960x600 native window, complete footer and seeded preview. Win32 and Cocoa
 runtime adoption evidence still requires their native hosts.
@@ -302,7 +302,7 @@ A generated project contains its manifest, run instructions, saved design and
 a `main.rs` source file. Its `nrg` dependency names the current checkout explicitly:
 moving the project requires updating that path. Default features run the
 generated tree on Mock; native commands select the host's backend feature.
-`tests/design_export.rs` validates save/reopen, tree/property projection,
+`apps/nrg-examples/tests/design_export.rs` validates save/reopen, tree/property projection,
 undo/redo and errors, and compiles and runs an actual generated project.
 
 **Honesty.** A runnable export is not full-fidelity projection of every JSON
@@ -380,6 +380,6 @@ harder," it was converting the class into a convention.
 
 *Sources:* `docs/design/wysiwyg-editor-design.md`, `docs/design/wysiwyg-coverage.md`,
 `examples/common/wysiwyg_editor/*` (including `layout.rs`), `examples/gui_wysiwyg_editor.rs`,
-`examples/mock_wysiwyg_editor.rs`, `tests/dialog_layout_regression.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`, `B-660`).
+`examples/mock_wysiwyg_editor.rs`, `apps/nrg-examples/tests/dialog_layout_regression.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`, `B-660`).
 
 **Next:** [Chapter 33 — Migrating from Webview Shells and Toolkits](ch-33-migrating-from-webviews.md) →

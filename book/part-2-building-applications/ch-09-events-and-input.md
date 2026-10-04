@@ -252,7 +252,7 @@ The Mock backend is how all of this stays verifiable: tests push synthetic event
 onto the queue (`MockBackend::push_event`) and then exercise the exact runner the
 application uses — `ui.dispatch_events(...)`, `ui.wait_event()`, or `run_routed` —
 asserting on both the events observed and the widget state afterwards. The
-repository's functional suite (`tests/functional_flow.rs`) does this at widget-family
+repository's functional suite (`crates/nrg/tests/functional_flow.rs`) does this at widget-family
 level, and the mock walkthroughs do it at application level. Chapter 24 teaches the
 recipe; the important idea for this chapter: **every contract above is tested
 headlessly**, which is why they can be stated with confidence in a book.
