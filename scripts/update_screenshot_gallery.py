@@ -885,10 +885,32 @@ def verify_gallery_and_manifest(
             for heading in ("## App-style applications", "## Application and API demonstrations"):
                 if heading not in text:
                     errors.append(f"Examples index is missing the heading '{heading}'")
-            # Every generated source link must resolve.
+            # Every generated source link must resolve, and the file must carry
+            # at least one link per linkable manifest entry. Without this floor
+            # a future emission regression that produced an index with zero (or
+            # too few) source links would verify vacuously - the exact defect
+            # class B-864 fixed.
+            expected_source_links = sum(
+                1
+                for entry in manifest["entries"]
+                if entry.get("category") in INDEX_SECTIONS.values()
+            )
+            resolved_source_links = 0
             for rel_path in re.findall(r"\]\((\.\./apps/nrg-examples/examples/[^)\s]+\.rs)\)", text):
+                resolved_source_links += 1
                 if not (examples_index_md_path.parent / rel_path).resolve().is_file():
                     errors.append(f"Examples index references a missing example: {rel_path}")
+            if expected_source_links == 0:
+                errors.append(
+                    "Examples index vacuity floor: the manifest declares no linkable "
+                    "entries, so the generated source-link check can never fail"
+                )
+            elif resolved_source_links < expected_source_links:
+                errors.append(
+                    f"Examples index resolved {resolved_source_links} example source "
+                    f"link(s); expected at least {expected_source_links} "
+                    "(one per generated example row)"
+                )
 
     return errors
 
@@ -912,6 +934,22 @@ def main():
             stat = manifest_data["summary"][pid]
             pct = (stat["captured"] / len(examples) * 100.0) if len(examples) > 0 else 0
             print(f"  {p['name']:<10} ({p['backend']:<12}): {stat['captured']:>2}/{len(examples)} captured ({pct:>5.1f}%)")
+        return
+
+    if args.verify:
+        # Non-mutating verification: the manifest, gallery, and index are built
+        # in memory and checked against the tree as committed. Never rewrite the
+        # generated files here, or a bare --verify run would bump last_updated
+        # (from datetime.now()) and dirty the working tree.
+        errors = verify_gallery_and_manifest(
+            manifest_data, args.gallery_out, args.examples_index_out
+        )
+        if errors:
+            print("Verification failed with errors:", file=sys.stderr)
+            for err in errors:
+                print(f"  - {err}", file=sys.stderr)
+            sys.exit(1)
+        print("Verification passed successfully! All captured screenshots exist and are valid.")
         return
 
     # Write cross-platform manifest
@@ -951,16 +989,6 @@ def main():
             print(f"Examples-index tables already up to date in {args.examples_index_out}")
     else:
         print(f"Examples index not found at {args.examples_index_out}; skipped", file=sys.stderr)
-
-    if args.verify:
-        errors = verify_gallery_and_manifest(manifest_data, args.gallery_out, args.examples_index_out)
-        if errors:
-            print("Verification failed with errors:", file=sys.stderr)
-            for err in errors:
-                print(f"  - {err}", file=sys.stderr)
-            sys.exit(1)
-        else:
-            print("Verification passed successfully! All captured screenshots exist and are valid.")
 
 
 if __name__ == "__main__":

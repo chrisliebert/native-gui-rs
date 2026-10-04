@@ -1,7 +1,7 @@
 #![cfg(target_os = "windows")]
 #![warn(unsafe_op_in_unsafe_fn)]
 
-use std::cell::Cell;
+use std::cell::{Cell, Ref, RefCell};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::mem::{size_of, ManuallyDrop};
@@ -885,6 +885,98 @@ pub struct DataGridState {
     pub row_heights: std::collections::HashMap<usize, i32>,
     /// Per-column width overrides in device pixels (`set_data_grid_col_width`).
     pub col_widths: std::collections::HashMap<usize, i32>,
+    /// B-872: cached effective device-pixel metrics (per-row/column sizes,
+    /// their prefix sums, and the DPI they were built for). Cleared by every
+    /// metric/model mutation; the reader also rebuilds when the DPI or the
+    /// model dimensions stop matching, so a depleted cache can never be served.
+    metrics: RefCell<Option<GridMetrics>>,
+}
+
+impl DataGridState {
+    /// Effective metrics for `dpi`, built on first use and reused until a
+    /// mutation clears the slot or the cached DPI/model shape stops matching
+    /// (B-872). Callers share the same view the paint pass uses.
+    fn grid_metrics(&self, dpi: u32) -> Ref<'_, GridMetrics> {
+        let stale = {
+            // Shared peek: no long-lived mutable borrow, so the rebuild below
+            // can read `self.model` while the slot is merely inspected.
+            let slot = self.metrics.borrow();
+            slot.as_ref().is_none_or(|metrics| {
+                metrics.dpi != dpi
+                    || metrics.row_heights.len() != self.model.row_count()
+                    || metrics.col_widths.len() != self.model.col_count()
+            })
+        };
+        if stale {
+            let fresh = GridMetrics::build(self, dpi);
+            *self.metrics.borrow_mut() = Some(fresh);
+        }
+        Ref::map(self.metrics.borrow(), |slot| {
+            slot.as_ref()
+                .expect("grid metrics are initialized before the shared borrow")
+        })
+    }
+
+    /// Drops the cached metrics after a row/column/metric/model or DPI
+    /// mutation (B-872).
+    fn invalidate_grid_metrics(&self) {
+        self.metrics.borrow_mut().take();
+    }
+}
+
+/// Cached effective metrics for one data grid (B-872).
+///
+/// `data_grid_cell_at` and the paint pass read the same effective sizes on
+/// every hit test and every frame, so the per-row/column sizes and their
+/// prefix sums are built once here and reused until a metric, model, DPI, or
+/// size change invalidates them.
+#[derive(Debug, Clone)]
+struct GridMetrics {
+    /// `data_grid_window_dpi` value the sizes were scaled for.
+    dpi: u32,
+    row_heights: Vec<i32>,
+    col_widths: Vec<i32>,
+    row_tops: Vec<i32>,
+    col_tops: Vec<i32>,
+}
+
+impl GridMetrics {
+    /// Builds the effective metrics for `state` at `dpi`: stored overrides
+    /// where present (non-positive values fall back), the DPI-scaled default
+    /// otherwise, plus the `max(1)`-clamped prefix sums.
+    fn build(state: &DataGridState, dpi: u32) -> Self {
+        let default_height = data_grid_default_row_height(dpi);
+        let default_width = data_grid_default_col_width(dpi);
+        let row_heights: Vec<i32> = (0..state.model.row_count())
+            .map(|row| {
+                state
+                    .row_heights
+                    .get(&row)
+                    .copied()
+                    .filter(|height| *height > 0)
+                    .unwrap_or(default_height)
+            })
+            .collect();
+        let col_widths: Vec<i32> = (0..state.model.col_count())
+            .map(|col| {
+                state
+                    .col_widths
+                    .get(&col)
+                    .copied()
+                    .filter(|width| *width > 0)
+                    .unwrap_or(default_width)
+            })
+            .collect();
+        let row_tops = data_grid_prefix_tops(&row_heights);
+        let col_tops = data_grid_prefix_tops(&col_widths);
+        Self {
+            dpi,
+            row_heights,
+            col_widths,
+            row_tops,
+            col_tops,
+        }
+    }
 }
 
 /// B-555: maps the portable 0..=100 `split_ratio` percentage onto the pixel
@@ -918,38 +1010,6 @@ fn data_grid_window_dpi(hwnd: windows::Win32::Foundation::HWND) -> u32 {
     dpi.max(96)
 }
 
-/// Effective per-row heights: stored overrides where present, the
-/// DPI-scaled default otherwise.
-fn data_grid_row_heights(state: &DataGridState, dpi: u32) -> Vec<i32> {
-    let default = data_grid_default_row_height(dpi);
-    (0..state.model.row_count())
-        .map(|row| {
-            state
-                .row_heights
-                .get(&row)
-                .copied()
-                .filter(|height| *height > 0)
-                .unwrap_or(default)
-        })
-        .collect()
-}
-
-/// Effective per-column widths: stored overrides where present, the
-/// DPI-scaled default otherwise.
-fn data_grid_col_widths(state: &DataGridState, dpi: u32) -> Vec<i32> {
-    let default = data_grid_default_col_width(dpi);
-    (0..state.model.col_count())
-        .map(|col| {
-            state
-                .col_widths
-                .get(&col)
-                .copied()
-                .filter(|width| *width > 0)
-                .unwrap_or(default)
-        })
-        .collect()
-}
-
 /// Prefix sums of `sizes` (`[0, s0, s0+s1, ...]`), used for cell offsets.
 fn data_grid_prefix_tops(sizes: &[i32]) -> Vec<i32> {
     let mut tops = Vec::with_capacity(sizes.len() + 1);
@@ -979,8 +1039,9 @@ unsafe fn data_grid_cell_at(
         use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
 
         let dpi = data_grid_window_dpi(hwnd);
-        let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
-        let col_tops = data_grid_prefix_tops(&data_grid_col_widths(state, dpi));
+        let metrics = state.grid_metrics(dpi);
+        let row_tops = &metrics.row_tops;
+        let col_tops = &metrics.col_tops;
         let scroll_x = GetScrollPos(hwnd, SB_HORZ);
         let scroll_y = GetScrollPos(hwnd, SB_VERT);
 
@@ -1033,6 +1094,7 @@ unsafe fn grid_state_or_create(
             active_editor: None,
             row_heights: std::collections::HashMap::new(),
             col_widths: std::collections::HashMap::new(),
+            metrics: RefCell::new(None),
         });
         let raw = Box::into_raw(state);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw as isize);
@@ -1048,8 +1110,9 @@ fn refresh_data_grid_scrollbars(hwnd: windows::Win32::Foundation::HWND, state: &
         GetClientRect, SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE, SIF_RANGE,
     };
     let dpi = data_grid_window_dpi(hwnd);
-    let total_height: i32 = data_grid_row_heights(state, dpi).iter().sum();
-    let total_width: i32 = data_grid_col_widths(state, dpi).iter().sum();
+    let metrics = state.grid_metrics(dpi);
+    let total_height: i32 = metrics.row_heights.iter().sum();
+    let total_width: i32 = metrics.col_widths.iter().sum();
     let mut rect = windows::Win32::Foundation::RECT::default();
     let _ =
     // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
@@ -4715,8 +4778,9 @@ unsafe fn grid_row_screen_rect(hwnd: HWND, row: usize) -> Option<RECT> {
             return None;
         }
         let dpi = data_grid_window_dpi(hwnd);
-        let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
-        let col_total: i32 = data_grid_col_widths(state, dpi).iter().sum();
+        let metrics = state.grid_metrics(dpi);
+        let row_tops = &metrics.row_tops;
+        let col_total: i32 = metrics.col_widths.iter().sum();
         let scroll_y = GetScrollPos(hwnd, SB_VERT);
         let frozen_band = row_tops.get(state.frozen_rows).copied().unwrap_or(0);
         let frozen = row < state.frozen_rows;
@@ -4772,7 +4836,8 @@ unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
             return;
         }
         let dpi = data_grid_window_dpi(hwnd);
-        let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
+        let metrics = state.grid_metrics(dpi);
+        let row_tops = &metrics.row_tops;
         let target = if row < state.frozen_rows {
             0
         } else {
@@ -7891,8 +7956,8 @@ impl Backend for Win32Backend {
                     if offset <= 0 {
                         return Ok(Some(0));
                     }
-                    let heights = data_grid_row_heights(state, data_grid_window_dpi(hwnd));
-                    let tops = data_grid_prefix_tops(&heights);
+                    let metrics = state.grid_metrics(data_grid_window_dpi(hwnd));
+                    let tops = &metrics.row_tops;
                     let row = tops.partition_point(|top| *top <= offset).saturating_sub(1);
                     Ok(Some(row.min(row_count.saturating_sub(1))))
                 }
@@ -7941,8 +8006,8 @@ impl Backend for Win32Backend {
                         GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
                     };
                     let state = grid_state_or_create(hwnd)?;
-                    let heights = data_grid_row_heights(&*state, data_grid_window_dpi(hwnd));
-                    let tops = data_grid_prefix_tops(&heights);
+                    let metrics = (*state).grid_metrics(data_grid_window_dpi(hwnd));
+                    let tops = &metrics.row_tops;
                     let target = tops[index.min(tops.len() - 1)];
                     let mut si = SCROLLINFO {
                         cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
@@ -8137,6 +8202,9 @@ impl Backend for Win32Backend {
                 active_editor: None,
                 row_heights,
                 col_widths,
+                // A model swap invalidates the metrics, so start with an empty
+                // cache (B-872).
+                metrics: RefCell::new(None),
             });
             let thin_ptr = Box::into_raw(state);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);
@@ -8169,6 +8237,9 @@ impl Backend for Win32Backend {
             } else {
                 (*state).row_heights.remove(&row);
             }
+            // B-872: the effective metrics changed, so drop the cached copy
+            // before the scroll ranges and paint read it back.
+            (*state).invalidate_grid_metrics();
             refresh_data_grid_scrollbars(hwnd, &*state);
             let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
         }
@@ -8195,6 +8266,9 @@ impl Backend for Win32Backend {
             } else {
                 (*state).col_widths.remove(&col);
             }
+            // B-872: the effective metrics changed, so drop the cached copy
+            // before the scroll ranges and paint read it back.
+            (*state).invalidate_grid_metrics();
             refresh_data_grid_scrollbars(hwnd, &*state);
             let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
         }
@@ -14239,7 +14313,21 @@ unsafe extern "system" fn data_grid_window_proc(
         const WM_LBUTTONDOWN: u32 = 0x0201;
         const WM_SIZE: u32 = 0x0005;
         const WM_MOUSEWHEEL: u32 = 0x020A;
+        // Sent by the system to every child window after its top-level parent
+        // moved to a monitor with a different DPI (B-872).
+        const WM_DPICHANGED_AFTERPARENT: u32 = 0x02E3;
         use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+
+        if msg == WM_DPICHANGED_AFTERPARENT {
+            // B-872: the cached metrics were scaled for the old DPI, so drop
+            // them; the next hit test or paint rebuilds at the new scale.
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                (*ptr).invalidate_grid_metrics();
+            }
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+            return LRESULT(0);
+        }
 
         if msg == WM_GETOBJECT {
             // MSAA clients (and the UIA MSAA bridge) ask for the client object.
@@ -14265,6 +14353,15 @@ unsafe extern "system" fn data_grid_window_proc(
         if msg == WM_SIZE {
             let width = (lparam.0 & 0xFFFF) as u32;
             let height = ((lparam.0 >> 16) & 0xFFFF) as u32;
+
+            // B-872: a resize/reflow can land on a new DPI or re-apply metric
+            // overrides, so drop the cached metrics; the next hit test or paint
+            // rebuilds them. Device-pixel sizes themselves do not depend on the
+            // client extent.
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                (*ptr).invalidate_grid_metrics();
+            }
 
             use windows::Win32::UI::Controls::SetScrollInfo;
             use windows::Win32::UI::WindowsAndMessaging::{SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE};
@@ -14347,10 +14444,12 @@ unsafe extern "system" fn data_grid_window_proc(
                 let state = &*ptr;
                 let model = &state.model;
                 let dpi = data_grid_window_dpi(hwnd);
-                let row_heights = data_grid_row_heights(state, dpi);
-                let col_widths = data_grid_col_widths(state, dpi);
-                let row_tops = data_grid_prefix_tops(&row_heights);
-                let col_tops = data_grid_prefix_tops(&col_widths);
+                // B-872: one cached build per paint instead of four O(n) passes.
+                let metrics = state.grid_metrics(dpi);
+                let row_heights = &metrics.row_heights;
+                let col_widths = &metrics.col_widths;
+                let row_tops = &metrics.row_tops;
+                let col_tops = &metrics.col_tops;
                 let frozen_height = row_tops[state.frozen_rows.min(row_heights.len())];
                 let frozen_width = col_tops[state.frozen_cols.min(col_widths.len())];
 
@@ -14647,30 +14746,32 @@ unsafe extern "system" fn data_grid_window_proc(
                     // The editor overlays the painted cell, so its geometry uses
                     // the same effective metrics as the paint pass (B-501).
                     use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
-                    let dpi = data_grid_window_dpi(hwnd);
-                    let row_heights = data_grid_row_heights(state, dpi);
-                    let col_widths = data_grid_col_widths(state, dpi);
-                    let row_tops = data_grid_prefix_tops(&row_heights);
-                    let col_tops = data_grid_prefix_tops(&col_widths);
-                    let scroll_x = GetScrollPos(hwnd, SB_HORZ);
-                    let scroll_y = GetScrollPos(hwnd, SB_VERT);
+                    // The metrics borrow is confined to this block: editor
+                    // creation below assigns `active_editor`, and a live `Ref`
+                    // would keep the whole state borrowed (B-872).
+                    let (rect_x, rect_y, cell_w, cell_h) = {
+                        let scroll_x = GetScrollPos(hwnd, SB_HORZ);
+                        let scroll_y = GetScrollPos(hwnd, SB_VERT);
+                        let metrics = state.grid_metrics(data_grid_window_dpi(hwnd));
 
-                    // Determine if we clicked a frozen cell
-                    let is_frozen_r = r < state.frozen_rows;
-                    let is_frozen_c = c < state.frozen_cols;
+                        // Determine if we clicked a frozen cell
+                        let is_frozen_r = r < state.frozen_rows;
+                        let is_frozen_c = c < state.frozen_cols;
 
-                    let rect_x = if is_frozen_c {
-                        col_tops[c]
-                    } else {
-                        col_tops[c] - scroll_x
+                        let rect_x = if is_frozen_c {
+                            metrics.col_tops[c]
+                        } else {
+                            metrics.col_tops[c] - scroll_x
+                        };
+                        let rect_y = if is_frozen_r {
+                            metrics.row_tops[r]
+                        } else {
+                            metrics.row_tops[r] - scroll_y
+                        };
+                        let cell_w = metrics.col_widths.get(c).copied().unwrap_or(120).max(1);
+                        let cell_h = metrics.row_heights.get(r).copied().unwrap_or(24).max(1);
+                        (rect_x, rect_y, cell_w, cell_h)
                     };
-                    let rect_y = if is_frozen_r {
-                        row_tops[r]
-                    } else {
-                        row_tops[r] - scroll_y
-                    };
-                    let cell_w = col_widths.get(c).copied().unwrap_or(120).max(1);
-                    let cell_h = row_heights.get(r).copied().unwrap_or(24).max(1);
 
                     let hinst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None)
                         .unwrap_or_default();

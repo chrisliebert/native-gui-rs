@@ -182,7 +182,7 @@ impl Bindings {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::backend::mock::MockBackend;
+    use nrg_mock::MockBackend;
     use crate::widgets::WidgetKind;
 
     fn fixture() -> (Ui<MockBackend>, Bindings) {

@@ -459,7 +459,7 @@ mod tests {
     #[cfg(feature = "property-grid")]
     mod property_grid {
         use super::*;
-        use crate::backend::mock::MockBackend;
+        use nrg_mock::MockBackend;
         use crate::properties::{PropertyEditor, PropertyValue};
         use crate::{Ui, WidgetKind};
 
