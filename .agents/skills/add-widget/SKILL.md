@@ -16,14 +16,14 @@ Query the read-only tools first: `widget_catalog` (the portable kinds) and `exam
 
 ## Files to touch, in order
 
-1. **`src/widgets.rs`** — add a `WidgetKind` variant. Add `WidgetSpec` fields only if the widget needs state the struct does not already model (e.g. `range`, `value`, `tab_items`, `selected_index`, `image_source`, `date_value`, `link_url`).
-2. **`src/ui.rs`** — add `Ui::set_*` accessors for configurable state. Follow the existing pattern: look up the `WidgetSpec`, validate the kind (return `GuiError::UnsupportedWidget`), update the field, then `self.backend.set_*(...)`.
-3. **`Backend` trait** (`src/ui.rs`) — add a method only if the widget needs a new capability. Otherwise reuse existing methods: `set_text`, `set_value`, `set_range`, `set_step`, `set_selected_index`, `set_data_list_items`, `set_data_grid_rows`, `set_image_source`, `set_date_value`, `set_link_url`, `set_checked`.
-4. **`src/backend/mock.rs`** — `create_widget` is already generic (stores the spec); add any new `set_*` and guard unsupported kinds with `GuiError::UnsupportedWidget`.
-5. **`src/backend/linux_gtk.rs`** — add a `WidgetKind::X => { ... }` arm in `create_widget` (see verified mappings below); wire GTK signals into the `events` queue; add `set_*` apply logic if needed.
-6. **`src/backend/windows_win32.rs`** — add the `WidgetKind::X` arm in `create_widget`, a default size in the `match kind` of the default-size helper, `set_*` apply logic, and (for event-emitting widgets) a notification-code arm near the bottom of the file.
-7. **Example** — `examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`). Model it on `examples/gui_widget_button.rs`. Headless coverage lives in tests, not in `mock_*` example binaries.
-8. **Tests** — add the new kind to `functional_all_widget_kinds_create_attach_show` in `tests/functional_flow.rs`; add `#[cfg(test)]` coverage in `src/widgets.rs`/`src/ui.rs` for new `set_*` accessors (positive + `WidgetNotFound`/`UnsupportedWidget` paths) using `MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, asserting via `widget_count()`, `widget(...)`, `backend().shown`.
+1. **`crates/nrg-core/src/widgets.rs`** — add a `WidgetKind` variant. Add `WidgetSpec` fields only if the widget needs state the struct does not already model (e.g. `range`, `value`, `tab_items`, `selected_index`, `image_source`, `date_value`, `link_url`).
+2. **`crates/nrg-core/src/ui.rs`** — add `Ui::set_*` accessors for configurable state. Follow the existing pattern: look up the `WidgetSpec`, validate the kind (return `GuiError::UnsupportedWidget`), update the field, then `self.backend.set_*(...)`.
+3. **`Backend` trait** (`crates/nrg-core/src/ui.rs`) — add a method only if the widget needs a new capability. Otherwise reuse existing methods: `set_text`, `set_value`, `set_range`, `set_step`, `set_selected_index`, `set_data_list_items`, `set_data_grid_rows`, `set_image_source`, `set_date_value`, `set_link_url`, `set_checked`.
+4. **`crates/nrg-mock/src/lib.rs`** — `create_widget` is already generic (stores the spec); add any new `set_*` and guard unsupported kinds with `GuiError::UnsupportedWidget`.
+5. **`crates/nrg-gtk/src/lib.rs`** — add a `WidgetKind::X => { ... }` arm in `create_widget` (see verified mappings below); wire GTK signals into the `events` queue; add `set_*` apply logic if needed.
+6. **`crates/nrg-win32/src/lib.rs`** — add the `WidgetKind::X` arm in `create_widget`, a default size in the `match kind` of the default-size helper, `set_*` apply logic, and (for event-emitting widgets) a notification-code arm near the bottom of the file.
+7. **Example** — `apps/nrg-examples/examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`). Model it on `apps/nrg-examples/examples/gui_widget_button.rs`. Headless coverage lives in tests, not in `mock_*` example binaries.
+8. **Tests** — add the new kind to `functional_all_widget_kinds_create_attach_show` in `crates/nrg/tests/functional_flow.rs`; add `#[cfg(test)]` coverage in `crates/nrg-core/src/widgets.rs`/`crates/nrg-core/src/ui.rs` for new `set_*` accessors (positive + `WidgetNotFound`/`UnsupportedWidget` paths) using `MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, asserting via `widget_count()`, `widget(...)`, `backend().shown`.
 9. **Docs** — update `docs/reference/widget-reference.md`, the README widget table, and mark the widget done in `docs/roadmaps/widget-expansion-roadmap.md`.
 
 ## Cocoa (macOS, in development)
@@ -34,13 +34,13 @@ Cocoa is not yet part of the Mock + GTK + Win32 parity gate. For macOS behavior 
 
 - `cargo test`
 - `cargo check --examples`
-- `cargo check --features gtk-backend --lib`
+- `cargo check --features gtk --lib`
 - `cargo nextest run --profile ci` (headless Mock tests)
-- `cargo run --features gtk-backend --example gui_widget_<name>` (native; needs GTK4 + display)
-- On Windows: `cargo check --examples --features windows-backend` and `cargo test --no-default-features --features windows-backend`
-- macOS/Cocoa: `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` (works from any host; details in the `macos-verify` skill)
+- `cargo run --features gtk --example gui_widget_<name>` (native; needs GTK4 + display)
+- On Windows: `cargo check --examples --features win32` and `cargo test --no-default-features --features win32`
+- macOS/Cocoa: `cargo check --target aarch64-apple-darwin --lib --features cocoa` (works from any host; details in the `macos-verify` skill)
 
-## Verified GTK4 mappings (from `linux_gtk.rs`)
+## Verified GTK4 mappings (from `crates/nrg-gtk/src/lib.rs`)
 
 | `WidgetKind` | GTK4 widget | Event |
 |---|---|---|
@@ -64,8 +64,8 @@ Cocoa is not yet part of the Mock + GTK + Win32 parity gate. For macOS behavior 
 
 GTK Calendar supports one selected date; bounds, non-locale week starts, range/multiple selection, clearing the selection, and month-change events are not implemented.
 
-Win32 mappings live in `src/backend/windows_win32.rs`; full per-widget design notes are in `docs/roadmaps/widget-expansion-roadmap.md`.
+Win32 mappings live in `crates/nrg-win32/src/lib.rs`; full per-widget design notes are in `docs/roadmaps/widget-expansion-roadmap.md`.
 
 ## Events
 
-Reuse existing `UiEvent` variants (`Toggled`, `SelectionChanged`, `ValueChanged`, `TextChanged`, `DateChanged`, `LinkActivated`) when semantics match. New variants go in `src/events.rs` and must be emitted by both native backends' event loops (GTK signal handlers / Win32 `WM_NOTIFY`).
+Reuse existing `UiEvent` variants (`Toggled`, `SelectionChanged`, `ValueChanged`, `TextChanged`, `DateChanged`, `LinkActivated`) when semantics match. New variants go in `crates/nrg-core/src/events.rs` and must be emitted by both native backends' event loops (GTK signal handlers / Win32 `WM_NOTIFY`).

@@ -4,16 +4,16 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
 
 ## Architecture
 
-- **Shared, backend-agnostic model** lives in `src/`:
-  - `src/widgets.rs` — `WidgetKind`, `WidgetSpec` (all widget metadata), `WidgetId`, `Color`, `ContainerDirection`, `AlertLevel`.
-  - `src/ui.rs` — `Ui<B: Backend>` manager and the `Backend` trait contract.
-  - `src/events.rs` — `UiEvent`; `src/error.rs` — `GuiError`/`GuiResult`; `src/menus.rs` — menu IDs; `src/declarative.rs` and `src/state.rs`.
-- **Backends** implement `Backend` in `src/backend/`:
-  - `mock.rs` — always compiled, headless, the test backend.
-  - `linux_gtk.rs` — gated by `cfg(target_os = "linux")` + feature `gtk-backend`.
-  - `windows_win32.rs` — gated by `cfg(target_os = "windows")` + feature `windows-backend`.
-  - `macos_cocoa.rs` — gated by `cfg(target_os = "macos")`, in development.
-- **Cargo features** (`Cargo.toml`): `default = []`; `gtk-backend`, `windows-backend`, `vulkan-demo`, `cocoa-backend`. No backend is enabled by default — only the Mock backend compiles.
+- **Shared, backend-agnostic model** lives in `crates/nrg-core/src/`:
+  - `crates/nrg-core/src/widgets.rs` — `WidgetKind`, `WidgetSpec` (all widget metadata), `WidgetId`, `Color`, `ContainerDirection`, `AlertLevel`.
+  - `crates/nrg-core/src/ui.rs` — `Ui<B: Backend>` manager and the `Backend` trait contract.
+  - `crates/nrg-core/src/events.rs` — `UiEvent`; `crates/nrg-core/src/error.rs` — `GuiError`/`GuiResult`; `crates/nrg-core/src/menus.rs` — menu IDs; `crates/nrg-core/src/declarative.rs` and `crates/nrg-core/src/state.rs`.
+- **Backends** implement `Backend` in their own crates (`crates/nrg-mock/`, `crates/nrg-gtk/`, `crates/nrg-win32/`, `crates/nrg-cocoa/`):
+  - `crates/nrg-mock/src/lib.rs` — always compiled, headless, the test backend.
+  - `crates/nrg-gtk/src/lib.rs` — gated by `cfg(target_os = "linux")` + feature `gtk`.
+  - `crates/nrg-win32/src/lib.rs` — gated by `cfg(target_os = "windows")` + feature `win32`.
+  - `crates/nrg-cocoa/src/lib.rs` — gated by `cfg(target_os = "macos")`, in development.
+- **Cargo features** (`crates/nrg/Cargo.toml`): `default = ["serde"]`; `gtk`, `win32`, `vulkan-demo`, `cocoa`. No backend is enabled by default — only the Mock backend compiles.
 
 ## Build & test
 
@@ -30,10 +30,10 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
 - `python scripts/check_dx_metrics.py --run` — verify the DX-008 acceptance metrics (starter template renders, builds with default features, and runs on Mock; tutorial sample budget; cookbook/gallery surfaces). `python scripts/check_dx_metrics_test.py` runs the checker's fixture tests.
 - `python scripts/check_book.py` — validate *The Native Contract* (`book/`): SUMMARY↔files parity, chapter skeletons, relative links, and `meta/OUTLINE.md` references; `--pages` prints word/page totals, `--self-test` runs the checker's fixtures.
 - `python scripts/generate_audiobook.py --dry-run` — convert `book/` to narration text (add `kokoro-onnx` plus `lameenc` or `ffmpeg` and drop `--dry-run` to synthesize MP3s into `dist/audiobook/`; `--jobs N` renders chapters in parallel); `python scripts/analyze_audiobook.py` audits the output; both scripts have fixture-test suites (`*_test.py`).
-- `cargo check --features gtk-backend --lib` — check the Linux backend.
-- `cargo check --examples --features gtk-backend` — type-check native examples against GTK.
-- `cargo run --features gtk-backend --example gui_widget_button` — native example (needs GTK4 dev libs + a display).
-- `cargo run --features windows-backend --example gui_widget_button` — Windows only.
+- `cargo check --features gtk --lib` — check the Linux backend.
+- `cargo check --examples --features gtk` — type-check native examples against GTK.
+- `cargo run --features gtk --example gui_widget_button` — native example (needs GTK4 dev libs + a display).
+- `cargo run --features win32 --example gui_widget_button` — Windows only.
 - `bash scripts/run_widget_examples_headless.sh` — headless GTK smoke run (Xvfb + per-example timeouts).
 - `bash scripts/capture_gui_widget_screenshots.sh` — GTK screenshots + manifest (needs `libgtk-4-dev`, `xvfb`, `imagemagick`); then `bash scripts/verify_screenshot_manifest.sh`.
 
@@ -44,15 +44,15 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - **Mock first, then parity.** New behavior must work in `mock.rs` + at least one native backend. `CONTRIBUTING.md` expects Mock + GTK + Win32 parity before a widget is considered done.
 - **`Ui::set_*` pattern.** Look up the `WidgetSpec`, validate the widget kind, update the field, then forward to `self.backend.set_*(...)`. Backend methods repeat the kind guard and return `GuiError::UnsupportedWidget`.
 - **Additive changes.** Keep the public API small and backend-agnostic; prefer new `WidgetKind` variants + `WidgetSpec` metadata over per-backend APIs.
-- **Native examples + headless tests.** One native example per capability (`examples/gui_widget_<name>.rs`); headless coverage lives in `#[cfg(test)]` modules and `tests/functional_flow.rs` (Mock backend) — no `mock_*` example binaries.
+- **Native examples + headless tests.** One native example per capability (`apps/nrg-examples/examples/gui_widget_<name>.rs`); headless coverage lives in `#[cfg(test)]` modules and `crates/nrg/tests/functional_flow.rs` (Mock backend) — no `mock_*` example binaries.
 - **Platform work lives in the library, never in examples.** Example code may only use the shared `Ui`/`Backend` API. If an app needs behavior the API doesn't provide (Win32 message handling, GTK CSS, layout-on-resize, …), build it into the library with Mock + GTK + Win32 parity first, then consume it from the example. No `#[cfg(target_os = ...)]` workarounds inside examples.
-- **App examples share a backend-agnostic core in `examples/common/`.** Put state, layout, rendering, and persistence in a shared module (e.g. `common/todo_board.rs`), with thin native (`gui_*`) and headless (`mock_*`) entry points — the same pattern as `common/platform_backend.rs`. This separates infrastructure/native concerns from application concerns.
+- **App examples share a backend-agnostic core in `apps/nrg-examples/examples/common/`.** Put state, layout, rendering, and persistence in a shared module (e.g. `common/todo_board.rs`), with thin native (`gui_*`) and headless (`mock_*`) entry points — the same pattern as `common/platform_backend.rs`. This separates infrastructure/native concerns from application concerns.
 - **Examples must compile with default features.** CI runs `cargo check --examples` with no features enabled; fully `#[cfg]`-gate native code behind backend features and keep a fallback `fn main()`.
 - **Time discipline.** Never block on long blind `sleep`s (at most ~60 s per wait). When waiting on agents, captures, or builds, run them in the background, rely on completion notifications, and do independent work (gate finished rows, draft next steps, review diffs) between short status checks.
 - **Improvement loop.** Treat every example/doc edit as an API audit: whenever you notice a parity gap or missing capability, prefer fixing it in the library, file a `docs/backlog.md` item for anything deferred, and surface these suggestions to the user proactively.
 - **The book.** `book/` is *The Native Contract*, the project's technical book (plain Markdown, mdBook-compatible, ~500-page first-edition target). Treat it as a first-class deliverable: any user-visible change (new widget, API/behavior change, capability landing, example rework, roadmap shift) must update the chapters that own the affected files (`book/meta/SOURCES.md`), refresh status/page counts in `book/meta/OUTLINE.md`, and append a maintenance entry to `book/meta/polish-log.md` — follow the `book-update` skill and `book/meta/STYLE.md`. Never overstate capability status; mirror `docs/quality/testing-matrix.md` and the backlog.
 - **Release and product messaging.** Keep `CHANGELOG.md` current with meaningful implementation, documentation, testing, and tooling work; when capabilities or positioning change, review `README.md` so its marketing messaging remains accurate, clear, and compelling without overstating support.
-- **Tests.** Mock tests in `#[cfg(test)]` modules (`src/widgets.rs`, `src/ui.rs`) and `tests/functional_flow.rs` (`MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, assert via `widget_count()`, `widget(...)`, `backend().shown`). `tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show` must enumerate every `WidgetKind` variant.
+- **Tests.** Mock tests in `#[cfg(test)]` modules (`crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`) and `crates/nrg/tests/functional_flow.rs` (`MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, assert via `widget_count()`, `widget(...)`, `backend().shown`). `crates/nrg/tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show` must enumerate every `WidgetKind` variant.
 - **Doc-first.** For new widgets/APIs update `docs/roadmaps/widget-expansion-roadmap.md` before writing code; keep `docs/reference/widget-reference.md` and the README widget table in sync.
 - **Skills live in both trees.** `.agents/skills/<name>/SKILL.md` is the runtime-discovered copy (canonical) and `.github/skills/<name>/` is the mirror; every skill edit must update both, and `python scripts/check_skill_parity.py --fix` syncs the mirror if you forget. Never let the two diverge — agents load `.agents`, so a stale mirror hides defects (B-849).
 - **Editor & working tree cleanliness (zero dirty buffers).** Agents and subagents must never leave files open with uncommitted or unsaved local changes that prompt the user with "Do you want to save..." dialogs. Every edit must be written cleanly to disk and verified. When a session, task, or wave concludes (or fails/aborts), the working tree must be cleanly finalized (`git status` clean) — either cleanly committed if accepted, or immediately cleaned up/restored (`git restore`) if aborted or conflicting. Never leave broken fragments or uncommitted clash debris on disk.
@@ -60,10 +60,10 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - Win32 `set_background_color` paints child controls via `WM_CTLCOLOR*` brush props (GTK paints via CSS) — keep example styling tolerant of per-backend differences.
 ## Gotchas
 
-- Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. `.vscode/mcp.json` is host-portable and starts two servers: `rust-analyzer-mcp` (resolved from `PATH`; install with `cargo install rust-analyzer-mcp`) and the workspace's own `ngrs-mcp` (`cargo run --quiet -p ngrs-mcp`; tools, security model, and the adopter guide live in `tools/mcp/README.md`). To keep backend code analyzed, add the matching backend feature to the `rustAnalyzer` args locally — `windows-backend` on Windows, `gtk-backend` on Linux (never both; see the wiring section in `tools/mcp/README.md`).
-- `gtk-backend` is Linux-only and `windows-backend` is Windows-only via `[target...]` gates in `Cargo.toml` — never enable both on one OS.
+- Backend features are off by default, so code behind `gtk`/`win32`/`vulkan-demo` is not analyzed unless the feature is passed. `.vscode/mcp.json` is host-portable and starts two servers: `rust-analyzer-mcp` (resolved from `PATH`; install with `cargo install rust-analyzer-mcp`) and the workspace's own `ngrs-mcp` (`cargo run --quiet -p ngrs-mcp`; tools, security model, and the adopter guide live in `tools/mcp/README.md`). To keep backend code analyzed, add the matching backend feature to the `rustAnalyzer` args locally — `win32` on Windows, `gtk` on Linux (never both; see the wiring section in `tools/mcp/README.md`).
+- `gtk` is Linux-only and `win32` is Windows-only via the `cfg(target_os = ...)` gates in the backend crates — never enable both on one OS.
 - Use the `rust_analyzer_*` MCP tools for hover, definition, references, and diagnostics instead of guessing.
-- **macOS lane limits.** Cross-check with `cargo check --target aarch64-apple-darwin --lib/--examples/--tests --features cocoa-backend` (all work off-Mac since B-452 moved Criterion behind the optional `bench` feature; run benchmarks with `cargo bench --features bench`). Cocoa runtime behavior and screenshots are Mac-only — start from `docs/platforms/macos.md` section 6 and the `macos-verify` skill.
+- **macOS lane limits.** Cross-check with `cargo check --target aarch64-apple-darwin --lib/--examples/--tests --features cocoa` (all work off-Mac since B-452 moved Criterion behind the optional `bench` feature; run benchmarks with `cargo bench --features bench`). Cocoa runtime behavior and screenshots are Mac-only — start from `docs/platforms/macos.md` section 6 and the `macos-verify` skill.
 
 ## Key docs
 
