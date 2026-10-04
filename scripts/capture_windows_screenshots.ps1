@@ -744,10 +744,17 @@ foreach ($ex in $TargetExamples) {
 
                 $bmp = New-Object System.Drawing.Bitmap $width, $height
                 $graphics = [System.Drawing.Graphics]::FromImage($bmp)
-                $graphics.CopyFromScreen($extRect.Left, $extRect.Top, 0, 0, (New-Object System.Drawing.Size $width, $height))
+                $screenCopyOk = $false
+                try {
+                    $graphics.CopyFromScreen($extRect.Left, $extRect.Top, 0, 0, (New-Object System.Drawing.Size $width, $height))
+                    $screenCopyOk = -not (Test-UniformBitmap $bmp)
+                }
+                catch {
+                    $screenCopyOk = $false
+                }
                 $graphics.Dispose()
 
-                if (Test-UniformBitmap $bmp) {
+                if (-not $screenCopyOk) {
                     # Copying failed (locked or fully occluded screen); render
                     # the window itself instead of ever saving the desktop.
                     # PrintWindow paints at the window's native size, so size
