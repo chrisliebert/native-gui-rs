@@ -111,24 +111,24 @@ important enough to test independently of a display server.
 <!-- BEGIN GENERATED:app-examples -->
 | Application | Native example | Headless twin |
 |---|---|---|
-| [Batch Renamer Preview](../examples/gui_batch_renamer.rs) | `gui_batch_renamer` | `mock_batch_renamer` |
-| [Calculator](../examples/gui_calculator.rs) | `gui_calculator` | `mock_calculator` |
-| [Controls Lab](../examples/gui_controls_lab.rs) | `gui_controls_lab` | `mock_controls_lab` |
-| [CSV Workbench](../examples/gui_csv_editor.rs) | `gui_csv_editor` | `mock_csv_editor` |
-| [Example Browser](../examples/gui_example_browser.rs) | `gui_example_browser` | `mock_example_browser` |
-| [File Manager](../examples/gui_file_manager.rs) | `gui_file_manager` | `mock_file_manager` |
-| [HTTP Inspector](../examples/gui_http_inspector.rs) | `gui_http_inspector` | `mock_http_inspector` |
-| [Job Runner](../examples/gui_job_runner.rs) | `gui_job_runner` | `mock_job_runner` |
-| [Log Viewer](../examples/gui_log_viewer.rs) | `gui_log_viewer` | `mock_log_viewer` |
-| [MarkPad](../examples/gui_markpad.rs) | `gui_markpad` | `mock_markpad` |
-| [Notepad](../examples/gui_notepad.rs) | `gui_notepad` | `mock_notepad` |
-| [Paint](../examples/gui_paint.rs) | `gui_paint` | `mock_paint` |
-| [Photo Gallery](../examples/gui_photo_gallery.rs) | `gui_photo_gallery` | `mock_photo_gallery` |
-| [Preferences](../examples/gui_preferences.rs) | `gui_preferences` | `mock_preferences` |
-| [SQLite Explorer](../examples/gui_sqlite_explorer.rs) | `gui_sqlite_explorer` | `mock_sqlite_explorer` |
-| [TODO Board](../examples/gui_todo_board.rs) | `gui_todo_board` | `mock_todo_board` |
-| [Setup Wizard](../examples/gui_wizard.rs) | `gui_wizard` | `mock_wizard` |
-| [WYSIWYG Designer](../examples/gui_wysiwyg_editor.rs) | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
+| [Batch Renamer Preview](../apps/nrg-examples/examples/gui_batch_renamer.rs) | `gui_batch_renamer` | `mock_batch_renamer` |
+| [Calculator](../apps/nrg-examples/examples/gui_calculator.rs) | `gui_calculator` | `mock_calculator` |
+| [Controls Lab](../apps/nrg-examples/examples/gui_controls_lab.rs) | `gui_controls_lab` | `mock_controls_lab` |
+| [CSV Workbench](../apps/nrg-examples/examples/gui_csv_editor.rs) | `gui_csv_editor` | `mock_csv_editor` |
+| [Example Browser](../apps/nrg-examples/examples/gui_example_browser.rs) | `gui_example_browser` | `mock_example_browser` |
+| [File Manager](../apps/nrg-examples/examples/gui_file_manager.rs) | `gui_file_manager` | `mock_file_manager` |
+| [HTTP Inspector](../apps/nrg-examples/examples/gui_http_inspector.rs) | `gui_http_inspector` | `mock_http_inspector` |
+| [Job Runner](../apps/nrg-examples/examples/gui_job_runner.rs) | `gui_job_runner` | `mock_job_runner` |
+| [Log Viewer](../apps/nrg-examples/examples/gui_log_viewer.rs) | `gui_log_viewer` | `mock_log_viewer` |
+| [MarkPad](../apps/nrg-examples/examples/gui_markpad.rs) | `gui_markpad` | `mock_markpad` |
+| [Notepad](../apps/nrg-examples/examples/gui_notepad.rs) | `gui_notepad` | `mock_notepad` |
+| [Paint](../apps/nrg-examples/examples/gui_paint.rs) | `gui_paint` | `mock_paint` |
+| [Photo Gallery](../apps/nrg-examples/examples/gui_photo_gallery.rs) | `gui_photo_gallery` | `mock_photo_gallery` |
+| [Preferences](../apps/nrg-examples/examples/gui_preferences.rs) | `gui_preferences` | `mock_preferences` |
+| [SQLite Explorer](../apps/nrg-examples/examples/gui_sqlite_explorer.rs) | `gui_sqlite_explorer` | `mock_sqlite_explorer` |
+| [TODO Board](../apps/nrg-examples/examples/gui_todo_board.rs) | `gui_todo_board` | `mock_todo_board` |
+| [Setup Wizard](../apps/nrg-examples/examples/gui_wizard.rs) | `gui_wizard` | `mock_wizard` |
+| [WYSIWYG Designer](../apps/nrg-examples/examples/gui_wysiwyg_editor.rs) | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
 <!-- END GENERATED:app-examples -->
 
 ## Application and API demonstrations
@@ -140,25 +140,25 @@ five-lane comparisons live in the
 <!-- BEGIN GENERATED:demo-examples -->
 | Example | Headless twin |
 |---|---|
-| [`gui_access`](../examples/gui_access.rs) | `mock_access` |
-| [`gui_artprov`](../examples/gui_artprov.rs) | `mock_artprov` |
-| [`gui_background_tasks`](../examples/gui_background_tasks.rs) | `mock_background_tasks` |
-| [`gui_calendar_planner`](../examples/gui_calendar_planner.rs) | `mock_calendar_planner` |
-| [`gui_declarative_demo`](../examples/gui_declarative_demo.rs) | — |
-| [`gui_download_manager`](../examples/gui_download_manager.rs) | `mock_download_manager` |
-| [`gui_event_dispatch`](../examples/gui_event_dispatch.rs) | — |
-| [`gui_folder_watcher`](../examples/gui_folder_watcher.rs) | `mock_folder_watcher` |
-| [`gui_form_validation`](../examples/gui_form_validation.rs) | `mock_form_validation` |
-| [`gui_keyboard`](../examples/gui_keyboard.rs) | `mock_keyboard` |
-| [`gui_menu_example`](../examples/gui_menu_example.rs) | — |
-| [`gui_multi_state_tabs`](../examples/gui_multi_state_tabs.rs) | `mock_multi_state_tabs` |
-| [`gui_multi_widget`](../examples/gui_multi_widget.rs) | — |
-| [`gui_process_monitor`](../examples/gui_process_monitor.rs) | `mock_process_monitor` |
-| [`gui_socket_chat`](../examples/gui_socket_chat.rs) | `mock_socket_chat` |
-| [`gui_spin_control`](../examples/gui_spin_control.rs) | — |
-| [`gui_spreadsheet`](../examples/gui_spreadsheet.rs) | `mock_spreadsheet` |
-| [`gui_taborder`](../examples/gui_taborder.rs) | `mock_taborder` |
-| [`gui_vulkan_paint`](../examples/gui_vulkan_paint.rs) | — |
+| [`gui_access`](../apps/nrg-examples/examples/gui_access.rs) | `mock_access` |
+| [`gui_artprov`](../apps/nrg-examples/examples/gui_artprov.rs) | `mock_artprov` |
+| [`gui_background_tasks`](../apps/nrg-examples/examples/gui_background_tasks.rs) | `mock_background_tasks` |
+| [`gui_calendar_planner`](../apps/nrg-examples/examples/gui_calendar_planner.rs) | `mock_calendar_planner` |
+| [`gui_declarative_demo`](../apps/nrg-examples/examples/gui_declarative_demo.rs) | — |
+| [`gui_download_manager`](../apps/nrg-examples/examples/gui_download_manager.rs) | `mock_download_manager` |
+| [`gui_event_dispatch`](../apps/nrg-examples/examples/gui_event_dispatch.rs) | — |
+| [`gui_folder_watcher`](../apps/nrg-examples/examples/gui_folder_watcher.rs) | `mock_folder_watcher` |
+| [`gui_form_validation`](../apps/nrg-examples/examples/gui_form_validation.rs) | `mock_form_validation` |
+| [`gui_keyboard`](../apps/nrg-examples/examples/gui_keyboard.rs) | `mock_keyboard` |
+| [`gui_menu_example`](../apps/nrg-examples/examples/gui_menu_example.rs) | — |
+| [`gui_multi_state_tabs`](../apps/nrg-examples/examples/gui_multi_state_tabs.rs) | `mock_multi_state_tabs` |
+| [`gui_multi_widget`](../apps/nrg-examples/examples/gui_multi_widget.rs) | — |
+| [`gui_process_monitor`](../apps/nrg-examples/examples/gui_process_monitor.rs) | `mock_process_monitor` |
+| [`gui_socket_chat`](../apps/nrg-examples/examples/gui_socket_chat.rs) | `mock_socket_chat` |
+| [`gui_spin_control`](../apps/nrg-examples/examples/gui_spin_control.rs) | — |
+| [`gui_spreadsheet`](../apps/nrg-examples/examples/gui_spreadsheet.rs) | `mock_spreadsheet` |
+| [`gui_taborder`](../apps/nrg-examples/examples/gui_taborder.rs) | `mock_taborder` |
+| [`gui_vulkan_paint`](../apps/nrg-examples/examples/gui_vulkan_paint.rs) | — |
 <!-- END GENERATED:demo-examples -->
 
 ## Widget examples
@@ -171,41 +171,41 @@ Matrix](screenshot-gallery.md#core-widget-matrix).
 <!-- BEGIN GENERATED:widget-examples -->
 | Example | Headless twin |
 |---|---|
-| [`gui_dialog_confirm`](../examples/gui_dialog_confirm.rs) | `mock_dialog_confirm` |
-| [`gui_widget_alert_dialog`](../examples/gui_widget_alert_dialog.rs) | `mock_widget_alert_dialog` |
-| [`gui_widget_background_colors`](../examples/gui_widget_background_colors.rs) | `mock_widget_background_colors` |
-| [`gui_widget_button`](../examples/gui_widget_button.rs) | `mock_widget_button` |
-| [`gui_widget_calendar`](../examples/gui_widget_calendar.rs) | `mock_widget_calendar` |
-| [`gui_widget_checkbox`](../examples/gui_widget_checkbox.rs) | `mock_widget_checkbox` |
-| [`gui_widget_color_dialog`](../examples/gui_widget_color_dialog.rs) | `mock_widget_color_dialog` |
-| [`gui_widget_combo_box`](../examples/gui_widget_combo_box.rs) | `mock_widget_combo_box` |
-| [`gui_widget_container`](../examples/gui_widget_container.rs) | `mock_widget_container` |
-| [`gui_widget_container_directions`](../examples/gui_widget_container_directions.rs) | `mock_widget_container_directions` |
-| [`gui_widget_container_scroll`](../examples/gui_widget_container_scroll.rs) | `mock_widget_container_scroll` |
-| [`gui_widget_data_grid`](../examples/gui_widget_data_grid.rs) | `mock_widget_data_grid` |
-| [`gui_widget_data_list`](../examples/gui_widget_data_list.rs) | `mock_widget_data_list` |
-| [`gui_widget_date_picker`](../examples/gui_widget_date_picker.rs) | `mock_widget_date_picker` |
-| [`gui_widget_file_chooser_dialog`](../examples/gui_widget_file_chooser_dialog.rs) | `mock_widget_file_chooser_dialog` |
-| [`gui_widget_font_dialog`](../examples/gui_widget_font_dialog.rs) | `mock_widget_font_dialog` |
-| [`gui_widget_group_box`](../examples/gui_widget_group_box.rs) | `mock_widget_group_box` |
-| [`gui_widget_image`](../examples/gui_widget_image.rs) | `mock_widget_image` |
-| [`gui_widget_label`](../examples/gui_widget_label.rs) | `mock_widget_label` |
-| [`gui_widget_link_label`](../examples/gui_widget_link_label.rs) | `mock_widget_link_label` |
-| [`gui_widget_list_view`](../examples/gui_widget_list_view.rs) | `mock_widget_list_view` |
-| [`gui_widget_progress_bar`](../examples/gui_widget_progress_bar.rs) | `mock_widget_progress_bar` |
-| [`gui_widget_radio_button`](../examples/gui_widget_radio_button.rs) | `mock_widget_radio_button` |
-| [`gui_widget_separator`](../examples/gui_widget_separator.rs) | `mock_widget_separator` |
-| [`gui_widget_slider`](../examples/gui_widget_slider.rs) | `mock_widget_slider` |
-| [`gui_widget_spin_box`](../examples/gui_widget_spin_box.rs) | `mock_widget_spin_box` |
-| [`gui_widget_split_pane`](../examples/gui_widget_split_pane.rs) | `mock_widget_split_pane` |
-| [`gui_widget_tabs`](../examples/gui_widget_tabs.rs) | `mock_widget_tabs` |
-| [`gui_widget_text_area`](../examples/gui_widget_text_area.rs) | `mock_widget_text_area` |
-| [`gui_widget_text_input`](../examples/gui_widget_text_input.rs) | `mock_widget_text_input` |
-| [`gui_widget_theme`](../examples/gui_widget_theme.rs) | `mock_widget_theme` |
-| [`gui_widget_toolbar`](../examples/gui_widget_toolbar.rs) | `mock_widget_toolbar` |
-| [`gui_widget_tree_view`](../examples/gui_widget_tree_view.rs) | `mock_widget_tree_view` |
-| [`gui_widget_vulkan_canvas`](../examples/gui_widget_vulkan_canvas.rs) | `mock_widget_vulkan_canvas` |
-| [`gui_widget_window`](../examples/gui_widget_window.rs) | `mock_widget_window` |
+| [`gui_dialog_confirm`](../apps/nrg-examples/examples/gui_dialog_confirm.rs) | `mock_dialog_confirm` |
+| [`gui_widget_alert_dialog`](../apps/nrg-examples/examples/gui_widget_alert_dialog.rs) | `mock_widget_alert_dialog` |
+| [`gui_widget_background_colors`](../apps/nrg-examples/examples/gui_widget_background_colors.rs) | `mock_widget_background_colors` |
+| [`gui_widget_button`](../apps/nrg-examples/examples/gui_widget_button.rs) | `mock_widget_button` |
+| [`gui_widget_calendar`](../apps/nrg-examples/examples/gui_widget_calendar.rs) | `mock_widget_calendar` |
+| [`gui_widget_checkbox`](../apps/nrg-examples/examples/gui_widget_checkbox.rs) | `mock_widget_checkbox` |
+| [`gui_widget_color_dialog`](../apps/nrg-examples/examples/gui_widget_color_dialog.rs) | `mock_widget_color_dialog` |
+| [`gui_widget_combo_box`](../apps/nrg-examples/examples/gui_widget_combo_box.rs) | `mock_widget_combo_box` |
+| [`gui_widget_container`](../apps/nrg-examples/examples/gui_widget_container.rs) | `mock_widget_container` |
+| [`gui_widget_container_directions`](../apps/nrg-examples/examples/gui_widget_container_directions.rs) | `mock_widget_container_directions` |
+| [`gui_widget_container_scroll`](../apps/nrg-examples/examples/gui_widget_container_scroll.rs) | `mock_widget_container_scroll` |
+| [`gui_widget_data_grid`](../apps/nrg-examples/examples/gui_widget_data_grid.rs) | `mock_widget_data_grid` |
+| [`gui_widget_data_list`](../apps/nrg-examples/examples/gui_widget_data_list.rs) | `mock_widget_data_list` |
+| [`gui_widget_date_picker`](../apps/nrg-examples/examples/gui_widget_date_picker.rs) | `mock_widget_date_picker` |
+| [`gui_widget_file_chooser_dialog`](../apps/nrg-examples/examples/gui_widget_file_chooser_dialog.rs) | `mock_widget_file_chooser_dialog` |
+| [`gui_widget_font_dialog`](../apps/nrg-examples/examples/gui_widget_font_dialog.rs) | `mock_widget_font_dialog` |
+| [`gui_widget_group_box`](../apps/nrg-examples/examples/gui_widget_group_box.rs) | `mock_widget_group_box` |
+| [`gui_widget_image`](../apps/nrg-examples/examples/gui_widget_image.rs) | `mock_widget_image` |
+| [`gui_widget_label`](../apps/nrg-examples/examples/gui_widget_label.rs) | `mock_widget_label` |
+| [`gui_widget_link_label`](../apps/nrg-examples/examples/gui_widget_link_label.rs) | `mock_widget_link_label` |
+| [`gui_widget_list_view`](../apps/nrg-examples/examples/gui_widget_list_view.rs) | `mock_widget_list_view` |
+| [`gui_widget_progress_bar`](../apps/nrg-examples/examples/gui_widget_progress_bar.rs) | `mock_widget_progress_bar` |
+| [`gui_widget_radio_button`](../apps/nrg-examples/examples/gui_widget_radio_button.rs) | `mock_widget_radio_button` |
+| [`gui_widget_separator`](../apps/nrg-examples/examples/gui_widget_separator.rs) | `mock_widget_separator` |
+| [`gui_widget_slider`](../apps/nrg-examples/examples/gui_widget_slider.rs) | `mock_widget_slider` |
+| [`gui_widget_spin_box`](../apps/nrg-examples/examples/gui_widget_spin_box.rs) | `mock_widget_spin_box` |
+| [`gui_widget_split_pane`](../apps/nrg-examples/examples/gui_widget_split_pane.rs) | `mock_widget_split_pane` |
+| [`gui_widget_tabs`](../apps/nrg-examples/examples/gui_widget_tabs.rs) | `mock_widget_tabs` |
+| [`gui_widget_text_area`](../apps/nrg-examples/examples/gui_widget_text_area.rs) | `mock_widget_text_area` |
+| [`gui_widget_text_input`](../apps/nrg-examples/examples/gui_widget_text_input.rs) | `mock_widget_text_input` |
+| [`gui_widget_theme`](../apps/nrg-examples/examples/gui_widget_theme.rs) | `mock_widget_theme` |
+| [`gui_widget_toolbar`](../apps/nrg-examples/examples/gui_widget_toolbar.rs) | `mock_widget_toolbar` |
+| [`gui_widget_tree_view`](../apps/nrg-examples/examples/gui_widget_tree_view.rs) | `mock_widget_tree_view` |
+| [`gui_widget_vulkan_canvas`](../apps/nrg-examples/examples/gui_widget_vulkan_canvas.rs) | `mock_widget_vulkan_canvas` |
+| [`gui_widget_window`](../apps/nrg-examples/examples/gui_widget_window.rs) | `mock_widget_window` |
 <!-- END GENERATED:widget-examples -->
 
 ## Running the examples
