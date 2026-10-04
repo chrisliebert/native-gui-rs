@@ -19441,15 +19441,17 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// TEMPORARY DIAGNOSTIC (L1 / B-862): mirrors `gui_widget_tabs.rs`
-    /// exactly and dumps the native tab state so the header bug can be
-    /// located. Removed once the fix and its contract test land.
+    /// Contract test for B-862: the `Tabs` strip shows the labels passed to
+    /// `set_tab_items` and its pages stay inside the display area (below the
+    /// strip) for the `gui_widget_tabs` order - labels set after the pages
+    /// attach - even after a shared `compute_layout` pass such as a window
+    /// resize performs for a registered layout root.
     #[test]
-    fn diagnostic_tabs_example_parity() {
+    fn tabs_labels_and_pages_survive_layout_pass() {
         let _guard = native_test_guard();
         use windows::Win32::UI::Controls::TCM_GETITEMW;
 
-        let backend = Win32Backend::new("NgrsTabsDiag").expect("backend");
+        let backend = Win32Backend::new("NgrsTabsContract").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -19505,15 +19507,47 @@ mod tests {
                 String::from_utf16_lossy(&buffer[..len])
             }
         };
-        // SAFETY: live HWNDs on the UI thread; scalar queries only.
-        unsafe {
-            let count =
-                SendMessageW(tabs_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
-            eprintln!("[diag] before set_tab_items: count={count}");
-            for i in 0..count.max(0) {
-                eprintln!("[diag]   item {i} = {:?}", read_label(i as usize));
+        let tab_one_hwnd = ui.backend().widgets.get(&tab_one).expect("page one").hwnd;
+        let assert_headers = || {
+            // SAFETY: live HWNDs on the UI thread; scalar queries only.
+            unsafe {
+                let count =
+                    SendMessageW(tabs_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                assert_eq!(count, 2, "one strip item per attached page");
             }
-        }
+            assert_eq!(read_label(0), "One", "first header shows its label");
+            assert_eq!(read_label(1), "Two", "second header shows its label");
+        };
+        let assert_page_clears_strip = || {
+            let mut tabs_rect = RECT::default();
+            let mut page_rect = RECT::default();
+            let mut item_rect = RECT::default();
+            // SAFETY: live HWNDs on the UI thread; output structs are locals.
+            unsafe {
+                GetWindowRect(tabs_hwnd, &mut tabs_rect).expect("tabs rect");
+                GetWindowRect(tab_one_hwnd, &mut page_rect).expect("page rect");
+                let _ = SendMessageW(
+                    tabs_hwnd,
+                    TCM_GETITEMRECT,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&mut item_rect as *mut _ as isize)),
+                );
+            }
+            let page_top = page_rect.top - tabs_rect.top;
+            let page_left = page_rect.left - tabs_rect.left;
+            assert!(
+                page_top >= item_rect.bottom,
+                "page must start below the tab strip (page_top={page_top}, strip_bottom={})",
+                item_rect.bottom
+            );
+            assert_eq!(page_left, 2, "page starts at the display area's left edge");
+            let page_width = page_rect.right - page_rect.left;
+            let tabs_width = tabs_rect.right - tabs_rect.left;
+            assert!(
+                page_width >= tabs_width - 8,
+                "page fills the display width (page={page_width}, tabs={tabs_width})"
+            );
+        };
 
         ui.set_tab_items(
             tabs,
@@ -19521,82 +19555,111 @@ mod tests {
         )
         .expect("tab items");
         ui.set_selected_index(tabs, 0).expect("select 0");
-        // SAFETY: live HWNDs on the UI thread; scalar queries only.
-        unsafe {
-            let count =
-                SendMessageW(tabs_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
-            eprintln!("[diag] after set_tab_items (before show): count={count}");
-            for i in 0..count.max(0) {
-                eprintln!("[diag]   item {i} = {:?}", read_label(i as usize));
-            }
-        }
+        assert_headers();
 
         ui.set_layout_root(window).expect("layout root");
         ui.show(window).expect("show");
 
-        // SAFETY: live HWNDs on the UI thread; scalar queries only.
-        unsafe {
-            let count =
-                SendMessageW(tabs_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
-            eprintln!("[diag] after show: count={count}");
-            for i in 0..count.max(0) {
-                eprintln!("[diag]   item {i} = {:?}", read_label(i as usize));
-            }
-            let mut client = RECT::default();
-            let _ = GetClientRect(tabs_hwnd, &mut client);
-            let mut item0 = RECT::default();
-            let _ = SendMessageW(
-                tabs_hwnd,
-                TCM_GETITEMRECT,
-                Some(WPARAM(0)),
-                Some(LPARAM(&mut item0 as *mut _ as isize)),
-            );
-            eprintln!(
-                "[diag] tabs client={client:?} item0={item0:?} inset={}",
-                tab_strip_inset(tabs_hwnd)
-            );
-            let mut tabs_rect = RECT::default();
-            let _ = GetWindowRect(tabs_hwnd, &mut tabs_rect);
-            eprintln!("[diag] tabs screen rect={tabs_rect:?}");
-            for (name, id) in [("one", tab_one), ("two", tab_two)] {
-                let h = ui.backend().widgets.get(&id).expect(name).hwnd;
-                let mut r = RECT::default();
-                let _ = GetWindowRect(h, &mut r);
-                eprintln!(
-                    "[diag] page {name} screen rect={r:?} client=({},{}) visible={}",
-                    r.left - tabs_rect.left,
-                    r.top - tabs_rect.top,
-                    IsWindowVisible(h).as_bool()
-                );
-            }
-        }
+        assert_headers();
+        assert_page_clears_strip();
 
-        // Reproduce the shared layout pass that `WindowResized` triggers for
-        // a registered layout root: this is what overwrites page geometry in
-        // the real example.
+        // A shared layout pass is what a `WindowResized` performs for a
+        // registered layout root; it must not drag the pages onto the strip
+        // or shrink them to their natural size (B-862).
         ui.compute_layout(window, 640.0, 480.0)
             .expect("layout pass");
+        assert_headers();
+        assert_page_clears_strip();
 
-        // SAFETY: live HWNDs on the UI thread; scalar queries only.
-        unsafe {
+        ui.remove(window).ok();
+    }
+
+    /// Contract test for B-862, labels-first order: labels supplied through
+    /// `set_tab_items` before the pages attach are picked up as each page is
+    /// registered, and the pages still clear the strip after a layout pass.
+    #[test]
+    fn tabs_labels_before_pages_attach_survive_layout_pass() {
+        let _guard = native_test_guard();
+        use windows::Win32::UI::Controls::TCM_GETITEMW;
+
+        let backend = Win32Backend::new("NgrsTabsLabelsFirst").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Tabs contract"))
+            .expect("window");
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        let page_one = ui
+            .create(WidgetKind::Label, Some("Page one"))
+            .expect("page one");
+        let page_two = ui
+            .create(WidgetKind::Label, Some("Page two"))
+            .expect("page two");
+
+        ui.attach(window, tabs).expect("attach tabs");
+        // Labels first: the strip list is already populated when the pages
+        // register, so `register_tab_page` labels each item at insert time.
+        ui.set_tab_items(tabs, &["Left".to_owned(), "Right".to_owned()])
+            .expect("tab labels");
+        ui.attach(tabs, page_one).expect("attach page one");
+        ui.attach(tabs, page_two).expect("attach page two");
+        ui.set_selected_index(tabs, 0).expect("select first");
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+
+        let tabs_hwnd = ui.backend().widgets.get(&tabs).expect("tabs").hwnd;
+        let page_one_hwnd = ui.backend().widgets.get(&page_one).expect("page").hwnd;
+        let read_label = |index: usize| -> String {
+            // SAFETY: the tabs HWND is live on the UI thread; the buffer
+            // outlives the synchronous TCM_GETITEMW call.
+            unsafe {
+                let mut buffer = [0u16; 64];
+                let mut item = TCITEMW {
+                    mask: TCIF_TEXT,
+                    pszText: PWSTR(buffer.as_mut_ptr()),
+                    cchTextMax: buffer.len() as i32,
+                    ..Default::default()
+                };
+                let _ = SendMessageW(
+                    tabs_hwnd,
+                    TCM_GETITEMW,
+                    Some(WPARAM(index)),
+                    Some(LPARAM(&mut item as *mut _ as isize)),
+                );
+                let len = buffer
+                    .iter()
+                    .position(|&value| value == 0)
+                    .unwrap_or(buffer.len());
+                String::from_utf16_lossy(&buffer[..len])
+            }
+        };
+        let assert_state = || {
+            assert_eq!(read_label(0), "Left", "first header shows its label");
+            assert_eq!(read_label(1), "Right", "second header shows its label");
             let mut tabs_rect = RECT::default();
-            let _ = GetWindowRect(tabs_hwnd, &mut tabs_rect);
-            eprintln!(
-                "[diag] after compute_layout: tabs screen rect={tabs_rect:?} inset={}",
-                tab_strip_inset(tabs_hwnd)
-            );
-            for (name, id) in [("one", tab_one), ("two", tab_two)] {
-                let h = ui.backend().widgets.get(&id).expect(name).hwnd;
-                let mut r = RECT::default();
-                let _ = GetWindowRect(h, &mut r);
-                eprintln!(
-                    "[diag] page {name} screen rect={r:?} client=({},{}) visible={}",
-                    r.left - tabs_rect.left,
-                    r.top - tabs_rect.top,
-                    IsWindowVisible(h).as_bool()
+            let mut page_rect = RECT::default();
+            let mut item_rect = RECT::default();
+            // SAFETY: live HWNDs on the UI thread; output structs are locals.
+            unsafe {
+                GetWindowRect(tabs_hwnd, &mut tabs_rect).expect("tabs rect");
+                GetWindowRect(page_one_hwnd, &mut page_rect).expect("page rect");
+                let _ = SendMessageW(
+                    tabs_hwnd,
+                    TCM_GETITEMRECT,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&mut item_rect as *mut _ as isize)),
                 );
             }
-        }
+            assert!(
+                page_rect.top - tabs_rect.top >= item_rect.bottom,
+                "page must start below the tab strip"
+            );
+        };
+
+        assert_state();
+        ui.compute_layout(window, 640.0, 480.0)
+            .expect("layout pass");
+        assert_state();
 
         ui.remove(window).ok();
     }
