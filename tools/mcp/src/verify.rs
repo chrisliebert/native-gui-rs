@@ -15,6 +15,13 @@
 //! - [`example_run`] — exec: runs a `mock_*` walkthrough headlessly and parses
 //!   its PASS/FAIL summary. `gui_*` names are refused: this tier never
 //!   launches interactive windows unattended.
+//! - [`e2e_run`] — exec: runs the opt-in `e2e` library or reference suite with
+//!   an optional scenario filter and a `NRG_E2E_BACKEND` override.
+//! - [`e2e_screenshot`] / [`e2e_tree`] / [`e2e_artifacts`] — exec: inspect a
+//!   scenario's failure artifact bundle (running it first when absent) under
+//!   the harness artifacts root, honouring `NRG_E2E_ARTIFACTS_DIR`.
+//! - [`e2e_scenarios`] — pure: registered scenario names from a static scan of
+//!   the library and reference suite sources.
 //!
 //! # Safety model (research doc section 5)
 //!
