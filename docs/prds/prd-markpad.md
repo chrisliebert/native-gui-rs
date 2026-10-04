@@ -17,7 +17,7 @@ MarkPad is a **WordPad-style word processor whose file format is plain Markdown*
 
 The application is built on genuine native text controls — `GtkTextView` on Linux, RichEdit 4.1 on Windows, `NSTextView` on macOS — with native menus, a native toolbar using ArtProvider icons, and the library theme system for light/dark appearance. No webview, no custom-drawn text engine.
 
-It ships as a paired native and headless example (`gui_markpad` + `mock_markpad`) over a backend-agnostic core in `examples/common/` (`markdown_core.rs` for document semantics, `markpad.rs` for the app shell), following the same split as the notepad, paint, and file-manager apps.
+It ships as a paired native and headless example (`gui_markpad` + `mock_markpad`) over a backend-agnostic core in `apps/nrg-examples/examples/common/` (`markdown_core.rs` for document semantics, `markpad.rs` for the app shell), following the same split as the notepad, paint, and file-manager apps.
 
 ### 1.3 Why this epic now
 
@@ -205,13 +205,13 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 
 | Piece | Location | Row |
 |---|---|---|
-| Markdown engine (parse → runs, commands, drop translation, undo, stats) | `examples/common/markdown_core.rs` | MD-002 |
+| Markdown engine (parse → runs, commands, drop translation, undo, stats) | `apps/nrg-examples/examples/common/markdown_core.rs` | MD-002 |
 | `RichText` widget kind, `TextRun`/`TextStyle`, `Ui::set_rich_text_runs` | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-mock/src/lib.rs` | MD-003a |
 | GTK / Win32 / Cocoa implementations | `crates/{nrg-gtk,nrg-win32,nrg-cocoa}/src/lib.rs` | MD-003b/c/d |
 | URL/text drop events, clipboard image paste | `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs`, backends | MD-004 |
 | Inline images | `Ui::set_rich_text_images`, backends | MD-005 |
 | Formatting icon roles | `crates/nrg-core/src/artprov.rs` | MD-008 |
-| App shell + entry points | `examples/common/markpad.rs`, `examples/gui_markpad.rs`, `examples/mock_markpad.rs` | MD-006 |
+| App shell + entry points | `apps/nrg-examples/examples/common/markpad.rs`, `apps/nrg-examples/examples/gui_markpad.rs`, `apps/nrg-examples/examples/mock_markpad.rs` | MD-006 |
 
 The parser is `pulldown-cmark` (pure Rust, offset iterator) as an example-level dev-dependency; the library stays parser-free.
 

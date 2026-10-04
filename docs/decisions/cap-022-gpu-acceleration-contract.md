@@ -5,7 +5,7 @@
   is the acceptance contract an implementation row must satisfy. No API named in section 3 exists
   in `src/` yet unless section 2 explicitly records it as shipped.
 - **Sources read:** `crates/nrg-core/src/widgets.rs` (`WidgetKind::VulkanCanvas`, `WidgetKind::Canvas`, `WidgetSpec`),
-  `examples/gui_vulkan_paint.rs` (`vulkan_cube` mod, Win32 mouse/frame loop), `crates/nrg-win32/src/lib.rs`
+  `apps/nrg-examples/examples/gui_vulkan_paint.rs` (`vulkan_cube` mod, Win32 mouse/frame loop), `crates/nrg-win32/src/lib.rs`
   (child HWND creation, message loop), `crates/nrg-gtk/src/lib.rs` (Paned/Box child handling),
   `crates/nrg-cocoa/src/lib.rs` (`UnsupportedWidget("vulkan_canvas")`), `crates/nrg-mock/src/lib.rs`,
   `docs/decisions/cap-022-typed-image-codec-coverage-contract.md`, `docs/decisions/cap-012-rich-text-scope.md`,
@@ -20,7 +20,7 @@ inspectors, and menus).
 
 Today in `nrg`:
 1. **Ad-hoc and fragmented GPU integration.** The repository contains a single `WidgetKind::VulkanCanvas`
-   primitive and an example `examples/gui_vulkan_paint.rs`. While functional on Windows, on macOS Cocoa it
+   primitive and an example `apps/nrg-examples/examples/gui_vulkan_paint.rs`. While functional on Windows, on macOS Cocoa it
    is completely rejected with `GuiError::UnsupportedWidget("vulkan_canvas")` (B-191). On Linux GTK4,
    embedding a raw foreign window without Wayland/X11 subsurface negotiation leads to event routing issues
    and compositor tearing.
@@ -43,7 +43,7 @@ Mock determinism.
 | Area | Exists today | Where |
 |---|---|---|
 | Existing GPU widget | `WidgetKind::VulkanCanvas` | `crates/nrg-core/src/widgets.rs` |
-| Native handle extraction | Manual `hwnd` extraction via unsafe Win32 calls inside `examples/gui_vulkan_paint.rs` | `examples/gui_vulkan_paint.rs` |
+| Native handle extraction | Manual `hwnd` extraction via unsafe Win32 calls inside `apps/nrg-examples/examples/gui_vulkan_paint.rs` | `apps/nrg-examples/examples/gui_vulkan_paint.rs` |
 | Win32 Vulkan implementation | Creates child `HWND` with `WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN`; does not manage Vulkan instance or device | `crates/nrg-win32/src/lib.rs` |
 | GTK4 implementation | Creates `GtkBox` container; foreign sub-surface / `GdkPaintable` not formalized | `crates/nrg-gtk/src/lib.rs` |
 | macOS Cocoa implementation | **Refused.** Returns `GuiError::UnsupportedWidget("vulkan_canvas")` | `crates/nrg-cocoa/src/lib.rs` |

@@ -182,7 +182,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
 
 ### 8.1 Integration points
 
-- `examples/common/platform_backend.rs` for backend selection and the event loop, following the notepad/calculator pattern.
+- `apps/nrg-examples/examples/common/platform_backend.rs` for backend selection and the event loop, following the notepad/calculator pattern.
 - Existing shared model: `WidgetKind`, `WidgetSpec`, `Ui` accessors (`set_data_grid_rows`, `set_data_list_items`, `set_selected_index`, `set_text`, `set_value`, clipboard), `UiEvent`, and `menus.rs` for the menu bar and shortcuts.
 - Library additions for P1 and P2, designed doc-first in `docs/roadmaps/widget-expansion-roadmap.md`: a `TreeItem` model with `Ui::set_tree_items` for the folder tree; `selected_indices` metadata with a multi-selection event for bulk operations; a popup/context-menu capability; drag-and-drop events.
 - Backends: every addition is implemented in `crates/nrg-mock/src/lib.rs` first, then `linux_gtk.rs` and `windows_win32.rs`; `macos_cocoa.rs` is deferred but the shared model must remain Cocoa-compatible.
@@ -373,7 +373,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
 - **ID**: GH-034
 - **Description**: As a cross-platform user, I want the same file manager to look and feel native on Linux and Windows, so it can replace Thunar or Explorer.
 - **Acceptance criteria**:
-  - The identical example source runs on GTK4 (Linux) and Win32 (Windows) with no platform-specific code outside `examples/common` and the library backends.
+  - The identical example source runs on GTK4 (Linux) and Win32 (Windows) with no platform-specific code outside `apps/nrg-examples/examples/common` and the library backends.
   - All features work at Mock, GTK, and Win32 parity; Cocoa remains deferred without blocking it.
   - `cargo check --examples` passes with default features and with the GTK backend enabled.
   - The README widget and example tables and the screenshot gallery include the file manager.

@@ -199,7 +199,7 @@ nrg/                                one GitHub repo
 No binary-size change by itself (section 1.1). Its cost is a one-time large, serialized move:
 - `git mv` keeps history;
 - `crate::` paths are rewritten;
-- doctests and `examples/common` paths are updated;
+- doctests and `apps/nrg-examples/examples/common` paths are updated;
 - the `ngrs-mcp` lanes, scripts, skills, and book source map are retargeted.
 
 ### 4.3 Downstream experience stays one line

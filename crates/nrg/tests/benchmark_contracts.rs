@@ -623,3 +623,463 @@ fn practical_margins_use_original_units_and_diagnostics_have_no_scored_floor() {
     assert_eq!(c["sampling"]["sessions"], 2);
     assert_eq!(c["sampling"]["bootstrap_resamples"], 10000);
 }
+
+// ---------------------------------------------------------------------------
+// W2-L large-grid contract (BENCH-012 / B-783): additive BENCH-001/1.1.0.
+// Fixtures and admission rules only - no timing, no support claim.
+// ---------------------------------------------------------------------------
+
+const W2L_VIEWPORT_ROWS: u64 = 40;
+const W2L_SCROLL_ACTIONS: u64 = 1000;
+const W2L_JUMP_ACTIONS: u64 = 1000;
+const W2L_EDITS: u64 = 1000;
+const W2L_UPDATE_BATCHES: u64 = 600;
+const W2L_UPDATES_PER_BATCH: u64 = 100;
+const W2L_LOADED_PROBES: u64 = 1000;
+
+fn w2l_scroll_top(i: u64, rows: u64) -> u64 {
+    ((i * (rows - W2L_VIEWPORT_ROWS)) / (W2L_SCROLL_ACTIONS - 1)).min(rows - W2L_VIEWPORT_ROWS)
+}
+
+fn w2l_jump_top(i: u64, rows: u64) -> u64 {
+    match i {
+        0 => 0,
+        1 => (rows - W2L_VIEWPORT_ROWS) / 2,
+        2 => rows - W2L_VIEWPORT_ROWS,
+        _ => mix(770, i, 0) % (rows - (W2L_VIEWPORT_ROWS - 1)),
+    }
+}
+
+fn w2l_band_start(i: u64, columns: u64) -> u64 {
+    8 * (i % (columns / 8))
+}
+
+fn w2l_edit_row(i: u64, rows: u64) -> u64 {
+    (i * 7919) % rows
+}
+
+fn w2l_update_row(j: u64, rows: u64) -> u64 {
+    (j * 7919) % rows
+}
+
+/// Canonical W2-L semantic trace (nine reset scenarios), byte-identical to
+/// `common.py::generate_w2l_trace` for the same cell.
+fn w2l_trace_bytes(rows: u64, columns: u64) -> Vec<u8> {
+    let mut trace: Vec<Value> = Vec::new();
+    trace.push(json!(["scenario", "populate"]));
+    trace.push(json!(["checkpoint", 0]));
+    trace.push(json!(["checkpoint", (rows - W2L_VIEWPORT_ROWS) / 2]));
+    trace.push(json!(["checkpoint", rows - W2L_VIEWPORT_ROWS]));
+
+    trace.push(json!(["scenario", "sequential_scroll"]));
+    for i in 0..W2L_SCROLL_ACTIONS {
+        trace.push(json!(["scroll", w2l_scroll_top(i, rows)]));
+    }
+
+    trace.push(json!(["scenario", "random_access"]));
+    for i in 0..W2L_JUMP_ACTIONS {
+        trace.push(json!(["jump", w2l_jump_top(i, rows), w2l_band_start(i, columns)]));
+    }
+
+    trace.push(json!(["scenario", "filter"]));
+    for divisor in [0u64, 100, 10, 1] {
+        trace.push(json!(["filter", divisor]));
+    }
+
+    trace.push(json!(["scenario", "sort"]));
+    trace.push(json!(["sort", 0]));
+    trace.push(json!(["sort", 1]));
+
+    trace.push(json!(["scenario", "edit"]));
+    for i in 0..W2L_EDITS {
+        trace.push(json!(["edit", w2l_edit_row(i, rows), 1, format!("edit{i}")]));
+    }
+
+    trace.push(json!(["scenario", "update"]));
+    for batch in 0..W2L_UPDATE_BATCHES {
+        trace.push(json!(["update-batch", batch]));
+    }
+
+    trace.push(json!(["scenario", "loaded_trace"]));
+    for i in 0..W2L_LOADED_PROBES {
+        trace.push(json!(["probe", i, mix(770, i, 0) % (rows - (W2L_VIEWPORT_ROWS - 1))]));
+    }
+
+    trace.push(json!(["scenario", "export_close"]));
+    trace.push(json!(["export", rows]));
+    trace.push(json!(["close"]));
+
+    let mut bytes = Vec::new();
+    for record in &trace {
+        bytes.extend(serde_json::to_vec(record).unwrap());
+        bytes.push(b'\n');
+    }
+    bytes
+}
+
+fn w2l_export_bytes(rows: u64, columns: u64) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for row in 0..rows {
+        bytes.extend(row_bytes(row, columns));
+    }
+    bytes
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GridEvidence {
+    full_order_digest: Option<String>,
+    viewport_checkpoint: bool,
+    reopen_after_edit: bool,
+    lossless_update_accounting: bool,
+    independent_oracle: bool,
+    realized_cell_counts: bool,
+}
+
+impl GridEvidence {
+    fn any(&self) -> bool {
+        self.full_order_digest.is_some()
+            || self.viewport_checkpoint
+            || self.reopen_after_edit
+            || self.lossless_update_accounting
+            || self.independent_oracle
+            || self.realized_cell_counts
+    }
+
+    fn complete(&self) -> bool {
+        self.viewport_checkpoint
+            && self.reopen_after_edit
+            && self.lossless_update_accounting
+            && self.independent_oracle
+            && self.realized_cell_counts
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GridClaim {
+    contract_id: String,
+    framework: String,
+    rows: u64,
+    columns: u64,
+    profile: String,
+    status: String,
+    declared_row_count: Option<u64>,
+    evidence: GridEvidence,
+}
+
+/// Validates a W2-L support claim. The headline rule: a reported/lazy
+/// `row_count` alone is never proof of large-grid support.
+fn validate_grid_claim(value: &Value) -> Result<(), String> {
+    let c = contract();
+    let w = &c["w2_large_grid"];
+    let claim: GridClaim = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
+    if claim.contract_id != w["contract_id"] {
+        return Err("wrong contract id".into());
+    }
+    if !c["frameworks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f == &claim.framework)
+    {
+        return Err("unknown framework".into());
+    }
+    if !w["rows"].as_array().unwrap().contains(&json!(claim.rows)) {
+        return Err("rows out of band".into());
+    }
+    if !w["columns"].as_array().unwrap().contains(&json!(claim.columns)) {
+        return Err("columns out of band".into());
+    }
+    if !w["profiles"].as_array().unwrap().contains(&json!(claim.profile)) {
+        return Err("unknown profile".into());
+    }
+    if !c["statuses"].as_array().unwrap().contains(&json!(claim.status)) {
+        return Err("unknown status".into());
+    }
+    if claim.declared_row_count.is_some() && !claim.evidence.any() {
+        return Err("lazy row count alone does not prove support".into());
+    }
+    if claim.status == "measured" {
+        if !claim.evidence.any() {
+            return Err("measured requires evidence".into());
+        }
+        match &claim.evidence.full_order_digest {
+            Some(digest) if is_hex(digest, 64) => {}
+            _ => return Err("measured requires a valid full order digest".into()),
+        }
+        if !claim.evidence.complete() {
+            return Err("measured requires all evidence".into());
+        }
+        if let Some(count) = claim.declared_row_count {
+            if count != claim.rows {
+                return Err("declared row count mismatch".into());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn grid_claim(framework: &str, rows: u64, columns: u64, profile: &str) -> Value {
+    json!({
+        "contract_id": contract()["w2_large_grid"]["contract_id"],
+        "framework": framework,
+        "rows": rows,
+        "columns": columns,
+        "profile": profile,
+        "status": "measured",
+        "declared_row_count": rows,
+        "evidence": {
+            "full_order_digest": "a".repeat(64),
+            "viewport_checkpoint": true,
+            "reopen_after_edit": true,
+            "lossless_update_accounting": true,
+            "independent_oracle": true,
+            "realized_cell_counts": true
+        }
+    })
+}
+
+fn apply_grid_patch(base: &mut Value, patch: &Value) {
+    for (key, value) in patch.as_object().unwrap() {
+        if key == "evidence" {
+            let target = base["evidence"].as_object_mut().unwrap();
+            for (evidence_key, evidence_value) in value.as_object().unwrap() {
+                target.insert(evidence_key.clone(), evidence_value.clone());
+            }
+        } else {
+            base[key] = value.clone();
+        }
+    }
+}
+
+#[test]
+fn w2_large_grid_contract_is_additive_and_keeps_v1_frozen() {
+    let c = contract();
+    assert_eq!(c["contract_id"], "BENCH-001/1.0.0");
+    let frozen = json!({"rows": [10000, 100000, 1000000], "columns": [8, 32], "profiles": ["resident", "lazy"], "scroll_actions": 1000, "jump_actions": 1000, "edits": 1000, "update_batches": 600, "updates_per_batch": 100, "loaded_probes": 1000, "predicate_divisors": [0, 100, 10, 1], "timeout_s": 300});
+    assert_eq!(c["workloads"]["W2-L"], frozen, "v1.0.0 W2-L must not change");
+    let w = &c["w2_large_grid"];
+    assert_eq!(w["contract_id"], "BENCH-001/1.1.0");
+    assert_eq!(w["amends"], "BENCH-001/1.0.0");
+    assert_eq!(w["owner"], "B-783");
+    assert_eq!(w["status"], "fixtures-feasibility-only-no-measurement");
+    assert_eq!(w["rows"], c["workloads"]["W2-L"]["rows"]);
+    assert_eq!(w["columns"], c["workloads"]["W2-L"]["columns"]);
+    assert_eq!(w["profiles"], c["workloads"]["W2-L"]["profiles"]);
+    assert_eq!(w["scroll_actions"], c["workloads"]["W2-L"]["scroll_actions"]);
+    assert_eq!(w["jump_actions"], c["workloads"]["W2-L"]["jump_actions"]);
+    assert_eq!(w["edits"], c["workloads"]["W2-L"]["edits"]);
+    assert_eq!(w["update_batches"], c["workloads"]["W2-L"]["update_batches"]);
+    assert_eq!(w["updates_per_batch"], c["workloads"]["W2-L"]["updates_per_batch"]);
+    assert_eq!(w["loaded_probes"], c["workloads"]["W2-L"]["loaded_probes"]);
+    assert_eq!(w["predicate_divisors"], c["workloads"]["W2-L"]["predicate_divisors"]);
+    assert_eq!(w["scenarios"].as_array().unwrap().len(), 9);
+    // The frozen feasibility matrix is untouched: still 12 unsupported cells.
+    assert_eq!(c["grid_feasibility"].as_array().unwrap().len(), 12);
+    for row in c["grid_feasibility"].as_array().unwrap() {
+        for f in c["frameworks"].as_array().unwrap() {
+            assert_eq!(row[f.as_str().unwrap()], "not-implemented");
+        }
+    }
+}
+
+#[test]
+fn w2_large_grid_scroll_jump_and_band_oracles_are_exact_and_in_bounds() {
+    let _c = contract();
+    for rows in [10000u64, 100000, 1000000] {
+        let mut previous = 0;
+        for i in 0..W2L_SCROLL_ACTIONS {
+            let top = w2l_scroll_top(i, rows);
+            assert!(top + W2L_VIEWPORT_ROWS <= rows, "scroll top out of band");
+            assert!(top >= previous, "sequential scroll must not regress");
+            previous = top;
+        }
+        assert_eq!(w2l_scroll_top(0, rows), 0);
+        assert_eq!(w2l_scroll_top(W2L_SCROLL_ACTIONS - 1, rows), rows - W2L_VIEWPORT_ROWS);
+        for i in 0..W2L_JUMP_ACTIONS {
+            let top = w2l_jump_top(i, rows);
+            assert!(top + W2L_VIEWPORT_ROWS <= rows, "jump top out of band");
+        }
+        assert_eq!(w2l_jump_top(0, rows), 0);
+        assert_eq!(w2l_jump_top(1, rows), (rows - W2L_VIEWPORT_ROWS) / 2);
+        assert_eq!(w2l_jump_top(2, rows) + W2L_VIEWPORT_ROWS, rows, "last row reachable");
+        for columns in [8u64, 32] {
+            assert_eq!(w2l_band_start(0, columns), 0);
+            for i in 0..W2L_JUMP_ACTIONS {
+                let start = w2l_band_start(i, columns);
+                assert_eq!(start % 8, 0);
+                assert!(start + 8 <= columns, "column band out of band");
+            }
+            assert_eq!(w2l_band_start(1, columns), 8 * (1 % (columns / 8)));
+        }
+    }
+}
+
+#[test]
+fn w2_large_grid_edit_and_update_oracles_are_exact_and_last_write_wins() {
+    for rows in [10000u64, 100000, 1000000] {
+        let edits: BTreeMap<u64, String> = (0..W2L_EDITS)
+            .map(|i| (w2l_edit_row(i, rows), format!("edit{i}")))
+            .collect();
+        assert_eq!(edits.len() as u64, W2L_EDITS, "edits must hit distinct rows");
+        assert!(edits.keys().all(|row| *row < rows));
+        assert_eq!(edits[&0], "edit0");
+        assert_eq!(edits[&w2l_edit_row(W2L_EDITS - 1, rows)], format!("edit{}", W2L_EDITS - 1));
+
+        let total = W2L_UPDATE_BATCHES * W2L_UPDATES_PER_BATCH;
+        let mut last_write: BTreeMap<u64, u64> = BTreeMap::new();
+        for j in 0..total {
+            last_write.insert(w2l_update_row(j, rows), j);
+        }
+        assert_eq!(last_write.len() as u64, total.min(rows));
+        for (&row, &winner) in &last_write {
+            assert_eq!(w2l_update_row(winner, rows), row, "oracle row must round-trip");
+            assert!(winner + rows >= total, "winner must be the last write");
+            assert_eq!(format!("update{winner}"), format!("update{winner}"));
+        }
+    }
+}
+
+#[test]
+fn w2_large_grid_trace_and_export_ground_truth_fixtures_match_generators() {
+    let c = contract();
+    let fixture = &c["w2_large_grid"]["fixtures"]["10000x8/resident"];
+    let trace = w2l_trace_bytes(10000, 8);
+    let records = trace.iter().filter(|byte| **byte == b'\n').count();
+    assert_eq!(json!(records as u64), fixture["trace_records"]);
+    assert_eq!(
+        format!("{:016x}", fingerprint(&trace)),
+        fixture["trace_fingerprint"].as_str().unwrap()
+    );
+    let export = w2l_export_bytes(10000, 8);
+    assert_eq!(json!(export.len() as u64), fixture["export_bytes"]);
+    assert_eq!(
+        format!("{:016x}", fingerprint(&export)),
+        fixture["export_fingerprint"].as_str().unwrap()
+    );
+}
+
+#[test]
+fn w2_large_grid_cell_limits_hold_across_every_scale_and_width() {
+    let c = contract();
+    let max_cell = c["w2_large_grid"]["cell_limits"]["max_cell_utf8_bytes"]
+        .as_u64()
+        .unwrap();
+    for rows in [10000u64, 100000, 1000000] {
+        for columns in [8u64, 32] {
+            assert_eq!(
+                c["w2_large_grid"]["cell_limits"]["max_columns"],
+                columns.max(8) as u64
+            );
+            for row in [0u64, rows / 2, rows - 1] {
+                let parsed: Value = serde_json::from_slice(&row_bytes(row, columns)).unwrap();
+                assert_eq!(parsed[0], row);
+                let cells = parsed[1].as_array().unwrap();
+                assert_eq!(cells.len() as u64, columns);
+                for cell in cells {
+                    if let Some(text) = cell.as_str() {
+                        assert!(text.len() as u64 <= max_cell, "cell exceeds byte budget");
+                    }
+                }
+                assert_eq!(cells[columns as usize - 1], (row / 7) % 100);
+                let long = cells[1].as_str().unwrap();
+                assert_eq!(long.ends_with('x'), true);
+                assert_eq!(long.matches('x').count(), if row % 10 == 0 { 256 } else { 8 });
+            }
+        }
+    }
+    assert_eq!(c["w2_large_grid"]["cell_limits"]["lazy_cache_rows"], 4096);
+    assert_eq!(c["w2_large_grid"]["cell_limits"]["lazy_cache_bytes"], 16777216);
+    assert_eq!(
+        c["w2_large_grid"]["cell_limits"]["scroll_extent_max_rows_at_24px"],
+        89478485
+    );
+}
+
+#[test]
+fn w2_large_grid_admission_rejects_unsupported_evidence_and_row_count_only() {
+    let c = contract();
+    let w = &c["w2_large_grid"];
+    for framework in c["frameworks"].as_array().unwrap() {
+        let framework = framework.as_str().unwrap();
+        for rows in [10000u64, 100000, 1000000] {
+            for columns in [8u64, 32] {
+                for profile in ["resident", "lazy"] {
+                    let claim = grid_claim(framework, rows, columns, profile);
+                    validate_grid_claim(&claim)
+                        .unwrap_or_else(|e| panic!("valid claim rejected for {framework}: {e}"));
+                }
+            }
+        }
+    }
+    let mut row_count_only = grid_claim("nrg", 1000000, 8, "lazy");
+    *row_count_only.get_mut("evidence").unwrap() = json!({
+        "full_order_digest": null,
+        "viewport_checkpoint": false,
+        "reopen_after_edit": false,
+        "lossless_update_accounting": false,
+        "independent_oracle": false,
+        "realized_cell_counts": false
+    });
+    let error = validate_grid_claim(&row_count_only).unwrap_err();
+    assert!(
+        error.contains("row count"),
+        "lazy row_count-only support must be rejected for that reason, got: {error}"
+    );
+    for case in w["rejections"].as_array().unwrap() {
+        let mut claim = grid_claim("nrg", 10000, 8, "resident");
+        apply_grid_patch(&mut claim, &case["patch"]);
+        assert!(
+            validate_grid_claim(&claim).is_err(),
+            "accepted rejection case {}",
+            case["name"]
+        );
+    }
+    for (pointer, bad) in [
+        ("status", json!("experimental")),
+        ("rows", json!(20000)),
+        ("columns", json!(16)),
+        ("framework", json!("gtk")),
+        ("contract_id", json!("BENCH-001/1.0.0")),
+        ("declared_row_count", json!(10001)),
+        ("evidence", json!(null)),
+    ] {
+        let mut claim = grid_claim("nrg", 10000, 8, "resident");
+        claim[pointer] = bad;
+        assert!(validate_grid_claim(&claim).is_err(), "accepted bad {pointer}");
+    }
+}
+
+#[test]
+fn w2_large_grid_nrg_audit_records_limits_without_a_support_claim() {
+    let c = contract();
+    let audit = &c["w2_large_grid"]["nrg_source_audit"];
+    assert_eq!(audit["lazy_profile_supported"], false);
+    assert_eq!(audit["resident_1m_supported"], false);
+    assert_eq!(audit["million_row_claim_permitted"], false);
+    assert_eq!(audit["model_edit_backends"], json!(["gtk", "win32"]));
+    assert_eq!(audit["per_cell_formatting_backends"], json!(["gtk", "win32"]));
+    assert_eq!(audit["resident_only_backend"], "mock");
+    assert!(audit["virtual_model_backends"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|b| b == "cocoa"));
+    for key in [
+        "model_trait",
+        "simple_model",
+        "manager_eager_copy",
+        "mock_drops_virtual_model",
+        "gtk_eager_copy_and_extent",
+        "win32_per_event_full_alloc",
+        "cocoa_virtual_table_cell",
+        "cocoa_grid_cells_not_editable",
+    ] {
+        let evidence = audit[key].as_str().unwrap();
+        assert!(
+            evidence.starts_with("crates/nrg"),
+            "audit evidence must cite a source path: {key}"
+        );
+    }
+}

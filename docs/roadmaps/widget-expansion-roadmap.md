@@ -179,8 +179,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Emits `Toggled` when selected state changes.
 
 **Example plan**
-- `examples/gui_widget_radio_button.rs`
-- `examples/mock_widget_radio_button.rs`
+- `apps/nrg-examples/examples/gui_widget_radio_button.rs`
+- `apps/nrg-examples/examples/mock_widget_radio_button.rs`
 
 **Test plan**
 - Unit: group metadata and default state.
@@ -199,8 +199,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Emits `ValueChanged`.
 
 **Example plan**
-- `examples/gui_widget_slider.rs`
-- `examples/mock_widget_slider.rs`
+- `apps/nrg-examples/examples/gui_widget_slider.rs`
+- `apps/nrg-examples/examples/mock_widget_slider.rs`
 
 **Test plan**
 - Unit: range/value clamping.
@@ -219,8 +219,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Emits `ValueChanged`.
 
 **Example plan**
-- `examples/gui_widget_spin_box.rs`
-- `examples/mock_widget_spin_box.rs`
+- `apps/nrg-examples/examples/gui_widget_spin_box.rs`
+- `apps/nrg-examples/examples/mock_widget_spin_box.rs`
 
 **Test plan**
 - Unit: parsing, clamping, step rounding.
@@ -256,8 +256,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Optional title text.
 
 **Example plan**
-- `examples/gui_widget_group_box.rs`
-- `examples/mock_widget_group_box.rs`
+- `apps/nrg-examples/examples/gui_widget_group_box.rs`
+- `apps/nrg-examples/examples/mock_widget_group_box.rs`
 
 **Test plan**
 - Unit: parent/child validation.
@@ -280,8 +280,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Mapping: Win32 `TCM_SETITEMW` on the existing strip items plus the label list for pages attached later; GTK `Notebook::set_tab_label_text` with the list consumed at attach time; Cocoa `NSTabViewItem.setLabel:` (creation still builds label-only pages from the spec); Mock stores metadata only.
 
 **Example plan**
-- `examples/gui_widget_tabs.rs`
-- `examples/mock_widget_tabs.rs`
+- `apps/nrg-examples/examples/gui_widget_tabs.rs`
+- `apps/nrg-examples/examples/mock_widget_tabs.rs`
 
 **Test plan**
 - Unit: selected index bounds.
@@ -300,8 +300,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - No default interactive events.
 
 **Example plan**
-- `examples/gui_widget_image.rs`
-- `examples/mock_widget_image.rs`
+- `apps/nrg-examples/examples/gui_widget_image.rs`
+- `apps/nrg-examples/examples/mock_widget_image.rs`
 
 **Test plan**
 - Unit: source metadata behavior.
@@ -320,8 +320,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Emits `DateChanged`.
 
 **Example plan**
-- `examples/gui_widget_date_picker.rs`
-- `examples/mock_widget_date_picker.rs`
+- `apps/nrg-examples/examples/gui_widget_date_picker.rs`
+- `apps/nrg-examples/examples/mock_widget_date_picker.rs`
 
 **Test plan**
 - Unit: ISO validation/normalization.
@@ -340,7 +340,7 @@ bounds, the first weekday, and `Single`/`Range`/`Multiple` selection mode.
 | Cocoa | Graphical `NSDatePicker`; one selected date, min/max dates, first weekday, and date-selection events. AppKit's standard action reports date-value changes, not month-navigation-only changes; a month-change event is emitted only when a selected date crosses a month. Range/multiple, empty selection, and selection-mode changes that clear the selection remain typed capability refusals. |
 
 **Example and tests**
-- `examples/gui_widget_calendar.rs` demonstrates the Calendar-specific API; the
+- `apps/nrg-examples/examples/gui_widget_calendar.rs` demonstrates the Calendar-specific API; the
   Calendar Planner's `DatePicker` is not a substitute.
 - Mock tests cover selected-date state, bounds, first-weekday/mode setters, and
   injected selection/month-navigation events. The Cocoa contract checks that
@@ -360,8 +360,8 @@ bounds, the first weekday, and `Single`/`Range`/`Multiple` selection mode.
 - Emits `LinkActivated`.
 
 **Example plan**
-- `examples/gui_widget_link_label.rs`
-- `examples/mock_widget_link_label.rs`
+- `apps/nrg-examples/examples/gui_widget_link_label.rs`
+- `apps/nrg-examples/examples/mock_widget_link_label.rs`
 
 **Test plan**
 - Unit: URL metadata and validation behavior.
@@ -411,8 +411,8 @@ columned populate never silently renders flat.
   contract until the columns are populated.
 
 **Example plan**
-- `examples/gui_widget_list_view.rs`
-- `examples/mock_widget_list_view.rs`
+- `apps/nrg-examples/examples/gui_widget_list_view.rs`
+- `apps/nrg-examples/examples/mock_widget_list_view.rs`
 
 **Test plan**
 - Unit: data model metadata (`ColumnSpec` builders, `list_columns`/`list_rows` round trip,
@@ -431,8 +431,8 @@ columned populate never silently renders flat.
 - Hierarchical nodes + expand/collapse + selection.
 
 **Example plan**
-- `examples/gui_widget_tree_view.rs`
-- `examples/mock_widget_tree_view.rs`
+- `apps/nrg-examples/examples/gui_widget_tree_view.rs`
+- `apps/nrg-examples/examples/mock_widget_tree_view.rs`
 
 **Test plan**
 - Unit: node structure metadata.
@@ -451,8 +451,8 @@ columned populate never silently renders flat.
 - Optional ratio-changed event.
 
 **Example plan**
-- `examples/gui_widget_split_pane.rs`
-- `examples/mock_widget_split_pane.rs`
+- `apps/nrg-examples/examples/gui_widget_split_pane.rs`
+- `apps/nrg-examples/examples/mock_widget_split_pane.rs`
 
 **Test plan**
 - Unit: ratio clamping and orientation metadata.
@@ -507,7 +507,7 @@ Then reassess usage and parity gaps before Tier 2/3.
 
 ## File manager epic designs (FS-006)
 
-These designs gate Phase 2 (Sprint 2) of the file manager example pair (`docs/prds/prd-file-manager.md`, GH-027/GH-028/GH-030/GH-031). Implement in this order with the same gate as the widgets above (doc → Mock → GTK + Win32 → paired examples/tests → release checklist + changelog).
+These designs gate Phase 2 (Sprint 2) of the file manager example pair (`docs/prds/prd-file-manager.md`, GH-027/GH-028/GH-030/GH-031). Implement in this order with the same gate as the widgets above (doc → Mock → GTK + Win32 → paired apps/nrg-examples/examples/tests → release checklist + changelog).
 
 ### 1) `TreeItem` + `Ui::set_tree_items` (GH-027)
 
@@ -617,7 +617,7 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 **Delivered (B-031, 2026-09-07):** `UiEvent::Activated { widget_id, index }` + `DataGrid` row selection at Mock/GTK/Win32 parity. GTK: `ListBox::connect_row_activated` on `ListView`/`DataList`/`TreeView`; the `DataGrid` `TextView` resolves the clicked line via `window_to_buffer_coords` + `get_iter_at_location` and emits `SelectionChanged` on button release (first-column text + line index) and `Activated` on double-click. Win32: `LBN_DBLCLK` on non-drag-source listboxes emits `Activated` (caret index); the multiline EDIT `DataGrid` is subclassed (`WM_LBUTTONUP`/`WM_LBUTTONDBLCLK` → `EM_CHARFROMPOS`/`EM_LINEFROMCHAR` line index, `EM_GETLINE` first-column text) bridged through `WM_BRIDGED_GRID_SELECT`/`WM_BRIDGED_GRID_ACTIVATE`. Mock: event flows through the dispatch pipeline (unit-tested). The file manager may now switch its file list from `ListView` to `DataGrid` when it wants a shared grid event model.
 - `Ui::set_range` accepts only `Slider`/`SpinBox`; copy progress uses percent-based `set_value` on `ProgressBar`, which is sufficient for the example (no library change needed).
-- `AlertDialog` is a button-triggered modal without a response event, so prompts/confirms use a create-once dialog window with OK/Cancel (`examples/common/file_manager_ops.rs`). Programmatic message boxes with responses could be a later library feature (tracked in the backlog).
+- `AlertDialog` is a button-triggered modal without a response event, so prompts/confirms use a create-once dialog window with OK/Cancel (`apps/nrg-examples/examples/common/file_manager_ops.rs`). Programmatic message boxes with responses could be a later library feature (tracked in the backlog).
 
 **Delivered (B-032, 2026-09-07):** `Ui::show_confirm_dialog(title, message) -> GuiResult<u64>` shows a modal Yes/No dialog and returns a token; the answer arrives as `UiEvent::DialogResponse { token, confirmed }`. Mock records the request (tests push the response); GTK uses a modal `gtk::MessageDialog` (`YesNo`, `Question`, transient for the first window) whose `connect_response` emits the event; Win32 uses blocking `MessageBoxW` (`MB_YESNO | MB_ICONQUESTION`) and queues the response through a new backend `pending_events` queue surfaced by `poll_event`/`wait_event`. The file manager's prompt/confirm flow can migrate to this API when desired.
 - GTK `remove` detaches from the parent but does not destroy a top-level window, so the dialog lifecycle is show/hide rather than create/remove.
@@ -839,7 +839,7 @@ All four share centered alignment so a widget's `set_position`/`set_size` tells 
 
 #### 10.4 Shell command layer and native chrome (PG-112, B-240) — delivered 2026-09-13
 
-**Design.** The gallery shell keeps application concerns out of the native binary the same way `file_manager_core` and `paint_shell_core` do: `examples/common/photo_gallery/shell.rs` owns the folder root, the paging math, and every user intent. `ShellCommand` covers open-folder/open-album, rescan, page navigation, page-row selection, search, filter, sort, descending toggle, and the "Recently Modified" collection; `ShellState::apply` mutates `GalleryModel`, clamps paging against the *visible* projection (a filter can leave fewer pages than the library has, which the model's photo-count clamp cannot see), and returns `ShellEffects { scan, dirty }` — the host owns the `PhotoSource` and the cancel token, so the state layer stays filesystem-free. The same state renders the chrome (`title`, `status_line`, `page_label`, `page_names`) and owns the combo tables (`FILTER_LABELS`/`SORT_LABELS` with `filter_for_index`/`filter_index`/`sort_for_index`/`sort_index` round-trips), the collections tree (`collection_items`/`collection_for_row` mapping flattened tree rows to commands), and the `places()` well-known-folder list. `PhotoSource::collect` was added as the populated counterpart to `scan` (which now delegates) because the counting-only walk could not feed a model.
+**Design.** The gallery shell keeps application concerns out of the native binary the same way `file_manager_core` and `paint_shell_core` do: `apps/nrg-examples/examples/common/photo_gallery/shell.rs` owns the folder root, the paging math, and every user intent. `ShellCommand` covers open-folder/open-album, rescan, page navigation, page-row selection, search, filter, sort, descending toggle, and the "Recently Modified" collection; `ShellState::apply` mutates `GalleryModel`, clamps paging against the *visible* projection (a filter can leave fewer pages than the library has, which the model's photo-count clamp cannot see), and returns `ShellEffects { scan, dirty }` — the host owns the `PhotoSource` and the cancel token, so the state layer stays filesystem-free. The same state renders the chrome (`title`, `status_line`, `page_label`, `page_names`) and owns the combo tables (`FILTER_LABELS`/`SORT_LABELS` with `filter_for_index`/`filter_index`/`sort_for_index`/`sort_index` round-trips), the collections tree (`collection_items`/`collection_for_row` mapping flattened tree rows to commands), and the `places()` well-known-folder list. `PhotoSource::collect` was added as the populated counterpart to `scan` (which now delegates) because the counting-only walk could not feed a model.
 
 **Scope split.** The row as filed bundled the chrome with the paged thumbnail grid and the inspector; on 2026-09-13 it was split (per the backlog claiming rules for over-large items): B-240 delivered the command layer, menus, toolbar, sidebar, page list, and status bar, and B-315 owns replacing the page list with scrollable row containers of fixed-size `Image` tiles, the `ImageFit` wiring, and the inspector pane. Win32/Cocoa/GTK runtime reflow polish stays with B-209; this row is compile-verified on the Win32 and GTK lanes plus the Mock suite.
 
@@ -1076,7 +1076,7 @@ until the TreeView deepening, B-266).
 
 **Acceptance criteria and evidence.** The Mock oracle proves insert/remove/update/move/keep
 deltas, duplicate-key rejection, selection-follow, selection-clear, multi-select filtering, and
-the free no-op. `examples/rowset_prototype.rs` (this design's Mock-only prototype, following the
+the free no-op. `apps/nrg-examples/examples/rowset_prototype.rs` (this design's Mock-only prototype, following the
 B-120/B-121 pattern) is the executable specification: pure-Rust diff and selection rules plus a
 `MockBackend` `DataList` application with unit tests. The implementation row is filed after this
 design is reviewed; no native code lands before then.

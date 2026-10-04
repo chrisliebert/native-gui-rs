@@ -34,7 +34,7 @@ Non-goals for v1:
 ## 2. Guiding principles
 
 1. Platform work lives in the library. Drawing surfaces and pointer/keyboard input are library capabilities with Mock + GTK + Win32 parity, never example-local workarounds.
-2. The editor example may only use the shared `Ui`/`Backend` API and the backend-agnostic core in `examples/common/`.
+2. The editor example may only use the shared `Ui`/`Backend` API and the backend-agnostic core in `apps/nrg-examples/examples/common/`.
 3. The design model is the single source of truth; the scene, the preview, and the JSON file are projections of it.
 4. Doc-first: each library addition is specified in `docs/roadmaps/widget-expansion-roadmap.md` before implementation, with paired `gui_`/`mock_` examples.
 5. Headless-first: every editing operation is a pure function of `(DesignDocument, Command) -> DesignDocument` and must be unit-testable without a display.
@@ -101,9 +101,9 @@ Files use the `.ngrs-design.json` extension with the versioned schema in section
 
 ### 4.1 Package layout
 
-- `examples/gui_wysiwyg_editor.rs` — thin native entry point.
-- `examples/mock_wysiwyg_editor.rs` — headless entry point that runs a built-in editing scenario against `MockBackend`.
-- `examples/common/wysiwyg_editor/` — the backend-agnostic core: `mod.rs`, `document.rs`, `commands.rs`, `scene.rs`, `interaction.rs`, `json.rs`, `preview.rs`.
+- `apps/nrg-examples/examples/gui_wysiwyg_editor.rs` — thin native entry point.
+- `apps/nrg-examples/examples/mock_wysiwyg_editor.rs` — headless entry point that runs a built-in editing scenario against `MockBackend`.
+- `apps/nrg-examples/examples/common/wysiwyg_editor/` — the backend-agnostic core: `mod.rs`, `document.rs`, `commands.rs`, `scene.rs`, `interaction.rs`, `json.rs`, `preview.rs`.
 
 The core never touches native handles or the UI thread; it transforms `DesignDocument` into `CanvasScene` primitives and preview operation lists, and is fully testable headlessly.
 

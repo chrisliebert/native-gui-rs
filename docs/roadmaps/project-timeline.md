@@ -16,7 +16,7 @@ Sources: git history (145 commits across 12 active days), [`CHANGELOG.md`](../..
 | Backlog items completed | 164 rows marked done (~48% of the 342 rows filed); 162 carry dated completion logs |
 | Backlog still open or claimed | 178 rows |
 | Widget kinds | 27 (every kind has a native example, Mock coverage, and reference docs) |
-| Examples | 50 native `gui_*` + 47 headless `mock_*` + 3 prototype binaries, backed by 31 shared `examples/common/` cores |
+| Examples | 50 native `gui_*` + 47 headless `mock_*` + 3 prototype binaries, backed by 31 shared `apps/nrg-examples/examples/common/` cores |
 | Tests | ~220 library/framework test functions + ~240 in examples and shared cores |
 | Documentation | 44 maintained docs plus generated screenshot galleries |
 | Automation | 20 CI / capture / verification scripts, an MCP tooling server, and 5 agent skills |

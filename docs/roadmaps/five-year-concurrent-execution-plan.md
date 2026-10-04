@@ -43,13 +43,13 @@ A sprint is ready to claim only when its row names:
 | W4 PropertyGrid | Typed model, editors, validation, WYSIWYG migration | B-071-B-076 | PropertyGrid model/facade and WYSIWYG inspector integration | W1, W2, W5 | Do not modify StyledText/WebView providers |
 | W5 StyledText | Scintilla/Lexilla spike, bounded document API, editor capabilities | B-077-B-083 | StyledText feature modules, provider packaging, editor examples | W1, W2, W4 | Do not expose raw Scintilla messages through shared APIs |
 | W6 WebView | Provider/security spike, optional browser engine, policy and script bridge | B-084-B-090 | WebView feature modules, provider adapters, security fixtures | W1, W2, W5 | Do not add browser dependencies to default features or base `Backend` |
-| W10 Adoption and examples | Reference apps, pilots, migration guides, support matrices, release notes | B-131 and family delivery rows | `examples/`, migration docs, support tables, release artifacts | All lanes after their contracts stabilize | Do not add backend-specific workarounds to shared examples |
+| W10 Adoption and examples | Reference apps, pilots, migration guides, support matrices, release notes | B-131 and family delivery rows | `apps/nrg-examples/examples/`, migration docs, support tables, release artifacts | All lanes after their contracts stabilize | Do not add backend-specific workarounds to shared examples |
 
 ### File ownership rules
 
 - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/widgets.rs`, and `crates/nrg-core/src/error.rs` are **shared-contract files**. Only W0/W3 contract rows may edit them during a sprint; all other lanes submit a narrowly scoped follow-up request.
 - `crates/nrg-gtk/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, and `crates/nrg-cocoa/src/lib.rs` are **desktop backend files** owned by W1 unless a Canvas row explicitly claims its Canvas section with W2 coordination.
-- `examples/common/` is application-core territory. Native entry points may be edited by W10 or a feature owner, but platform branches belong in library backends.
+- `apps/nrg-examples/examples/common/` is application-core territory. Native entry points may be edited by W10 or a feature owner, but platform branches belong in library backends.
 - `docs/backlog.md`, capability manifests, and test matrices are W0-owned coordination surfaces. Agents append result notes; they do not rewrite another lane's history.
 
 ## 3. Capacity and Agent Slots

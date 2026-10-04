@@ -10,7 +10,7 @@
   - `docs/quality/test-plan.md` (Canvas drawing conformance, text measurement, and rendering).
   - `docs/backlog.md` (B-126, B-119, B-120, B-122, B-124, B-093, B-518).
   - `crates/nrg-core/src/pickers.rs` (NPC-002 / B-093 portable `FontDescriptor`, `FontWeight`, `PickerError`).
-  - `examples/canvas_api_prototype.rs` (DRAW-002 prototype vocabulary: `CanvasScene`, `CanvasRecorder`, `Rect`, `Point`, `Size`, `Rgba8`).
+  - `apps/nrg-examples/examples/canvas_api_prototype.rs` (DRAW-002 prototype vocabulary: `CanvasScene`, `CanvasRecorder`, `Rect`, `Point`, `Size`, `Rgba8`).
   - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`.
 
 ---

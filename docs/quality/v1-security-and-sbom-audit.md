@@ -90,7 +90,7 @@ Dev-dependencies are strictly scoped to developer examples, benchmark harnesses,
 
 | Package | Version | License | Justification |
 |---|---|---|---|
-| `dirs` | `6.0.0` | MIT / Apache-2.0 | Resolves standard OS application and config directories in examples (`examples/gui_file_manager.rs`). |
+| `dirs` | `6.0.0` | MIT / Apache-2.0 | Resolves standard OS application and config directories in examples (`apps/nrg-examples/examples/gui_file_manager.rs`). |
 | `open` | `5.4.3` | MIT | Launches native system browser / file explorer in example utilities. |
 | `trash` | `5.2.7` | MIT | Moves files to OS recycle bin / trash in file manager demo. |
 | `pretty_assertions` | `1.4.1` | MIT / Apache-2.0 | Formatted test diff assertions in development and CI unit tests. |
@@ -127,14 +127,14 @@ Every example application shipped with `nrg` has been systematically audited for
 
 | Application / Example Category | Files Checked | `unsafe {` Blocks Required |
 |---|:---:|:---:|
-| 31 Native Widget Examples (`examples/gui_widget_*.rs`) | 31 | **0** |
-| Native Calculator App (`examples/gui_calculator.rs`) | 1 | **0** |
-| Native Notepad App (`examples/gui_notepad.rs`) | 1 | **0** |
-| Native Todo Board App (`examples/gui_todo_board.rs`) | 1 | **0** |
-| Native File Manager App (`examples/gui_file_manager.rs`) | 1 | **0** |
-| Declarative UI Demo (`examples/gui_declarative_demo.rs`) | 1 | **0** |
-| High-DPI & Display Metrics (`examples/gui_displays.rs`) | 1 | **0** |
-| Vulkan Canvas Demos (`examples/gui_vulkan_paint.rs`)* | 2 | 51 (Direct Vulkan FFI) |
+| 31 Native Widget Examples (`apps/nrg-examples/examples/gui_widget_*.rs`) | 31 | **0** |
+| Native Calculator App (`apps/nrg-examples/examples/gui_calculator.rs`) | 1 | **0** |
+| Native Notepad App (`apps/nrg-examples/examples/gui_notepad.rs`) | 1 | **0** |
+| Native Todo Board App (`apps/nrg-examples/examples/gui_todo_board.rs`) | 1 | **0** |
+| Native File Manager App (`apps/nrg-examples/examples/gui_file_manager.rs`) | 1 | **0** |
+| Declarative UI Demo (`apps/nrg-examples/examples/gui_declarative_demo.rs`) | 1 | **0** |
+| High-DPI & Display Metrics (`apps/nrg-examples/examples/gui_displays.rs`) | 1 | **0** |
+| Vulkan Canvas Demos (`apps/nrg-examples/examples/gui_vulkan_paint.rs`)* | 2 | 51 (Direct Vulkan FFI) |
 
 *\*Note*: The only examples containing `unsafe` are `gui_vulkan_paint.rs` and `gui_widget_vulkan_canvas.rs`, which directly demonstrate custom Vulkan swapchain and queue allocation via `ash`. The library widget itself (`WidgetKind::VulkanCanvas`) exposes only a safe window handle query (`Ui::vulkan_surface_handle`).
 
