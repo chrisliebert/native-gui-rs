@@ -170,6 +170,18 @@ public class Win32Capture {
     [DllImport("dwmapi.dll")]
     public static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out RECT value, int size);
 
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    public static extern bool BringWindowToTop(IntPtr hWnd);
+
     public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
     public static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
     public static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new IntPtr(-4);
@@ -184,7 +196,7 @@ public class Win32Capture {
 
     /// <summary>
     /// Largest visible, titled, non-tool top-level window of the process.
-    /// Console host windows are never candidates. When supplied, expectedClass
+    /// Console host windows and dialog boxes (#32770) are never candidates. When supplied, expectedClass
     /// restricts selection to the example's known native window class.
     /// </summary>
     public static IntPtr FindWindowForProcess(uint processId, string expectedClass) {
@@ -201,6 +213,7 @@ public class Win32Capture {
             if (GetWindowTextLength(hWnd) == 0) { return true; }
             string className = GetWindowClassName(hWnd);
             if (IsConsoleWindowClass(className)) { return true; }
+            if (className.Equals("#32770", StringComparison.OrdinalIgnoreCase)) { return true; }
             if (!String.IsNullOrEmpty(expectedClass) && !className.Equals(expectedClass, StringComparison.OrdinalIgnoreCase)) { return true; }
             RECT rect;
             if (!GetWindowRect(hWnd, out rect)) { return true; }
@@ -208,16 +221,20 @@ public class Win32Capture {
             long height = rect.Bottom - rect.Top;
             if (width < 80 || height < 80) { return true; }
             long area = width * height;
-            if (area > bestArea) { bestArea = area; best = hWnd; }
-            if (area > bestNativeArea) {
-                if (className.StartsWith("NativeGuiRs", StringComparison.OrdinalIgnoreCase)) {
+            if (className.StartsWith("NativeGuiRs", StringComparison.OrdinalIgnoreCase)) {
+                if (area > bestNativeArea) {
                     bestNativeArea = area;
                     bestNative = hWnd;
+                }
+            } else if (String.IsNullOrEmpty(expectedClass)) {
+                if (area > bestArea) {
+                    bestArea = area;
+                    best = hWnd;
                 }
             }
             return true;
         }, IntPtr.Zero);
-        if (!String.IsNullOrEmpty(expectedClass)) { return best; }
+        if (!String.IsNullOrEmpty(expectedClass)) { return bestNative != IntPtr.Zero ? bestNative : best; }
         return bestNative != IntPtr.Zero ? bestNative : best;
     }
 
@@ -289,9 +306,20 @@ public class Win32Capture {
     }
 
     public static void BringToFront(IntPtr hWnd) {
+        IntPtr foreWnd = GetForegroundWindow();
+        uint foreProcId;
+        uint foreThread = GetWindowThreadProcessId(foreWnd, out foreProcId);
+        uint appThread = GetCurrentThreadId();
+        if (foreThread != 0 && foreThread != appThread) {
+            AttachThreadInput(foreThread, appThread, true);
+        }
         ShowWindow(hWnd, SW_RESTORE);
         SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        BringWindowToTop(hWnd);
         SetForegroundWindow(hWnd);
+        if (foreThread != 0 && foreThread != appThread) {
+            AttachThreadInput(foreThread, appThread, false);
+        }
     }
 
     public static void ReleaseTopMost(IntPtr hWnd) {
@@ -364,6 +392,7 @@ public class Win32Capture {
             if ((GetWindowLong(hWnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0) { return true; }
             string className = GetWindowClassName(hWnd);
             if (IsConsoleWindowClass(className)) { return true; }
+            if (className.Equals("#32770", StringComparison.OrdinalIgnoreCase)) { return true; }
             RECT rect;
             if (!GetWindowRect(hWnd, out rect)) { return true; }
             long width = rect.Right - rect.Left;
