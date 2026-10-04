@@ -3,7 +3,7 @@
 Freeze date: 2026-10-03 UTC. Contract ID: `BENCH-001/1.0.0`.
 Owner: B-770. Parent: [epic](epic.md). Machine constants and admission vocabulary:
 [contract-v1.json](contract-v1.json). Executable conformance examples:
-[benchmark_contracts.rs](../../../tests/benchmark_contracts.rs) and
+[benchmark_contracts.rs](../../../crates/nrg/tests/benchmark_contracts.rs) and
 [dedicated fixtures](../../../crates/nrg/tests/fixtures/benchmark_contracts/).
 
 This is a workload/protocol freeze, not adapter approval, runtime evidence,
