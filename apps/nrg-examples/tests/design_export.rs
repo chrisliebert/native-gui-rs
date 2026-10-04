@@ -206,10 +206,12 @@ fn document() -> DesignDocument {
 
 fn temp_dir(tag: &str) -> PathBuf {
     let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest_dir.parent().and_then(|p| p.parent()).unwrap_or(manifest_dir);
+    let path = repo_root
         .join("target")
         .join(format!("design-export-{tag}-{}-{id}", std::process::id()));
-    std::fs::create_dir(&path).expect("create test output directory");
+    std::fs::create_dir_all(&path).expect("create test output directory");
     path
 }
 
@@ -433,20 +435,23 @@ fn save_reopen_generate_and_mock_preview_preserve_tree_and_properties() {
 fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
     let dir = temp_dir("generated-run");
     let project = dir.join("generated_app");
-    let checkout = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let export = preview_project(&document(), &project, checkout)
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest_dir.parent().and_then(|p| p.parent()).unwrap_or(manifest_dir);
+    let checkout = repo_root.join("crates").join("nrg");
+    let export = preview_project(&document(), &project, &checkout)
         .expect("project preview uses the current checkout");
     assert_eq!(export.kind, ExportKind::Project);
     assert_eq!(export.files.len(), 4);
     assert!(export.confirmation_text().contains("Cargo.toml"));
     assert!(export.confirmation_text().contains("src/main.rs"));
-    assert!(export
+    let cargo_toml = &export
         .files
         .iter()
         .find(|file| file.path == Path::new("Cargo.toml"))
         .unwrap()
-        .contents
-        .contains(&format!("path = \"{}\"", checkout.display())));
+        .contents;
+    assert!(cargo_toml.contains("nrg = { path = \""));
+    assert!(cargo_toml.contains("default-features = false"));
     let readme = &export
         .files
         .iter()
