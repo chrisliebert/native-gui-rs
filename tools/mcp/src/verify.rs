@@ -626,6 +626,12 @@ static PATH_RULES: &[PathRule] = &[
         reason: "the two skill trees must stay byte-identical (B-849)",
     },
     PathRule {
+        prefixes: &["AGENTS.md", ".github/agents/", ".github/instructions/"],
+        suffixes: &[],
+        lanes: &["script_test:check_agent_customization"],
+        reason: "custom-agent and instruction files must stay well formed (B-852)",
+    },
+    PathRule {
         prefixes: &["book/"],
         suffixes: &[],
         lanes: &["book_check"],
@@ -1804,6 +1810,20 @@ mod tests {
         let lanes = lane_ids_of(&payload);
         assert!(
             lanes.contains(&"script_test:check_skill_parity".to_owned()),
+            "{lanes:?}"
+        );
+        assert!(payload["paths_without_lanes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn plan_routes_customization_files_to_the_lint() {
+        let payload = plan(&["AGENTS.md", ".github/agents/backlog-dev.agent.md"]);
+        let lanes = lane_ids_of(&payload);
+        assert!(
+            lanes.contains(&"script_test:check_agent_customization".to_owned()),
             "{lanes:?}"
         );
         assert!(payload["paths_without_lanes"]

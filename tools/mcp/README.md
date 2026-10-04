@@ -163,7 +163,8 @@ for `mock_*`, their own runnable lane; `docs/backlog.md` adds
 `backlog_check`; `docs/screenshots/` adds `gallery_verify`; `book/` adds
 `book_check`; `tools/mcp/` adds `mcp_tests`; the skill trees
 (`.agents/skills/`, `.github/skills/`) add the `script_test:check_skill_parity`
-lane; build/CI configuration adds the default lanes. Lanes that need another host report `available_on_this_host:
+lane; `AGENTS.md` and `.github/agents/`/`.github/instructions/` add
+`script_test:check_agent_customization`; build/CI configuration adds the default lanes. Lanes that need another host report `available_on_this_host:
 false` with the reason instead of failing at spawn time, and prose-only paths
 are reported as needing no lanes.
 
