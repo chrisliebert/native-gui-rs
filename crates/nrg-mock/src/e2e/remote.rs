@@ -905,7 +905,7 @@ impl<R: BufRead, W: Write> RemoteDriverClient<R, W> {
 mod tests {
     use super::*;
     use std::io::Cursor;
-    use nrg_core::MockBackend;
+    use crate::MockBackend;
 
     #[test]
     fn base64_encode_round_trip() {
