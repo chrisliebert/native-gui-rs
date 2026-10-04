@@ -52,6 +52,9 @@ examples=(
   mock_widget_container_scroll
   mock_widget_file_chooser_dialog
   mock_widget_theme
+  mock_dialog_confirm
+  mock_form_validation
+  mock_multi_state_tabs
   mock_todo_board
   mock_file_manager
   mock_notepad
