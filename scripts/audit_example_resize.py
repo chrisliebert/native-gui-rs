@@ -53,45 +53,102 @@ def run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, **kwargs)
 
 
-def windows_for_pid(pid: int) -> list[tuple[str, int, int]]:
-    found = run(["xdotool", "search", "--onlyvisible", "--pid", str(pid)])
-    result = []
-    for wid in found.stdout.split():
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
+
+    def windows_for_pid(pid: int) -> list[tuple[str, int, int]]:
+        user32 = ctypes.windll.user32
+        result = []
+        WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+        def enum_window(hwnd, lparam):
+            if user32.IsWindowVisible(hwnd):
+                proc_id = wintypes.DWORD()
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
+                if proc_id.value == pid:
+                    rect = wintypes.RECT()
+                    if user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                        w = rect.right - rect.left
+                        h = rect.bottom - rect.top
+                        if w >= 120 and h >= 120:
+                            result.append((str(hwnd), w, h))
+            return True
+
+        user32.EnumWindows(WNDENUMPROC(enum_window), 0)
+        return result
+
+    def window_size(wid: str) -> tuple[int, int]:
+        hwnd = int(wid)
+        rect = wintypes.RECT()
+        if ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+            return rect.right - rect.left, rect.bottom - rect.top
+        return 0, 0
+
+    def resize(wid: str, width: int, height: int, settle: float) -> tuple[int, int]:
+        hwnd = int(wid)
+        SWP_NOMOVE = 0x0002
+        SWP_NOZORDER = 0x0004
+        ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER)
+        time.sleep(settle)
+        return window_size(wid)
+
+    def capture(wid: str, path: Path) -> bool:
+        hwnd = int(wid)
+        ps_script = f"""
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+$hwnd = [IntPtr]{hwnd}
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public struct RECT {{ public int Left, Top, Right, Bottom; }}
+public class Win32Audit {{
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+}}
+'@
+[Win32Audit]::SetForegroundWindow($hwnd) | Out-Null
+Start-Sleep -Milliseconds 60
+$r = New-Object RECT
+[Win32Audit]::GetWindowRect($hwnd, [ref]$r) | Out-Null
+$w = [Math]::Max(1, $r.Right - $r.Left)
+$h = [Math]::Max(1, $r.Bottom - $r.Top)
+$bmp = New-Object System.Drawing.Bitmap($w, $h)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+$bmp.Save('{path.as_posix()}', [System.Drawing.Imaging.ImageFormat]::Png)
+$g.Dispose()
+$bmp.Dispose()
+"""
+        run(["powershell", "-NoProfile", "-Command", ps_script])
+        return path.exists()
+else:
+    def windows_for_pid(pid: int) -> list[tuple[str, int, int]]:
+        found = run(["xdotool", "search", "--onlyvisible", "--pid", str(pid)])
+        result = []
+        for wid in found.stdout.split():
+            geometry = run(["xdotool", "getwindowgeometry", "--shell", wid]).stdout
+            fields = dict(line.split("=", 1) for line in geometry.splitlines() if "=" in line)
+            try:
+                width, height = int(fields["WIDTH"]), int(fields["HEIGHT"])
+            except (KeyError, ValueError):
+                continue
+            if width >= 120 and height >= 120:
+                result.append((wid, width, height))
+        return result
+
+    def window_size(wid: str) -> tuple[int, int]:
         geometry = run(["xdotool", "getwindowgeometry", "--shell", wid]).stdout
         fields = dict(line.split("=", 1) for line in geometry.splitlines() if "=" in line)
-        try:
-            width, height = int(fields["WIDTH"]), int(fields["HEIGHT"])
-        except (KeyError, ValueError):
-            continue
-        if width >= 120 and height >= 120:
-            result.append((wid, width, height))
-    return result
+        return int(fields.get("WIDTH", 0)), int(fields.get("HEIGHT", 0))
 
+    def capture(wid: str, path: Path) -> bool:
+        return run(["import", "-window", wid, str(path)]).returncode == 0 and path.exists()
 
-def main_window(pid: int, timeout: float) -> tuple[str, int, int] | None:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        windows = windows_for_pid(pid)
-        if windows:
-            return max(windows, key=lambda item: item[1] * item[2])
-        time.sleep(0.25)
-    return None
-
-
-def window_size(wid: str) -> tuple[int, int]:
-    geometry = run(["xdotool", "getwindowgeometry", "--shell", wid]).stdout
-    fields = dict(line.split("=", 1) for line in geometry.splitlines() if "=" in line)
-    return int(fields.get("WIDTH", 0)), int(fields.get("HEIGHT", 0))
-
-
-def capture(wid: str, path: Path) -> bool:
-    return run(["import", "-window", wid, str(path)]).returncode == 0 and path.exists()
-
-
-def resize(wid: str, width: int, height: int, settle: float) -> tuple[int, int]:
-    run(["xdotool", "windowsize", wid, str(width), str(height)])
-    time.sleep(settle)
-    return window_size(wid)
+    def resize(wid: str, width: int, height: int, settle: float) -> tuple[int, int]:
+        run(["xdotool", "windowsize", wid, str(width), str(height)])
+        time.sleep(settle)
+        return window_size(wid)
 
 
 def band_usage(image, box: tuple[int, int, int, int], background) -> float | None:

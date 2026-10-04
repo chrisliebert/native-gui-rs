@@ -6,10 +6,12 @@
 
 pub mod dialog;
 pub mod harness;
+pub mod remote;
 pub mod visual;
 
 pub use dialog::*;
 pub use harness::*;
+pub use remote::*;
 pub use visual::*;
 
 use std::collections::{HashMap, HashSet};
@@ -468,6 +470,36 @@ impl Locator {
     /// Restricts matches to a window and its descendants.
     pub fn in_window(mut self, window: Locator) -> Self {
         self.relations.push(Relation::InWindow(Box::new(window)));
+        self
+    }
+
+    /// Adds an additional kind requirement to this locator.
+    pub fn with_kind(mut self, kind: WidgetKind) -> Self {
+        self.selectors.push(Selector::Kind(kind));
+        self
+    }
+
+    /// Adds an additional text requirement to this locator.
+    pub fn with_text(mut self, text: impl Into<String>) -> Self {
+        self.selectors.push(Selector::Text(text.into()));
+        self
+    }
+
+    /// Adds an additional name requirement to this locator.
+    pub fn with_name(mut self, name: impl Into<String>) -> Self {
+        self.selectors.push(Selector::Name(name.into()));
+        self
+    }
+
+    /// Adds an additional test_id requirement to this locator.
+    pub fn with_test_id(mut self, test_id: impl Into<String>) -> Self {
+        self.selectors.push(Selector::TestId(test_id.into()));
+        self
+    }
+
+    /// Adds an additional accessible role requirement to this locator.
+    pub fn with_role(mut self, role: AccessibleRole, label: impl Into<String>) -> Self {
+        self.selectors.push(Selector::Role(role, label.into()));
         self
     }
 
