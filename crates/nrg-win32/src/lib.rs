@@ -13149,7 +13149,11 @@ unsafe fn list_box_item_count(hwnd: HWND) -> usize {
 unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
-        const LB_ITEMFROMPOINT: u32 = 0x0199;
+        // `LB_ITEMFROMPOINT` (0x01A9) maps a client point to its list-box row:
+        // the low word is the row index and the high word is 1 inside the
+        // client area. The neighbouring `LB_GETITEMDATA` (0x0199) shares the
+        // numeric neighbourhood but returns item data, never a hit test.
+        const LB_ITEMFROMPOINT: u32 = 0x01A9;
         const LB_GETCOUNT: u32 = 0x018B;
         const LB_GETITEMRECT: u32 = 0x0198;
 
@@ -13172,52 +13176,6 @@ unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> 
         )
         .0 as u32;
 
-        // TEMP DEBUG
-        {
-            let mut cbuf = [0u16; 64];
-            let clen = GetClassNameW(hwnd, &mut cbuf);
-            let mut crect = RECT::default();
-            let _ = GetClientRect(hwnd, &mut crect);
-            let mut probe = String::new();
-            for py in [0i32, 1, 2, 4, 6, 8, 12, 16, 24, 50, 199] {
-                let p = ((x as u16) as usize) | (((py as u16) as usize) << 16);
-                let r = SendMessageW(hwnd, LB_ITEMFROMPOINT, Some(WPARAM(0)), Some(LPARAM(p as isize)))
-                    .0 as u32;
-                probe.push_str(&format!("{}:{:#06x} ", py, r));
-            }
-            let mut irect = RECT::default();
-            let ir = SendMessageW(
-                hwnd,
-                LB_GETITEMRECT,
-                Some(WPARAM(0)),
-                Some(LPARAM(&mut irect as *mut RECT as isize)),
-            )
-            .0;
-            eprintln!(
-                "DBG hwnd={:p} class={} x={} y={} count={} client=({},{})-({},{}) itemrect_res={} item0=({},{})-({},{}) vis={} pvis={} probes=[{}]",
-                hwnd.0,
-                String::from_utf16_lossy(&cbuf[..clen.max(0) as usize]),
-                x,
-                y,
-                count,
-                crect.left,
-                crect.top,
-                crect.right,
-                crect.bottom,
-                ir,
-                irect.left,
-                irect.top,
-                irect.right,
-                irect.bottom,
-                windows::Win32::UI::WindowsAndMessaging::IsWindowVisible(hwnd).as_bool(),
-                windows::Win32::UI::WindowsAndMessaging::IsWindowVisible(
-                    GetParent(hwnd).unwrap_or_default()
-                )
-                .as_bool(),
-                probe
-            );
-        }
-
         // HIWORD is 0 if coordinates are outside the client area, 1 if inside.
         if (ret >> 16) == 0 {
             return None;
@@ -13236,16 +13194,6 @@ unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> 
             Some(LPARAM(&mut rect as *mut RECT as isize)),
         )
         .0;
-        eprintln!(
-            "DBG   hiword={} loword={} rect_res={} item_rect=({},{})-({},{})",
-            ret >> 16,
-            ret & 0xFFFF,
-            rect_res,
-            rect.left,
-            rect.top,
-            rect.right,
-            rect.bottom
-        );
         if rect_res >= 0 && y >= rect.bottom {
             return None;
         }
@@ -16161,10 +16109,13 @@ mod tests {
             None,
             "hit-testing below the last item returns None"
         );
+        // `set_list_rows` installed two rows, and `list_box_item_count`
+        // (`LVM_GETITEMCOUNT`) is the row count an out-of-bounds drop uses as
+        // its append index.
         assert_eq!(
             // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
             unsafe { list_box_item_count(list_hwnd) },
-            3,
+            2,
             "item count reflects list rows for out-of-bounds drop append"
         );
         assert_eq!(
