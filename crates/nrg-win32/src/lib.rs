@@ -9263,13 +9263,12 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    #[cfg(feature = "e2e")]
     fn e2e_capability(
         &self,
         widget_id: WidgetId,
-        operation: nrg_core::e2e::Operation,
-    ) -> GuiResult<nrg_core::e2e::Capability> {
-        use nrg_core::e2e::{Capability, InputMode, Operation};
+        operation: nrg_core::Operation,
+    ) -> GuiResult<nrg_core::Capability> {
+        use nrg_core::{Capability, InputMode, Operation};
         let widget = self
             .widgets
             .get(&widget_id)
@@ -9291,7 +9290,6 @@ impl Backend for Win32Backend {
         )
     }
 
-    #[cfg(feature = "e2e")]
     fn e2e_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let widget = self
             .widgets
@@ -9320,7 +9318,6 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    #[cfg(feature = "e2e")]
     fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         self.poll_event()
     }

@@ -1,26 +1,17 @@
-#[path = "../examples/common/csv_editor/document.rs"]
+#[path = "../examples/common/csv_editor/mod.rs"]
 #[allow(dead_code)]
-mod document;
-#[path = "../examples/common/csv_editor/parser.rs"]
-#[allow(dead_code)]
-mod parser;
-#[path = "../examples/common/csv_editor/query.rs"]
-#[allow(dead_code)]
-mod query;
-#[path = "../examples/common/csv_editor/storage.rs"]
-#[allow(dead_code)]
-mod storage;
+mod csv_editor;
 
-use document::{CellEdit, CsvEditorDocument};
-use parser::{ConfirmedImport, CsvSource, Dialect, HeaderMode, ParserLimits};
-use query::{
+use csv_editor::document::{CellEdit, CsvEditorDocument};
+use csv_editor::parser::{ConfirmedImport, CsvSource, Dialect, HeaderMode, ParserLimits};
+use csv_editor::query::{
     LiteralFilter, LiteralQueryJob, QueryError, ValidationJob, ValidationRule, export_visible,
 };
+use csv_editor::storage::{CancellationToken, RecordId, ScratchSpace, StorageConfig};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use storage::{CancellationToken, RecordId, ScratchSpace, StorageConfig};
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(1);
 
