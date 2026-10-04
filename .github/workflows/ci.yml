@@ -340,6 +340,10 @@ jobs:
         run: python3 scripts/check_claims.py
       - name: Check claim ledger self-tests
         run: python3 scripts/check_claims.py --self-test
+      - name: Check skill-tree parity
+        run: python3 scripts/check_skill_parity.py
+      - name: Check skill-parity fixture tests
+        run: python3 scripts/check_skill_parity_test.py
       - name: Check native SAFETY comments
         run: |
           python3 scripts/check_safety_comments.py
