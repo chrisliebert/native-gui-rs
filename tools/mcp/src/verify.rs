@@ -620,6 +620,12 @@ static PATH_RULES: &[PathRule] = &[
         reason: "widget-surface docs are checked against the example wiring",
     },
     PathRule {
+        prefixes: &[".agents/skills/", ".github/skills/"],
+        suffixes: &[],
+        lanes: &["script_test:check_skill_parity"],
+        reason: "the two skill trees must stay byte-identical (B-849)",
+    },
+    PathRule {
         prefixes: &["book/"],
         suffixes: &[],
         lanes: &["book_check"],
@@ -1790,6 +1796,20 @@ mod tests {
             !lanes.contains(&"script_test:no_such_checker".to_owned()),
             "{lanes:?}"
         );
+    }
+
+    #[test]
+    fn plan_routes_skill_trees_to_the_parity_checker() {
+        let payload = plan(&[".agents/skills/add-widget/SKILL.md"]);
+        let lanes = lane_ids_of(&payload);
+        assert!(
+            lanes.contains(&"script_test:check_skill_parity".to_owned()),
+            "{lanes:?}"
+        );
+        assert!(payload["paths_without_lanes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
