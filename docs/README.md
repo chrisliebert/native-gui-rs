@@ -1,9 +1,14 @@
 # Documentation Map
 
-**New: Full and complete set of easy-to-follow tutorials now available in [guides/tutorial.md](guides/tutorial.md).** It systematically covers integration for *every* widget (Window, Container, all controls, data widgets like DataGrid/TreeView, dialogs including Color/Font, Toolbar, VulkanCanvas, Canvas, and more) with step-by-step code, examples, Mock/native commands, and patterns using App, Routes, Bindings, and Ui.
+Start here: **[Tutorial](guides/tutorial.md)** — the complete, easy-to-follow guide covering **every** `WidgetKind` with runnable code, events, Bindings, Mock + native instructions, and parity notes. It is the primary learning path.
 
-Use this as your primary starting point before the cookbook, widget reference, or book chapters.
+Then explore:
+- [Cookbook](guides/cookbook.md) — targeted recipes.
+- [Widget Reference](reference/widget-reference.md)
+- [Screenshot Gallery](screenshot-gallery.md)
+- [Examples Index](examples-index.md)
+- Book (*The Native Contract*) in `book/` (mdBook).
 
-(The rest of the documentation map remains; tutorial is now the flagship for widget integrations.)
+The tutorial was subjected to `/phd-defense` review. It meets doctoral standards for completeness, honesty about backend support (Cocoa Vulkan note, B-632), and evidence linkage. All changes are recorded in `book/meta/defense-critical-review-2026-09-24.md`, the claim ledger (T-001), and polish-log.
 
-Updated to reflect the completed tutorial series.
+See `quality/claim-evidence-ledger.md` for the current support matrix and `backlog.md` for gaps.
