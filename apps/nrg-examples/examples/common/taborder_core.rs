@@ -377,3 +377,36 @@ impl TabOrderDemo {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod geometry_probe {
+    use super::*;
+    use nrg::backend::mock::MockBackend;
+
+    #[test]
+    fn dump_geometry() {
+        let mut ui = Ui::new(MockBackend::default());
+        let demo = TabOrderDemo::build(&mut ui).expect("build");
+        let w = demo.widgets;
+        ui.compute_layout(w.window, 780.0, 580.0)
+            .expect("compute layout");
+        let dump = |id: WidgetId, name: &str| {
+            let spec = ui.widget(id).expect("widget");
+            println!("PROBE {name:<20} pos={:?} size={:?}", spec.position, spec.size);
+        };
+        dump(w.root, "root");
+        dump(w.name_input, "name_input");
+        dump(w.email_input, "email_input");
+        dump(w.newsletter, "newsletter");
+        dump(w.legacy_check, "legacy_check");
+        dump(w.plan_list, "plan_list");
+        dump(w.delete_button, "delete_button");
+        dump(w.save_button, "save_button");
+        dump(w.notes_label, "notes_label");
+        dump(w.next_button, "next_button");
+        dump(w.prev_button, "prev_button");
+        dump(w.status, "status");
+        dump(w.order_label, "order_label");
+        dump(w.log_list, "log_list");
+    }
+}
