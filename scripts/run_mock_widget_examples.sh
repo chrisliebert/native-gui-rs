@@ -83,6 +83,9 @@ examples=(
   mock_http_inspector
   mock_job_runner
   mock_sqlite_explorer
+  mock_dialog_confirm
+  mock_form_validation
+  mock_multi_state_tabs
 )
 
 # Optional scoped run: explicit example names replace the full list.
