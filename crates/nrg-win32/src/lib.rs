@@ -18530,6 +18530,220 @@ mod tests {
         assert_eq!(data_grid_default_row_height(144), 36);
     }
 
+    /// B-872: the metrics cache is reused across reads at one DPI and rebuilt
+    /// after an explicit invalidation, a model shape change, or a DPI change.
+    #[test]
+    fn data_grid_metrics_cache_reuses_and_invalidates() {
+        let mut state = DataGridState {
+            model: Box::new(nrg_core::widgets::SimpleDataGridModel {
+                rows: vec![vec!["a".to_owned()], vec!["b".to_owned()]],
+            }),
+            frozen_rows: 0,
+            frozen_cols: 0,
+            selection: std::collections::HashSet::new(),
+            selection_gesture: Default::default(),
+            active_editor: None,
+            row_heights: std::collections::HashMap::new(),
+            col_widths: std::collections::HashMap::new(),
+            metrics: RefCell::new(None),
+        };
+
+        let first = state.grid_metrics(96);
+        assert_eq!(first.row_heights, vec![24, 24]);
+        assert_eq!(first.col_widths, vec![120]);
+        assert_eq!(first.row_tops, vec![0, 24, 48]);
+        assert_eq!(first.col_tops, vec![0, 120]);
+        let address = &*first as *const GridMetrics;
+        drop(first);
+
+        // A second read at the same DPI reuses the cached allocation.
+        let second = state.grid_metrics(96);
+        assert!(
+            std::ptr::eq(&*second as *const GridMetrics, address),
+            "same-DPI reads share one cached allocation"
+        );
+        drop(second);
+
+        // A DPI change rebuilds even without an explicit invalidation.
+        let scaled = state.grid_metrics(120);
+        assert_eq!(scaled.row_heights, vec![30, 30]);
+        assert!(
+            !std::ptr::eq(&*scaled as *const GridMetrics, address),
+            "a new DPI forces a rebuild"
+        );
+        drop(scaled);
+
+        // An override plus an explicit invalidation is picked up.
+        state.row_heights.insert(0, 90);
+        state.invalidate_grid_metrics();
+        let updated = state.grid_metrics(96);
+        assert_eq!(updated.row_heights, vec![90, 24]);
+        assert_eq!(updated.row_tops, vec![0, 90, 114]);
+        drop(updated);
+
+        // A model shape change invalidates without an explicit call.
+        let before = state.grid_metrics(96);
+        let before_address = &*before as *const GridMetrics;
+        drop(before);
+        state.model = Box::new(nrg_core::widgets::SimpleDataGridModel {
+            rows: vec![
+                vec!["a".to_owned()],
+                vec!["b".to_owned()],
+                vec!["c".to_owned()],
+            ],
+        });
+        let reshaped = state.grid_metrics(96);
+        assert_eq!(reshaped.row_heights, vec![90, 24, 24]);
+        assert!(
+            !std::ptr::eq(&*reshaped as *const GridMetrics, before_address),
+            "a changed model shape forces a rebuild"
+        );
+    }
+
+    /// B-872 runtime evidence: hit tests follow the cached effective metrics
+    /// across row-height, column-width, and model mutations, and repeated
+    /// probes return the same cell.
+    #[test]
+    fn data_grid_cached_metrics_track_mutations() {
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+
+        let _guard = native_test_guard();
+        const WM_LBUTTONDOWN: u32 = 0x0201;
+
+        let backend = Win32Backend::new("NgrsGridMetricCache").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Grid metric cache"))
+            .expect("window");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        ui.attach(window, grid).expect("attach");
+        ui.set_data_grid_rows(
+            grid,
+            &[
+                vec!["a".to_owned(), "b".to_owned()],
+                vec!["c".to_owned(), "d".to_owned()],
+                vec!["e".to_owned(), "f".to_owned()],
+            ],
+        )
+        .expect("rows");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&grid).expect("widget").hwnd;
+        let dpi = data_grid_window_dpi(hwnd);
+        let default_h = data_grid_default_row_height(dpi);
+        let default_w = data_grid_default_col_width(dpi);
+
+        // Every probe re-reads GWLP_USERDATA, so a model swap cannot leave the
+        // test holding a dangling state pointer.
+        let probe = |x: i32, y: i32| -> (usize, usize) {
+            // SAFETY: The live grid HWND owns its DataGridState in GWLP_USERDATA; `data_grid_cell_at` bounds row/column indexes against the live model before returning.
+            unsafe {
+                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+                assert!(!ptr.is_null(), "grid state is installed");
+                data_grid_cell_at(hwnd, &*ptr, x, y)
+            }
+        };
+
+        // Cache identity: two reads at the same DPI share one allocation, so a
+        // hit test does not rebuild O(rows)/O(cols) vectors.
+        // SAFETY: The live grid HWND owns its DataGridState in GWLP_USERDATA; the metrics cache is read-only here.
+        unsafe {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            let state = &*ptr;
+            let first = state.grid_metrics(dpi);
+            let second = state.grid_metrics(dpi);
+            assert!(
+                std::ptr::eq(&*first as *const GridMetrics, &*second as *const GridMetrics),
+                "the metrics are cached rather than rebuilt per hit test"
+            );
+        }
+
+        // Defaults: DPI-scaled rows and columns.
+        assert_eq!(probe(10, 5), (0, 0));
+        assert_eq!(probe(10, default_h + 5), (1, 0));
+        assert_eq!(probe(default_w + 5, 5), (0, 1));
+
+        // Grow row 0; the taller first band must move the rows below it.
+        ui.set_data_grid_row_height(grid, 0, 100)
+            .expect("row height");
+        assert_eq!(probe(10, 90), (0, 0));
+        assert_eq!(probe(10, 110), (1, 0));
+        assert_eq!(
+            probe(10, default_h + 5),
+            (0, 0),
+            "a stale default would report row 1"
+        );
+
+        // Widen column 0; column 1 now starts well past the default width.
+        ui.set_data_grid_col_width(grid, 0, 500).expect("col width");
+        assert_eq!(probe(480, 90), (0, 0));
+        assert_eq!(probe(510, 90), (0, 1));
+        assert_eq!(
+            probe(default_w + 5, 90),
+            (0, 0),
+            "a stale default would report column 1"
+        );
+
+        // Repeated probes agree: nothing is consumed or mutated by a hit test.
+        for _ in 0..8 {
+            assert_eq!(probe(10, 90), (0, 0));
+            assert_eq!(probe(10, 110), (1, 0));
+            assert_eq!(probe(480, 90), (0, 0));
+            assert_eq!(probe(510, 90), (0, 1));
+        }
+
+        // A model swap reshapes the grid (row/column overrides are preserved);
+        // the stale 3-row prefix would clamp row 4 down to row 3.
+        ui.set_data_grid_model(
+            grid,
+            Box::new(nrg_core::widgets::SimpleDataGridModel {
+                rows: vec![
+                    vec!["1".to_owned()],
+                    vec!["2".to_owned()],
+                    vec!["3".to_owned()],
+                    vec!["4".to_owned()],
+                    vec!["5".to_owned()],
+                ],
+            }),
+        )
+        .expect("model");
+        let row4_top = 100 + 3 * default_h;
+        assert_eq!(probe(10, row4_top + 5), (4, 0));
+        assert_eq!(probe(10, row4_top - 5), (3, 0));
+
+        // The live click path resolves through the same cached metrics.
+        let packed =
+            |x: i32, y: i32| ((x as usize) & 0xFFFF) | (((y as usize) & 0xFFFF) << 16);
+        // SAFETY: The live grid HWND stays valid for this synchronous click, and the pump maps the bridged selection message to a typed event.
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_LBUTTONDOWN,
+                Some(WPARAM(1)),
+                Some(LPARAM(packed(5, row4_top + 5) as isize)),
+            );
+        }
+        let mut clicked = None;
+        for _ in 0..64 {
+            if let Some(UiEvent::SelectionChanged {
+                widget_id, index, ..
+            }) = ui.poll_event().expect("poll")
+            {
+                if widget_id == grid {
+                    clicked = index;
+                    break;
+                }
+            }
+        }
+        assert_eq!(
+            clicked,
+            Some(4),
+            "the live click reports the cached-metric row"
+        );
+
+        ui.remove(window).ok();
+    }
+
     /// Drains the thread's queued messages, keeping only the focus
     /// transitions. `poll_event` returns `None` for messages that map to no
     /// UI event, so the queue itself is the loop condition.
