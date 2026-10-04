@@ -422,9 +422,9 @@ fn toolbar_button_state(tool: &toolbar::ToolSpec) -> u8 {
 /// `apply_toolbar_items`, with one entry per button (empty entries keep the
 /// control's default label tooltip). Returns `true` when a tip was written.
 unsafe fn fill_toolbar_tooltip(info: &mut NMTBGETINFOTIPW) -> bool {
-    // SAFETY: The notification is borrowed for this callback; NGRS_TOOLBAR_TIPS is the live toolbar-owned Vec, and pszText/cchTextMax are checked before the bounded UTF-16 copy.
+    // SAFETY: The notification is borrowed for this callback; NRG_TOOLBAR_TIPS is the live toolbar-owned Vec, and pszText/cchTextMax are checked before the bounded UTF-16 copy.
     unsafe {
-        let prop = GetPropW(info.hdr.hwndFrom, w!("NGRS_TOOLBAR_TIPS"));
+        let prop = GetPropW(info.hdr.hwndFrom, w!("NRG_TOOLBAR_TIPS"));
         if prop.0.is_null() || info.pszText.is_null() || info.cchTextMax <= 0 {
             return false;
         }
@@ -1438,9 +1438,9 @@ impl Win32Backend {
                 continue;
             };
 
-            // SAFETY: The live HWND's NGRS_IME_COMPOSING property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+            // SAFETY: The live HWND's NRG_IME_COMPOSING property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
             unsafe {
-                if !GetPropW(hwnd, w!("NGRS_IME_COMPOSING")).0.is_null() {
+                if !GetPropW(hwnd, w!("NRG_IME_COMPOSING")).0.is_null() {
                     state.session = None;
                     continue;
                 }
@@ -1662,7 +1662,7 @@ impl Win32Backend {
         labels.push(0);
         tips.push(0);
 
-        // SAFETY: The live HWND's NGRS_TOOLBAR_TIPS property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NRG_TOOLBAR_TIPS property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             let existing =
                 SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
@@ -1714,13 +1714,13 @@ impl Win32Backend {
 
             // Replace the tooltip table answered by `window_proc`'s
             // `TBN_GETINFOTIPW` handling.
-            let previous = GetPropW(hwnd, w!("NGRS_TOOLBAR_TIPS"));
+            let previous = GetPropW(hwnd, w!("NRG_TOOLBAR_TIPS"));
             if !previous.0.is_null() {
                 drop(Box::from_raw(previous.0 as *mut Vec<u16>));
-                let _ = RemovePropW(hwnd, w!("NGRS_TOOLBAR_TIPS"));
+                let _ = RemovePropW(hwnd, w!("NRG_TOOLBAR_TIPS"));
             }
             let boxed = Box::into_raw(Box::new(tips));
-            let _ = SetPropW(hwnd, w!("NGRS_TOOLBAR_TIPS"), Some(HANDLE(boxed as *mut _)));
+            let _ = SetPropW(hwnd, w!("NRG_TOOLBAR_TIPS"), Some(HANDLE(boxed as *mut _)));
         }
 
         self.toolbars.insert(
@@ -10270,7 +10270,7 @@ unsafe fn read_icon_bitmap_bgra(bitmap: HBITMAP, width: u32, height: u32) -> Gui
 }
 
 /// Decoded raster owned by an image widget: the GDI bitmap plus the source
-/// pixel dimensions, parked in an `NGRS_IMAGE_ASSET` window property so
+/// pixel dimensions, parked in an `NRG_IMAGE_ASSET` window property so
 /// `window_proc` can paint it without backend state.
 struct ImageAsset {
     bitmap: HBITMAP,
@@ -11032,7 +11032,7 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
         let hwnd = item.hwndItem;
         let mut rect = item.rcItem;
 
-        let stored = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+        let stored = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
         let brush = if stored.0.is_null() {
             HBRUSH(GetStockObject(WHITE_BRUSH).0)
         } else {
@@ -11413,7 +11413,7 @@ impl CanvasSurfaceProp {
 }
 
 /// Blits the composited surface into `hdc` at 1:1. Called from `WM_PAINT` for
-/// windows carrying the `NGRS_CANVAS_SURFACE` property.
+/// windows carrying the `NRG_CANVAS_SURFACE` property.
 unsafe fn paint_canvas_surface(hdc: HDC, surface: &CanvasSurfaceProp) {
     // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
     unsafe {
@@ -11449,7 +11449,7 @@ unsafe fn paint_canvas_surface(hdc: HDC, surface: &CanvasSurfaceProp) {
 
 /// Replays a `CanvasScene` into `hdc` with GDI, in top-left scene
 /// coordinates. Called from `window_proc`'s `WM_PAINT` handling for windows
-/// carrying the `NGRS_CANVAS_SCENE` property (see `set_canvas_scene`).
+/// carrying the `NRG_CANVAS_SCENE` property (see `set_canvas_scene`).
 ///
 /// Scenes containing `CanvasPrimitive::Image` are rejected before they are
 /// stored, because GDI cannot decode image files. When a raster surface was
@@ -12735,7 +12735,7 @@ impl Win32Backend {
                 }
                 WidgetKind::FileChooserDialog if notification_code == BN_CLICKED => {
                     let mode = file_chooser_mode_from_code(
-                        GetPropW(source_hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize,
+                        GetPropW(source_hwnd, w!("NRG_FILE_CHOOSER_MODE")).0 as usize,
                     );
                     let selected = choose_file_with_dialog(source_hwnd, mode);
                     Some(UiEvent::SelectionChanged {
@@ -13172,6 +13172,47 @@ unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> 
         )
         .0 as u32;
 
+        // TEMP DEBUG
+        {
+            let mut cbuf = [0u16; 64];
+            let clen = GetClassNameW(hwnd, &mut cbuf);
+            let mut crect = RECT::default();
+            let _ = GetClientRect(hwnd, &mut crect);
+            let mut probe = String::new();
+            for py in [0i32, 1, 2, 4, 6, 8, 12, 16, 24, 50, 199] {
+                let p = ((x as u16) as usize) | (((py as u16) as usize) << 16);
+                let r = SendMessageW(hwnd, LB_ITEMFROMPOINT, Some(WPARAM(0)), Some(LPARAM(p as isize)))
+                    .0 as u32;
+                probe.push_str(&format!("{}:{:#06x} ", py, r));
+            }
+            let mut irect = RECT::default();
+            let ir = SendMessageW(
+                hwnd,
+                LB_GETITEMRECT,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut irect as *mut RECT as isize)),
+            )
+            .0;
+            eprintln!(
+                "DBG hwnd={:p} class={} x={} y={} count={} client=({},{})-({},{}) itemrect_res={} item0=({},{})-({},{}) probes=[{}]",
+                hwnd.0,
+                String::from_utf16_lossy(&cbuf[..clen.max(0) as usize]),
+                x,
+                y,
+                count,
+                crect.left,
+                crect.top,
+                crect.right,
+                crect.bottom,
+                ir,
+                irect.left,
+                irect.top,
+                irect.right,
+                irect.bottom,
+                probe
+            );
+        }
+
         // HIWORD is 0 if coordinates are outside the client area, 1 if inside.
         if (ret >> 16) == 0 {
             return None;
@@ -13190,6 +13231,16 @@ unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> 
             Some(LPARAM(&mut rect as *mut RECT as isize)),
         )
         .0;
+        eprintln!(
+            "DBG   hiword={} loword={} rect_res={} item_rect=({},{})-({},{})",
+            ret >> 16,
+            ret & 0xFFFF,
+            rect_res,
+            rect.left,
+            rect.top,
+            rect.right,
+            rect.bottom
+        );
         if rect_res >= 0 && y >= rect.bottom {
             return None;
         }
@@ -13769,7 +13820,7 @@ unsafe fn install_text_input_subclass(hwnd: HWND) {
         );
         let _ = SetPropW(
             hwnd,
-            w!("NGRS_ORIG_PROC"),
+            w!("NRG_ORIG_PROC"),
             Some(HANDLE(original as usize as *mut core::ffi::c_void)),
         );
     }
@@ -13791,7 +13842,7 @@ unsafe extern "system" fn edit_subclass_proc(
             return LRESULT(0);
         }
 
-        let original = GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
+        let original = GetPropW(hwnd, w!("NRG_ORIG_PROC"));
         if original.0.is_null() {
             return DefWindowProcW(hwnd, msg, wparam, lparam);
         }
@@ -13850,7 +13901,7 @@ unsafe extern "system" fn grid_editor_subclass_proc(
         }
 
         let original =
-            windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
+            windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NRG_ORIG_PROC"));
         if original.0.is_null() {
             return windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(
                 hwnd, msg, wparam, lparam,
@@ -13884,7 +13935,7 @@ unsafe fn install_data_grid_subclass(hwnd: HWND) {
         );
         let _ = SetPropW(
             hwnd,
-            w!("NGRS_ORIG_PROC"),
+            w!("NRG_ORIG_PROC"),
             Some(HANDLE(original as usize as *mut core::ffi::c_void)),
         );
     }
@@ -14018,7 +14069,7 @@ unsafe fn top_level_window(mut hwnd: HWND) -> HWND {
     }
 }
 
-/// Encodes a `FileChooserMode` for the `NGRS_FILE_CHOOSER_MODE` property.
+/// Encodes a `FileChooserMode` for the `NRG_FILE_CHOOSER_MODE` property.
 fn file_chooser_mode_code(mode: FileChooserMode) -> u32 {
     match mode {
         FileChooserMode::OpenFile => 0,
@@ -14027,7 +14078,7 @@ fn file_chooser_mode_code(mode: FileChooserMode) -> u32 {
     }
 }
 
-/// Decodes an `NGRS_FILE_CHOOSER_MODE` value (unknown -> `OpenFile`).
+/// Decodes an `NRG_FILE_CHOOSER_MODE` value (unknown -> `OpenFile`).
 fn file_chooser_mode_from_code(code: usize) -> FileChooserMode {
     match code {
         1 => FileChooserMode::PickFolder,
@@ -16072,8 +16123,8 @@ mod tests {
         // pieces.
         ui.set_row_drag(list, true, false).expect("drag source");
         assert!(
-            // SAFETY: The live HWND's NGRS_DRAG_SOURCE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-            unsafe { !GetPropW(list_hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null() },
+            // SAFETY: The live HWND's NRG_DRAG_SOURCE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+            unsafe { !GetPropW(list_hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() },
             "the report view carries the drag-source marker"
         );
         ui.set_selected_index(list, 1).expect("select");
@@ -20013,7 +20064,7 @@ mod tests {
         let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
         let first_brush =
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-        unsafe { GetPropW(window_hwnd, w!("NGRS_BG_BRUSH")) };
+        unsafe { GetPropW(window_hwnd, w!("NRG_BG_BRUSH")) };
         assert!(!first_brush.0.is_null(), "the window parks a live brush");
 
         let mut flood = GdiFlood(Vec::new());
@@ -20064,9 +20115,9 @@ mod tests {
         // B-556: the failed replacement leaves the previous brush attached
         // and live - never a freed handle parked in the property.
 
-        // SAFETY: The live HWND's NGRS_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NRG_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
-            let parked = GetPropW(window_hwnd, w!("NGRS_BG_BRUSH"));
+            let parked = GetPropW(window_hwnd, w!("NRG_BG_BRUSH"));
             assert_eq!(
                 parked.0, first_brush.0,
                 "the failed replacement keeps the previous brush attached"
@@ -20888,7 +20939,7 @@ mod tests {
 
     /// B-500: the `DataGrid` is a custom-painted window, so `WM_SETFONT`
     /// never reaches its paint. It stores the UI font behind the
-    /// `NGRS_CONTROL_FONT` prop (theme typography, or the system message
+    /// `NRG_CONTROL_FONT` prop (theme typography, or the system message
     /// font), and attribute-driven cell fonts derive from that family at the
     /// DPI-scaled size - never a null face and the fixed `size * 4/3` height.
     #[test]
@@ -20912,8 +20963,8 @@ mod tests {
         // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
         unsafe { message_logfont() };
         let prop =
-        // SAFETY: The live HWND's NGRS_CONTROL_FONT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe { GetPropW(hwnd, w!("NGRS_CONTROL_FONT")) };
+        // SAFETY: The live HWND's NRG_CONTROL_FONT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(hwnd, w!("NRG_CONTROL_FONT")) };
         assert!(
             !prop.0.is_null(),
             "the grid stores the UI font its paint selects"
@@ -21021,7 +21072,7 @@ mod tests {
         // The link font is an underlined variant of the system message font.
         let font_prop =
         // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
-        unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_FONT")) };
+        unsafe { GetPropW(link_hwnd, w!("NRG_LINK_FONT")) };
         assert!(
             !font_prop.0.is_null(),
             "link statics own an underlined font"
@@ -21041,13 +21092,13 @@ mod tests {
         assert!(
             !
             // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
-            unsafe { GetPropW(link_hwnd, w!("NGRS_LINK")) }.0.is_null(),
+            unsafe { GetPropW(link_hwnd, w!("NRG_LINK")) }.0.is_null(),
             "the blue-text marker is attached"
         );
         assert!(
             !
-            // SAFETY: The live HWND's NGRS_LINK_PROC property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-            unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_PROC")) }
+            // SAFETY: The live HWND's NRG_LINK_PROC property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+            unsafe { GetPropW(link_hwnd, w!("NRG_LINK_PROC")) }
                 .0
                 .is_null(),
             "the hand-cursor subclass is installed"
@@ -21132,14 +21183,14 @@ mod tests {
         let hwnd = ui.backend().widgets.get(&chooser).expect("chooser").hwnd;
         let prop =
         // SAFETY: The file_chooser_mode_round_trips_and_selects_the_folder_picker test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
-        unsafe { GetPropW(hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize };
+        unsafe { GetPropW(hwnd, w!("NRG_FILE_CHOOSER_MODE")).0 as usize };
         assert_eq!(file_chooser_mode_from_code(prop), FileChooserMode::OpenFile);
 
         ui.set_file_chooser_mode(chooser, FileChooserMode::PickFolder)
             .expect("set mode");
         let prop =
         // SAFETY: The file_chooser_mode_round_trips_and_selects_the_folder_picker test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
-        unsafe { GetPropW(hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize };
+        unsafe { GetPropW(hwnd, w!("NRG_FILE_CHOOSER_MODE")).0 as usize };
         assert_eq!(
             file_chooser_mode_from_code(prop),
             FileChooserMode::PickFolder
@@ -21340,13 +21391,13 @@ mod tests {
 
         // PG-102: `set_image_fit` records the fit for the paint path.
         let fit_prop =
-        // SAFETY: The live HWND's NGRS_IMAGE_FIT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe { GetPropW(image_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize };
+        // SAFETY: The live HWND's NRG_IMAGE_FIT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(image_hwnd, w!("NRG_IMAGE_FIT")).0 as usize };
         assert_eq!(image_fit_from_code(fit_prop), ImageFit::Contain);
         ui.set_image_fit(image, ImageFit::Cover).expect("set fit");
         let fit_prop =
-        // SAFETY: The live HWND's NGRS_IMAGE_FIT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe { GetPropW(image_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize };
+        // SAFETY: The live HWND's NRG_IMAGE_FIT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(image_hwnd, w!("NRG_IMAGE_FIT")).0 as usize };
         assert_eq!(image_fit_from_code(fit_prop), ImageFit::Cover);
 
         ui.remove(window).ok();
@@ -21419,7 +21470,12 @@ mod tests {
     #[test]
     fn image_widget_decodes_raster_asset() {
         let _guard = native_test_guard();
-        let asset_path = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/assets/image.png");
+        // The shared raster asset lives with the examples app; the backend
+        // crate ships no `examples/` directory of its own.
+        let asset_path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../apps/nrg-examples/examples/assets/image.png"
+        );
 
         let backend = Win32Backend::new("NgrsImageSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -21439,7 +21495,7 @@ mod tests {
 
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
-            let prop = GetPropW(image_hwnd, w!("NGRS_IMAGE_ASSET"));
+            let prop = GetPropW(image_hwnd, w!("NRG_IMAGE_ASSET"));
             assert!(
                 !prop.0.is_null(),
                 "the decoded bitmap is parked on the control"
@@ -21454,9 +21510,9 @@ mod tests {
             .expect_err("missing files are typed errors");
         assert!(matches!(err, GuiError::Backend(_)));
 
-        // SAFETY: The live HWND's NGRS_IMAGE_ASSET property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NRG_IMAGE_ASSET property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
-            let prop = GetPropW(image_hwnd, w!("NGRS_IMAGE_ASSET"));
+            let prop = GetPropW(image_hwnd, w!("NRG_IMAGE_ASSET"));
             assert!(
                 !prop.0.is_null(),
                 "the previous asset survives a failed set"
@@ -21883,9 +21939,9 @@ mod tests {
         let status_hwnd = ui.backend().widgets.get(&status).expect("status").hwnd;
         let panel_hwnd = ui.backend().widgets.get(&panel).expect("panel").hwnd;
 
-        // SAFETY: The live HWND's NGRS_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NRG_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
-            let window_brush = GetPropW(window_hwnd, w!("NGRS_BG_BRUSH"));
+            let window_brush = GetPropW(window_hwnd, w!("NRG_BG_BRUSH"));
             assert!(
                 !window_brush.0.is_null(),
                 "themed window carries a fill brush"
@@ -21915,7 +21971,7 @@ mod tests {
             );
 
             // A `Background` override answers with its own brush.
-            let panel_brush = GetPropW(panel_hwnd, w!("NGRS_BG_BRUSH"));
+            let panel_brush = GetPropW(panel_hwnd, w!("NRG_BG_BRUSH"));
             assert!(
                 !panel_brush.0.is_null(),
                 "the overridden panel carries a brush"
@@ -22039,7 +22095,7 @@ mod tests {
             .expect("first brush");
         let first =
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-        unsafe { GetPropW(hwnd, w!("NGRS_BG_BRUSH")) };
+        unsafe { GetPropW(hwnd, w!("NRG_BG_BRUSH")) };
 
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
@@ -22054,8 +22110,8 @@ mod tests {
         ui.set_background_color(window, Color::rgb(0xC0, 0x40, 0x10))
             .expect("second brush");
         let second =
-        // SAFETY: The live HWND's NGRS_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe { GetPropW(hwnd, w!("NGRS_BG_BRUSH")) };
+        // SAFETY: The live HWND's NRG_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(hwnd, w!("NRG_BG_BRUSH")) };
 
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
@@ -22097,9 +22153,9 @@ mod tests {
 
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
 
-        // SAFETY: The live HWND's NGRS_DEMO_CUBE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NRG_DEMO_CUBE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
-            let prop = GetPropW(canvas_hwnd, w!("NGRS_DEMO_CUBE"));
+            let prop = GetPropW(canvas_hwnd, w!("NRG_DEMO_CUBE"));
             assert!(
                 !prop.0.is_null(),
                 "draw_demo_cube registers the repaint flag"
@@ -22166,21 +22222,21 @@ mod tests {
         ui.set_theme_mode(ThemeMode::Dark)
             .expect("apply dark theme");
 
-        // SAFETY: The live HWND's NGRS_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NRG_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             // The window paints from its attached theme brush; controls
             // answer WM_CTLCOLOR* from the packed text/surface colors.
             assert!(
-                !GetPropW(window_hwnd, w!("NGRS_BG_BRUSH")).0.is_null(),
+                !GetPropW(window_hwnd, w!("NRG_BG_BRUSH")).0.is_null(),
                 "themed window must carry a fill brush"
             );
             assert_eq!(
-                read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")),
+                read_color_prop(label_hwnd, w!("NRG_FG_COLOR")),
                 Some(colorref(dark.colors.text)),
                 "label foreground follows the theme"
             );
             assert_eq!(
-                read_color_prop(input_hwnd, w!("NGRS_BG_COLOR")),
+                read_color_prop(input_hwnd, w!("NRG_BG_COLOR")),
                 Some(colorref(dark.colors.surface)),
                 "input surface follows the theme"
             );
@@ -22202,7 +22258,7 @@ mod tests {
             .expect("foreground override");
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-            unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
+            unsafe { read_color_prop(label_hwnd, w!("NRG_FG_COLOR")) },
             Some(colorref(accent))
         );
 
@@ -22211,13 +22267,13 @@ mod tests {
             .expect("apply light theme");
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-            unsafe { read_color_prop(input_hwnd, w!("NGRS_BG_COLOR")) },
+            unsafe { read_color_prop(input_hwnd, w!("NRG_BG_COLOR")) },
             Some(colorref(light.colors.surface)),
             "theme switch restyles the input surface"
         );
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-            unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
+            unsafe { read_color_prop(label_hwnd, w!("NRG_FG_COLOR")) },
             Some(colorref(accent)),
             "override survives the theme switch"
         );
@@ -22226,7 +22282,7 @@ mod tests {
         ui.clear_theme_overrides(label).expect("clear overrides");
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-            unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
+            unsafe { read_color_prop(label_hwnd, w!("NRG_FG_COLOR")) },
             Some(colorref(light.colors.text)),
             "cleared override falls back to the theme"
         );
