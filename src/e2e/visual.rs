@@ -358,7 +358,6 @@ pub fn decode_png_rgba(bytes: &[u8]) -> GuiResult<CaptureImage> {
     let mut pos = 8;
     let mut width = 0u32;
     let mut height = 0u32;
-    let mut bit_depth = 0u8;
     let mut color_type = 0u8;
     let mut idat_data = Vec::new();
 
@@ -382,7 +381,7 @@ pub fn decode_png_rgba(bytes: &[u8]) -> GuiResult<CaptureImage> {
                 }
                 width = u32::from_be_bytes([chunk_payload[0], chunk_payload[1], chunk_payload[2], chunk_payload[3]]);
                 height = u32::from_be_bytes([chunk_payload[4], chunk_payload[5], chunk_payload[6], chunk_payload[7]]);
-                bit_depth = chunk_payload[8];
+                let bit_depth = chunk_payload[8];
                 color_type = chunk_payload[9];
                 let compression = chunk_payload[10];
                 let filter = chunk_payload[11];

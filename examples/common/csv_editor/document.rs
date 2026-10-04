@@ -397,7 +397,266 @@ impl CsvEditorDocument {
         Ok(Some(cell_count))
     }
 
+    pub fn record_cache_stats(&self) -> (usize, u64, u64, u64) {
+        self.source.record_cache_stats()
+    }
+
+    pub fn set_record_cache_capacity(&mut self, capacity: usize) {
+        self.source.set_record_cache_capacity(capacity);
+    }
+
+    pub fn clear_record_cache(&mut self) {
+        self.source.clear_record_cache();
+    }
+
     pub fn close(self) {
         self.source.close();
     }
 }
+
+/// Progress reported by an incremental indexing step.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct IndexingProgress {
+    pub indexed_records: u64,
+    pub scanned_bytes: u64,
+    pub source_len: u64,
+    pub is_complete: bool,
+    pub is_provisional: bool,
+}
+
+/// A cancellable background/chunked indexing job over a CSV document.
+///
+/// Enables bounded chunked indexing of large files without blocking UI responsiveness
+/// or allocating unbounded memory. Supports cooperative cancellation.
+#[derive(Clone, Debug)]
+pub struct IndexingJob {
+    chunk_records: u64,
+    cancellation: CancellationToken,
+}
+
+pub type ChunkedIndexer = IndexingJob;
+
+impl IndexingJob {
+    pub const DEFAULT_CHUNK_RECORDS: u64 = 1024;
+
+    pub fn new(chunk_records: u64) -> Self {
+        Self {
+            chunk_records: chunk_records.max(1),
+            cancellation: CancellationToken::new(),
+        }
+    }
+
+    pub fn with_cancellation(chunk_records: u64, cancellation: CancellationToken) -> Self {
+        Self {
+            chunk_records: chunk_records.max(1),
+            cancellation,
+        }
+    }
+
+    pub fn chunk_records(&self) -> u64 {
+        self.chunk_records
+    }
+
+    pub fn cancellation(&self) -> &CancellationToken {
+        &self.cancellation
+    }
+
+    pub fn cancel(&self) {
+        self.cancellation.cancel();
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancellation.is_cancelled()
+    }
+
+    /// Advances indexing by up to `chunk_records`.
+    pub fn step(
+        &self,
+        document: &mut CsvEditorDocument,
+    ) -> Result<IndexingProgress, DocumentError> {
+        self.cancellation
+            .check()
+            .map_err(super::parser::ParseError::from)?;
+        let status = document.source_index_step(self.chunk_records, &self.cancellation)?;
+        let source_len = document.format().source_len;
+        match status {
+            IndexStatus::Complete { total } => Ok(IndexingProgress {
+                indexed_records: total,
+                scanned_bytes: source_len,
+                source_len,
+                is_complete: true,
+                is_provisional: false,
+            }),
+            IndexStatus::Provisional {
+                indexed,
+                scanned_bytes,
+            } => Ok(IndexingProgress {
+                indexed_records: indexed,
+                scanned_bytes,
+                source_len,
+                is_complete: false,
+                is_provisional: true,
+            }),
+            IndexStatus::Failed { reason, .. } => {
+                Err(DocumentError::Parse(super::parser::ParseError::IndexFailed(
+                    reason,
+                )))
+            }
+        }
+    }
+
+    /// Indexes all remaining records in bounded batches until complete or cancelled.
+    pub fn run_to_completion(
+        &self,
+        document: &mut CsvEditorDocument,
+    ) -> Result<IndexingProgress, DocumentError> {
+        loop {
+            let progress = self.step(document)?;
+            if progress.is_complete {
+                return Ok(progress);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::csv_editor::parser::{
+        ConfirmedImport, CsvSource, Dialect, HeaderMode, ParserLimits,
+    };
+    use crate::csv_editor::storage::{ScratchSpace, StorageConfig};
+    use std::fs::{self, File};
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_TEST_ID: AtomicU64 = AtomicU64::new(100);
+
+    fn create_test_doc(content: &str) -> (CsvEditorDocument, ScratchSpace, std::path::PathBuf) {
+        let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("nrg-test-doc-{}-{id}.csv", std::process::id()));
+        let mut file = File::create(&path).expect("create test file");
+        file.write_all(content.as_bytes()).expect("write content");
+        drop(file);
+
+        let config = StorageConfig::new(4096, 64 * 1024, 256 * 1024, 64 * 1024 * 1024).unwrap();
+        let limits = ParserLimits {
+            max_field_bytes: 64 * 1024,
+            max_record_bytes: 64 * 1024,
+            max_columns: 128,
+            sniff_bytes: 1024,
+            sniff_records: 16,
+            preview_records: 16,
+            preview_bytes: 32 * 1024,
+        };
+        let cancellation = CancellationToken::new();
+        let source = CsvSource::open(&path, config, limits, &cancellation).unwrap();
+        let scratch = ScratchSpace::create(&std::env::temp_dir(), 64 * 1024 * 1024).unwrap();
+        let import = ConfirmedImport::explicit(Dialect::default(), HeaderMode::Present).unwrap();
+        let parsed = source.into_document(import, &scratch).unwrap();
+        (CsvEditorDocument::new(parsed), scratch, path)
+    }
+
+    #[test]
+    fn chunked_indexing_and_cancellation() {
+        let mut csv = String::from("id,name,value\n");
+        for i in 1..=60 {
+            csv.push_str(&format!("{i},item-{i},{}\n", i * 10));
+        }
+        let (mut doc, scratch, path) = create_test_doc(&csv);
+
+        // Create an IndexingJob with chunk size 20
+        let job = IndexingJob::new(20);
+        assert_eq!(job.chunk_records(), 20);
+        assert!(!job.is_cancelled());
+
+        // Step 1: indexes header + 19 data records = 20 records
+        let p1 = job.step(&mut doc).expect("step 1");
+        assert_eq!(p1.indexed_records, 20);
+        assert!(!p1.is_complete);
+        assert!(p1.is_provisional);
+        assert_eq!(doc.indexed_records(), 20);
+
+        // Step 2: indexes another 20 records = 40 records
+        let p2 = job.step(&mut doc).expect("step 2");
+        assert_eq!(p2.indexed_records, 40);
+        assert!(!p2.is_complete);
+
+        // Cancel the job
+        job.cancel();
+        assert!(job.is_cancelled());
+
+        // Next step fails immediately with Cancelled error
+        let err = job.step(&mut doc);
+        assert!(err.is_err());
+
+        // Existing indexed records remain valid and readable after cancellation
+        let r5 = doc.record(RecordId::new(5), &CancellationToken::new()).unwrap();
+        assert_eq!(r5.fields[1], "item-5");
+
+        // Resume indexing with a new uncancelled job
+        let resume_job = IndexingJob::new(25);
+        let p_final = resume_job.run_to_completion(&mut doc).expect("complete indexing");
+        assert!(p_final.is_complete);
+        assert_eq!(p_final.indexed_records, 61); // 1 header + 60 rows
+        assert_eq!(doc.indexed_records(), 61);
+
+        doc.close();
+        let _ = scratch.cleanup();
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn bounded_record_cache_eviction_in_document() {
+        let mut csv = String::from("colA,colB\n");
+        for i in 1..=10 {
+            csv.push_str(&format!("val-{i},num-{i}\n"));
+        }
+        let (mut doc, scratch, path) = create_test_doc(&csv);
+        let cancel = CancellationToken::new();
+        doc.index_all(&cancel).expect("index all");
+
+        // Set small record cache capacity of 3
+        doc.set_record_cache_capacity(3);
+        let (len, hits, misses, evictions) = doc.record_cache_stats();
+        assert_eq!(len, 0);
+        assert_eq!(hits, 0);
+        assert_eq!(misses, 0);
+        assert_eq!(evictions, 0);
+
+        // Read records 1, 2, 3 -> all misses, cached
+        let _ = doc.record(RecordId::new(1), &cancel).unwrap();
+        let _ = doc.record(RecordId::new(2), &cancel).unwrap();
+        let _ = doc.record(RecordId::new(3), &cancel).unwrap();
+        let (len, hits, misses, evictions) = doc.record_cache_stats();
+        assert_eq!(len, 3);
+        assert_eq!(hits, 0);
+        assert_eq!(misses, 3);
+        assert_eq!(evictions, 0);
+
+        // Read record 1 again -> HIT!
+        let r1 = doc.record(RecordId::new(1), &cancel).unwrap();
+        assert_eq!(r1.fields[0], "val-1");
+        let (_, hits, _, evictions) = doc.record_cache_stats();
+        assert_eq!(hits, 1);
+        assert_eq!(evictions, 0);
+
+        // Read record 4 -> capacity 3 exceeded, evicts LRU (record 2, since record 1 was accessed!)
+        let _ = doc.record(RecordId::new(4), &cancel).unwrap();
+        let (len, hits, misses, evictions) = doc.record_cache_stats();
+        assert_eq!(len, 3);
+        assert_eq!(hits, 1);
+        assert_eq!(misses, 4);
+        assert_eq!(evictions, 1);
+
+        // Record 1 should still be cached (hit), record 2 was evicted (miss)
+        let _ = doc.record(RecordId::new(1), &cancel).unwrap();
+        let (_, hits, _, _) = doc.record_cache_stats();
+        assert_eq!(hits, 2);
+
+        doc.close();
+        let _ = scratch.cleanup();
+        let _ = fs::remove_file(path);
+    }
+}
+
