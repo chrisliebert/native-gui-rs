@@ -17,7 +17,7 @@ In desktop GUI software, errors cannot simply terminate the process with a `pani
 In *nrg*, no method on `Ui<B>` or `Backend` should panic under normal or erroneous operation. Every operation that can fail returns `GuiResult<T>`, which is a type alias for `Result<T, GuiError>`:
 
 ```rust
-// In src/error.rs
+// In crates/nrg-core/src/error.rs
 pub type GuiResult<T> = Result<T, GuiError>;
 ```
 
@@ -34,7 +34,7 @@ By enforcing `GuiResult` across the public API, the library guarantees that fail
 
 ## 2. The Complete `GuiError` Taxonomy
 
-The `GuiError` enum in `src/error.rs` contains six variants. The following table provides the authoritative reference for each:
+The `GuiError` enum in `crates/nrg-core/src/error.rs` contains six variants. The following table provides the authoritative reference for each:
 
 | Variant | Payload | When Returned | Recommended Handling |
 |---|---|---|---|
@@ -226,4 +226,4 @@ fn test_widget_not_found_on_deleted_element() {
 
 ---
 
-*Sources:* `src/error.rs`, `src/ui.rs`, `src/widgets.rs`, `src/backend/mock.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`.
+*Sources:* `crates/nrg-core/src/error.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`.

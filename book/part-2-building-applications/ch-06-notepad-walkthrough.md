@@ -217,7 +217,7 @@ ui.set_icon(open_btn, Some(IconRole::Open)).expect("open icon");
 ui.set_icon(save_btn, Some(IconRole::Save)).expect("save icon");
 ```
 
-Chapter 8 explains this declarative layer (`src/declarative.rs`) in full — the
+Chapter 8 explains this declarative layer (`crates/nrg-core/src/declarative.rs`) in full — the
 `Node` builder, the Taffy style fields exposed as methods (`padding`, `gap`,
 `flex_grow`, `percent_size`, `flex_wrap`, alignment), and how `render` lowers the
 tree into `Ui::create`/`attach` calls. For this chapter, note what the tree *says*:
@@ -502,8 +502,8 @@ cargo run --features gtk-backend --example gui_notepad   # or windows-backend
    `cargo test`, and confirm the core tests catch it without a GUI. Restore.
 
 *Sources:* `examples/common/notepad_core.rs`, `examples/gui_notepad.rs`,
-`examples/mock_notepad.rs`, `src/declarative.rs` (introduction),
-`src/ui.rs` (`compute_layout`), `src/backend/linux_gtk.rs`,
+`examples/mock_notepad.rs`, `crates/nrg-core/src/declarative.rs` (introduction),
+`crates/nrg-core/src/ui.rs` (`compute_layout`), `crates/nrg-gtk/src/lib.rs`,
 `tests/gtk_contracts.rs`, `docs/backlog.md` (`B-727`),
 `docs/defense/notepad-calculator-defense-analysis.md`.
 

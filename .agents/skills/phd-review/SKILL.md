@@ -67,7 +67,7 @@ flowchart TD
 ### Step 2: Gather Empirical Evidence (L0–L4 Matrix)
 Never conduct an audit purely on theoretical abstractions. Gather empirical ground truth:
 1. **L0/L1:** `cargo check --all-targets`, `cargo test --lib` (verify unit test counts and pass rates).
-2. **L2:** `cargo test --tests` (verify functional scenarios and layout regression suites like `tests/dialog_layout_regression.rs`).
+2. **L2:** `cargo test --tests` (verify functional scenarios and layout regression suites like `apps/nrg-examples/tests/dialog_layout_regression.rs`).
 3. **L3:** Native platform test passes (`cargo test --features <backend> --lib`).
 4. **L4 / Visual Assets:** Run `python scripts/update_screenshot_gallery.py --verify` and review stored PNGs across `docs/screenshots/<platform>/` for visual defects (blank controls, overlapping labels, missing native affordances).
 
@@ -99,7 +99,7 @@ Translate every finding into a concrete remediation plan:
    - Phase 3: Affordances & Asset Resilience (P1/P2)
    - Phase 4: Formal Safety, Monograph & Claim Ledger Synchronization (P2)
 2. **Construct Detailed Work Orders:**
-   - Specify target files (`src/backend/...`, `examples/...`, `tests/...`).
+   - Specify target files (`crates/nrg-*/src/...`, `apps/nrg-examples/examples/...`, `crates/nrg/tests/...`).
    - Specify concrete code actions (e.g. override `isFlipped`, recurse `apply_frame`, set `clipView.bounds`).
    - Define unambiguous, measurable success criteria.
 3. **File Rows in `docs/backlog.md`:**

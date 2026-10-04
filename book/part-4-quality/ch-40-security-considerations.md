@@ -202,6 +202,6 @@ library.
    example and identify which messages may be dropped and which must complete.
 
 *Sources:* `docs/quality/v1-security-and-sbom-audit.md`,
-`docs/quality/safety-evidence.md`, `scripts/safety_evidence.sh`, `src/ui.rs`,
-`src/widgets.rs`, `src/declarative.rs`, `src/async_ui.rs`,
+`docs/quality/safety-evidence.md`, `scripts/safety_evidence.sh`, `crates/nrg-core/src/ui.rs`,
+`crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/declarative.rs`, `crates/nrg-core/src/async_ui.rs`,
 `examples/common/file_manager_core.rs`.

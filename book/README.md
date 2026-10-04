@@ -54,7 +54,7 @@ as plain Markdown so that it can be reviewed in the same pull requests as the co
   [`meta/OUTLINE.md`](meta/OUTLINE.md)).
 - **Polish history:** every revision pass is recorded in
   [`meta/polish-log.md`](meta/polish-log.md).
-- **Source map:** each chapter lists the `src/`, `examples/`, and `docs/` files it is
+- **Source map:** each chapter lists the `crates/`, `examples/`, and `docs/` files it is
   responsible for in [`meta/SOURCES.md`](meta/SOURCES.md).
 - **Style rules:** [`meta/STYLE.md`](meta/STYLE.md).
 

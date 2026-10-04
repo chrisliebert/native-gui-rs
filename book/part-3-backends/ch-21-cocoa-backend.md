@@ -43,13 +43,13 @@ not show.**
 
 ```mermaid
 flowchart TD
-    subgraph Shared["Backend Agnostic Model (src/)"]
+    subgraph Shared["Backend Agnostic Model (crates/nrg-core)"]
         UI["Ui<MacosBackend>"]
         SPEC["WidgetSpec & WidgetKind"]
         EVQ["UiEvent Queue"]
     end
 
-    subgraph CocoaLane["Cocoa Backend (src/backend/macos_cocoa.rs)"]
+    subgraph CocoaLane["Cocoa Backend (crates/nrg-cocoa/src/lib.rs)"]
         MB["MacosBackend"]
         PUMP["pump_native_events()"]
         BRIDGED["Thread-Local BRIDGED_EVENTS"]
@@ -89,7 +89,7 @@ The operational reality of the backend is summarized in Table 21.1:
 
 | Aspect | State | Backlog Anchor |
 |---|---|---|
-| Backend module | `src/backend/macos_cocoa.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
+| Backend module | `crates/nrg-cocoa/src/lib.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
 | Dependencies | `objc2 = "0.6.4"`, `objc2-foundation = "0.3.2"`, `objc2-app-kit = "0.3.2"` (migrated in `B-632`; deprecated `cocoa`/`objc` removed) | `B-150`, `B-632` |
 | Widget coverage | Cocoa core and collection controls map to native views; support remains capability-specific, with current gaps listed in the testing matrix | `MATRIX-007`, `B-719` |
 | Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`tests/cocoa_contracts.rs`), and 56/61 screenshot examples captured | `MATRIX-007`, `B-645`, `B-696` |
@@ -443,7 +443,7 @@ vertically rather than side-by-side, empty scrollable views visually dissolved a
 window background, and compound controls like spin boxes lacked an input field.
 
 The backend resolves these gaps with a set of modular convergence mechanisms implemented in
-`src/backend/macos_cocoa.rs`:
+`crates/nrg-cocoa/src/lib.rs`:
 
 ### 7.1 Automatic Container Flow Layout (`plan_flow`)
 
@@ -558,7 +558,7 @@ text instead of an explicit `TreeItem` graph:
 ### 7.7 Shared Taffy Layout Invariants (B-657)
 
 In parallel with Cocoa-specific fixes, Wave 6 established two core invariants in the shared Taffy
-layout engine (`src/ui.rs`):
+layout engine (`crates/nrg-core/src/ui.rs`):
 - **Dynamic Visibility Pruning**: When a widget is hidden (`Ui::hide` or `set_visible(false)`),
   its style in Taffy is updated to `display: Display::None`, and `Ui::compute_layout` clamps its
   bounding box to `(0, 0)`. Hidden controls consume zero layout volume and cause zero displacement
@@ -594,14 +594,14 @@ objc2-app-kit = { version = "0.3.2", features = [
 2. **Automatic ARC Integration**: Modern `Retained<T>` references replace manual `retain`/`release`
    memory management. Reference counts are tracked by Rust's RAII drop semantics, preventing
    leaks and dangling pointers across FFI boundaries.
-3. **Zero Shared API Leakage**: The migration is strictly internal to `src/backend/macos_cocoa.rs`.
+3. **Zero Shared API Leakage**: The migration is strictly internal to `crates/nrg-cocoa/src/lib.rs`.
    The `Ui<B>` manager, `WidgetSpec`, and public application surfaces remain 100% backend-agnostic.
 4. **Rust 2024 Readiness**: Eliminates deprecated macro expansions and lint warnings, compiling
    with clean zero-warning builds under `cargo clippy --all-targets --features cocoa-backend -- -D warnings`.
 
 ### 8.2 Reviewing unsafe AppKit boundaries
 
-Each `unsafe` block and `unsafe impl` in `src/backend/macos_cocoa.rs` has an adjacent
+Each `unsafe` block and `unsafe impl` in `crates/nrg-cocoa/src/lib.rs` has an adjacent
 `// SAFETY:` comment. The focused `scripts/check_safety_comments.py` checker enforces
 that placement and self-tests its detection rules; it does not prove the argument
 correct. Review each call against its actual invariants: main-thread affinity, object
@@ -669,7 +669,7 @@ in PR descriptions and backlog claims.
 
 ## Summary
 
-- The Cocoa backend (`src/backend/macos_cocoa.rs`) implements real AppKit controls behind the
+- The Cocoa backend (`crates/nrg-cocoa/src/lib.rs`) implements real AppKit controls behind the
   optional `cocoa-backend` Cargo feature, powered by modern `objc2`.
 - Cocoa maps core and collection controls to authentic AppKit views; support is
   capability-specific, and unsupported surfaces remain explicit in `MATRIX-007`.
@@ -695,7 +695,7 @@ in PR descriptions and backlog claims.
 
 1. Run `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` on your host.
    Observe the clean compiler output and verify that all symbols resolve under modern `objc2`.
-2. In `src/backend/macos_cocoa.rs`, inspect `plan_flow` and `plan_split`. Trace how `FLOW_GAP` and
+2. In `crates/nrg-cocoa/src/lib.rs`, inspect `plan_flow` and `plan_split`. Trace how `FLOW_GAP` and
    `dividerThickness` maintain consistent spacing across container reflows and split resizing.
 3. On a macOS host (or in CI under `MATRIX-007`), run `cargo test --features cocoa-backend --test cocoa_contracts`.
    Examine how `native_frame`, `native_link_styled`, and `native_has_boundary` probe live AppKit
@@ -703,7 +703,7 @@ in PR descriptions and backlog claims.
 
 ---
 
-*Sources:* `src/backend/macos_cocoa.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
+*Sources:* `crates/nrg-cocoa/src/lib.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `tests/cocoa_contracts.rs`,
 `docs/quality/testing-matrix.md`, `.github/skills/macos-verify/SKILL.md`, `docs/backlog.md`
 (`MATRIX-007`, `B-150`, `B-152`, `B-178`, `B-179`, `B-190`, `B-440`, `B-463`, `B-632`,

@@ -16,7 +16,7 @@ three, and states exactly where native support stands today.
 - Capability reporting: `ThemeCapabilities` and the `ThemeChanged` event.
 - Per-widget styling that exists today: background colors and platform notes.
 - Stock art: 26 roles, DPI and scale variants, portable vs native tiers.
-- The localization model (`src/i18n.rs`): locales, message catalogs, and fallback chains.
+- The localization model (`crates/nrg-core/src/i18n.rs`): locales, message catalogs, and fallback chains.
 - Deterministic CLDR plural selection: cardinal and ordinal rules across 6 language families.
 - Bidirectional text (BiDi), RTL directionality, and Unicode directional isolation (`isolate_text`).
 - The text shaping boundary: what `nrg` delegates to DirectWrite, Pango, and CoreText.
@@ -27,7 +27,7 @@ three, and states exactly where native support stands today.
 ![Theme tokens applied to native controls on Windows](../../docs/screenshots/windows/widgets/gui_widget_theme.png)
 *Figure 12.1: Theme demonstration rendered through Windows Win32 controls (gui_widget_theme).* 
 
-`src/theme.rs` defines a **fully resolved theme**: no variables, no cascade, no
+`crates/nrg-core/src/theme.rs` defines a **fully resolved theme**: no variables, no cascade, no
 lookup indirection — just the values your code uses directly.
 
 ```rust
@@ -162,7 +162,7 @@ Example Browser's `examples/assets/nrg_mark.png` is its 96px raster version.
 
 ## Stock art: the icon story
 
-Icons are the second styling question every app hits. `src/artprov.rs` answers it
+Icons are the second styling question every app hits. `crates/nrg-core/src/artprov.rs` answers it
 with a two-tier provider.
 
 ### The portable tier
@@ -251,7 +251,7 @@ ui.set_icon(save_btn, Some(IconRole::Save)).expect("save icon");
 ## Localization and internationalization
 
 Text reaches users; locales change it. The shared model includes a deliberately
-small localization layer (`src/i18n.rs`, CAP-003) so every application does not
+small localization layer (`crates/nrg-core/src/i18n.rs`, CAP-003) so every application does not
 invent one:
 
 - **Locale** — `Locale::parse("de_AT")` normalizes to `de-at` (lowercased, `_`→`-`)
@@ -308,7 +308,7 @@ For global software, it produces grammatically offensive text:
   and other.
 
 To handle these linguistic realities deterministically without pulling in the entire 40 MB
-Unicode CLDR database, `src/i18n.rs` implements a **CLDR-lite plural engine**
+Unicode CLDR database, `crates/nrg-core/src/i18n.rs` implements a **CLDR-lite plural engine**
 (`PluralCategory::Zero`, `One`, `Two`, `Few`, `Many`, `Other`).
 
 #### Cardinal plural selection rules
@@ -387,7 +387,7 @@ Consider an Arabic status message embedding a Unix file path:
 Without explicit directional isolation, the slashes and ASCII text bleed into the Arabic run,
 reordering the path into `notes.txt/user/home/`.
 
-To solve this, `src/i18n.rs` provides `isolate_text(locale: &Locale, text: &str) -> String`. It wraps
+To solve this, `crates/nrg-core/src/i18n.rs` provides `isolate_text(locale: &Locale, text: &str) -> String`. It wraps
 the text span in Unicode directional isolates:
 - **First Strong Isolate (FSI, `U+2067`)** or **Left-to-Right Isolate (LRI, `U+2066`)** at the start.
 - **Pop Directional Isolate (PDI, `U+2069`)** at the end.
@@ -611,7 +611,7 @@ pub fn render_status_message(l10n: &Localizer, count: i64, bytes: i64, filename:
 ```
 
 > **Honesty.** The portable model (`Locale`, `MessageCatalog`, `Localizer`, `plural_category`,
-> `ordinal_category`, `format_number`, `isolate_text`) is fully implemented in `src/i18n.rs`
+> `ordinal_category`, `format_number`, `isolate_text`) is fully implemented in `crates/nrg-core/src/i18n.rs`
 > and verified by headless functional tests today. Platform *resource bundle* integration
 > (such as parsing binary `.mo` files or Windows `.rc` string tables) is deliberately not part of
 > the core library; applications parse or link their own resources and populate `MessageCatalog`
@@ -650,7 +650,7 @@ pub fn render_status_message(l10n: &Localizer, count: i64, bytes: i64, filename:
    `change_events`, verify your startup-time `system_theme_mode()` fallback is what
   keeps the app in sync.
 
-*Sources:* `src/theme.rs`, `src/artprov.rs`, `src/i18n.rs`, `src/ui.rs` (theme/art
+*Sources:* `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/i18n.rs`, `crates/nrg-core/src/ui.rs` (theme/art
 APIs), `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`,
 `examples/mock_artprov.rs`, `examples/mock_i18n.rs`, `docs/business/brand-guidelines.md`.
 

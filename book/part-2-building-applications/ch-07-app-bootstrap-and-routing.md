@@ -30,7 +30,7 @@ flowchart LR
 
 *Figure 7.1: Typed routing turns normalized events into application messages; only the `Ui` setters cross back to the backend.*
 
-The `App` trait (`src/app.rs`) is three methods and one enum — and every one of them earns its place:
+The `App` trait (`crates/nrg/src/app.rs`) is three methods and one enum — and every one of them earns its place:
 
 ```rust
 pub trait App<B: Backend> {
@@ -127,7 +127,7 @@ routes.on_event(window, |event| match event {            // lifecycle as a messa
 });
 ```
 
-Three semantics to internalize, each documented in `src/routes.rs`:
+Three semantics to internalize, each documented in `crates/nrg-core/src/routes.rs`:
 
 - **Ignore-by-default.** An event whose widget or menu id has no route — or whose
   mapper returns `None` — translates to `None` and never reaches your handler. You
@@ -162,7 +162,7 @@ fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
 
 Applications accumulate two event mechanisms: the older callback registration
 (`Ui::on_window_close`, `Ui::on_menu_item_selected`) and routes. The contract between
-them is explicit in `src/routes.rs` and worth memorizing:
+them is explicit in `crates/nrg-core/src/routes.rs` and worth memorizing:
 
 > Layout-root recompute and focus bookkeeping run first; then the callbacks
 > registered through `Ui::on_*`; then the event is translated. **A callback and a
@@ -205,7 +205,7 @@ already displays is not free: on real toolkits it costs a cross-boundary call an
 worse, can disturb user-visible state — resetting scroll, interrupting hover, or
 breaking an in-progress IME composition in an input.
 
-`Bindings` (DX-005, `src/bindings.rs`) remembers the last value written per widget
+`Bindings` (DX-005, `crates/nrg-core/src/bindings.rs`) remembers the last value written per widget
 and performs the setter only when the value actually changed:
 
 ```rust
@@ -344,11 +344,11 @@ are this skeleton at scale.
    test without a `Ui`.
 2. Add `Bindings` to the same app and assert (with `writes()`/`skipped()`) that a
    redundant `update` pass performs zero widget writes.
-3. Read `src/routes.rs`'s precedence section and construct a tiny scenario where a
+3. Read `crates/nrg-core/src/routes.rs`'s precedence section and construct a tiny scenario where a
    close callback and a `WindowClosed` route both fire; order the effects in your
    handler so the callback's work is observable from the route's message.
 
-*Sources:* `src/app.rs`, `src/routes.rs`, `src/bindings.rs`, `src/prelude.rs`,
-`src/ui.rs` (runner methods), `examples/first_app.rs`, `examples/dx_api_prototype.rs`.
+*Sources:* `crates/nrg/src/app.rs`, `crates/nrg-core/src/routes.rs`, `crates/nrg-core/src/bindings.rs`, `crates/nrg/src/prelude.rs`,
+`crates/nrg-core/src/ui.rs` (runner methods), `examples/first_app.rs`, `examples/dx_api_prototype.rs`.
 
 **Next:** [Chapter 8 — State, Lifecycle, and Layout](ch-08-state-lifecycle-layout.md) →

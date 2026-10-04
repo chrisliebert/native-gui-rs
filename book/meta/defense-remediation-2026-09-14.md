@@ -29,7 +29,7 @@ with a first phase:
 - **BD-02** (samples never compiled) → provenance policy strengthened (R-6) and a
   verification-harness spike filed as **B-378**.
 - **BD-03** (mdBook claim unexecutable) → **fixed**: `book/book.toml` added.
-- **BD-04** (`src/i18n.rs` absent from the manuscript) → **fixed**: Chapter 12 gains
+- **BD-04** (`crates/nrg-core/src/i18n.rs` absent from the manuscript) → **fixed**: Chapter 12 gains
   the localization section; `SOURCES.md` and the glossary updated.
 - **BD-05** (no automated book checks) → **fixed**: `scripts/check_book.py` with
   `--pages` and `--self-test`, wired into CI hygiene, contributor validation, the
@@ -48,7 +48,7 @@ BD-08, BD-09, BD-10 accepted as designed.
 | BD-01 | Major | Draft at ≈220 pp of the ≈500-page first-edition target | R-9: B-377 phased expansion program | **Filed** |
 | BD-02 | Major | ~150 Rust samples never compiled; drift risk | R-6 policy; R-9: B-378 harness spike | **Applied + Filed** |
 | BD-03 | Major | `mdbook serve book` claim unexecutable (no config) | R-1: `book/book.toml` | **Applied** |
-| BD-04 | Major | `src/i18n.rs` + `mock_i18n` missing from the book | R-2: ch. 12 localization section | **Applied** |
+| BD-04 | Major | `crates/nrg-core/src/i18n.rs` + `mock_i18n` missing from the book | R-2: ch. 12 localization section | **Applied** |
 | BD-05 | Major | No automated book checks or CI wiring | R-3: `scripts/check_book.py` + wiring | **Applied** |
 | BD-06 | Minor | Working-set figures read as two claims (ch. 1/26) | R-4: canonical cross-note | **Applied** |
 | BD-07 | Minor | Parts I and VI intros thinner than peers | R-5: intro expansions | **Applied** |
@@ -80,7 +80,7 @@ repository's source-of-truth rules.
   fixture-quality caveat), and runtime `set_locale` switching, with a verified
   snippet drawn from the module API.
 - Chapter 12's "In this chapter" list and Sources line updated; `meta/SOURCES.md`
-  row 12 now maps `src/i18n.rs` and `examples/mock_i18n.rs`.
+  row 12 now maps `crates/nrg-core/src/i18n.rs` and `examples/mock_i18n.rs`.
 
 ### R-3 (BD-05) — Book checker and wiring
 - New `scripts/check_book.py`: SUMMARY ↔ files parity, chapter skeleton

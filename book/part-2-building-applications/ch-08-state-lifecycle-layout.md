@@ -34,7 +34,7 @@ still letting you use all your cores for the work that is not UI.
 
 ## `Signal<T>`: reactive state for the UI thread
 
-`src/state.rs` provides a small observable value: `Signal<T>` holds a value and
+`crates/nrg-core/src/state.rs` provides a small observable value: `Signal<T>` holds a value and
 notifies subscribers when the value changes.
 
 ```rust
@@ -173,7 +173,7 @@ will observe:
 
 ### The declarative builder
 
-`src/declarative.rs` is a small builder that turns a whole window into data and
+`crates/nrg-core/src/declarative.rs` is a small builder that turns a whole window into data and
 lowers it into `create`/`attach` calls. You have seen it in the notepad example; here
 is its anatomy. A `Node` carries a kind, optional text, children, an optional id
 output slot, an optional background color, a container direction, and a full Taffy
@@ -215,7 +215,7 @@ it" is a perfectly good library improvement to file.
 
 The builder above is the *dynamic* path: you construct a `Node` tree per render,
 with flex style attached. For the part of an app that never varies — the window and
-the fixed controls — `src/declarative.rs` also ships two statement macros that lower
+the fixed controls — `crates/nrg-core/src/declarative.rs` also ships two statement macros that lower
 to the same `create`/`attach`/`set_*` calls and bind ids in your scope. `ui!` takes
 literals (it is a static tree, not a template language), and any node may carry an
 attribute group that maps one-to-one onto the `Ui::set_*` API:
@@ -382,7 +382,7 @@ flowchart TD
         CocoaLane["macos_cocoa.rs<br/>windowDidChangeBackingProperties"]
     end
 
-    subgraph Core ["Shared Model (src/)"]
+    subgraph Core ["Shared Model (crates/nrg-core)"]
         DIP["96-DPI Logical Coordinates (DIPs)"]
         TaffyLayout["Taffy compute_layout Engine"]
         DisplayEvent["UiEvent::DisplayChanged(scale)"]
@@ -521,7 +521,7 @@ while let Some(event) = ui.poll_event() {
 
 ### Layout integration: DIPs in Taffy
 
-`nrg` delegates flexbox and grid calculations to the Taffy layout engine (`src/ui.rs`).
+`nrg` delegates flexbox and grid calculations to the Taffy layout engine (`crates/nrg-core/src/ui.rs`).
 Taffy operates strictly on floating-point numbers without knowledge of physical screen
 pixels. This abstraction provides clean separation of concerns:
 
@@ -554,7 +554,7 @@ Display density scaling impacts icons and images differently depending on their 
      Zero Asset Overhead                        Requires @1x, @2x, @3x Variants
 ```
 
-1. **Vector stock icons (`ArtProvider`).** The built-in art provider (`src/artprov.rs`,
+1. **Vector stock icons (`ArtProvider`).** The built-in art provider (`crates/nrg-core/src/artprov.rs`,
    Chapter 12) defines icons using vector commands and stroke geometry. When rendered onto
    native buttons, menu items, or tree nodes, the icons are rasterized at the current
    target DPI with 4×4 supersampling. They remain razor-sharp at 100%, 150%, 200%, and beyond
@@ -635,10 +635,10 @@ developers building production applications should observe three rules:
    identify which of the three sync layers it belongs to. Then describe (in one
    sentence each) what layer 2 and layer 3 would do with the same change.
 
-*Sources:* `src/state.rs`, `src/declarative.rs`, `src/ui.rs` (`compute_layout`,
-`set_layout_root`, lifecycle), `src/bindings.rs`, `src/displays.rs`,
-`src/backend/windows_win32.rs` (PerMonitorV2 DPI), `src/backend/linux_gtk.rs`,
-`src/backend/macos_cocoa.rs`, `examples/gui_declarative_demo.rs`,
+*Sources:* `crates/nrg-core/src/state.rs`, `crates/nrg-core/src/declarative.rs`, `crates/nrg-core/src/ui.rs` (`compute_layout`,
+`set_layout_root`, lifecycle), `crates/nrg-core/src/bindings.rs`, `crates/nrg-core/src/displays.rs`,
+`crates/nrg-win32/src/lib.rs` (PerMonitorV2 DPI), `crates/nrg-gtk/src/lib.rs`,
+`crates/nrg-cocoa/src/lib.rs`, `examples/gui_declarative_demo.rs`,
 `examples/mock_ui_macro.rs`, `examples/gui_menu_example.rs`,
 `examples/common/todo_board.rs`.
 

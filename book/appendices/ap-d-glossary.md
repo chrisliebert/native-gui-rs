@@ -14,7 +14,7 @@ translates events; contains no business rules.
 (Win32, GTK4, Cocoa, Mock). "Lane" is the project's word for the same concept in
 process contexts ("the GTK lane").
 
-**Bindings** — `src/bindings.rs`: change-only widget writers (`text`, `checked`,
+**Bindings** — `crates/nrg-core/src/bindings.rs`: change-only widget writers (`text`, `checked`,
 `value`, `enabled`, `rows`) with write/skip counters. One-way (model → widget) by
 design (Chapter 7).
 
@@ -87,7 +87,7 @@ blocked `wait_event` when a worker posts (`B-149`) (Chapter 15).
 **Zero-write idle** — The invariant that an idle render performs no widget writes;
 asserted in tests (`B-016`) (Chapters 8, 27).
 
-*Sources:* `src/lib.rs` exports, `docs/README.md`, `AGENTS.md`, `docs/backlog.md`,
+*Sources:* `crates/nrg/src/lib.rs` exports, `docs/README.md`, `AGENTS.md`, `docs/backlog.md`,
 plus the chapters named inline.
 
 **See also:** Appendix E (further reading), Appendix C (the matrices).

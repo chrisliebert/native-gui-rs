@@ -23,7 +23,7 @@ end-to-end; keep it near you whenever an interaction "doesn't fire."
 ![Keyboard and IME event stream on Windows](../../docs/screenshots/windows/widgets/gui_keyboard.png)
 *Figure 9.1: The keyboard and IME demonstration on Windows Win32 exposes the normalized event stream (gui_keyboard).* 
 
-`src/events.rs` defines `UiEvent` as a single enum. At the tracked version its
+`crates/nrg-core/src/events.rs` defines `UiEvent` as a single enum. At the tracked version its
 variants group into seven families. The table names each variant, the widget or
 source that produces it, and the chapter that uses it in context.
 
@@ -202,7 +202,7 @@ input, do it on commit (`Char`/`TextSubmitted`), not on a timer.
 ## Focus
 
 Focus is a shared model with per-lane application in progress. What exists today in
-the shared layer, per `src/focus.rs` and the `Ui` API:
+the shared layer, per `crates/nrg-core/src/focus.rs` and the `Ui` API:
 
 - **Per-kind defaults** — an exhaustive table: interactive controls focusable
   (buttons, inputs, lists, canvas), decoration/static kinds not (labels, separators,
@@ -331,7 +331,7 @@ The event model currently projects all spatial input (mouse, touch, stylus) into
 3. Implement a two-dialog confirm flow (two `show_confirm_dialog` calls before either
    is answered is legal) and route both `DialogResponse` events correctly by token.
 
-*Sources:* `src/events.rs`, `src/ui.rs` (runners, dialogs, focus APIs), `src/focus.rs`,
+*Sources:* `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs` (runners, dialogs, focus APIs), `crates/nrg-core/src/focus.rs`,
 `docs/reference/widget-reference.md` (event notes), `examples/gui_keyboard.rs`,
 `examples/gui_event_dispatch.rs`.
 

@@ -25,7 +25,7 @@ portable equivalents:
 
 | Family | Equivalent of | Manifest scope | Status |
 |---|---|---|---|
-| PropertyGrid | wxPropertyGrid | P1–P10: typed model, editors, columns, filtering, virtualization, accessibility | Model + mutation/validation contract landed (`src/properties.rs`, PG-001/PG-002); hosting proven Mock + Win32 |
+| PropertyGrid | wxPropertyGrid | P1–P10: typed model, editors, columns, filtering, virtualization, accessibility | Model + mutation/validation contract landed (`crates/nrg-core/src/properties.rs`, PG-001/PG-002); hosting proven Mock + Win32 |
 | StyledText | wxStyledTextCtrl / Scintilla | S1–S18: documents, ranges, lexing, folding, diagnostics, completion, IME, large files | Substrate spike planned (provider/packaging, `ST-001`) |
 | WebView | wxWebView | W1–W12: system-engine hosting (WebView2/WebKitGTK/WKWebView), async lifecycle, policies, messaging | Placeholder; explicitly *embedded content*, not an app shell |
 
@@ -144,7 +144,7 @@ let visible = properties.add_property(
 // `width` and `visible` are stable PropertyId values, not row positions.
 ```
 
-This is a verified fragment of `src/properties.rs`. `PropertyValue::Int` works with
+This is a verified fragment of `crates/nrg-core/src/properties.rs`. `PropertyValue::Int` works with
 `PropertyEditor::Numeric`, while `PropertyValue::Bool` works with
 `PropertyEditor::Checkbox`. An attempt to pair the boolean with the numeric editor
 returns `PropertyError::IncompatibleEditor`; an enum with an empty option list, a
@@ -279,7 +279,7 @@ where
 ```
 
 The fragment mirrors the `Backend::host_advanced_control` contract in
-`src/advanced.rs`. Creating or hosting with an unknown id returns `WidgetNotFound`;
+`crates/nrg-core/src/advanced.rs`. Creating or hosting with an unknown id returns `WidgetNotFound`;
 repeating the same `(host, family)` pair is idempotent. The capability record tells
 you whether the lane is portable, whether native editors or virtualization exist,
 and whether an engine is involved. Do not infer those facts from Cargo features: a
@@ -306,7 +306,7 @@ release notes.
 
 The honesty ledger at the tracked version:
 
-- **Property model (`src/properties.rs`, PG-001/P1–P2).** Stable never-reused
+- **Property model (`crates/nrg-core/src/properties.rs`, PG-001/P1–P2).** Stable never-reused
   `PropertyId`s; `PropertyValue` kinds (Text, Bool, Int, Uint, Float, Enum, Flags,
   Color, Date, Path, Aggregate); `PropertyEditor` compatibility rejection (an
   incompatible editor is refused, and a failed set leaves the stored value
@@ -384,7 +384,7 @@ precision:
 ## Try it
 
 1. Run `cargo test --features property-grid` mentally against the base suite: which
-   tests compile only with the feature? Find the gated re-exports in `src/lib.rs`
+   tests compile only with the feature? Find the gated re-exports in `crates/nrg/src/lib.rs`
    and trace one facade to its trait.
 2. Read the RFC's §14 (spike results) and list the five interaction shapes it proves.
    Then find the GTK pending default in the source and the backlog row that will
@@ -393,7 +393,7 @@ precision:
    Write, in two sentences, what the project does instead if it triggers — the plan
    already says.
 
-*Sources:* `src/advanced*`, `src/properties.rs`, `src/ui.rs` (`host_advanced_control`,
+*Sources:* `crates/nrg-core/src/advanced.rs`, `crates/nrg-core/src/properties.rs`, `crates/nrg-core/src/ui.rs` (`host_advanced_control`,
 `pending_operations`), `docs/roadmaps/advanced-controls-five-year-plan.md`,
 `docs/quality/advanced-controls-test-plan.md`, `docs/spikes/advanced-control-architecture-rfc.md`,
 `docs/backlog.md` (`B-067`…`B-090`, `B-358`, `B-359`).

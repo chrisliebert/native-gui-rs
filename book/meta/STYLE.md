@@ -25,7 +25,7 @@ sessions. These rules are binding for every chapter and every maintenance update
 | Concept | Term | Notes |
 |---|---|---|
 | The whole library | **NRG** (crate `nrg`) | Native Rust GUI; never "NGRS" in prose |
-| The shared widget/event model | **the shared model** | `src/widgets.rs`, `src/events.rs`, `src/ui.rs` |
+| The shared widget/event model | **the shared model** | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs` |
 | The `Backend` trait boundary | **the seam** | First mention: "the seam (the `Backend` trait)" |
 | A platform implementation | **backend** or **lane** | "the Win32 lane" is idiomatic in this repo's docs |
 | The headless test backend | **Mock** (`MockBackend`) | Always capitalized as a proper name |
@@ -41,7 +41,7 @@ sessions. These rules are binding for every chapter and every maintenance update
 - Samples follow the library's current API exactly. If a sample cannot run as shown
   (for example it is partial), end it with a `// ...` marker on its own line and say
   what was elided.
-- **Provenance.** Every non-trivial sample names the source it mirrors (`src/...` or
+- **Provenance.** Every non-trivial sample names the source it mirrors (`crates/...` or
   `examples/...`) in the surrounding text, or is explicitly marked as a verified
   fragment. Unverifiable samples are rewritten to the verified fragment — never
   guessed. (Board finding BD-02.)
@@ -68,7 +68,7 @@ Anything that only compiles on one OS must be gated in the sample's text: say
 - Mermaid fences (```` ```mermaid ````) only. Keep to `flowchart`, `sequenceDiagram`,
   `stateDiagram-v2`, and `gantt`.
 - Every diagram has a caption line beneath it in italics starting with *Figure*.
-- Diagrams must match `src/` reality; the layered architecture diagram in
+- Diagrams must match the crate layout; the layered architecture diagram in
   `README.md` is the canonical view — do not invent a competing one.
 
 ## Images and screenshots

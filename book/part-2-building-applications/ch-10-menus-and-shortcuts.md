@@ -22,7 +22,7 @@ keyboard handlers will and will not observe.
 *Figure 10.1: Native menu bar, submenu, and accelerator presentation on Windows Win32 (gui_menu_example).* 
 
 Menus are not widgets, and the library models them accordingly: three values cross
-the seam, defined in `src/menus.rs`:
+the seam, defined in `crates/nrg-core/src/menus.rs`:
 
 ```rust
 pub struct MenuId(pub u64);        // a menu container (the bar or a submenu)
@@ -317,7 +317,7 @@ chapter names the keys; the platform owns the chord glyphs users see.
    document's dirty flag) and observe the greying on your platform. On a lane without
    the capability, catch the `UnsupportedCapability` and decide the fallback.
 
-*Sources:* `src/menus.rs`, `src/ui.rs` (menu APIs), `README.md` (shortcut formats),
+*Sources:* `crates/nrg-core/src/menus.rs`, `crates/nrg-core/src/ui.rs` (menu APIs), `README.md` (shortcut formats),
 `examples/gui_menu_example.rs`, `examples/gui_file_manager.rs` (context menu usage),
 `docs/reference/widget-reference.md`.
 

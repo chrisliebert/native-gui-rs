@@ -13,7 +13,7 @@ updating the book, or if you want to copy the pattern for your own project's doc
 | `book/SUMMARY.md` | Table of contents (mdBook-compatible) |
 | `book/meta/OUTLINE.md` | Full chapter list with page targets (≈500-page first edition) and current progress |
 | `book/meta/STYLE.md` | Voice, terminology, sample rules, chapter skeleton, page accounting |
-| `book/meta/SOURCES.md` | Chapter → `src/`/`examples/`/`docs/` mapping plus a high-traffic-file fan-out table |
+| `book/meta/SOURCES.md` | Chapter → `crates/`/`examples/`/`docs/` mapping plus a high-traffic-file fan-out table |
 | `book/meta/polish-log.md` | Every revision pass: the 20-pass first-draft cadence and all later maintenance entries |
 | `.github/skills/book-update/SKILL.md` | The workflow an agent or contributor follows |
 | `scripts/check_book.py` | Structure/skeleton/link/outline checker; `--pages` accounting, `--self-test` fixtures |
@@ -27,10 +27,10 @@ Run it after any **user-visible** change (new widget, API/behavior change, capab
 status change, example rework, roadmap shift):
 
 1. **Map the change to chapters** through `meta/SOURCES.md` (use the high-traffic
-   table for wide-reaching files like `src/ui.rs`).
+   table for wide-reaching files like `crates/nrg-core/src/ui.rs`).
 2. **Re-read `meta/STYLE.md`** — voice, terminology, callouts, sample rules.
 3. **Update the affected chapters**: prose, tables, samples (verified against
-   `src/`), capability status (mirror `docs/quality/testing-matrix.md` and the backlog —
+   `crates/`), capability status (mirror `docs/quality/testing-matrix.md` and the backlog —
    never overstate), and platform/honesty callouts.
 4. **Refresh `meta/OUTLINE.md`** page counts and status for the chapters touched;
    update `SUMMARY.md` and `SOURCES.md` if the structure changed.
@@ -82,7 +82,7 @@ auditable and regressions of quality have a place to be caught.
   and log it.
 - **Never overstate.** Partial capabilities carry their status and a backlog pointer;
   "in development" means in development.
-- **Never invent API.** If a sample cannot be verified against `src/`, rewrite it to
+- **Never invent API.** If a sample cannot be verified against the crates, rewrite it to
   the verified fragment.
 - **Keep the overhang.** The outline targets slightly above 500 pages so expansion
   and tightening both have room.

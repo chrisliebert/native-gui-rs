@@ -2,6 +2,22 @@
 
 ## Maintenance updates
 
+### Workspace-split path migration (2026-10-04 UTC)
+
+- Trigger: B-829 split the flat `src/` crate into a Cargo multi-crate workspace
+  (`crates/nrg`, `crates/nrg-core`, `crates/nrg-gtk`, `crates/nrg-win32`,
+  `crates/nrg-cocoa`, `crates/nrg-mock`, `apps/*`, `tools/*`), but the book still
+  referenced the pre-split `src/...` paths, so its traceability chain no longer
+  resolved (B-860).
+- Re-pointed every source reference in `book/` to the crate layout: `meta/SOURCES.md`
+  (all rows plus the high-traffic table), `part-1-foundations/ch-04-architecture.md`
+  (topology rewritten for the facade + core + per-platform crates + apps/tools),
+  and every chapter/appendix/meta file that named a pre-split path. Refreshed
+  `meta/OUTLINE.md` page counts and this entry.
+- Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages`,
+  `python scripts/check_mojibake.py`, and a recursive sweep confirming zero pre-split
+  path references remain in `book/`.
+
 ### Hygiene entry point (2026-10-03 UTC)
 
 - Trigger: nine fast checkers across `scripts/`, each its own CI step, with no
@@ -37,7 +53,7 @@
 ### MCP E2E verification lanes (2026-10-03 UTC)
 
 - Trigger: `ngrs-mcp` had no lane that ran the opt-in `e2e` feature, and
-  `verification_plan` routed `src/e2e/**`/`tests/e2e_*.rs` only to generic
+  `verification_plan` routed `crates/nrg-mock/src/e2e/**`/`crates/nrg/tests/e2e_gallery_scenarios.rs` only to generic
   lanes; a path whose lanes an earlier path already covered was also
   misreported as needing no lanes.
 - Added `e2e_lib_tests`, `e2e_reference_suites`, `e2e_examples_check`, and the
@@ -224,7 +240,7 @@
 ### Example Browser and GTK list/background fixes (2026-10-03 UTC)
 
 - Trigger: new `gui_example_browser`/`mock_example_browser` pair plus two GTK
-  library fixes in `src/backend/linux_gtk.rs` (container background CSS,
+  library fixes in `crates/nrg-gtk/src/lib.rs` (container background CSS,
   `ListView` single-click activation).
 - Updated `part-3-backends/ch-20-gtk-backend.md` (activation and background
   notes), `part-4-quality/ch-24-test-matrix.md` (app pair table), and
@@ -248,7 +264,7 @@
 
 - Trigger: user request to remove all mobile/Android/iOS/tablet references from the
   repository, since nrg targets desktop applications only (no mobile backend ever
-  existed in `src/`). This completed a prior "permanent mobile cancellation" pass that
+  existed in the crate layout). This completed a prior "permanent mobile cancellation" pass that
   had left "permanently excluded" framing in place instead of removing it.
 - Updated book chapters: `ch-01-why-native.md`, `ch-02-rust-gui-landscape.md`,
   `ch-07-app-bootstrap-and-routing.md`, `ch-15-background-work.md`,
@@ -314,5 +330,5 @@
 
 - 2026-10-03 (B-831, lean plan D4/D7): `part-2-building-applications/ch-12-themes-styling-artprov.md`
   now covers `Theme::high_contrast` / `HighContrastPreset`, which were salvaged from the
-  deleted, never-compiled `src/theme_listener.rs`. It points to B-832 for OS high-contrast
+  deleted, never-compiled `theme_listener.rs` module. It points to B-832 for OS high-contrast
   detection. Verification: `cargo test --lib` (338 passed), `python scripts/check_book.py`.
