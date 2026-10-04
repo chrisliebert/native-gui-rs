@@ -848,7 +848,7 @@ fn apply_grid_patch(base: &mut Value, patch: &Value) {
                 target.insert(evidence_key.clone(), evidence_value.clone());
             }
         } else {
-            base[key] = value.clone();
+            base.as_object_mut().unwrap().insert(key.clone(), value.clone());
         }
     }
 }
@@ -886,7 +886,6 @@ fn w2_large_grid_contract_is_additive_and_keeps_v1_frozen() {
 
 #[test]
 fn w2_large_grid_scroll_jump_and_band_oracles_are_exact_and_in_bounds() {
-    let _c = contract();
     for rows in [10000u64, 100000, 1000000] {
         let mut previous = 0;
         for i in 0..W2L_SCROLL_ACTIONS {
@@ -936,7 +935,6 @@ fn w2_large_grid_edit_and_update_oracles_are_exact_and_last_write_wins() {
         for (&row, &winner) in &last_write {
             assert_eq!(w2l_update_row(winner, rows), row, "oracle row must round-trip");
             assert!(winner + rows >= total, "winner must be the last write");
-            assert_eq!(format!("update{winner}"), format!("update{winner}"));
         }
     }
 }
@@ -968,10 +966,7 @@ fn w2_large_grid_cell_limits_hold_across_every_scale_and_width() {
         .unwrap();
     for rows in [10000u64, 100000, 1000000] {
         for columns in [8u64, 32] {
-            assert_eq!(
-                c["w2_large_grid"]["cell_limits"]["max_columns"],
-                columns.max(8) as u64
-            );
+            assert!(columns <= c["w2_large_grid"]["cell_limits"]["max_columns"].as_u64().unwrap());
             for row in [0u64, rows / 2, rows - 1] {
                 let parsed: Value = serde_json::from_slice(&row_bytes(row, columns)).unwrap();
                 assert_eq!(parsed[0], row);
@@ -984,7 +979,7 @@ fn w2_large_grid_cell_limits_hold_across_every_scale_and_width() {
                 }
                 assert_eq!(cells[columns as usize - 1], (row / 7) % 100);
                 let long = cells[1].as_str().unwrap();
-                assert_eq!(long.ends_with('x'), true);
+                assert!(long.ends_with('x'));
                 assert_eq!(long.matches('x').count(), if row % 10 == 0 { 256 } else { 8 });
             }
         }
