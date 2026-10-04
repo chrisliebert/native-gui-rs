@@ -42,7 +42,7 @@ This audit evaluates the performance architecture, throughput, latency character
 ## 2. Methodology & Measurement Infrastructure
 
 ### 2.1 Headless Mock Architecture
-To decouple core framework algorithmic performance from platform display servers, compositor stalls, and GPU scheduling jitter, the primary benchmark suite runs against `MockBackend` (`src/backend/mock.rs`).
+To decouple core framework algorithmic performance from platform display servers, compositor stalls, and GPU scheduling jitter, the primary benchmark suite runs against `MockBackend` (`crates/nrg-mock/src/lib.rs`).
 
 The `MockBackend` implements the identical `Backend` trait contract as native Win32, GTK4, and Cocoa targets:
 - Dispatches identical `WidgetSpec` properties.

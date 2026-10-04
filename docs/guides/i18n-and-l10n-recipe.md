@@ -1,7 +1,7 @@
 # Internationalization (i18n) and Localization (l10n) Recipe
 
 > Normative specification: [CAP-003 Shared Localization Substrate](../roadmaps/product-improvements-roadmap.md#milestone-table)  
-> API Reference: [`crate::i18n`](../../src/i18n.rs)  
+> API Reference: [`crate::i18n`](../../crates/nrg-core/src/i18n.rs)  
 > Tracking Items: `B-184`, `B-334`, `B-397`, `B-464`, `B-625`
 
 Native desktop software must feel at home anywhere in the world. Merely swapping English strings for translated phrases is not enough: a polished localized application must correctly format numbers and dates according to regional customs, handle nuanced pluralization across diverse language families, sort text using locale-specific collation rules, and gracefully adapt user interface layouts and text direction for Right-to-Left (RTL) scripts such as Arabic, Hebrew, Persian, and Urdu.
@@ -55,7 +55,7 @@ flowchart TD
 
 ## 2. Locale Representation and Normalization
 
-Locales are represented by the [`Locale`](../../src/i18n.rs) struct. It parses BCP 47 language tags and POSIX locale identifiers, standardizing casing and delimiters:
+Locales are represented by the [`Locale`](../../crates/nrg-core/src/i18n.rs) struct. It parses BCP 47 language tags and POSIX locale identifiers, standardizing casing and delimiters:
 
 ```rust
 use nrg::i18n::Locale;
@@ -81,7 +81,7 @@ assert_eq!(loc3.tag(), "und");
 
 ## 3. Message Catalogs and Translation Lookup
 
-A [`MessageCatalog`](../../src/i18n.rs) stores UI strings for a specific locale. It supports static simple strings and dynamic pluralized messages containing token placeholders (`{n}`).
+A [`MessageCatalog`](../../crates/nrg-core/src/i18n.rs) stores UI strings for a specific locale. It supports static simple strings and dynamic pluralized messages containing token placeholders (`{n}`).
 
 ### Creating and Populating Catalogs
 
@@ -245,7 +245,7 @@ When localizing into Right-to-Left (RTL) languages like Arabic (`ar`), Hebrew (`
 
 When mixing LTR tokens (e.g. English product codes or Latin numbers) inside an RTL sentence, the Unicode Bidirectional Algorithm can accidentally bind punctuation to the wrong phrase.
 
-`nrg::i18n` provides [`isolate_text(locale, text)`](../../src/i18n.rs) to wrap strings with Unicode directional isolate markers:
+`nrg::i18n` provides [`isolate_text(locale, text)`](../../crates/nrg-core/src/i18n.rs) to wrap strings with Unicode directional isolate markers:
 - **Right-to-Left Isolate (RLI)**: `\u{2067}`
 - **Left-to-Right Isolate (LRI)**: `\u{2066}`
 - **Pop Directional Isolate (PDI)**: `\u{2069}`
@@ -310,7 +310,7 @@ Displaying unformatted numbers or raw dates breaks user trust and causes misunde
 
 ### Number Formatting
 
-[`Localizer::format_number`](../../src/i18n.rs) handles thousands grouping separators and decimal delimiters according to language conventions:
+[`Localizer::format_number`](../../crates/nrg-core/src/i18n.rs) handles thousands grouping separators and decimal delimiters according to language conventions:
 
 ```rust
 use nrg::i18n::{Locale, Localizer};
@@ -335,7 +335,7 @@ assert_eq!(localizer.format_number(-42500.0, 0), "-42.500");
 
 ### Date Formatting
 
-[`Localizer::format_date`](../../src/i18n.rs) accepts standard ISO-8601 strings (`YYYY-MM-DD`) and converts them into the locale's customary display pattern. Non-ISO or malformed date strings pass through safely without error:
+[`Localizer::format_date`](../../crates/nrg-core/src/i18n.rs) accepts standard ISO-8601 strings (`YYYY-MM-DD`) and converts them into the locale's customary display pattern. Non-ISO or malformed date strings pass through safely without error:
 
 ```rust
 use nrg::i18n::{Locale, Localizer};
@@ -762,11 +762,11 @@ mod tests {
 
 | Scenario / Pattern | Hazard / Pitfall | Correct `nrg` Solution |
 |---|---|---|
-| **Punctuation in Mixed BiDi** | Numbers and file paths next to Arabic/Hebrew words swap sides. | Wrap dynamic insertions with [`isolate_text(locale, &val)`](../../src/i18n.rs). |
+| **Punctuation in Mixed BiDi** | Numbers and file paths next to Arabic/Hebrew words swap sides. | Wrap dynamic insertions with [`isolate_text(locale, &val)`](../../crates/nrg-core/src/i18n.rs). |
 | **Missing Translations** | Framework crashes or renders blank strings in production. | `Localizer::tr` safely passes through the raw key name and logs to `missing_keys()` for test suites. |
 | **Slavic Numbers Ending in 1** | Assuming all numbers ending in 1 are singular (Polish 21 is `Many`, whereas Russian 21 is `One`). | Use `Localizer::trn` which embeds deterministic CLDR-lite modulo logic for `pl`, `ru`, and `uk`. |
 | **French Zero** | Treating `0` as plural in French (*0 articles* instead of *0 article*). | `plural_category(&fr, 0)` returns `PluralCategory::One`. |
-| **Alphabetical Sorting** | Code-point comparisons placing `Öland` before `apple` or `å` before `z`. | Use [`nrg::i18n::collate(locale, left, right)`](../../src/i18n.rs) which tailors Nordic tails. |
-| **Thousands Delimiters** | Hardcoding commas or dots when printing prices or file sizes. | Format all numbers through [`localizer.format_number(val, decimals)`](../../src/i18n.rs). |
-| **Date Permutations** | US users misreading `05/06/2026` as May 6 instead of June 5. | Pass ISO dates (`2026-06-05`) through [`localizer.format_date(iso)`](../../src/i18n.rs). |
+| **Alphabetical Sorting** | Code-point comparisons placing `Öland` before `apple` or `å` before `z`. | Use [`nrg::i18n::collate(locale, left, right)`](../../crates/nrg-core/src/i18n.rs) which tailors Nordic tails. |
+| **Thousands Delimiters** | Hardcoding commas or dots when printing prices or file sizes. | Format all numbers through [`localizer.format_number(val, decimals)`](../../crates/nrg-core/src/i18n.rs). |
+| **Date Permutations** | US users misreading `05/06/2026` as May 6 instead of June 5. | Pass ISO dates (`2026-06-05`) through [`localizer.format_date(iso)`](../../crates/nrg-core/src/i18n.rs). |
 | **Duplicate Tag Switches** | Triggering redundant UI layout passes when locale is re-selected. | `localizer.set_locale(...)` normalizes inputs and returns `false` if the effective locale did not change. |

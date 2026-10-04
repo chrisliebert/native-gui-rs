@@ -463,6 +463,6 @@ Every test ID below corresponds to a required test in `docs/quality/advanced-con
 
 ## 8. Implementation Rollout Plan
 
-1. **Phase 1 (Mock Reference Core):** Land `src/styled_text/` data structures (`TextPosition`, `TextRange`, `Selection`, `StyledTextError`, `EditorCommand`) and `MockStyledTextDocument` in `src/backend/mock.rs`.
+1. **Phase 1 (Mock Reference Core):** Land `src/styled_text/` data structures (`TextPosition`, `TextRange`, `Selection`, `StyledTextError`, `EditorCommand`) and `MockStyledTextDocument` in `crates/nrg-mock/src/lib.rs`.
 2. **Phase 2 (Conformance Suite):** Implement unit tests for ST-S1-001 through ST-S5-008 against the Mock backend in `tests/styled_text_core.rs`.
 3. **Phase 3 (Native Win32 Scintilla & GTK4 GtkSourceView Bridge):** Wire `StyledTextBackend` methods to Scintilla FFI and GtkSourceView 5 respectively once provider dependencies land.

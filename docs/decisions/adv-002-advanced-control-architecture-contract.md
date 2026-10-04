@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L3 adv-002-advanced-control-architecture
-- **Scope:** `src/backend/`, `src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `Cargo.toml`
+- **Scope:** `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `Cargo.toml`
 
 ---
 

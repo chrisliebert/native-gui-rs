@@ -70,7 +70,7 @@ macOS uses a bottom-left coordinate system natively. The backend will need to fl
 ### Implementation history (2026-09-12)
 
 The core milestone (backlog B-178) replaced the earlier free-function stub with
-`MacosBackend`, a real `Backend` implementation in `src/backend/macos_cocoa.rs`:
+`MacosBackend`, a real `Backend` implementation in `crates/nrg-cocoa/src/lib.rs`:
 
 - Widget creation for `Window` (`NSWindow`), `Container` (`NSView`),
   `Button`/`Checkbox`/`RadioButton` (`NSButton`), and `Label`/`TextInput`
@@ -85,7 +85,7 @@ The core milestone (backlog B-178) replaced the earlier free-function stub with
   `docs/backlog.md` pointer, or `GuiError::UnsupportedWidget` for kind guards)
   instead of silently no-op'ing.
 - The backend is opt-in behind the `cocoa-backend` feature, matching the
-  GTK/Win32 gating model (`src/backend/mod.rs`).
+  GTK/Win32 gating model (`crates/nrg/src/lib.rs`).
 
 B-179 added native input translation and the menu/dialog/clipboard surface:
 runtime-declared Objective-C classes (`NGRSActionTarget`, `NGRSWindowDelegate`)
@@ -134,7 +134,7 @@ The M1 backend-parity milestone is shipped / verified. This milestone status
 does not claim that every shared capability maps to Cocoa or that Cocoa is
 generally feature-complete; unsupported capabilities remain explicit.
 
-- **B-632 (DONE)**: Modernized `src/backend/macos_cocoa.rs` to modern `objc2` (0.6.4),
+- **B-632 (DONE)**: Modernized `crates/nrg-cocoa/src/lib.rs` to modern `objc2` (0.6.4),
   `objc2-foundation` (0.3.2), and `objc2-app-kit` (0.3.2), completely removing the
   deprecated `cocoa 0.26` and `objc 0.2` dependencies.
 - **Screenshot lane**: Eliminated the unisolated whole-desktop captures. The current
@@ -178,7 +178,7 @@ generally feature-complete; unsupported capabilities remain explicit.
     Save, Preferences, Delete) to native SF Symbols in `NSToolbarItem`, replacing empty circle artifacts.
   - **B-656 (Spin control window capture)**: Targeted live 440x252 window during capture
     window discovery instead of the 500x500 offscreen dummy system window, replacing the solid-black asset.
-  - **Native contracts suite (`tests/cocoa_contracts.rs`)**: Formalized live AppKit contract
+  - **Native contracts suite (`crates/nrg/tests/cocoa_contracts.rs`)**: Formalized live AppKit contract
     tests covering `automatic_flow_layout` (B-650), `link_and_toolbar_affordances` (B-651, B-655),
     `separator_and_grid_stacking` (B-652), `split_pane_side_by_side` (B-653), and
     `empty_surfaces_keep_boundaries` (B-654).
@@ -189,7 +189,7 @@ generally feature-complete; unsupported capabilities remain explicit.
 This test plan outlines the verification strategy for the `nrg` macOS backend, ensuring functional parity with the existing GTK and Win32 backends.
 
 ### 1. Unit Testing
-The headless suite lives in `src/backend/macos_cocoa.rs` and runs on every CI
+The headless suite lives in `crates/nrg-cocoa/src/lib.rs` and runs on every CI
 pass (`cocoa-macos` cell): `cargo nextest run --profile ci --no-default-features
 --features cocoa-backend` plus an explicit `cargo test --features cocoa-backend`
 step (doctests included, B-463). It covers:

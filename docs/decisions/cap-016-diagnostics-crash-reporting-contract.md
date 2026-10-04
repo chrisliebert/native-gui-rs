@@ -7,8 +7,8 @@
   the roadmaps belong to other lanes this wave). No API named here exists in `src/` yet unless
   section 2 says it does.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`debugrpt`; summary row at line 102
-  and detail row at line 131), `src/error.rs`, `src/app.rs`, `src/ui.rs` (`app_data_dir`,
-  `backend_name`), `src/events.rs`, `src/async_ui.rs`, `src/backend/mock.rs`,
+  and detail row at line 131), `crates/nrg-core/src/error.rs`, `crates/nrg/src/app.rs`, `crates/nrg-core/src/ui.rs` (`app_data_dir`,
+  `backend_name`), `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/async_ui.rs`, `crates/nrg-mock/src/lib.rs`,
   `docs/decisions/cap-007-tray-taskbar-notifications-contract.md` (house style),
   `docs/backlog.md` (B-169, B-160, B-159, B-149, B-158).
 
@@ -43,26 +43,26 @@ anything leaves the machine.
 
 | Area | Exists today | Where |
 |---|---|---|
-| Error contract (reused by reports) | `GuiError::{WidgetNotFound, InvalidParentChild, UnsupportedWidget, UnsupportedCapability, Backend, ResourceExhausted}`, `GuiResult<T>` | `src/error.rs` |
-| App bootstrap + event loop (hook install point) | `app::run`, `AppFlow`, `backend_name()` (`"win32"`/`"gtk"`/`"cocoa"`/`"mock"`) | `src/app.rs` |
-| Local persistence location (bundle home) | `Ui::app_data_dir()` (XDG data home / `%APPDATA%` / temp on Mock) | `src/ui.rs` |
-| Event vocabulary (precedent for typed events) | `UiEvent` (flat enum, `MenuItemSelected`, `Task(TaskEvent)`, ...) | `src/events.rs` |
-| Async readiness substrate (report delivery) | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}` (B-149) | `src/async_ui.rs`, `src/ui.rs` |
-| Capability reporting precedent | `DisplayCapabilities`/`ArtCapabilities` with `none()`/`all()`/`is_supported()`, `GuiError::UnsupportedCapability(String)` identifiers | `src/displays.rs`, `src/artprov.rs`, `src/error.rs` |
-| Mock test-injection precedent | `MockBackend` records injected state (e.g. the property-grid `advanced_engine` record) for deterministic tests | `src/backend/mock.rs` |
+| Error contract (reused by reports) | `GuiError::{WidgetNotFound, InvalidParentChild, UnsupportedWidget, UnsupportedCapability, Backend, ResourceExhausted}`, `GuiResult<T>` | `crates/nrg-core/src/error.rs` |
+| App bootstrap + event loop (hook install point) | `app::run`, `AppFlow`, `backend_name()` (`"win32"`/`"gtk"`/`"cocoa"`/`"mock"`) | `crates/nrg/src/app.rs` |
+| Local persistence location (bundle home) | `Ui::app_data_dir()` (XDG data home / `%APPDATA%` / temp on Mock) | `crates/nrg-core/src/ui.rs` |
+| Event vocabulary (precedent for typed events) | `UiEvent` (flat enum, `MenuItemSelected`, `Task(TaskEvent)`, ...) | `crates/nrg-core/src/events.rs` |
+| Async readiness substrate (report delivery) | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}` (B-149) | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` |
+| Capability reporting precedent | `DisplayCapabilities`/`ArtCapabilities` with `none()`/`all()`/`is_supported()`, `GuiError::UnsupportedCapability(String)` identifiers | `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/error.rs` |
+| Mock test-injection precedent | `MockBackend` records injected state (e.g. the property-grid `advanced_engine` record) for deterministic tests | `crates/nrg-mock/src/lib.rs` |
 
 **Gaps this contract closes (none of these exist):** a diagnostics recorder; a panic/crash hook
 that produces a structured report; a report-bundle writer; a redaction policy; an upload
 boundary. A grep of `src/` for `panic|diagnostic|crash|telemetry|backtrace|set_hook` finds only
 doc-comment mentions of "diagnostics" (stable identifiers used by tests), the `TaskClass::Lossy`
-"coalescent telemetry" wording in `src/async_ui.rs` (a queue-pressure concept, not a reporting
+"coalescent telemetry" wording in `crates/nrg-core/src/async_ui.rs` (a queue-pressure concept, not a reporting
 service), and `panic!` calls inside backend test modules - **no diagnostics, crash-reporting,
 telemetry, or upload API exists in `src/` or `examples/`**.
 
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
 Shared vocabulary in a new portable module (proposal: `src/diagnostics.rs`, mirroring
-`src/displays.rs`; the exact module name is an implementation-phase decision):
+`crates/nrg-core/src/displays.rs`; the exact module name is an implementation-phase decision):
 
 ```rust
 pub struct DiagnosticsCapabilities {   // honest per-backend report; defaults all-false
@@ -369,7 +369,7 @@ baseline OS-level crash handler, so it is a typed gate there, not a fake.
 - A `UiEvent::ReportReady` or any event-loop integration for reports - v0 reports are a file on
   disk plus an optional in-process callback; no new `UiEvent` variant.
 - Continuous telemetry / metrics streaming / analytics - this is a crash-reporting service, not a
-  telemetry pipeline; the `TaskClass::Lossy` "coalescent telemetry" wording in `src/async_ui.rs`
+  telemetry pipeline; the `TaskClass::Lossy` "coalescent telemetry" wording in `crates/nrg-core/src/async_ui.rs`
   is a queue-pressure concept and is not extended here.
 - Symbolication / source-mapped backtraces, minidump parsing, and automatic crash-mining - the
   bundle carries the raw backtrace string; interpretation is the adopter's tooling.

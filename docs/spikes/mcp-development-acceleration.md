@@ -90,7 +90,7 @@ Each row: what is painful today → the tool surface that removes the pain → d
 
 ### T1 — Widget and API knowledge (read-only)
 
-Today agents read `docs/reference/widget-reference.md` + `src/widgets.rs` and still ask "does this kind
+Today agents read `docs/reference/widget-reference.md` + `crates/nrg-core/src/widgets.rs` and still ask "does this kind
 support a checked state / value / selection / drag?".
 
 Tools:
@@ -103,7 +103,7 @@ Tools:
 - `docs_lookup(topic)` — the canonical section for a term (widget reference, roadmap, test plan),
   returning file + heading + excerpt, so answers cite sources.
 
-Data sources: `src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `docs/reference/widget-reference.md`,
+Data sources: `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `docs/reference/widget-reference.md`,
 `docs/roadmaps/widget-expansion-roadmap.md`, `docs/quality/testing-matrix.md`.
 
 ### T2 — Backlog coordination (read + mutate, serialized)

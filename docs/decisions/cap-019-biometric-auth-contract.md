@@ -7,8 +7,8 @@
 - **Sources read:** `docs/decisions/cap-021-secret-store.md` (secret store & credential access, threat
   model, zeroization), `docs/decisions/cap-018-modal-progress-cancel-contract.md` (modal ownership,
   cancellation semantics), `docs/decisions/cap-008-extended-windows-contract.md` (transient window ownership),
-  `src/ui.rs`, `src/events.rs`, `src/async_ui.rs` (`TaskToken`, `UiProxy`), `src/error.rs`
-  (`UnsupportedCapability`), `src/backend/mock.rs`, `docs/backlog.md` (B-172, B-174).
+  `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/async_ui.rs` (`TaskToken`, `UiProxy`), `crates/nrg-core/src/error.rs`
+  (`UnsupportedCapability`), `crates/nrg-mock/src/lib.rs`, `docs/backlog.md` (B-172, B-174).
 
 ## 1. Problem statement
 
@@ -39,10 +39,10 @@ contract that maps directly to OS-provided secure verification dialogs with full
 | Area | Exists today | Where |
 |---|---|---|
 | Secret storage & credentials | CAP-021 contract (threat model, zeroization, provider mapping for Credential Manager/Secret Service/Keychain) | `docs/decisions/cap-021-secret-store.md` |
-| Asynchronous task / worker bridge | `UiProxy`, `TaskEvent`, `TaskToken` (`cancel`, `is_cancelled`), `Ui::drain_task_commands` (B-149) | `src/async_ui.rs`, `src/ui.rs` |
-| Window ownership & modals | `Ui::show_confirm_dialog` (monotonic token), `UiEvent::DialogResponse`, CAP-018 modal progress contract | `src/ui.rs`, `src/events.rs`, `docs/decisions/cap-018-modal-progress-cancel-contract.md` |
-| Structured error contract | `GuiError::UnsupportedCapability(String)`, `GuiError::Backend(String)` | `src/error.rs` |
-| Mock inspection & state injection | `MockBackend` records calls and supports scripted responses (e.g. `confirm_requests`) | `src/backend/mock.rs` |
+| Asynchronous task / worker bridge | `UiProxy`, `TaskEvent`, `TaskToken` (`cancel`, `is_cancelled`), `Ui::drain_task_commands` (B-149) | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` |
+| Window ownership & modals | `Ui::show_confirm_dialog` (monotonic token), `UiEvent::DialogResponse`, CAP-018 modal progress contract | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `docs/decisions/cap-018-modal-progress-cancel-contract.md` |
+| Structured error contract | `GuiError::UnsupportedCapability(String)`, `GuiError::Backend(String)` | `crates/nrg-core/src/error.rs` |
+| Mock inspection & state injection | `MockBackend` records calls and supports scripted responses (e.g. `confirm_requests`) | `crates/nrg-mock/src/lib.rs` |
 | Biometric verification | **Not shipped.** No biometric API exists in `src/`. | — |
 
 ## 3. Contract vocabulary (proposed - validated at implementation)
@@ -207,7 +207,7 @@ gates to `auth_biometrics`.
   - Add `src/auth.rs` with `BiometricCapabilities`, `AuthPromptOptions`, `AuthResult`, `AuthMethod`.
   - Add `Backend::biometric_capabilities` and `Backend::prompt_authentication`.
   - Implement full Mock state recording and scripted results.
-  - Add unit tests in `tests/functional_flow.rs` proving success, cancellation, and refusal paths.
+  - Add unit tests in `crates/nrg/tests/functional_flow.rs` proving success, cancellation, and refusal paths.
 - **Phase 2: macOS Cocoa implementation.**
   - Link `LocalAuthentication.framework`.
   - Check `[LAContext canEvaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics:error:]`.

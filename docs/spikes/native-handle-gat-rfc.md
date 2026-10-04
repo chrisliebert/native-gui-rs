@@ -31,7 +31,7 @@ pub trait Backend {
 3. **Mock Transparency**: The `MockBackend` can define `type NativeHandle = ()`, mathematically proving that headless testing cannot accidentally perform FFI rendering operations.
 
 ## Implementation Steps
-1. Add `type NativeHandle` to `Backend` in `src/ui.rs`.
+1. Add `type NativeHandle` to `Backend` in `crates/nrg-core/src/ui.rs`.
 2. Implement for `MockBackend`, `Win32Backend`, and `GtkBackend`.
 3. Deprecate dynamic/untyped handle getters (like `vulkan_canvas_handle`).
 

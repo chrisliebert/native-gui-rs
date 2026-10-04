@@ -1,12 +1,12 @@
 # Calendar Widget Recipe
 
 > Normative specification: [CAP-024 Calendar Widget Contract](../decisions/cap-024-calendar-widget-contract.md)  
-> API Reference: [`crate::widgets::CalendarDate`](../../src/widgets.rs), [`crate::widgets::CalendarSpec`](../../src/widgets.rs)  
+> API Reference: [`crate::widgets::CalendarDate`](../../crates/nrg-core/src/widgets.rs), [`crate::widgets::CalendarSpec`](../../crates/nrg-core/src/widgets.rs)  
 > Tracking Item: `B-611`
 
 In desktop user interfaces, date entry takes two distinct forms: compact transient popups and embedded persistent month grids. While simple forms (such as date of birth entry) work well with a compact single-line [`DatePicker`](../reference/widget-reference.md#datepicker), productivity applications—such as flight and hotel booking systems, shift schedulers, event organizers, and time-tracking dashboards—require an **in-place 2D month-view calendar grid** (`WidgetKind::Calendar`).
 
-This guide details how to embed, configure, and wire `nrg`'s cross-platform [`WidgetKind::Calendar`](../../src/widgets.rs) control across Windows, Linux, macOS, and headless Mock test environments.
+This guide details how to embed, configure, and wire `nrg`'s cross-platform [`WidgetKind::Calendar`](../../crates/nrg-core/src/widgets.rs) control across Windows, Linux, macOS, and headless Mock test environments.
 
 ---
 
@@ -30,7 +30,7 @@ Before choosing a date widget, consider their distinct UI roles and native platf
 
 ## Core Data Models and Types
 
-The calendar API lives in `src/widgets.rs` and `src/events.rs`.
+The calendar API lives in `crates/nrg-core/src/widgets.rs` and `crates/nrg-core/src/events.rs`.
 
 ### 1. `CalendarDate`
 
@@ -98,7 +98,7 @@ Any attempt by the user to click dates outside this range is dropped by the plat
 
 ## Declarative Widget Construction
 
-You can build a calendar widget declaratively using [`WidgetSpec::builder`](../../src/widgets.rs):
+You can build a calendar widget declaratively using [`WidgetSpec::builder`](../../crates/nrg-core/src/widgets.rs):
 
 ```rust
 use nrg::prelude::*;
@@ -272,7 +272,7 @@ flowchart TD
 
 ## Complete Runnable Example: Reservation Planner App
 
-Below is a complete, copy-pasteable example of an interactive date range booking application implementing the [`App<B>`](../../src/app.rs) trait. It displays an embedded Calendar, listens for selection and month-navigation events, and updates informational labels dynamically.
+Below is a complete, copy-pasteable example of an interactive date range booking application implementing the [`App<B>`](../../crates/nrg/src/app.rs) trait. It displays an embedded Calendar, listens for selection and month-navigation events, and updates informational labels dynamically.
 
 ```rust
 use nrg::app::{self, App, AppFlow};

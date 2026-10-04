@@ -10,7 +10,7 @@
   - `docs/design/canvas-api-rfc.md` (Section 3: Scene model and ownership; Section 9: Viewport, metrics, and invalidation; Section 10: Capability tiers; Section 13: Explicit non-goals; Superseding note for PA-101a raster surface).
   - `docs/backlog.md` (B-127, B-120, B-122, B-124, B-128, B-272).
   - `examples/canvas_api_prototype.rs` (B-120/DRAW-002 prototype vocabulary: `CanvasScene`, `CanvasRecorder`, `Rect`, `Point`, `Size`, `Rgba8`).
-  - `src/ui.rs`, `src/widgets.rs`, `src/events.rs`, `src/backend/mock.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`.
+  - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`.
 
 ---
 
@@ -37,20 +37,20 @@ While full retained replay satisfies static diagrams and simple custom widgets, 
 
 | Area | Exists Today | Where | Status / Gap |
 |---|---|---|---|
-| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `src/widgets.rs` | Exists; stores legacy `CanvasScene` |
-| **Legacy Scene Model** | `CanvasScene { primitives, logical_width, logical_height }` | `src/widgets.rs` | Pre-DRAW-002 legacy cut; integers and RGB only |
+| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `crates/nrg-core/src/widgets.rs` | Exists; stores legacy `CanvasScene` |
+| **Legacy Scene Model** | `CanvasScene { primitives, logical_width, logical_height }` | `crates/nrg-core/src/widgets.rs` | Pre-DRAW-002 legacy cut; integers and RGB only |
 | **Modern Scene Prototype** | `CanvasScene`, `CanvasRecorder`, `CanvasCommand`, `Point`, `Rect`, `Size`, `Rgba8`, `Affine`, `Path` | `examples/canvas_api_prototype.rs` | Frozen DRAW-002 RFC prototype; `f32` owned geometry; **not yet in `src/`** |
-| **Raster Surface** | `CanvasSurface`, `Ui::set_canvas_surface` | `src/widgets.rs`, `src/ui.rs` | Added in B-272 (PA-101a); full-canvas RGBA buffer replay |
+| **Raster Surface** | `CanvasSurface`, `Ui::set_canvas_surface` | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` | Added in B-272 (PA-101a); full-canvas RGBA buffer replay |
 | **Damage Invalidation** | None | - | **GAP**: No `CanvasDamage` enum or `invalidate_canvas` API |
-| **Repaint Scheduling** | Ad-hoc `queue_draw` / `InvalidateRect` / `setNeedsDisplay:` on scene replacement | `src/backend/{linux_gtk, windows_win32, macos_cocoa}.rs` | Full canvas only; no damage region filtering or tracking |
-| **Mock Tracking** | `last_canvas_scene: Option<CanvasScene>` | `src/backend/mock.rs` | Global single-slot storage; no per-widget revision, invalidation log, or damage inspection |
+| **Repaint Scheduling** | Ad-hoc `queue_draw` / `InvalidateRect` / `setNeedsDisplay:` on scene replacement | `crates/{nrg-gtk,nrg-win32,nrg-cocoa}/src/lib.rs` | Full canvas only; no damage region filtering or tracking |
+| **Mock Tracking** | `last_canvas_scene: Option<CanvasScene>` | `crates/nrg-mock/src/lib.rs` | Global single-slot storage; no per-widget revision, invalidation log, or damage inspection |
 | **Performance Gates** | None | `benches/` | Criterion benchmark harness exists (B-326/B-452) but lacks Canvas benchmarks |
 
 ---
 
 ## 3. Contract Vocabulary
 
-The damage and scheduling model introduces the following public and backend types in `src/canvas.rs` (or within `src/widgets.rs` and `src/ui.rs` during implementation):
+The damage and scheduling model introduces the following public and backend types in `src/canvas.rs` (or within `crates/nrg-core/src/widgets.rs` and `crates/nrg-core/src/ui.rs` during implementation):
 
 ```rust
 /// Describes the damaged region of a Canvas for repaint scheduling.
@@ -260,11 +260,11 @@ pub struct MockCanvasState {
 
 ### Verification Test Suite
 
-1. **Damage Coalescing Unit Tests (`src/ui.rs`, `src/canvas.rs`):**
+1. **Damage Coalescing Unit Tests (`crates/nrg-core/src/ui.rs`, `src/canvas.rs`):**
    - Assert `Rect(10, 10, 20, 20)` + `Rect(20, 20, 30, 30)` coalesces into `Rect(10, 10, 40, 40)`.
    - Assert `Rect(...)` + `Full` coalesces into `Full`.
    - Assert consecutive invalidations before event pump coalesce into a single pending damage entry.
-2. **Replay Without Replacement Tests (`tests/functional_flow.rs`):**
+2. **Replay Without Replacement Tests (`crates/nrg/tests/functional_flow.rs`):**
    - Call `invalidate_canvas` multiple times; verify `invalidation_count` increments while `scene_revision` remains unchanged.
    - Assert scene commands are not re-cloned during invalidation.
 3. **Native Damage Conformance Probes (L3):**

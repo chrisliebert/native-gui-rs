@@ -256,7 +256,7 @@ flowchart TB
         MOCKX["Headless entry points - mock_* walkthroughs"]
     end
 
-    subgraph API["Shared, backend-agnostic model - src/"]
+    subgraph API["Shared, backend-agnostic model - crates/nrg-core/src/"]
         UI["Ui&lt;B: Backend&gt; - widget graph, callbacks, clipboard"]
         MODEL["WidgetKind / WidgetSpec / WidgetId / Color"]
         EVENTS["UiEvent + dispatch_events / run_until_closed"]
@@ -267,7 +267,7 @@ flowchart TB
 
     SEAM{{"Backend trait - the only platform seam"}}
 
-    subgraph BACKENDS["Backends - src/backend/"]
+    subgraph BACKENDS["Backends - crates/"]
         MOCKB["MockBackend - always compiled, headless widget graph"]
         GTKB["GtkBackend - Linux + gtk-backend feature"]
         WINB["Win32Backend - Windows + windows-backend feature"]
@@ -322,7 +322,7 @@ flowchart TD
     GATE -->|target_os = macos + cocoa-backend| COCOA["MacosBackend - real AppKit controls"]
     GATE -->|no matching native backend| FB["Fallback main() - the example still compiles under cargo check"]
 
-    LIB["src/backend/ modules"]
+    LIB["backend crates (crates/*/src/)"]
     LIB --> MOCK["MockBackend - always compiled, headless widget graph on every target"]
     LIB --> MAC["macos_cocoa - macOS + cocoa-backend, AppKit controls (Shipped)"]
     MOCK --> TESTS["cargo test / cargo nextest run --profile ci"]
@@ -554,7 +554,7 @@ MIT © `nrg` contributors.
 
 ### Headless coverage
 
-Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_wizard`, `mock_calendar_planner`, `mock_spreadsheet`, `mock_folder_watcher`, `mock_download_manager`, `mock_socket_chat`, `mock_background_tasks`, `mock_ui_macro`, `mock_i18n`, `mock_taborder`, `mock_keyboard`, `mock_access`, `mock_artprov`, `mock_paint`, `mock_photo_gallery`) — run them with `./scripts/run_mock_widget_examples.sh`.
+Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `crates/*/src/` and Mock functional tests in `crates/nrg/tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_wizard`, `mock_calendar_planner`, `mock_spreadsheet`, `mock_folder_watcher`, `mock_download_manager`, `mock_socket_chat`, `mock_background_tasks`, `mock_ui_macro`, `mock_i18n`, `mock_taborder`, `mock_keyboard`, `mock_access`, `mock_artprov`, `mock_paint`, `mock_photo_gallery`) — run them with `./scripts/run_mock_widget_examples.sh`.
 
 Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 

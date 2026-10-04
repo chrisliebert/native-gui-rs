@@ -8,7 +8,7 @@
   - `docs/roadmaps/advanced-controls-five-year-plan.md` (Bet 4, Year 4 Q1 entry gate, W1–W12 manifests).
   - `docs/spikes/wv-001-webview-entry-gate-spike.md` (WV-001 findings, positioning, draft threat model, reopening bar).
   - `docs/spikes/advanced-control-architecture-rfc.md` (ADV-002: `webview` feature, `WebViewBackend`, `OperationId`, `host_advanced_control`).
-  - `src/ui.rs`, `src/widgets.rs`, `src/events.rs`, `src/error.rs`, `src/backend/mock.rs`.
+  - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs`.
   - `docs/backlog.md` (B-084 epic, B-085 spike, B-086, B-087, B-088, B-089, B-090).
 
 ---
@@ -44,7 +44,7 @@ or violating the library's native identity?**
 
 A fresh audit of `src/` confirms:
 1. **No webview engine exists today:** `WidgetKind` does not have a `WebView` variant;
-   `src/backend/` contains no browser bindings; `Cargo.toml` has no webview-related dependencies.
+   `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/` contains no browser bindings; `Cargo.toml` has no webview-related dependencies.
 2. **Feature architecture is already specified:** `ADV-002` establishes that `webview` is an
    independent, opt-in Cargo feature (`default = []`). It must never be part of the default crate
    features or standard widget set.
@@ -52,7 +52,7 @@ A fresh audit of `src/` confirms:
    `AdvancedFamily::WebView`. A backend returns `GuiError::UnsupportedCapability("advanced_control")`
    by default.
 4. **Operation correlation:** Asynchronous actions across the library (such as background tasks in
-   `src/async_ui.rs`) use correlation tokens. For advanced controls, `ADV-002` specifies
+   `crates/nrg-core/src/async_ui.rs`) use correlation tokens. For advanced controls, `ADV-002` specifies
    `OperationId(pub u64)` minted monotonically by `Ui`.
 5. **No panics on missing runtimes:** Library conventions forbid fatal errors or panics when an
    optional system component is absent. Missing runtimes must surface as structured diagnostic
@@ -337,7 +337,7 @@ All content loading operations are asynchronous and return an `OperationId`:
 WebViews notify the application via the unified `UiEvent` channel:
 
 ```rust
-// Added to src/events.rs behind #[cfg(feature = "webview")]
+// Added to crates/nrg-core/src/events.rs behind #[cfg(feature = "webview")]
 pub enum UiEvent {
     // ... existing variants ...
 
@@ -471,7 +471,7 @@ An implementation row claiming B-086 must satisfy the following checklist:
 | ID | Criterion | Verification method |
 |---|---|---|
 | AC-W1-01 | `webview` feature is off by default and compiles cleanly when enabled. | `cargo check --no-default-features --features webview` |
-| AC-W1-02 | `host_webview` returns an `OperationId` and emits `WebViewCreated` on Mock. | Automated unit test in `src/backend/mock.rs` |
+| AC-W1-02 | `host_webview` returns an `OperationId` and emits `WebViewCreated` on Mock. | Automated unit test in `crates/nrg-mock/src/lib.rs` |
 | AC-W1-03 | Missing native runtime returns `GuiError::UnavailableProvider` without panic. | Unit test verifying error return when probe fails |
 | AC-W1-04 | Pre-readiness calls are queued and executed upon readiness. | Mock test issuing `load_url` immediately after `host_webview` |
 | AC-W1-05 | Teardown cleans up state and cancels in-flight operations. | Test verifying no events delivered after `destroy_webview` |

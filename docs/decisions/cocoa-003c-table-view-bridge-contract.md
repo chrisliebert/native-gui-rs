@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L3 cocoa-003c-table-view-bridge
-- **Scope:** `src/backend/macos_cocoa.rs`, `src/widgets.rs`, `src/ui.rs`, `src/events.rs`
+- **Scope:** `crates/nrg-cocoa/src/lib.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`
 
 ---
 
@@ -31,7 +31,7 @@ This contract defines the normative specification for the AppKit table-view coll
 
 ### 2.1 Runtime Class Registration
 
-In `src/backend/macos_cocoa.rs`, a custom Objective-C class `NGRSTableBridge` is registered with the Objective-C runtime:
+In `crates/nrg-cocoa/src/lib.rs`, a custom Objective-C class `NGRSTableBridge` is registered with the Objective-C runtime:
 ```rust
 let superclass = class!(NSObject);
 let mut decl = ClassDecl::new("NGRSTableBridge", superclass)

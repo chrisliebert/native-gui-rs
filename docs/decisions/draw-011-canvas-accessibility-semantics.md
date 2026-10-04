@@ -7,11 +7,11 @@
 - **Sources read:**
   - `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (L4 accessibility checks, Phase 4 advanced extensions).
   - `docs/quality/test-plan.md` (Canvas drawing conformance, L4 visual, interaction, and accessibility checks).
-  - `src/access.rs` (CAP-001 desktop accessibility semantics: `AccessibleRole`, `AccessibleAction`, `AccessibilitySpec`, `AccessibilityState`).
+  - `crates/nrg-core/src/access.rs` (CAP-001 desktop accessibility semantics: `AccessibleRole`, `AccessibleAction`, `AccessibilitySpec`, `AccessibilityState`).
   - `docs/roadmaps/widget-expansion-roadmap.md` (Section 10: Desktop accessibility semantics CAP-001).
   - `docs/decisions/draw-009-canvas-damage-scheduling.md` (B-127: Canvas damage, scheduling, and coordinate space).
   - `docs/decisions/draw-010-target-independent-rendering.md` (B-128: Target-independent rendering and export).
-  - `src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `src/backend/mock.rs`.
+  - `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-mock/src/lib.rs`.
 
 ---
 
@@ -39,20 +39,20 @@ In native desktop GUI applications, standard native controls (buttons, checkboxe
 
 | Area | Exists Today | Where | Status / Gap |
 |---|---|---|---|
-| **Top-Level Widget Accessibility** | `AccessibleRole`, `AccessibilitySpec`, `AccessibilityState` | `src/access.rs` | CAP-001 shared types exist; `AccessibleRole::Canvas` maps to `"canvas"` |
-| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec` | `src/widgets.rs` | Canvas exists; carries `accessibility: Option<AccessibilitySpec>` |
+| **Top-Level Widget Accessibility** | `AccessibleRole`, `AccessibilitySpec`, `AccessibilityState` | `crates/nrg-core/src/access.rs` | CAP-001 shared types exist; `AccessibleRole::Canvas` maps to `"canvas"` |
+| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec` | `crates/nrg-core/src/widgets.rs` | Canvas exists; carries `accessibility: Option<AccessibilitySpec>` |
 | **Virtual Child Semantics** | None | - | **GAP**: No virtual child representation, sub-tree model, or node collection |
 | **Semantic IDs & Roles** | None for canvas elements | - | **GAP**: No typed `SemanticNodeId` or canvas sub-role vocabulary |
-| **Assistive Action Dispatch** | Native control actions only | `src/access.rs` | **GAP**: No `UiEvent` for assistive technology actions invoked on canvas virtual nodes |
-| **Focus & Traversal** | Outer widget focus only | `src/focus.rs` | **GAP**: Outer canvas can gain focus; no sub-element virtual focus state machine |
-| **Platform Bridges** | Win32 UIA, GTK AT-SPI, Cocoa AX stubs | `src/backend/*` | **GAP**: No `IRawElementProviderFragmentRoot`, `GtkAccessible` virtual child, or `NSAccessibilityElement` bridging for Canvas children |
-| **Mock Semantic Fixture** | None | `src/backend/mock.rs` | **GAP**: Mock records only outer widget spec; no semantic tree inspection or action injection |
+| **Assistive Action Dispatch** | Native control actions only | `crates/nrg-core/src/access.rs` | **GAP**: No `UiEvent` for assistive technology actions invoked on canvas virtual nodes |
+| **Focus & Traversal** | Outer widget focus only | `crates/nrg-core/src/focus.rs` | **GAP**: Outer canvas can gain focus; no sub-element virtual focus state machine |
+| **Platform Bridges** | Win32 UIA, GTK AT-SPI, Cocoa AX stubs | `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` | **GAP**: No `IRawElementProviderFragmentRoot`, `GtkAccessible` virtual child, or `NSAccessibilityElement` bridging for Canvas children |
+| **Mock Semantic Fixture** | None | `crates/nrg-mock/src/lib.rs` | **GAP**: Mock records only outer widget spec; no semantic tree inspection or action injection |
 
 ---
 
 ## 3. Contract Vocabulary & Domain Model
 
-The Canvas accessibility model introduces the following public types in `src/canvas_semantics.rs` (exported via `src/lib.rs` and integrated into `src/ui.rs`):
+The Canvas accessibility model introduces the following public types in `src/canvas_semantics.rs` (exported via `crates/nrg-core/src/lib.rs` and integrated into `crates/nrg-core/src/ui.rs`):
 
 ```rust
 use crate::widgets::{Rect, WidgetId};
@@ -263,7 +263,7 @@ impl<B: Backend> Ui<B> {
 }
 ```
 
-### Event Additions in `src/events.rs`
+### Event Additions in `crates/nrg-core/src/events.rs`
 
 ```rust
 #[derive(Clone, Debug, PartialEq)]
@@ -376,7 +376,7 @@ stateDiagram-v2
 ```
 
 1. **Outer Focus (Widget Level):**
-   - The `WidgetKind::Canvas` participates in standard top-level tab ordering (`src/focus.rs`).
+   - The `WidgetKind::Canvas` participates in standard top-level tab ordering (`crates/nrg-core/src/focus.rs`).
    - Sighted keyboard users reach the canvas via `Tab` or `Shift+Tab`.
 2. **Inner Focus (Semantic Node Level):**
    - Once the canvas has outer focus, internal navigation keys (Arrow keys, `Home`, `End`, or sub-tabbing) navigate among virtual nodes.

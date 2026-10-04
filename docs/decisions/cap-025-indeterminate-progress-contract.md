@@ -8,7 +8,7 @@
   - `docs/audits/gtk-sample-audit.md` (Spinner, GtkProgressBar pulse).
   - `docs/audits/wxwidgets-sample-audit.md` (Gauge pulse and marquee behavior).
   - `docs/audits/qt-sample-audit.md` (QProgressBar busy/indeterminate mode: min=0, max=0).
-  - `src/widgets.rs` (`WidgetKind::ProgressBar`, `WidgetSpec`).
+  - `crates/nrg-core/src/widgets.rs` (`WidgetKind::ProgressBar`, `WidgetSpec`).
   - `docs/reference/widget-reference.md` (`ProgressBar` APIs and properties).
 
 ---

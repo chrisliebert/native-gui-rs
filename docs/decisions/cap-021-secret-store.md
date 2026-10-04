@@ -9,7 +9,7 @@
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`secretstore` row),
   `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
   `book/part-2-building-applications/ch-16-persistence-settings.md`, `docs/quality/safety-evidence.md`,
-  `docs/backlog.md` (B-268 echo-modes context), `src/error.rs`, `src/async_ui.rs`, `src/ui.rs`.
+  `docs/backlog.md` (B-268 echo-modes context), `crates/nrg-core/src/error.rs`, `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs`.
 
 ## 1. Problem statement
 
@@ -37,10 +37,10 @@ strategy - and answer whether the library ships this as an optional capability a
   service surface plus examples - not a `WidgetKind`, not a `Backend` trait method every
   backend must implement.
 - **The failure vocabulary already exists.** `GuiError::UnsupportedCapability(String)`
-  (`src/error.rs`) is the established typed error for missing platform services (used by
+  (`crates/nrg-core/src/error.rs`) is the established typed error for missing platform services (used by
   display metrics and other capability-gated features); "no silent no-op" maps directly onto
   it.
-- **The optional-family pattern exists.** `src/advanced.rs` (`AdvancedFamily`, feature-gated
+- **The optional-family pattern exists.** `crates/nrg-core/src/advanced.rs` (`AdvancedFamily`, feature-gated
   extension contracts) and the RFC (`docs/spikes/advanced-control-architecture-rfc.md`)
   define how the project ships optional, provider-backed capabilities without growing the
   baseline.
@@ -239,5 +239,5 @@ by the model and rules above; no code, dependency, or example is added by this d
   mandatory GUI backend method").
 - `book/part-2-building-applications/ch-16-persistence-settings.md` - "no keychain yet" rule.
 - `docs/quality/safety-evidence.md` - safety boundary and lane evidence conventions.
-- `src/error.rs` (`UnsupportedCapability`), `src/advanced.rs` + `docs/spikes/advanced-control-architecture-rfc.md`
-  (optional capability pattern), `src/ui.rs` (confirm dialogs).
+- `crates/nrg-core/src/error.rs` (`UnsupportedCapability`), `crates/nrg-core/src/advanced.rs` + `docs/spikes/advanced-control-architecture-rfc.md`
+  (optional capability pattern), `crates/nrg-core/src/ui.rs` (confirm dialogs).

@@ -8,11 +8,11 @@
 > - [CAP-004b System Theme & High Contrast Listener Contract](../decisions/cap-004b-native-theme-contract.md)
 >
 > **Core API Reference:**
-> - [`crate::access`](../../src/access.rs) — [`AccessibleRole`](../../src/access.rs), [`AccessibleAction`](../../src/access.rs), [`AccessibilitySpec`](../../src/access.rs), [`AccessibilityState`](../../src/access.rs)
-> - [`crate::focus`](../../src/focus.rs) — [`is_focusable`](../../src/focus.rs), [`default_focusable`](../../src/focus.rs)
-> - [`crate::theme`](../../src/theme.rs) — [`Theme`](../../src/theme.rs), [`ThemeMode`](../../src/theme.rs), [`ThemeCapabilities`](../../src/theme.rs), [`HighContrastPreset`](../../src/theme.rs)
-> - [`crate::ui::Ui`](../../src/ui.rs) — [`Ui::set_accessible_name`](../../src/ui.rs), [`Ui::set_accessible_description`](../../src/ui.rs), [`Ui::accessibility`](../../src/ui.rs), [`Ui::set_focusable`](../../src/ui.rs), [`Ui::focus`](../../src/ui.rs), [`Ui::focus_next`](../../src/ui.rs)
-> - [`crate::widgets::WidgetSpec`](../../src/widgets.rs) — [`with_accessible_name`](../../src/widgets.rs), [`with_accessible_description`](../../src/widgets.rs), [`with_focusable`](../../src/widgets.rs)
+> - [`crate::access`](../../crates/nrg-core/src/access.rs) — [`AccessibleRole`](../../crates/nrg-core/src/access.rs), [`AccessibleAction`](../../crates/nrg-core/src/access.rs), [`AccessibilitySpec`](../../crates/nrg-core/src/access.rs), [`AccessibilityState`](../../crates/nrg-core/src/access.rs)
+> - [`crate::focus`](../../crates/nrg-core/src/focus.rs) — [`is_focusable`](../../crates/nrg-core/src/focus.rs), [`default_focusable`](../../crates/nrg-core/src/focus.rs)
+> - [`crate::theme`](../../crates/nrg-core/src/theme.rs) — [`Theme`](../../crates/nrg-core/src/theme.rs), [`ThemeMode`](../../crates/nrg-core/src/theme.rs), [`ThemeCapabilities`](../../crates/nrg-core/src/theme.rs), [`HighContrastPreset`](../../crates/nrg-core/src/theme.rs)
+> - [`crate::ui::Ui`](../../crates/nrg-core/src/ui.rs) — [`Ui::set_accessible_name`](../../crates/nrg-core/src/ui.rs), [`Ui::set_accessible_description`](../../crates/nrg-core/src/ui.rs), [`Ui::accessibility`](../../crates/nrg-core/src/ui.rs), [`Ui::set_focusable`](../../crates/nrg-core/src/ui.rs), [`Ui::focus`](../../crates/nrg-core/src/ui.rs), [`Ui::focus_next`](../../crates/nrg-core/src/ui.rs)
+> - [`crate::widgets::WidgetSpec`](../../crates/nrg-core/src/widgets.rs) — [`with_accessible_name`](../../crates/nrg-core/src/widgets.rs), [`with_accessible_description`](../../crates/nrg-core/src/widgets.rs), [`with_focusable`](../../crates/nrg-core/src/widgets.rs)
 >
 > **Tracking Backlog Items:** `B-204` (Shared Access Model), `B-205` (GTK AT-SPI), `B-206` (Win32 UIA/MSAA), `B-207` (Cocoa NSAccessibility), `B-208` (Access Example Pair), `B-613` (Accessibility Conformance Recipe)
 
@@ -39,7 +39,7 @@ In `nrg`, accessibility follows the core library philosophy: **one shared, backe
                                               |
                                               v
                            +-------------------------------------+
-                           |     Shared Model: src/access.rs     |
+                           |     Shared Model: crates/nrg-core/src/access.rs     |
                            | AccessibleRole, AccessibilitySpec,  |
                            |      AccessibilityState (of)        |
                            +-------------------------------------+
@@ -57,29 +57,29 @@ In `nrg`, accessibility follows the core library philosophy: **one shared, backe
             Inspect.exe / NVDA            Accerciser / Orca       Accessibility Inspector
 ```
 
-1. **Windows (`src/backend/windows_win32.rs`)**:
+1. **Windows (`crates/nrg-win32/src/lib.rs`)**:
    - Every control answers `WM_GETOBJECT` for `OBJID_CLIENT` with an `IAccessible` implementation (`NrgAccessible`).
    - Standard controls (`BUTTON`, `EDIT`, `COMBOBOX`) are subclassed so their system accessibility objects inherit the shared accessible metadata without breaking system-level hit-testing, bounding rectangles, or native action triggers.
    - Backend-owned window classes (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`) expose direct UI Automation root fragment providers (`IRawElementProviderFragmentRoot`, `IRawElementProviderSimple`).
-2. **Linux (`src/backend/linux_gtk.rs`)**:
+2. **Linux (`crates/nrg-gtk/src/lib.rs`)**:
    - Every widget implements `gtk::Accessible`.
    - Accessible names and descriptions bind directly to `gtk::accessible::Property::Label` and `gtk::accessible::Property::Description`.
    - Synchronous property mutations emit standard AT-SPI2 D-Bus events (`org.a11y.atspi.Event.Object:PropertyChange:accessible-name`) over the session bus to Orca.
-3. **macOS (`src/backend/macos_cocoa.rs`)**:
+3. **macOS (`crates/nrg-cocoa/src/lib.rs`)**:
    - Standard AppKit views are decorated via the formal `NSAccessibility` protocol (`setAccessibilityLabel:`, `setAccessibilityHelp:`, `setAccessibilityRole:`).
    - Structural containers and layout separators set `isAccessibilityElement = NO`, preventing screen reader pollution, while interactive widgets set `isAccessibilityElement = YES`.
-4. **Headless Mock (`src/backend/mock.rs`)**:
+4. **Headless Mock (`crates/nrg-mock/src/lib.rs`)**:
    - Maintains an in-memory accessibility state machine. Every mutation, role check, and state projection can be verified in automated CI tests with zero display dependencies.
 
 ---
 
 ## 2. Core Semantic Model: Roles, Names, Descriptions, and State
 
-The shared accessibility domain in `nrg` lives in [`src/access.rs`](../../src/access.rs).
+The shared accessibility domain in `nrg` lives in [`crates/nrg-core/src/access.rs`](../../crates/nrg-core/src/access.rs).
 
 ### 2.1 Accessible Roles (`AccessibleRole`)
 
-The accessible role informs assistive technologies what a control is and what interaction patterns the user can expect. Rather than requiring developers to manually register raw OS integer constants, `AccessibleRole` is derived directly and exhaustively from the widget's [`WidgetKind`](../../src/widgets.rs).
+The accessible role informs assistive technologies what a control is and what interaction patterns the user can expect. Rather than requiring developers to manually register raw OS integer constants, `AccessibleRole` is derived directly and exhaustively from the widget's [`WidgetKind`](../../crates/nrg-core/src/widgets.rs).
 
 | Portable `AccessibleRole` | Associated `WidgetKind` | Win32 UIA Control Type / MSAA Role | GTK4 `gtk::AccessibleRole` | macOS AppKit `NSAccessibilityRole` | Default Actions (`AccessibleAction`) |
 |:---|:---|:---|:---|:---|:---|
@@ -171,7 +171,7 @@ Total keyboard operability is a mandatory prerequisite for accessibility conform
 
 1. **Tab & Shift+Tab Navigation**: Pressing `Tab` moves forward through the focus order; pressing `Shift+Tab` moves backward.
 2. **Deterministic Focus Order**: The traversal order follows the logical visual flow of the UI hierarchy (depth-first traversal through layout containers).
-3. **Per-Kind Focus Defaults (`src/focus.rs`)**:
+3. **Per-Kind Focus Defaults (`crates/nrg-core/src/focus.rs`)**:
    - **Focusable by default (`true`)**: `Button`, `Checkbox`, `RadioButton`, `Slider`, `SpinBox`, `ComboBox`, `TextInput`, `TextArea`, `ListView`, `TreeView`, `DataList`, `DataGrid`, `Tabs`, `DatePicker`, `LinkLabel`, `Canvas`.
    - **Non-focusable by default (`false`)**: `Window`, `Container`, `Label`, `Separator`, `GroupBox`, `Image`, `ProgressBar`, `SplitPane`, `VulkanCanvas`, `Toolbar`.
 4. **Explicit Focus Overrides**:
@@ -236,7 +236,7 @@ if let UiEvent::ThemeChanged { mode } = event {
 
 ### 4.2 High Contrast Color Presets
 
-When rendering custom controls or canvases, never hardcode colors like `#E0E0E0` or `#333333`. Read the active theme's semantic tokens instead. For high contrast, install one of the built-in presets: `BlackOnWhite`, `WhiteOnBlack`, `Desert`, or `NightSky`. In each preset, `text`, `text_muted`, `accent`, `border`, `warning`, and `error` all meet WCAG 2.1 AAA (\(\ge 7:1\)) against `background` and `surface`. Unit tests in `src/theme.rs` enforce this.
+When rendering custom controls or canvases, never hardcode colors like `#E0E0E0` or `#333333`. Read the active theme's semantic tokens instead. For high contrast, install one of the built-in presets: `BlackOnWhite`, `WhiteOnBlack`, `Desert`, or `NightSky`. In each preset, `text`, `text_muted`, `accent`, `border`, `warning`, and `error` all meet WCAG 2.1 AAA (\(\ge 7:1\)) against `background` and `surface`. Unit tests in `crates/nrg-core/src/theme.rs` enforce this.
 
 ```rust
 use nrg::{HighContrastPreset, Theme};
@@ -616,7 +616,7 @@ Apple provides the `Accessibility Inspector` directly inside Xcode.
 
 ### 7.4 Headless CI Verification: Automated Oracle Tests (`MockBackend`)
 
-To ensure that accessibility regressions never enter the codebase, `nrg` enables writing fast, headless unit tests using [`MockBackend`](../../src/backend/mock.rs).
+To ensure that accessibility regressions never enter the codebase, `nrg` enables writing fast, headless unit tests using [`MockBackend`](../../crates/nrg-mock/src/lib.rs).
 
 ```rust
 #[cfg(test)]

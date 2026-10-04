@@ -7,7 +7,7 @@
 
 While standard native widgets (buttons, text inputs, splitters, tree views) provide the chrome of desktop applications, specialized domains—such as data visualizers, CAD viewports, node graph editors, digital audio workstations, oscilloscope monitors, and vector illustration tools—require a dedicated, high-performance 2D drawing canvas.
 
-`nrg` (`nrg`) delivers 2D drawing through [`WidgetKind::Canvas`](../../src/widgets.rs). Unlike traditional GUI toolkits that invert control by executing immediate-mode paint callbacks during operating system expose loops, `nrg` employs an **atomic, retained display-list architecture**. The application records or mutates an immutable scene representation on the UI thread, and native platform engines (Direct2D/GDI on Windows, Cairo/Pango on Linux, Core Graphics/AppKit on macOS) replay that scene deterministically at native compositor refresh rates.
+`nrg` (`nrg`) delivers 2D drawing through [`WidgetKind::Canvas`](../../crates/nrg-core/src/widgets.rs). Unlike traditional GUI toolkits that invert control by executing immediate-mode paint callbacks during operating system expose loops, `nrg` employs an **atomic, retained display-list architecture**. The application records or mutates an immutable scene representation on the UI thread, and native platform engines (Direct2D/GDI on Windows, Cairo/Pango on Linux, Core Graphics/AppKit on macOS) replay that scene deterministically at native compositor refresh rates.
 
 This recipe provides a comprehensive architectural guide and practical recipes for constructing retained display lists, lowering primitives across native platforms, managing device-independent coordinates, building interactive manipulation tools, and implementing rock-solid 60 FPS animation loops without memory leaks or frame drops.
 
@@ -53,8 +53,8 @@ flowchart TD
 - **Atomic Scene Replacement:** The application calls `ui.set_canvas_scene(canvas_id, &scene)` at any point during event processing. The backend stores the display list behind an internal `Arc` and schedules an OS repaint (`InvalidateRect` on Win32, `queue_draw` on GTK4, `setNeedsDisplay:YES` on macOS).
 - **Zero Callback Inversion:** When the operating system issues an expose event, the backend replays the retained primitives directly into the native graphics context. Application code is **never called** during the OS paint pass.
 - **Dual-Layer Compositing:**
-  - **Raster Layer ([`CanvasSurface`](../../src/widgets.rs)):** Raw row-major RGBA8 pixel buffer underlay, clipped to widget bounds. Ideal for procedural textures, pixel art, photo canvases, or video frames.
-  - **Vector Layer ([`CanvasScene`](../../src/widgets.rs)):** High-level retained vector display list (`Rect`, `Line`, `Text`, `Image`) rendered directly over the surface. Ideal for geometric shapes, selections, grid overlays, and control handles.
+  - **Raster Layer ([`CanvasSurface`](../../crates/nrg-core/src/widgets.rs)):** Raw row-major RGBA8 pixel buffer underlay, clipped to widget bounds. Ideal for procedural textures, pixel art, photo canvases, or video frames.
+  - **Vector Layer ([`CanvasScene`](../../crates/nrg-core/src/widgets.rs)):** High-level retained vector display list (`Rect`, `Line`, `Text`, `Image`) rendered directly over the surface. Ideal for geometric shapes, selections, grid overlays, and control handles.
 
 ---
 
@@ -90,13 +90,13 @@ The coordinate origin `(0.0, 0.0)` resides at the **top-left corner** of the can
 
 ### Content Size vs. Viewport Size
 
-- **Content Size (`logical_width`, `logical_height`):** Declares the logical design boundary of the scene passed to [`CanvasScene::new`](../../src/widgets.rs).
-- **Viewport Size:** The actual on-screen dimension allocated to the `WidgetKind::Canvas` control by Taffy layout or [`Ui::set_size`](../../src/ui.rs).
+- **Content Size (`logical_width`, `logical_height`):** Declares the logical design boundary of the scene passed to [`CanvasScene::new`](../../crates/nrg-core/src/widgets.rs).
+- **Viewport Size:** The actual on-screen dimension allocated to the `WidgetKind::Canvas` control by Taffy layout or [`Ui::set_size`](../../crates/nrg-core/src/ui.rs).
 - **Clipping Behavior:** The native backends automatically clip primitive rendering to the widget's viewport bounds. Content outside the viewport is culled. Automatic scaling/zooming is not performed implicitly; applications apply zoom or pan transformations explicitly.
 
 ### Input Coordinate Mapping
 
-When users interact with a Canvas via mouse, pen, or touch, the runtime dispatches [`UiEvent`](../../src/events.rs) variants:
+When users interact with a Canvas via mouse, pen, or touch, the runtime dispatches [`UiEvent`](../../crates/nrg-core/src/events.rs) variants:
 - `UiEvent::PointerDown { widget_id, x, y, button }`
 - `UiEvent::PointerMove { widget_id, x, y }`
 - `UiEvent::PointerUp   { widget_id, x, y, button }`
@@ -107,7 +107,7 @@ The delivered `(x, y)` coordinates are **already transformed into the Canvas wid
 
 ## 3. Retained Primitives & Platform Lowering
 
-The portable display list is composed of [`CanvasPrimitive`](../../src/widgets.rs) variants:
+The portable display list is composed of [`CanvasPrimitive`](../../crates/nrg-core/src/widgets.rs) variants:
 
 ```rust
 use nrg::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
@@ -813,8 +813,8 @@ fn main() -> GuiResult<()> {
 When implementing production custom drawing, review this checklist against platform-specific edge cases:
 
 - [ ] **Finite Geometry Validation:** Ensure all coordinates and extents are finite (`is_finite()`). Pass `scene.validate()?` before submission to prevent `NaN` or infinite loops in driver math.
-- [ ] **No Image Silently Dropped:** On Windows GDI fallback mode, `CanvasPrimitive::Image` returns a typed `GuiError::UnsupportedWidget("canvas_image")`. If image blitting is required on all Windows tiers, use [`CanvasSurface`](../../src/widgets.rs) to upload decoded RGBA pixel buffers directly.
+- [ ] **No Image Silently Dropped:** On Windows GDI fallback mode, `CanvasPrimitive::Image` returns a typed `GuiError::UnsupportedWidget("canvas_image")`. If image blitting is required on all Windows tiers, use [`CanvasSurface`](../../crates/nrg-core/src/widgets.rs) to upload decoded RGBA pixel buffers directly.
 - [ ] **High-DPI Scale Alignment:** Avoid hardcoding physical pixel assumptions. Always rely on logical DIPs. Text sizes and stroke widths automatically scale with the OS monitor DPI factor.
 - [ ] **Pointer Capture on Drag:** On Windows and GTK, when a drag begins inside a canvas, the native backend captures the pointer (`SetCapture`). Even if the cursor travels outside the window boundaries, `PointerMove` and `PointerUp` events continue to be delivered to the originating canvas.
-- [ ] **Accessibility Compliance:** Custom visual elements inside a Canvas are not automatically inspected by screen readers. Set accessibility metadata on the Canvas widget via [`Ui::set_accessible_name`](../../src/ui.rs) and [`Ui::set_accessible_description`](../../src/ui.rs) (which map to `IAccessible` on Win32 and `AXImage` on macOS).
+- [ ] **Accessibility Compliance:** Custom visual elements inside a Canvas are not automatically inspected by screen readers. Set accessibility metadata on the Canvas widget via [`Ui::set_accessible_name`](../../crates/nrg-core/src/ui.rs) and [`Ui::set_accessible_description`](../../crates/nrg-core/src/ui.rs) (which map to `IAccessible` on Win32 and `AXImage` on macOS).
 - [ ] **Frame Pacing & CPU Health:** Always yield to the OS event loop. Never spin an unthrottled `while true` loop without pacing (e.g., target 16.6 ms) or you will cause thread starvation and high battery drain on laptops.

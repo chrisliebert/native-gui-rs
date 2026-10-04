@@ -4,13 +4,13 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L2 cocoa-004-parity-evidence
-- **Scope:** `src/backend/macos_cocoa.rs`, `examples/common/platform_backend.rs`, `docs/platforms/macos.md`, `.github/workflows/ci.yml`
+- **Scope:** `crates/nrg-cocoa/src/lib.rs`, `examples/common/platform_backend.rs`, `docs/platforms/macos.md`, `.github/workflows/ci.yml`
 
 ---
 
 ## 1. Context and Problem Statement
 
-`nrg` provides native desktop UI across Windows (Win32), Linux (GTK4), and macOS (AppKit/Cocoa). The macOS implementation in `src/backend/macos_cocoa.rs` has evolved from initial stubs into an AppKit architecture supporting windows, menus, controls, table views, canvas rendering, accessibility (`CAP-001d`), toolbar composition (`NPC-008c`), and context menus (`COCOA-005`).
+`nrg` provides native desktop UI across Windows (Win32), Linux (GTK4), and macOS (AppKit/Cocoa). The macOS implementation in `crates/nrg-cocoa/src/lib.rs` has evolved from initial stubs into an AppKit architecture supporting windows, menus, controls, table views, canvas rendering, accessibility (`CAP-001d`), toolbar composition (`NPC-008c`), and context menus (`COCOA-005`).
 
 However, developer environments vary:
 - Contributors developing on Windows or Linux workstations lack physical macOS hardware.
@@ -48,7 +48,7 @@ cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backen
 
 To ensure macOS-targeted application logic is verifiable on any host:
 1. Every AppKit feature (menus, sheets, table view data source, toolbar, canvas, first responder focus) must have a behavioral twin on `MockBackend`.
-2. Running `cargo test` (which executes on the headless Mock backend) guarantees full functional workflow verification (`tests/functional_flow.rs`, `examples/mock_*`).
+2. Running `cargo test` (which executes on the headless Mock backend) guarantees full functional workflow verification (`crates/nrg/tests/functional_flow.rs`, `examples/mock_*`).
 3. If an application runs correctly on `MockBackend`, it is structurally guaranteed to interact with `CocoaBackend` via the shared `Backend` trait interface without API shape mismatches.
 
 ---

@@ -6,8 +6,8 @@
   per the row's doc-first requirement. No API named here exists in `src/` yet unless section 2
   says it does.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`power`; summary row at line 92 and
-  detail row at line 168), `src/ui.rs`, `src/widgets.rs`, `src/events.rs`, `src/error.rs`,
-  `src/displays.rs`, `src/theme.rs`, `src/async_ui.rs`, `src/backend/mock.rs`, `docs/backlog.md`
+  detail row at line 168), `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`,
+  `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/async_ui.rs`, `crates/nrg-mock/src/lib.rs`, `docs/backlog.md`
   (B-159, B-158, B-149, B-160, B-163).
 
 ## 1. Problem statement
@@ -34,13 +34,13 @@ to theme/display changes and async wakeups.
 
 | Area | Exists today | Where |
 |---|---|---|
-| Window widget + lifecycle | `WidgetKind::Window`, `Ui::{create, show, hide, remove, set_enabled}`, `Backend::{show, hide, remove, set_enabled}` | `src/widgets.rs`, `src/ui.rs` |
-| Close semantics | `Ui::set_close_guard`, `UiEvent::CloseRequested`, `UiEvent::WindowClosed` | `src/ui.rs`, `src/events.rs` |
-| Theme change events | `UiEvent::ThemeChanged { mode }`, `ThemeCapabilities.change_events`, `Ui::system_theme_mode` | `src/events.rs`, `src/theme.rs` |
-| Display change events | `UiEvent::DisplayChanged { display }`, `DisplayCapabilities.dpi_change_events`, `Ui::displays()` | `src/events.rs`, `src/displays.rs` |
-| Async readiness substrate | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}`, `Backend::wake_handle` (B-149) | `src/async_ui.rs`, `src/ui.rs` |
-| Capability reporting precedent | `DisplayCapabilities`/`DisplayInfo` (B-158), `ArtCapabilities`, `GuiError::UnsupportedCapability(String)` with identifiers like `"display_metrics"`, `"image_fit_none"`, `"toolbar_vertical"` | `src/displays.rs`, `src/artprov.rs`, `src/error.rs` |
-| Error contract | `GuiError::{WidgetNotFound, InvalidParentChild, UnsupportedWidget, UnsupportedCapability, Backend}`, `GuiResult<T>` | `src/error.rs` |
+| Window widget + lifecycle | `WidgetKind::Window`, `Ui::{create, show, hide, remove, set_enabled}`, `Backend::{show, hide, remove, set_enabled}` | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` |
+| Close semantics | `Ui::set_close_guard`, `UiEvent::CloseRequested`, `UiEvent::WindowClosed` | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs` |
+| Theme change events | `UiEvent::ThemeChanged { mode }`, `ThemeCapabilities.change_events`, `Ui::system_theme_mode` | `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/theme.rs` |
+| Display change events | `UiEvent::DisplayChanged { display }`, `DisplayCapabilities.dpi_change_events`, `Ui::displays()` | `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/displays.rs` |
+| Async readiness substrate | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}`, `Backend::wake_handle` (B-149) | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` |
+| Capability reporting precedent | `DisplayCapabilities`/`DisplayInfo` (B-158), `ArtCapabilities`, `GuiError::UnsupportedCapability(String)` with identifiers like `"display_metrics"`, `"image_fit_none"`, `"toolbar_vertical"` | `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/error.rs` |
+| Error contract | `GuiError::{WidgetNotFound, InvalidParentChild, UnsupportedWidget, UnsupportedCapability, Backend}`, `GuiResult<T>` | `crates/nrg-core/src/error.rs` |
 
 **Gaps this contract closes (none of these exist):** any power-source or battery-state query;
 any suspend/resume request or transition event; any lock/unlock request or transition event; any
@@ -51,7 +51,7 @@ runtime `PowerCapabilities` report. The only lifecycle-adjacent events today are
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
 Shared vocabulary in a new portable module (proposal: `src/power.rs`, mirroring
-`src/displays.rs`; the exact module name is an implementation-phase decision):
+`crates/nrg-core/src/displays.rs`; the exact module name is an implementation-phase decision):
 
 ```rust
 pub struct PowerCapabilities {          // honest per-backend report; defaults all-false
