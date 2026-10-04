@@ -2,6 +2,17 @@
 
 ## Maintenance updates
 
+### Hygiene entry point (2026-10-03 UTC)
+
+- Trigger: nine fast checkers across `scripts/`, each its own CI step, with no
+  single local entry point for humans or agents.
+- Added `scripts/check_all.py` (+ fixture tests) with `--list`/`--only`/
+  `--self-test`/`--json`, and exposed it as the `hygiene_all` MCP lane. Its first
+  run found three committed mock examples missing from the mock runner list
+  (B-855, fixed), a red CI gate nobody had run locally.
+- Verification: `check_all.py` 16/16, `check_example_coverage.py` 0 issues,
+  `cargo check --examples`, `cargo test -p ngrs-mcp`, and `git diff --check` pass.
+
 ### Custom-agent and instruction lint (2026-10-03 UTC)
 
 - Trigger: custom agents and always-on instructions had no validator, so a blank

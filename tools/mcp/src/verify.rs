@@ -333,6 +333,15 @@ static STATIC_LANES: &[LaneSpec] = &[
         exit_criteria: "exit 0",
     },
     LaneSpec {
+        id: "hygiene_all",
+        description: "Every fast documentation and customization checker, through scripts/check_all.py.",
+        program: "python",
+        args: &["scripts/check_all.py"],
+        platforms: &[],
+        default_timeout_secs: 1800,
+        exit_criteria: "exit 0; every selected checker passes",
+    },
+    LaneSpec {
         id: "gallery_verify",
         description: "Screenshot manifest and generated-gallery integrity.",
         program: "python",
@@ -1965,6 +1974,9 @@ mod tests {
         // The stdio smoke lane drives the real server script, not the unit suite.
         let smoke = resolve_lane(&repo(), "mcp_stdio_smoke").unwrap();
         assert_eq!(smoke.command_line(), "python scripts/mcp_stdio_smoke.py");
+        // The aggregate hygiene lane wraps the single entry point.
+        let hygiene = resolve_lane(&repo(), "hygiene_all").unwrap();
+        assert_eq!(hygiene.command_line(), "python scripts/check_all.py");
     }
 
     #[test]

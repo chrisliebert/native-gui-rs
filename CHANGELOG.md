@@ -21,6 +21,11 @@ The format is based on Keep a Changelog.
 - Windows file metadata FFI in `batch_renamer` (B-833): replaced unstable `windows_by_handle` APIs with stable `creation_time()` and `last_write_time()` in `std::os::windows::fs::MetadataExt`.
 
 ### Added
+- Hygiene entry point (B-853): `scripts/check_all.py` runs the fast documentation
+  and customization checkers (plus their fixture suites) from one table, with
+  `--list`/`--only`/`--self-test`/`--json`, exposed as the `hygiene_all` MCP lane.
+  Its first run caught a red CI gate: three committed mock examples were never
+  wired into `scripts/run_mock_widget_examples.sh` (B-855, fixed).
 - MCP lane-routing fixes (B-847): a change to `examples/common/notepad_core.rs`
   (imported by `tests/e2e_reference_suites.rs`) now selects the opt-in e2e lanes
   as well as the shared-core lanes, and the reference-suite rule is pinned to its

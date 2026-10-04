@@ -147,7 +147,7 @@ data — `mock_tests`, `nextest_ci`, `check_examples`, `lib_tests_win32`,
 `e2e_reference_suites`, `e2e_examples_check`, `gtk_lib_check`,
 `gtk_examples_check`, `gtk_e2e_contract`, `cocoa_cross_check`, `clippy`,
 `fmt_check`, `mcp_tests`, `mcp_stdio_smoke`, `book_check`, `book_samples_check`,
-`backlog_check`, `example_coverage`, `dx_metrics`, and `gallery_verify` — plus
+`backlog_check`, `example_coverage`, `dx_metrics`, `hygiene_all`, and `gallery_verify` — plus
 two dynamic families that are validated against the checkout before they
 resolve: `example_run:<mock_name>` (the example file must exist) and
 `script_test:<checker>` (`scripts/<checker>_test.py` must exist).

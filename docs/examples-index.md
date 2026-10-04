@@ -114,12 +114,18 @@ important enough to test independently of a display server.
 | [Batch Renamer Preview](../examples/gui_batch_renamer.rs) | `gui_batch_renamer` | `mock_batch_renamer` |
 | [Calculator](../examples/gui_calculator.rs) | `gui_calculator` | `mock_calculator` |
 | [Controls Lab](../examples/gui_controls_lab.rs) | `gui_controls_lab` | `mock_controls_lab` |
+| [CSV Workbench](../examples/gui_csv_editor.rs) | `gui_csv_editor` | `mock_csv_editor` |
 | [Example Browser](../examples/gui_example_browser.rs) | `gui_example_browser` | `mock_example_browser` |
 | [File Manager](../examples/gui_file_manager.rs) | `gui_file_manager` | `mock_file_manager` |
+| [HTTP Inspector](../examples/gui_http_inspector.rs) | `gui_http_inspector` | `mock_http_inspector` |
+| [Job Runner](../examples/gui_job_runner.rs) | `gui_job_runner` | `mock_job_runner` |
+| [Log Viewer](../examples/gui_log_viewer.rs) | `gui_log_viewer` | `mock_log_viewer` |
+| [MarkPad](../examples/gui_markpad.rs) | `gui_markpad` | `mock_markpad` |
 | [Notepad](../examples/gui_notepad.rs) | `gui_notepad` | `mock_notepad` |
 | [Paint](../examples/gui_paint.rs) | `gui_paint` | `mock_paint` |
 | [Photo Gallery](../examples/gui_photo_gallery.rs) | `gui_photo_gallery` | `mock_photo_gallery` |
 | [Preferences](../examples/gui_preferences.rs) | `gui_preferences` | `mock_preferences` |
+| [SQLite Explorer](../examples/gui_sqlite_explorer.rs) | `gui_sqlite_explorer` | `mock_sqlite_explorer` |
 | [TODO Board](../examples/gui_todo_board.rs) | `gui_todo_board` | `mock_todo_board` |
 | [Setup Wizard](../examples/gui_wizard.rs) | `gui_wizard` | `mock_wizard` |
 | [WYSIWYG Designer](../examples/gui_wysiwyg_editor.rs) | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
@@ -138,24 +144,19 @@ five-lane comparisons live in the
 | [`gui_artprov`](../examples/gui_artprov.rs) | `mock_artprov` |
 | [`gui_background_tasks`](../examples/gui_background_tasks.rs) | `mock_background_tasks` |
 | [`gui_calendar_planner`](../examples/gui_calendar_planner.rs) | `mock_calendar_planner` |
-| [`gui_csv_editor`](../examples/gui_csv_editor.rs) | `mock_csv_editor` |
 | [`gui_declarative_demo`](../examples/gui_declarative_demo.rs) | — |
-| [`gui_dialog_confirm`](../examples/gui_dialog_confirm.rs) | `mock_dialog_confirm` |
 | [`gui_download_manager`](../examples/gui_download_manager.rs) | `mock_download_manager` |
 | [`gui_event_dispatch`](../examples/gui_event_dispatch.rs) | — |
 | [`gui_folder_watcher`](../examples/gui_folder_watcher.rs) | `mock_folder_watcher` |
-| [`gui_http_inspector`](../examples/gui_http_inspector.rs) | `mock_http_inspector` |
-| [`gui_job_runner`](../examples/gui_job_runner.rs) | `mock_job_runner` |
+| [`gui_form_validation`](../examples/gui_form_validation.rs) | `mock_form_validation` |
 | [`gui_keyboard`](../examples/gui_keyboard.rs) | `mock_keyboard` |
-| [`gui_log_viewer`](../examples/gui_log_viewer.rs) | `mock_log_viewer` |
-| [`gui_markpad`](../examples/gui_markpad.rs) | `mock_markpad` |
 | [`gui_menu_example`](../examples/gui_menu_example.rs) | — |
+| [`gui_multi_state_tabs`](../examples/gui_multi_state_tabs.rs) | `mock_multi_state_tabs` |
 | [`gui_multi_widget`](../examples/gui_multi_widget.rs) | — |
 | [`gui_process_monitor`](../examples/gui_process_monitor.rs) | `mock_process_monitor` |
 | [`gui_socket_chat`](../examples/gui_socket_chat.rs) | `mock_socket_chat` |
 | [`gui_spin_control`](../examples/gui_spin_control.rs) | — |
 | [`gui_spreadsheet`](../examples/gui_spreadsheet.rs) | `mock_spreadsheet` |
-| [`gui_sqlite_explorer`](../examples/gui_sqlite_explorer.rs) | `mock_sqlite_explorer` |
 | [`gui_taborder`](../examples/gui_taborder.rs) | `mock_taborder` |
 | [`gui_vulkan_paint`](../examples/gui_vulkan_paint.rs) | — |
 <!-- END GENERATED:demo-examples -->
@@ -170,6 +171,7 @@ Matrix](screenshot-gallery.md#core-widget-matrix).
 <!-- BEGIN GENERATED:widget-examples -->
 | Example | Headless twin |
 |---|---|
+| [`gui_dialog_confirm`](../examples/gui_dialog_confirm.rs) | `mock_dialog_confirm` |
 | [`gui_widget_alert_dialog`](../examples/gui_widget_alert_dialog.rs) | `mock_widget_alert_dialog` |
 | [`gui_widget_background_colors`](../examples/gui_widget_background_colors.rs) | `mock_widget_background_colors` |
 | [`gui_widget_button`](../examples/gui_widget_button.rs) | `mock_widget_button` |
