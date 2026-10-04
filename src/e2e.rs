@@ -4,6 +4,12 @@
 //! supports simulated Mock actions and capability-gated native actions.
 //! Capture, dialogs, hardware input, and backend parity remain separate gates.
 
+pub mod dialog;
+pub mod visual;
+
+pub use dialog::*;
+pub use visual::*;
+
 use std::collections::{HashMap, HashSet};
 use std::marker::PhantomData;
 use std::rc::{Rc, Weak};
