@@ -9,10 +9,18 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "src" / "backend" / "macos_cocoa.rs"
+COCOA_PATH = ROOT / "crates" / "nrg-cocoa" / "src" / "lib.rs"
+if not COCOA_PATH.is_file():
+    COCOA_PATH = ROOT / "src" / "backend" / "macos_cocoa.rs"
+
+WIN32_PATH = ROOT / "crates" / "nrg-win32" / "src" / "lib.rs"
+if not WIN32_PATH.is_file():
+    WIN32_PATH = ROOT / "src" / "backend" / "windows_win32.rs"
+
+SOURCE = COCOA_PATH
 SOURCES = {
-    "cocoa": SOURCE,
-    "win32": ROOT / "src" / "backend" / "windows_win32.rs",
+    "cocoa": COCOA_PATH,
+    "win32": WIN32_PATH,
 }
 UNSAFE_SITE = re.compile(r"\bunsafe\s*(?:\{|impl\b)")
 
