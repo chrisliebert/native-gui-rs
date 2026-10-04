@@ -207,7 +207,7 @@ The Win32 backend interfaces directly with raw C APIs exposed by `windows.dll`, 
 #### Category 3: Control Subclassing & Window Procedures (`WNDPROC`)
 - **Usage**: Standard controls (e.g. Static labels, Buttons, LinkLabels) are subclassed to intercept mouse clicks, focus events, and paint messages.
 - **Safety Invariant**:
-  - The previous window procedure is stored in the window property `NGRS_PREV_WNDPROC`.
+  - The previous window procedure is stored in the window property `NRG_ORIG_PROC`.
   - Subclass procedures invoke `CallWindowProcW` using the stored procedure.
   - If the property is missing (e.g. premature destruction), procedures safely fall back to `DefWindowProcW`.
   - Custom procedures never access application closures directly; they translate messages to `UiEvent` and post them to internal queues.

@@ -344,7 +344,7 @@ Desktop tools frequently handle models with 10,000 to 50,000 properties (e.g., f
 | Feature / Layer  | Windows (Win32)  | Linux (GTK4)          | macOS (Cocoa)        |
 +------------------+------------------+-----------------------+----------------------+
 | Hosting Widget   | Custom Class     | GtkColumnView +       | NSOutlineView +      |
-|                  | "NGRS_PROPGRID"  | GtkTreeListModel      | NSTableColumn        |
+|                  | "NGRS_PROPGRID"* | GtkTreeListModel      | NSTableColumn        |
 +------------------+------------------+-----------------------+----------------------+
 | Header/Splitters | SysHeader32      | GtkColumnViewColumn   | NSTableHeaderView    |
 |                  | (HDS_DRAGDROP)   | resizable = TRUE      | UserResizingMask     |
@@ -357,10 +357,12 @@ Desktop tools frequently handle models with 10,000 to 50,000 properties (e.g., f
 +------------------+------------------+-----------------------+----------------------+
 ```
 
+\* Proposed class name: this PG-004 contract is not implemented yet, and the Win32 backend registers no PropertyGrid window class today (the custom classes registered today are `NRGApp` and `NrgDataGrid`).
+
 ### 6.1 Windows Win32 Architecture
 
 1. **Window Hierarchy:**
-   - Container window is registered as custom window class `"NGRS_PROPERTYGRID"`.
+   - Container window is to be registered as a custom window class `"NGRS_PROPERTYGRID"` (proposed; not yet implemented).
    - Top-docked child header control: standard Win32 `SysHeader32` (`WS_CHILD | WS_VISIBLE | HDS_HORZ | HDS_BUTTONS`).
    - The grid client area is painted directly in response to `WM_PAINT` using double-buffered GDI / GDI+ or DirectWrite.
 2. **Splitter Tracking:**

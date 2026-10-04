@@ -53,7 +53,7 @@ flowchart LR
   - Replays `CanvasCommand` stream bounded by `ps.rcPaint`.
   - Calls `EndPaint(hwnd, &ps)`.
 - **Flicker Elimination:** `WM_ERASEBKGND` returns `1` (bypasses default GDI erase). Direct2D draws all background pixels, preventing resize flicker.
-- **State Storage:** Associated with the canvas `HWND` via `SetPropW(hwnd, "NGRS_CANVAS_STATE", ...)` and retained backend map.
+- **State Storage:** Associated with the canvas `HWND` via `SetPropW(hwnd, "NRG_CANVAS_SCENE", ...)` and retained backend map.
 - **Invalidation:** Triggered via `InvalidateRect(hwnd, &rect, FALSE)`.
 
 ### 2.3 macOS (Cocoa / Core Graphics)
@@ -158,7 +158,7 @@ If the native graphics subsystem encounters an error (e.g., Direct2D device loss
 When a `WidgetKind::Canvas` is removed via `Ui::remove(canvas_id)`:
 1. **Immediate Resource Release:**
    - GTK: Disconnect draw function, drop `Rc<RefCell<GtkCanvasState>>`.
-   - Win32: Destroy window `HWND`, release `ID2D1HwndRenderTarget`, brushes, geometries, and remove window property `RemovePropW(hwnd, "NGRS_CANVAS_STATE")`.
+   - Win32: Destroy window `HWND`, release `ID2D1HwndRenderTarget`, brushes, geometries, and reclaim the scene stored in the `NRG_CANVAS_SCENE` window property.
    - Cocoa: Remove `NGRSCanvasView` from superview, deregister from thread-local canvas map, release retained Core Graphics layer caches.
 2. **Stale Message Safety:**
    - Any paint or mouse messages still in the OS message queue after `remove()` must be safely ignored (e.g., by verifying the widget still exists in the registry before attempting replay).
