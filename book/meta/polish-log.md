@@ -2,6 +2,17 @@
 
 ## Maintenance updates
 
+### Skill-tree parity (2026-10-03 UTC)
+
+- Trigger: `.agents/skills/` (runtime-discovered) and `.github/skills/` had
+  drifted; the stale `add-widget` copy described `DatePicker` as `gtk::Entry`
+  while the code implements a `GtkMenuButton` + popover `GtkCalendar` (B-351).
+- Normalized both trees, added the missing `phd-review` mirror, and added
+  `scripts/check_skill_parity.py` with fixture tests, CI wiring, and an MCP lane.
+  Updated Chapter 34 and its source row.
+- Verification: `python scripts/check_skill_parity.py` and its fixture suite,
+  `cargo test -p ngrs-mcp`, book/backlog/mojibake checks, and `git diff --check` pass.
+
 ### MCP E2E verification lanes (2026-10-03 UTC)
 
 - Trigger: `ngrs-mcp` had no lane that ran the opt-in `e2e` feature, and
