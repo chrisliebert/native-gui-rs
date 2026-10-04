@@ -147,7 +147,7 @@ cargo run --example first_app                              # No feature: Mock, b
 
 ## What `app::run` does
 
-The bootstrap is small enough to describe completely. In `src/app.rs`, `run`:
+The bootstrap is small enough to describe completely. In `crates/nrg/src/app.rs`, `run`:
 
 1. **Selects the backend** with compile-time configuration. On Windows with
    `windows-backend`, it constructs a `Win32Backend` against a window class named
@@ -291,10 +291,10 @@ cargo run --features windows-backend --example first_app   # Windows native
 2. Add a second button that decrements the counter. (Hint: add a `Msg` variant, a
    route, and one more arm in `update`.)
 3. Break it on purpose: return the button id from `build` instead of the window id,
-   run, and read the error `app::run` produces. Then check `src/app.rs` to find where
+   run, and read the error `app::run` produces. Then check `crates/nrg/src/app.rs` to find where
    that check lives.
 
-*Sources:* `starter-template/src/main.rs`, `src/app.rs`, `src/prelude.rs`,
-`src/error.rs`.
+*Sources:* `starter-template/src/main.rs`, `crates/nrg/src/app.rs`, `crates/nrg/src/prelude.rs`,
+`crates/nrg-core/src/error.rs`.
 
 **Next:** [Chapter 4 — The Architecture: One Model, Four Lanes](ch-04-architecture.md) →

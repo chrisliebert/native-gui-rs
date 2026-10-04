@@ -109,7 +109,7 @@ Per-capture checklist:
 Never overwrite repository assets during a review. Build the example, then capture into a scratch directory:
 
 ```powershell
-cargo build --features windows-backend --example <ex>
+cargo build --features win32 --example <ex>
 powershell -ExecutionPolicy Bypass -File scripts\capture_windows_screenshots.ps1 -Example <ex> -SkipBuild -OutputDir 'target\screenshot-review'
 ```
 

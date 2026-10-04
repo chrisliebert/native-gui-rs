@@ -18,8 +18,10 @@ handler.
 
 ## Layers
 
-The library is split into a backend-agnostic model and thin native adapters, with one
-explicit trait between them. The canonical diagram (kept in the repository's
+The library is a Cargo multi-crate workspace: a backend-agnostic model crate and
+thin native adapter crates, with one explicit trait between them. The `nrg` facade
+crate re-exports the model and selects a backend, so an application depends on one
+crate. The canonical diagram (kept in the repository's
 `README.md`) looks like this:
 
 ```mermaid
@@ -30,7 +32,7 @@ flowchart TB
         MOCKX["Headless entry points - mock_* walkthroughs"]
     end
 
-    subgraph API["Shared, backend-agnostic model - src/"]
+    subgraph API["Shared, backend-agnostic model - crates/nrg-core (via the crates/nrg facade)"]
         UI["Ui(B: Backend) - widget graph, callbacks, clipboard"]
         MODEL["WidgetKind / WidgetSpec / WidgetId / Color"]
         EVENTS["UiEvent + dispatch_events / run_until_closed"]
@@ -41,11 +43,11 @@ flowchart TB
 
     SEAM{{"Backend trait - the only platform seam"}}
 
-    subgraph BACKENDS["Backends - src/backend/"]
-        MOCKB["MockBackend - always compiled, headless widget graph"]
-        GTKB["GtkBackend - Linux + gtk-backend feature"]
-        WINB["Win32Backend - Windows + windows-backend feature"]
-        COCOAB["macos_cocoa - macOS + cocoa-backend, in development"]
+    subgraph BACKENDS["Backends - per-platform crates"]
+        MOCKB["MockBackend - crates/nrg-mock, always compiled, headless widget graph"]
+        GTKB["GtkBackend - crates/nrg-gtk, Linux + gtk-backend feature"]
+        WINB["Win32Backend - crates/nrg-win32, Windows + windows-backend feature"]
+        COCOAB["MacosBackend - crates/nrg-cocoa, macOS + cocoa-backend, in development"]
     end
 
     subgraph NATIVE["Native toolkits"]
@@ -90,30 +92,39 @@ Three properties of this picture do most of the work:
 
 ## The shared model, module by module
 
-Everything above the seam lives in `src/`. The modules you will actually import:
+The workspace is a Cargo multi-crate layout. `crates/nrg` is the facade applications
+depend on — it re-exports `nrg-core`, owns `App`/`AppFlow` and `prelude`, and selects a
+backend. `crates/nrg-core` holds the shared, backend-agnostic model. Each native
+adapter is its own crate: `crates/nrg-mock` (headless, plus the E2E driver),
+`crates/nrg-win32`, `crates/nrg-gtk`, and `crates/nrg-cocoa`. Applications and tools
+live alongside in `apps/nrg-builder`, `apps/nrg-examples`, `tools/mcp`,
+`tools/size-probe`, and the deprecated `crates/nrg_shim` compatibility crate.
+
+Everything above the seam lives in the `nrg-core` crate (`crates/nrg-core/src/`), with
+the facade's own modules in `crates/nrg/src/`. The modules you will actually import:
 
 | Module | What it owns |
 |---|---|
-| `src/widgets.rs` | `WidgetKind`, `WidgetSpec`, `WidgetId`, `Color`, `ContainerDirection`, `ImageFit`, `FileChooserMode`, `TreeItem`, `CanvasScene`/`CanvasPrimitive`/`CanvasSurface`, `DataGridModel` |
-| `src/ui.rs` | `Ui<B>`, the `Backend` trait, widget lifecycle, setters, layout computation, clipboard, dialogs, loop runners, `LoopFlow` |
-| `src/events.rs` | `UiEvent` — every normalized input and lifecycle event |
-| `src/menus.rs` | `MenuId`, `MenuItemId` — menu identity across lanes |
-| `src/error.rs` | `GuiError`, `GuiResult` |
-| `src/declarative.rs` | Layout tree declaration mapped onto Taffy |
-| `src/state.rs` | `Signal<T>` — UI-thread reactive state with subscription |
-| `src/routes.rs` | `Routes<M>` — typed event→message mapping |
-| `src/bindings.rs` | `Bindings` — change-only widget writers (no idle churn) |
-| `src/focus.rs` | Focus model: per-kind focusability defaults, tab order |
-| `src/access.rs` | `AccessibilitySpec`, `AccessibleRole`, `AccessibleState` |
-| `src/theme.rs` | `Theme`, `ThemeMode`, `ThemeOverride`, capability reporting |
-| `src/artprov.rs` | Stock icon roles and the portable/native art providers |
-| `src/async_ui.rs` | `UiProxy`, `TaskEvent`, bounded cross-thread commands |
-| `src/app.rs` | `App`, `AppFlow`, `run` — the application bootstrap |
-| `src/e2e.rs` | Feature-gated in-process test driver with per-operation native/simulated capabilities |
-| `src/properties.rs` | Typed property model for the advanced-controls program |
-| `src/advanced*.rs` | Feature-gated advanced families (PropertyGrid, et al.) |
-| `src/i18n.rs` | Portable message catalog support |
-| `src/prelude.rs` | The curated `use nrg::prelude::*;` surface |
+| `crates/nrg-core/src/widgets.rs` | `WidgetKind`, `WidgetSpec`, `WidgetId`, `Color`, `ContainerDirection`, `ImageFit`, `FileChooserMode`, `TreeItem`, `CanvasScene`/`CanvasPrimitive`/`CanvasSurface`, `DataGridModel` |
+| `crates/nrg-core/src/ui.rs` | `Ui<B>`, the `Backend` trait, widget lifecycle, setters, layout computation, clipboard, dialogs, loop runners, `LoopFlow` |
+| `crates/nrg-core/src/events.rs` | `UiEvent` — every normalized input and lifecycle event |
+| `crates/nrg-core/src/menus.rs` | `MenuId`, `MenuItemId` — menu identity across lanes |
+| `crates/nrg-core/src/error.rs` | `GuiError`, `GuiResult` |
+| `crates/nrg-core/src/declarative.rs` | Layout tree declaration mapped onto Taffy |
+| `crates/nrg-core/src/state.rs` | `Signal<T>` — UI-thread reactive state with subscription |
+| `crates/nrg-core/src/routes.rs` | `Routes<M>` — typed event→message mapping |
+| `crates/nrg-core/src/bindings.rs` | `Bindings` — change-only widget writers (no idle churn) |
+| `crates/nrg-core/src/focus.rs` | Focus model: per-kind focusability defaults, tab order |
+| `crates/nrg-core/src/access.rs` | `AccessibilitySpec`, `AccessibleRole`, `AccessibleState` |
+| `crates/nrg-core/src/theme.rs` | `Theme`, `ThemeMode`, `ThemeOverride`, capability reporting |
+| `crates/nrg-core/src/artprov.rs` | Stock icon roles and the portable/native art providers |
+| `crates/nrg-core/src/async_ui.rs` | `UiProxy`, `TaskEvent`, bounded cross-thread commands |
+| `crates/nrg/src/app.rs` | `App`, `AppFlow`, `run` — the application bootstrap |
+| `crates/nrg-mock/src/e2e.rs` | Feature-gated in-process test driver with per-operation native/simulated capabilities |
+| `crates/nrg-core/src/properties.rs` | Typed property model for the advanced-controls program |
+| `crates/nrg-core/src/advanced.rs` | Feature-gated advanced families (PropertyGrid, et al.) |
+| `crates/nrg-core/src/i18n.rs` | Portable message catalog support |
+| `crates/nrg/src/prelude.rs` | The curated `use nrg::prelude::*;` surface |
 
 You do not need every module to build an app. You need `prelude` and the mental
 model that the rest of this book provides.
@@ -244,11 +255,12 @@ rules govern it.
 ![Architecture: One Model, Four Lanes](../../docs/screenshots/blog/architecture-diagram.png)
 *Figure 4.3: Compilation topology connecting the shared Ui model to native platform adapters (blog/architecture-diagram).*
 
-**One native backend per build.** `gtk-backend` depends on Linux-only crates,
-`windows-backend` on Windows-only crates, `cocoa-backend` on macOS-only crates —
-enforced through `[target.'cfg(...)'.dependencies]` gates in `Cargo.toml`. Enabling
-two native features in one build is never valid. The Mock backend and the shared
-model are always compiled, which is why the default build (`default = []`) still
+**One native backend per build.** The facade crate exposes the backend features
+(`gtk-backend`/`windows-backend`/`cocoa-backend`); each turns on the matching
+per-platform crate (`crates/nrg-gtk`, `crates/nrg-win32`, `crates/nrg-cocoa`), whose
+platform dependencies are themselves target-gated in its own manifest. Enabling two
+native features in one build is never valid. The Mock crate and the shared model are
+always compiled, which is why the default build (`default = ["serde"]`) still
 produces a working library — one that runs headlessly.
 
 The separate `e2e` feature adds no native dependencies. Pair it with a backend
@@ -257,11 +269,11 @@ runtime evidence; Win32 button activation is compile-checked only. Unmapped
 operations refuse explicitly rather than falling back to setters or simulated
 events. Hardware input, capture, and dialog automation remain separate gates.
 
-**Backends are optional dependencies, not vendored code.** `gtk4`, `windows`,
+**Backends are optional crates, not vendored code.** `gtk4`, `windows`,
 `objc2`/`objc2-foundation`/`objc2-app-kit`, and `ash` (for the Vulkan demo) are
-all optional; a default build
-carries only `serde`, `serde_json`, and `taffy`. Your application pays for exactly
-the platform it targets.
+optional dependencies of their own adapter crates and are never pulled into a
+default build, which carries only `nrg-core`, `nrg-mock`, `serde`, `serde_json`, and
+`taffy`. Your application pays for exactly the platform it targets.
 
 **Application code is compiled once, conceptually.** The `App<B>` pattern means the
 same source is compiled per target rather than rewritten per target. Where truly
@@ -290,18 +302,18 @@ the library, and it is worth adopting in your own applications.
 
 ## Try it
 
-1. Open `src/lib.rs` and find the re-export block. Try to name, without looking, the
+1. Open `crates/nrg/src/lib.rs` and find the re-export block. Try to name, without looking, the
    module each of these comes from: `Routes`, `Theme`, `AccessibleRole`, `UiProxy`,
    `TreeItem`. (Chapter sources list them if you get stuck.)
-2. In `src/ui.rs`, find the `Backend` trait and count the methods with default
+2. In `crates/nrg-core/src/ui.rs`, find the `Backend` trait and count the methods with default
    implementations. Categorize three of them into the three default flavors from
    Rule 3.
 3. Search the repository for `#![cfg` or `#[cfg(target_os` in `examples/` — there
    should be none in application logic. Understanding *why* that search is expected
    to come up empty is the point of this chapter.
 
-*Sources:* `src/lib.rs`, `src/ui.rs`, `src/widgets.rs`, `src/events.rs`,
-`src/app.rs`, `Cargo.toml`, `README.md` (layered architecture diagram),
+*Sources:* `crates/nrg/src/lib.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`,
+`crates/nrg/src/app.rs`, `Cargo.toml`, `README.md` (layered architecture diagram),
 `docs/guides/backend-development.md`.
 
 **Next:** [Chapter 5 — The Widget Model](ch-05-widget-model.md) →

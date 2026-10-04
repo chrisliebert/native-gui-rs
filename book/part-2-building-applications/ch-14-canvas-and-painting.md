@@ -217,8 +217,8 @@ designed so you never pay one before you need it.
 3. Reproduce the Vulkan demo's handle match and observe the `Mock` variant: run the
    example with default features and find where the token path is taken.
 
-*Sources:* `src/widgets.rs` (`CanvasScene`, `CanvasPrimitive`, `CanvasSurface`),
-`src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`, `vulkan_canvas_handle`),
+*Sources:* `crates/nrg-core/src/widgets.rs` (`CanvasScene`, `CanvasPrimitive`, `CanvasSurface`),
+`crates/nrg-core/src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`, `vulkan_canvas_handle`),
 `examples/gui_paint.rs`, `examples/canvas_api_prototype.rs`,
 `docs/design/canvas-api-rfc.md`, `docs/prds/prd-paint-app.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `docs/quality/testing-matrix.md`,

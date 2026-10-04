@@ -351,7 +351,7 @@ Two habits keep this table accurate as the lane grows:
 
 ## Try it
 
-1. Read the `create_widget` match in `src/backend/linux_gtk.rs` and locate the three
+1. Read the `create_widget` match in `crates/nrg-gtk/src/lib.rs` and locate the three
    composite widgets (TreeView, DataGrid, VulkanCanvas). For each, write one
    sentence on which shared-model contract is *not yet* fully native.
 2. Run the widget examples headlessly with the repository script
@@ -361,7 +361,7 @@ Two habits keep this table accurate as the lane grows:
    in another GTK app. Then read the async-read implementation and explain the
    bounded-iteration guard to a colleague.
 
-*Sources:* `src/backend/linux_gtk.rs`, `src/events.rs`, `src/ui.rs` (computed
+*Sources:* `crates/nrg-gtk/src/lib.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs` (computed
 layout hooks), `Cargo.toml`,
 `tests/gtk_contracts.rs`, `examples/gui_widget_calendar.rs`,
 `docs/guides/backend-development.md`,

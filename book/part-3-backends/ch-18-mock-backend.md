@@ -19,7 +19,7 @@ and the project's single most load-bearing quality instrument.
 
 ## What Mock is
 
-`src/backend/mock.rs` implements the same `Backend` trait as Win32 and GTK4 — all of
+`crates/nrg-mock/src/lib.rs` implements the same `Backend` trait as Win32 and GTK4 — all of
 it, with no display server, no toolkit, and no unsafe. It is **always compiled**
 (no feature gate), so the default `cargo test` run exercises a real backend, not a
 stub.
@@ -57,7 +57,7 @@ Three levels of testing use Mock, and each has a canonical shape in this reposit
 
 ### Level 1: unit tests on the shared model
 
-Inline `#[cfg(test)]` modules in `src/widgets.rs` and `src/ui.rs` use
+Inline `#[cfg(test)]` modules in `crates/nrg-core/src/widgets.rs` and `crates/nrg-core/src/ui.rs` use
 `MockBackend::default()` to exercise setters, guards, and state:
 
 ```rust
@@ -225,7 +225,7 @@ the same binaries serve as executable documentation of what each application doe
    through it, and observe which Mock-shaped assumption breaks. This is why the
    project forbids silent no-ops.
 
-*Sources:* `src/backend/mock.rs`, `tests/functional_flow.rs`, `docs/quality/test-plan.md`,
+*Sources:* `crates/nrg-mock/src/lib.rs`, `crates/nrg/tests/functional_flow.rs`, `docs/quality/test-plan.md`,
 `examples/mock_demo.rs`, `examples/mock_widget_*.rs`, `examples/mock_*.rs`.
 
 **Next:** [Chapter 19 — Win32: Real Controls on Windows](ch-19-win32-backend.md) →

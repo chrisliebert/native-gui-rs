@@ -401,8 +401,8 @@ all, and the shell's half is three lines that cannot go wrong quietly.
    dispatch one no-op event pass, and assert zero. Then find one place where the
    example currently violates it and fix it.
 
-*Sources:* `src/widgets.rs` (`TreeItem`, `DataGridModel`, `GridCell*`),
-`src/ui.rs` (content/selection/drag APIs), `examples/common/data_grid_demo.rs`,
+*Sources:* `crates/nrg-core/src/widgets.rs` (`TreeItem`, `DataGridModel`, `GridCell*`),
+`crates/nrg-core/src/ui.rs` (content/selection/drag APIs), `examples/common/data_grid_demo.rs`,
 `examples/common/file_manager_core.rs`, `examples/gui_widget_data_grid.rs`,
 `examples/common/csv_editor/**`, `tests/csv_interaction.rs`.
 

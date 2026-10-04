@@ -205,7 +205,7 @@ The promise the rest of this book examines, in exact terms:
 ## The name of this book
 
 The book is called *The Native Contract* because the library is, mechanically, a
-contract. `src/ui.rs` declares a trait — `Backend` — whose methods are the promises a
+contract. `crates/nrg-core/src/ui.rs` declares a trait — `Backend` — whose methods are the promises a
 platform implementation makes to your application: create this widget, set this
 value, deliver these events, return these native handles. Each backend signs the same
 contract; the test matrix checks who has actually kept which clause on which platform.

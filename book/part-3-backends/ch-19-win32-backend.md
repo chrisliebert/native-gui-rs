@@ -297,7 +297,7 @@ the site and, if user-visible, a note in `docs/reference/widget-reference.md`.**
 
 ## Try it
 
-1. In `src/backend/windows_win32.rs`, find `map_message_to_event` and list the
+1. In `crates/nrg-win32/src/lib.rs`, find `map_message_to_event` and list the
    `WM_BRIDGED_*` constants with the `UiEvent` each becomes.
 2. Trace `set_background_color` to its `WM_CTLCOLOR*` consumer and identify the
    release path for the old brush.
@@ -306,7 +306,7 @@ the site and, if user-visible, a note in `docs/reference/widget-reference.md`.**
    (`.github/workflows/ci.yml`) to see what gets compiled and tested beyond your
    host.
 
-*Sources:* `src/backend/windows_win32.rs`, `docs/guides/backend-development.md`,
+*Sources:* `crates/nrg-win32/src/lib.rs`, `docs/guides/backend-development.md`,
 `scripts/capture_windows_screenshots.ps1`, `.github/workflows/ci.yml`.
 
 **Next:** [Chapter 20 — GTK4: Real Controls on Linux](ch-20-gtk-backend.md) →

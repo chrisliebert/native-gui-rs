@@ -269,4 +269,4 @@ Before filing a bug or debugging deep native FFI code, run through this verifica
 
 ---
 
-*Sources:* `src/ui.rs`, `src/error.rs`, `src/backend/mock.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`, `src/async_ui.rs`.
+*Sources:* `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`, `crates/nrg-core/src/async_ui.rs`.

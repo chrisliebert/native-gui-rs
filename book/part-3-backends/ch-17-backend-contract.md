@@ -1,6 +1,6 @@
 # Chapter 17 — The Backend Contract
 
-This is the chapter the book is named for. The `Backend` trait in `src/ui.rs` is the
+This is the chapter the book is named for. The `Backend` trait in `crates/nrg-core/src/ui.rs` is the
 complete list of promises a platform makes to every application built on this
 library — and, read in reverse, the complete checklist for anyone implementing a new
 lane. This chapter walks the trait method-group by method-group, states the rules
@@ -51,7 +51,7 @@ documentation.
 ## The method groups
 
 Below, each group with its purpose and the guarantees that matter. Signatures are
-abbreviated; `src/ui.rs` is the reference for the exact list at the tracked version.
+abbreviated; `crates/nrg-core/src/ui.rs` is the reference for the exact list at the tracked version.
 
 The thirteen subsystems and the eight sections that teach them:
 
@@ -419,16 +419,16 @@ first.
 
 ## Try it
 
-1. Open `src/ui.rs` and count the trait methods with default bodies. Sort five of
+1. Open `crates/nrg-core/src/ui.rs` and count the trait methods with default bodies. Sort five of
    them into the three-flavor table without peeking at this chapter.
 2. Trace `set_selected_indices` from `Ui` through the Win32 and GTK implementations
-   in `src/backend/`. Identify the kind guard, the state update, and the native call
+   in one of the backend crates (`crates/nrg-mock`, `crates/nrg-win32`, `crates/nrg-gtk`, `crates/nrg-cocoa`). Identify the kind guard, the state update, and the native call
    in each.
 3. Sketch (on paper) the arms a `create_widget` match needs for the 30 `WidgetKind`
    variants on a toolkit of your choice. Then compare against the GTK mapping table
    in the `add-widget` skill and count what you forgot.
 
-*Sources:* `src/ui.rs` (`pub trait Backend`), `src/error.rs`,
+*Sources:* `crates/nrg-core/src/ui.rs` (`pub trait Backend`), `crates/nrg-core/src/error.rs`,
 `docs/guides/backend-development.md`, `docs/roadmaps/widget-expansion-roadmap.md`.
 
 **Next:** [Chapter 18 — The Mock Backend](ch-18-mock-backend.md) →

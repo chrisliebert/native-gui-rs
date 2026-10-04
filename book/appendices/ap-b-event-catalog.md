@@ -629,5 +629,5 @@ UiEvent::Task(TaskEvent) // Asynchronous background task notification
 
 ---
 
-*Sources:* `src/events.rs`, `src/ui.rs`, `src/async_ui.rs`, `docs/reference/widget-reference.md`.  
+*Sources:* `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/async_ui.rs`, `docs/reference/widget-reference.md`.  
 **See also:** Chapter 9 (*The Event Loop and Event Handling*), Chapter 15 (*Background Work and Threads*).

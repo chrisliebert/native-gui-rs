@@ -416,4 +416,4 @@ The following checklist summarizes the division of responsibility:
 
 ---
 
-*Sources:* `build.rs`, `Cargo.toml`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`, `.github/workflows/ci.yml`, `docs/quality/testing-matrix.md`.
+*Sources:* `crates/nrg/build.rs`, `Cargo.toml`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`, `.github/workflows/ci.yml`, `docs/quality/testing-matrix.md`.

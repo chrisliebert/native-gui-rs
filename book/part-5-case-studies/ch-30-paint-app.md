@@ -411,7 +411,7 @@ the paint application and its drawing backends.
   control after showing the secondary window. Because the main window had disabled
   its accelerators during modal presentation, keyboard events were swallowed silently.
 - **The Remediation:** String tables were placed behind strict mechanical hygiene
-  tests. The dialog manager in `src/backend/windows_win32.rs` was refactored to ensure
+  tests. The dialog manager in `crates/nrg-win32/src/lib.rs` was refactored to ensure
   that modal dialog creation explicitly delegates first-responder status to the
   initial editable child widget. Furthermore, headless test scenarios in `mock_paint.rs`
   were added to assert that mnemonic shortcuts (`Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`)

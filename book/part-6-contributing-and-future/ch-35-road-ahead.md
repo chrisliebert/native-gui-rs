@@ -94,9 +94,9 @@ Cocoa desktop lanes with the test matrix and screenshots (M1 Cocoa core runtime
 verified on Apple Silicon; 56/61 window-scoped screenshot examples captured, with
 two Vulkan cells unsupported and three captures pending; B-632, B-645, B-696);
 window state and geometry persistence (M14; the CAP-025 window-state contract,
-`src/window_state.rs`, B-269);
-threading contract hardening and concurrency model (M15; `src/async_ui.rs`,
-`src/ui.rs`, B-149); cross-platform native UI-thread event loop wake hooks (B-666)
+`crates/nrg-core/src/window_state.rs`, B-269);
+threading contract hardening and concurrency model (M15; `crates/nrg-core/src/async_ui.rs`,
+`crates/nrg-core/src/ui.rs`, B-149); cross-platform native UI-thread event loop wake hooks (B-666)
 unblocking worker tasks without waiting for organic user events via Win32 `WM_NRG_WAKE`,
 GTK4 `glib::MainContext::wakeup`, and Cocoa `CFRunLoopWakeUp(CFRunLoopGetMain())`,
 returning `UiEvent::TasksPending`; accessibility metadata with the Win32

@@ -83,7 +83,7 @@ not `DropDown`) was found and fixed during the cadence. What process prevents th
 next one?
 
 **Assessment.** This is the manuscript's most serious methodological exposure.
-`meta/STYLE.md` requires samples to be verified "against `src/`", and the polish log
+`meta/STYLE.md` requires samples to be verified "against the source", and the polish log
 records the spot-checks — but a spot-check is not a harness. *Finding BD-02 (Major):*
 no automated sample verification exists. **Remediation R-6** strengthens the policy
 (every non-trivial sample must name its source file or be a verified fragment) and
@@ -159,10 +159,10 @@ maintenance cost without reader benefit at this scale.
 
 **Q4.1 (Prof. Tanaka).** Is the library's public surface fully represented?
 
-**Assessment.** The board audited `src/lib.rs` exports against chapter coverage:
+**Assessment.** The board audited `crates/nrg/src/lib.rs` exports against chapter coverage:
 widgets, events, menus, error, app, routes, bindings, state, declarative, focus,
 access, theme, artprov, async, properties, advanced — all covered. One module is
-*absent from the manuscript entirely*: **`src/i18n.rs`** (CAP-003; locale fallback
+*absent from the manuscript entirely*: **`crates/nrg-core/src/i18n.rs`** (CAP-003; locale fallback
 chains, CLDR-lite plurals, portable number/date formatting, runtime locale switch,
 plus the `mock_i18n` walkthrough). *Finding BD-04 (Major):* a public capability with
 a shipped example that the book never mentions. **Remediation R-2** adds a
@@ -206,7 +206,7 @@ sentence now matches reality.
 | BD-01 | Major | Scope | Draft at ≈220 pp of the ≈500-page first-edition target | `meta/OUTLINE.md` totals | R-9 + B-377 (expansion program) |
 | BD-02 | Major | Verification | ~150 Rust samples never compiled; drift risk | `meta/STYLE.md` sample rules | R-6 policy + B-378 (harness spike) |
 | BD-03 | Major | Format claim | `mdbook serve book` claim unexecutable (no `book.toml`) | `book/README.md` | **Applied** (R-1) |
-| BD-04 | Major | Coverage | `src/i18n.rs` + `mock_i18n` absent from the manuscript | `src/lib.rs` exports | **Applied** (R-2) |
+| BD-04 | Major | Coverage | `crates/nrg-core/src/i18n.rs` + `mock_i18n` absent from the manuscript | `crates/nrg/src/lib.rs` exports | **Applied** (R-2) |
 | BD-05 | Major | Tooling | No automated book checks or CI wiring | repo checker precedent | **Applied** (R-3) |
 | BD-06 | Minor | Evidence | Working-set figures read as two claims across ch. 1/26 | ch. 1, ch. 26 | **Applied** (R-4) |
 | BD-07 | Minor | Pedagogy | Two part intros materially thinner than peers | Part I/VI intros | **Applied** (R-5) |

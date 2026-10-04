@@ -77,9 +77,9 @@ evidence rules. The families you will meet in this book and the docs:
 | Family | Scope | Shared model | Native application |
 |---|---|---|---|
 | `CAP-001` | Accessibility metadata (`AccessibilitySpec`, roles, states) | Implemented | Per-lane bridges track separately (Win32 `IAccessible` shipped; UIA on the roadmap; GTK/Cocoa per `B-205`…`B-207`) |
-| `CAP-002` (incl. `-c`) | Focus, tab order, keyboard/IME semantics | Implemented (`src/focus.rs`; `KeyDown`/`Char`/`CompositionChanged` contracts) | Native focus application per lane (`B-224`), IME behavior per lane |
+| `CAP-002` (incl. `-c`) | Focus, tab order, keyboard/IME semantics | Implemented (`crates/nrg-core/src/focus.rs`; `KeyDown`/`Char`/`CompositionChanged` contracts) | Native focus application per lane (`B-224`), IME behavior per lane |
 | `CAP-004` (incl. `-c`, `-d`) | Theming and stock art | Tokens, modes, capability queries, art provider implemented | Native theme application per lane (`B-230`); native art tier per lane |
-| `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors) | Implemented (`src/displays.rs`: capability query + typed `display_metrics` error) | Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` shipped with runtime tests; GTK/Cocoa lanes pending (`B-383`) |
+| `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors) | Implemented (`crates/nrg-core/src/displays.rs`: capability query + typed `display_metrics` error) | Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` shipped with runtime tests; GTK/Cocoa lanes pending (`B-383`) |
 | `CAP-026` | GPU host-surface discovery and degradation policy | Implemented baseline (`GpuSurfaceCapabilities`, strict/diagnostic/2D policy) | Win32/GTK4 advertise existing Vulkan hosts; Cocoa reports no surface; fallback execution is Mock-only; native fallback and Metal remain planned |
 | `PA-101` (`a`, `f`, …) | Paint-app workstream: canvas surfaces, close guards, and friends | Implemented pieces | Per-lane as designed |
 | `ADV-*` / `PG-*` | Advanced-control families (PropertyGrid, StyledText, WebView) | Gated; see Chapter 28 | Mixed: Mock + Win32 proven so far |
@@ -173,7 +173,7 @@ process artifact this project has to offer:
    above. Compare it with `CONTRIBUTING.md`'s checklist; note what you left out.
 
 *Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`,
-`docs/quality/test-plan.md`, `CONTRIBUTING.md`, `AGENTS.md`, `src/access.rs`, `src/theme.rs`,
-`src/focus.rs`, `src/artprov.rs`.
+`docs/quality/test-plan.md`, `CONTRIBUTING.md`, `AGENTS.md`, `crates/nrg-core/src/access.rs`, `crates/nrg-core/src/theme.rs`,
+`crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/artprov.rs`.
 
 **Next:** [Chapter 23 — Porting a Widget End to End](ch-23-porting-a-widget.md) →

@@ -14,7 +14,7 @@ Every desktop application interacts with a diverse population of users, includin
 
 ## 1. The Accessibility Architecture: Roles, Names, and States
 
-In web development, accessibility is frequently added via WAI-ARIA attributes on HTML tags. In native desktop development, each operating system exposes its own accessibility COM interfaces, DBus buses, or Objective-C protocols. To bridge these disparate subsystems without burdening application code with platform FFI, *nrg* defines a backend-agnostic semantic layer in `src/access.rs`:
+In web development, accessibility is frequently added via WAI-ARIA attributes on HTML tags. In native desktop development, each operating system exposes its own accessibility COM interfaces, DBus buses, or Objective-C protocols. To bridge these disparate subsystems without burdening application code with platform FFI, *nrg* defines a backend-agnostic semantic layer in `crates/nrg-core/src/access.rs`:
 
 ```mermaid
 flowchart LR
@@ -40,7 +40,7 @@ The core of the model consists of four structures:
 Every `WidgetKind` in the library is exhaustively mapped to a portable `AccessibleRole`:
 
 ```rust
-// From src/access.rs
+// From crates/nrg-core/src/access.rs
 let role = AccessibleRole::for_kind(spec.kind);
 assert_eq!(AccessibleRole::for_kind(WidgetKind::Button), AccessibleRole::Button);
 assert_eq!(AccessibleRole::for_kind(WidgetKind::DataGrid), AccessibleRole::Table);
@@ -131,7 +131,7 @@ On Windows, accessibility queries arrive asynchronously via the `WM_GETOBJECT` w
 In GTK4, the legacy ATK (Accessibility Toolkit) was retired in favor of native `GtkAccessible` interfaces built directly into `GtkWidget`. Every GTK4 control directly implements `GtkAccessible`. When *nrg* updates an accessible name:
 
 ```rust
-// Conceptual bridge in src/backend/linux_gtk.rs
+// Conceptual bridge in crates/nrg-gtk/src/lib.rs
 gtk_widget.update_property(&[
     gtk::accessible::Property::Label(&spec.accessibility.name.unwrap_or_default()),
     gtk::accessible::Property::Description(&spec.accessibility.description.unwrap_or_default()),
@@ -142,7 +142,7 @@ The GTK4 display server automatically synchronizes these properties over the sys
 
 ### macOS: NSAccessibility and Live Attribute Propagation
 
-On macOS, AppKit controls inherit from `NSAccessibilityElement` or conform to the informal `NSAccessibility` protocol. Rather than relying on static stubs, the Cocoa backend (`src/backend/macos_cocoa.rs`) implements direct, dynamic attribute propagation through `apply_accessible_metadata`:
+On macOS, AppKit controls inherit from `NSAccessibilityElement` or conform to the informal `NSAccessibility` protocol. Rather than relying on static stubs, the Cocoa backend (`crates/nrg-cocoa/src/lib.rs`) implements direct, dynamic attribute propagation through `apply_accessible_metadata`:
 
 - **Accessible names (`set_accessible_name`):** Dispatches `setAccessibilityLabel:` with an `NSString` containing the explicit name (or defaults to the widget's text caption). VoiceOver speaks this label when the user navigates to the control.
 - **Accessible descriptions (`set_accessible_description`):** Dispatches `setAccessibilityHelp:` with an `NSString` containing explanatory hints or tooltips.
@@ -324,4 +324,4 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 
 ---
 
-*Sources:* `src/access.rs`, `src/events.rs`, `src/widgets.rs`, `src/ui.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`, `tests/gtk_contracts.rs`, `tests/cocoa_contracts.rs`, `Cargo.toml`, `book/meta/defense-critical-review-2026-09-24.md`, `docs/backlog.md` (`B-507`, `B-663`, `B-720`, `B-721`).
+*Sources:* `crates/nrg-core/src/access.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`, `crates/nrg/tests/gtk_contracts.rs`, `crates/nrg/tests/cocoa_contracts.rs`, `Cargo.toml`, `book/meta/defense-critical-review-2026-09-24.md`, `docs/backlog.md` (`B-507`, `B-663`, `B-720`, `B-721`).

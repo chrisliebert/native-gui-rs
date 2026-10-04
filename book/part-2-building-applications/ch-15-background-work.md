@@ -294,8 +294,8 @@ the design:
    idle timer → serialize → background write → status on failure. Keep widget
    access entirely on the UI thread.
 
-*Sources:* `src/async_ui.rs`, `src/ui.rs` (`task_proxy`, `drain_task_commands`),
-`src/backend/*` (wake hooks), `examples/gui_background_tasks.rs`,
+*Sources:* `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` (`task_proxy`, `drain_task_commands`),
+`crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs` (wake hooks), `examples/gui_background_tasks.rs`,
 `examples/mock_background_tasks.rs`, `examples/gui_process_monitor.rs`,
 `examples/mock_process_monitor.rs`.
 

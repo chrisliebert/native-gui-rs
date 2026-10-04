@@ -262,7 +262,7 @@ identity rather than offering an unverified Undo.
    its stable record IDs, undo, and redo. Then identify which open CSV phases still
    block the model from becoming a saved native application.
 
-*Sources:* `src/ui.rs` (`app_data_dir`), `examples/common/todo_board.rs`,
+*Sources:* `crates/nrg-core/src/ui.rs` (`app_data_dir`), `examples/common/todo_board.rs`,
 `examples/common/file_manager_bookmarks.rs`, `examples/gui_preferences.rs`,
 `examples/common/calendar_planner_core.rs`, `examples/gui_calendar_planner.rs`,
 `examples/mock_calendar_planner.rs`, `examples/mock_todo_board.rs`,

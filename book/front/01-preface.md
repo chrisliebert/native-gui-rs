@@ -98,7 +98,7 @@ This book is a living document:
 1. **It lives in the repository** under `book/`, so any change to the library and its
    documentation can carry the corresponding book change in the same review.
 2. **Every chapter owns a set of source files.** `book/meta/SOURCES.md` maps each
-   chapter to the `src/`, `examples/`, and `docs/` files it documents. When those
+   chapter to the `crates/`, `examples/`, and `docs/` files it documents. When those
    files change visibly, the chapter is updated.
 3. **A style guide keeps many sessions coherent.** `book/meta/STYLE.md` fixes the
    voice, terminology, sample rules, and chapter structure; `book/meta/OUTLINE.md`
