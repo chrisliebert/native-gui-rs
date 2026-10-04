@@ -607,3 +607,198 @@ FRAMEWORK_METADATA: dict[str, dict[str, Any]] = {
         "missing_capabilities": ["zero-cost in-process widget layout", "direct compositor sync without webview IPC"],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# W2-L: Large-grid scenarios (BENCH-012 / B-783; contract BENCH-001/1.1.0)
+# ---------------------------------------------------------------------------
+#
+# The frozen constants below mirror `contract-v1.json` -> `w2_large_grid`.
+# `generate_w2l_trace` produces the canonical semantic trace whose FNV-1a
+# fingerprint and export digest are ground-truth fixtures: the Rust conformance
+# test in `crates/nrg/tests/benchmark_contracts.rs` recomputes the fingerprint
+# independently. No timing is taken here.
+
+W2L_SEED = 770
+W2L_ROWS = (10000, 100000, 1000000)
+W2L_COLUMNS = (8, 32)
+W2L_PROFILES = ("resident", "lazy")
+W2L_SCENARIOS = (
+    "populate",
+    "sequential_scroll",
+    "random_access",
+    "filter",
+    "sort",
+    "edit",
+    "update",
+    "loaded_trace",
+    "export_close",
+)
+W2L_SCROLL_ACTIONS = 1000
+W2L_JUMP_ACTIONS = 1000
+W2L_EDITS = 1000
+W2L_UPDATE_BATCHES = 600
+W2L_UPDATES_PER_BATCH = 100
+W2L_LOADED_PROBES = 1000
+W2L_EDIT_STRIDE = 7919
+W2L_UPDATE_STRIDE = 7919
+W2L_BAND_WIDTH = 8
+W2L_VIEWPORT_ROWS = 40
+W2L_PREDICATE_DIVISORS = (0, 100, 10, 1)
+W2L_EMPTY_LABEL = "0 rows"
+
+
+def w2l_scroll_top(i: int, rows: int) -> int:
+    """Sequential-scroll top index, `floor(i*(N-40)/999)` (contract W2-L)."""
+    return min((i * (rows - W2L_VIEWPORT_ROWS)) // (W2L_SCROLL_ACTIONS - 1), rows - W2L_VIEWPORT_ROWS)
+
+
+def w2l_jump_top(i: int, rows: int) -> int:
+    """Random-access jump top index (contract W2-L), first three overridden."""
+    if i == 0:
+        return 0
+    if i == 1:
+        return (rows - W2L_VIEWPORT_ROWS) // 2
+    if i == 2:
+        return rows - W2L_VIEWPORT_ROWS
+    return mix_64(W2L_SEED, i, 0) % (rows - (W2L_VIEWPORT_ROWS - 1))
+
+
+def w2l_band_start(i: int, columns: int) -> int:
+    """Horizontal band start, `8*(i mod (C/8))` (contract W2-L random access)."""
+    return W2L_BAND_WIDTH * (i % (columns // W2L_BAND_WIDTH))
+
+
+def w2l_edit_row(i: int, rows: int) -> int:
+    """Edited row for edit `i`, `(i*7919) mod N` (contract W2-L)."""
+    return (i * W2L_EDIT_STRIDE) % rows
+
+
+def w2l_update_row(j: int, rows: int) -> int:
+    """Updated row for update sequence `j`, `(j*7919) mod N` (contract W2-L)."""
+    return (j * W2L_UPDATE_STRIDE) % rows
+
+
+def w2l_update_sequence(batches: int = W2L_UPDATE_BATCHES,
+                        per_batch: int = W2L_UPDATES_PER_BATCH) -> int:
+    """Total update count for the sustained-update scenario."""
+    return batches * per_batch
+
+
+def w2l_last_write_wins(rows: int, batches: int = W2L_UPDATE_BATCHES,
+                        per_batch: int = W2L_UPDATES_PER_BATCH) -> dict[int, int]:
+    """Independent last-write-wins oracle: row -> winning sequence number `j`."""
+    applied: dict[int, int] = {}
+    for j in range(w2l_update_sequence(batches, per_batch)):
+        applied[w2l_update_row(j, rows)] = j
+    return applied
+
+
+def w2l_checkpoint_rows(rows: int) -> list[int]:
+    """Populate first/middle/last viewport top rows (contract W2-L)."""
+    return [0, (rows - W2L_VIEWPORT_ROWS) // 2, rows - W2L_VIEWPORT_ROWS]
+
+
+def w2l_predicate_matches(rows: int, divisor: int) -> list[int]:
+    """Matching row IDs in reset ascending order for one filter predicate.
+
+    `divisor == 0` is the always-false predicate (`"0 rows"`); `1` matches all.
+    """
+    if divisor == 0:
+        return []
+    return [r for r in range(rows) if r % divisor == 0]
+
+
+def w2l_export_bytes(rows: int, columns: int) -> bytes:
+    """Standalone export/close baseline: every seed row, ID order, no edits."""
+    return b"".join(w2l_row_bytes(r, columns) for r in range(rows))
+
+
+def w2l_row_bytes(row: int, columns: int) -> bytes:
+    """Canonical `[id,[cells]]`+LF row; identical to `w2_row_bytes`."""
+    return w2_row_bytes(row, columns)
+
+
+def generate_w2l_trace(rows: int = 10000, columns: int = 8,
+                       profile: str = "resident") -> tuple[list[list[Any]], bytes, str, str]:
+    """Generate the canonical W2-L semantic trace for one grid cell.
+
+    Nine independently reset scenarios are concatenated; every scenario is
+    introduced by a `["scenario", name]` record so the byte stream is
+    unambiguous. Update batches are summarized by identity (the per-update
+    row/value mapping is the independent oracle's job, not the trace's).
+
+    Returns (records, all_bytes, fingerprint_hex, sha256_hex).
+    """
+    assert rows in W2L_ROWS, f"rows must be one of {W2L_ROWS}"
+    assert columns in W2L_COLUMNS, f"columns must be one of {W2L_COLUMNS}"
+    assert profile in W2L_PROFILES, f"profile must be one of {W2L_PROFILES}"
+
+    trace: list[list[Any]] = []
+
+    trace.append(["scenario", "populate"])
+    for checkpoint in w2l_checkpoint_rows(rows):
+        trace.append(["checkpoint", checkpoint])
+
+    trace.append(["scenario", "sequential_scroll"])
+    for i in range(W2L_SCROLL_ACTIONS):
+        trace.append(["scroll", w2l_scroll_top(i, rows)])
+
+    trace.append(["scenario", "random_access"])
+    for i in range(W2L_JUMP_ACTIONS):
+        trace.append(["jump", w2l_jump_top(i, rows), w2l_band_start(i, columns)])
+
+    trace.append(["scenario", "filter"])
+    for divisor in W2L_PREDICATE_DIVISORS:
+        trace.append(["filter", divisor])
+
+    trace.append(["scenario", "sort"])
+    trace.append(["sort", 0])  # column3 asc, column0 desc, ID asc
+    trace.append(["sort", 1])  # column3 desc, column0 asc, ID asc
+
+    trace.append(["scenario", "edit"])
+    for i in range(W2L_EDITS):
+        trace.append(["edit", w2l_edit_row(i, rows), 1, f"edit{i}"])
+
+    trace.append(["scenario", "update"])
+    for b in range(W2L_UPDATE_BATCHES):
+        trace.append(["update-batch", b])
+
+    trace.append(["scenario", "loaded_trace"])
+    for i in range(W2L_LOADED_PROBES):
+        trace.append(["probe", i, mix_64(W2L_SEED, i, 0) % (rows - (W2L_VIEWPORT_ROWS - 1))])
+
+    trace.append(["scenario", "export_close"])
+    trace.append(["export", rows])
+    trace.append(["close"])
+
+    raw_lines = [
+        json.dumps(rec, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
+        for rec in trace
+    ]
+    all_bytes = b"".join(raw_lines)
+    fp = f"{fnv1a_64(all_bytes):016x}"
+    digest = sha256_hex(all_bytes)
+    return trace, all_bytes, fp, digest
+
+
+def w2l_oracle(rows: int = 10000, columns: int = 8,
+               profile: str = "resident") -> dict[str, Any]:
+    """Independent W2-L ground-truth oracle for one grid cell (no adapter code)."""
+    return {
+        "rows": rows,
+        "columns": columns,
+        "profile": profile,
+        "seed": W2L_SEED,
+        "checkpoint_rows": w2l_checkpoint_rows(rows),
+        "filter_counts": {
+            str(divisor): len(w2l_predicate_matches(rows, divisor))
+            for divisor in W2L_PREDICATE_DIVISORS
+        },
+        "empty_label": W2L_EMPTY_LABEL,
+        "edit_rows": [w2l_edit_row(i, rows) for i in range(W2L_EDITS)],
+        "edit_rows_distinct": len({w2l_edit_row(i, rows) for i in range(W2L_EDITS)}),
+        "update_last_write_wins": w2l_last_write_wins(rows),
+        "export_fingerprint": f"{fnv1a_64(w2l_export_bytes(rows, columns)):016x}",
+        "export_sha256": sha256_hex(w2l_export_bytes(rows, columns)),
+    }
