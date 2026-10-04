@@ -13,12 +13,14 @@ notices the missing content.
 This guard scans tracked text files for those signatures so a ``/dev-cycle``
 iteration (and CI) catches the corruption in the same pass that introduced it.
 
-The guard *detects*; it cannot *repair*. The safe repair is to restore from the
-last revision that predates the corrupting commit -- never from the corrupting
-commit and never from HEAD::
+The guard *detects*; it cannot *repair*. The safe repair is to read the good
+bytes from the last revision that predates the corrupting commit -- never from
+the corrupting commit and never from HEAD -- and write the file back with the
+normal file-write path. Use a read-only command; do **not** use
+``git restore``/``checkout``/``reset``::
 
     git log --numstat --format='%h %s' -40   # find the commit that shrank it
-    git restore --source=<corrupting_commit>^ -- <path>
+    git show <corrupting_commit>^:<path>     # read the good bytes, then write
 
 See the ``dev-cycle`` skill, "Corruption guard and repair".
 
@@ -268,7 +270,8 @@ def report(findings: list[dict]) -> int:
     print()
     print("Repair by restoring from the revision that predates the corrupting commit:")
     print("    git log --numstat --format='%h %s' -40")
-    print("    git restore --source=<corrupting_commit>^ -- <path>")
+    print("    git show <corrupting_commit>^:<path>   # read the good bytes, then write the file")
+    print("  (read + write; never git restore/checkout/reset)")
     return 1
 
 
