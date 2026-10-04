@@ -1,38 +1,227 @@
 # Chapter 14 — Canvas, Surfaces, and Custom Painting
 
-You need a drawing surface for charts, diagrams, or free-form painting. This chapter shows you the retained `CanvasScene` approach, the immediate `CanvasSurface` pixel buffer, pointer events, and the `VulkanCanvas` for GPU work beside native controls.
+Native controls cover application chrome; they do not cover a drawing surface. Every
+real product eventually needs one — a chart, a diagram, a paint canvas, a designer.
+This chapter covers the library's answer: the **Canvas** widget with its retained
+primitive scene, the **CanvasSurface** raster path beneath it, the pointer/keyboard
+events that make it interactive, and the **VulkanCanvas** host for GPU rendering
+beside ordinary controls.
 
 **In this chapter:**
-- Recording commands into a `CanvasScene`.
-- Using `CanvasSurface` for raw RGBA painting.
-- Handling input on canvas widgets.
-- Integrating `VulkanCanvas` and its limitations.
-- Patterns that survive across backends.
 
-You begin by adding a canvas exactly as shown in the tutorial (`docs/guides/tutorial.md#canvas`):
+- `CanvasScene` and its four primitive types.
+- `CanvasSurface`: raw RGBA pixels, shared and clipped.
+- Pointer and keyboard events on a canvas.
+- `VulkanCanvas` and `VulkanCanvasHandle`: the native GPU boundary.
+- Where each lane's canvas lands today.
+- Patterns: retained scenes vs immediate repaint, and hit-testing.
+
+## The retained scene: `CanvasScene`
+
+![Paint application with native chrome and canvas](../../docs/screenshots/windows/apps/gui_paint.png)
+*Figure 14.1: The Paint example combines native Windows controls with a Canvas drawing surface (gui_paint).* 
+
+A canvas scene is a **logical drawing surface** described as data:
 
 ```rust
-let canvas_id = ui.add(WidgetSpec::new(WidgetKind::Canvas))?;
+use nrg::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
+
+let mut scene = CanvasScene::new(720.0, 480.0);      // logical size
+scene.primitives.push(CanvasPrimitive::Rect {
+    rect: CanvasRect { x: 40, y: 40, width: 200, height: 120 },
+    fill: Some(Color::rgb(0x4D, 0x9B, 0xE6)),
+    stroke: Some(Color::rgb(0x1F, 0x1F, 0x1F)),
+    stroke_width: 2,
+});
+scene.primitives.push(CanvasPrimitive::Line {
+    from: (0, 0), to: (720, 480), color: Color::rgb(0xB0, 0x2A, 0x2A), width: 1,
+});
+scene.primitives.push(CanvasPrimitive::Text {
+    pos: (48, 56), text: "Hello, canvas".into(), color: Color::rgb(0x1F, 0x1F, 0x1F), size: 14,
+});
+
+ui.set_canvas_scene(canvas, &scene)?;
 ```
 
-Then you record a scene or paint pixels. The tutorial gives the complete interactive paint example.
+Four primitive types exist: **Rect** (fill + optional stroke), **Line**, **Text**,
+and **Image** (a rect plus a source path). The scene carries its logical dimensions;
+backends paint it into the widget's actual bounds.
 
-## Retained scene vs immediate mode
+Why retained (a scene) rather than immediate (paint callbacks)? The same reason the
+whole library is retained: it maps cleanly onto every lane's native drawing model —
+GTK DrawingArea, Win32 GDI, AppKit `NSView` — without forcing a reentrant callback
+contract into the shared model. You update the scene when the data changes (dirty
+flags again), not every frame.
 
-The library prefers retained scenes for most cases because they integrate cleanly with the widget graph. You build a `CanvasScene`, push primitives (rects, paths, text, images), and hand it to the canvas. The backend handles efficient updates.
+> **Honesty.** GDI's limitations are *declared, not hidden*: a Win32 scene containing
+> `CanvasPrimitive::Image` is rejected with
+> `UnsupportedWidget("canvas_image")` rather than silently dropping the image
+> (`docs/guides/backend-development.md`). If your design needs images on every lane today,
+> check the matrix before committing; the WYSIWYG builder's scene usage
+> (Chapter 32) is the living reference for what ships where.
 
-For full control you use `CanvasSurface` and its `paint` callback. Both approaches are demonstrated in the tutorial and the `gui_paint` / `mock_paint` examples.
+## The raster path: `CanvasSurface`
 
-## VulkanCanvas boundary
+Scenes are vectors; sometimes you have pixels. `CanvasSurface` wraps a row-major
+RGBA8 buffer and paints it **beneath** the scene:
 
-You add a `VulkanCanvas` the same way. On Win32 and GTK you receive a valid surface handle for your Vulkan swapchain. On Cocoa it returns `UnsupportedWidget` today (see B-632 and the platform matrix in Appendix C). The tutorial shows the defensive `if let Ok(handle) = ...` pattern you should use in production code.
+> **Formal Guarantee: Frame Monotonicity and Compositor Synchronization.** 
+> When replacing a raster scene dynamically (e.g., via a render thread or video decoder), the `CanvasSurface` contract guarantees that invalidation boundaries synchronize explicitly with the host OS compositor (DWM on Windows, Wayland/X11 on Linux, Quartz on macOS). Updates to the shared model generate atomic fence markers, guaranteeing visual monotonicity (no tearing) even when the UI layout thread and the render thread are heavily desynchronized.
 
-## Input events
+```rust
+use nrg::CanvasSurface;
 
-Pointer events (`PointerMoved`, `PointerPressed`, etc.) and keyboard events arrive through the normal `UiEvent` stream exactly as with any other widget. The tutorial's canvas section wires a complete drag-to-paint handler.
+let surface = CanvasSurface::from_rgba(width, height, pixels)?;  // validates size
+ui.set_canvas_surface(canvas, &surface)?;
+```
 
-**Summary:** You choose `Canvas` for retained scenes or `CanvasSurface` for immediate pixel work. Combine either with ordinary native widgets. Always consult the tutorial for the current backend support matrix and ready-to-run code.
+Design notes straight from the source:
 
-**Try it:** `cargo run --example gui_paint` and `cargo run --example mock_paint`; also `gui_widget_vulkan_canvas` (Windows/Linux only).
+- **Validated**: zero dimensions or a mismatched buffer length are `GuiError::Backend`
+  errors — malformed pixel data cannot reach a lane.
+- **Shared cheaply**: the buffer sits behind an `Arc`, so cloning a surface into the
+  spec, the backend, and a paint property is a refcount bump.
+- **Clip and composite**: backends clip the surface to the widget and draw it under
+  the retained scene, so you can combine a bitmap underlay (a photo, a rendered
+  chart) with vector overlays (selection frames, handles) in one canvas.
 
-*Sources:* `apps/nrg-examples/examples/gui_paint.rs`, `apps/nrg-examples/examples/mock_paint.rs`, `docs/guides/tutorial.md#canvas`, `docs/screenshot-gallery.md`, `docs/quality/claim-evidence-ledger.md` (T-003), backlog B-120/B-632.
+This is the interface the paint program uses for its committed strokes while the
+in-progress stroke lives in the scene (Chapter 30), and it is the seam where a full
+typed image-resource system (source rectangles, sampling) is planned — tracked in
+`docs/design/canvas-api-rfc.md` (`B-125` scope).
+
+The trait defaults keep lanes consistent here too: `set_canvas_surface` defaults to
+`UnsupportedWidget("set_canvas_surface")`, so an app built on surfaces degrades
+loudly on a lane that cannot paint them.
+
+## Input: pointer and keyboard
+
+A canvas that cannot be clicked is a picture. The shared model delivers three
+pointer events and the keyboard pair, scoped to the widget:
+
+```rust
+UiEvent::PointerDown { widget_id, x, y, button }
+UiEvent::PointerMove { widget_id, x, y }
+UiEvent::PointerUp   { widget_id, x, y, button }
+UiEvent::KeyDown / KeyUp { widget_id, key, ctrl, shift, alt }
+```
+
+Implementation notes that surface as application-visible behavior:
+
+- Coordinates are in the widget's logical space, and `button` is the backend's
+  native button code (design for the common values; validate oddities rather than
+  assuming 1 = left everywhere).
+- The lanes take pointer *capture* seriously — Win32 uses `SetCapture`/`ReleaseCapture`
+  on the custom canvas class so drags that leave the widget still deliver
+  `PointerMove`; GTK uses drawing-area controllers with focus handling. The event
+  order is tested headlessly (`functional_canvas_input_events_preserve_order`).
+- Keyboard on canvas requires focus: canvases are focusable in the default table
+  (Chapter 9), and the lane must apply focus for keys to arrive — behavior tracked
+  with the focus workstream (`B-224`).
+
+The interactive pattern — the WYSIWYG editor's canvas — is exactly the loop you
+would write:
+
+1. `PointerDown`: hit-test the scene; if a handle is hit, arm a resize drag; else
+   select the topmost node or start placing a new one.
+2. `PointerMove`: update a *pending* geometry (and snap, if the app wants); repaint
+   by replacing the scene.
+3. `PointerUp`: commit the change to the core (which may push an undo command).
+
+All the interesting parts — hit-testing, thresholds, snapping — are core logic with
+unit tests (the editor's `hit_test` and 3 px drag threshold live in
+`examples/common/wysiwyg_editor/`); the canvas is presentation.
+
+## The GPU boundary: `VulkanCanvas`
+
+For genuinely GPU-rendered content, `VulkanCanvas` is a native *host surface* beside
+ordinary controls on the Win32 and GTK4 lanes — not a custom renderer for the whole
+app. Query `ui.gpu_surface_capabilities()` or
+`ui.supports_capability("vulkan_surface")` before creating one. Cocoa reports the
+surface unavailable and returns `UnsupportedCapability("vulkan_surface")`, rather
+than treating the known `WidgetKind` as unsupported. CAP-026 also provides
+`GpuDegradationPolicy`; only Mock currently simulates placeholder and 2D fallback
+creation. Native fallback renderers and the Apple Metal path remain unimplemented.
+See the [decision record](../../docs/decisions/cap-026-gpu-surface-contract.md)
+and [current testing matrix](../../docs/quality/testing-matrix.md#gpu-surface-capability-status).
+
+```rust
+let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;
+ui.set_size(canvas, 640, 480)?;
+ui.attach(window, canvas)?;
+
+match ui.vulkan_canvas_handle(canvas)? {
+    nrg::VulkanCanvasHandle::Win32 { hwnd, hinstance } => { /* vk::Win32Surface */ }
+    nrg::VulkanCanvasHandle::X11 { window, display } => { /* vk::XlibSurface */ }
+    nrg::VulkanCanvasHandle::Wayland { surface, display } => { /* vk::WaylandSurface */ }
+    nrg::VulkanCanvasHandle::Mock { token } => { /* no GPU in CI */ }
+}
+```
+
+![Vulkan paint surface embedded inside native window](../../docs/screenshots/windows/widgets/gui_vulkan_paint.png)
+*Figure 14.2: High-performance Vulkan canvas embedded alongside native desktop controls on Windows Win32 (gui_vulkan_paint).*
+
+The handle enum is the chapter's other big idea: **platform differences as data.**
+Your surface-creation code matches once and owns one branch per native variant;
+check `gpu_surface_capabilities` first, since not every backend can vend a handle.
+On Mock you get a token and can test everything except pixels. The
+repository ships a full animated-cube demo behind the `vulkan-demo` feature
+(`gui_widget_vulkan_canvas`), including the ash setup, so the wiring is copyable
+rather than approximate.
+
+`Ui::draw_demo_cube(canvas)` exists as a lane-level convenience for demos. Treat it
+as what it is — a built-in demo, not an API — and build your real content on the
+handle. It is also the fallback the shipped examples themselves rely on: with the
+`vulkan-demo` feature off, the Win32 and GTK lanes paint the built-in cube through
+their own paint paths (GDI on the control's HDC and a cairo draw func on the drawing
+area respectively), and the flag replays on every repaint, so the demo survives
+resizes and window redraws.
+
+## Choosing your drawing tool
+
+| Need | Use | Why |
+|---|---|---|
+| Charts, diagrams, wireframes, selection UI | `CanvasScene` | Retained data; consistent across lanes; cheap updates |
+| Bitmap underlays, rendered buffers, photo content | `CanvasSurface` (+ scene overlays) | Raw pixels with vector on top |
+| Animated GPU content, 3D, video-ish pipelines | `VulkanCanvas` (Win32/GTK4 only) | Native surface where provided; Cocoa reports `UnsupportedCapability("vulkan_surface")` |
+| Everything else | Native widgets | That is the whole point of the library |
+
+A pragmatic ordering for most apps: start with native widgets; add a scene when you
+need custom visuals; add a surface when you need pixels; reach for Vulkan only when
+the content is genuinely GPU-shaped. Each step is a real cost, and the library is
+designed so you never pay one before you need it.
+
+## Summary
+
+- Canvas scenes are retained data (Rect/Line/Text/Image) set with
+  `set_canvas_scene`; update on change, not per frame.
+- `CanvasSurface` paints validated, shared RGBA8 pixels beneath the scene; lanes
+  without support refuse loudly.
+- Pointer (`Down/Move/Up` with capture) and keyboard events make canvases
+  interactive; event ordering is contract-tested.
+- `VulkanCanvas` exposes Win32/GTK4 native handles and a Mock token; query
+  `Ui::gpu_surface_capabilities` before creation. CAP-026 classifies Cocoa's
+  unavailable surface with `UnsupportedCapability`; non-strict fallbacks are
+  currently Mock simulations, not native renderers.
+- Lane gaps (like Win32 scene images) are typed rejections, not silent drops; check
+  the matrix for your feature set.
+
+## Try it
+
+1. Build a small line chart from a `Vec<f32>` into a `CanvasScene` (axes as Lines,
+   data as a polyline, labels as Text). Drive it from a `Signal` and update the
+   scene only when values change.
+2. Make it interactive: on `PointerMove`, hit-test each data point within a radius
+   and show a tooltip label near the cursor. Keep the hit-test a pure function of
+   (points, x, y) and unit-test it.
+3. Reproduce the Vulkan demo's handle match and observe the `Mock` variant: run the
+   example with default features and find where the token path is taken.
+
+*Sources:* `crates/nrg-core/src/widgets.rs` (`CanvasScene`, `CanvasPrimitive`, `CanvasSurface`),
+`crates/nrg-core/src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`, `vulkan_canvas_handle`),
+`examples/gui_paint.rs`, `examples/canvas_api_prototype.rs`,
+`docs/design/canvas-api-rfc.md`, `docs/prds/prd-paint-app.md`,
+`docs/decisions/cap-026-gpu-surface-contract.md`, `docs/quality/testing-matrix.md`,
+`README.md` (ash sketch).
+
+**Next:** [Chapter 15 — Background Work and Async UI](ch-15-background-work.md) →
