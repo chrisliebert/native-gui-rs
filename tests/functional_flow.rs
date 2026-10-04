@@ -1434,6 +1434,49 @@ fn functional_files_dropped_round_trips_on_mock() {
     );
 }
 
+#[test]
+fn functional_urls_and_text_dropped_round_trips_on_mock() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let rich_text = ui.create(WidgetKind::RichText, Some("Editor")).unwrap();
+    ui.set_file_drop_target(rich_text, true).unwrap();
+    assert!(ui.widget(rich_text).unwrap().file_drop_target);
+
+    let urls = vec![
+        "https://example.com/spec.md".to_string(),
+        "https://crates.io/crates/nrg".to_string(),
+    ];
+    ui.backend_mut().push_event(UiEvent::UrlsDropped {
+        widget_id: rich_text,
+        urls: urls.clone(),
+        offset: Some(42),
+    });
+    ui.backend_mut().push_event(UiEvent::TextDropped {
+        widget_id: rich_text,
+        text: "Dropped markdown snippet".to_string(),
+        offset: Some(108),
+    });
+
+    let mut seen = Vec::new();
+    ui.dispatch_events(|ev| seen.push(ev)).unwrap();
+    assert_eq!(
+        seen,
+        vec![
+            UiEvent::UrlsDropped {
+                widget_id: rich_text,
+                urls,
+                offset: Some(42),
+            },
+            UiEvent::TextDropped {
+                widget_id: rich_text,
+                text: "Dropped markdown snippet".to_string(),
+                offset: Some(108),
+            },
+        ]
+    );
+}
+
 // `app::run` resolves to the compiled-in backend, so this Mock-app test only
 // compiles when no native backend feature is active (mirrors the `app` module
 // cfg); the native lanes exercise the same loop through their own coverage.
