@@ -250,10 +250,13 @@ The `ngrs-mcp` stdio server exposes dedicated tools for AI pair-programming agen
 
 - `e2e_run`: Runs an E2E suite headlessly using `cargo test --features e2e`. Pass
   `"suite": "reference"` to target `tests/e2e_reference_suites.rs` instead of the
-  library unit suite (default `"lib"`).
-- `e2e_scenarios`: Lists registered scenario names discovered from the library,
-  harness, and reference suite sources, so an agent can find a runnable name
-  without reading the tests.
+  library unit suite (default `"lib"`). `scenario` is a cargo *test-name* filter —
+  use a name from `e2e_scenarios`'s `tests` list. A filter that matches nothing is
+  reported as `no_tests_matched: true` with a hint rather than a silent pass.
+- `e2e_scenarios`: Lists runnable `#[test]` names (`tests`) plus the registry
+  scenario names (`suites[].scenarios`) discovered from the library, harness, and
+  reference suite sources, so an agent can find a runnable name without reading
+  the tests.
 - `e2e_screenshot`: Inspects or executes scenario screenshot failure artifacts.
 - `e2e_tree`: Inspects the widget tree hierarchy from scenario artifacts.
 - `e2e_artifacts`: Lists a scenario's artifact bundle (`screenshot.png`,
@@ -266,12 +269,12 @@ bundle exists.
 
 Example MCP CLI usage:
 ```console
-# Discover scenario names
+# Discover runnable test names (tests) and registry scenario names (scenarios)
 cargo run -p ngrs-mcp -- --tool e2e_scenarios
 
-# Run a specific scenario headlessly (library suite, or the reference suite)
-cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"login_flow","backend":"mock"}'
-cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"notepad_e2e_flow","suite":"reference"}'
+# Run a specific test headlessly (library suite, or the reference suite)
+cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"e2e_tests","backend":"mock"}'
+cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"e2e_reference_notepad_suite","suite":"reference"}'
 
 # Inspect generated widget tree or the whole failure bundle
 cargo run -p ngrs-mcp -- --tool e2e_tree '{"scenario":"login_flow"}'
