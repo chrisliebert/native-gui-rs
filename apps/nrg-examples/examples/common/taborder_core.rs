@@ -128,6 +128,11 @@ impl TabOrderDemo {
         ui.attach(root, plan_list)?;
         ui.set_position(plan_list, 140, 186)?;
         ui.set_min_size(plan_list, 280, 86)?;
+        // The box is pinned as well as floored (B-877): a lane that sizes
+        // fixed geometry from `set_size` or the control's natural size (the
+        // Win32 automatic layout) ignores a minimum on its own and would
+        // paint the list over the Delete/Save row below it.
+        ui.set_size(plan_list, 280, 86)?;
         ui.set_data_list_items(
             plan_list,
             &[
@@ -194,6 +199,11 @@ impl TabOrderDemo {
         ui.attach(root, log_list)?;
         ui.set_position(log_list, 20, 482)?;
         ui.set_min_size(log_list, 0, 76)?;
+        // Pinned for the same reason as the plan list: without an explicit
+        // box the list takes its natural height and runs past the window's
+        // bottom edge instead of stopping at the authored row (B-877). 740 is
+        // the form's content width (780 px window, 20 px padding per side).
+        ui.set_size(log_list, 740, 76)?;
         ui.set_flex_grow(log_list, 1.0)?;
         ui.set_background_color(log_list, Color::rgb(0xFF, 0xFF, 0xFF))?;
         ui.set_focusable(log_list, false)?;
@@ -378,35 +388,110 @@ impl TabOrderDemo {
     }
 }
 
+/// The controls whose boxes the form pins with [`Ui::set_size`], in creation
+/// order, paired with the name used in diagnostics.
+fn pinned_controls(widgets: &TabOrderWidgets) -> [(WidgetId, &'static str); 6] {
+    [
+        (widgets.plan_list, "Plan list"),
+        (widgets.delete_button, "Delete"),
+        (widgets.save_button, "Save"),
+        (widgets.next_button, "Focus next"),
+        (widgets.prev_button, "Focus previous"),
+        (widgets.log_list, "Event log"),
+    ]
+}
+
+/// The authored rectangle `(x, y, width, height)` of a pinned control.
+fn pinned_rect<B: Backend>(ui: &Ui<B>, widget_id: WidgetId) -> Option<(i32, i32, i32, i32)> {
+    let spec = ui.widget(widget_id)?;
+    let (x, y) = spec.position?;
+    let (width, height) = spec.size?;
+    Some((x, y, width, height))
+}
+
+/// Reports every violation of the form's fixed-geometry contract (B-877).
+///
+/// The demo authors every control's box by hand, so a control the form pins
+/// with [`Ui::set_size`] must resolve to a positive rectangle at its authored
+/// position, two pinned boxes must never overlap, and the Plan list must end
+/// above the `Delete`/`Save` row. That last pair is the capture's defect: the
+/// Win32 automatic layout sizes fixed geometry from `set_size` (falling back
+/// to the control's natural size, never to a `set_min_size` floor), so a
+/// minimum-sized Plan list was rendered at its natural 320x180 and painted
+/// over the two buttons below it. An empty result means the geometry the
+/// native lanes render is the authored one.
+pub fn geometry_violations<B: Backend>(ui: &Ui<B>, widgets: &TabOrderWidgets) -> Vec<String> {
+    let mut violations = Vec::new();
+    let mut boxes: Vec<(WidgetId, &'static str, (i32, i32, i32, i32))> = Vec::new();
+    for (widget_id, name) in pinned_controls(widgets) {
+        match pinned_rect(ui, widget_id) {
+            None => violations.push(format!(
+                "{name}: box is not pinned — a `set_min_size` floor is ignored by lanes that \
+                 size fixed geometry from `set_size` or the control's natural size"
+            )),
+            Some((_, _, width, height)) if width <= 0 || height <= 0 => {
+                violations.push(format!("{name}: non-positive box {width}x{height}"));
+            }
+            Some(rect) => boxes.push((widget_id, name, rect)),
+        }
+    }
+    for (index, (id, name, (x, y, width, height))) in boxes.iter().copied().enumerate() {
+        for (other_id, other_name, (ox, oy, ow, oh)) in boxes[index + 1..].iter().copied() {
+            let overlaps =
+                x < ox + ow && ox < x + width && y < oy + oh && oy < y + height;
+            if overlaps {
+                violations.push(format!(
+                    "{name} (#{}) overlaps {other_name} (#{})",
+                    id.0, other_id.0
+                ));
+            }
+        }
+    }
+    if let (Some((_, plan_y, _, plan_height)), Some((_, delete_y, _, _)), Some((_, save_y, _, _))) = (
+        pinned_rect(ui, widgets.plan_list),
+        pinned_rect(ui, widgets.delete_button),
+        pinned_rect(ui, widgets.save_button),
+    ) {
+        let row_top = delete_y.min(save_y);
+        if plan_y + plan_height > row_top {
+            violations.push(format!(
+                "Plan list bottom {} runs into the Delete/Save row at y={row_top}",
+                plan_y + plan_height
+            ));
+        }
+    }
+    violations
+}
+
 #[cfg(test)]
-mod geometry_probe {
+mod tests {
     use super::*;
     use nrg::backend::mock::MockBackend;
 
     #[test]
-    fn dump_geometry() {
+    fn fixed_geometry_boxes_are_pinned_positive_and_disjoint() {
         let mut ui = Ui::new(MockBackend::default());
-        let demo = TabOrderDemo::build(&mut ui).expect("build");
-        let w = demo.widgets;
-        ui.compute_layout(w.window, 780.0, 580.0)
-            .expect("compute layout");
-        let dump = |id: WidgetId, name: &str| {
-            let spec = ui.widget(id).expect("widget");
-            println!("PROBE {name:<20} pos={:?} size={:?}", spec.position, spec.size);
-        };
-        dump(w.root, "root");
-        dump(w.name_input, "name_input");
-        dump(w.email_input, "email_input");
-        dump(w.newsletter, "newsletter");
-        dump(w.legacy_check, "legacy_check");
-        dump(w.plan_list, "plan_list");
-        dump(w.delete_button, "delete_button");
-        dump(w.save_button, "save_button");
-        dump(w.notes_label, "notes_label");
-        dump(w.next_button, "next_button");
-        dump(w.prev_button, "prev_button");
-        dump(w.status, "status");
-        dump(w.order_label, "order_label");
-        dump(w.log_list, "log_list");
+        let demo = TabOrderDemo::build(&mut ui).expect("the tab-order demo builds");
+        let violations = geometry_violations(&ui, &demo.widgets);
+        assert!(violations.is_empty(), "{violations:#?}");
+    }
+
+    #[test]
+    fn plan_list_ends_above_the_delete_and_save_row() {
+        let mut ui = Ui::new(MockBackend::default());
+        let demo = TabOrderDemo::build(&mut ui).expect("the tab-order demo builds");
+        let widgets = demo.widgets;
+        let (_, plan_y, _, plan_height) =
+            pinned_rect(&ui, widgets.plan_list).expect("plan list box is pinned");
+        let (_, delete_y, _, _) =
+            pinned_rect(&ui, widgets.delete_button).expect("delete button box is pinned");
+        let (_, save_y, _, _) =
+            pinned_rect(&ui, widgets.save_button).expect("save button box is pinned");
+        assert!(
+            plan_y + plan_height <= delete_y.min(save_y),
+            "Plan list bottom {} must stay above the Delete/Save row at y={}",
+            plan_y + plan_height,
+            delete_y.min(save_y)
+        );
     }
 }
