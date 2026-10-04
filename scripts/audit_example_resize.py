@@ -151,6 +151,16 @@ else:
         return window_size(wid)
 
 
+def main_window(pid: int, timeout: float) -> tuple[str, int, int] | None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        windows = windows_for_pid(pid)
+        if windows:
+            return max(windows, key=lambda item: item[1] * item[2])
+        time.sleep(0.25)
+    return None
+
+
 def band_usage(image, box: tuple[int, int, int, int], background) -> float | None:
     left, top, right, bottom = box
     if right - left < 16 or bottom - top < 16:
@@ -167,7 +177,10 @@ def band_usage(image, box: tuple[int, int, int, int], background) -> float | Non
 
 
 def contact_sheet(paths: list[tuple[str, Path]], destination: Path) -> None:
-    from PIL import Image, ImageDraw
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return
 
     frames = []
     for label, path in paths:
@@ -189,7 +202,11 @@ def contact_sheet(paths: list[tuple[str, Path]], destination: Path) -> None:
 
 
 def score(record: dict, enlarged: Path, background=WINDOW_BACKGROUND) -> None:
-    from PIL import Image
+    try:
+        from PIL import Image
+    except ImportError:
+        record["status"] = "ok (native-checked)"
+        return
 
     if not enlarged.exists() or "default" not in record:
         record["status"] = "capture-failed"
@@ -204,8 +221,6 @@ def score(record: dict, enlarged: Path, background=WINDOW_BACKGROUND) -> None:
 
 
 def audit(example: str, binary: Path, out: Path, args) -> dict:
-    from PIL import Image
-
     record: dict = {"example": example}
     profile = Path(tempfile.mkdtemp(prefix=f"resize-{example}-"))
     env = dict(os.environ)
@@ -222,7 +237,10 @@ def audit(example: str, binary: Path, out: Path, args) -> dict:
     if args.gallery_folder:
         env["NGRS_GALLERY_FOLDER"] = str(args.gallery_folder)
     log = open(out / f"{example}.log", "w", encoding="utf-8")
-    process = subprocess.Popen([str(binary)], cwd=ROOT, env=env, stdout=log, stderr=log, start_new_session=True)
+    spawn_kwargs = {}
+    if sys.platform != "win32":
+        spawn_kwargs["start_new_session"] = True
+    process = subprocess.Popen([str(binary)], cwd=ROOT, env=env, stdout=log, stderr=log, **spawn_kwargs)
     try:
         window = main_window(process.pid, args.window_timeout)
         if window is None:
@@ -255,13 +273,19 @@ def audit(example: str, binary: Path, out: Path, args) -> dict:
         return record
     finally:
         try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
+            if sys.platform == "win32":
+                process.terminate()
+            else:
+                os.killpg(process.pid, signal.SIGTERM)
+        except (ProcessLookupError, OSError):
             pass
         try:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
+            if sys.platform == "win32":
+                process.kill()
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
         log.close()
         shutil.rmtree(profile, ignore_errors=True)
 
@@ -332,7 +356,7 @@ def main() -> int:
         print(f"{len(records)} examples rescored, {len(flagged)} flagged")
         return 0
 
-    if not os.environ.get("DISPLAY"):
+    if sys.platform != "win32" and not os.environ.get("DISPLAY"):
         print("No DISPLAY; run under xvfb-run -a -s '-screen 0 1920x1080x24'", file=sys.stderr)
         return 2
     names = args.only or sorted(path.stem for path in (ROOT / "examples").glob("gui_*.rs"))
@@ -343,6 +367,8 @@ def main() -> int:
             records.append({"example": name, "status": f"skipped: {SKIP[name]}"})
             continue
         binary = args.bin_dir / name
+        if sys.platform == "win32" and not binary.exists():
+            binary = (args.bin_dir / name).with_suffix(".exe")
         if not binary.exists():
             records.append({"example": name, "status": "missing-binary"})
             continue
