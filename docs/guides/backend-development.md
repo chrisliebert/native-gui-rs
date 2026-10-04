@@ -84,9 +84,9 @@ focus transitions or assistive-technology behavior.
 uses `PeekMessageW(PM_REMOVE)`.
 
 **Window properties.** Static procedures have no access to the backend, so
-state crosses that boundary through properties: `NGRS_BG_BRUSH` (answered from
-`WM_CTLCOLOR*`), `NGRS_CONTEXT_MENU`, `NGRS_CANVAS_SCENE` (an owned box freed
-on replace and in `WM_DESTROY`), and `NGRS_A11Y` (the accessibility snapshot
+state crosses that boundary through properties: `NRG_BG_BRUSH` (answered from
+`WM_CTLCOLOR*`), `NRG_CONTEXT_MENU`, `NRG_CANVAS_SCENE` (an owned box freed
+on replace and in `WM_DESTROY`), and `NRG_A11Y` (the accessibility snapshot
 served by `WM_GETOBJECT`).
 
 **Subclassing.** `SetWindowLongPtrW(GWLP_WNDPROC)` wraps the DataGrid, its
@@ -101,13 +101,13 @@ scenes containing images are rejected with
 `UnsupportedWidget("canvas_image")`.
 
 **Accessibility (B-206/B-221).** Every widget stores an `A11ySnapshot` in the
-`NGRS_A11Y` property and answers `WM_GETOBJECT` with an `IAccessible`
+`NRG_A11Y` property and answers `WM_GETOBJECT` with an `IAccessible`
 (`#[windows::core::implement]`, implemented for the macro-generated
 `NgrsAccessible_Impl` wrapper) built from it; the `set_enabled` and
 `set_accessible_*` paths update the snapshot live. Backend-owned window
 classes (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`) answer
 from `window_proc`/`data_grid_window_proc`; standard controls get a chained
-subclass (`NGRS_A11Y_ORIG_PROC`, composed with the Enter/cursor subclasses)
+subclass (`NRG_A11Y_ORIG_PROC`, composed with the Enter/cursor subclasses)
 that serves the same snapshot. The object answers name/description/role/
 state/default action from the shared model and delegates the rest to the
 system standard accessible object (`CreateStdAccessibleObject`), so item

@@ -69,15 +69,15 @@ Win32 controls do not maintain internal CSS styles. Coloration is driven by pare
 In `crates/nrg-win32/src/lib.rs`:
 1. **Brush Lifecycle and Property Storage**:
    When a theme is applied, background and surface brushes are created via `CreateSolidBrush(RGB(...))` and stored as window properties:
-   - `NGRS_BG_BRUSH`: Handle to the `HBRUSH` for the control's background.
-   - `NGRS_BG_COLOR`: Packed `COLORREF` representing background RGB.
-   - `NGRS_FG_COLOR`: Packed `COLORREF` representing foreground text RGB.
-   Any pre-existing GDI brush stored in `NGRS_BG_BRUSH` is destroyed via `DeleteObject` prior to replacement. All brushes are freed on `WM_DESTROY` or widget removal.
+   - `NRG_BG_BRUSH`: Handle to the `HBRUSH` for the control's background.
+   - `NRG_BG_COLOR`: Packed `COLORREF` representing background RGB.
+   - `NRG_FG_COLOR`: Packed `COLORREF` representing foreground text RGB.
+   Any pre-existing GDI brush stored in `NRG_BG_BRUSH` is destroyed via `DeleteObject` prior to replacement. All brushes are freed on `WM_DESTROY` or widget removal.
 
 2. **WM_ERASEBKGND**:
    Top-level windows and containers handle `WM_ERASEBKGND` by filling the client rectangle with the active theme background brush:
    ```rust
-   let brush = GetPropW(hwnd, NGRS_BG_BRUSH);
+   let brush = GetPropW(hwnd, NRG_BG_BRUSH);
    FillRect(hdc, &client_rect, brush);
    ```
 
@@ -209,7 +209,7 @@ impl<B: Backend> Ui<B> {
 
 ## 8. Resource Invariants and Cleanup
 
-1. **GDI Leak Prevention**: In Win32, whenever an existing window has an `NGRS_BG_BRUSH` replaced or destroyed, `DeleteObject` **MUST** be executed immediately.
+1. **GDI Leak Prevention**: In Win32, whenever an existing window has an `NRG_BG_BRUSH` replaced or destroyed, `DeleteObject` **MUST** be executed immediately.
 2. **DWM Safety**: Title bar dark mode calls must gracefully tolerate pre-Windows 10 build 17763 runtimes where `DWMWA_USE_IMMERSIVE_DARK_MODE` is unsupported.
 3. **CSS Class Sanitization**: When a widget is removed from the GTK hierarchy or overrides are cleared, all dynamically generated CSS classes must be unhooked.
 4. **Theme Persistence Across Widget Creation**: Widgets created *after* `set_theme` has been invoked MUST inherit the active theme tokens on initial display without requiring manual re-application.
