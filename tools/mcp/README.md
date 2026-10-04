@@ -41,12 +41,15 @@ cargo run -p ngrs-mcp -- --tool run_lane --args-file lane.json
 # Run a headless mock walkthrough and read its PASS/FAIL summary.
 cargo run -p ngrs-mcp -- --tool example_run --args-file example.json
 
-# Run an E2E test scenario headlessly.
+# Run an E2E test scenario headlessly (suite: lib or reference).
 cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"notepad_save"}'
+cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"notepad_e2e_flow","suite":"reference"}'
 
-# Inspect an E2E failure screenshot or tree artifact.
+# Discover registered scenario names, then inspect a failure bundle.
+cargo run -p ngrs-mcp -- --tool e2e_scenarios
 cargo run -p ngrs-mcp -- --tool e2e_screenshot '{"scenario":"notepad_save"}'
 cargo run -p ngrs-mcp -- --tool e2e_tree '{"scenario":"notepad_save"}'
+cargo run -p ngrs-mcp -- --tool e2e_artifacts '{"scenario":"notepad_save"}'
 
 # CI-style structural check of the table.
 cargo run -p ngrs-mcp -- --tool backlog_validate
@@ -125,9 +128,11 @@ to the checkout that contains this crate). The first three are read-only; the
 | `run_lane` | `lane` (id from the plan), optional `timeout` (1–1800 s), `tail_lines` (1–400) | `status` (`passed`/`failed`/`timeout`/`spawn_error`), `exit_code`, `duration_ms`, `summary_lines`, `failing_tests`, `first_error`, `tail`, `log_path`. Exec. |
 | `gallery_verify` | optional `timeout`, `tail_lines` | Same shape as `run_lane` for the `gallery_verify` lane. Exec, effectively read-only. |
 | `example_run` | `name` (`mock_*`), optional `args` (≤16 simple tokens), `timeout`, `tail_lines` | Same shape as `run_lane`, plus the walkthrough's `[pass]`/`[fail]` summary lines. Exec. |
-| `e2e_run` | optional `scenario`, optional `backend` (`mock`/`gtk`/`win32`/`cocoa`), `timeout`, `tail_lines` | Runs E2E scenarios headlessly using `cargo test --features e2e` with backend selection via `NRG_E2E_BACKEND`; returns status, failing tests, and artifacts existence. Exec. |
-| `e2e_screenshot` | `scenario`, optional `timeout`, `tail_lines` | Inspects or executes an E2E scenario screenshot artifact (`target/nrg-e2e/<scenario>/screenshot.png`); returns existence, relative path, and byte count. Exec. |
-| `e2e_tree` | `scenario`, optional `timeout`, `tail_lines` | Inspects or executes an E2E scenario widget hierarchy artifact (`target/nrg-e2e/<scenario>/widget_tree.txt`); returns existence, relative path, and tree text. Exec. |
+| `e2e_run` | optional `scenario`, optional `backend` (`mock`/`gtk`/`win32`/`cocoa`), optional `suite` (`lib` default, or `reference` for `tests/e2e_reference_suites.rs`), `timeout`, `tail_lines` | Runs E2E scenarios headlessly using `cargo test --features e2e` with backend selection via `NRG_E2E_BACKEND`; returns suite, status, failing tests, and artifacts existence. Exec. |
+| `e2e_screenshot` | `scenario`, optional `timeout`, `tail_lines` | Inspects or executes an E2E scenario screenshot artifact (`<artifacts-root>/<scenario>/screenshot.png`); returns existence, relative path, and byte count. Exec. |
+| `e2e_tree` | `scenario`, optional `timeout`, `tail_lines` | Inspects or executes an E2E scenario widget hierarchy artifact (`<artifacts-root>/<scenario>/widget_tree.txt`); returns existence, relative path, and tree text. Exec. |
+| `e2e_artifacts` | `scenario`, optional `timeout`, `tail_lines` | Lists a scenario's artifact bundle (`files` with name/bytes, `has_screenshot`, `has_widget_tree`) and previews `error.txt` plus the last `tail_lines` of `events.log`; runs the scenario first when no bundle exists. Exec. |
+| `e2e_scenarios` | none | `count`, `scenarios`, `suites` (suite, path, scenarios) — registered names from a static scan of `src/e2e.rs`, `src/e2e/harness.rs`, and `tests/e2e_reference_suites.rs`. Read-only. |
 | `widget_props` | optional `kind` (exact `WidgetKind` name), optional `property` (exact `WidgetProperty` name) | The property applicability matrix: `properties` (name, `operation`, supported `kinds`), `universal` operations, and — with `kind` — the `applicable`/`applicable_operations` lists. Read-only. |
 | `ui_snippet` | `style` (`ui`/`node`), `title`, `root` (Window node tree: `id`, `kind`, `text`, `attrs`, `children`), optional `bindings` | `code` (compiling `ui!` / `Node` / `Bindings` Rust), `ids`, `notes`. Attributes are validated against the `WidgetProperty` table. Pure. |
 | `design_validate` | `path` (repository-relative) or `design` (inline object/string) | `valid`, `error_count`, path-addressed `errors`, and a `summary` (schema/version/title/dims/node count/kind histogram). Read-only. |
@@ -226,21 +231,24 @@ Three tool classes, each with enforced defaults (design source:
 `docs/spikes/mcp-development-acceleration.md` section 5):
 
 1. **Read tools** - `widget_catalog`, `example_parity`, `backlog_query`,
-   `verification_plan`: no side effects, always enabled, every answer
-   computed from the checkout passed as `--repo-root`. The authoring tools
-   (`widget_props`, `ui_snippet`, `design_validate`, `design_to_rust`,
+   `verification_plan`, `e2e_scenarios`: no side effects, always enabled, every
+   answer computed from the checkout passed as `--repo-root`. The authoring
+   tools (`widget_props`, `ui_snippet`, `design_validate`, `design_to_rust`,
    `new_example_pair`) belong to the same class: pure generators and
    read-only validators that return text and never write files.
 2. **Mutate tools** - `backlog_claim`, `backlog_update`, `backlog_append`:
    confined to `docs/backlog.md`, serialized under an advisory lock (re-read
    under the lock, verify-after-write, never delete), and every write returns
    the row's diff. `backlog_validate` is the read-only view of the same rules.
-3. **Exec tools** - `run_lane`, `gallery_verify`, `example_run`: commands
+3. **Exec tools** - `run_lane`, `gallery_verify`, `example_run`,
+   `e2e_run`, `e2e_screenshot`, `e2e_tree`, `e2e_artifacts`: commands
    come from the fixed allowlist in `src/verify.rs`, never from tool input;
    the repository root is pinned as the working directory; runs get a timeout
    with kill, capped output, and a full log under `target/mcp-exec/`.
    `example_run` accepts `mock_*` walkthroughs only - a `gui_*` request is a
-   typed refusal because the tier never opens interactive windows unattended.
+   typed refusal because the tier never opens interactive windows unattended;
+   the `e2e_*` tools run the opt-in `e2e` suites headlessly and only read
+   (never delete) artifacts under the harness artifacts root.
 
 Non-negotiables: stdio transport only (the server is a child process of your
 editor session and stops with it), no network access, nothing read outside
