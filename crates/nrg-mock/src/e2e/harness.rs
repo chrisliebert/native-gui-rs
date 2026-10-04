@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use nrg_core::MockBackend;
+use crate::MockBackend;
 use nrg_core::error::GuiResult;
 use nrg_core::events::UiEvent;
 use nrg_core::ui::{Backend, LoopFlow, Ui};
