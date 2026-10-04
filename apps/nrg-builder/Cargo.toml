@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 description = "NRG visual GUI builder application"
 license.workspace = true
+publish = false
 
 [dependencies]
 nrg = { workspace = true, features = ["serde"] }

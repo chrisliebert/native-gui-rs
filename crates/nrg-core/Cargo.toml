@@ -5,6 +5,12 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Core abstraction, widget model, and layout engine for NRG"
 license.workspace = true
+include = [
+  "src/**/*.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
 
 [dependencies]
 taffy = { workspace = true }
