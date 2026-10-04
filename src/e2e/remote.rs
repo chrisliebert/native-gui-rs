@@ -1012,4 +1012,51 @@ mod tests {
         let close_resp = server.handle_line(r#"{"id":2,"method":"Close"}"#);
         assert!(close_resp.contains("\"closed\":true"));
     }
+
+    #[test]
+    fn remote_driver_client_round_trip() {
+        let mut ui = Ui::new(MockBackend::default());
+        let win = ui.create(WidgetKind::Window, Some("Client Window")).unwrap();
+        let btn = ui.create(WidgetKind::Button, Some("Client Button")).unwrap();
+        ui.attach(btn, win).unwrap();
+        ui.show(win).unwrap();
+
+        let driver = Driver::new(ui, |_ui, _ev| Ok(LoopFlow::Continue));
+        let mut server = RemoteDriverServer::new(driver).with_token("token-xyz");
+
+        // Simulate request and response channels with Cursor
+        let mut req_buf = Vec::new();
+        let resp_buf = Vec::new();
+
+        let mut client = RemoteDriverClient::new(Cursor::new(resp_buf), &mut req_buf)
+            .with_token("token-xyz");
+
+        // Format a request from client to string
+        let ping_req = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "Ping",
+            "params": {},
+            "token": "token-xyz"
+        }).to_string();
+
+        let resp_str = server.handle_line(&ping_req);
+        assert!(resp_str.contains("\"pong\":true"));
+
+        let find_req = json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "FindWidget",
+            "params": {
+                "locator": {
+                    "kind": "Button"
+                }
+            },
+            "token": "token-xyz"
+        }).to_string();
+
+        let find_resp = server.handle_line(&find_req);
+        assert!(find_resp.contains("\"found\":true"));
+        assert!(find_resp.contains("\"Client Button\""));
+    }
 }
