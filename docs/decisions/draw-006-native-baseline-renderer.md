@@ -13,7 +13,7 @@ DRAW-006 establishes the **native baseline renderer parity** contract for `Widge
 The core principle of `nrg` is that applications write UI logic once, using native OS controls everywhere. For custom 2D graphics, this requires that a single immutable `CanvasScene` (composed of canonical `CanvasCommand` display lists from DRAW-004) renders identically on:
 - **Linux (GTK4):** Cairo 2D vector context (`cairo_t`) + Pango.
 - **Windows (Win32):** Direct2D 1.1 hardware render target (`ID2D1HwndRenderTarget`) + DirectWrite + WIC (selected in DRAW-005).
-- **macOS (Cocoa):** Flipped AppKit view (`NGRSCanvasView`) + Core Graphics (`CGContextRef`) + Core Text.
+- **macOS (Cocoa):** Flipped AppKit view (`NRGCanvasView`) + Core Graphics (`CGContextRef`) + Core Text.
 - **Headless / CI:** `MockBackend` per-canvas state tracking + software reference rasterizer (`tiny-skia`).
 
 The native renderers act as pure replayers: they consume the display list during OS-driven paint passes, preserve retained scenes across system expose/minimize/resize events, respect damage regions, and contain all platform errors at FFI boundaries.
@@ -45,7 +45,7 @@ flowchart LR
 
 ### 2.2 Windows (Win32 / Direct2D)
 
-- **Widget:** Custom Win32 window class `NgrsCanvas` (`CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS`).
+- **Widget:** Backend-owned child window painted by the shared `window_proc` (`WM_PAINT`); no dedicated canvas window class is registered.
 - **Paint Hook:** `WM_PAINT` message in `window_proc`.
   - Calls `BeginPaint(hwnd, &mut ps)`.
   - Binds or validates the `ID2D1HwndRenderTarget`.
@@ -58,10 +58,10 @@ flowchart LR
 
 ### 2.3 macOS (Cocoa / Core Graphics)
 
-- **Widget:** Runtime-declared `NSView` subclass: `NGRSCanvasView`.
+- **Widget:** Runtime-declared `NSView` subclass: `NRGCanvasView`.
 - **Paint Hook:** `drawRect:(NSRect)dirtyRect` method override.
   - Extracts the active `CGContextRef` from `NSGraphicsContext.currentContext`.
-  - **Flipped Coordinate Invariant:** `NGRSCanvasView` overrides `isFlipped -> BOOL` to return `YES`. This transforms AppKit's native bottom-left coordinate system into a top-left origin, aligning directly with Win32 and GTK without manual per-primitive Y-inversion math.
+  - **Flipped Coordinate Invariant:** `NRGCanvasView` overrides `isFlipped -> BOOL` to return `YES`. This transforms AppKit's native bottom-left coordinate system into a top-left origin, aligning directly with Win32 and GTK without manual per-primitive Y-inversion math.
 - **State Storage:** Thread-local canvas registry keyed by view pointer or `WidgetId`.
 - **Invalidation:** Triggered via `[view setNeedsDisplayInRect:dirtyRect]`.
 
@@ -159,7 +159,7 @@ When a `WidgetKind::Canvas` is removed via `Ui::remove(canvas_id)`:
 1. **Immediate Resource Release:**
    - GTK: Disconnect draw function, drop `Rc<RefCell<GtkCanvasState>>`.
    - Win32: Destroy window `HWND`, release `ID2D1HwndRenderTarget`, brushes, geometries, and reclaim the scene stored in the `NRG_CANVAS_SCENE` window property.
-   - Cocoa: Remove `NGRSCanvasView` from superview, deregister from thread-local canvas map, release retained Core Graphics layer caches.
+   - Cocoa: Remove `NRGCanvasView` from superview, deregister from thread-local canvas map, release retained Core Graphics layer caches.
 2. **Stale Message Safety:**
    - Any paint or mouse messages still in the OS message queue after `remove()` must be safely ignored (e.g., by verifying the widget still exists in the registry before attempting replay).
 
@@ -187,7 +187,7 @@ To prove native baseline parity before marking DRAW-006 implementation complete,
 
 | Feature | GTK4 Cairo | Win32 Direct2D | Cocoa Core Graphics | Mock Backend |
 |---|---|---|---|---|
-| Retained scene replay | `GtkDrawingArea` draw func | `WM_PAINT` on custom HWND | `NGRSCanvasView` `drawRect:` | Monotonic revision log |
+| Retained scene replay | `GtkDrawingArea` draw func | `WM_PAINT` on custom HWND | `NRGCanvasView` `drawRect:` | Monotonic revision log |
 | Coordinate origin | Top-left DIPs | Top-left DIPs (`SetDpi`) | Top-left (`isFlipped: YES`) | Top-left DIPs |
 | Alpha blending | Cairo `set_source_rgba` | Direct2D Porter-Duff | Core Graphics alpha | Software blend |
 | Curve primitives | Cairo quad/cubic Bezier | Direct2D Bezier sink | CGContextAddCurveToPoint | Segment list verification |

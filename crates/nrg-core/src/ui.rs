@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::access::AccessibilitySpec;
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, StockIcon};
@@ -429,7 +430,14 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
     }
     /// Sets row-major cell data for a data grid widget (legacy string matrix).
-    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
+    ///
+    /// The matrix is shared as one [`Arc`] between the manager's spec and the
+    /// backend, so neither keeps a private resident copy (B-870).
+    fn set_data_grid_rows(
+        &mut self,
+        widget_id: WidgetId,
+        rows: Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()>;
     /// Sets a virtual data model for a data grid widget.
     fn set_data_grid_model(
         &mut self,
@@ -2394,8 +2402,10 @@ impl<B: Backend> Ui<B> {
         rows: &[Vec<String>],
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::DataGridRows)?;
-        spec.data_grid_rows = rows.to_vec();
-        self.backend.set_data_grid_rows(widget_id, rows)
+        // One allocation backs both the manager spec and the backend (B-870).
+        let shared = Arc::new(rows.to_vec());
+        spec.data_grid_rows = Arc::clone(&shared);
+        self.backend.set_data_grid_rows(widget_id, shared)
     }
 
     /// Sets a virtual data model for a data grid widget.
@@ -6070,7 +6080,11 @@ mod tests {
             .expect("apply");
         assert_eq!(delta.inserted, 1);
         assert_eq!(
-            ui.widget(grid).expect("spec").data_grid_rows,
+            ui.widget(grid)
+                .expect("spec")
+                .data_grid_rows
+                .as_ref()
+                .clone(),
             vec![vec!["r1c1".to_owned(), "r1c2".to_owned()]]
         );
         // A widget without keyed rows has no anchor to report, and nothing
@@ -6727,7 +6741,7 @@ mod tests {
 
         assert_eq!(
             ui.widget(target)
-                .map(|spec| spec.data_grid_rows.clone())
+                .map(|spec| spec.data_grid_rows.as_ref().clone())
                 .unwrap_or_default(),
             rows
         );
@@ -7226,7 +7240,7 @@ mod tests {
 
         assert_eq!(
             ui.widget(grid)
-                .map(|spec| spec.data_grid_rows.clone())
+                .map(|spec| spec.data_grid_rows.as_ref().clone())
                 .unwrap_or_default(),
             rows
         );
@@ -8311,7 +8325,7 @@ mod tests {
         );
         assert_eq!(
             ui.widget(grid)
-                .map(|spec| spec.data_grid_rows.clone())
+                .map(|spec| spec.data_grid_rows.as_ref().clone())
                 .unwrap_or_default(),
             vec![vec!["A1".to_owned(), "A2".to_owned()]]
         );
@@ -9493,7 +9507,7 @@ mod tests {
         fn set_data_grid_rows(
             &mut self,
             widget_id: WidgetId,
-            rows: &[Vec<String>],
+            rows: Arc<Vec<Vec<String>>>,
         ) -> GuiResult<()> {
             self.inner.set_data_grid_rows(widget_id, rows)
         }

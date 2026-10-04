@@ -16,7 +16,7 @@ To ensure that applications created with `nrg` are first-class citizens on macOS
 1. Every widget must expose an appropriate `NSAccessibilityRole` corresponding to its semantic `AccessibleRole`.
 2. Accessible labels (`accessibilityLabel`) and help descriptions (`accessibilityHelp`) must faithfully reflect application metadata configured via `WidgetSpec.accessibility` or dynamic setters (`set_accessible_name`, `set_accessible_description`).
 3. Layout containers and decorative elements must not pollute the VoiceOver accessibility hierarchy (`isAccessibilityElement = NO`), while interactive controls must remain accessible (`isAccessibilityElement = YES`).
-4. Custom controls, such as `NGRSCanvasView`, must implement programmatic accessibility protocols rather than decaying into invisible visual dead zones.
+4. Custom controls, such as `NRGCanvasView`, must implement programmatic accessibility protocols rather than decaying into invisible visual dead zones.
 
 This normative decision contract defines the mapping of the shared accessibility model (`crates/nrg-core/src/access.rs`) to AppKit's `NSAccessibility` protocol, the dynamic setter lifecycle, container hierarchy rules, and the verification test suite.
 
@@ -85,7 +85,7 @@ Standard AppKit views (`NSButton`, `NSTextField`, `NSSlider`, `NSProgressIndicat
   ```
 - **Fallback Name Resolution**: If no explicit accessible name is provided, AppKit standard controls naturally fall back to their visible title, button title, or window title.
 
-### 3.2 Custom Views (`NGRSCanvasView`, `NGRSTableView`)
+### 3.2 Custom Views (`NRGCanvasView`, `NSTableView`)
 
 Custom views declared via the Objective-C runtime implement the formal protocol directly:
 ```objc
@@ -119,7 +119,7 @@ VoiceOver navigates hierarchies using `accessibilityParent` and `accessibilityCh
    - Each row vends cells (`NSAccessibilityCell`).
    - VoiceOver automatically announces column headers and row positions (e.g. "Row 2 of 50").
 4. **Canvas Semantics Bridge (B-129)**:
-   When `Ui::set_canvas_semantics` is called, `NGRSCanvasView` dynamically instantiates virtual `NSAccessibilityElement` children matching each `SemanticNode`, assigning bounding rectangles transformed to screen coordinates.
+   When `Ui::set_canvas_semantics` is called, `NRGCanvasView` dynamically instantiates virtual `NSAccessibilityElement` children matching each `SemanticNode`, assigning bounding rectangles transformed to screen coordinates.
 
 ---
 
@@ -226,7 +226,7 @@ impl<B: Backend> Ui<B> {
 | `COCOA-AX-008` | RadioButton Group Accessibility | Verify RadioButton reports `NSAccessibilityRadioButtonRole` and value reflects selection. |
 | `COCOA-AX-009` | Slider Range Value Reporting | Set slider value to 75.0; verify `[view accessibilityValue]` reports `@(75.0)`. |
 | `COCOA-AX-010` | Disabled State Reflection | Disable control via `set_enabled(false)`; verify `[view isAccessibilityEnabled]` returns `NO`. |
-| `COCOA-AX-011` | Custom CanvasView NSAccessibility Implementation | Verify `NGRSCanvasView` responds to `accessibilityLabel` and `accessibilityRole`. |
+| `COCOA-AX-011` | Custom CanvasView NSAccessibility Implementation | Verify `NRGCanvasView` responds to `accessibilityLabel` and `accessibilityRole`. |
 | `COCOA-AX-012` | Table View Row Accessibility Delegation | Verify `NSTableView` rows report `NSAccessibilityRowRole` and expose cell children. |
 | `COCOA-AX-013` | Outline View Tree Item Role Delegation | Verify `NSOutlineView` nodes report `NSAccessibilityOutlineRole` with disclosure state. |
 | `COCOA-AX-014` | Dynamic Accessibility Updates | Call `set_accessible_name` on an already displayed widget; verify new string takes effect immediately. |

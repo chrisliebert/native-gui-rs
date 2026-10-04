@@ -65,7 +65,7 @@ pub fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> G
 
 ### 3.1 Retained Action Target Routing
 
-Every `NSMenuItem` constructed within the Cocoa backend is assigned the shared retained target `NGRSActionTarget` and the selector `ngrsHandleMenuAction:`:
+Every `NSMenuItem` constructed within the Cocoa backend is assigned the shared retained target `NRGActionTarget` and the selector `ngrsHandleMenuAction:`:
 
 ```rust
 let item: id = msg_send![class!(NSMenuItem), alloc];
@@ -76,7 +76,7 @@ let _: () = msg_send![item, setTag: item_id.0 as isize];
 
 ### 3.2 Uniform Event Delivery
 
-When a user selects an item from a context menu, AppKit invokes `ngrsHandleMenuAction:` on `NGRSActionTarget`. The bridge extracts the integer tag and dispatches `UiEvent::MenuItemSelected`:
+When a user selects an item from a context menu, AppKit invokes `ngrsHandleMenuAction:` on `NRGActionTarget`. The bridge extracts the integer tag and dispatches `UiEvent::MenuItemSelected`:
 
 ```rust
 UiEvent::MenuItemSelected {
@@ -95,7 +95,7 @@ This guarantees 100% semantic equivalence between top-level menu-bar activations
 
 When a right-click occurs over an `NSTableView`:
 1. AppKit calls `[tableView menuForEvent:event]`.
-2. The custom `NGRSTableBridge` intercepts the call, converts the event window location to table view local coordinates via `[tableView convertPoint:[event locationInWindow] fromView:nil]`.
+2. The custom `NRGTableBridge` intercepts the call, converts the event window location to table view local coordinates via `[tableView convertPoint:[event locationInWindow] fromView:nil]`.
 3. The table view queries `[tableView rowAtPoint:point]`.
 4. If `row >= 0`:
    - If the right-clicked row is not already part of the selection, the table view modifies selection to include only this row, emitting `UiEvent::SelectionChanged`.

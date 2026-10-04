@@ -1097,8 +1097,9 @@ pub struct Win32Backend {
     data_list_items: HashMap<WidgetId, Vec<String>>,
     /// Last row matrix applied through `set_data_grid_rows` (B-568), so an
     /// unchanged apply is free and a changed one swaps the owner-drawn
-    /// grid's storage without resetting its scroll or selection.
-    data_grid_rows: HashMap<WidgetId, Vec<Vec<String>>>,
+    /// grid's storage without resetting its scroll or selection. Shared with
+    /// the manager's spec as one `Arc` allocation (B-870).
+    data_grid_rows: HashMap<WidgetId, std::sync::Arc<Vec<Vec<String>>>>,
     /// Columns applied to a columned `ListView` (WINWIDGET-012a, B-562),
     /// kept so a control-mode swap or a column replacement re-applies them.
     list_view_columns: HashMap<WidgetId, Vec<ColumnSpec>>,
@@ -6324,7 +6325,7 @@ impl Backend for Win32Backend {
             if spec.kind == WidgetKind::DataGrid && !spec.data_grid_rows.is_empty() {
                 // Legacy rows support is now mapped to setting a SimpleDataGridModel
                 let model = Box::new(nrg_core::widgets::SimpleDataGridModel {
-                    rows: spec.data_grid_rows.clone(),
+                    rows: spec.data_grid_rows.as_ref().clone(),
                 });
                 self.set_data_grid_model(spec.id, model)?;
             }
@@ -8048,7 +8049,11 @@ impl Backend for Win32Backend {
         }
     }
 
-    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+    fn set_data_grid_rows(
+        &mut self,
+        widget_id: WidgetId,
+        rows: std::sync::Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -8063,14 +8068,14 @@ impl Backend for Win32Backend {
         if self
             .data_grid_rows
             .get(&widget_id)
-            .is_some_and(|applied| applied == rows)
+            .is_some_and(|applied| applied.as_ref() == rows.as_ref())
         {
             return Ok(());
         }
 
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
-            set_data_grid_rows(hwnd, rows).map_err(|e| GuiError::Backend(e.to_string()))?;
+            set_data_grid_rows(hwnd, &rows).map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
         // The painter draws from the window's `DataGridState`, so the legacy
@@ -8079,10 +8084,12 @@ impl Backend for Win32Backend {
         self.set_data_grid_model(
             widget_id,
             Box::new(nrg_core::widgets::SimpleDataGridModel {
-                rows: rows.to_vec(),
+                rows: rows.as_ref().clone(),
             }),
         )?;
-        self.data_grid_rows.insert(widget_id, rows.to_vec());
+        // Retain the manager's Arc as the last-applied matrix (one shared
+        // allocation, B-870); the fast path above still compares contents.
+        self.data_grid_rows.insert(widget_id, rows);
         Ok(())
     }
 

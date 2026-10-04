@@ -263,7 +263,7 @@ const NS_BUTTON_TYPE_RADIO: u64 = 4;
 /// `NSControlStateValue` values.
 const NS_CONTROL_STATE_OFF: i64 = 0;
 const NS_CONTROL_STATE_ON: i64 = 1;
-/// Action-target kinds shared by the `NGRSActionTarget` ObjC class.
+/// Action-target kinds shared by the `NRGActionTarget` ObjC class.
 const ACTION_KIND_CLICKED: u64 = 0;
 const ACTION_KIND_MENU_ITEM: u64 = 1;
 const ACTION_KIND_LINK: u64 = 2;
@@ -4186,7 +4186,7 @@ unsafe fn apply_flat_rows_update(table: id, update: FlatRowsUpdate) {
     }
 }
 
-/// `NGRSTableBridge` data source: row count for the flat collection tables.
+/// `NRGTableBridge` data source: row count for the flat collection tables.
 unsafe extern "C-unwind" fn table_number_of_rows(this: id, _cmd: Sel, _table: id) -> i64 {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
@@ -4200,7 +4200,7 @@ unsafe extern "C-unwind" fn table_number_of_rows(this: id, _cmd: Sel, _table: id
         .map_or(0, |count| count as i64)
 }
 
-/// `NGRSTableBridge` data source: cell value for the flat collection tables.
+/// `NRGTableBridge` data source: cell value for the flat collection tables.
 unsafe extern "C-unwind" fn table_object_value(
     this: id,
     _cmd: Sel,
@@ -4226,7 +4226,7 @@ unsafe extern "C-unwind" fn table_object_value(
     }
 }
 
-/// `NGRSTableBridge` delegate: the selection changed on a table or outline.
+/// `NRGTableBridge` delegate: the selection changed on a table or outline.
 /// Reports text + index like the GTK lane and follows with
 /// `MultiSelectionChanged` while multiple selection is enabled.
 /// For `DataGrid`, reports cell selection via `GridCellClicked` and `GridSelectionChanged`.
@@ -4323,7 +4323,7 @@ unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, noti
     }
 }
 
-/// `NGRSTableBridge` delegate: leading grid rows float, which is how the
+/// `NRGTableBridge` delegate: leading grid rows float, which is how the
 /// frozen rows of `set_data_grid_frozen_panes` stay visible while scrolling.
 unsafe extern "C-unwind" fn table_is_group_row(this: id, _cmd: Sel, _table: id, row: i64) -> BOOL {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -4341,7 +4341,7 @@ unsafe extern "C-unwind" fn table_is_group_row(this: id, _cmd: Sel, _table: id, 
     }
 }
 
-/// `NGRSTableBridge` delegate: per-row height override for a `DataGrid`.
+/// `NRGTableBridge` delegate: per-row height override for a `DataGrid`.
 unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, row: i64) -> f64 {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -4362,7 +4362,7 @@ unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, 
     }
 }
 
-/// `NGRSTableBridge` action: the table's `doubleAction` fired (row/line
+/// `NRGTableBridge` action: the table's `doubleAction` fired (row/line
 /// activation). AppKit provides no index argument, so the row is read back
 /// from the sender's `clickedRow`.
 unsafe extern "C-unwind" fn table_handle_activation(this: id, _cmd: Sel, sender: id) {
@@ -4379,7 +4379,7 @@ unsafe extern "C-unwind" fn table_handle_activation(this: id, _cmd: Sel, sender:
     }
 }
 
-/// `NGRSTableBridge` delegate: configure cell highlight before drawing.
+/// `NRGTableBridge` delegate: configure cell highlight before drawing.
 /// Provides native cell/range selection highlighting for `DataGrid`.
 unsafe extern "C-unwind" fn table_will_display_cell(
     this: id,
@@ -4430,7 +4430,7 @@ unsafe extern "C-unwind" fn table_will_display_cell(
     }
 }
 
-/// `NGRSTableBridge` delegate: whether a table column can be selected.
+/// `NRGTableBridge` delegate: whether a table column can be selected.
 /// For `DataGrid`, selecting a column selects all cells in that column.
 unsafe extern "C-unwind" fn table_should_select_column(
     this: id,
@@ -4471,7 +4471,7 @@ unsafe extern "C-unwind" fn table_should_select_column(
     }
 }
 
-/// `NGRSTableBridge` delegate: whether a table row can be selected.
+/// `NRGTableBridge` delegate: whether a table row can be selected.
 unsafe extern "C-unwind" fn table_should_select_row(
     _this: id,
     _cmd: Sel,
@@ -4481,7 +4481,7 @@ unsafe extern "C-unwind" fn table_should_select_row(
     YES
 }
 
-/// `NGRSTableBridge` action: click handler on the table view.
+/// `NRGTableBridge` action: click handler on the table view.
 /// Emits `GridCellClicked` and `GridSelectionChanged` for `DataGrid` cells.
 unsafe extern "C-unwind" fn table_handle_click(this: id, _cmd: Sel, sender: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -5100,7 +5100,7 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
 
         let rows = match spec.kind {
             WidgetKind::DataGrid => CollectionRows::Grid {
-                rows: spec.data_grid_rows.clone(),
+                rows: spec.data_grid_rows.as_ref().clone(),
                 model: None,
             },
             WidgetKind::TreeView => CollectionRows::Tree {
@@ -8788,7 +8788,11 @@ impl Backend for MacosBackend {
         }
     }
 
-    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+    fn set_data_grid_rows(
+        &mut self,
+        widget_id: WidgetId,
+        rows: Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DataGridRows)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
@@ -8800,12 +8804,12 @@ impl Backend for MacosBackend {
                     *model = None;
                     FlatRowsUpdate::Reload
                 } else {
-                    match row_splice(slot.as_slice(), rows) {
+                    match row_splice(slot.as_slice(), &rows) {
                         Some(splice) => FlatRowsUpdate::Splice(splice),
                         None => FlatRowsUpdate::Noop,
                     }
                 };
-                *slot = rows.to_vec();
+                *slot = rows.as_ref().clone();
                 let row_count = slot.len();
                 let col_count = slot.first().map_or(0, |r| r.len());
                 entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
@@ -8815,7 +8819,7 @@ impl Backend for MacosBackend {
                 let row_count = rows.len();
                 let col_count = rows.first().map_or(0, |r| r.len());
                 entry.rows = CollectionRows::Grid {
-                    rows: rows.to_vec(),
+                    rows: rows.as_ref().clone(),
                     model: None,
                 };
                 entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
@@ -10892,7 +10896,7 @@ mod tests {
     }
 
     /// Serializes tests that trigger the process-wide Objective-C class
-    /// registrations (`NGRSActionTarget`, `NGRSWindowDelegate`): the lazy
+    /// registrations (`NRGActionTarget`, `NRGWindowDelegate`): the lazy
     /// `ClassDecl` registration panics when two threads register at once, and
     /// libtest runs tests in parallel.
     static CLASS_REGISTRATION_GUARD: Mutex<()> = Mutex::new(());

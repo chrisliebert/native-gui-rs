@@ -60,7 +60,7 @@ scenes.
 Windows, Containers, SplitPanes, and Canvas use it (they run `window_proc`);
 standard controls (`BUTTON`, `EDIT`, `STATIC`, `LISTBOX`, `COMBOBOX`,
 `msctls_progress32`) keep their system procedures, and the DataGrid uses a
-dedicated `NgrsDataGrid` class.
+dedicated `NrgDataGrid` class.
 
 **Event bridge.** Child controls don't run `window_proc`, so their
 notifications travel to the parent as `WM_COMMAND`, which re-posts them as
@@ -103,7 +103,7 @@ scenes containing images are rejected with
 **Accessibility (B-206/B-221).** Every widget stores an `A11ySnapshot` in the
 `NRG_A11Y` property and answers `WM_GETOBJECT` with an `IAccessible`
 (`#[windows::core::implement]`, implemented for the macro-generated
-`NgrsAccessible_Impl` wrapper) built from it; the `set_enabled` and
+`NrgAccessible_Impl` wrapper) built from it; the `set_enabled` and
 `set_accessible_*` paths update the snapshot live. Backend-owned window
 classes (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`) answer
 from `window_proc`/`data_grid_window_proc`; standard controls get a chained

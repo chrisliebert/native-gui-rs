@@ -646,7 +646,7 @@ The implementation must pass these 15 normative conformance scenarios:
 ### 5.1 Windows (Win32 & UI Automation)
 
 - **Container & Hosting:**
-  - The PropertyGrid host is a custom registered Win32 window class (`NgrsPropertyGrid`) with `WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_CLIPCHILDREN`.
+  - The PropertyGrid host is to be a custom registered Win32 window class (`NgrsPropertyGrid`; proposed, not yet implemented) with `WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_CLIPCHILDREN`.
   - Double-buffered GDI+ / Direct2D rendering in `WM_PAINT` prevents flickering during resize and scrolling.
   - Category headers and idle property rows are painted directly into the back-buffer memory DC.
 - **Flyweight Native Editors:**

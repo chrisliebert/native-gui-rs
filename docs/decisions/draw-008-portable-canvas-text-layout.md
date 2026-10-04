@@ -54,7 +54,7 @@ CanvasPrimitive::Text {
 | **Legacy Text Primitive** | `CanvasPrimitive::Text { pos, text, color, size }` | `crates/nrg-core/src/widgets.rs` | Integer size; no family; no layout constraints; baseline ambiguity |
 | **Legacy Win32 Rendering** | Uses `TextOutW` with GDI font | `crates/nrg-win32/src/lib.rs` | No antialiasing; no wrapping; no Unicode complex shaping; no DirectWrite |
 | **Legacy GTK4 Rendering** | Uses Cairo `cairo_show_text` | `crates/nrg-gtk/src/lib.rs` | Uses toy text API; no PangoLayout; ignores font fallback |
-| **Legacy Cocoa Rendering** | `NSString::drawAtPoint` in `NGRSCanvasView` | `crates/nrg-cocoa/src/lib.rs` | Basic AppKit string drawing; no Core Text framesetting |
+| **Legacy Cocoa Rendering** | `NSString::drawAtPoint` in `NRGCanvasView` | `crates/nrg-cocoa/src/lib.rs` | Basic AppKit string drawing; no Core Text framesetting |
 | **Shared Font Descriptor** | `FontDescriptor`, `FontWeight`, `FontEffects` | `crates/nrg-core/src/pickers.rs` | Landed in B-093 (NPC-002); validates family and size; **shared base** |
 | **TextMeasure Trait** | Planned in B-518 | `docs/backlog.md` | Open item for cross-backend text measurement |
 | **Mock Text Tracking** | Inspects `last_canvas_scene` primitives | `crates/nrg-mock/src/lib.rs` | No text measurement oracle or layout inspection |
