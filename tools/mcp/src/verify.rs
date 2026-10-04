@@ -639,8 +639,13 @@ fn normalize(path: &str) -> String {
 }
 
 /// The lanes a single path needs, with the reason each rule gave.
-fn lanes_for_path(repo_root: &Path, path: &str, out: &mut Vec<(String, String)>) {
+///
+/// Returns `true` when at least one rule matched the path (even if the lanes
+/// it names were already contributed by an earlier path in the same change
+/// set), so a caller can distinguish "no rule" from "lanes already covered".
+fn lanes_for_path(repo_root: &Path, path: &str, out: &mut Vec<(String, String)>) -> bool {
     let path = normalize(path);
+    let mut matched = false;
     let mut push = |id: String, reason: &str| {
         if !out.iter().any(|(existing, _)| existing == &id) {
             out.push((id, reason.to_owned()));
@@ -655,6 +660,7 @@ fn lanes_for_path(repo_root: &Path, path: &str, out: &mut Vec<(String, String)>)
         let suffix_ok =
             rule.suffixes.is_empty() || rule.suffixes.iter().any(|suffix| path.ends_with(suffix));
         if prefix_ok && suffix_ok {
+            matched = true;
             for lane in rule.lanes {
                 push((*lane).to_owned(), rule.reason);
             }
@@ -671,6 +677,7 @@ fn lanes_for_path(repo_root: &Path, path: &str, out: &mut Vec<(String, String)>)
         {
             let lane = format!("example_run:{name}");
             if resolve_lane(repo_root, &lane).is_ok() {
+                matched = true;
                 push(
                     lane,
                     "run this walkthrough headlessly and read its PASS/FAIL summary",
@@ -682,10 +689,12 @@ fn lanes_for_path(repo_root: &Path, path: &str, out: &mut Vec<(String, String)>)
         if let Some(name) = script.strip_suffix(".py") {
             let lane = format!("script_test:{name}");
             if resolve_lane(repo_root, &lane).is_ok() {
+                matched = true;
                 push(lane, "run this script's fixture tests");
             }
         }
     }
+    matched
 }
 
 /// The pure lane-plan tool.
@@ -713,9 +722,8 @@ pub fn verification_plan(repo_root: &Path, arguments: &Value) -> ToolResult {
             ToolError::InvalidArguments("changed_paths entries must be strings".to_owned())
         })?;
         let normalized = normalize(path);
-        let before = lanes.len();
-        lanes_for_path(repo_root, &normalized, &mut lanes);
-        if lanes.len() == before && !is_known_no_lane(&normalized) {
+        let matched = lanes_for_path(repo_root, &normalized, &mut lanes);
+        if !matched && !is_known_no_lane(&normalized) {
             unknown.push(normalized.clone());
         }
         normalized_paths.push(normalized);
@@ -1495,6 +1503,21 @@ mod tests {
             .expect("gtk contract lane");
         assert_eq!(contract["platforms"], "linux");
         assert_eq!(contract["available_on_this_host"], cfg!(target_os = "linux"));
+    }
+
+    #[test]
+    fn plan_does_not_flag_a_path_whose_lanes_an_earlier_path_already_covered() {
+        let payload = plan(&["src/e2e.rs", "src/e2e/harness.rs"]);
+        assert!(payload["paths_without_lanes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+        let lanes = lane_ids_of(&payload);
+        assert_eq!(
+            lanes.iter().filter(|id| *id == "e2e_lib_tests").count(),
+            1,
+            "{lanes:?}"
+        );
     }
 
     #[test]
