@@ -65,6 +65,7 @@ examples=(
   gui_todo_board
   gui_file_manager
   gui_batch_renamer
+  gui_log_viewer
   gui_wysiwyg_editor
   gui_notepad
   gui_controls_lab
