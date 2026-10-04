@@ -1127,7 +1127,7 @@ pub struct Win32Backend {
     theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
     /// Last OS light/dark preference observed, for de-duplicating
     /// `UiEvent::ThemeChanged` on `WM_SETTINGCHANGE` broadcasts (CAP-004c).
-    last_system_theme: Option<ThemeMode>,
+    last_system_theme: Option<(ThemeMode, bool)>,
     alert_levels: HashMap<WidgetId, AlertLevel>,
     widget_values: HashMap<WidgetId, i32>,
     widget_ranges: HashMap<WidgetId, (i32, i32)>,
@@ -1325,7 +1325,7 @@ impl Win32Backend {
                 theme: None,
                 theme_fonts: HashMap::new(),
                 theme_overrides: HashMap::new(),
-                last_system_theme: read_apps_use_light_theme(),
+                last_system_theme: read_apps_use_light_theme().map(|m| (m, false)),
                 alert_levels: HashMap::new(),
                 widget_values: HashMap::new(),
                 widget_ranges: HashMap::new(),
@@ -11832,12 +11832,15 @@ impl Win32Backend {
 
             if msg.message == WM_SETTINGCHANGE {
                 // Windows broadcasts a settings change when the app theme flips
-                // (and for other preference changes), so re-read the registry
-                // and report only actual light/dark transitions (CAP-004c).
+                // or high contrast changes (and for other preference changes),
+                // so re-read the preferences and report actual light/dark or
+                // high-contrast transitions (CAP-004c, B-840).
                 if let Some(mode) = self.system_theme_mode() {
-                    if self.last_system_theme != Some(mode) {
-                        self.last_system_theme = Some(mode);
-                        return Some(UiEvent::ThemeChanged { mode, high_contrast: self.system_high_contrast() });
+                    let hc = self.system_high_contrast();
+                    let current_state = (mode, hc);
+                    if self.last_system_theme != Some(current_state) {
+                        self.last_system_theme = Some(current_state);
+                        return Some(UiEvent::ThemeChanged { mode, high_contrast: hc });
                     }
                 }
                 return None;
@@ -21622,7 +21625,7 @@ mod tests {
             ThemeMode::Dark => ThemeMode::Light,
             ThemeMode::Light => ThemeMode::Dark,
         };
-        backend.last_system_theme = Some(other);
+        backend.last_system_theme = Some((other, backend.system_high_contrast()));
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { backend.map_message_to_event(&broadcast) },
@@ -21632,6 +21635,15 @@ mod tests {
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { backend.map_message_to_event(&broadcast) },
             None
+        );
+
+        // B-840: Inverting high_contrast while keeping mode constant must also fire ThemeChanged
+        let current_hc = backend.system_high_contrast();
+        backend.last_system_theme = Some((current, !current_hc));
+        assert_eq!(
+            // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+            unsafe { backend.map_message_to_event(&broadcast) },
+            Some(UiEvent::ThemeChanged { mode: current, high_contrast: current_hc })
         );
     }
 
