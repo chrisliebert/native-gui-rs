@@ -26,10 +26,10 @@ capture. For implementation support and release evidence, use the
 
 The Batch Renamer is a **non-mutating preview**, not a completed rename tool
 (B-714/B-739). Its bounded scanner/rule/conflict/Mock shell tests live in
-`tests/batch_renamer.rs`; Apply stays unavailable until guarded no-replace
+`apps/nrg-examples/tests/batch_renamer.rs`; Apply stays unavailable until guarded no-replace
 filesystem operations and verified identity are implemented. CSV storage
-(`tests/csv_storage.rs`), loss-aware bounded CSV parsing
-(`tests/csv_parser.rs`, B-702) and Log Viewer (`tests/log_viewer.rs`) are tested
+(`apps/nrg-examples/tests/csv_storage.rs`), loss-aware bounded CSV parsing
+(`apps/nrg-examples/tests/csv_parser.rs`, B-702) and Log Viewer (`apps/nrg-examples/tests/log_viewer.rs`) are tested
 foundations, not complete editor/live-tail applications.
 
 The tables between the `BEGIN GENERATED` and `END GENERATED` markers are

@@ -18432,8 +18432,12 @@ mod tests {
     }
 
     fn write_png_artifact(path: &std::path::Path, width: u32, height: u32, pixels: &[u8]) {
-        let image = image::RgbaImage::from_raw(width, height, pixels.to_vec()).expect("rgba image");
-        image.save(path).expect("png artifact");
+        // The evidence artifact uses the shared dependency-free RGBA encoder
+        // (MD-004): this crate has no `image` dependency, and the previous
+        // undeclared reference silently failed to compile the whole test
+        // target (so no Win32 runtime test could run).
+        let png = nrg_core::widgets::encode_rgba_to_png(width, height, pixels);
+        std::fs::write(path, png).expect("png artifact");
     }
 
     /// Keeps only the CAP-002c keyboard events so ordering assertions are

@@ -3,14 +3,18 @@
 Freeze date: 2026-10-03 UTC. Contract ID: `BENCH-001/1.0.0`.
 Owner: B-770. Parent: [epic](epic.md). Machine constants and admission vocabulary:
 [contract-v1.json](contract-v1.json). Executable conformance examples:
-[benchmark_contracts.rs](../../../crates/nrg/tests/benchmark_contracts.rs) and
-[dedicated fixtures](../../../crates/nrg/tests/fixtures/benchmark_contracts/).
+[benchmark_contracts.rs](../../../crates/nrg/tests/benchmark_contracts.rs),
+[dedicated fixtures](../../../crates/nrg/tests/fixtures/benchmark_contracts/), and the
+[W2-L generator conformance suite](../../../tests/benchmarks/test_w2l_contract.py).
 
 This is a workload/protocol freeze, not adapter approval, runtime evidence,
 a performance result, or a claim of framework support. No timings were taken.
-B-783 still owns native large-grid feasibility auditing and full fixture
-materialization; B-771 owns calibration; independent reviewers must approve
-each adapter's equivalence before any scored run. A blocked cell remains visible.
+The base `BENCH-001/1.0.0` data above is unchanged; B-783 added the additive
+`w2_large_grid` section (`BENCH-001/1.1.0`, section 7) with the W2-L fixtures,
+per-cell limits, admission rules and the nrg feasibility audit. B-784 owns the
+native campaigns and B-785 the proof bundles; B-771 owns calibration;
+independent reviewers must approve each adapter's equivalence before any scored
+run. A blocked cell remains visible.
 W4 is an optional post-core extension and is not frozen/scored by this version.
 W1-W3 apply to all six frameworks. W5-W6 are required for nrg and Tauri;
 the other four must remain explicit `not-run` optional cells.
@@ -421,3 +425,114 @@ these records as failed/invalid/gap evidence with reasons, never erase them.
 Report all six comparators, every scale/profile and loss, not only fast successes.
 Independent report regeneration and rebuild/replay precede publication; claims
 revalidate within 90 days and after material webview/renderer/host changes.
+
+## 7. W2-L large-grid addendum 1.1.0 and nrg feasibility audit (B-783)
+
+B-783 freezes the W2-L large-grid fixtures, per-cell limits and admission rules
+**additively**. The machine constants live in a new top-level
+`contract-v1.json` key `w2_large_grid` whose identity is `BENCH-001/1.1.0` and
+whose `amends` field is `BENCH-001/1.0.0`. The base document and every base JSON
+value (including `contract_id`, `workloads["W2-L"]` and the 12-cell
+`grid_feasibility` matrix) are **unchanged**; no existing hash or value was
+rewritten. Any later W2-L change that alters these constants still requires a
+new version and fresh paired runs.
+
+This addendum is fixtures/rules/feasibility only. **No timings were taken, no
+comparative result exists, and no million-row or performance claim is permitted
+from it.** Scale completion and KPI numbers belong to B-784; publishable claims
+belong to B-785.
+
+### 7.1 Seeded ground-truth fixtures
+
+`scripts/benchmarks/adapters/common.py` extends the shared generator with
+`generate_w2l_trace`, `w2l_oracle` and the closed-form operation helpers; the
+canonical trace concatenates the nine independently reset scenarios, each
+introduced by a `["scenario", …]` record. The frozen golden values for the
+`10000x8/resident` cell are stored in `w2_large_grid.fixtures` and recomputed
+independently by two suites:
+
+- `crates/nrg/tests/benchmark_contracts.rs` — Rust conformance (FNV-1a trace
+  fingerprint and export sentinel).
+- `tests/benchmarks/test_w2l_contract.py` — Python conformance (same FNV-1a
+  sentinel plus the canonical SHA-256 trace/export digests).
+
+| Fixture (`10000x8/resident`) | Value |
+|---|---|
+| Trace records | 4620 |
+| Trace FNV-1a-64 fingerprint | `77000e26cd1dd444` |
+| Trace SHA-256 | `99ef4c06f63a0dc8a001486d837565dbc066ec7240aa7f296361849e4f87ac93` |
+| Export bytes (seed rows, ID order) | 1428266 |
+| Export FNV-1a-64 sentinel | `644e8476c198f1e6` |
+| Export SHA-256 | `575a4f294f8d2a0d6a1a5af45241494b211207f2f47414119c34406cc3ef576d` |
+
+The closed-form oracles (scroll/jump tops in band with the last row reachable,
+column bands at `8*(i mod (C/8))`, `(i*7919) mod N` edits distinct, `(j*7919)
+mod N` updates last-write-wins, filter counts `0 / N/100 / N/10 / N`) are
+asserted for every 10k/100k/1m × 8/32 axis.
+
+### 7.2 Admission rules
+
+A W2-L cell is admissible only when its result record carries the frozen
+identity plus real correctness evidence. The decisive rule, enforced in both
+suites, is:
+
+- **A reported or lazy `row_count` alone is never proof of large-grid support.**
+  A claim that declares a row count but no other evidence is rejected with that
+  reason. `measured` additionally requires a valid 64-hex full-order digest,
+  viewport checkpoints, reopen-after-edit verification, lossless update
+  accounting, an independent oracle and realized-cell/access counts, and a
+  declared row count equal to the contract row count.
+- Rows, columns, profiles and statuses must be members of the frozen sets;
+  out-of-band axes, unknown frameworks and unknown statuses are rejected.
+
+Per-cell limits (`w2_large_grid.cell_limits`): max cell 1024 UTF-8 bytes, max 32
+columns, 1,000,000 required rows (10,000,000 optional stress only), resident
+decoded rows 1,000,000, lazy LRU cache 4096 rows **and** 16 MiB, 64-bit indices,
+and a 32-bit scroll extent that still covers 1m rows at 24 px but wraps at
+89,478,485 rows.
+
+### 7.3 nrg source audit (what is and is not supported today)
+
+Source-read evidence, not speculation. Nothing below is a performance result.
+
+| Area | Evidence | Status today |
+|---|---|---|
+| Virtual model trait | `crates/nrg-core/src/widgets.rs:1422-1447` | Exists: `row_count`/`col_count`/`value_at` + formatting/editing/renderer/span hooks. |
+| Simple resident model | `crates/nrg-core/src/widgets.rs:1453-1470` | `Vec<Vec<String>>`; `col_count` reads the first row, so ragged rows under-count. |
+| Manager storage | `crates/nrg-core/src/ui.rs:2391-2400` | `set_data_grid_rows` clones `rows.to_vec()` into the shared `WidgetSpec` **and** forwards to the backend. `set_data_grid_model` moves the box to the backend only. |
+| Mock backend | `crates/nrg-mock/src/lib.rs:1083-1104` | `set_data_grid_rows` clones again; `set_data_grid_model` **drops** the model (`_model`), so Mock cannot host or verify a virtual model. |
+| GTK backend | `crates/nrg-gtk/src/lib.rs:6355-6376` | Clones rows into `SimpleDataGridModel`; sets content extent `(row_count*24)` and `(col_count*120)` as **i32** (silent wrap above ~89.4M rows). Draw is clip-culled (`:4660-4712`), so only visible cells call `value_at`. |
+| GTK scroll anchor | `crates/nrg-gtk/src/lib.rs:909-924` | `last_row_bottom` uses `f32`; imprecise above ~16.7M rows (visibility predicate only). |
+| Win32 backend | `crates/nrg-win32/src/lib.rs:923-968`, `:982-983`, `:14297-14301` | `data_grid_row_heights`/`col_widths` rebuild full `Vec<i32>` + prefix sums on **every** hit-test and paint; painting then culls with `partition_point`, but the O(rows) allocation stays. i32 prefix sums wrap at ~89.4M rows (1m fine). Model editing is wired (`:14692`). |
+| Cocoa backend | `crates/nrg-cocoa/src/lib.rs:3611-3646`, `:4204-4227` | `NSTableView` is the only truly virtualized consumer: `row_count` from the model, per-visible-cell `value_at`. But grid cells are created `setEditable:NO` (`:4004`) and no Cocoa path calls `get_attr`/`get_editor`/`set_value_at`, so per-cell formatting and model-driven editing are **not** supported. |
+| Lazy/file-backed profile | — | **Not implemented** anywhere; `DataGridModel` exposes no file/I-O hooks. A lazy adapter must implement the trait externally. |
+| Editing | GTK `:4616`, Win32 `:14692` | Model `set_value_at` is wired on GTK and Win32 only; Cocoa has no model edit path. |
+| Selection | `DataGridModel` + backend `set_data_grid_selection` | Shared `GridSelectionGesture` exists; Mock discards selection. |
+
+Explicit non-claims: nrg does **not** today demonstrate bounded-memory
+million-row behavior, a working lazy/file-backed grid, or Cocoa grid editing.
+The 12 `grid_feasibility` cells therefore stay `not-implemented` in 1.0.0 and
+must remain so until B-784 supplies evidence.
+
+### 7.4 Library gaps filed for follow-on work (not fixed here)
+
+B-783 owns fixtures/rules only and must not edit `crates/nrg-core`; these real
+gaps are reported for the coordinator to file as normal parity rows:
+
+1. **Mock drops the virtual `DataGridModel`** (`nrg-mock/src/lib.rs:1094-1104`):
+   retain the model and expose `row_count`/`col_count`/`value_at` for headless
+   conformance, so Mock can host a large virtual fixture.
+2. **Eager resident duplication** (`ui.rs:2391-2400` + each backend): one
+   `set_data_grid_rows` allocates at least two full copies; a shared/borrowed
+   resident path would bound memory.
+3. **Win32 per-event O(rows) metric rebuild** (`nrg-win32/src/lib.rs:923-968`):
+   cache uniform extents or maintain incremental prefix sums so hit-test/paint
+   are not O(rows).
+4. **Silent 32-bit scroll-extent/precision hazards** (GTK `set_content_height`
+   cast; GTK `f32` anchor): add explicit guards/typed errors past the
+   representable range.
+5. **Cocoa grid formatting/editing parity** (`nrg-cocoa/src/lib.rs:4004`,
+   `:4204-4227`): consume `get_attr`/`get_editor` and route commit into
+   `set_value_at` so the W2-L edit/formatting scenarios are feasible on macOS.
+6. **No lazy/file-backed `DataGridModel`** implementation or I/O hooks:
+   design an optional lazy model trait/adaptor before any lazy-profile claim.
