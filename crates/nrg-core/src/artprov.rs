@@ -447,7 +447,7 @@ impl StockIcon {
 
 /// Builds the typed capability error for a role/size a lane's native tier
 /// cannot serve, so every backend reports the same error shape.
-pub(crate) fn unsupported_native_icon(role: IconRole, size: IconSize, detail: &str) -> GuiError {
+pub fn unsupported_native_icon(role: IconRole, size: IconSize, detail: &str) -> GuiError {
     GuiError::UnsupportedCapability(format!(
         "native stock icon ({} / {}): {}",
         role.as_str(),
@@ -458,7 +458,7 @@ pub(crate) fn unsupported_native_icon(role: IconRole, size: IconSize, detail: &s
 
 /// Box-filters a straight-alpha RGBA raster to an exact target size,
 /// averaging in premultiplied space so transparent edges do not darken.
-pub(crate) fn resample_rgba(
+pub fn resample_rgba(
     source: &[u8],
     source_width: u32,
     source_height: u32,
