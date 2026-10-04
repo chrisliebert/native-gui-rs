@@ -6,6 +6,13 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Fixed
+- Win32 `WM_SETTINGCHANGE` high-contrast state caching (B-840): track `(Option<ThemeMode>, bool)` rather than only `Option<ThemeMode>` so high-contrast toggles without theme-mode changes correctly emit `UiEvent::ThemeChanged { mode, high_contrast }`.
+- Linux GTK4 multi-format MIME drag-and-drop ingress and caret offset projection (B-841): handle URL schemes (`http://`, `https://`, `ftp://`), file paths, and plain text with exact caret character-offset projection via `gtk_text_view_get_iter_at_location`.
+- Linux GTK4 inline flow images in `RichText` (B-842): implement `Backend::set_rich_text_images` on `GtkBackend` via `GtkTextChildAnchor` and `GtkPicture`.
+- Linux gallery capture for `gui_widget_window` (B-844): added container and content label so window client area paints properly under headless Xvfb, eliminating 193-byte monochrome black capture.
+- Windows file metadata FFI in `batch_renamer` (B-833): replaced unstable `windows_by_handle` APIs with stable `creation_time()` and `last_write_time()` in `std::os::windows::fs::MetadataExt`.
+
 ### Added
 - `WidgetKind::RichText` styled document widget (`src/widgets.rs`, `src/ui.rs`)
   supporting rich text formatting runs (`TextRun`, `TextStyle`), character-level
