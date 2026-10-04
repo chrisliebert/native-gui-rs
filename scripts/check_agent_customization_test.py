@@ -110,6 +110,17 @@ class InstructionTests(unittest.TestCase):
             errors, _ = check_agent_customization.instruction_issues(path)
             self.assertTrue(any("file:///" in error for error in errors), errors)
 
+    def test_pattern_mentioned_in_code_is_not_flagged(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write(
+                Path(tmp),
+                "AGENTS.md",
+                "# Agents\n\n## Notes\n\nUse `file:///abs/path` nowhere; see ``file:///x``.\n"
+                "\n```text\nfile:///example/in/a/fence\n```\n",
+            )
+            errors, _ = check_agent_customization.instruction_issues(path)
+            self.assertEqual(errors, [])
+
     def test_missing_section_heading_is_an_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = write(Path(tmp), "AGENTS.md", "# Agents\n\nProse only.\n")
