@@ -1215,28 +1215,83 @@ pub fn example_run(repo_root: &Path, arguments: &Value) -> ToolResult {
     execute_lane(repo_root, &lane, timeout, tail_lines)
 }
 
-/// `e2e_run(scenario, backend, timeout, tail_lines)` - runs E2E scenarios headlessly.
+/// Scenario name validation: letters, digits, `_`, `-`, and (for `e2e_run`
+/// filters only) `:`.
+fn validate_scenario_name(name: &str, allow_colon: bool) -> Result<(), ToolError> {
+    if name.is_empty() {
+        return Err(ToolError::InvalidArguments(
+            "scenario must not be empty".to_owned(),
+        ));
+    }
+    for ch in name.chars() {
+        let ok =
+            ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' || (allow_colon && ch == ':');
+        if !ok {
+            return Err(ToolError::InvalidArguments(format!(
+                "scenario filter contains disallowed character: {ch:?}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The E2E artifact root, matching `HarnessConfig`: `NRG_E2E_ARTIFACTS_DIR`
+/// (relative to the repository root when not absolute), else `target/nrg-e2e`.
+pub fn e2e_artifacts_root(repo_root: &Path) -> PathBuf {
+    match std::env::var("NRG_E2E_ARTIFACTS_DIR") {
+        Ok(dir) if !dir.trim().is_empty() => {
+            let path = PathBuf::from(dir);
+            if path.is_absolute() {
+                path
+            } else {
+                repo_root.join(path)
+            }
+        }
+        _ => repo_root.join("target").join("nrg-e2e"),
+    }
+}
+
+/// `e2e_run(scenario, backend, suite, timeout, tail_lines)` - runs E2E scenarios headlessly.
+///
+/// `suite` selects the lib unit suite (default) or the `tests/e2e_reference_suites.rs`
+/// integration suites.
 pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
     let scenario = optional_str(arguments, "scenario")?;
     let backend = optional_str(arguments, "backend")?;
+    let suite = optional_str(arguments, "suite")?.unwrap_or_else(|| "lib".to_owned());
     let timeout_secs = timeout_argument(arguments)?.unwrap_or(300);
     let tail_lines = tail_argument(arguments)?;
 
-    let mut args = vec![
-        "test".to_owned(),
-        "--features".to_owned(),
-        "e2e".to_owned(),
-        "--lib".to_owned(),
-    ];
+    let (suite_label, mut args): (&str, Vec<String>) = match suite.trim().to_ascii_lowercase().as_str()
+    {
+        "lib" => (
+            "lib",
+            vec![
+                "test".to_owned(),
+                "--features".to_owned(),
+                "e2e".to_owned(),
+                "--lib".to_owned(),
+            ],
+        ),
+        "reference" | "reference_suites" | "integration" => (
+            "reference",
+            vec![
+                "test".to_owned(),
+                "--features".to_owned(),
+                "e2e".to_owned(),
+                "--test".to_owned(),
+                "e2e_reference_suites".to_owned(),
+            ],
+        ),
+        other => {
+            return Err(ToolError::InvalidArguments(format!(
+                "invalid suite '{other}': expected 'lib' or 'reference'"
+            )))
+        }
+    };
 
     if let Some(sc) = &scenario {
-        for ch in sc.chars() {
-            if !ch.is_ascii_alphanumeric() && ch != '_' && ch != '-' && ch != ':' {
-                return Err(ToolError::InvalidArguments(format!(
-                    "scenario filter contains disallowed character: {ch:?}"
-                )));
-            }
-        }
+        validate_scenario_name(sc, true)?;
         args.push("--".to_owned());
         args.push(sc.to_string());
     }
@@ -1270,14 +1325,15 @@ pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
         .map(|path| path.display().to_string())
         .unwrap_or_else(|_| outcome.log_path.display().to_string());
 
-    let artifacts_dir = scenario.map(|s| {
-        repo_root.join("target").join("nrg-e2e").join(&s)
-    });
+    let artifacts_dir = scenario
+        .as_ref()
+        .map(|s| e2e_artifacts_root(repo_root).join(s));
     let artifacts_exist = artifacts_dir.as_ref().map(|p| p.exists()).unwrap_or(false);
 
     to_text(&json!({
         "scenario": scenario,
         "backend": backend.unwrap_or("default"),
+        "suite": suite_label,
         "command": format!("cargo {}", args.join(" ")),
         "status": outcome.status.label(),
         "exit_code": outcome.exit_code,
@@ -1295,18 +1351,9 @@ pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
 pub fn e2e_screenshot(repo_root: &Path, arguments: &Value) -> ToolResult {
     let scenario = optional_str(arguments, "scenario")?
         .ok_or_else(|| ToolError::InvalidArguments("scenario is required".to_owned()))?;
+    validate_scenario_name(&scenario, false)?;
 
-    for ch in scenario.chars() {
-        if !ch.is_ascii_alphanumeric() && ch != '_' && ch != '-' {
-            return Err(ToolError::InvalidArguments(format!(
-                "scenario contains disallowed character: {ch:?}"
-            )));
-        }
-    }
-
-    let artifact_path = repo_root
-        .join("target")
-        .join("nrg-e2e")
+    let artifact_path = e2e_artifacts_root(repo_root)
         .join(&scenario)
         .join("screenshot.png");
 
@@ -1342,18 +1389,9 @@ pub fn e2e_screenshot(repo_root: &Path, arguments: &Value) -> ToolResult {
 pub fn e2e_tree(repo_root: &Path, arguments: &Value) -> ToolResult {
     let scenario = optional_str(arguments, "scenario")?
         .ok_or_else(|| ToolError::InvalidArguments("scenario is required".to_owned()))?;
+    validate_scenario_name(&scenario, false)?;
 
-    for ch in scenario.chars() {
-        if !ch.is_ascii_alphanumeric() && ch != '_' && ch != '-' {
-            return Err(ToolError::InvalidArguments(format!(
-                "scenario contains disallowed character: {ch:?}"
-            )));
-        }
-    }
-
-    let tree_path = repo_root
-        .join("target")
-        .join("nrg-e2e")
+    let tree_path = e2e_artifacts_root(repo_root)
         .join(&scenario)
         .join("widget_tree.txt");
 
@@ -1383,6 +1421,144 @@ pub fn e2e_tree(repo_root: &Path, arguments: &Value) -> ToolResult {
             "message": "no widget_tree.txt artifact produced",
         }))
     }
+}
+
+/// `e2e_artifacts(scenario, timeout, tail_lines)` - lists a scenario's artifact
+/// bundle and previews the error report and event log.
+///
+/// Runs the scenario first when the bundle is missing, matching
+/// [`e2e_screenshot`] and [`e2e_tree`]. Honours `NRG_E2E_ARTIFACTS_DIR`.
+pub fn e2e_artifacts(repo_root: &Path, arguments: &Value) -> ToolResult {
+    let scenario = optional_str(arguments, "scenario")?
+        .ok_or_else(|| ToolError::InvalidArguments("scenario is required".to_owned()))?;
+    validate_scenario_name(&scenario, false)?;
+    let tail_lines = tail_argument(arguments)?;
+
+    let dir = e2e_artifacts_root(repo_root).join(&scenario);
+    if !dir.is_dir() {
+        let _ = e2e_run(repo_root, arguments)?;
+    }
+
+    let mut files: Vec<Value> = Vec::new();
+    if dir.is_dir() {
+        let mut entries: Vec<_> = std::fs::read_dir(&dir)
+            .map_err(|err| ToolError::Io(format!("read {}: {err}", dir.display())))?
+            .filter_map(Result::ok)
+            .collect();
+        entries.sort_by_key(|entry| entry.file_name());
+        for entry in entries {
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            files.push(json!({
+                "name": entry.file_name().to_string_lossy(),
+                "bytes": entry.metadata().map(|meta| meta.len()).unwrap_or(0),
+            }));
+        }
+    }
+
+    let read_preview = |name: &str| -> Option<String> {
+        let path = dir.join(name);
+        if !path.is_file() {
+            return None;
+        }
+        std::fs::read_to_string(&path).ok().map(|text| read_capped(&text))
+    };
+    let error = read_preview("error.txt");
+    let (events_tail, events_truncated) = match read_preview("events.log") {
+        Some(text) => {
+            let lines: Vec<&str> = text.lines().collect();
+            let truncated = lines.len() > tail_lines;
+            let tail = lines
+                .iter()
+                .rev()
+                .take(tail_lines)
+                .rev()
+                .map(|line| (*line).to_owned())
+                .collect::<Vec<_>>();
+            (Some(tail), truncated)
+        }
+        None => (None, false),
+    };
+
+    let dir_label = dir
+        .strip_prefix(repo_root)
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|_| dir.display().to_string());
+
+    to_text(&json!({
+        "scenario": scenario,
+        "exists": dir.is_dir(),
+        "dir": dir_label,
+        "files": files,
+        "has_screenshot": dir.join("screenshot.png").is_file(),
+        "has_widget_tree": dir.join("widget_tree.txt").is_file(),
+        "error": error,
+        "events_tail": events_tail,
+        "events_truncated": events_truncated,
+    }))
+}
+
+/// Registered scenario names in one suite source file (`Scenario::new("…")` and
+/// `register_fn("…")` call sites).
+fn scenario_names_in(source: &str) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for marker in ["Scenario::new(\"", "register_fn(\""] {
+        let mut rest = source;
+        while let Some(index) = rest.find(marker) {
+            let after = &rest[index + marker.len()..];
+            if let Some(end) = after.find('"') {
+                let name = &after[..end];
+                if !name.is_empty()
+                    && name
+                        .chars()
+                        .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
+                    && !names.iter().any(|seen| seen == name)
+                {
+                    names.push(name.to_owned());
+                }
+            }
+            rest = after;
+        }
+    }
+    names
+}
+
+/// `e2e_scenarios` - pure discovery of registered scenario names.
+///
+/// Static scan of the suite sources so agents can find a runnable scenario
+/// name without reading source; run one with [`e2e_run`].
+pub fn e2e_scenarios(repo_root: &Path, _arguments: &Value) -> ToolResult {
+    const SOURCES: &[(&str, &str)] = &[
+        ("library", "src/e2e.rs"),
+        ("harness", "src/e2e/harness.rs"),
+        ("reference", "tests/e2e_reference_suites.rs"),
+    ];
+    let mut suites: Vec<Value> = Vec::new();
+    let mut all: Vec<String> = Vec::new();
+    for (suite, rel) in SOURCES {
+        let path = repo_root.join(rel);
+        if !path.is_file() {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path)
+            .map_err(|err| ToolError::Io(format!("read {}: {err}", path.display())))?;
+        let names = scenario_names_in(&text);
+        if names.is_empty() {
+            continue;
+        }
+        all.extend(names.iter().cloned());
+        suites.push(json!({ "suite": suite, "path": rel, "scenarios": names }));
+    }
+    all.sort();
+    all.dedup();
+    to_text(&json!({
+        "count": all.len(),
+        "scenarios": all,
+        "suites": suites,
+        "note": "static scan of Scenario::new(\"…\") and register_fn(\"…\") call sites; run one with e2e_run { scenario }",
+    }))
 }
 
 #[cfg(test)]
