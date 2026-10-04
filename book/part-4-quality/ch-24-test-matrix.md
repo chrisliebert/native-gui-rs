@@ -66,6 +66,11 @@ cargo test --features e2e e2e::tests
 xvfb-run -a cargo test --features e2e,gtk-backend --test gtk_contracts e2e_native_actions_use_signals_and_live_readback -- --test-threads=1
 ```
 
+These commands are also exposed to agent tooling as allowlisted `ngrs-mcp`
+lanes — `e2e_lib_tests`, `e2e_reference_suites`, `e2e_examples_check`, and the
+Linux-only `gtk_e2e_contract` — which `verification_plan` selects for changes to
+`src/e2e.rs`, `src/e2e/**`, `tests/e2e_*.rs`, and `tests/gtk_contracts.rs`.
+
 Keep the Mock and GTK results separate. Neither proves hardware input,
 screenshots, dialog ownership, visual assertions, or watchdog isolation.
 Driver dispatch and GTK native polling use bounded cooperative slices, but
