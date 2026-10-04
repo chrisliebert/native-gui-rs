@@ -154,8 +154,9 @@ resolve: `example_run:<mock_name>` (the example file must exist) and
 
 `verification_plan` maps paths to lanes: library sources add `mock_tests` +
 `check_examples` + `clippy`; E2E driver paths (`src/e2e.rs`, `src/e2e/**`)
-also add the opt-in `e2e_lib_tests` + `e2e_examples_check` lanes, `tests/e2e_*.rs`
-adds `e2e_reference_suites`, and `tests/gtk_contracts.rs` adds the Linux-only
+also add the opt-in `e2e_lib_tests` + `e2e_examples_check` lanes, `tests/e2e_reference_suites.rs`
+adds `e2e_reference_suites` (and the shared `examples/common/notepad_core.rs` it
+imports adds the e2e lanes plus the shared-core lanes), and `tests/gtk_contracts.rs` adds the Linux-only
 `gtk_e2e_contract`; a backend file adds its platform lane
 (`lib_tests_win32`/`check_examples_win32` on Windows, the GTK checks on Linux,
 `cocoa_cross_check` from any host); examples add the coverage checker and,

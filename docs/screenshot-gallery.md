@@ -27,9 +27,9 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 60 / 69 | 87.0% |
-| **macOS** | Cocoa | In Development | 56 / 69 | 81.2% |
-| **Linux** | GTK4 | Live Reference | 61 / 69 | 88.4% |
+| **Windows** | Win32 | Live / In-Progress | 60 / 70 | 85.7% |
+| **macOS** | Cocoa | In Development | 56 / 70 | 80.0% |
+| **Linux** | GTK4 | Live Reference | 61 / 70 | 87.1% |
 
 ## Application Examples Matrix
 
@@ -62,6 +62,7 @@ Targeted demonstration applications showcasing architectural capabilities such a
 | [Calendar Planner](reference/widget-reference.md#datepicker)<br/>`gui_calendar_planner` | Date-driven appointment planner combining DatePicker and collection controls with persistent local storage. | [<img src="screenshots/windows/widgets/gui_calendar_planner.png" alt="Calendar Planner Windows" width="240">](screenshots/windows/widgets/gui_calendar_planner.png) | [<img src="screenshots/macos/widgets/gui_calendar_planner.png" alt="Calendar Planner macOS" width="240">](screenshots/macos/widgets/gui_calendar_planner.png) | [<img src="screenshots/linux/widgets/gui_calendar_planner.png" alt="Calendar Planner Linux" width="240">](screenshots/linux/widgets/gui_calendar_planner.png) |
 | [Csv Editor](reference/widget-reference.md)<br/>`gui_csv_editor` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
 | [Declarative UI Demo](examples-index.md#application-and-api-demonstrations)<br/>`gui_declarative_demo` | Declarative macro and tree construction syntax showcasing reactive state bindings and clean UI hierarchies. | [<img src="screenshots/windows/widgets/gui_declarative_demo.png" alt="Declarative UI Demo Windows" width="240">](screenshots/windows/widgets/gui_declarative_demo.png) | [<img src="screenshots/macos/widgets/gui_declarative_demo.png" alt="Declarative UI Demo macOS" width="240">](screenshots/macos/widgets/gui_declarative_demo.png) | [<img src="screenshots/linux/widgets/gui_declarative_demo.png" alt="Declarative UI Demo Linux" width="240">](screenshots/linux/widgets/gui_declarative_demo.png) |
+| [Dialog Confirm](reference/widget-reference.md)<br/>`gui_dialog_confirm` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
 | [Download Manager](examples-index.md#application-and-api-demonstrations)<br/>`gui_download_manager` | Worker-thread download manager streaming byte and percent progress through `UiProxy` with cancellation and retry flows. | [<img src="screenshots/windows/widgets/gui_download_manager.png" alt="Download Manager Windows" width="240">](screenshots/windows/widgets/gui_download_manager.png) | [<img src="screenshots/macos/widgets/gui_download_manager.png" alt="Download Manager macOS" width="240">](screenshots/macos/widgets/gui_download_manager.png) | [<img src="screenshots/linux/widgets/gui_download_manager.png" alt="Download Manager Linux" width="240">](screenshots/linux/widgets/gui_download_manager.png) |
 | [Event Dispatch & Layout](examples-index.md#application-and-api-demonstrations)<br/>`gui_event_dispatch` | Demonstration of manual event loop polling, custom event emission, resize notifications, and layout recomputation. | [<img src="screenshots/windows/widgets/gui_event_dispatch.png" alt="Event Dispatch & Layout Windows" width="240">](screenshots/windows/widgets/gui_event_dispatch.png) | [<img src="screenshots/macos/widgets/gui_event_dispatch.png" alt="Event Dispatch & Layout macOS" width="240">](screenshots/macos/widgets/gui_event_dispatch.png) | [<img src="screenshots/linux/widgets/gui_event_dispatch.png" alt="Event Dispatch & Layout Linux" width="240">](screenshots/linux/widgets/gui_event_dispatch.png) |
 | [Folder Watcher](examples-index.md#application-and-api-demonstrations)<br/>`gui_folder_watcher` | Background directory monitor streaming debounced filesystem change events into a live activity log through `UiProxy`. | [<img src="screenshots/windows/widgets/gui_folder_watcher.png" alt="Folder Watcher Windows" width="240">](screenshots/windows/widgets/gui_folder_watcher.png) | [<img src="screenshots/macos/widgets/gui_folder_watcher.png" alt="Folder Watcher macOS" width="240">](screenshots/macos/widgets/gui_folder_watcher.png) | [<img src="screenshots/linux/widgets/gui_folder_watcher.png" alt="Folder Watcher Linux" width="240">](screenshots/linux/widgets/gui_folder_watcher.png) |
@@ -162,4 +163,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-04T06:10:51.760285+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-04T06:11:43.065918+00:00 UTC.*
