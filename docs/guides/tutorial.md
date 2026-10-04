@@ -1,113 +1,467 @@
-# Tutorial: Full Widget Integration Guide
+# Tutorial
 
-You build every widget the same way. This complete tutorial walks you through **all** `WidgetKind` variants with copy-paste examples, event handling, Bindings usage, Mock testing, native runs, and honest parity notes.
+This tutorial starts with a complete app in under 30 lines of code and then
+expands each layer of the shared API:
+
+- the `app::run` bootstrap and typed message routing
+- a window and container hierarchy
+- horizontal and vertical container layouts
+- text and checkbox updates
+- native file chooser and alert dialogs
+- window and menu callbacks
+
+The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development.
+
+For the full documentation map and source-of-truth rules, see
+[docs/README.md](../README.md).
 
 ## Prerequisites
-You need Rust 1.88+, the appropriate backend feature, and `use nrg::prelude::*;`.
 
-Run examples with:
-- Mock: `cargo run --example mock_widget_button`
-- GTK: `cargo run --features gtk-backend --example gui_widget_button`
-- Win32: `cargo run --features windows-backend --example gui_widget_button`
+- Rust 1.88 or newer (`cargo`, `rustc`)
+- Linux: GTK4 development libraries + `--features gtk-backend`
+- Windows: `--features windows-backend`
+- macOS: Xcode Command Line Tools + `--features cocoa-backend`; Cocoa remains in development
 
-## 1. Core Pattern (App, Routes, Bindings, Ui)
-You start every app like this (see `first_app.rs`):
+This tutorial uses desktop filesystem paths, native desktop controls, and standard desktop menu/event-loop semantics.
+
+## Your first app
+
+This is the whole app — one `main`, no `#[cfg]`, no direct backend setup:
 
 ```rust
 use nrg::prelude::*;
 
 #[derive(Clone)]
-enum Msg { Clicked }
-
-#[derive(Default)]
-struct AppState {
-    routes: Routes<Msg>,
-    bindings: Bindings,
+enum Msg {
+    Quit,
 }
 
-impl<B: Backend> App<B> for AppState {
+#[derive(Default)]
+struct Hello {
+    routes: Routes<Msg>,
+}
+
+impl<B: Backend> App<B> for Hello {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-        let window = ui.create(WidgetKind::Window, Some("nrg Tutorial"))?;
-        // ... create and attach all widgets below
-        self.routes.on(button, Msg::Clicked);
+        let window = ui.create(WidgetKind::Window, Some("Hello"))?;
+        let label = ui.create(WidgetKind::Label, Some("Hello, native world!"))?;
+        let quit = ui.create(WidgetKind::Button, Some("Quit"))?;
+        ui.attach(window, label)?;
+        ui.attach(window, quit)?;
+        self.routes.on(quit, Msg::Quit);
         Ok(window)
     }
 
-    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
-        if let Some(msg) = self.routes.translate(&event) {
-            match msg {
-                Msg::Clicked => self.bindings.text(ui, status_label, "Button clicked!")?,
-            }
+    fn update(&mut self, _ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        if let Some(Msg::Quit) = self.routes.translate(&event) {
+            return Ok(AppFlow::Exit);
         }
         Ok(AppFlow::Continue)
     }
 }
 
 fn main() -> GuiResult<()> {
-    app::run("tutorial", AppState::default())
+    app::run("Hello", Hello::default())
 }
 ```
 
-You use `Bindings` to avoid unnecessary native calls. You call `ui.show(window)?;` at the end of build.
+That is 29 lines of code once blank separator lines are excluded; the three
+moving parts:
 
-## 2. Layout Widgets
-**Container**: You set direction and attach children.
+- **`app::run`** selects the compile-time backend (Win32 with
+  `--features windows-backend`, GTK4 with `--features gtk-backend`, Cocoa on
+  macOS with `--features cocoa-backend`, and the headless Mock backend when
+  no matching native backend feature is enabled),
+  shows the window returned by `build`, owns the event loop, and calls
+  `finish` on the way out. Nothing in the app mentions a platform.
+- **`impl<B: Backend> App<B>`** keeps the app generic over the backend.
+  `build` creates the widget tree and returns the root `Window`; `update`
+  receives each event *with* `&mut Ui`, so it can mutate widgets inline —
+  here it answers the `Quit` message with `AppFlow::Exit`.
+- **`Routes<Msg>`** maps widget ids to typed messages. The app answers
+  `Msg::Quit` instead of matching every `UiEvent` variant and comparing
+  widget ids.
+
+Run the checked-in copy of this listing (`apps/nrg-examples/examples/first_app.rs`, identical
+apart from a headless guard in `main`):
+
+```bash
+cargo run --features windows-backend --example first_app  # Windows
+cargo run --features gtk-backend --example first_app      # Linux
+cargo run --features cocoa-backend --example first_app    # macOS
+cargo run --example first_app   # Mock lane: builds the graph and exits
+```
+
+### Wire the same app into your own crate
+
+For a new crate, use the Git dependency below and expose backend features in
+your own manifest. `nrg` is not yet published on crates.io; Cargo.lock records
+the resolved Git revision:
+
+```toml
+[dependencies]
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
+
+[features]
+default = []
+windows-backend = ["nrg/windows-backend"]
+gtk-backend = ["nrg/gtk-backend"]
+cocoa-backend = ["nrg/cocoa-backend"]
+```
+
+No backend is enabled by default: `cargo run` builds the headless Mock
+fallback, and one feature flag switches in the native window without touching
+the app code. Guard a headless run with `app::has_native_backend()` (or
+`app::backend_name()`) when you want a clear message instead of a loop that
+waits for a window that cannot appear — exactly what `first_app` does.
+
+The [`starter-template/`](../../starter-template) supplies the same app structure
+and scaffolding. Check its dependency name and imports before copying it: a
+template from before the `nrg` package rename may still use `nrg`.
+When switching its dependency to `nrg`, also change the import from
+`nrg::prelude::*` to `nrg::prelude::*` and retarget the forwarded
+backend features as shown above.
+Within this checkout, `nrg = { path = "..", default-features = false }` replaces
+the Git dependency when the new crate is a direct child of the repository.
+Use the appropriate relative path if you place it elsewhere.
+
+## Keeping widgets in sync
+
+Rendering on every event is wasteful: setting a widget to the value it
+already has still costs a native call (and can disturb focus, selection, or
+scroll state). `Bindings` remembers the last value written per widget and
+skips unchanged writes:
 
 ```rust
+use nrg::prelude::*;
+
+let mut bindings = Bindings::new();
+
+// In your render/sync step, called as often as you like:
+bindings.text(ui, status, &model.status_line())?;   // writes only on change
+bindings.value(ui, progress, model.percent())?;
+bindings.enabled(ui, save_button, model.is_dirty())?;
+assert_eq!(bindings.writes(), 3);
+assert_eq!(bindings.skipped(), 0);
+```
+
+On an idle pass the same calls return `false` and perform zero widget
+writes. `bindings.writes()`/`bindings.skipped()` let tests assert that (the
+TODO board walkthrough does), and `bindings.clear()` forces a full refresh
+after changing widgets outside the binding set.
+
+## Step 1: The `Ui` manager underneath
+
+`app::run` owns the window lifecycle; the reactive surface underneath is the
+`Ui` manager. Headless tests, custom loops, and embedded flows drive it
+directly:
+
+```rust
+use nrg::prelude::*;
+
+let mut ui = Ui::new(MockBackend::default());
+
+let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
 let root = ui.create(WidgetKind::Container, None)?;
 ui.set_container_direction(root, ContainerDirection::Vertical)?;
 ui.attach(window, root)?;
-let row = ui.create(WidgetKind::Container, None)?;
-ui.set_container_direction(row, ContainerDirection::Horizontal)?;
-ui.attach(root, row)?;
+ui.show(window)?;
 ```
 
-**SplitPane**: You use `with_split_ratio` at creation (see `gui_widget_split_pane.rs`).
+The shared native example shows the same tree in a real window:
 
-**GroupBox**, **Tabs**, **Separator**: You attach children to them and use `set_text`, `set_tab_items`, `set_selected_index`.
+```bash
+cargo run --features gtk-backend --example gui_multi_widget
+cargo run --features windows-backend --example gui_multi_widget
+```
 
-## 3. Basic Controls
-**Label, Button, Checkbox, RadioButton**:
-You create with `WidgetKind::Button`, attach, and route `Clicked` or `Toggled`.
+## Step 2: Create a window with two layout sections
 
-**Slider, SpinBox, ProgressBar**:
-You use `set_range`, `set_value`, `set_step`. Bind with `bindings.value(ui, slider, value)?;`. Listen for `ValueChanged`.
+Create a window and root container, then split content into a vertical and a horizontal section.
 
-**Image**: You load via `ui.set_image_source(id, "path.png")` or artprov.
+```rust
+use nrg::prelude::*;
 
-## 4. Text Widgets
-**TextInput, TextArea**:
-You use `set_text` and `set_text_selection`. They emit `TextChanged` and `TextSubmitted`. Use `bindings.text(...)`.
+let mut ui = Ui::new(backend);
 
-## 5. Data Widgets
-**DataList, DataGrid, TreeView, ListView**:
-You populate with `set_list_items` or row-based APIs (see `gui_widget_data_grid.rs` for full example with selection and activation events). Mock versions exercise the full model.
+let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+let root = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(root, ContainerDirection::Vertical)?;
 
-**Calendar, DatePicker**: You set dates and listen for `DateChanged`.
+let top_row = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(top_row, ContainerDirection::Horizontal)?;
 
-## 6. Dialogs and Pickers
-**FileChooserDialog, AlertDialog**: You create them, set alert level, and handle `SelectionChanged`.
+let content = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(content, ContainerDirection::Vertical)?;
 
-**ColorDialog, FontDialog**: You use the portable data structs. Mock supports full injection. Native on Cocoa is complete; GTK/Win32 tracked in B-095/B-097. Example: `gui_widget_color_dialog.rs`.
+ui.attach(window, root)?;
+ui.attach(root, top_row)?;
+ui.attach(root, content)?;
+```
 
-## 7. Advanced
-**Toolbar**: You create with `ui.create_toolbar(orientation)?`, add items with stable `ToolId`.
+## Step 3: Add controls
 
-**LinkLabel**: Set URL and handle `LinkActivated`.
+```rust
+let title = ui.create(WidgetKind::Label, Some("nrg tutorial"))?;
+let input = ui.create(WidgetKind::TextArea, Some("type here\nsecond line"))?;
+let enabled = ui.create(WidgetKind::Checkbox, Some("Enable actions"))?;
+let run_button = ui.create(WidgetKind::Button, Some("Run"))?;
+let status = ui.create(WidgetKind::Label, Some("Status: idle"))?;
 
-**VulkanCanvas**: You get handle with `ui.vulkan_canvas_handle(id)`. Only on Win32/GTK (Cocoa returns UnsupportedWidget per CAP-026 decision; see B-632). Full example in `gui_widget_vulkan_canvas.rs` with `--features vulkan-demo`.
+ui.attach(top_row, title)?;
+ui.attach(top_row, input)?;
 
-**Canvas** (drawing API): See `canvas_api_prototype.rs` for the retained command list (Path, Fill, Stroke, Image, TextLayout).
+ui.attach(content, enabled)?;
+ui.attach(content, run_button)?;
+ui.attach(content, status)?;
+```
 
-## 8. Menus, Events, Lifecycle
-You create menus with `ui.create_menu()`, add items, attach to window, and register `on_menu_item_selected`.
+### Text input choices
 
-You use `on_window_close`, `on_window_resize`. All events flow through your `update`.
+- Use `WidgetKind::TextInput` for single-line values (names, short fields, compact forms).
+- Use `WidgetKind::TextArea` for multiline editing (notes, descriptions, larger text blocks).
+- Both widgets are updated through the same API: `Ui::set_text(widget_id, value)`.
+- In event handling, both emit `UiEvent::TextChanged` when their contents change.
 
-## Next Steps
-- Follow individual recipes in `cookbook.md` and `*-recipe.md` files.
-- Study the book Part II chapters for deeper architecture.
-- Run the full example browser (`gui_example_browser`).
-- All tutorials are verified against the Mock backend and native lanes where supported (see claim-evidence-ledger.md T-001).
+## Step 4: Add a native menu
 
-This set now covers **every** widget with ready-to-run code. The same patterns compile and run on all backends.
+```rust
+let file_menu = ui.create_menu()?;
+let quit_item = ui.add_menu_item_with_shortcut(file_menu, "Quit", Some("Ctrl+Q"))?;
+ui.attach_menu_to_window(window, file_menu)?;
+```
+
+Common shortcut formats: `Ctrl+Q`, `Ctrl+Shift+S`, `Alt+F4`, `F5`.
+
+## Step 5: Add native dialogs
+
+```rust
+use nrg::AlertLevel;
+
+let file_picker = ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))?;
+let info_alert = ui.create(WidgetKind::AlertDialog, Some("Operation completed"))?;
+let warning_alert = ui.create(WidgetKind::AlertDialog, Some("Check your input"))?;
+let error_alert = ui.create(WidgetKind::AlertDialog, Some("Operation failed"))?;
+
+ui.set_alert_level(info_alert, AlertLevel::Info)?;
+ui.set_alert_level(warning_alert, AlertLevel::Warning)?;
+ui.set_alert_level(error_alert, AlertLevel::Error)?;
+
+ui.attach(content, file_picker)?;
+ui.attach(content, info_alert)?;
+ui.attach(content, warning_alert)?;
+ui.attach(content, error_alert)?;
+```
+
+In your event routing, handle file chooser results by widget id:
+
+```rust
+// `status` is another label created earlier in this tree.
+let mut routes = Routes::new();
+routes.on_event(file_picker, |event| match event {
+    UiEvent::SelectionChanged { selected, .. } => Some(match selected {
+        Some(path) => format!("selected file: {path}"),
+        None => "file chooser canceled".to_owned(),
+    }),
+    _ => None,
+});
+
+ui.run_routed(&routes, |ui, message| {
+    ui.set_text(status, &message)?;
+    println!("{message}");
+    Ok(LoopFlow::Continue)
+})?;
+```
+
+`AlertDialog` uses system-native info/warning/error icons on GTK and Win32.
+
+### Dialogs quick reference
+
+| Widget | Create | Configure | Event | Native behavior |
+|---|---|---|---|---|
+| `FileChooserDialog` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))` | `ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected: Some(path) }` on pick, `None` on cancel | Opens platform file chooser dialog (GTK file chooser / Win32 open-file dialog) |
+| `AlertDialog` | `ui.create(WidgetKind::AlertDialog, Some("Message"))` | `ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` and `ui.set_text(...)` | No dedicated event; click shows dialog | Uses platform-native alert dialog with system icon for selected severity |
+
+## Step 6: Register callbacks
+
+```rust
+ui.on_window_close(window, || {
+    println!("window closed");
+})?;
+
+ui.on_window_resize(window, |w, h| {
+    println!("window resized: {w}x{h}");
+})?;
+
+ui.on_menu_item_selected(quit_item, || {
+    println!("quit menu item selected");
+})?;
+```
+
+## Step 7: Show the window and run the loop
+
+```rust
+ui.show(window)?;
+
+ui.run_until_closed_with(|_ui, event| {
+    if let UiEvent::WindowClosed { .. } = event {
+        println!("window closed");
+    }
+    Ok(LoopFlow::Continue)
+})?;
+```
+
+`run_until_closed_with` parks the backend until an event arrives (no 16 ms
+sleep loop), applies the layout/focus/callback bookkeeping first, and hands
+the handler `&mut Ui`. `run_until_closed` is the event-only variant,
+`dispatch_events`/`dispatch_events_with` drain what is queued without
+blocking, and `run_routed`/`dispatch_routed` add `Routes` translation.
+Application code normally never writes this loop itself: `app::run` owns it.
+
+## Workflow examples
+
+Once the small tutorial app works, use the executable examples as your next
+layer of documentation:
+
+```bash
+# A sortable/filterable DataGrid with indexed selection and activation.
+cargo run --features gtk-backend --example gui_widget_data_grid
+cargo run --example mock_widget_data_grid
+
+# The editor built on nrg itself.
+cargo run --features gtk-backend --example gui_wysiwyg_editor
+cargo run --example mock_wysiwyg_editor
+
+# The MS Paint-style editor: palette, brush size, canvas drawing, save flow.
+cargo run --features gtk-backend --example gui_paint
+cargo run --example mock_paint
+```
+
+The [examples index](../examples-index.md) maps each workflow to its native and
+Mock entry point. The [widget reference](../reference/widget-reference.md) documents the
+shared setters and events; the [testing matrix](../quality/testing-matrix.md) shows which
+commands belong to compile, Mock, native-smoke, and screenshot validation.
+
+## Complete runnable references
+
+- First app from this tutorial: `apps/nrg-examples/examples/first_app.rs`
+- Project scaffold built on the same APIs: [`starter-template/`](../../starter-template)
+- Background color demo (all widget kinds): `apps/nrg-examples/examples/gui_widget_background_colors.rs`
+- Multi-widget baseline demo: `apps/nrg-examples/examples/gui_multi_widget.rs`
+- Vulkan canvas host demo: `apps/nrg-examples/examples/gui_widget_vulkan_canvas.rs`
+- Spin-control demo (checkbox + speed): `apps/nrg-examples/examples/gui_spin_control.rs`
+- DataList widget demo: `apps/nrg-examples/examples/gui_widget_data_list.rs`
+- DataGrid widget demo: `apps/nrg-examples/examples/gui_widget_data_grid.rs`
+- File chooser dialog widget demo: `apps/nrg-examples/examples/gui_widget_file_chooser_dialog.rs`
+- Alert dialog widget demo: `apps/nrg-examples/examples/gui_widget_alert_dialog.rs`
+- Event dispatch flow: `apps/nrg-examples/examples/gui_event_dispatch.rs`
+- Native menu flow: `apps/nrg-examples/examples/gui_menu_example.rs`
+- Paint app shell pair: `apps/nrg-examples/examples/gui_paint.rs` + `apps/nrg-examples/examples/mock_paint.rs`
+- Container directions side-by-side: `apps/nrg-examples/examples/gui_widget_container_directions.rs`
+- Headless widget coverage: `crates/nrg/tests/functional_flow.rs` (Mock backend)
+
+### Thumbnail grids and background work
+
+`gui_photo_gallery` is the reference pattern for work that is too slow for the
+UI thread: worker threads (`ThumbnailPool`, capped at two decoders) read and
+downscale images, post progress through a `UiProxy`, and travel results back;
+the UI thread drains the events on its event loop (bounded polling ticks where
+the platform wake hook is still pending), applies only results from the live
+generation, and shows tiles as each thumbnail arrives. Ratings and favorites
+round-trip through a versioned, atomically written store under
+`Ui::app_data_dir()`. Run the native pair with
+`cargo run --features windows-backend --example gui_photo_gallery` (or
+`gtk-backend` on Linux), the headless twin with
+`cargo run --example mock_photo_gallery`, and pin a folder for screenshot runs
+with `NGRS_GALLERY_FOLDER=<dir>`.
+
+### Loading WYSIWYG design documents
+
+Designs saved by the WYSIWYG editor use a versioned `.ngrs-design.json` schema.
+Any app can load one through the backend-agnostic editor core:
+
+```rust
+//! `apps/nrg-examples/examples/common/wysiwyg_editor` is an example module; in an app, copy the
+//! module (or the needed files) and declare it the same way.
+#[path = "common/wysiwyg_editor/mod.rs"]
+mod wysiwyg_editor;
+
+fn load_design(path: &std::path::Path) {
+    let source = std::fs::read_to_string(path).expect("read design");
+    match wysiwyg_editor::json::load(&source) {
+        Ok(doc) => println!("{} node(s) in \"{}\"", doc.nodes.len(), doc.window.title),
+        Err(errors) => {
+            for error in errors {
+                eprintln!("{}: {}", error.path, error.message);
+            }
+        }
+    }
+}
+```
+
+The loader refuses unknown kinds, unknown fields, and unsupported schema
+versions with path-addressed errors, so files from newer editor builds fail
+loudly instead of being opened lossily. To import a design produced by the
+editor, pass its `.ngrs-design.json` path to your application and apply the
+returned `DesignDocument` through the shared preview pipeline:
+
+```rust
+let source = std::fs::read_to_string("design.ngrs-design.json")?;
+let document = wysiwyg_editor::json::load(&source)
+    .map_err(|errors| errors.into_iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))?;
+let widget_ids = wysiwyg_editor::preview::apply_preview(&mut ui, &document)?;
+println!("imported {} node(s)", widget_ids.len());
+```
+
+The native shell writes designs under the application data directory when you
+choose **File > Save**. The headless import/export path is exercised by
+`cargo run --example mock_wysiwyg_editor`.
+
+Run data widget demos directly:
+
+```bash
+cargo run --features gtk-backend --example gui_widget_data_list
+cargo run --features gtk-backend --example gui_widget_data_grid
+cargo run --features windows-backend --example gui_widget_data_list
+cargo run --features windows-backend --example gui_widget_data_grid
+```
+
+Run dialog demos directly:
+
+```bash
+cargo run --features gtk-backend --example gui_widget_file_chooser_dialog
+cargo run --features gtk-backend --example gui_widget_alert_dialog
+cargo run --features windows-backend --example gui_widget_file_chooser_dialog
+cargo run --features windows-backend --example gui_widget_alert_dialog
+```
+
+### Vulkan renderer integration note
+
+If you use `WidgetKind::VulkanCanvas`, call `Ui::vulkan_canvas_handle(canvas_id)` to get backend-native surface data.
+
+## Next steps
+
+- [Cookbook](cookbook.md) — copy-paste recipes for dialogs, persistence, background work, menus, and theming.
+- [Widget reference](../reference/widget-reference.md) — every widget, setter, and event with backend notes.
+- [Examples index](../examples-index.md) — runnable app, API, and widget examples, with their headless twins.
+- [Testing matrix](../quality/testing-matrix.md) — which commands belong to compile, Mock, native-smoke, and screenshot validation.
+
+- `VulkanCanvasHandle::Win32 { hwnd, hinstance }`: use `vk::Win32SurfaceCreateInfoKHR`.
+- `VulkanCanvasHandle::Wayland { surface, display }`: use `vk::WaylandSurfaceCreateInfoKHR`.
+- `VulkanCanvasHandle::X11 { window, display }`: use `vk::XlibSurfaceCreateInfoKHR`.
+- `VulkanCanvasHandle::Mock { .. }`: mock backend only, no real Vulkan surface.
+
+The `gui_widget_vulkan_canvas` example includes a full Vulkan render path under `--features <backend>,vulkan-demo` and animates a colored cube in the canvas.
+
+## Common mistakes
+
+- Calling native examples without platform feature flags.
+- Attaching children to widgets that are not valid parents.
+- Expecting events before entering a backend loop or dispatch cycle.
+- Registering menu callbacks before creating/adding that menu item.
+
+## Next steps
+
+- Add app-specific event handlers in your dispatch closure.
+- Keep UI tree creation shared; backend selection stays platform-gated.
+- Add CI checks for your own examples with `cargo check --examples`.

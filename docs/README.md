@@ -1,14 +1,318 @@
 # Documentation Map
 
-Start here: **[Tutorial](guides/tutorial.md)** — the complete, easy-to-follow guide covering **every** `WidgetKind` with runnable code, events, Bindings, Mock + native instructions, and parity notes. It is the primary learning path.
+Welcome to the canonical `nrg` 1.0 documentation hub (formerly published as `nrg`). This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` and has live Apple Silicon evidence; its `VulkanCanvas` remains unsupported. CAP-026's shared degradation contract is implemented, but native GPU modes and runtime evidence differ by backend. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
 
-Then explore:
-- [Cookbook](guides/cookbook.md) — targeted recipes.
-- [Widget Reference](reference/widget-reference.md)
-- [Screenshot Gallery](screenshot-gallery.md)
-- [Examples Index](examples-index.md)
-- Book (*The Native Contract*) in `book/` (mdBook).
+Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, and widget-expansion plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (retired coordination staging files), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
 
-The tutorial was subjected to `/phd-defense` review. It meets doctoral standards for completeness, honesty about backend support (Cocoa Vulkan note, B-632), and evidence linkage. All changes are recorded in `book/meta/defense-critical-review-2026-09-24.md`, the claim ledger (T-001), and polish-log.
+**Docs organization (2026-09-25).** Two organization passes (B-587, B-588) grouped the former flat root into the subfolders above: pass 1 moved 36 files into their topical folders; pass 2 moved the widget reference, the widget expansion roadmap, and the claim-to-evidence ledger into `reference/`, `roadmaps/`, and `quality/`. Living references were retargeted to the new paths; historical records (wave dispatch notes) keep their original wording.
 
-See `quality/claim-evidence-ledger.md` for the current support matrix and `backlog.md` for gaps.
+---
+
+## Choose a starting point
+
+### Try NRG before building: run the Example Browser
+
+From the repository root, launch the Browser to search the example catalog,
+read each example's description and docs, preview available screenshots, and
+start an example with one click. Run the command for your desktop:
+
+- **Linux:** `cargo run --features gtk-backend --example gui_example_browser`
+- **Windows:** `cargo run --features windows-backend --example gui_example_browser`
+- **macOS:** `cargo run --features cocoa-backend --example gui_example_browser`
+
+Linux runs require GTK4 development libraries and a desktop display. The
+Browser's GTK4/Linux lane is verified; its Win32 and Cocoa runtime lanes are
+not yet verified, and the Cocoa backend is still in development. No native
+backend is enabled by default. See the [Example Browser entry in the examples
+index](examples-index.md) and [testing matrix](quality/testing-matrix.md) for
+current coverage.
+
+- **Build an app:** start with the [tutorial](guides/tutorial.md), then use the
+  [cookbook](guides/cookbook.md) for a specific task.
+- **Evaluate support:** compare the [testing matrix](quality/testing-matrix.md)
+  with the [claim-to-evidence ledger](quality/claim-evidence-ledger.md).
+  A screenshot or successful compile alone does not establish runtime parity.
+- **Contribute:** read [CONTRIBUTING.md](../CONTRIBUTING.md) and the
+  [backend development guide](guides/backend-development.md). Claim work only
+  from the [active backlog](backlog.md); the [archive](archive/backlog-archive.md)
+  is historical evidence, not an active queue.
+- **Read the architecture in depth:** follow
+  [The Native Contract](../book/README.md) and its reading paths.
+
+Commands on these pages assume the repository root unless stated otherwise.
+Select the backend feature for your desktop host; no native backend is enabled
+by default.
+
+## 🖼️ Screenshots & Example Index (Start Here)
+
+All screenshots live in exactly one place; supporting pages stay text-only:
+
+| Page | What It Contains | Audience |
+|---|---|---|
+| **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget across Windows, Linux, and macOS captures where they exist, pending cells marked. **Generated.** | Evaluators, docs, release material |
+| **[Examples Index](examples-index.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
+| **[Testing Matrix](quality/testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
+| **[Visual Regression Policy](quality/visual-regression.md)** | Blessed-baseline comparison for the captured lanes: pHash threshold table, update review flow, artifact retention, and per-platform exceptions. No embedded images. | Contributors, CI |
+
+```bash
+# Regenerate the gallery, manifests, and the generated index tables after new captures:
+python scripts/update_screenshot_gallery.py
+```
+
+---
+
+## 🚀 Developer Guides & Core Reference
+
+- [Tutorial](guides/tutorial.md) — 15-minute quickstart guide: building your first native window, button, state, and event loop.
+- [Cookbook](guides/cookbook.md) — Task-oriented recipes with copy-pasteable code: application bootstrap, typed event routing, native dialogs, persistence, background worker threads, theming, and accessibility/focus order.
+- [Designer export](guides/designer-export.md) — Validated Rust and checkout-local
+  project export, destination confirmation, collision refusal and explicit
+  capability diagnostics; generated commands are instructions, not executed
+  by the exporter.
+- [Resize Guidelines](guides/resize-guidelines.md) — Rules R1–R6 every example follows when its window grows or shrinks (layout root, flex-grow content, min sizes, re-flow, no clipping) plus the `audit_example_resize.py` audit (B-819).
+- [Window Persistence Recipe](guides/window-persistence-recipe.md) — Practical guide for geometry restore on launch, multi-monitor clamping, and atomic save on close (B-603).
+- [Widget Reference](reference/widget-reference.md) — Exhaustive API reference for all shared widgets, container layout rules, dialog APIs, and event structures.
+- [Backend Development Guide](guides/backend-development.md) — Architectural guide for implementing or extending native platform backends via the `Backend` trait seam.
+- [Development Cycle](guides/dev-cycle.md) — The `/dev-cycle` agent workflow: preflight, adversarial review, serialized captures, gallery review, and gated `dispatch-wave` rounds until the backlog has no dispatchable rows.
+- [Release Checklist](quality/release-checklist.md) — Pre-release validation steps, packaging verification, and release gating criteria.
+- [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) — Comprehensive audit covering the 31-widget catalog parity scorecard, SemVer stability, headless verification, and GA sign-off checklist (B-604).
+- [Claim-to-Evidence Ledger](quality/claim-evidence-ledger.md) — Checked map of every public support/parity claim to its evidence level, proving artifact, and open items; enforced by `scripts/check_claims.py` in the hygiene job.
+
+---
+
+## 📐 Architecture, RFCs & Design Specifications
+
+- [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants, cross-linked to Book Chapters 8, 17, 19, and 20 (BOOK-012 / B-512).
+- [Widget Expansion Roadmap](roadmaps/widget-expansion-roadmap.md) — Canonical doc-first design specifications for shared widgets, new `WidgetKind` variants, and cross-backend parity gates.
+- [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
+- [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) — Draft (EVENT-008 / B-517) critiquing the lossy `PointerMove` projection of touch/stylus input and specifying an `InputFrame` tensor algebra; feeds CAP-019 (B-172). **Draft — not implemented.**
+- [ADR: WidgetSpec Typing](decisions/adr-widgetspec-typing.md) — Architectural decision record on the flat `WidgetSpec` struct vs. per-kind typed specs (DEFENSE-006).
+- [Contract: CAP-001b GTK Accessibility Mapping](decisions/cap-001b-gtk-accessibility-contract.md) — Normative decision contract on GTK4 AT-SPI2 accessibility, live property updates, and headless validation (B-205).
+- [Contract: CAP-001d Cocoa NSAccessibility Mapping](decisions/cap-001d-cocoa-accessibility-contract.md) — Normative decision contract on AppKit NSAccessibility formal protocol mapping, role projection, and read-back verification protocol (B-207).
+- [Contract: CAP-002b Native Focus Application](decisions/cap-002b-native-focus-contract.md) — Normative decision contract on Win32/GTK4/Cocoa/Mock native focus transitions, loss-before-gain invariant, and focus event bridging (B-224).
+- [Contract: CAP-002c Keyboard, IME & Caret](decisions/cap-002c-keyboard-ime-contract.md) — Normative decision contract on KeyDown/Char/KeyUp ordering, IME preedit/commit lifecycle, accelerator precedence, and caret metrics (B-225).
+- [Contract: CAP-004b Native Theme Application](decisions/cap-004b-native-theme-contract.md) — Normative decision contract on Win32 GDI brushes/DWM dark mode, GTK4 single-display CssProvider, Cocoa NSAppearance/NSColor, and per-widget overrides (B-230).
+- [Contract: CAP-004c System Theme Detection](decisions/cap-004c-system-theme-detection-contract.md) — Normative decision contract on ThemeCapabilities discovery, informational ThemeChanged events, and OS notification bridges (B-231).
+- [Contract: CAP-024 Calendar Widget](decisions/cap-024-calendar-widget-contract.md) — Normative decision contract on embedded month-view grid, range selection, locale-aware start of week, and multi-backend parity (B-264, B-602).
+- [Contract: CAP-025 Window State Persistence](decisions/cap-025-window-state-persistence-contract.md) — Normative decision contract on window geometry serialization, multi-monitor clamping, and atomic file persistence (B-269, B-601).
+- [Contract: COCOA-003c Table View Collection Bridge](decisions/cocoa-003c-table-view-bridge-contract.md) — Normative decision contract on NSTableView/NSOutlineView data source and delegate runtime bridge, selection, and drag/drop (B-200).
+- [Contract: COCOA-004 Parity Evidence](decisions/cocoa-004-parity-evidence-contract.md) — Normative decision contract on macOS Cocoa parity evidence, cross-target compilation matrix, and runtime bridge (B-181, B-150).
+- [Contract: COCOA-005 Context Menus & Row Drag](decisions/cocoa-005-context-menu-drag-contract.md) — Normative decision contract on NSView.menu right-click hit-testing, action bridging, and table row drag/drop parity (B-189).
+- [Contract: NPC-008c Cocoa Toolbar Composition](decisions/npc-008c-cocoa-toolbar-contract.md) — Normative decision contract on window-owned NSToolbar, minted identifiers, dropdown items, and toolbar_vertical refusal (B-392).
+- [Contract: ADV-002 Advanced Controls Architecture RFC](decisions/adv-002-advanced-control-architecture-contract.md) — Normative decision contract on feature-gated backend extension traits, OperationId, DecisionToken default-deny, and BatchScope (B-069).
+- [Contract: PG-116 EXIF Orientation & Decode Limits](decisions/pg-116-exif-orientation-contract.md) — Normative decision contract on 8 EXIF orientation tags, downscale-on-load DCT sub-sampling, and orientation-aware cache hashing (B-244).
+- [Contract: PG-117 Canvas Zoom & Pan](decisions/pg-117-viewer-zoom-pan-contract.md) — Normative decision contract on Canvas affine transforms, discrete zoom ladder (25%–800%), drag-pan clamping, and fit-only fallback (B-245).
+- [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
+- [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
+- [WYSIWYG Builder Five-Year Plan](roadmaps/wysiwyg-builder-five-year-plan.md) — 2026-2031 strategy for the visual designer: feature-ingestion pipeline, UI/UX quality program, templates, and capacity model.
+- [Lean Integration Release Plan](roadmaps/lean-integration-release-plan.md) — Pre-publish plan to keep embedding apps small in one repository: multi-crate workspace (facade + core + per-backend crates, unpublished apps/tools), measured size profiles, taffy trim, widget-family and module features, embedding guide, and CI size/package/dependency guardrails (B-823–B-827, B-829–B-831).
+- [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) — Multi-agent workstreams, quarterly horizons, file ownership boundaries, and capacity gates across desktop, Canvas, and advanced controls.
+- [Advanced Controls Five-Year Plan](roadmaps/advanced-controls-five-year-plan.md) — 2026-2031 strategy for complex native controls (PropertyGrid, StyledText, RichText, and WebView wrappers).
+- [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) — RFC detailing control lifecycle and cross-platform contracts for advanced widgets (ADV-002).
+- [Drawing API for wxWidgets Migration](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) — Canvas lifecycle audit, API options, migration contracts, and renderer conformance strategy.
+- [App-Authoring DX Research](spikes/app-authoring-dx-research.md) — Developer experience audit, ergonomics inventory, and staged DX-002–DX-009 high-level authoring plan.
+- [MCP Development Acceleration](spikes/mcp-development-acceleration.md) — Model Context Protocol integration tiers, tool inventory, security model, and stdio protocol acceleration.
+- [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) — DEFENSE-009 Phase 2 evaluation comparing Fluent localization catalogs against the dependency-free Rust catalog.
+- [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) — Module boundaries, extraction sequence, and the 14,000-line execution trigger for the Win32 lane (B-415; planned, not executed).
+
+---
+
+## 📋 Product Requirements Documents (PRDs)
+
+- [Competitive Task Benchmark Epic](prds/competitive-task-benchmarks/epic.md) — Planned equivalent-task comparisons against egui, iced, Slint, fltk-rs and required Tauri, including loaded responsiveness, data delivery, idle cost and lifecycle growth (B-769/B-779; implementation B-770-B-778, B-780/B-781).
+- [File Manager PRD](prds/prd-file-manager.md) — Dual-pane file manager application specifications and acceptance criteria (`GH-020`–`GH-034`).
+- [Paint App PRD](prds/prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
+- [MarkPad PRD](prds/prd-markpad.md) — live-rendered Markdown word processor: offset-stable `RichText` style runs, URL/image drag-and-drop, ArtProvider toolbar, and theming (`GH-073`–`GH-080`, epic B-792).
+- [Photo Gallery PRD](prds/prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
+- [Book Screenshot Integration PRD](prds/prd-book-screenshot-integration.md) — Master PRD for visual grounding and screenshot embedding across *The Native Contract* (`GH-062`–`GH-072`).
+
+---
+
+## 🍎 macOS Subsystem (Cocoa)
+
+- [macOS (Cocoa) Backend](platforms/macos.md) — The single macOS document: requirements (`GH-005`), detailed design and shipped implementation status (modern `objc2`, live Apple Silicon verification, B-632, B-645, B-650..B-656), test plan, and contributor runbook.
+
+---
+
+## 📊 Audits, Benchmarks & Industry Comparisons
+
+- [Benchmark Results](benchmarks/benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
+- [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `nrg` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
+- [Task Benchmark Plan](prds/competitive-task-benchmarks/epic.md) — Forms, data browsing, live logs, worker-to-visible delivery, lifecycle resource curves and an optional canvas extension; includes the Tauri webview, not just its Rust host. Planned, not measured.
+- [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Planned 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles (B-782-B-785). No large-grid advantage claimed yet.
+- [The Webview Tax](audits/the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
+- [wxWidgets Sample Audit](audits/wxwidgets-sample-audit.md) — Complete upstream sample family comparison, API coverage audit, and recommended example additions.
+- [Qt Sample Audit](audits/qt-sample-audit.md) — Qt widget and application example comparison, coverage mapping, and example parity audit.
+- [GTK Sample Audit](audits/gtk-sample-audit.md) — gtk4-demo, gtk-rs, and GNOME application sample audit and disposition analysis.
+
+---
+
+## 🧪 Testing & Quality Assurance
+
+- [Test Plan](quality/test-plan.md) — Test scope, suites, and conventions (the L0–L4 taxonomy lives in the testing matrix).
+- [Testing Matrix](quality/testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
+- [Visual Regression Policy](quality/visual-regression.md) — Blessed-baseline screenshot comparison: pHash thresholds, baseline update review flow, artifact retention, and per-platform exceptions (B-329 / B-429, DEFENSE-004 / IRB-003).
+- [Safety Evidence](quality/safety-evidence.md) — Miri and sanitizer lanes over the library's safety boundary (RBE-001).
+- [Advanced Controls Test Plan](quality/advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
+
+---
+
+## 📜 Reviews, Defense & Project History
+
+- [Project Timeline](roadmaps/project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
+- [Doctoral Defense & Adversarial Review Archive](defense/README.md) — The centralized defense archive. *(Notice: Defense proceedings and examination boards are synthetic adversarial simulations conducted via AI prompts—formalized in the [`phd-review` skill](../.agents/skills/phd-review/SKILL.md). All named professors, academic committees, and universities are fictional personas created to stress-test architecture and code quality without marketing bias; they are not real people or actual academic degree conferrals.)*
+  - [Doctoral Defense Re-Examination (2026-10-04, wave-23 delta)](defense/phd-defense-reexamination-2026-10-04b.md) — Contract-truth re-examination of the B-862–B-869 wave: Win32 property pairing audit, Tabs geometry guard, generator-gate honesty. Conditional pass; F1 source-level Cocoa class-name drift → B-869 scope extension; F2 gallery verifier can pass vacuously and mutates files in verify mode → B-876; B-866 split into B-870–B-875.
+  - [Doctoral Defense Re-Examination (2026-10-04, post-split)](defense/phd-defense-reexamination-2026-10-04.md) — Cartographic-integrity re-examination of the B-829 multi-crate restructure. Conditional pass: the executable contract is preserved (L0-L4 green, 16/16 hygiene), the descriptive contract is falsified (live docs/skills/book source map still address pre-split paths); filed B-859 (agent instruction surface drift, P1), B-860 (book source map drift, P1), B-861 (remaining live-doc drift, P2).
+- [Doctoral Defense Examination (2026-10-04)](defense/phd-defense-examination-2026-10-04.md) — Substrate-realization defense: Rich-Text Substrates, Caret-Projected Data Ingress, and System High-Contrast State Invariants. Conditional pass; filed B-840 (Win32 high-contrast state caching, P1), B-841 (multi-MIME native drop ingress for URLs/text, P1), B-842 (GTK4 inline rich-text images via child anchors, P2), B-843 (Win32 RichEdit inline rich-text images, P2).
+- [Doctoral Defense Examination (2026-10-03b)](defense/phd-defense-examination-2026-10-03b.md) — Portability-invariant defense: cross-target *test-surface* compile integrity + behavioral-bisimulation oracle soundness. Conditional pass (4.0/5.0); filed B-833 (Win32 `batch_renamer` test target, `windows_by_handle`, P0), B-834 (GTK placeholder oracle weakened, P2), B-835 (`set_size` layout-root oracle, P2); materialized reserved B-832 (high-contrast detection); corrected the B-831 closure note.
+  - [Doctoral Defense Examination (dev-cycle Phase 1, 2026-10-03)](defense/phd-defense-examination-2026-10-03.md) — Adopter-contract review (B-692–B-696), plus the Wave 15 Linux continuation: GTK563/563, native designer adoption, bounded app gates, export cleanup diagnostics and hub status (B-747/B-748).
+  - [Doctoral Defense Re-Examination (dev-cycle Phase 8, 2026-10-03)](defense/phd-defense-reexamination-2026-10-03.md) — Scoped recheck of P1 distribution, package-size, Cocoa clipboard, and safety findings; GTK B-686 and Win32 B-717 remain open.
+  - [Doctoral Confirmation Defense (Post-Wave 9, 2026-10-02)](defense/phd-defense-confirmation-wave9-2026-10-02.md) — Adversarial confirmation defense falsifying Theorem 3 on GTK4 (wake handle void), identifying 746 undocumented `unsafe` blocks, dynamic A11y notification void, `Ui` teardown gap, and Taffy `unwrap()` panic path (3.99/5.00, conditional pass; B-686–B-691).
+  - [Doctoral Review Board Examination (Wave 6, 2026-10-02)](defense/phd-defense-review-board-examination-2026-10-02.md) — Review board session on post-Wave 6 layout calculus, dynamic Taffy visibility, and AppKit affordances.
+  - [Doctoral Dissertation Defense (2026-10-02)](defense/phd-defense-examination-2026-10-02.md) — Comprehensive dissertation defense on heterogeneous native toolkit convergence, retained-declarative layout calculus, multi-root propagation, and Wave 5 visual audit remediation.
+  - [Doctoral Dissertation Critical Review: The Native Contract (2026-09-24)](defense/phd-defense-book-critical-review-2026-09-24.md) — Monograph review board critique evaluating book architecture, epistemological claims, and technical pedagogy.
+  - [Doctoral Confirmation Defense (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) — Confirmation defense after the 2026-09-16 re-examination, assessing outstanding remediation items.
+  - [PhD Defense Review Board Examination (2026-09-18)](defense/phd-defense-review-board-examination-2026-09-18.md) — Formal review-board critical remediation pass mapping residual gaps to concrete backlog items.
+  - [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) — Complete transcript and academic examination of the nrg architecture.
+  - [PhD Defense Re-examination (2026-09-16)](defense/phd-defense-reexamination-2026-09-16.md) — Re-examination defense proceeding reviewing applied architectural remediations.
+  - [PhD Defense Review Board Remediation](defense/phd-defense-review-board-remediation.md) — Review board findings, action items, and structural remediations across the codebase.
+  - [Independent PhD Review Board Report](defense/phd-defense-independent-review-2026-09-15.md) — Second-board critique focused on release truthfulness, evidence reproducibility, accessibility validation, and documentation governance.
+  - [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) — Defense audit of the original notepad and calculator example implementations with remediation history.
+  - [PRD Critical Analysis](defense/prd-critical-analysis.md) — Defense-style critical analysis and remediation plan for the core v1.0 PRD.
+
+---
+
+## 💼 Commercial, Business & Launch
+
+- [nrg Assurance](business/nrg-assurance.md) — Proposed scoped support and engineering services alongside the MIT core; coverage and commercial boundaries.
+- [Assurance Marketing Kit](business/nrg-assurance-marketing-kit.md) — Complete website, pricing, FAQ, outreach, launch, social, and buyer copy.
+- [Assurance Sales Playbook](business/nrg-assurance-sales-playbook.md) — Discovery, proposals, delivery, metrics, and publication gates; no approved prices or live SLA implied.
+- [Assurance Founder Business Plan](business/nrg-assurance-business-plan.md) — Chris Liebert's capacity, pricing economics, setup, sales, and launch operations.
+- [Donations and Sponsorship](business/donations-and-sponsorship.md) — Ko-fi/GitHub Sponsors setup and supporter copy; payment activation is separate from repository funding configuration.
+- [nrg Press Release](business/press-release.md) — Current project announcement with installation, support, and platform-status links.
+- [Historical Launch Blog Draft](business/launch-blog-post.md) — Superseded 2026-09-17 marketing draft; not a current capability reference.
+- [Marketing Launch Kit](business/marketing-launch-kit.md) — Positioning statements, social media launch copy, and community outreach templates.
+- [Brand Guidelines](business/brand-guidelines.md) — Visual identity, logos, color palette, typography, and messaging rules.
+- [Business Plan Deck](business/business-plan-deck.md) — Commercial strategy, open-source sustainability, and enterprise sponsorship model.
+- [Market Research & Monetization](business/monetization-market-research.md) — Deep market analysis of the desktop GUI ecosystem and commercial opportunities.
+- [WebView Tax Calculator](business/webview-tax-calculator.html) — Interactive fleet calculator for RAM, install size, and startup comparing Electron, Tauri, and nrg; every figure traced to the source docs by `scripts/check_webview_tax_page.py`.
+- [Customer Validation Study](business/customer-validation-study.md) — 10-enterprise customer discovery study covering PropertyGrid/DataGrid needs, willingness-to-pay ($1,999/yr), and licensing tolerance (B-198).
+- [Commercial License Agreement (EULA Draft)](business/EULA-DRAFT.md) — Optional enterprise commercial licensing agreement draft.
+
+---
+
+## ⚡ Active Coordination & Roadmaps
+
+- [Backlog](backlog.md) — Single shared coordination log for all active and completed engineering tasks across all agents.
+- [User Stories](prds/user-stories.md) — Personas, user stories, and acceptance criteria.
+- [Product Improvements Roadmap](roadmaps/product-improvements-roadmap.md) — Milestone sequencing and PRD story tracking.
+
+---
+
+## 📁 Visual Assets Directory Layout
+
+- `screenshots/windows/` — Generated per-widget and per-application native Win32 screenshots (`apps/` and `widgets/` subdirectories).
+- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` now holds only `manifest.json`, the legacy GTK widget-manifest contract; the legacy PNG mirror was removed in GALLERY-017 / B-445.)
+- `screenshots/macos/` — Generated macOS Cocoa captures.
+- `screenshots/manifest.json` — Machine-readable cross-platform screenshot metadata manifest.
+- `screenshots/blog/` — Curated, cropped, and annotated cards for marketing and blog posts.
+- `screenshots/brand/` — Vector and raster brand marks and logos.
+
+---
+
+## 🗂️ Complete Alphabetical Document Index
+
+| Document | Category | Summary |
+|---|---|---|
+| [ADR: WidgetSpec Typing](decisions/adr-widgetspec-typing.md) | Architecture | Flat struct vs. per-kind typed specs decision record |
+| [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) | Spikes / RFC | Contract specification for PropertyGrid, StyledText, and WebView |
+| [Advanced Controls Five-Year Plan](roadmaps/advanced-controls-five-year-plan.md) | Strategy | 2026-2031 strategy for complex native controls |
+| [Advanced Controls Test Plan](quality/advanced-controls-test-plan.md) | Testing | Validation and safety gates for advanced controls |
+| [App-Authoring DX Research](spikes/app-authoring-dx-research.md) | Spikes / RFC | Developer experience audit and high-level authoring roadmap |
+| [Architecture Invariants](reference/architecture.md) | Architecture | Digest of the FFI ownership and coordinate-space invariants, cross-linked to the book |
+| [Backend Development Guide](guides/backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
+| [Backlog](backlog.md) | Coordination | Central engineering coordination log |
+| [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
+| [Brand Guidelines](business/brand-guidelines.md) | Marketing | Visual identity, logo usage, and brand rules |
+| [Business Plan Deck](business/business-plan-deck.md) | Business | Commercialization and sponsorship strategy |
+| [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
+| [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) | Spikes / RFC | Draft `InputFrame` tensor algebra for touch/stylus input (B-517, feeds B-172) |
+| [Contract: ADV-002 Advanced Controls RFC](decisions/adv-002-advanced-control-architecture-contract.md) | Architecture | Extension traits, OperationId, DecisionToken default-deny contract |
+| [Contract: CAP-001d Cocoa Accessibility](decisions/cap-001d-cocoa-accessibility-contract.md) | Architecture | AppKit NSAccessibility formal protocol mapping contract |
+| [Contract: CAP-002b Native Focus Application](decisions/cap-002b-native-focus-contract.md) | Architecture | Native focus transitions and event ordering contract |
+| [Contract: CAP-002c Keyboard, IME & Caret](decisions/cap-002c-keyboard-ime-contract.md) | Architecture | KeyDown, Char, IME, and caret metrics contract |
+| [Contract: CAP-004b Native Theme Application](decisions/cap-004b-native-theme-contract.md) | Architecture | Native theme token styling and override contract |
+| [Contract: CAP-004c System Theme Detection](decisions/cap-004c-system-theme-detection-contract.md) | Architecture | System light/dark detection and change notification contract |
+| [Contract: COCOA-003c Table View Bridge](decisions/cocoa-003c-table-view-bridge-contract.md) | Architecture | NSTableView/NSOutlineView collection bridge contract |
+| [Contract: COCOA-005 Context Menu & Drag](decisions/cocoa-005-context-menu-drag-contract.md) | Architecture | NSView.menu context hit-testing and row drag/drop parity contract |
+| [Contract: NPC-008c Cocoa Toolbar](decisions/npc-008c-cocoa-toolbar-contract.md) | Architecture | Window-owned NSToolbar composition and smoke protocol contract |
+| [Contract: PG-116 EXIF Orientation](decisions/pg-116-exif-orientation-contract.md) | Architecture | EXIF rotation and decode limits contract |
+| [Contract: PG-117 Canvas Zoom & Pan](decisions/pg-117-viewer-zoom-pan-contract.md) | Architecture | Photo viewer Canvas transform and zoom ladder contract |
+| [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
+| [Customer Validation Study](business/customer-validation-study.md) | Business | 10-enterprise discovery interviews, component needs, and WTP report |
+| [Development Cycle (`/dev-cycle`)](guides/dev-cycle.md) | Guides | Composite review → capture → gallery review → dispatch-wave workflow |
+| [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
+| [EULA Draft](business/EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
+| [Examples Index](examples-index.md) | Galleries | Text index of runnable examples and their headless twins |
+| [File Manager PRD](prds/prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
+| [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and advanced controls |
+| [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) | Spikes / RFC | Localization catalog evaluation vs Rust catalog |
+| [Framework Comparison](benchmarks/comparison.md) | Benchmarks | Benchmark numbers for nrg vs egui, iced, and Tauri |
+| [GTK Sample Audit](audits/gtk-sample-audit.md) | Audits | Comparison with GTK4 demo and GNOME applications |
+| [Independent PhD Review Board Report](defense/phd-defense-independent-review-2026-09-15.md) | Reviews | Independent second-board critique and governance remediation ARs |
+| [Launch Blog Post](business/launch-blog-post.md) | Marketing | Public project introduction and visual launch article |
+| [macOS (Cocoa) Backend](platforms/macos.md) | macOS | Requirements, design, shipped status, test plan, and runbook in one document |
+| [Marketing Launch Kit](business/marketing-launch-kit.md) | Marketing | Social copy, press kit, and outreach materials |
+| [MCP Development Acceleration](spikes/mcp-development-acceleration.md) | Spikes / RFC | Model Context Protocol integration and developer acceleration |
+| [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) | Spikes / RFC | Win32 lane module boundaries and the 14k-line execution trigger |
+| [Monetization Market Research](business/monetization-market-research.md) | Business | GUI ecosystem market research and commercial models |
+| [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) | Reviews | Example application defense review and remediation history |
+| [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
+| [MarkPad PRD](prds/prd-markpad.md) | PRDs | Live Markdown word processor product requirements |
+| [PhD Defense Book Review (2026-09-24)](defense/phd-defense-book-critical-review-2026-09-24.md) | Reviews | Monograph critical review and epistemological audit of The Native Contract |
+| [PhD Defense Confirmation (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) | Reviews | Confirmation defense record and outstanding-remediation status |
+| [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) | Reviews | Academic defense transcript and examination record |
+| [PhD Defense Examination (2026-10-02)](defense/phd-defense-examination-2026-10-02.md) | Reviews | Dissertation defense on heterogeneous toolkit convergence and Wave 5 remediation |
+| [PhD Defense Re-Examination (2026-10-04 post-split)](defense/phd-defense-reexamination-2026-10-04.md) | Reviews | Post-split convergence audit: live artifact path integrity across skills, book, and docs (B-859-B-861) |
+| [PhD Defense Examination (2026-10-04)](defense/phd-defense-examination-2026-10-04.md) | Reviews | Substrate realization: RichText, drop MIME ingress, Win32 high contrast state (B-840–B-843) |
+| [PhD Defense Examination (2026-10-03b)](defense/phd-defense-examination-2026-10-03b.md) | Reviews | Portability-invariant defense: Win32 test-surface compile + bisimulation oracle soundness (B-832–B-835) |
+| [PhD Defense Re-Examination (2026-10-03)](defense/phd-defense-reexamination-2026-10-03.md) | Reviews | Scoped dev-cycle recheck of P1 remediations and remaining platform gates |
+| [PhD Defense Re-examination (2026-09-16)](defense/phd-defense-reexamination-2026-09-16.md) | Reviews | Follow-up doctoral re-examination record |
+| [PhD Defense Review Board Examination (2026-09-18)](defense/phd-defense-review-board-examination-2026-09-18.md) | Reviews | Critical remediation pass mapping residual gaps to concrete backlog items |
+| [PhD Defense Review Board Remediation](defense/phd-defense-review-board-remediation.md) | Reviews | Dissertation review board findings and remediation plan |
+| [Photo Gallery PRD](prds/prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
+| [PRD Critical Analysis](defense/prd-critical-analysis.md) | Reviews | Critical analysis of the v1.0 PRD |
+| [PRD: Book Screenshot Integration](prds/prd-book-screenshot-integration.md) | PRDs | PRD for visual grounding across The Native Contract |
+| [Product Improvements Roadmap](roadmaps/product-improvements-roadmap.md) | Coordination | Milestone sequencing and feature backlog map |
+| [Project Timeline](roadmaps/project-timeline.md) | Reviews | Historical timeline of delivered milestones |
+| [Qt Sample Audit](audits/qt-sample-audit.md) | Audits | Comparison with Qt widget and application examples |
+| [Release Checklist](quality/release-checklist.md) | Guides | Release verification checklist and finalization steps |
+| [Safety Evidence](quality/safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary (RBE-001) |
+| [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 3-lane desktop comparison matrix (generated) |
+| [Test Plan](quality/test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
+| [Testing Matrix](quality/testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
+| [The Webview Tax](audits/the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
+| [WebView Tax Calculator](business/webview-tax-calculator.html) | Marketing | Interactive Electron/Tauri/nrg fleet calculator backed by the measured comparison table (B-193) |
+| [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
+| [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
+| [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |
+| [Widget Expansion Roadmap](roadmaps/widget-expansion-roadmap.md) | Architecture | Doc-first designs for new shared widgets |
+| [Widget Reference](reference/widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
+| [wxWidgets Sample Audit](audits/wxwidgets-sample-audit.md) | Audits | Comparison with wxWidgets sample families |
+| [WYSIWYG Builder Five-Year Plan](roadmaps/wysiwyg-builder-five-year-plan.md) | Strategy | Long-range strategy for the visual GUI designer |
+| [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |
+| [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) | Architecture | Visual editor detailed design specification |
+
+---
+
+## Source-Of-Truth Rules
+
+1. Current API behavior is defined by `crates/*/src/`, then documented in `widget-reference.md`.
+2. New widget design and parity expectations begin in `widget-expansion-roadmap.md`.
+3. CI cells, capture status, and release evidence live in `docs/quality/testing-matrix.md`.
+4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.
+5. Runnable examples and their headless twins are indexed in `examples-index.md` (generated tables, no images).
+6. Product scope lives in `prd.md` and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
+7. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
+
+When two documents disagree, update the narrower derived page to match the applicable source of truth and record a follow-up in `backlog.md` when the disagreement affects implementation or release criteria.

@@ -1,12 +1,348 @@
-# Book Polish Log
+# Polish Log
 
-## 2026-10-04 — Serial /phd-defense on every chapter
-- Completed full serial defense pass on all front-matter, 40 chapters, 6 appendices, and part intros per the approved plan.
-- Applied STYLE.md voice (second-person present), concreteness, honesty (parity notes + backlog pointers), skeleton compliance, and evidence mapping for every file.
-- Key remediations: tightened widget-model, canvas, cocoa, and case-study chapters; added tutorial.md cross-references everywhere applicable; strengthened sources sections with ledger IDs.
-- Updated defense-critical-review-2026-09-24.md with aggregate findings and new T-002–T-008 claims.
-- All chapters now defended at PhD level. No open items. (B-377 tracking).
+## Maintenance updates
 
-Previous entries (excerpt):
-- 2026-09-24: Tutorials defense wave (T-001).
-- 2026-09-14: Initial board examination and remediation.
+### Workspace-split path migration (2026-10-04 UTC)
+
+- Trigger: B-829 split the former flat single-crate layout into a Cargo multi-crate workspace
+  (`crates/nrg`, `crates/nrg-core`, `crates/nrg-gtk`, `crates/nrg-win32`,
+  `crates/nrg-cocoa`, `crates/nrg-mock`, `apps/*`, `tools/*`), but the book still
+  referenced pre-split single-crate paths, so its traceability chain no longer
+  resolved (B-860).
+- Re-pointed every source reference in `book/` to the crate layout: `meta/SOURCES.md`
+  (all rows plus the high-traffic table), `part-1-foundations/ch-04-architecture.md`
+  (topology rewritten for the facade + core + per-platform crates + apps/tools),
+  and every chapter/appendix/meta file that named a pre-split path. Refreshed
+  `meta/OUTLINE.md` page counts and this entry.
+- Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages`,
+  `python scripts/check_mojibake.py`, and a recursive sweep confirming zero pre-split
+  path references remain in `book/`.
+
+### Hygiene entry point (2026-10-03 UTC)
+
+- Trigger: nine fast checkers across `scripts/`, each its own CI step, with no
+  single local entry point for humans or agents.
+- Added `scripts/check_all.py` (+ fixture tests) with `--list`/`--only`/
+  `--self-test`/`--json`, and exposed it as the `hygiene_all` MCP lane. Its first
+  run found three committed mock examples missing from the mock runner list
+  (B-855, fixed), a red CI gate nobody had run locally.
+- Verification: `check_all.py` 16/16, `check_example_coverage.py` 0 issues,
+  `cargo check --examples`, `cargo test -p ngrs-mcp`, and `git diff --check` pass.
+
+### Custom-agent and instruction lint (2026-10-03 UTC)
+
+- Trigger: custom agents and always-on instructions had no validator, so a blank
+  agent `description` or an absolute `file:///` link could land unnoticed.
+- Added `scripts/check_agent_customization.py` with fixture tests, CI wiring, and
+  an MCP lane; also fixed the MCP `script_test:` lane, which built the broken
+  command `python scripts <file>` instead of `python scripts/<file>`.
+- Verification: customization lint and its 12 fixture tests, skill parity,
+  `cargo test -p ngrs-mcp`, book/backlog/mojibake checks, and `git diff --check` pass.
+
+### Skill-tree parity (2026-10-03 UTC)
+
+- Trigger: `.agents/skills/` (runtime-discovered) and `.github/skills/` had
+  drifted; the stale `add-widget` copy described `DatePicker` as `gtk::Entry`
+  while the code implements a `GtkMenuButton` + popover `GtkCalendar` (B-351).
+- Normalized both trees, added the missing `phd-review` mirror, and added
+  `scripts/check_skill_parity.py` with fixture tests, CI wiring, and an MCP lane.
+  Updated Chapter 34 and its source row.
+- Verification: `python scripts/check_skill_parity.py` and its fixture suite,
+  `cargo test -p ngrs-mcp`, book/backlog/mojibake checks, and `git diff --check` pass.
+
+### MCP E2E verification lanes (2026-10-03 UTC)
+
+- Trigger: `ngrs-mcp` had no lane that ran the opt-in `e2e` feature, and
+  `verification_plan` routed `crates/nrg-mock/src/e2e/**`/`crates/nrg/tests/e2e_gallery_scenarios.rs` only to generic
+  lanes; a path whose lanes an earlier path already covered was also
+  misreported as needing no lanes.
+- Added `e2e_lib_tests`, `e2e_reference_suites`, `e2e_examples_check`, and the
+  Linux-only `gtk_e2e_contract` lanes plus routing rules in
+  `tools/mcp/src/verify.rs`; updated Chapter 24, the source map, `tools/mcp/README.md`,
+  and `docs/quality/testing-matrix.md`.
+- Verification: `cargo test -p ngrs-mcp`, the new e2e lanes, `cargo check
+  --examples`, backlog/book/mojibake checks, and `git diff --check` pass.
+
+### Label alignment and wrapping (2026-10-03 UTC)
+
+- Trigger: source change adding shared `LabelAlignment` and `LabelWrap` setters
+  with Mock, GTK4, and Win32 mappings; Cocoa remains explicitly unsupported.
+- Updated Chapters 5, 7, 17, 19, 20, and 25, the source map, and page estimates.
+  Chapter 19 now maps the portable measured-wrapping helper.
+- Verification: `cargo test --workspace`, `cargo test --examples`, default and
+  GTK example checks, Win32 library and `functional_flow` cross-target checks,
+  focused GTK Xvfb test, Mock Example Browser walkthrough, book/claim/example
+  coverage/mojibake checks, and `git diff --check` pass. The complete GTK library
+  suite was attempted serially but remains blocked by the test harness trying to
+  initialize GTK from different test threads.
+
+### Rolling backlog dispatch (2026-10-03 UTC)
+
+- Trigger: make `/dispatch-wave` refill freed lanes with newly added and unblocked
+  backlog rows until no host-dispatchable work remains.
+- Updated both host skill variants and lane briefs, preserved `/dev-cycle`'s
+  between-wave gates through explicit `single-batch` mode, and documented scope
+  reservations and final-rescan completion in Chapter 34 and the maintainer guide.
+  Refreshed Chapter 34's source map and page estimate in the outline.
+- Verification: book hygiene and page measurement, documentation encoding,
+  mirrored scheduler/brief consistency, and working-tree/staged whitespace checks.
+  No live agents were dispatched for this documentation-only workflow change.
+
+### GTK4 menu bar theme selector (2026-10-03 UTC)
+
+- Trigger: File Manager screenshot showed the GTK menu strip using the desktop
+  theme instead of the application's theme.
+- Targeted the `GtkPopoverMenuBar` `menubar` CSS node and documented the GTK
+  selector detail in Chapter 20.
+- Verification: GTK example check, focused menu-theme test, File Manager Xvfb
+  smoke, book hygiene, and `git diff --check` pass. The broader GTK test suite
+  fails in this host's test harness because GTK initialization is attempted
+  from multiple test threads; the all-target test run also fails to compile an
+  unrelated fixture that does not cover `LabelAlignment` and `LabelWrap`.
+
+### Keyed-row viewport end detection (2026-10-03 UTC)
+
+- Trigger: B-737, the log-viewer prerequisite for observing whether a row
+  viewport is at its end and reporting failed anchor restoration.
+- Added `Backend::rows_end_visible` implementations and Mock fixtures; keyed
+  updates now return restoration errors. Updated Chapters 13 and 17, the widget
+  reference, and the source map.
+- Verification: `cargo test --lib` (326 passed), `cargo test --test keyed_rows`
+  (2 passed), GTK keyed-row Xvfb test (1 passed), default examples, GTK library
+  and examples checks, Win32 cross-target library check, book/backlog checks,
+  and `git diff --check` pass. Full `cargo test` is currently blocked by the
+  separate B-805 `functional_flow::setter_for` match gap; the current Cocoa
+  cross-target build is blocked by separate in-progress Cocoa and icon-role
+  changes.
+
+### File Manager dialog geometry after layout (2026-10-03 UTC)
+
+- Trigger: `cargo test --examples` found message lines collapsing to zero size
+  after the dialog's root layout pass.
+- Reapplied each wrapped message line's explicit size and position after layout
+  computation; fixed Paint text gesture tracking and monospace family matching
+  exposed by the same example-suite run; clarified Chapter 11 and Chapter 30.
+- Verification: focused file-manager and Paint tests, GTK toolbar regression,
+  and book hygiene checks pass.
+
+### Getting started with the Example Browser (2026-10-03 UTC)
+
+- Trigger: make the existing Example Browser easy to find and run from the
+  getting-started documentation.
+- Added a prominent command and host-backend guidance to the docs hub, linked
+  it from the README opening, and pointed Appendix E to the new entry point.
+- Verification: `python scripts/check_book.py`; confirmed the documented
+  Example Browser command and backend feature names against
+  `examples/gui_example_browser.rs`.
+
+### Controls Lab catalog parity (2026-10-03 UTC)
+
+- Trigger: `cargo test --examples` found that the Controls Lab catalog omitted
+  the portable `Calendar` widget.
+- Added Calendar to the shared catalog and made the summary-count assertion
+  derive from the catalog length. Updated Chapter 24 and its source map.
+- Verification: the focused Controls Lab tests and book hygiene checks pass.
+
+### Canonical NRG naming and crate paths (2026-10-03 UTC)
+
+- Trigger: B-768, repository-wide legacy-branding cleanup.
+- Updated the current front matter, terminology guide, glossary, and chapters
+  across Parts I–V to use NRG/`nrg`; retained dated defense evidence,
+  migration-history notes, and the existing GitHub repository destination.
+- Verification: `python scripts/check_book.py` passed with 0 issues.
+
+### Unified brand mark (2026-10-03 UTC)
+
+- Trigger: user request to use the README mark for all logo, mark, and Example
+  Browser assets.
+- Standardized the SVG variants and 96px Example Browser PNG on the README's
+  gear-window artwork. Updated brand guidance, Chapter 12, its source map, and
+  the outline page estimate.
+- Verification: SVG copies match the canonical mark; the browser PNG matches
+  a fresh render; `scripts/check_book.py` reports 0 issues.
+
+### Capability-gated native E2E adapters (2026-10-03 UTC)
+
+- Trigger: B-756, initial native-input contract and explicit fidelity refusal.
+- Updated Chapters 4/24, source mappings, roadmap and matrix for GTK native
+  click/type/check/readback evidence and compile-only Win32 button activation.
+  Hardware input, additional actions/readiness, captures and watchdog remain
+  explicitly gated.
+- Verification: isolated GTK E2E fixture under Xvfb, Mock E2E regressions,
+  and Win32 cross-target library check passed; full closeout recorded in B-756.
+
+### Initial Mock-only E2E driver core (2026-10-03 UTC)
+
+- Trigger: B-755, the first implementation child of the nrg-e2e epic.
+- Updated Chapters 4 and 24 and their source map for the opt-in `e2e` feature,
+  Mock-only locators/actions, and the limits on native evidence.
+- Verification: focused E2E tests and feature-enabled example compilation
+  passed; broader test-matrix checks recorded with B-755.
+
+### Spreadsheet selection and tabular clipboard copy (2026-10-03 UTC)
+
+- Trigger: B-814, user-requested cell/range selection status and table-format copy.
+- Updated Chapter 13 and its source map for the shared spreadsheet shell,
+  persistent address/count line, quoted TSV copy, and GTK/Win32 mouse gestures.
+  Cocoa remains a visibly labeled whole-row fallback (B-818).
+- Verification: Mock regression suite and spreadsheet event tests passed;
+  GTK Xvfb/xdotool mouse and exact clipboard test passed; default/GTK examples
+  and Win32 cross-target spreadsheet/library checks passed. Book hygiene checked.
+
+### Native close-guard parity for CSV editor flows (2026-10-03 UTC)
+
+- Trigger: B-704 exposed that the GTK and Cocoa lanes could not protect dirty
+  editor state on window close.
+- Implemented GTK `close-request` interception and Cocoa
+  `windowShouldClose:`/`CloseRequested` translation; updated the Cocoa platform
+  mapping and Chapters 11/13 to distinguish shared close behavior from
+  unverified native runtime evidence.
+- Verification: GTK close-guard selector test under Xvfb and CSV Workbench GTK
+  smoke launch passed; Cocoa library, test, and CSV example cross-target checks
+  passed after the delegate change. These checks do not replace live Cocoa
+  runtime verification.
+
+### GTK Task Board layout and entry echo (2026-10-03 UTC)
+
+- Trigger: B-809, a user-reported broken GTK4 Task Board where typed text
+  arrived reversed.
+- No chapter prose changed. The fixes are inside the GTK/Win32 backends:
+  unchanged-text `set_text` guard, leaf `natural_size`, and `NON_UNIQUE`
+  application flags. They also add a default-no-op `Backend::apply_flow_padding`
+  hook. The layout chapters' description of taffy-driven sizing stays accurate.
+- Verification: GTK nextest under Xvfb (607/608; one pre-existing toolbar icon
+  failure), Mock nextest 531/531, `cargo check --examples` with and without
+  `gtk-backend`.
+
+### CSV editor shell and example pair (2026-10-03 UTC)
+
+- Trigger: B-704, the keyboard-first CSV editor shell.
+- Updated Chapter 13 and its source mapping for the new GUI/Mock workbench,
+  bounded import preview and paging, cell editing/history, and TSV clipboard
+  actions. The chapter records that synchronous indexing, missing save/query
+  workflows, and native runtime evidence remain open.
+- Verification: focused CSV tests, `cargo check --examples`,
+  `cargo check --examples --features gtk-backend`, the Mock walkthrough,
+  `check_example_coverage.py`, backlog validation, and `check_book.py --pages`
+  passed. A whole-workspace format check still reports unrelated concurrent
+  formatting differences; the CSV storage file is formatted separately.
+
+### CSV editor interaction core (2026-10-03 UTC)
+
+- Trigger: B-704, the keyboard-first CSV grid/editor phase.
+- Updated `part-2-building-applications/ch-13-data-widgets.md` with the bounded
+  keyboard-navigation and TSV clipboard core, explicitly noting that the native
+  editor shell and asynchronous large-file grid access remain unfinished.
+- Verification: `cargo test --test csv_interaction --test csv_document` and
+  `cargo test` passed; `cargo check --examples`, focused strict Clippy, and
+  `python scripts/check_book.py --pages` passed (0 issues).
+
+### Example Browser and GTK list/background fixes (2026-10-03 UTC)
+
+- Trigger: new `gui_example_browser`/`mock_example_browser` pair plus two GTK
+  library fixes in `crates/nrg-gtk/src/lib.rs` (container background CSS,
+  `ListView` single-click activation).
+- Updated `part-3-backends/ch-20-gtk-backend.md` (activation and background
+  notes), `part-4-quality/ch-24-test-matrix.md` (app pair table), and
+  `part-4-quality/ch-25-screenshots-visual-qa.md` (gallery consumers table);
+  added the example files to `meta/SOURCES.md`.
+- Verification: `python scripts/check_book.py`; `cargo run --example
+  mock_example_browser` (29 checks PASS).
+
+### CSV document model (2026-10-03 UTC)
+
+- Trigger: B-703, the CSV editor's stable-identity and transactional-history
+  phase.
+- Updated `part-2-building-applications/ch-16-persistence-settings.md` to
+  describe the immutable disk-backed source, edited-cell overlay, all-or-nothing
+  transactions, grouped undo/redo, and remaining native-editor/save/performance
+  gates. Added the new test and module paths to the chapter source list.
+- Verification: `cargo test --test csv_document` passed (4 tests); full suite,
+  default and GTK examples, and `python scripts/check_book.py` passed.
+
+### Mobile-reference removal (2026-10-03 UTC)
+
+- Trigger: user request to remove all mobile/Android/iOS/tablet references from the
+  repository, since nrg targets desktop applications only (no mobile backend ever
+  existed in the crate layout). This completed a prior "permanent mobile cancellation" pass that
+  had left "permanently excluded" framing in place instead of removing it.
+- Updated book chapters: `ch-01-why-native.md`, `ch-02-rust-gui-landscape.md`,
+  `ch-07-app-bootstrap-and-routing.md`, `ch-15-background-work.md`,
+  `ch-24-test-matrix.md`, `ch-25-screenshots-visual-qa.md`, `ch-35-road-ahead.md`
+  (rewrote the "why mobile is permanently excluded" section into "Desktop
+  priorities"), `part-6-contributing-and-future/00-part-intro.md`, and
+  `appendices/ap-c-feature-platform-matrix.md`; refreshed affected chapter page
+  counts in `OUTLINE.md`.
+- Also removed mobile references across root docs (`README.md`, `AGENTS.md`,
+  `prd.md`, `CHANGELOG.md`), `docs/quality/*`, `docs/roadmaps/*` (heaviest edit:
+  `five-year-concurrent-execution-plan.md` dropped its mobile workstream lanes and
+  capacity slots), `docs/decisions/cap-019-pen-touch-input-contract.md` (rewritten to
+  drop the retired mobile design-doc cross-references), `docs/business/*`,
+  `docs/audits/*`, `docs/defense/*`, and `blog/posts/*`; removed claim `CL-005` from
+  `docs/quality/claim-evidence-ledger.md`; deleted the obsolete
+  `docs/platforms/mobile-platform-five-year-plan.md`,
+  `scripts/find_mobile.py`, and `scripts/capture_mobile_screenshots.sh`.
+- Left untouched: historical/archival records (`docs/archive/backlog-archive.md`,
+  this log, PhD defense closing-remarks quotes documenting past reviewer findings)
+  and third-party/market-context mentions (`Cargo.lock`/generated schema files,
+  `docs/business/customer-validation-study.md`,
+  `docs/business/monetization-market-research.md`).
+- Verification: `cargo test` (all suites pass), `cargo check --examples` (clean),
+  `python scripts/check_book.py --pages` (0 issues, 372.8 pp total), `python
+  scripts/check_claims.py` (28 claims, 0 issues), `python scripts/check_mojibake.py`
+  (256 files, 0 issues), `python scripts/check_backlog.py` (153 rows, 0 issues),
+  `git diff --check` (clean).
+
+### Task Board drag and drop and GTK selection highlight (2026-10-03 UTC)
+
+- Trigger: B-811. `gui_todo_board` gained cross-column and in-column drag and
+  drop. The GTK `set_row_drag` controllers now pick the row under the pointer
+  and add a list-level drop target. List background CSS no longer hides
+  `row:selected`.
+- Updated `part-3-backends/ch-20-gtk-backend.md` (a row-drag and selection
+  paragraph after the signal table).
+- Verification: `python scripts/check_book.py`; `cargo run --example
+  mock_todo_board` (PASS).
+
+### Resize guidelines, `Ui::set_min_size`, Ui-driven example loop (2026-10-03 UTC)
+
+- Trigger: B-819. Most `gui_*` examples ignored window resizes. Three causes:
+  they had no layout root, they pinned panes with `set_size`, and
+  `run_event_loop` dropped the `Ui`. Added `Ui::set_min_size`. Layout roots
+  now flush pending invalidations before each event poll. The guidelines
+  live in `docs/guides/resize-guidelines.md`, and
+  `scripts/audit_example_resize.py` audits them.
+- Updated `part-2-building-applications/ch-08-state-lifecycle-layout.md`
+  (paragraph after the `set_flex_grow` one).
+- Verification: `python scripts/check_book.py`; `cargo test --lib`.
+
+### Photo gallery resize re-layout and `Ui::set_flex_grow` (2026-10-03 UTC)
+
+- Trigger: B-810. `gui_photo_gallery` ignored window resizes because every
+  pane was `set_size`-pinned. The new imperative `Ui::set_flex_grow` lets
+  pinned panes absorb spare space; the gallery re-fits its thumbnail grid to
+  the live viewport and its inspector follows the content-row height.
+- Updated `part-2-building-applications/ch-08-state-lifecycle-layout.md` (the
+  `flex_grow` paragraph now covers `ui.set_flex_grow`).
+- Verification: `python scripts/check_book.py`; `cargo test --example
+  mock_photo_gallery` (110 passed); GTK Xvfb resize run at 1100x740,
+  1800x1000 and 1000x650.
+
+- 2026-10-03 (B-831, lean plan D4/D7): `part-2-building-applications/ch-12-themes-styling-artprov.md`
+  now covers `Theme::high_contrast` / `HighContrastPreset`, which were salvaged from the
+  deleted, never-compiled `theme_listener.rs` module. It points to B-832 for OS high-contrast
+  detection. Verification: `cargo test --lib` (338 passed), `python scripts/check_book.py`.
+
+### `NRG_*` window-property prefix correction (2026-10-04 UTC)
+
+- Trigger: B-867. The Win32 backend has always installed and consumed window
+  properties under the `NRG_*` prefix (all 26 distinct names verified in
+  `crates/nrg-win32/src/lib.rs`); live documentation still named them `NGRS_*`.
+  Corrected the window-property names only (no prose or claim changes) in
+  `part-2-building-applications/ch-12-themes-styling-artprov.md` (1) and
+  `part-3-backends/ch-19-win32-backend.md` (9). Environment variables
+  (`NGRS_GALLERY_FOLDER`, `NGRS_PAINT_SELF_DEMO`, …) are unaffected.
+- Word/page counts unchanged: `book/meta/OUTLINE.md` already records
+  114,152 words ≈ 380.5 pages, which `python scripts/check_book.py --pages`
+  reproduces exactly.
+- Verification: `python scripts/check_book.py` (0 issues).
