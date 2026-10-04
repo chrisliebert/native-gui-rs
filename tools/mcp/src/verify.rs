@@ -279,6 +279,15 @@ static STATIC_LANES: &[LaneSpec] = &[
         exit_criteria: "exit 0",
     },
     LaneSpec {
+        id: "mcp_stdio_smoke",
+        description: "Protocol-level stdio smoke test: spawns the server and drives initialize/tools/list/tools/call plus the backlog write path.",
+        program: "python",
+        args: &["scripts/mcp_stdio_smoke.py"],
+        platforms: &[],
+        default_timeout_secs: 600,
+        exit_criteria: "exit 0; every scripted MCP check passes (rebuilds the server, so a resident editor server may hold target/debug)",
+    },
+    LaneSpec {
         id: "book_check",
         description: "Book hygiene: SUMMARY parity, skeletons, links, outline references.",
         program: "python",
@@ -640,8 +649,8 @@ static PATH_RULES: &[PathRule] = &[
     PathRule {
         prefixes: &["tools/mcp/"],
         suffixes: &[],
-        lanes: &["mcp_tests"],
-        reason: "MCP server changes need its own test suite",
+        lanes: &["mcp_tests", "mcp_stdio_smoke"],
+        reason: "MCP server changes need its unit suite and the protocol-level stdio smoke test",
     },
     PathRule {
         prefixes: &["Cargo.toml", "Cargo.lock", ".github/workflows/"],
@@ -1836,6 +1845,18 @@ mod tests {
     }
 
     #[test]
+    fn plan_routes_mcp_server_changes_to_both_mcp_lanes() {
+        let payload = plan(&["tools/mcp/src/verify.rs"]);
+        let lanes = lane_ids_of(&payload);
+        assert!(lanes.contains(&"mcp_tests".to_owned()), "{lanes:?}");
+        assert!(lanes.contains(&"mcp_stdio_smoke".to_owned()), "{lanes:?}");
+        assert!(payload["paths_without_lanes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
     fn plan_rejects_malformed_arguments() {
         for arguments in [
             json!({}),
@@ -1910,6 +1931,9 @@ mod tests {
             gallery.command_line(),
             "python scripts/update_screenshot_gallery.py --verify"
         );
+        // The stdio smoke lane drives the real server script, not the unit suite.
+        let smoke = resolve_lane(&repo(), "mcp_stdio_smoke").unwrap();
+        assert_eq!(smoke.command_line(), "python scripts/mcp_stdio_smoke.py");
     }
 
     #[test]
