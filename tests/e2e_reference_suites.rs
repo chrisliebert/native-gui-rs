@@ -221,6 +221,7 @@ fn run_notepad_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
 
 #[derive(Clone)]
 struct TodoTaskItem {
+    #[allow(dead_code)]
     id: u64,
     title: String,
     completed: bool,
@@ -235,6 +236,7 @@ enum TodoFilter {
 }
 
 struct TodoAppState {
+    #[allow(dead_code)]
     window: WidgetId,
     task_input: WidgetId,
     add_btn: WidgetId,
@@ -423,6 +425,9 @@ impl TodoAppState {
                             checkbox_id: cb,
                         });
                         ctx.driver.ui_mut().set_text(self.task_input, "")?;
+                        ctx.driver
+                            .ui_mut()
+                            .set_text_selection(self.task_input, 0, 0)?;
                         self.refresh_view(ctx)?;
                     }
                 }

@@ -673,6 +673,7 @@ where
                 success: true,
                 widget_id: Some(wid),
                 message: None,
+                closed: Some(true),
             });
         }
 
@@ -684,6 +685,7 @@ where
                     success: true,
                     widget_id: Some(id.0),
                     message: None,
+                    closed: Some(true),
                 });
             }
         }
@@ -707,6 +709,7 @@ where
             success: true,
             widget_id: Some(target.0),
             message: None,
+            closed: Some(true),
         })
     }
 
