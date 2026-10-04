@@ -8,7 +8,7 @@ Canonical current platform/backend test matrix for `nrg`. This document is the s
 |---|---|---|
 | L0 | Compile | `cargo check` — the crate and examples compile with the cell's feature set |
 | L1 | Unit tests | `#[cfg(test)]` modules in `src/` |
-| L2 | Mock functional tests | `tests/functional_flow.rs` against `MockBackend` (headless) |
+| L2 | Mock functional tests | `crates/nrg/tests/functional_flow.rs` against `MockBackend` (headless) |
 | L3 | Native backend smoke | Compile with the native feature + headless launch-to-completion of `gui_*` examples |
 | L4 | Screenshot capture | One screenshot per `gui_widget_*` feature, validated against the manifest |
 
@@ -33,7 +33,7 @@ lanes: `e2e_lib_tests` (`cargo test --features e2e --lib`),
 `e2e_reference_suites` (`cargo test --features e2e --test e2e_reference_suites`),
 `e2e_examples_check` (`cargo check --examples --features e2e`), and the
 Linux-only `gtk_e2e_contract` (the Xvfb GTK fixture above). `verification_plan`
-routes `src/e2e.rs`/`src/e2e/**` and `tests/e2e_*.rs` to them, and
+routes `crates/nrg-mock/src/e2e.rs`/`crates/nrg-mock/src/e2e/**` and `crates/nrg/tests/e2e_*.rs` to them, and
 `run_lane` executes one with a pinned cwd, timeout, and capped output.
 
 Run the selected GTK fixture in its own process. Driver event slices are
@@ -54,7 +54,7 @@ B-757 through B-767 and B-822; this is not complete native E2E parity.
 | MATRIX-004 | windows-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Live |
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
-| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; native contract verification in `tests/cocoa_contracts.rs` covering layout, affordances, stacking, split panes, and surface boundaries, B-650..B-655; 56/61 window-scoped screenshot examples captured as of 2026-10-03; two Vulkan cells unsupported and three captures pending, B-696) |
+| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; native contract verification in `crates/nrg/tests/cocoa_contracts.rs` covering layout, affordances, stacking, split panes, and surface boundaries, B-650..B-655; 56/61 window-scoped screenshot examples captured as of 2026-10-03; two Vulkan cells unsupported and three captures pending, B-696) |
 
 ### Label alignment and wrapping
 
@@ -91,7 +91,7 @@ A stored canvas scene is not render evidence. Canvas paint evidence verifies rea
 <details>
 <summary>Win32 execution details</summary>
 
-Defined in `src/backend/windows_win32.rs` (DRAW-001c / B-203): the runtime harness drives Canvas through show, scene replacement, forced invalidation, and resize, capturing real pixels to verify the Win32 painting lifecycle without relying on stored heuristics.
+Defined in `crates/nrg-win32/src/lib.rs` (DRAW-001c / B-203): the runtime harness drives Canvas through show, scene replacement, forced invalidation, and resize, capturing real pixels to verify the Win32 painting lifecycle without relying on stored heuristics.
 </details>
 
 #### GTK scene paint evidence (DRAW-001d / B-356)
@@ -331,7 +331,7 @@ mapping for every control, accessible name/description round trips, the
 derived `enabled`/`checked`/`selected` state, the role action vocabulary, the
 live inspector readout, and the state flip when the Disable-Delete checkbox
 drives `set_enabled`. GTK4 dynamic accessibility is covered separately in
-`tests/gtk_contracts.rs`: under GTK 4.14+ and Xvfb, PyAT-SPI queried the updated
+`crates/nrg/tests/gtk_contracts.rs`: under GTK 4.14+ and Xvfb, PyAT-SPI queried the updated
 text and values and observed text-change, accessible-value, focused-state, and
 announcement events. This is protocol-level evidence, not verification of
 spoken output from Orca. The focused checks are:

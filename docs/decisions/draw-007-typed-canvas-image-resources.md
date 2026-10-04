@@ -10,7 +10,7 @@
   - `docs/quality/test-plan.md` (Canvas drawing conformance, resource lifetime, and leak prevention).
   - `docs/backlog.md` (B-125, B-119, B-120, B-122, B-124, B-201, B-202, B-272).
   - `examples/canvas_api_prototype.rs` (DRAW-002 prototype vocabulary: `CanvasScene`, `CanvasRecorder`, `Rect`, `Point`, `Size`, `Rgba8`).
-  - `src/ui.rs`, `src/widgets.rs`, `src/events.rs`, `src/backend/mock.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`.
+  - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`.
 
 ---
 
@@ -44,20 +44,20 @@ CanvasPrimitive::Image { x: i32, y: i32, width: u32, height: u32, source: String
 
 | Component / Area | Exists Today | Where | Status / Gap |
 |---|---|---|---|
-| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `src/widgets.rs` | Exists; holds legacy `CanvasScene` |
-| **Legacy Canvas Image** | `CanvasPrimitive::Image { x, y, width, height, source: String }` | `src/widgets.rs` | Ad-hoc string path; integer DIPs; no cropping; no sampling; no opacity |
-| **Legacy Win32 Handling** | Rejects `Image` with `UnsupportedWidget("canvas_image")` | `src/backend/windows_win32.rs` | **GAP**: No GDI/Direct2D bitmap decode or painting |
-| **Legacy GTK4 Handling** | Silently skipped during Cairo replay | `src/backend/linux_gtk.rs` | **GAP**: No GdkTexture or Cairo image surface replay |
-| **Legacy Cocoa Handling** | `NSImage` fallback stub in `NGRSCanvasView` | `src/backend/macos_cocoa.rs` | Untested; lacks crop rects and linear/nearest sampling |
-| **Canvas Surface (Raster)** | `CanvasSurface`, `Ui::set_canvas_surface` | `src/widgets.rs`, `src/ui.rs` | Added in B-272 (PA-101a); whole-canvas pixel buffer, not a retained scene primitive |
+| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `crates/nrg-core/src/widgets.rs` | Exists; holds legacy `CanvasScene` |
+| **Legacy Canvas Image** | `CanvasPrimitive::Image { x, y, width, height, source: String }` | `crates/nrg-core/src/widgets.rs` | Ad-hoc string path; integer DIPs; no cropping; no sampling; no opacity |
+| **Legacy Win32 Handling** | Rejects `Image` with `UnsupportedWidget("canvas_image")` | `crates/nrg-win32/src/lib.rs` | **GAP**: No GDI/Direct2D bitmap decode or painting |
+| **Legacy GTK4 Handling** | Silently skipped during Cairo replay | `crates/nrg-gtk/src/lib.rs` | **GAP**: No GdkTexture or Cairo image surface replay |
+| **Legacy Cocoa Handling** | `NSImage` fallback stub in `NGRSCanvasView` | `crates/nrg-cocoa/src/lib.rs` | Untested; lacks crop rects and linear/nearest sampling |
+| **Canvas Surface (Raster)** | `CanvasSurface`, `Ui::set_canvas_surface` | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` | Added in B-272 (PA-101a); whole-canvas pixel buffer, not a retained scene primitive |
 | **Typed Image Prototype** | RFC §8 specifies `load_canvas_image`, `ImageSource`, `ImageSampling` | `docs/design/canvas-api-rfc.md` | Frozen RFC specification; **not yet in `src/`** |
-| **Mock Image Tracking** | Single global `last_canvas_scene` | `src/backend/mock.rs` | **GAP**: No image resource table, handle validation, or release tracking |
+| **Mock Image Tracking** | Single global `last_canvas_scene` | `crates/nrg-mock/src/lib.rs` | **GAP**: No image resource table, handle validation, or release tracking |
 
 ---
 
 ## 3. Contract Vocabulary & Public API
 
-The image resource model introduces the following public types in `src/canvas.rs` (or within `src/widgets.rs` during initial landing):
+The image resource model introduces the following public types in `src/canvas.rs` (or within `crates/nrg-core/src/widgets.rs` during initial landing):
 
 ```rust
 /// Strongly typed, unique identifier for an image resource registered with the UI manager.

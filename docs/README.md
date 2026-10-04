@@ -306,7 +306,7 @@ python scripts/update_screenshot_gallery.py
 
 ## Source-Of-Truth Rules
 
-1. Current API behavior is defined by `src/`, then documented in `widget-reference.md`.
+1. Current API behavior is defined by `crates/*/src/`, then documented in `widget-reference.md`.
 2. New widget design and parity expectations begin in `widget-expansion-roadmap.md`.
 3. CI cells, capture status, and release evidence live in `docs/quality/testing-matrix.md`.
 4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.

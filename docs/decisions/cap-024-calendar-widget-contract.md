@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L3 cap-024-calendar-widget
-- **Scope:** `src/widgets.rs`, `src/events.rs`, `src/ui.rs`, `src/backend/{mock.rs, windows_win32.rs, linux_gtk.rs, macos_cocoa.rs}`
+- **Scope:** `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs`, `crates/{nrg-mock,nrg-win32,nrg-gtk,nrg-cocoa}/src/lib.rs`
 
 ---
 
@@ -24,10 +24,10 @@ However, productivity desktop applications (e.g. scheduling assistants, appointm
 
 ## 2. Shared Data Model and Public API
 
-The shared calendar specification is integrated into `src/widgets.rs`:
+The shared calendar specification is integrated into `crates/nrg-core/src/widgets.rs`:
 
 ```rust
-// In src/widgets.rs
+// In crates/nrg-core/src/widgets.rs
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct CalendarDate {
     pub year: i32,
@@ -62,7 +62,7 @@ pub struct CalendarSpec {
 ```
 
 ### Widget Registration
-- `WidgetKind::Calendar` is added to `src/widgets.rs` and included in `ALL_KINDS` and `abstractable_widget_types()`.
+- `WidgetKind::Calendar` is added to `crates/nrg-core/src/widgets.rs` and included in `ALL_KINDS` and `abstractable_widget_types()`.
 - Default sizing: 280 x 200 logical DIPs.
 - Accessible role: `AccessibleRole::Group` or platform-native calendar element.
 
@@ -70,10 +70,10 @@ pub struct CalendarSpec {
 
 ## 3. Events Lifecycle
 
-The calendar emits two primary events in `src/events.rs`:
+The calendar emits two primary events in `crates/nrg-core/src/events.rs`:
 
 ```rust
-// In src/events.rs
+// In crates/nrg-core/src/events.rs
 pub enum UiEvent {
     // ...
     CalendarDateSelected {

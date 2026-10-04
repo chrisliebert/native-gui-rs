@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L2 npc-008c-cocoa-toolbar
-- **Scope:** `src/backend/macos_cocoa.rs`, `src/widgets.rs`, `src/ui.rs`, `src/events.rs`
+- **Scope:** `crates/nrg-cocoa/src/lib.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`
 
 ---
 

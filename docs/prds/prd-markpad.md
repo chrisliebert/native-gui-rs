@@ -206,11 +206,11 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 | Piece | Location | Row |
 |---|---|---|
 | Markdown engine (parse → runs, commands, drop translation, undo, stats) | `examples/common/markdown_core.rs` | MD-002 |
-| `RichText` widget kind, `TextRun`/`TextStyle`, `Ui::set_rich_text_runs` | `src/widgets.rs`, `src/ui.rs`, `src/backend/mock.rs` | MD-003a |
-| GTK / Win32 / Cocoa implementations | `src/backend/{linux_gtk,windows_win32,macos_cocoa}.rs` | MD-003b/c/d |
-| URL/text drop events, clipboard image paste | `src/events.rs`, `src/ui.rs`, backends | MD-004 |
+| `RichText` widget kind, `TextRun`/`TextStyle`, `Ui::set_rich_text_runs` | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-mock/src/lib.rs` | MD-003a |
+| GTK / Win32 / Cocoa implementations | `crates/{nrg-gtk,nrg-win32,nrg-cocoa}/src/lib.rs` | MD-003b/c/d |
+| URL/text drop events, clipboard image paste | `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs`, backends | MD-004 |
 | Inline images | `Ui::set_rich_text_images`, backends | MD-005 |
-| Formatting icon roles | `src/artprov.rs` | MD-008 |
+| Formatting icon roles | `crates/nrg-core/src/artprov.rs` | MD-008 |
 | App shell + entry points | `examples/common/markpad.rs`, `examples/gui_markpad.rs`, `examples/mock_markpad.rs` | MD-006 |
 
 The parser is `pulldown-cmark` (pure Rust, offset iterator) as an example-level dev-dependency; the library stays parser-free.

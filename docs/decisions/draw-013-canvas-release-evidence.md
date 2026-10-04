@@ -40,8 +40,8 @@ This document establishes the comprehensive migration guide from wxWidgets, spec
 
 | Area | Exists Today | Where | Status / Gap |
 |---|---|---|---|
-| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `src/widgets.rs` | Exists; stores legacy `CanvasScene` |
-| **Legacy Canvas Primitives** | `CanvasPrimitive::{Rect, Line, Text, Image}` | `src/widgets.rs` | Pre-DRAW-002 legacy cut; integers and RGB only |
+| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `crates/nrg-core/src/widgets.rs` | Exists; stores legacy `CanvasScene` |
+| **Legacy Canvas Primitives** | `CanvasPrimitive::{Rect, Line, Text, Image}` | `crates/nrg-core/src/widgets.rs` | Pre-DRAW-002 legacy cut; integers and RGB only |
 | **WYSIWYG Editor** | `examples/gui_wysiwyg_editor.rs` | `examples/` | Uses legacy Canvas; GTK backend bakes in a white background and 8px dot grid |
 | **Canvas Examples** | `gui_wysiwyg_editor`, `mock_wysiwyg_editor` | `examples/` | **GAP**: No standalone `gui_widget_canvas` / `mock_widget_canvas` reference example pair |
 | **Migration Guide** | Architecture spike only | `docs/spikes/` | **GAP**: No published migration guide for wxWidgets developers |
@@ -189,7 +189,7 @@ To prove the drawing API satisfies real-world migration needs, the implementatio
 ## 5. WYSIWYG Editor Migration Architecture
 
 The initial implementation of `Canvas` in `nrg` was built specifically to support the WYSIWYG editor prototype (`examples/gui_wysiwyg_editor.rs`). This first cut introduced several design flaws:
-- The Linux GTK backend (`src/backend/linux_gtk.rs`) hard-coded an 8 px dot grid and an opaque white background directly into its C/Cairo drawing routine.
+- The Linux GTK backend (`crates/nrg-gtk/src/lib.rs`) hard-coded an 8 px dot grid and an opaque white background directly into its C/Cairo drawing routine.
 - Integer coordinates and RGB-only colors forced the editor to store separate floating-point metadata.
 
 ### Migration Plan for `gui_wysiwyg_editor`:

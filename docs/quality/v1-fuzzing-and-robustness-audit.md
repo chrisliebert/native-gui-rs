@@ -17,9 +17,9 @@ Desktop GUI frameworks face distinct security and reliability challenges. While 
 This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `nrg` (`nrg`). It systematically audits the resilience of the library across four critical attack vectors:
 
 1. **Layout Hierarchy Generation & Taffy Solver**: Robustness against non-finite floating point numbers (`NaN`, `+Inf`, `-Inf`), cyclical container hierarchies, negative margins, and pathological flexbox/grid layout trees designed to trigger unbounded recursion or numerical divergence.
-2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`examples/common/wysiwyg_editor/json.rs`, `src/window_state.rs`, `src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.
+2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`examples/common/wysiwyg_editor/json.rs`, `crates/nrg-core/src/window_state.rs`, `crates/nrg-core/src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.
 3. **Untrusted Image Headers, EXIF Metadata & Decompression Bombs**: Zero-panic header parsing, EXIF tag traversal (`0x0112`), dimension probing without raster decompression, and decompression bomb detection heuristics in `examples/common/photo_gallery/thumbs.rs` and `examples/common/paint_core.rs`.
-4. **Event Flooding, Synthetic Inputs & Asynchronous Channel Backpressure**: Saturation defenses against rapid mouse/keyboard synthetic event injection, echo loop suppression during programmatic mutations, and bounded channel backpressure in the multi-threaded `UiProxy` command pipeline (`src/async_ui.rs`).
+4. **Event Flooding, Synthetic Inputs & Asynchronous Channel Backpressure**: Saturation defenses against rapid mouse/keyboard synthetic event injection, echo loop suppression during programmatic mutations, and bounded channel backpressure in the multi-threaded `UiProxy` command pipeline (`crates/nrg-core/src/async_ui.rs`).
 
 ```mermaid
 flowchart TD
@@ -78,7 +78,7 @@ Desktop graphical applications operate across trust boundaries that are frequent
 | **THREAT-IMG-03** | Malformed EXIF orientation tags | `extract_exif_orientation_from_bytes` | Out-of-bounds pointer reads in TIFF IFD offset tables | Zero-panic TIFF parser, bounded directory offsets, fallback to `ExifOrientation::Normal` |
 | **THREAT-EVT-01** | High-frequency synthetic event injection | `Ui::dispatch_event` / platform event queue | Main thread latency spikes, unbounded event queue memory growth | Single-threaded synchronous dispatch, non-blocking polling, queue draining |
 | **THREAT-EVT-02** | Re-entrant callback echo storm | `UiEvent` listener mutating emitting widget | Stack overflow via mutual recursion between event and setter | `&mut Ui` exclusive compile-time borrow semantics, native echo suppression |
-| **THREAT-EVT-03** | Asynchronous worker flooding | `UiProxy` command channel (`src/async_ui.rs`) | Memory exhaustion of unbounded IPC queues, UI thread starvation | Bounded sync channel (`DEFAULT_TASK_QUEUE_CAPACITY = 256`), lossy/lossless drop policy |
+| **THREAT-EVT-03** | Asynchronous worker flooding | `UiProxy` command channel (`crates/nrg-core/src/async_ui.rs`) | Memory exhaustion of unbounded IPC queues, UI thread starvation | Bounded sync channel (`DEFAULT_TASK_QUEUE_CAPACITY = 256`), lossy/lossless drop policy |
 
 ---
 
@@ -129,7 +129,7 @@ Container hierarchies must form directed acyclic graphs (trees rooted at a `Wind
 - **Destruction Cascades**: In `Ui::remove(widget_id)`, teardown traverses descendant trees in post-order ($O(N)$ depth-first). A cycle in the tree would cause infinite recursion and stack overflow.
 - **Audit Verification**:
   - The shared core maintains explicit parent-to-child and child-to-parent mappings.
-  - Cycle detection tests in `tests/functional_flow.rs` confirm that cyclic attachment attempts return `GuiError::InvalidHierarchy` or are rejected before corrupting internal maps.
+  - Cycle detection tests in `crates/nrg/tests/functional_flow.rs` confirm that cyclic attachment attempts return `GuiError::InvalidHierarchy` or are rejected before corrupting internal maps.
   - Maximum hierarchy depth is naturally bounded by available stack and memory, scaling linearly up to 10,000 nodes without degradation.
 
 ### 3.4 Idempotency & Repeatability Verification
@@ -323,7 +323,7 @@ Within any sibling group (nodes sharing the same parent), `z` indices must be st
 
 ### 4.4 Persistence State Parsing Robustness
 
-In `src/window_state.rs` (CAP-025 / B-601), window geometry is persisted to disk and reloaded on launch. An untrusted user or malware could corrupt the geometry file with out-of-bounds coordinates (e.g. $X = 10,000,000, Y = -5,000,000$).
+In `crates/nrg-core/src/window_state.rs` (CAP-025 / B-601), window geometry is persisted to disk and reloaded on launch. An untrusted user or malware could corrupt the geometry file with out-of-bounds coordinates (e.g. $X = 10,000,000, Y = -5,000,000$).
 - **Mitigation**: The `clamp_to_displays` multi-monitor oracle validates every loaded `WindowGeometry`. If the window's bounding box does not intersect any active display monitor with at least minimum visible area (100x100 DIPs), it is automatically clamped to the primary display's safe work area.
 
 ### 4.5 Fuzz Target Design: `fuzz_declarative_json`
@@ -491,7 +491,7 @@ flowchart TD
         Handler --> EarlyExit{"LoopFlow::Exit?"}
     end
 
-    subgraph Background_Workers ["Asynchronous Tasks (src/async_ui.rs)"]
+    subgraph Background_Workers ["Asynchronous Tasks (crates/nrg-core/src/async_ui.rs)"]
         Worker1["Worker Thread A"] -->|post(Lossy)| SyncChan["Bounded Channel (256 Slots)"]
         Worker2["Worker Thread B"] -->|send_lossless(Lossless)| SyncChan
     end
@@ -509,7 +509,7 @@ When an application updates a widget programmatically (e.g. `ui.set_text(input, 
 
 ### 6.3 Asynchronous Channel Architecture (`UiProxy`)
 
-Background threads interact with the UI exclusively through `UiProxy` (`src/async_ui.rs`), which encapsulates a bounded synchronization channel:
+Background threads interact with the UI exclusively through `UiProxy` (`crates/nrg-core/src/async_ui.rs`), which encapsulates a bounded synchronization channel:
 - `DEFAULT_TASK_QUEUE_CAPACITY = 256`
 - Memory per slot: ~128 bytes (`TaskCommand` enum).
 - Maximum queue footprint: $256 \times 128\text{ B} \approx 32\text{ KiB}$. An aggressive worker thread cannot exhaust heap memory by posting millions of commands.

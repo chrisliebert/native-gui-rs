@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L1 cocoa-005-context-menu-drag
-- **Scope:** `src/backend/macos_cocoa.rs`, `src/widgets.rs`, `src/ui.rs`, `src/events.rs`
+- **Scope:** `crates/nrg-cocoa/src/lib.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`
 
 ---
 
@@ -32,7 +32,7 @@ This contract defines the normative specification for Cocoa context menu attachm
 
 ### 2.1 View-Level Menu Binding
 
-In `src/backend/macos_cocoa.rs`, `attach_context_menu(widget_id, menu_id)` establishes an association between the target widget's native view and a pre-compiled `NSMenu`:
+In `crates/nrg-cocoa/src/lib.rs`, `attach_context_menu(widget_id, menu_id)` establishes an association between the target widget's native view and a pre-compiled `NSMenu`:
 
 ```rust
 // Contractual attachment logic:

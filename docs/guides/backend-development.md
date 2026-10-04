@@ -17,7 +17,7 @@ Related reading: [contribution workflow](../../CONTRIBUTING.md),
 
 The library is split into a backend-agnostic model and thin native adapters:
 
-- `src/ui.rs` defines the **`Backend` trait** and the `Ui<B>` manager.
+- `crates/nrg-core/src/ui.rs` defines the **`Backend` trait** and the `Ui<B>` manager.
 - `Ui::create(kind, text)` builds a `WidgetSpec`, stores it in the shared
   `widgets` map, and forwards construction to the backend.
 - Every `Ui::set_*` accessor follows the same pattern: look up and validate
@@ -29,7 +29,7 @@ The library is split into a backend-agnostic model and thin native adapters:
   that a native backend has applied it.
 - Backends translate native input into `UiEvent` values; `Ui` drains them in
   `wait_event`/`poll_event`/`dispatch_events` (and applies queued background
-  task commands, see `src/async_ui.rs`).
+  task commands, see `crates/nrg-core/src/async_ui.rs`).
 
 Some trait methods provide defaults (for example `reparent` delegates to
 `add_child`, and `wake_handle` defaults to `None`). Others are required.
@@ -43,13 +43,13 @@ least one native backend** with a `gui_*` example and Mock tests. The
 
 ## 2. Mock: the reference backend
 
-`src/backend/mock.rs` stores created `WidgetSpec`s, the `shown` list, and an
+`crates/nrg-mock/src/lib.rs` stores created `WidgetSpec`s, the `shown` list, and an
 event queue. Tests push synthetic events with `push_event` and assert against
 `backend().shown` / `widget(id)`. Since B-149 it also implements the `UiProxy`
 wake hook with a condvar so `wait_event` returns promptly. Treat Mock as the
 semantic oracle: when backends disagree, the Mock test is the contract.
 
-## 3. Win32 (`src/backend/windows_win32.rs`)
+## 3. Win32 (`crates/nrg-win32/src/lib.rs`)
 
 **Structure.** `Win32Backend` owns a `HashMap<WidgetId, NativeWidget>` (an
 `HWND` plus its `WidgetKind`), parent/child ordering, per-kind state maps
@@ -126,7 +126,7 @@ system proxy for child controls reports a degraded parent).
 Modal dialogs (message boxes, file choosers) pump messages — treat them as
 reentrancy points.
 
-## 4. GTK4 (`src/backend/linux_gtk.rs`)
+## 4. GTK4 (`crates/nrg-gtk/src/lib.rs`)
 
 **Structure.** A `NativeWidget` enum maps each kind to its native widget:
 `ApplicationWindow`; `Button`/`CheckButton` (RadioButton and Checkbox);
@@ -154,7 +154,7 @@ The backend does not invent an editor grid or a white page background;
 decorations belong in the application's scene builder. Native pixel evidence
 is separate from a Mock assertion that a scene was stored.
 
-## 5. Cocoa (`src/backend/macos_cocoa.rs`)
+## 5. Cocoa (`crates/nrg-cocoa/src/lib.rs`)
 
 **Structure.** The B-632 migration replaced `cocoa`/`objc` with `objc2`,
 `objc2-foundation`, and `objc2-app-kit`, behind the target-specific

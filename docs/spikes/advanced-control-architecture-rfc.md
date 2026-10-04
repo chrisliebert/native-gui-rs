@@ -66,7 +66,7 @@ Rules:
 - Features are **independent and combinable**; CI covers `property-grid`, `styled-text`,
   `webview`, and the aggregate separately (B-070 conformance lanes).
 - Default features remain free of engine dependencies. The PropertyGrid model
-  (`src/properties.rs`, PG-001) is always compiled because it has no engine; the facade that
+  (`crates/nrg-core/src/properties.rs`, PG-001) is always compiled because it has no engine; the facade that
   drives a backend is feature-gated.
 - The Mock backend implements every family behind the family's feature, so headless conformance
   never depends on a native engine.

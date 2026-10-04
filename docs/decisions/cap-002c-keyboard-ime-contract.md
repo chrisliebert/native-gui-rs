@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L1 cap-002c-keyboard-ime
-- **Scope:** `src/events.rs`, `src/ui.rs`, `src/backend/{mock.rs, windows_win32.rs, linux_gtk.rs, macos_cocoa.rs}`
+- **Scope:** `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs`, `crates/{nrg-mock,nrg-win32,nrg-gtk,nrg-cocoa}/src/lib.rs`
 
 ---
 
@@ -31,7 +31,7 @@ This document establishes the normative architectural contract for keyboard inpu
 
 ### 2.1 Event Definitions
 
-Keyboard and text events in `src/events.rs` are partitioned into four discrete variants:
+Keyboard and text events in `crates/nrg-core/src/events.rs` are partitioned into four discrete variants:
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq)]

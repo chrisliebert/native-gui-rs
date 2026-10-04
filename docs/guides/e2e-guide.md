@@ -249,7 +249,7 @@ The server accepts newline-delimited JSON or JSON-RPC 2.0 requests:
 The `ngrs-mcp` stdio server exposes dedicated tools for AI pair-programming agents:
 
 - `e2e_run`: Runs an E2E suite headlessly using `cargo test --features e2e`. Pass
-  `"suite": "reference"` to target `tests/e2e_reference_suites.rs` instead of the
+  `"suite": "reference"` to target `apps/nrg-examples/tests/e2e_reference_suites.rs` instead of the
   library unit suite (default `"lib"`). `scenario` is a cargo *test-name* filter —
   use a name from `e2e_scenarios`'s `tests` list. A filter that matches nothing is
   reported as `no_tests_matched: true` with a hint rather than a silent pass.

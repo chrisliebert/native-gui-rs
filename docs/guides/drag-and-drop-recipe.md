@@ -1,7 +1,7 @@
 # Cross-Platform Drag-and-Drop Recipe
 
 > Normative specification: [CAP-009 Drag-and-Drop Completion Contract](../decisions/cap-009-drag-mime-preview-contract.md), [Widget Reference](../reference/widget-reference.md)  
-> API Reference: [`Ui::set_file_drop_target`](../../src/ui.rs), [`Ui::set_row_drag`](../../src/ui.rs), [`UiEvent::FilesDropped`](../../src/events.rs) (file drop target event, often referred to as `FileDropped`), [`UiEvent::DragStarted`](../../src/events.rs), [`UiEvent::Dropped`](../../src/events.rs)  
+> API Reference: [`Ui::set_file_drop_target`](../../crates/nrg-core/src/ui.rs), [`Ui::set_row_drag`](../../crates/nrg-core/src/ui.rs), [`UiEvent::FilesDropped`](../../crates/nrg-core/src/events.rs) (file drop target event, often referred to as `FileDropped`), [`UiEvent::DragStarted`](../../crates/nrg-core/src/events.rs), [`UiEvent::Dropped`](../../crates/nrg-core/src/events.rs)  
 > Tracking Item: `B-626`
 
 Desktop graphical environments rely heavily on intuitive direct-manipulation gestures. Drag-and-drop (DnD) allows users to seamlessly transfer data between separate applications—such as dragging images from an OS file manager into a workspace—or manipulate hierarchies and orders within a single window, such as reordering task lists or organizing files into folder categories.

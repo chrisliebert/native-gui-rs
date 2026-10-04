@@ -2,7 +2,7 @@
 
 - **Backlog row:** B-124 (DRAW-006), Lane L3 (draw-design-a) of the 2026-09-28 concurrent backlog wave.
 - **Status:** **Design contract landed 2026-09-28 — implementation pending.** This decision document defines the cross-backend parity specifications, native surface bindings, damage clipping, coordinate alignment, FFI panic safety, lifecycle teardown, and the L3 test suite across GTK4 Cairo, Win32 Direct2D, and Cocoa Core Graphics.
-- **Sources read:** `docs/design/canvas-api-rfc.md` (B-120), `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (Backend behavior, Phase 1, Testing Strategy), `docs/decisions/draw-004-canvas-recorder-core.md`, `docs/decisions/draw-005-win32-modern-renderer.md`, `src/backend/linux_gtk.rs`, `src/backend/windows_win32.rs`, `src/backend/macos_cocoa.rs`, `docs/quality/test-plan.md` (L3 Canvas lifecycle).
+- **Sources read:** `docs/design/canvas-api-rfc.md` (B-120), `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (Backend behavior, Phase 1, Testing Strategy), `docs/decisions/draw-004-canvas-recorder-core.md`, `docs/decisions/draw-005-win32-modern-renderer.md`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`, `docs/quality/test-plan.md` (L3 Canvas lifecycle).
 
 ---
 

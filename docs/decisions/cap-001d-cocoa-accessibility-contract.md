@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L4 cap-001d-cocoa-accessibility
-- **Scope:** `src/access.rs`, `src/backend/macos_cocoa.rs`, `src/widgets.rs`, `src/ui.rs`
+- **Scope:** `crates/nrg-core/src/access.rs`, `crates/nrg-cocoa/src/lib.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`
 
 ---
 
@@ -18,7 +18,7 @@ To ensure that applications created with `nrg` are first-class citizens on macOS
 3. Layout containers and decorative elements must not pollute the VoiceOver accessibility hierarchy (`isAccessibilityElement = NO`), while interactive controls must remain accessible (`isAccessibilityElement = YES`).
 4. Custom controls, such as `NGRSCanvasView`, must implement programmatic accessibility protocols rather than decaying into invisible visual dead zones.
 
-This normative decision contract defines the mapping of the shared accessibility model (`src/access.rs`) to AppKit's `NSAccessibility` protocol, the dynamic setter lifecycle, container hierarchy rules, and the verification test suite.
+This normative decision contract defines the mapping of the shared accessibility model (`crates/nrg-core/src/access.rs`) to AppKit's `NSAccessibility` protocol, the dynamic setter lifecycle, container hierarchy rules, and the verification test suite.
 
 ---
 
@@ -26,7 +26,7 @@ This normative decision contract defines the mapping of the shared accessibility
 
 ### 2.1 The Portable Role Model
 
-`src/access.rs` establishes the portable `AccessibleRole` enumeration. In macOS AppKit, each role maps to a standard `NSAccessibilityRole` string constant:
+`crates/nrg-core/src/access.rs` establishes the portable `AccessibleRole` enumeration. In macOS AppKit, each role maps to a standard `NSAccessibilityRole` string constant:
 
 | AccessibleRole (Shared) | AppKit NSAccessibilityRole | Description / VoiceOver Announcement |
 |---|---|---|

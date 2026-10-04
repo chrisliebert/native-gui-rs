@@ -9,8 +9,8 @@
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`help`, `html`, `htlbox`, `vscroll` rows),
   `docs/roadmaps/advanced-controls-five-year-plan.md` (Bet 4, W1-W12), `docs/backlog.md` (B-084-B-090,
   B-125, B-126, B-128, B-149, B-170), `docs/roadmaps/widget-expansion-roadmap.md`,
-  `docs/roadmaps/product-improvements-roadmap.md`, `src/widgets.rs`, `src/ui.rs`, `src/events.rs`,
-  `src/artprov.rs`, `src/routes.rs`, `docs/reference/widget-reference.md`, example sources.
+  `docs/roadmaps/product-improvements-roadmap.md`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`,
+  `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/routes.rs`, `docs/reference/widget-reference.md`, example sources.
 
 ## 1. Problem statement
 
@@ -35,15 +35,15 @@ the baseline crate?
 - Content surfaces today are plain text: `Label`, `TextArea` (plain text; read-only mode is a
   known `text`-family gap), tooltips (`Ui::set_tooltip`), `AlertDialog`/confirm dialogs
   (`Ui::show_confirm_dialog`, B-032), menus, and `LinkLabel` with the cross-backend
-  `UiEvent::LinkActivated { widget_id, url }` (`src/events.rs`; producers in Mock, GTK, Cocoa,
+  `UiEvent::LinkActivated { widget_id, url }` (`crates/nrg-core/src/events.rs`; producers in Mock, GTK, Cocoa,
   Win32 backends).
 - Several examples already need a help surface but make do: `gui_calculator`, `gui_file_manager`,
   `gui_photo_gallery`, and `gui_paint` wire a Help menu with an **About** action only
   (message-style), confirming real but currently shallow demand.
-- Typed assets exist to build on: stock icons (`IconRole::Help`, `src/artprov.rs`; art provider
+- Typed assets exist to build on: stock icons (`IconRole::Help`, `crates/nrg-core/src/artprov.rs`; art provider
   shipped under B-232), typed image resources (B-125), Canvas text layout (B-126, planned),
   export (B-128, planned), UI-thread proxy for async sources (B-149, shipped), and typed event
-  routing for viewer navigation (`Routes<M>`, `src/routes.rs`, DX-004).
+  routing for viewer navigation (`Routes<M>`, `crates/nrg-core/src/routes.rs`, DX-004).
 - Collection renderers are single-strings per row: `WidgetProperty::DataListItems`
   (`DataList`, `ListView`) and `DataGrid` rows carry text plus limited per-column formatting;
   there is no cell renderer protocol, and the `vscroll` audit row already says virtualization
@@ -162,8 +162,8 @@ three credible adopters, no maintainer path, or default-deny policy cannot be en
   Year-4 documentation-browser scenario.
 - `docs/backlog.md` - B-084-B-090 (WebView), B-125 (images), B-126 (Canvas text), B-128
   (export), B-149 (UiProxy), B-170 (printing).
-- `src/events.rs` (`LinkActivated`), `src/routes.rs` (`Routes<M>`), `src/artprov.rs`
-  (`IconRole::Help`), `src/widgets.rs` (`DataListItems`), `docs/reference/widget-reference.md`
+- `crates/nrg-core/src/events.rs` (`LinkActivated`), `crates/nrg-core/src/routes.rs` (`Routes<M>`), `crates/nrg-core/src/artprov.rs`
+  (`IconRole::Help`), `crates/nrg-core/src/widgets.rs` (`DataListItems`), `docs/reference/widget-reference.md`
   (LinkLabel, tooltips, containers/scrolling).
 - Related decision: `docs/decisions/cap-012-rich-text-scope.md` (B-165) - rich-document
   *editing* is delegated; rich *display* for content is this decision's Tier 1/Tier 2 surface.

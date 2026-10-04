@@ -9,9 +9,9 @@
   - `docs/design/canvas-api-rfc.md` (Section 6: Command vocabulary; Section 8: Text as resources/layout; Section 10: Capability tiers).
   - `docs/quality/test-plan.md` (Canvas drawing conformance, text measurement, and rendering).
   - `docs/backlog.md` (B-126, B-119, B-120, B-122, B-124, B-093, B-518).
-  - `src/pickers.rs` (NPC-002 / B-093 portable `FontDescriptor`, `FontWeight`, `PickerError`).
+  - `crates/nrg-core/src/pickers.rs` (NPC-002 / B-093 portable `FontDescriptor`, `FontWeight`, `PickerError`).
   - `examples/canvas_api_prototype.rs` (DRAW-002 prototype vocabulary: `CanvasScene`, `CanvasRecorder`, `Rect`, `Point`, `Size`, `Rgba8`).
-  - `src/ui.rs`, `src/widgets.rs`, `src/events.rs`, `src/backend/mock.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`.
+  - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`.
 
 ---
 
@@ -51,13 +51,13 @@ CanvasPrimitive::Text {
 
 | Component / Area | Exists Today | Where | Status / Gap |
 |---|---|---|---|
-| **Legacy Text Primitive** | `CanvasPrimitive::Text { pos, text, color, size }` | `src/widgets.rs` | Integer size; no family; no layout constraints; baseline ambiguity |
-| **Legacy Win32 Rendering** | Uses `TextOutW` with GDI font | `src/backend/windows_win32.rs` | No antialiasing; no wrapping; no Unicode complex shaping; no DirectWrite |
-| **Legacy GTK4 Rendering** | Uses Cairo `cairo_show_text` | `src/backend/linux_gtk.rs` | Uses toy text API; no PangoLayout; ignores font fallback |
-| **Legacy Cocoa Rendering** | `NSString::drawAtPoint` in `NGRSCanvasView` | `src/backend/macos_cocoa.rs` | Basic AppKit string drawing; no Core Text framesetting |
-| **Shared Font Descriptor** | `FontDescriptor`, `FontWeight`, `FontEffects` | `src/pickers.rs` | Landed in B-093 (NPC-002); validates family and size; **shared base** |
+| **Legacy Text Primitive** | `CanvasPrimitive::Text { pos, text, color, size }` | `crates/nrg-core/src/widgets.rs` | Integer size; no family; no layout constraints; baseline ambiguity |
+| **Legacy Win32 Rendering** | Uses `TextOutW` with GDI font | `crates/nrg-win32/src/lib.rs` | No antialiasing; no wrapping; no Unicode complex shaping; no DirectWrite |
+| **Legacy GTK4 Rendering** | Uses Cairo `cairo_show_text` | `crates/nrg-gtk/src/lib.rs` | Uses toy text API; no PangoLayout; ignores font fallback |
+| **Legacy Cocoa Rendering** | `NSString::drawAtPoint` in `NGRSCanvasView` | `crates/nrg-cocoa/src/lib.rs` | Basic AppKit string drawing; no Core Text framesetting |
+| **Shared Font Descriptor** | `FontDescriptor`, `FontWeight`, `FontEffects` | `crates/nrg-core/src/pickers.rs` | Landed in B-093 (NPC-002); validates family and size; **shared base** |
 | **TextMeasure Trait** | Planned in B-518 | `docs/backlog.md` | Open item for cross-backend text measurement |
-| **Mock Text Tracking** | Inspects `last_canvas_scene` primitives | `src/backend/mock.rs` | No text measurement oracle or layout inspection |
+| **Mock Text Tracking** | Inspects `last_canvas_scene` primitives | `crates/nrg-mock/src/lib.rs` | No text measurement oracle or layout inspection |
 
 ---
 
@@ -65,7 +65,7 @@ CanvasPrimitive::Text {
 
 ### Font Representation
 
-`DRAW-008` adopts and extends the shared `FontDescriptor` established in `src/pickers.rs` (B-093):
+`DRAW-008` adopts and extends the shared `FontDescriptor` established in `crates/nrg-core/src/pickers.rs` (B-093):
 
 ```rust
 pub use crate::pickers::{FontDescriptor, FontWeight};

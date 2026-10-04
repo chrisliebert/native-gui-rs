@@ -19,7 +19,7 @@ Snapshots dated before 2026-10-03 are preserved verbatim as historical records. 
 Rather than relying on informal or celebratory engineering reviews, the core development process periodically convenes a simulated "Doctoral Review Board". Each simulated persona interrogates the codebase from a distinct specialization:
 
 1. **Systems Architecture & OS Runtimes:** Inspects native message pumps, coordinate space transformations, thread-affinity rules, and platform FFI boundaries.
-2. **Formal Methods & Concurrency:** Verifies algebraic homomorphisms, observational bisimulation between [`MockBackend`](../../src/backend/mock.rs) and native toolkits, and lossless task queue backpressure.
+2. **Formal Methods & Concurrency:** Verifies algebraic homomorphisms, observational bisimulation between [`MockBackend`](../../crates/nrg-mock/src/lib.rs) and native toolkits, and lossless task queue backpressure.
 3. **HCI, Typography & Accessibility:** Audits platform HIG compliance, font rendering, subpixel anti-aliasing, native affordances, and accessibility tree integration.
 4. **Native Platform Engineering:** Audits composite control realization, window chrome management, direct GPU surface isolation, and scroll view containment.
 

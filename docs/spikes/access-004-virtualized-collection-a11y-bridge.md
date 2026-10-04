@@ -11,7 +11,7 @@ planned `IAccessibleTable2` / AT-SPI Collection roadmap"
 Related rows: **B-332** (Win32 UIA upgrade — landed provider root), **B-554** (Win32 UIA
 provider completion — fragment/selection/pattern work in flight, same file), **B-333**
 (empirical screen-reader audit, open), **B-206/B-207** (GTK/Cocoa accessibility bridges per
-`src/access.rs` header), and the CAP-001 portable model (`src/access.rs`).
+`crates/nrg-core/src/access.rs` header), and the CAP-001 portable model (`crates/nrg-core/src/access.rs`).
 Evidence tiers: **T1** = repository code read 2026-09-25; **T3** = platform documentation
 consulted 2026-09-25 (§8); **T6** = needs empirical verification (screen-reader transcripts,
 GTK internals) before an implementation claim.
@@ -20,7 +20,7 @@ GTK internals) before an implementation claim.
 
 `AccessibleRole` maps every kind exhaustively (`DataGrid` → `Table`, `TreeView` → `Tree`,
 `ListView`/`DataList` → `List`), and the model is deliberately metadata-only: "nothing here
-claims that a native accessibility tree exists yet" (`src/access.rs`, CAP-001; T1). Per lane,
+claims that a native accessibility tree exists yet" (`crates/nrg-core/src/access.rs`, CAP-001; T1). Per lane,
 the reality for virtualized collections is:
 
 | Lane | Control construction (T1) | What assistive technology can reach today |
@@ -198,11 +198,11 @@ them.
 
 ## 8. Sources
 
-Repository (T1, read 2026-09-25): `src/access.rs` (CAP-001 model and bridge rules);
-`src/backend/windows_win32.rs` (DataGrid class, `WM_PAINT` realization, `NgrsAccessible`,
-`NgrsUiaProvider`, `uia_control_type`; B-332 doc comment); `src/backend/linux_gtk.rs`
+Repository (T1, read 2026-09-25): `crates/nrg-core/src/access.rs` (CAP-001 model and bridge rules);
+`crates/nrg-win32/src/lib.rs` (DataGrid class, `WM_PAINT` realization, `NgrsAccessible`,
+`NgrsUiaProvider`, `uia_control_type`; B-332 doc comment); `crates/nrg-gtk/src/lib.rs`
 (`NativeDataGrid` drawing area, `grid_visible_anchor`, scroll helpers);
-`src/backend/macos_cocoa.rs` (collection bridge, `NSTableView`/`NSOutlineView` creation);
+`crates/nrg-cocoa/src/lib.rs` (collection bridge, `NSTableView`/`NSOutlineView` creation);
 `docs/backlog.md` (B-332 done, B-554 in flight, B-333 open);
 `docs/defense/phd-defense-book-critical-review-2026-09-24.md` (Vulnerability 4).
 

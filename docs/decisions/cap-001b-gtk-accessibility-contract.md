@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L1 cap-001b-gtk-accessibility
-- **Scope:** `src/backend/linux_gtk.rs`, `src/access.rs`, `src/ui.rs`, `src/widgets.rs`, `docs/quality/testing-matrix.md`
+- **Scope:** `crates/nrg-gtk/src/lib.rs`, `crates/nrg-core/src/access.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `docs/quality/testing-matrix.md`
 
 ---
 
@@ -14,7 +14,7 @@ Desktop accessibility (A11Y) is a first-class requirement for `nrg` applications
 
 Under Linux / GNOME / FreeDesktop environments, the standard accessibility architecture is **AT-SPI2** (Assistive Technology Service Provider Interface), mediated over the system D-Bus. In GTK4, accessibility is implemented via the `GtkAccessible` interface, which is natively implemented by every `GtkWidget`.
 
-The core accessibility model in `src/access.rs` (delivered under `B-204` / CAP-001a) establishes the backend-agnostic abstractions:
+The core accessibility model in `crates/nrg-core/src/access.rs` (delivered under `B-204` / CAP-001a) establishes the backend-agnostic abstractions:
 - `AccessibleRole`: Portable semantic roles (e.g. `Button`, `Checkbox`, `StaticText`, `Entry`, `Slider`, `Container`, `Window`, `Canvas`).
 - `AccessibilitySpec`: Retained metadata containing `name: Option<String>`, `description: Option<String>`, and `role: AccessibleRole`.
 - Live mutators: `Ui::set_accessible_name(widget_id, name)` and `Ui::set_accessible_description(widget_id, desc)`.
@@ -31,7 +31,7 @@ While Win32 MSAA/UIA (`B-206`) and Cocoa NSAccessibility (`B-207`) have dedicate
 
 ## 2. GTK4 Accessible Property Application
 
-Every widget managed by `LinuxGtkBackend` in `src/backend/linux_gtk.rs` implements `gtk::Accessible`. To bind accessible metadata:
+Every widget managed by `LinuxGtkBackend` in `crates/nrg-gtk/src/lib.rs` implements `gtk::Accessible`. To bind accessible metadata:
 
 ### Property Mapping
 - Accessible Name maps to `gtk::AccessibleProperty::Label`.

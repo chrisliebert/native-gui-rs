@@ -13,7 +13,7 @@
   - `docs/decisions/draw-008-portable-canvas-text-layout.md` (DRAW-008: FontDescriptor, TextLayoutSpec, Pango/DirectWrite/Core Text).
   - `docs/decisions/draw-009-canvas-damage-scheduling.md` (DRAW-009: CanvasDamage, invalidation coalescing, performance budgets).
   - `docs/decisions/draw-010-target-independent-rendering.md` (DRAW-010: Exporter architecture, offscreen rendering).
-  - `src/ui.rs`, `src/widgets.rs`, `src/events.rs`, `src/error.rs`, `src/backend/mock.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`.
+  - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`.
 
 ---
 

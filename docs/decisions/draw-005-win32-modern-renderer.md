@@ -3,13 +3,13 @@
 - **Backlog row:** B-123 (DRAW-005), Lane L3 (draw-design-a) of the 2026-09-28 concurrent backlog wave.
 - **Status:** **Accepted — Production Architecture Selected.** Direct2D 1.1 + DirectWrite + WIC is chosen as the production Win32 Canvas renderer. Double-buffered GDI is bounded and retired from defining the portable specification.
 - **Date:** 2026-09-28
-- **Sources read:** `docs/design/canvas-api-rfc.md` (B-120), `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (Renderer Strategy & Open Decisions), `docs/decisions/draw-004-canvas-recorder-core.md`, `src/backend/windows_win32.rs`, `Cargo.toml`.
+- **Sources read:** `docs/design/canvas-api-rfc.md` (B-120), `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (Renderer Strategy & Open Decisions), `docs/decisions/draw-004-canvas-recorder-core.md`, `crates/nrg-win32/src/lib.rs`, `Cargo.toml`.
 
 ---
 
 ## 1. Executive Summary and Decision
 
-For the Win32 backend (`src/backend/windows_win32.rs`), **Direct2D (D2D1) with DirectWrite and Windows Imaging Component (WIC)** is selected as the primary production renderer for `WidgetKind::Canvas`.
+For the Win32 backend (`crates/nrg-win32/src/lib.rs`), **Direct2D (D2D1) with DirectWrite and Windows Imaging Component (WIC)** is selected as the primary production renderer for `WidgetKind::Canvas`.
 
 The existing double-buffered GDI implementation (introduced in B-201 as a bootstrap) is officially bounded:
 1. GDI will continue to replay the deprecated legacy `CanvasPrimitive` four-primitive subset (`Rect`, `Line`, `Text`, `Image` error) during the transition window.
@@ -90,7 +90,7 @@ flowchart TD
 
 ### 4.2 Replay Loop and Paint Handling
 
-In `src/backend/windows_win32.rs`, when a `WM_PAINT` message arrives for a canvas `HWND`:
+In `crates/nrg-win32/src/lib.rs`, when a `WM_PAINT` message arrives for a canvas `HWND`:
 
 ```rust
 // Conceptual implementation structure for Win32 modern Canvas painter
@@ -216,7 +216,7 @@ These headers compile directly to Windows system DLLs (`d2d1.dll`, `dwrite.dll`,
 
 ## 7. Migration Plan from GDI Bootstrap
 
-- **Phase 1 (DRAW-005 / DRAW-006):** Land Direct2D renderer implementation in `src/backend/windows_win32.rs` behind an internal canvas renderer abstraction.
+- **Phase 1 (DRAW-005 / DRAW-006):** Land Direct2D renderer implementation in `crates/nrg-win32/src/lib.rs` behind an internal canvas renderer abstraction.
 - **Phase 2:** Route modern `set_canvas_scene(CanvasScene)` exclusively through Direct2D.
 - **Phase 3:** Map legacy `CanvasPrimitive` through a translation shim into Direct2D commands.
 - **Phase 4:** Remove legacy GDI `paint_canvas_scene` implementation after all examples and tests adopt `CanvasScene`.

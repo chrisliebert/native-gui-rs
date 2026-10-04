@@ -13,7 +13,7 @@ to B-172 explicitly (`docs/prds/prd-paint-app.md`).
 ## Problem statement
 
 All spatial input is projected into one 2-D affine pointer triple
-(`src/events.rs`):
+(`crates/nrg-core/src/events.rs`):
 
 ```rust
 PointerDown { widget_id: WidgetId, x: f32, y: f32, button: u8 },
@@ -142,11 +142,11 @@ surface.
 
 | Area | Change | Estimate | Risk |
 |---|---|---|---|
-| `src/events.rs` | `InputFrame` + `InputFrame` types; docs | Small | Low (additive) |
-| `src/ui.rs` | capability accessor + dispatch pass-through | Small | Low |
-| `src/backend/mock.rs` | injector + ordering/projection tests | Small | Low |
-| `src/backend/linux_gtk.rs` | `GestureStylus` + multi-sequence handling on canvas; map axes to contacts | Medium | X11 stylus availability varies; capability flags absorb gaps |
-| `src/backend/windows_win32.rs` | opt window into pointer input (`WM_POINTER*`, `GetPointerPenInfo`/`GetPointerTouchInfo`), keep mouse fallback | Medium–Large | Pointer stack behavior under RDP/legacy devices; needs the largest evidence lane |
+| `crates/nrg-core/src/events.rs` | `InputFrame` + `InputFrame` types; docs | Small | Low (additive) |
+| `crates/nrg-core/src/ui.rs` | capability accessor + dispatch pass-through | Small | Low |
+| `crates/nrg-mock/src/lib.rs` | injector + ordering/projection tests | Small | Low |
+| `crates/nrg-gtk/src/lib.rs` | `GestureStylus` + multi-sequence handling on canvas; map axes to contacts | Medium | X11 stylus availability varies; capability flags absorb gaps |
+| `crates/nrg-win32/src/lib.rs` | opt window into pointer input (`WM_POINTER*`, `GetPointerPenInfo`/`GetPointerTouchInfo`), keep mouse fallback | Medium–Large | Pointer stack behavior under RDP/legacy devices; needs the largest evidence lane |
 | Examples | none required (projection keeps `Pointer*` behavior) | None | — |
 | Docs/book | Chapter 9 section update; B-172 program rows | Small | — |
 
@@ -186,7 +186,7 @@ evidence, not as a single big-bang change; the Win32 lane is the critical path.
 ## Promotion plan (if raised above P3)
 
 1. Agree contact/device vocabulary with the CAP-019 input contract.
-2. Land Option A in `src/events.rs` + Mock injection, with the projection contract
+2. Land Option A in `crates/nrg-core/src/events.rs` + Mock injection, with the projection contract
    tested (frames ⇒ identical legacy events for mouse input).
 3. Per-lane capability rows: GTK stylus/multi-touch, then Win32 pointer stack, each
    with runtime evidence per the testing matrix; Cocoa follows its port rows.
@@ -196,8 +196,8 @@ evidence, not as a single big-bang change; the Win32 lane is the critical path.
 
 ---
 
-*Sources:* `src/events.rs` (pointer variants), `src/backend/windows_win32.rs`
-(mouse-message pointers), `src/backend/linux_gtk.rs` (`GestureClick`,
+*Sources:* `crates/nrg-core/src/events.rs` (pointer variants), `crates/nrg-win32/src/lib.rs`
+(mouse-message pointers), `crates/nrg-gtk/src/lib.rs` (`GestureClick`,
 `EventControllerMotion`), `book/part-2-building-applications/ch-09-events-and-input.md`,
 `docs/prds/prd-paint-app.md`, `docs/audits/gtk-sample-audit.md` (B-172), `docs/backlog.md`
 (B-517, B-172, B-110/B-115, B-135).

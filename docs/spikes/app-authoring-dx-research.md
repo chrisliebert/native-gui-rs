@@ -5,8 +5,8 @@ Date: 2026-09-13 · Backlog: **B-246** · Prototype: `examples/dx_api_prototype.
 
 Related: `docs/roadmaps/product-improvements-roadmap.md` (M5 state/binding, M8 declarative macro),
 `docs/roadmaps/widget-expansion-roadmap.md` (doc-first rule), `docs/guides/tutorial.md`,
-`examples/common/platform_backend.rs`, `src/state.rs`, `src/declarative.rs`,
-`src/ui.rs`, `src/async_ui.rs`.
+`examples/common/platform_backend.rs`, `crates/nrg-core/src/state.rs`, `crates/nrg-core/src/declarative.rs`,
+`crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/async_ui.rs`.
 
 ## 1. Executive summary
 
@@ -32,7 +32,7 @@ platform behavior, additive public API)?
    this with a two-phase queue (`handle_event → Vec<Action>` → `apply` → `render`,
    `examples/gui_todo_board.rs`). Across examples there are 88 `widget_id ==` comparisons and 20
    event `match` blocks doing routing a routing table should do.
-4. **There is no state→widget binding.** `Signal<T>` (`src/state.rs`) notifies subscribers, but
+4. **There is no state→widget binding.** `Signal<T>` (`crates/nrg-core/src/state.rs`) notifies subscribers, but
    nothing connects it to widgets; every app hand-writes "if state changed, call `set_*`". The
    todo board's B-016 fix (per-column dirty flags so `render()` writes zero widgets when idle) is
    precisely this pattern, reinvented.
@@ -72,15 +72,15 @@ Measurements taken 2026-09-13 on the working tree (PowerShell, recursive over `e
 | Files referencing `platform_backend` | **47** | grep `mod platform_backend` / `make_backend(` |
 | `match event`-style blocks in examples | 20 | regex count |
 | `widget_id ==` comparisons in examples | 88 | regex count |
-| `Ui` public methods | 88 | `grep '    pub fn ' src/ui.rs` |
-| `GuiResult<` references in `src/ui.rs` | 128 | regex count |
-| `UiEvent` variants | 32 | `src/events.rs` |
+| `Ui` public methods | 88 | `grep '    pub fn ' crates/nrg-core/src/ui.rs` |
+| `GuiResult<` references in `crates/nrg-core/src/ui.rs` | 128 | regex count |
+| `UiEvent` variants | 32 | `crates/nrg-core/src/events.rs` |
 | Library surface | 20 files, 22,104 lines, 240 `pub fn` | `Get-ChildItem src -Recurse` |
 | `docs/guides/tutorial.md` | 283 lines | length |
 
 Qualitative method: read the flagship application pair (`gui_todo_board` + `examples/common/todo_board.rs`),
-the declarative surfaces (`src/declarative.rs`), the state module (`src/state.rs`), the event and
-runner contracts (`src/ui.rs`), and the platform bootstrap (`examples/common/platform_backend.rs`);
+the declarative surfaces (`crates/nrg-core/src/declarative.rs`), the state module (`crates/nrg-core/src/state.rs`), the event and
+runner contracts (`crates/nrg-core/src/ui.rs`), and the platform bootstrap (`examples/common/platform_backend.rs`);
 then prototype the proposed abstractions against the real API to disprove or confirm each idea
 (section 6).
 
@@ -88,13 +88,13 @@ then prototype the proposed abstractions against the real API to disprove or con
 
 | Mechanism | Where | What it gives | What it does not |
 |---|---|---|---|
-| `Ui` widget API | `src/ui.rs` (88 methods) | Backend-agnostic create/attach/set/lifecycle/menus/theme/focus/accessibility/async | No app-level structuring; every call fallible; ids are bare values |
-| `ui!` macro | `src/declarative.rs` (B-151) | Terse static tree + caller-scope id bindings | No attributes, properties, events, loops, or conditionals; panics on failure |
-| `Node` + `DeclarativeUi::render` | `src/declarative.rs` | Typed builders for every `WidgetKind`, flexbox (taffy) styling, dynamic trees | No binding; still fallible per node; separate from `ui!` |
-| `Signal<T>` | `src/state.rs` (B-151) | Change-only notifications, `update`, `subscribe` | No widget integration; subscribers cannot touch `Ui` |
+| `Ui` widget API | `crates/nrg-core/src/ui.rs` (88 methods) | Backend-agnostic create/attach/set/lifecycle/menus/theme/focus/accessibility/async | No app-level structuring; every call fallible; ids are bare values |
+| `ui!` macro | `crates/nrg-core/src/declarative.rs` (B-151) | Terse static tree + caller-scope id bindings | No attributes, properties, events, loops, or conditionals; panics on failure |
+| `Node` + `DeclarativeUi::render` | `crates/nrg-core/src/declarative.rs` | Typed builders for every `WidgetKind`, flexbox (taffy) styling, dynamic trees | No binding; still fallible per node; separate from `ui!` |
+| `Signal<T>` | `crates/nrg-core/src/state.rs` (B-151) | Change-only notifications, `update`, `subscribe` | No widget integration; subscribers cannot touch `Ui` |
 | Registered callbacks | `Ui::on_menu_item_selected`, `on_window_close`, `on_window_resize` | Callback dispatch for three event types | `FnMut()`/`FnMut(i32,i32)` without `Ui`; not generalized to widget events |
 | Event runner | `Ui::wait_event`, `poll_event`, `dispatch_events`, `run_until_closed` | Blocking, no busy loop; layout-root recompute | Handler is `FnMut(UiEvent)` — no `&mut Ui`, no routing, no filtering |
-| Async bridge | `src/async_ui.rs` (`UiProxy`, `TaskToken`, B-149) | Sendable work, cancellation, wakeup | Separate from the synchronous update path; app still hand-wires |
+| Async bridge | `crates/nrg-core/src/async_ui.rs` (`UiProxy`, `TaskToken`, B-149) | Sendable work, cancellation, wakeup | Separate from the synchronous update path; app still hand-wires |
 | Platform services | `app_data_dir`, theme (CAP-004), i18n (CAP-003), focus/accessibility (CAP-001/002) | Real, tested shared models | Not packaged into an app scaffold |
 | Example conventions | `examples/common/*` cores + thin entries; `starter-template/` | Daunting but proven pattern | The library itself offers no `App`, no prelude, no bootstrap |
 
@@ -123,7 +123,7 @@ change: it deletes ~40 lines and 4 cfg blocks from every new app.
 ### F2 — Per-call `GuiResult` and `.expect(` noise (S1)
 
 **Evidence.** 1,207 `.expect(` calls in example code; 128 `GuiResult<` occurrences in
-`src/ui.rs` alone. `ui.set_text(id, ...)` returns `GuiResult<()>`, as do `attach`, `show`,
+`crates/nrg-core/src/ui.rs` alone. `ui.set_text(id, ...)` returns `GuiResult<()>`, as do `attach`, `show`,
 `set_size`, `set_value`, and 80 more. App code treats failures as impossible (`expect("attach
 root")`) because it wrote the tree itself.
 
@@ -139,8 +139,8 @@ proc macro; (c) `DX-002`'s builder can collect errors and report once at `build(
 
 ### F3 — Manual event routing, no handler context (S1)
 
-**Evidence.** 32 `UiEvent` variants in `src/events.rs`. `dispatch_events`/`run_until_closed` take
-`F: FnMut(UiEvent)` (`src/ui.rs`), so the handler cannot call `ui.set_*`; the flagship board must
+**Evidence.** 32 `UiEvent` variants in `crates/nrg-core/src/events.rs`. `dispatch_events`/`run_until_closed` take
+`F: FnMut(UiEvent)` (`crates/nrg-core/src/ui.rs`), so the handler cannot call `ui.set_*`; the flagship board must
 serialize its reaction into `Vec<Action>`, then `apply`, then `render`
 (`examples/gui_todo_board.rs`). Examples contain 88 `widget_id ==` comparisons and 20 event
 `match` blocks. The only registered-callback APIs cover menu items and window close/resize.

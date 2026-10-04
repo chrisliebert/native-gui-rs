@@ -4,7 +4,7 @@
 - **Status:** Partially implemented (B-719, 2026-10-03); native fallback rendering and Metal remain planned
 - **Date:** 2026-10-02; implementation status updated 2026-10-03
 - **Author:** Antigravity (dispatch L4 gpu-bridge-contract)
-- **Scope:** `src/widgets.rs`, `src/ui.rs`, `src/backend/macos_cocoa.rs`, `src/backend/mock.rs`, `src/backend/linux_gtk.rs`, `src/backend/windows_win32.rs`, `src/error.rs`
+- **Scope:** `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-cocoa/src/lib.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-core/src/error.rs`
 - **Primary Mandate:** Interrogation by Dr. Sarah Chen, Ph.D., PE (Distinguished Native Platform Architect, Doctoral Review Board Examination 2026-10-02)
 - **Prior Art & References:**
   - PRD GH-011 (`VulkanCanvas`, `Ui::vulkan_canvas_handle`)
@@ -108,7 +108,7 @@ Native desktop operating systems have fragmented graphics acceleration ecosystem
 ### 2.2 The Current Defect State in `nrg`
 
 Prior to CAP-026:
-- `src/backend/macos_cocoa.rs` unconditionally rejects `WidgetKind::VulkanCanvas` inside `create_widget`:
+- `crates/nrg-cocoa/src/lib.rs` unconditionally rejects `WidgetKind::VulkanCanvas` inside `create_widget`:
   ```rust
   WidgetKind::VulkanCanvas => {
       // macOS has no portable Vulkan equivalent; report it honestly
@@ -219,7 +219,7 @@ impl GpuSurfaceCapabilities {
 A foundational requirement established by Dr. Sarah Chen is the strict separation between model errors and capability errors:
 
 ```rust
-// In src/error.rs:
+// In crates/nrg-core/src/error.rs:
 pub enum GuiError {
     /// The requested widget kind is not part of this backend's taxonomy.
     UnsupportedWidget(&'static str),
@@ -329,7 +329,7 @@ To achieve first-class GPU acceleration on macOS without requiring third-party t
 While `VulkanCanvas` targets the Vulkan ecosystem, macOS workstation applications natively target Apple Metal. The library introduces `WidgetKind::MetalCanvas` (and future unified `WidgetKind::GpuSurface(GpuApi::Metal)`):
 
 ```rust
-// Proposed extension to src/widgets.rs:
+// Proposed extension to crates/nrg-core/src/widgets.rs:
 pub enum WidgetKind {
     // ...
     VulkanCanvas,
@@ -341,7 +341,7 @@ pub enum WidgetKind {
 
 ### 6.2 AppKit Realization via `CAMetalLayer`
 
-In `src/backend/macos_cocoa.rs`, `MetalCanvas` is realized as a layer-backed `NSView`:
+In `crates/nrg-cocoa/src/lib.rs`, `MetalCanvas` is realized as a layer-backed `NSView`:
 
 ```objc
 @interface NRGMetalView : NSView

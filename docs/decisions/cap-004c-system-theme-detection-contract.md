@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L4 cap-004c-system-theme-detection
-- **Scope:** `src/theme.rs`, `src/events.rs`, `src/ui.rs`, `src/backend/{mock.rs, windows_win32.rs, linux_gtk.rs, macos_cocoa.rs}`
+- **Scope:** `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs`, `crates/{nrg-mock,nrg-win32,nrg-gtk,nrg-cocoa}/src/lib.rs`
 
 ---
 

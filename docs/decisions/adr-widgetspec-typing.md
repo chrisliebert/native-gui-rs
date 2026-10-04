@@ -27,7 +27,7 @@ decision.
 
 | Property | Value (measured 2026-09-14) |
 |---|---|
-| `WidgetSpec` public fields | **37** (the "40+" figure in the finding is an over-count; 56 was the count of *all* public fields in `src/widgets.rs`) |
+| `WidgetSpec` public fields | **37** (the "40+" figure in the finding is an over-count; 56 was the count of *all* public fields in `crates/nrg-core/src/widgets.rs`) |
 | `WidgetKind` variants | **27** |
 | Derives on `WidgetSpec` | `Debug, Clone, PartialEq` — **no serde** (only the small enums in `widgets.rs` derive `Serialize/Deserialize`; the WYSIWYG document model serializes separately) |
 | Constructors/builders | `WidgetSpec::new` + **36** `with_*` builders |
@@ -38,11 +38,11 @@ decision.
 
 | Consumer | Direct `spec.` field accesses | Notes |
 |---|---|---|
-| `src/backend/windows_win32.rs` | 167 | Win32 consumes every field it supports directly at create/update sites |
-| `src/ui.rs` | 130 | setters validate and write fields before forwarding |
-| `src/backend/linux_gtk.rs` | 95 | same pattern |
-| `src/backend/macos_cocoa.rs` | 80 | same pattern |
-| `src/backend/mock.rs` | 59 | recording mirrors the fields 1:1 for tests |
+| `crates/nrg-win32/src/lib.rs` | 167 | Win32 consumes every field it supports directly at create/update sites |
+| `crates/nrg-core/src/ui.rs` | 130 | setters validate and write fields before forwarding |
+| `crates/nrg-gtk/src/lib.rs` | 95 | same pattern |
+| `crates/nrg-cocoa/src/lib.rs` | 80 | same pattern |
+| `crates/nrg-mock/src/lib.rs` | 59 | recording mirrors the fields 1:1 for tests |
 | `examples/**` | 0 `WidgetSpec` mentions, **70** `.widget(...)` queries | apps read specs through the shared API, not by construction |
 | `docs/**` | 74 `WidgetSpec` mentions | reference, roadmap, and audits document the flat shape |
 
@@ -97,7 +97,7 @@ rather than capability.
 incremental hardening now, in this priority order:
 
 1. **Single applicability table as the guard source of truth** — one data table in
-   `src/widgets.rs` mapping each kind to the fields/setters it accepts, with every
+   `crates/nrg-core/src/widgets.rs` mapping each kind to the fields/setters it accepts, with every
    `Ui::set_*` guard and backend guard derived from (or tested against) it, so the 177
    guard sites cannot drift apart. Filed as `B-380`.
 2. **Guard-matrix test** — a table-driven test asserting every `Ui::set_*` setter
@@ -105,7 +105,7 @@ incremental hardening now, in this priority order:
    `UnsupportedWidget`, making the runtime contract exhaustive instead of sampled.
    Filed with the same row.
 
-**Landed 2026-09-16 (B-380).** `WidgetProperty` (with `ALL_KINDS`) in `src/widgets.rs`
+**Landed 2026-09-16 (B-380).** `WidgetProperty` (with `ALL_KINDS`) in `crates/nrg-core/src/widgets.rs`
 holds the rows; `Ui::require_property`, `WidgetSpec::ensure_property`, and a
 `NativeWidget` helper derive the `Ui`, Mock, and Win32 guards from it (the drift the
 survey found — Mock rejected `set_selected_index` on `ListView`, Win32 rejected row
@@ -155,5 +155,5 @@ mapping predicates stay documented as capabilities, not model rows).
 - Finding: `docs/defense/phd-defense-examination-2026-09-13.md` (Prof. Richter, Q1.3)
 - Backlog: `docs/backlog.md` — `B-331` (this record), `B-380` (guard table + matrix
   test), `B-381` (typed view evaluation)
-- Model: `src/widgets.rs` (`WidgetSpec`, `WidgetKind`), `src/ui.rs` (setter guards)
+- Model: `crates/nrg-core/src/widgets.rs` (`WidgetSpec`, `WidgetKind`), `crates/nrg-core/src/ui.rs` (setter guards)
 - Product scope: `prd.md` (v1.0 stability posture)

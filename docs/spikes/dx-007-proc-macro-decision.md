@@ -268,6 +268,6 @@ evidence:
 - Prototype: `target/dx-007-prototype/` (scratch, uncommitted; commands in
   section 3 reproduce every output quoted above).
 - `starter-template/src/main.rs` (the ported real example).
-- `src/declarative.rs` (`ui!` grammar and attribute vocabulary) and
-  `src/widgets.rs` (`WidgetProperty` table used by the macro's checks).
+- `crates/nrg-core/src/declarative.rs` (`ui!` grammar and attribute vocabulary) and
+  `crates/nrg-core/src/widgets.rs` (`WidgetProperty` table used by the macro's checks).
 - `tools/mcp/README.md` (`ui_snippet`, the no-cost mitigation).
