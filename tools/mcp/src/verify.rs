@@ -2082,26 +2082,51 @@ mock_notepad FAIL — 1 scenario(s) failed
     fn e2e_scenarios_discovers_reference_suite_names() {
         let text = e2e_scenarios(&repo(), &json!({})).expect("discovery succeeds");
         let payload: Value = serde_json::from_str(&text).expect("json");
-        let names: Vec<&str> = payload["scenarios"]
+        let tests: Vec<&str> = payload["tests"]
             .as_array()
             .unwrap()
             .iter()
             .filter_map(Value::as_str)
             .collect();
-        assert!(names.contains(&"notepad_e2e_flow"), "{names:?}");
-        assert!(names.contains(&"todo_board_e2e_flow"), "{names:?}");
-        assert!(names.contains(&"dialog_flows_e2e"), "{names:?}");
-        let suites: Vec<&str> = payload["suites"]
+        // Runnable cargo filter names, including the reference suite tests.
+        assert!(tests.contains(&"e2e_reference_notepad_suite"), "{tests:?}");
+        assert!(tests.contains(&"e2e_reference_todo_board_suite"), "{tests:?}");
+        assert!(tests.contains(&"e2e_reference_dialog_flows_suite"), "{tests:?}");
+        // Registry names live per suite.
+        let reference = payload["suites"]
             .as_array()
             .unwrap()
             .iter()
-            .filter_map(|suite| suite["suite"].as_str())
-            .collect();
-        assert!(suites.contains(&"reference"), "{suites:?}");
-        // The scanner never invents names containing whitespace or punctuation.
-        assert!(names
+            .find(|suite| suite["suite"] == "reference")
+            .expect("reference suite");
+        let registry: Vec<&str> = reference["scenarios"]
+            .as_array()
+            .unwrap()
             .iter()
-            .all(|name| name.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')));
+            .filter_map(Value::as_str)
+            .collect();
+        assert!(registry.contains(&"notepad_e2e_flow"), "{registry:?}");
+        assert!(registry.contains(&"todo_board_e2e_flow"), "{registry:?}");
+        assert!(registry.contains(&"dialog_flows_e2e"), "{registry:?}");
+        // The scanner never invents names containing whitespace or punctuation.
+        assert!(tests
+            .iter()
+            .all(|name| name.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_')));
+    }
+
+    #[test]
+    fn test_fns_in_only_reads_annotated_functions() {
+        let source = "\
+#[test]
+fn alpha() {}
+
+#[cfg(windows)]
+#[test]
+fn beta_windows() {}
+
+fn helper() {}
+";
+        assert_eq!(test_fns_in(source), vec!["alpha", "beta_windows"]);
     }
 
     #[test]
