@@ -10,9 +10,11 @@ use std::path::{Path, PathBuf};
 use crate::backend::mock::MockBackend;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
-use crate::ui::{AlertLevel, ColorDialogData, ContainerDirection, FontDescriptor, FontDialogData, LoopFlow, Rgba, Ui};
-use crate::widgets::{WidgetId, WidgetKind};
-use crate::e2e::{CaptureImage, CaptureTarget, Driver, Locator};
+use crate::ui::{LoopFlow, Ui};
+use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
+use crate::widgets::{AlertLevel, ContainerDirection, WidgetKind};
+use crate::Rgba;
+use crate::e2e::{CaptureImage, CaptureTarget, Driver};
 
 /// Metadata and execution spec for a screenshot gallery scenario.
 #[derive(Debug, Clone)]
@@ -103,6 +105,10 @@ pub fn standard_gallery_scenarios() -> Vec<GalleryScenarioSpec> {
 // Scenario Implementations
 // ============================================================================
 
+fn noop_handler(_ui: &mut Ui<MockBackend>, _ev: UiEvent) -> GuiResult<LoopFlow> {
+    Ok(LoopFlow::Continue)
+}
+
 /// Scenario 1: Alert Dialog
 pub fn capture_scenario_alert_dialog() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
@@ -124,7 +130,7 @@ pub fn capture_scenario_alert_dialog() -> GuiResult<CaptureImage> {
     ui.show(window)?;
     ui.show(alert)?;
 
-    let mut driver = Driver::new(ui, |_ui, _ev| Ok(LoopFlow::Continue))?;
+    let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(alert))
 }
@@ -165,7 +171,7 @@ pub fn capture_scenario_confirm_dialog() -> GuiResult<CaptureImage> {
     ui.show(window)?;
     ui.show(dialog)?;
 
-    let mut driver = Driver::new(ui, |_ui, _ev| Ok(LoopFlow::Continue))?;
+    let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(dialog))
 }
@@ -181,7 +187,7 @@ pub fn capture_scenario_file_chooser() -> GuiResult<CaptureImage> {
     ui.show(window)?;
     ui.show(chooser)?;
 
-    let mut driver = Driver::new(ui, |_ui, _ev| Ok(LoopFlow::Continue))?;
+    let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(chooser))
 }
@@ -191,25 +197,17 @@ pub fn capture_scenario_color_picker() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
     let window = ui.create(WidgetKind::Window, Some("Palette Selection"))?;
     let color_dialog = ui.create(WidgetKind::ColorDialog, Some("Choose Theme Accent Color"))?;
-    ui.set_color_dialog_data(
-        color_dialog,
-        ColorDialogData {
-            initial: Rgba::new(42, 127, 255, 255),
-            palette: vec![
-                Rgba::new(255, 69, 58, 255),
-                Rgba::new(48, 209, 88, 255),
-                Rgba::new(10, 132, 255, 255),
-                Rgba::new(255, 159, 10, 255),
-            ],
-            alpha_enabled: false,
-        },
-    )?;
+    let mut color_data = ColorDialogData::new(Rgba::new(42, 127, 255, 255));
+    let _ = color_data.push_custom(Rgba::new(255, 69, 58, 255));
+    let _ = color_data.push_custom(Rgba::new(48, 209, 88, 255));
+    let _ = color_data.push_custom(Rgba::new(10, 132, 255, 255));
+    ui.set_color_dialog_data(color_dialog, color_data)?;
     ui.set_layout_root(window)?;
     ui.attach(window, color_dialog)?;
     ui.show(window)?;
     ui.show(color_dialog)?;
 
-    let mut driver = Driver::new(ui, |_ui, _ev| Ok(LoopFlow::Continue))?;
+    let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(color_dialog))
 }
@@ -219,19 +217,14 @@ pub fn capture_scenario_font_picker() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
     let window = ui.create(WidgetKind::Window, Some("Typography Settings"))?;
     let font_dialog = ui.create(WidgetKind::FontDialog, Some("Select Editor Font"))?;
-    ui.set_font_dialog_data(
-        font_dialog,
-        FontDialogData {
-            initial: FontDescriptor::new("Segoe UI Variable Display", 13.5),
-            effects: true,
-        },
-    )?;
+    let font_data = FontDialogData::new(FontDescriptor::new("Segoe UI Variable Display", 13.5));
+    ui.set_font_dialog_data(font_dialog, font_data)?;
     ui.set_layout_root(window)?;
     ui.attach(window, font_dialog)?;
     ui.show(window)?;
     ui.show(font_dialog)?;
 
-    let mut driver = Driver::new(ui, |_ui, _ev| Ok(LoopFlow::Continue))?;
+    let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(font_dialog))
 }
@@ -274,7 +267,7 @@ pub fn capture_scenario_form_validation() -> GuiResult<CaptureImage> {
     ui.set_layout_root(window)?;
     ui.show(window)?;
 
-    let mut driver = Driver::new(ui, |_ui, _ev| Ok(LoopFlow::Continue))?;
+    let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(window))
 }
@@ -289,14 +282,12 @@ pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
 
     // Tabs widget
     let tabs = ui.create(WidgetKind::Tabs, None)?;
-    ui.set_tab_items(
-        tabs,
-        vec![
-            "General".into(),
-            "Network & Proxy".into(),
-            "Advanced Diagnostics (Active)".into(),
-        ],
-    )?;
+    let tab_labels = vec![
+        "General".to_string(),
+        "Network & Proxy".to_string(),
+        "Advanced Diagnostics (Active)".to_string(),
+    ];
+    ui.set_tab_items(tabs, &tab_labels)?;
     ui.set_selected_index(tabs, 2)?; // Select Advanced tab
     ui.attach(container, tabs)?;
 
@@ -317,8 +308,8 @@ pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
 
     let slider_lbl = ui.create(WidgetKind::Label, Some("Memory Pool Size: 512 MB"))?;
     let slider = ui.create(WidgetKind::Slider, None)?;
-    ui.set_range(slider, 64.0, 2048.0)?;
-    ui.set_value(slider, 512.0)?;
+    ui.set_range(slider, 64, 2048)?;
+    ui.set_value(slider, 512)?;
 
     ui.attach(pane, desc)?;
     ui.attach(pane, chk_gpu)?;
@@ -329,7 +320,7 @@ pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
     ui.set_layout_root(window)?;
     ui.show(window)?;
 
-    let mut driver = Driver::new(ui, |_ui, _ev| Ok(LoopFlow::Continue))?;
+    let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(window))
 }
