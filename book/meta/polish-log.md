@@ -2,6 +2,19 @@
 
 ## Maintenance updates
 
+### MCP E2E verification lanes (2026-10-03 UTC)
+
+- Trigger: `ngrs-mcp` had no lane that ran the opt-in `e2e` feature, and
+  `verification_plan` routed `src/e2e/**`/`tests/e2e_*.rs` only to generic
+  lanes; a path whose lanes an earlier path already covered was also
+  misreported as needing no lanes.
+- Added `e2e_lib_tests`, `e2e_reference_suites`, `e2e_examples_check`, and the
+  Linux-only `gtk_e2e_contract` lanes plus routing rules in
+  `tools/mcp/src/verify.rs`; updated Chapter 24, the source map, `tools/mcp/README.md`,
+  and `docs/quality/testing-matrix.md`.
+- Verification: `cargo test -p ngrs-mcp`, the new e2e lanes, `cargo check
+  --examples`, backlog/book/mojibake checks, and `git diff --check` pass.
+
 ### Label alignment and wrapping (2026-10-03 UTC)
 
 - Trigger: source change adding shared `LabelAlignment` and `LabelWrap` setters
