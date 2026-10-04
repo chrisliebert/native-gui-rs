@@ -17,7 +17,6 @@
 pub mod identity;
 pub use identity::FileIdentity;
 pub mod shell;
-pub use shell::LogViewerApp;
 
 use std::collections::VecDeque;
 use std::fs::{File, Metadata};
