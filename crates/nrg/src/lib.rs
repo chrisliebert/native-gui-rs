@@ -14,6 +14,8 @@ pub mod prelude;
 
 pub use app::{App, AppFlow};
 pub use nrg_core::taffy;
+#[cfg(feature = "mock")]
+pub use nrg_mock::MockUiExt;
 
 pub mod backend {
     #[cfg(feature = "mock")]
