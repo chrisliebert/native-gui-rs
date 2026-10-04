@@ -463,7 +463,7 @@ pub fn resolve_lane(repo_root: &Path, id: &str) -> Result<ResolvedLane, ToolErro
         return Ok(ResolvedLane {
             id: id.to_owned(),
             program: "python".to_owned(),
-            args: vec!["scripts".to_owned(), format!("{script}_test.py")],
+            args: vec![format!("scripts/{script}_test.py")],
             default_timeout_secs: 300,
             exit_criteria: "exit 0".to_owned(),
         });
@@ -1802,6 +1802,9 @@ mod tests {
             !lanes.contains(&"script_test:no_such_checker".to_owned()),
             "{lanes:?}"
         );
+        // The lane must be a single runnable path, not `python scripts <file>`.
+        let lane = resolve_lane(&repo(), "script_test:check_backlog").expect("lane resolves");
+        assert_eq!(lane.command_line(), "python scripts/check_backlog_test.py");
     }
 
     #[test]
