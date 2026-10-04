@@ -826,4 +826,10 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 - L3: src/e2e/**
 - L4: scripts/capture_windows_screenshots.ps1, docs/screenshots/windows/**
 
-**Confirmed claims (wave 24, 2026-10-03 22:15 UTC):** B-843 (L1), B-707 (L2), B-763 (L3), B-839 (L4).
+**Confirmed claims (wave 24, 2026-10-03 22:15 UTC):** B-843 (L1), B-759 (L1), B-707 (L2), B-708 (L2), B-701 (L2), B-763 (L3), B-761 (L3), B-762 (L3), B-839 (L4), B-659 (L4), B-669 (L4).
+
+**Wave 24 closeout (2026-10-03 22:33 UTC):**
+- L1 win32-backend: B-843 (done: RichText inline flow images with EDITSTREAM packed(4) ABI on Win32), B-759 (done: Win32 in-process capture hooks capture_window_rgba and capture_widget_rgba).
+- L2 csv-workbench: B-707 (done: CSV editor phase 6 bounded chunked indexing, 64-bit offsets, LRU cache, sliding viewport grid), B-708 (done: CSV editor phase 7 data-integrity acceptance suite, 32/32 tests passing), B-701 (done: CSV editor flagship umbrella complete across all phases B-702..B-708).
+- L3 e2e-framework: B-763 (done: E2E-010 visual assertions, golden-image comparison, masks, diff PNG generation), B-761 (done: E2E-008 dialog and secondary window automation), B-762 (done: E2E-009 test harness, NRG_E2E_BACKEND selection, failure artifacts, 372 lib tests passing).
+- L4 win32-captures: B-839 (done: capture window selection audit in capture_windows_screenshots.ps1 excluding #32770 dialogs, clean native re-captures), B-659 (done: verified window-only gui_artprov.png), B-669 (done: dark-theme checkbox caption contrast in gui_widget_theme.png). All screenshot gallery manifests verified.
