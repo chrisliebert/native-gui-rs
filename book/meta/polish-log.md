@@ -2,6 +2,16 @@
 
 ## Maintenance updates
 
+### Custom-agent and instruction lint (2026-10-03 UTC)
+
+- Trigger: custom agents and always-on instructions had no validator, so a blank
+  agent `description` or an absolute `file:///` link could land unnoticed.
+- Added `scripts/check_agent_customization.py` with fixture tests, CI wiring, and
+  an MCP lane; also fixed the MCP `script_test:` lane, which built the broken
+  command `python scripts <file>` instead of `python scripts/<file>`.
+- Verification: customization lint and its 12 fixture tests, skill parity,
+  `cargo test -p ngrs-mcp`, book/backlog/mojibake checks, and `git diff --check` pass.
+
 ### Skill-tree parity (2026-10-03 UTC)
 
 - Trigger: `.agents/skills/` (runtime-discovered) and `.github/skills/` had
