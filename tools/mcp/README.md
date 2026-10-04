@@ -138,15 +138,20 @@ to the checkout that contains this crate). The first three are read-only; the
 
 The lane table in `src/verify.rs` encodes the `test-matrix` skill's rules as
 data — `mock_tests`, `nextest_ci`, `check_examples`, `lib_tests_win32`,
-`check_examples_win32`, `gtk_lib_check`, `gtk_examples_check`,
-`cocoa_cross_check`, `clippy`, `fmt_check`, `mcp_tests`, `book_check`,
-`book_samples_check`, `backlog_check`, `example_coverage`, `dx_metrics`, and
-`gallery_verify` — plus two dynamic families that are validated against the
-checkout before they resolve: `example_run:<mock_name>` (the example file must
-exist) and `script_test:<checker>` (`scripts/<checker>_test.py` must exist).
+`check_examples_win32`, `check_tests_win32`, `e2e_lib_tests`,
+`e2e_reference_suites`, `e2e_examples_check`, `gtk_lib_check`,
+`gtk_examples_check`, `gtk_e2e_contract`, `cocoa_cross_check`, `clippy`,
+`fmt_check`, `mcp_tests`, `book_check`, `book_samples_check`,
+`backlog_check`, `example_coverage`, `dx_metrics`, and `gallery_verify` — plus
+two dynamic families that are validated against the checkout before they
+resolve: `example_run:<mock_name>` (the example file must exist) and
+`script_test:<checker>` (`scripts/<checker>_test.py` must exist).
 
 `verification_plan` maps paths to lanes: library sources add `mock_tests` +
-`check_examples` + `clippy`; a backend file adds its platform lane
+`check_examples` + `clippy`; E2E driver paths (`src/e2e.rs`, `src/e2e/**`)
+also add the opt-in `e2e_lib_tests` + `e2e_examples_check` lanes, `tests/e2e_*.rs`
+adds `e2e_reference_suites`, and `tests/gtk_contracts.rs` adds the Linux-only
+`gtk_e2e_contract`; a backend file adds its platform lane
 (`lib_tests_win32`/`check_examples_win32` on Windows, the GTK checks on Linux,
 `cocoa_cross_check` from any host); examples add the coverage checker and,
 for `mock_*`, their own runnable lane; `docs/backlog.md` adds
