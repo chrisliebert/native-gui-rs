@@ -475,4 +475,43 @@ mod tests {
             assert_contained(&ui, widgets.status, widgets.column);
         }
     }
+
+    /// B-878: the example requests a 960x600 content area, but its menu bar
+    /// lives in the non-client frame and shrinks the client below that when the
+    /// window is sized before the menu exists. The shell must therefore fit the
+    /// bottom bar (Apply/Toggle) and the status inside the content height it is
+    /// laid out for, with the status strictly below the toggle button.
+    #[test]
+    fn bottom_bar_and_status_stay_inside_the_content_height() {
+        let (mut ui, widgets) = editor();
+        apply_editor_layout(&mut ui, widgets, 960, 600).unwrap();
+
+        let content_height = ui.widget(widgets.column).unwrap().size.unwrap().1;
+        let status = ui.widget(widgets.status).unwrap();
+        let (status_y, status_h) = (status.position.unwrap().1, status.size.unwrap().1);
+        // The bottom-most visible child ends exactly at the content edge.
+        assert_eq!(status_y + status_h, content_height);
+        for id in [widgets.toolbar, widgets.tabs, widgets.split, widgets.status] {
+            let spec = ui.widget(id).unwrap();
+            let bottom = spec.position.unwrap().1 + spec.size.unwrap().1;
+            assert!(
+                bottom <= content_height,
+                "{id:?} bottom {bottom} overflows the {content_height}px content"
+            );
+        }
+
+        // Toggle lives in the split's center column, so its absolute bottom is
+        // the split's offset plus the center's offset plus its own bottom.
+        let split = ui.widget(widgets.split).unwrap();
+        let center = ui.widget(widgets.center).unwrap();
+        let toggle = ui.widget(widgets.toggle).unwrap();
+        let toggle_bottom = split.position.unwrap().1
+            + center.position.unwrap().1
+            + toggle.position.unwrap().1
+            + toggle.size.unwrap().1;
+        assert!(
+            status_y >= toggle_bottom,
+            "status (top {status_y}) overlaps the toggle button (bottom {toggle_bottom})"
+        );
+    }
 }
