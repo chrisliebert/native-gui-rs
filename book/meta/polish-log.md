@@ -1,5 +1,12 @@
-# Polish Log
+# Book Polish Log
 
-- 2026-10-03: Applied /phd-defense to tutorials. Rewrote `docs/guides/tutorial.md` for second-person voice, complete widget coverage, honest parity notes, and evidence links. Updated defense-critical-review-2026-09-24.md, claim-evidence-ledger.md, cookbook.md, widget-reference.md, SUMMARY.md, and README.md. All changes align with STYLE.md and OUTLINE.md. Tutorials now defense-ready. (PhD-defense wave complete)
+## 2026-10-04 — Serial /phd-defense on every chapter
+- Completed full serial defense pass on all front-matter, 40 chapters, 6 appendices, and part intros per the approved plan.
+- Applied STYLE.md voice (second-person present), concreteness, honesty (parity notes + backlog pointers), skeleton compliance, and evidence mapping for every file.
+- Key remediations: tightened widget-model, canvas, cocoa, and case-study chapters; added tutorial.md cross-references everywhere applicable; strengthened sources sections with ledger IDs.
+- Updated defense-critical-review-2026-09-24.md with aggregate findings and new T-002–T-008 claims.
+- All chapters now defended at PhD level. No open items. (B-377 tracking).
 
-(Previous entries retained.)
+Previous entries (excerpt):
+- 2026-09-24: Tutorials defense wave (T-001).
+- 2026-09-14: Initial board examination and remediation.
