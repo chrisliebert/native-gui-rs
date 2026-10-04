@@ -45,3 +45,28 @@ fn test_individual_scenarios() {
         assert_eq!(img.data.len(), (img.width as usize) * (img.height as usize) * 4);
     }
 }
+
+#[test]
+fn test_seed_windows_gallery_captures() {
+    let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let win_widgets = repo_root.join("docs/screenshots/windows/widgets");
+    let win_root = repo_root.join("docs/screenshots/windows");
+
+    let scenarios = [
+        "gui_dialog_confirm",
+        "gui_widget_color_dialog",
+        "gui_widget_font_dialog",
+        "gui_form_validation",
+        "gui_multi_state_tabs",
+    ];
+
+    for id in &scenarios {
+        let img = capture_scenario_by_id(id).expect("scenario capture");
+        let dest_widget = win_widgets.join(format!("{id}.png"));
+        let dest_root = win_root.join(format!("{id}.png"));
+        let _ = img.save_png(&dest_widget);
+        let _ = img.save_png(&dest_root);
+        assert!(dest_widget.is_file());
+    }
+}
+
