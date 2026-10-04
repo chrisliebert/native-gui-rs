@@ -5,6 +5,12 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Native Win32 backend for NRG"
 license.workspace = true
+include = [
+  "src/**/*.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
 
 [dependencies]
 nrg-core = { workspace = true }

@@ -5,6 +5,12 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Headless Mock backend and in-process E2E testing framework for NRG"
 license.workspace = true
+include = [
+  "src/**/*.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
 
 [dependencies]
 nrg-core = { workspace = true }

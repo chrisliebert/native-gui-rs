@@ -5,6 +5,15 @@ edition.workspace = true
 rust-version.workspace = true
 description = "High-energy, cross-platform native GUI library for Windows, Linux, and macOS."
 license.workspace = true
+include = [
+  "src/**/*.rs",
+  "build.rs",
+  "benches/**/*.rs",
+  "tests/cocoa_contracts.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
 
 [dependencies]
 nrg-core = { workspace = true }
