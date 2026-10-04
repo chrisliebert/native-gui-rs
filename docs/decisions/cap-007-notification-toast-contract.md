@@ -63,7 +63,7 @@ asynchronous interactions and capability gating, but no notification or audio AP
 | **Typed Errors** | `GuiError::{UnsupportedCapability(String), Backend(String)}` | `crates/nrg-core/src/error.rs` | Error reporting when notification features or sounds are unavailable on the host. |
 
 **Audit Conclusion:**
-Neither `src/` nor `examples/` currently contains notification or sound APIs. The capability is
+Neither `src/` nor `apps/nrg-examples/examples/` currently contains notification or sound APIs. The capability is
 completely additive.
 
 ---

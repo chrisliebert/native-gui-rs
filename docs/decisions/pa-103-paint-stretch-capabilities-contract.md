@@ -4,13 +4,13 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L4 design-stretch-paint
-- **Scope:** `examples/common/paint_core.rs`, `examples/common/paint_shell_core.rs`, `examples/gui_paint.rs`, `examples/mock_paint.rs`
+- **Scope:** `apps/nrg-examples/examples/common/paint_core.rs`, `apps/nrg-examples/examples/common/paint_shell_core.rs`, `apps/nrg-examples/examples/gui_paint.rs`, `apps/nrg-examples/examples/mock_paint.rs`
 
 ---
 
 ## 1. Context and Problem Statement
 
-The nrg Paint application (`examples/gui_paint.rs`, `examples/common/paint_core.rs`, `examples/common/paint_shell_core.rs`, per `docs/prds/prd-paint-app.md` GH-050…GH-060) delivers a faithful, pure-native recreation of classic desktop raster editors (such as Microsoft Paint). The v1.0 baseline provides freehand pencil, disc-brush eraser, straight line, unfilled/filled rectangle, midpoint ellipse, scanline flood fill, color picker eyedropper, and byte-capped undo/redo patches.
+The nrg Paint application (`apps/nrg-examples/examples/gui_paint.rs`, `apps/nrg-examples/examples/common/paint_core.rs`, `apps/nrg-examples/examples/common/paint_shell_core.rs`, per `docs/prds/prd-paint-app.md` GH-050…GH-060) delivers a faithful, pure-native recreation of classic desktop raster editors (such as Microsoft Paint). The v1.0 baseline provides freehand pencil, disc-brush eraser, straight line, unfilled/filled rectangle, midpoint ellipse, scanline flood fill, color picker eyedropper, and byte-capped undo/redo patches.
 
 However, workstation image authoring requires stretch capabilities (GH-061 / PA-103):
 1. **Marquee Selection & Canvas Crop**: Rectangular selection allowing region translation, deletion, and canvas cropping with full undo/redo.

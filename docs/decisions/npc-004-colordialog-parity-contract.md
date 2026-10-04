@@ -245,7 +245,7 @@ pub struct ColorDialogCapabilities {
 
 ## 9. Adoption & Examples Roadmap
 
-1. **Widget Example Pair:** Create `examples/gui_widget_color_dialog.rs` and `examples/mock_widget_color_dialog.rs`.
+1. **Widget Example Pair:** Create `apps/nrg-examples/examples/gui_widget_color_dialog.rs` and `apps/nrg-examples/examples/mock_widget_color_dialog.rs`.
 2. **MS Paint Showcase (`gui_paint`):** Replace static color palette buttons with full `ColorDialog`
    activation, allowing users to pick arbitrary 24-bit RGB and 32-bit RGBA colors and persist custom palettes.
 3. **WYSIWYG Designer (`gui_wysiwyg_editor`):** Connect background color and foreground color inspector

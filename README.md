@@ -105,7 +105,7 @@ native backend feature when you are ready to open a window.
 - Use `VulkanCanvas` as a native drawable host area for Vulkan rendering on supported Win32 and GTK4 lanes.
 - Typical setup: create `VulkanCanvas`, size it with `Ui::set_size(...)`, then attach it to a container/window.
 - Retrieve backend-native host handle info with `Ui::vulkan_canvas_handle(widget_id)`.
-- See `examples/gui_widget_vulkan_canvas.rs` for embedded Vulkan cube-renderer code.
+- See `apps/nrg-examples/examples/gui_widget_vulkan_canvas.rs` for embedded Vulkan cube-renderer code.
 - Enable the example renderer code with feature flag `vulkan-demo`.
 - Cocoa currently returns `GuiError::UnsupportedWidget("vulkan_canvas")`. Capability discovery, diagnostic placeholders, and automatic 2D fallback described by [CAP-026](docs/decisions/cap-026-gpu-surface-contract.md) are proposed and not implemented; handle the current error and choose any fallback explicitly.
 
@@ -251,7 +251,7 @@ for native backend selection and fields that cannot yet be projected.
 ```mermaid
 flowchart TB
     subgraph APP["Applications and examples"]
-        CORE["Shared app core - examples/common/*.rs"]
+        CORE["Shared app core - apps/nrg-examples/examples/common/*.rs"]
         GUI["Native entry points - gui_* examples"]
         MOCKX["Headless entry points - mock_* walkthroughs"]
     end
@@ -310,11 +310,11 @@ Key types:
 
 ### Backends are selected at compile time
 
-One shared source tree and one shared widget API compile down to whichever backend the target OS and enabled features allow — examples pick theirs in `examples/common/platform_backend.rs`. No native backend is enabled by default, so `cargo check --examples` passes on every platform and only the `Mock` backend is compiled for tests; the macOS module additionally needs `target_os = macos` plus `cocoa-backend`.
+One shared source tree and one shared widget API compile down to whichever backend the target OS and enabled features allow — examples pick theirs in `apps/nrg-examples/examples/common/platform_backend.rs`. No native backend is enabled by default, so `cargo check --examples` passes on every platform and only the `Mock` backend is compiled for tests; the macOS module additionally needs `target_os = macos` plus `cocoa-backend`.
 
 ```mermaid
 flowchart TD
-    SRC["One example source - examples/gui_widget_button.rs"]
+    SRC["One example source - apps/nrg-examples/examples/gui_widget_button.rs"]
     SRC --> GATE{"platform_backend.rs cfg gate"}
 
     GATE -->|target_os = windows + windows-backend| WIN["Win32Backend - real Win32 controls"]
@@ -369,7 +369,7 @@ App examples follow the same pattern: keep state, layout, persistence, and rende
 flowchart TB
     GUI["gui_&lt;name&gt;.rs - native entry point<br/>make_backend + native event loop"]
     MOCK["mock_&lt;name&gt;.rs - headless twin<br/>MockBackend + scripted interaction"]
-    CORE["Shared app core - examples/common/&lt;name&gt;.rs<br/>widget tree, layout, persistence, rendering"]
+    CORE["Shared app core - apps/nrg-examples/examples/common/&lt;name&gt;.rs<br/>widget tree, layout, persistence, rendering"]
     UI["Ui&lt;B: Backend&gt; - backend-agnostic"]
     BE["Concrete backend - GtkBackend / Win32Backend / MockBackend"]
 

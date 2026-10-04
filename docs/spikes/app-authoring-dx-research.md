@@ -1,11 +1,11 @@
 # App-Authoring Developer-Experience Research (DX-001)
 
 Status: research complete — proposals filed as DX-002 … DX-009 in `docs/backlog.md`.
-Date: 2026-09-13 · Backlog: **B-246** · Prototype: `examples/dx_api_prototype.rs`
+Date: 2026-09-13 · Backlog: **B-246** · Prototype: `apps/nrg-examples/examples/dx_api_prototype.rs`
 
 Related: `docs/roadmaps/product-improvements-roadmap.md` (M5 state/binding, M8 declarative macro),
 `docs/roadmaps/widget-expansion-roadmap.md` (doc-first rule), `docs/guides/tutorial.md`,
-`examples/common/platform_backend.rs`, `crates/nrg-core/src/state.rs`, `crates/nrg-core/src/declarative.rs`,
+`apps/nrg-examples/examples/common/platform_backend.rs`, `crates/nrg-core/src/state.rs`, `crates/nrg-core/src/declarative.rs`,
 `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/async_ui.rs`.
 
 ## 1. Executive summary
@@ -30,7 +30,7 @@ platform behavior, additive public API)?
    `dispatch_events`/`run_until_closed` is `FnMut(UiEvent)` — **no `&mut Ui`** — so application
    code cannot react to an event by updating a widget. The flagship `gui_todo_board` works around
    this with a two-phase queue (`handle_event → Vec<Action>` → `apply` → `render`,
-   `examples/gui_todo_board.rs`). Across examples there are 88 `widget_id ==` comparisons and 20
+   `apps/nrg-examples/examples/gui_todo_board.rs`). Across examples there are 88 `widget_id ==` comparisons and 20
    event `match` blocks doing routing a routing table should do.
 4. **There is no state→widget binding.** `Signal<T>` (`crates/nrg-core/src/state.rs`) notifies subscribers, but
    nothing connects it to widgets; every app hand-writes "if state changed, call `set_*`". The
@@ -51,7 +51,7 @@ APIs (design-first). The first four are small, need **no backend work**, are ful
 `MockBackend`, and together remove the four dominant friction classes. DX-006 and DX-009 are
 gated behind their predecessors; DX-007 is an explicit decision point, not a commitment.
 
-**Prototype evidence (already in-tree).** `examples/dx_api_prototype.rs` implements the DX-003/004/005
+**Prototype evidence (already in-tree).** `apps/nrg-examples/examples/dx_api_prototype.rs` implements the DX-003/004/005
 shapes on top of the current public API only and passes 7 unit tests plus a 9-scenario headless
 walkthrough (`cargo test --example dx_api_prototype`, `cargo run --example dx_api_prototype`).
 It demonstrates: id → message routes (no event matching in app code), `update(&mut Ui, Msg)` /
@@ -60,7 +60,7 @@ passes**, and a list that reloads only when its rows change.
 
 ## 2. Evidence base and method
 
-Measurements taken 2026-09-13 on the working tree (PowerShell, recursive over `examples/` and
+Measurements taken 2026-09-13 on the working tree (PowerShell, recursive over `apps/nrg-examples/examples/` and
 `src/`). The tree is under concurrent development; re-measure before optimizing.
 
 | Metric | Value | Command (abridged) |
@@ -78,9 +78,9 @@ Measurements taken 2026-09-13 on the working tree (PowerShell, recursive over `e
 | Library surface | 20 files, 22,104 lines, 240 `pub fn` | `Get-ChildItem src -Recurse` |
 | `docs/guides/tutorial.md` | 283 lines | length |
 
-Qualitative method: read the flagship application pair (`gui_todo_board` + `examples/common/todo_board.rs`),
+Qualitative method: read the flagship application pair (`gui_todo_board` + `apps/nrg-examples/examples/common/todo_board.rs`),
 the declarative surfaces (`crates/nrg-core/src/declarative.rs`), the state module (`crates/nrg-core/src/state.rs`), the event and
-runner contracts (`crates/nrg-core/src/ui.rs`), and the platform bootstrap (`examples/common/platform_backend.rs`);
+runner contracts (`crates/nrg-core/src/ui.rs`), and the platform bootstrap (`apps/nrg-examples/examples/common/platform_backend.rs`);
 then prototype the proposed abstractions against the real API to disprove or confirm each idea
 (section 6).
 
@@ -96,7 +96,7 @@ then prototype the proposed abstractions against the real API to disprove or con
 | Event runner | `Ui::wait_event`, `poll_event`, `dispatch_events`, `run_until_closed` | Blocking, no busy loop; layout-root recompute | Handler is `FnMut(UiEvent)` — no `&mut Ui`, no routing, no filtering |
 | Async bridge | `crates/nrg-core/src/async_ui.rs` (`UiProxy`, `TaskToken`, B-149) | Sendable work, cancellation, wakeup | Separate from the synchronous update path; app still hand-wires |
 | Platform services | `app_data_dir`, theme (CAP-004), i18n (CAP-003), focus/accessibility (CAP-001/002) | Real, tested shared models | Not packaged into an app scaffold |
-| Example conventions | `examples/common/*` cores + thin entries; `starter-template/` | Daunting but proven pattern | The library itself offers no `App`, no prelude, no bootstrap |
+| Example conventions | `apps/nrg-examples/examples/common/*` cores + thin entries; `starter-template/` | Daunting but proven pattern | The library itself offers no `App`, no prelude, no bootstrap |
 
 ## 4. Friction inventory
 
@@ -105,7 +105,7 @@ every app; **S3** = papercut.
 
 ### F1 — Bootstrap duplication (S1)
 
-**Evidence.** `examples/common/platform_backend.rs` (54 lines) is re-declared with
+**Evidence.** `apps/nrg-examples/examples/common/platform_backend.rs` (54 lines) is re-declared with
 `#[path = "common/platform_backend.rs"]` in 46 `gui_*` examples; each entry point adds
 `#[cfg(any(all(target_os = "linux", feature = "gtk-backend"), all(target_os = "windows",
 feature = "windows-backend")))]` around its `main`, imports, and module declarations, plus a
@@ -142,7 +142,7 @@ proc macro; (c) `DX-002`'s builder can collect errors and report once at `build(
 **Evidence.** 32 `UiEvent` variants in `crates/nrg-core/src/events.rs`. `dispatch_events`/`run_until_closed` take
 `F: FnMut(UiEvent)` (`crates/nrg-core/src/ui.rs`), so the handler cannot call `ui.set_*`; the flagship board must
 serialize its reaction into `Vec<Action>`, then `apply`, then `render`
-(`examples/gui_todo_board.rs`). Examples contain 88 `widget_id ==` comparisons and 20 event
+(`apps/nrg-examples/examples/gui_todo_board.rs`). Examples contain 88 `widget_id ==` comparisons and 20 event
 `match` blocks. The only registered-callback APIs cover menu items and window close/resize.
 
 **Why it hurts.** Three problems in one: (1) the borrow contract forces an action-queue
@@ -244,7 +244,7 @@ Design constraints that apply to all options (from `AGENTS.md`): additive API on
 core, Mock-first with at least one native backend parity, no platform work in examples, doc-first
 for new widget/API designs.
 
-## 6. Prototype evidence (`examples/dx_api_prototype.rs`)
+## 6. Prototype evidence (`apps/nrg-examples/examples/dx_api_prototype.rs`)
 
 The prototype implements the F3/F4/F5 fixes **entirely on top of the current public API** (no
 library changes) to prove the shapes are expressible and the ergonomics hold. It is a spike

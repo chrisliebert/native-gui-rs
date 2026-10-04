@@ -2,7 +2,7 @@
 
 - **Backlog row:** B-122 (DRAW-004), Lane L3 (draw-design-a) of the 2026-09-28 concurrent backlog wave.
 - **Status:** **Design contract landed 2026-09-28 — implementation pending.** This decision document defines the normative representation, recorder semantics, validation invariants, command lowering, and Mock testing substrate for the retained 2D drawing core.
-- **Sources read:** `docs/design/canvas-api-rfc.md` (DRAW-002 / B-120), `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (Recommended Public Model, Renderer Strategy, Testing Strategy), `examples/canvas_api_prototype.rs` (B-120 prototype), `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs`, `docs/quality/test-plan.md` (L1 and L2 Canvas requirements).
+- **Sources read:** `docs/design/canvas-api-rfc.md` (DRAW-002 / B-120), `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (Recommended Public Model, Renderer Strategy, Testing Strategy), `apps/nrg-examples/examples/canvas_api_prototype.rs` (B-120 prototype), `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs`, `docs/quality/test-plan.md` (L1 and L2 Canvas requirements).
 
 ---
 

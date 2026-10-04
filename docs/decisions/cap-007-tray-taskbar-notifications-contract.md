@@ -51,7 +51,7 @@ grep of `src/` for `tray|taskbar|notification|notify|balloon|toast|sound|audio|b
 unrelated hits (GTK `connect_notify` scale-factor callbacks, Win32 `WM_NOTIFY`/`TPM_NONOTIFY`
 message constants, the `LBS_NOTIFY` list style, the `SS_NOTIFY` static style, and the Mock's
 "sound" comment about its flat FIFO pump) - **no tray, taskbar, notification, or sound API exists
-in `src/` or `examples/`**.
+in `src/` or `apps/nrg-examples/examples/`**.
 
 ## 3. Contract vocabulary (proposed - validated at implementation)
 

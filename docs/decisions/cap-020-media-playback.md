@@ -26,7 +26,7 @@ state explicit kill criteria for ever entering implementation.
 
 ## 2. Demand assessment (evidence)
 
-- **No in-repo demand.** Nothing in `src/` or `examples/` plays, decodes, or references media:
+- **No in-repo demand.** Nothing in `src/` or `apps/nrg-examples/examples/` plays, decodes, or references media:
   the only "media" tokens in the library are stock icon ids (`IconRole::Play` ->
   `"media-playback-start"`, `crates/nrg-core/src/artprov.rs`). No example has a media workflow; the file
   manager's type glyphs merely *label* audio/video files.

@@ -110,14 +110,14 @@ Owned by DRAW-001d (B-356, runtime-verified on Ubuntu 24.04 / GTK 4.14.5): build
 
 - **Command**: `bash scripts/capture_linux_canvas_surface_evidence.sh`
 - **Artifact directory**: `target/canvas-evidence/gtk/` (`gui_paint_surface_base.png`, `gui_paint_surface_post_click.png`)
-- **Assertion**: Deterministic pixel validation against `NGRS_PAINT_SELF_DEMO` fixture — stroke connected component spanning (8,8)..(312,192), 120x40 region pixel-identical to `examples/assets/image.png`, and pointer-to-dab mapping at (250,60).
+- **Assertion**: Deterministic pixel validation against `NGRS_PAINT_SELF_DEMO` fixture — stroke connected component spanning (8,8)..(312,192), 120x40 region pixel-identical to `apps/nrg-examples/examples/assets/image.png`, and pointer-to-dab mapping at (250,60).
 
 <details>
 <summary>GTK CanvasSurface execution details</summary>
 
 Owned by PA-101c (B-303): builds `gui_paint` with `gtk-backend` and launches under Xvfb. Instead of a non-blank heuristic, it verifies:
 1. Exact-colour connected component stroke spanning image (8,8)..(312,192), which also locates the canvas.
-2. Diagonal-free 120x40 canvas region matching `examples/assets/image.png` pixel-for-pixel (catches injected editor grid, scaling, or stale surface).
+2. Diagonal-free 120x40 canvas region matching `apps/nrg-examples/examples/assets/image.png` pixel-for-pixel (catches injected editor grid, scaling, or stale surface).
 3. X11 `xdotool` click at image (250,60) paints dab at exactly that pixel (pointer-to-pixel mapping). The post-click frame is saved beside the base capture (`gui_paint_surface_post_click.png`). Run by the `gtk-ubuntu` CI cell with `xdotool`.
 </details>
 
@@ -468,7 +468,7 @@ Rules:
 
 ## How to add a feature screenshot
 
-1. Add the example `examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`).
+1. Add the example `apps/nrg-examples/examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`).
 2. Run `bash scripts/capture_gui_widget_screenshots.sh` — requires GTK4 dev libraries, `xvfb`, ImageMagick, and `xdotool` (or `wmctrl`). The script refuses to run outside Xvfb and captures only the launched example's own window (located by PID), so editor/desktop windows can never leak into a capture. It writes the PNG and updates `manifest.json`.
 3. Regenerate the gallery and manifests with `python scripts/update_screenshot_gallery.py` so the new capture is picked up automatically; never hand-edit gallery rows.
 4. Re-run `bash scripts/verify_screenshot_manifest.sh` until it passes.

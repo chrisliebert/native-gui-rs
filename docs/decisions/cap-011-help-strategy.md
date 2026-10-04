@@ -30,7 +30,7 @@ the baseline crate?
 **Nothing HTML-class exists today, and nothing should be faked.**
 
 - Source audit (as re-verified 2026-09-25): no WebView hosting, no HTML parser/renderer, no
-  `ContentSource`/viewer abstraction in `src/` or `examples/`. The previous row note stands:
+  `ContentSource`/viewer abstraction in `src/` or `apps/nrg-examples/examples/`. The previous row note stands:
   *"no WebView or typed rich-cell renderer is currently present in source."*
 - Content surfaces today are plain text: `Label`, `TextArea` (plain text; read-only mode is a
   known `text`-family gap), tooltips (`Ui::set_tooltip`), `AlertDialog`/confirm dialogs
@@ -101,7 +101,7 @@ the baseline crate?
 | Step | Artifact | Scope | Acceptance evidence | Depends on |
 |---|---|---|---|---|
 | D1 | This decision | Strategy, boundaries, gates | This document recorded | - |
-| D2 | Help/core viewer v0 (future row) | `HelpContent` typed blocks; `ContentSource` (with Mock fixture + async hook); `examples/common/help_core.rs`; `gui_help_viewer`/`mock_help_viewer` pair; roadmap design section | Mock walkthrough: paged navigation, back/forward, link activation routing, generated-large-source bounded navigation; native lane renders same core; `cargo check --examples` clean | none hard; benefits from TextArea read-only and label-wrap decisions (open questions) |
+| D2 | Help/core viewer v0 (future row) | `HelpContent` typed blocks; `ContentSource` (with Mock fixture + async hook); `apps/nrg-examples/examples/common/help_core.rs`; `gui_help_viewer`/`mock_help_viewer` pair; roadmap design section | Mock walkthrough: paged navigation, back/forward, link activation routing, generated-large-source bounded navigation; native lane renders same core; `cargo check --examples` clean | none hard; benefits from TextArea read-only and label-wrap decisions (open questions) |
 | D3 | HTML source via WebView (adoption scenario, not new scope) | An `HtmlSource` for the D2 viewer only if WebView lands | Delivered under B-084-B-090's own gates and examples; the viewer docs add the integration note | B-085 entry gate pass |
 
 **Explicitly not included:** any HTML parser/renderer; CSS; scripting; archives; downloads;

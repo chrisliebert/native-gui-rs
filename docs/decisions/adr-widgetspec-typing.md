@@ -43,7 +43,7 @@ decision.
 | `crates/nrg-gtk/src/lib.rs` | 95 | same pattern |
 | `crates/nrg-cocoa/src/lib.rs` | 80 | same pattern |
 | `crates/nrg-mock/src/lib.rs` | 59 | recording mirrors the fields 1:1 for tests |
-| `examples/**` | 0 `WidgetSpec` mentions, **70** `.widget(...)` queries | apps read specs through the shared API, not by construction |
+| `apps/nrg-examples/examples/**` | 0 `WidgetSpec` mentions, **70** `.widget(...)` queries | apps read specs through the shared API, not by construction |
 | `docs/**` | 74 `WidgetSpec` mentions | reference, roadmap, and audits document the flat shape |
 
 ### Field applicability is genuinely kind-specific

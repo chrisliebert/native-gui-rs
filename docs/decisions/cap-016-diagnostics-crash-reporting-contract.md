@@ -57,7 +57,7 @@ boundary. A grep of `src/` for `panic|diagnostic|crash|telemetry|backtrace|set_h
 doc-comment mentions of "diagnostics" (stable identifiers used by tests), the `TaskClass::Lossy`
 "coalescent telemetry" wording in `crates/nrg-core/src/async_ui.rs` (a queue-pressure concept, not a reporting
 service), and `panic!` calls inside backend test modules - **no diagnostics, crash-reporting,
-telemetry, or upload API exists in `src/` or `examples/`**.
+telemetry, or upload API exists in `src/` or `apps/nrg-examples/examples/`**.
 
 ## 3. Contract vocabulary (proposed - validated at implementation)
 

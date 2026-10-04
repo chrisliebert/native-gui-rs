@@ -27,7 +27,7 @@ portable model cannot express:
 The row's acceptance criteria are explicit: **unsupported states return capability errors**, and
 the work must begin with a **doc-first API design** and a **Mock fixture** before any
 OS-specific implementation. The source audit (B-159's own note) already confirmed there is no
-existing power/session vocabulary in `src/` or `examples/`; current lifecycle support is limited
+existing power/session vocabulary in `src/` or `apps/nrg-examples/examples/`; current lifecycle support is limited
 to theme/display changes and async wakeups.
 
 ## 2. Source audit - what exists today (verified symbols)

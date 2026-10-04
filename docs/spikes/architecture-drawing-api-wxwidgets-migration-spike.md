@@ -188,7 +188,7 @@ An advanced backend-specific extension may expose native rendering later, but it
 
 > Frozen decisions derived from this model live in `docs/design/canvas-api-rfc.md`
 > (B-120); the backend-free compile prototype is
-> `examples/canvas_api_prototype.rs`. Implementation rows consume the RFC,
+> `apps/nrg-examples/examples/canvas_api_prototype.rs`. Implementation rows consume the RFC,
 > not this section directly.
 
 ### 1. Keep a dedicated Canvas
