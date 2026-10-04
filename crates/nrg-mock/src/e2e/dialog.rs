@@ -4,11 +4,11 @@
 //! secondary windows, alerts, message boxes, pickers (file, color, font),
 //! and custom modal or modeless dialog surfaces.
 
-use crate::backend::mock::MockBackend;
-use crate::error::{GuiError, GuiResult};
-use crate::events::UiEvent;
-use crate::ui::{LoopFlow, Ui};
-use crate::widgets::{WidgetId, WidgetKind};
+use nrg_core::MockBackend;
+use nrg_core::error::{GuiError, GuiResult};
+use nrg_core::events::UiEvent;
+use nrg_core::ui::{LoopFlow, Ui};
+use nrg_core::widgets::{WidgetId, WidgetKind};
 use crate::e2e::{CaptureImage, CaptureTarget, Driver, E2eBackend, Element, Locator};
 
 /// Returns `true` if `kind` represents a standard dialog widget.
@@ -188,7 +188,7 @@ impl DialogHandle {
                         .widget(self.widget_id)
                         .and_then(|s| s.color_dialog_data.as_ref())
                         .map(|d| d.initial)
-                        .unwrap_or_else(|| crate::Rgba::new(0, 0, 0, 255));
+                        .unwrap_or_else(|| nrg_core::Rgba::new(0, 0, 0, 255));
                     let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();
                     if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
                         mock.inject_color_dialog_result(self.widget_id, Some(initial));
@@ -208,7 +208,7 @@ impl DialogHandle {
                     let desc = data
                         .as_ref()
                         .map(|d| d.initial.clone())
-                        .unwrap_or_else(|| crate::FontDescriptor::new("sans-serif", 12.0));
+                        .unwrap_or_else(|| nrg_core::FontDescriptor::new("sans-serif", 12.0));
                     let effects = data
                         .as_ref()
                         .map(|d| d.effects)

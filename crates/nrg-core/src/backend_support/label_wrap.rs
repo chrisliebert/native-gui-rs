@@ -1,7 +1,7 @@
 use crate::error::GuiResult;
 use crate::widgets::LabelWrap;
 
-pub(crate) fn wrap_label_text(
+pub fn wrap_label_text(
     text: &str,
     width: i32,
     wrap: LabelWrap,

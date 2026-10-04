@@ -13,12 +13,12 @@ use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::*;
 use gtk4 as gtk;
 
-use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
-use crate::error::{GuiError, GuiResult};
-use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
-use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
-use crate::VulkanCanvasHandle;
-use crate::{
+use nrg_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
+use nrg_core::error::{GuiError, GuiResult};
+use nrg_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use nrg_core::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
+use nrg_core::VulkanCanvasHandle;
+use nrg_core::{
     AccessibleNotification, AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene,
     CanvasSurface, Color, ColumnSpec, ContainerDirection, FileChooserMode, GpuSurfaceCapabilities,
     ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, UiEvent, WidgetId, WidgetKind,
@@ -114,7 +114,7 @@ fn iso_date_from_calendar(calendar: &gtk::Calendar) -> String {
 }
 
 fn gtk_datetime_from_calendar_date(
-    date: crate::widgets::CalendarDate,
+    date: nrg_core::widgets::CalendarDate,
 ) -> GuiResult<gtk::glib::DateTime> {
     if !date.is_valid() {
         return Err(GuiError::Backend(format!(
@@ -141,9 +141,9 @@ fn gtk_datetime_from_calendar_date(
 /// the primary (X11's primary region starts at the origin). The gtk4-rs 0.11
 /// bindings do not expose `gdk_monitor_get_workarea`, so the work area is
 /// reported as the full geometry instead of inventing reserved space.
-fn display_info_for_monitor(monitor: &gtk::gdk::Monitor, index: usize) -> crate::DisplayInfo {
+fn display_info_for_monitor(monitor: &gtk::gdk::Monitor, index: usize) -> nrg_core::DisplayInfo {
     let geometry = monitor.geometry();
-    let bounds = crate::DisplayRect::new(
+    let bounds = nrg_core::DisplayRect::new(
         geometry.x(),
         geometry.y(),
         geometry.width(),
@@ -155,7 +155,7 @@ fn display_info_for_monitor(monitor: &gtk::gdk::Monitor, index: usize) -> crate:
         .or_else(|| monitor.model())
         .map(|name| name.to_string())
         .unwrap_or_else(|| format!("Monitor {}", index + 1));
-    crate::DisplayInfo::new(
+    nrg_core::DisplayInfo::new(
         (index + 1) as u32,
         &name,
         bounds,
@@ -167,7 +167,7 @@ fn display_info_for_monitor(monitor: &gtk::gdk::Monitor, index: usize) -> crate:
 
 /// Metrics for the monitor a surface currently sits on, used by the DPI
 /// bridge to re-report a window's display after a monitor move (B-383).
-fn display_info_for_surface(surface: &gtk::gdk::Surface) -> Option<crate::DisplayInfo> {
+fn display_info_for_surface(surface: &gtk::gdk::Surface) -> Option<nrg_core::DisplayInfo> {
     use gtk::gio::prelude::ListModelExt;
 
     let display = surface.display();
@@ -1370,7 +1370,7 @@ fn pixbuf_to_stock_raster(
         }
     }
 
-    crate::artprov::resample_rgba_centered(&rgba, width, height, requested)
+    nrg_core::artprov::resample_rgba_centered(&rgba, width, height, requested)
 }
 
 /// Provider CSS for a resolved theme (CAP-004b): token colors, typography
@@ -1754,7 +1754,7 @@ fn grid_cell_at(
     y: f64,
     frozen_rows: usize,
     frozen_cols: usize,
-    model: &dyn crate::widgets::DataGridModel,
+    model: &dyn nrg_core::widgets::DataGridModel,
 ) -> Option<(usize, usize)> {
     if x < 0.0 || y < 0.0 {
         return None;
@@ -1812,7 +1812,7 @@ mod data_grid_render_tests {
                 0.0,
                 f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
                 24.0,
-                crate::widgets::TextAlignment::Left,
+                nrg_core::widgets::TextAlignment::Left,
             );
         }
         draw_data_grid_cell_text(
@@ -1822,7 +1822,7 @@ mod data_grid_render_tests {
             0.0,
             f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
             24.0,
-            crate::widgets::TextAlignment::Left,
+            nrg_core::widgets::TextAlignment::Left,
         );
 
         drop(ctx);
@@ -1899,7 +1899,7 @@ fn draw_data_grid_cell_text(
     y: f64,
     col_width: f64,
     row_height: f64,
-    alignment: crate::widgets::TextAlignment,
+    alignment: nrg_core::widgets::TextAlignment,
 ) {
     if ctx.save().is_err() {
         return;
@@ -1914,9 +1914,9 @@ fn draw_data_grid_cell_text(
         .map(|extents| extents.x_advance())
         .unwrap_or(0.0);
     let text_x = match alignment {
-        crate::widgets::TextAlignment::Left => x + 4.0,
-        crate::widgets::TextAlignment::Center => x + (col_width - text_width) / 2.0,
-        crate::widgets::TextAlignment::Right => x + col_width - text_width - 4.0,
+        nrg_core::widgets::TextAlignment::Left => x + 4.0,
+        nrg_core::widgets::TextAlignment::Center => x + (col_width - text_width) / 2.0,
+        nrg_core::widgets::TextAlignment::Right => x + col_width - text_width - 4.0,
     };
     ctx.move_to(text_x, y + 18.0);
     let _ = ctx.show_text(&text);
@@ -1925,11 +1925,11 @@ fn draw_data_grid_cell_text(
 
 struct NativeDataGrid {
     area: gtk::DrawingArea,
-    model: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>>,
+    model: Rc<RefCell<Option<Box<dyn nrg_core::widgets::DataGridModel>>>>,
     frozen_rows: Rc<Cell<usize>>,
     frozen_cols: Rc<Cell<usize>>,
     selection: Rc<RefCell<std::collections::HashSet<(usize, usize)>>>,
-    selection_gesture: Rc<RefCell<super::grid_selection::GridSelectionGesture>>,
+    selection_gesture: Rc<RefCell<nrg_core::backend_support::grid_selection::GridSelectionGesture>>,
 }
 
 struct NativeDataList {
@@ -2043,7 +2043,7 @@ struct NativeDatePicker {
 
 struct NativeCalendar {
     calendar: gtk::Calendar,
-    last_selected_date: Rc<Cell<crate::widgets::CalendarDate>>,
+    last_selected_date: Rc<Cell<nrg_core::widgets::CalendarDate>>,
 }
 
 impl NativeWidget {
@@ -3249,7 +3249,7 @@ fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> 
             }
         }
     }
-    let icon = crate::artprov::render_stock_icon(role, IconSize::Small, mode, 1);
+    let icon = nrg_core::artprov::render_stock_icon(role, IconSize::Small, mode, 1);
     let (width, height) = (icon.width as usize, icon.height as usize);
     if width == 0 || height == 0 || icon.pixels.len() != width * height * 4 {
         return Err(GuiError::Backend(format!(
@@ -3293,8 +3293,8 @@ fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> GuiResult<
     })
 }
 
-/// Derives a deterministic tag table key for a [`crate::TextStyle`].
-fn tag_name_for_style(style: &crate::TextStyle) -> String {
+/// Derives a deterministic tag table key for a [`nrg_core::TextStyle`].
+fn tag_name_for_style(style: &nrg_core::TextStyle) -> String {
     let fg_str = match &style.fg_color {
         Some(c) => format!("{:02x}{:02x}{:02x}", c.r, c.g, c.b),
         None => "none".to_string(),
@@ -3324,8 +3324,8 @@ fn tag_name_for_style(style: &crate::TextStyle) -> String {
     )
 }
 
-/// Creates a new `gtk::TextTag` configured with the visual style of a [`crate::TextStyle`].
-fn create_tag_for_style(name: &str, style: &crate::TextStyle) -> gtk::TextTag {
+/// Creates a new `gtk::TextTag` configured with the visual style of a [`nrg_core::TextStyle`].
+fn create_tag_for_style(name: &str, style: &nrg_core::TextStyle) -> gtk::TextTag {
     let tag = gtk::TextTag::new(Some(name));
     if style.bold {
         tag.set_weight(700);
@@ -3387,7 +3387,7 @@ fn create_tag_for_style(name: &str, style: &crate::TextStyle) -> gtk::TextTag {
 /// Removes existing style tags from the text buffer without altering
 /// text or caret position, then applies the requested tags by byte or
 /// char offset.
-fn apply_rich_text_runs(view: &gtk::TextView, runs: &[crate::TextRun]) -> GuiResult<()> {
+fn apply_rich_text_runs(view: &gtk::TextView, runs: &[nrg_core::TextRun]) -> GuiResult<()> {
     let buffer = view.buffer();
     let (start_bound, end_bound) = buffer.bounds();
 
@@ -3463,10 +3463,10 @@ fn char_offset_from_byte_offset(text: &str, byte_offset: usize) -> usize {
     text[..boundary].chars().count()
 }
 
-impl crate::ui::TextMeasure for GtkBackend {
+impl nrg_core::ui::TextMeasure for GtkBackend {
     fn measure_text(
         &self,
-        widget_id: crate::widgets::WidgetId,
+        widget_id: nrg_core::widgets::WidgetId,
         known_dimensions: taffy::geometry::Size<Option<f32>>,
         available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
     ) -> Option<taffy::geometry::Size<f32>> {
@@ -3476,6 +3476,10 @@ impl crate::ui::TextMeasure for GtkBackend {
 }
 
 impl Backend for GtkBackend {
+    fn backend_name(&self) -> &'static str {
+        "gtk"
+    }
+
     type NativeHandle = VulkanCanvasHandle;
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let events = Rc::clone(&self.events);
@@ -4247,14 +4251,14 @@ impl Backend for GtkBackend {
             WidgetKind::DataGrid => {
                 let area = gtk::DrawingArea::new();
                 area.set_focusable(true);
-                let model_ref: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>> =
+                let model_ref: Rc<RefCell<Option<Box<dyn nrg_core::widgets::DataGridModel>>>> =
                     Rc::new(RefCell::new(None));
                 let frozen_rows = Rc::new(Cell::new(0));
                 let frozen_cols = Rc::new(Cell::new(0));
                 let selection = Rc::new(RefCell::new(std::collections::HashSet::new()));
 
                 if !spec.data_grid_rows.is_empty() {
-                    let simple = crate::widgets::SimpleDataGridModel {
+                    let simple = nrg_core::widgets::SimpleDataGridModel {
                         rows: spec.data_grid_rows.clone(),
                     };
                     *model_ref.borrow_mut() = Some(Box::new(simple));
@@ -4393,7 +4397,7 @@ impl Backend for GtkBackend {
                                     col_width,
                                     row_height,
                                     attr.alignment
-                                        .unwrap_or(crate::widgets::TextAlignment::Left),
+                                        .unwrap_or(nrg_core::widgets::TextAlignment::Left),
                                 );
                             };
 
@@ -4433,7 +4437,7 @@ impl Backend for GtkBackend {
                 let click_f_rows = Rc::clone(&frozen_rows);
                 let click_f_cols = Rc::clone(&frozen_cols);
                 let gesture_state = Rc::new(RefCell::new(
-                    super::grid_selection::GridSelectionGesture::default(),
+                    nrg_core::backend_support::grid_selection::GridSelectionGesture::default(),
                 ));
                 let selection_gesture = Rc::clone(&gesture_state);
                 let pressed_state = Rc::clone(&gesture_state);
@@ -4485,7 +4489,7 @@ impl Backend for GtkBackend {
                                 .borrow_mut()
                                 .push_back(UiEvent::GridSelectionChanged {
                                     widget_id,
-                                    selected_ranges: super::grid_selection::ordered_cells(&cells),
+                                    selected_ranges: nrg_core::backend_support::grid_selection::ordered_cells(&cells),
                                 });
                             area.queue_draw();
                         }
@@ -4532,7 +4536,7 @@ impl Backend for GtkBackend {
                             .borrow_mut()
                             .push_back(UiEvent::GridSelectionChanged {
                                 widget_id,
-                                selected_ranges: super::grid_selection::ordered_cells(&cells),
+                                selected_ranges: nrg_core::backend_support::grid_selection::ordered_cells(&cells),
                             });
                         area.queue_draw();
                     }
@@ -4567,7 +4571,7 @@ impl Backend for GtkBackend {
                         let model_opt = double_click_model.borrow();
                         if let Some(model) = model_opt.as_ref() {
                             if r < model.row_count() {
-                                if let Some(crate::widgets::GridCellEditor::Text) =
+                                if let Some(nrg_core::widgets::GridCellEditor::Text) =
                                     model.get_editor(r, c)
                                 {
                                     true
@@ -4730,7 +4734,7 @@ impl Backend for GtkBackend {
                 let cal = gtk::Calendar::new();
                 let (width, height) = spec.size.unwrap_or((280, 200));
                 cal.set_size_request(width, height);
-                if spec.calendar_selection_mode != crate::widgets::CalendarSelectionMode::Single {
+                if spec.calendar_selection_mode != nrg_core::widgets::CalendarSelectionMode::Single {
                     return Err(GuiError::UnsupportedCapability(
                         "calendar_selection_mode".to_owned(),
                     ));
@@ -4741,14 +4745,14 @@ impl Backend for GtkBackend {
                     ));
                 }
                 if spec.calendar_first_day_of_week
-                    != crate::widgets::CalendarFirstDayOfWeek::LocaleDefault
+                    != nrg_core::widgets::CalendarFirstDayOfWeek::LocaleDefault
                 {
                     return Err(GuiError::UnsupportedCapability(
                         "calendar_first_day_of_week".to_owned(),
                     ));
                 }
                 let date = cal.date();
-                let last_selected_date = Rc::new(Cell::new(crate::widgets::CalendarDate::new(
+                let last_selected_date = Rc::new(Cell::new(nrg_core::widgets::CalendarDate::new(
                     date.year(),
                     date.month() as u32,
                     date.day_of_month() as u32,
@@ -4768,7 +4772,7 @@ impl Backend for GtkBackend {
                 let last_selected = Rc::clone(&last_selected_date);
                 cal.connect_day_selected(move |c| {
                     let date = c.date();
-                    let selected_date = crate::widgets::CalendarDate::new(
+                    let selected_date = nrg_core::widgets::CalendarDate::new(
                         date.year(),
                         date.month() as u32,
                         date.day_of_month() as u32,
@@ -4847,7 +4851,7 @@ impl Backend for GtkBackend {
         // controls use GTK's own context (B-228), so direct typing and IME
         // commits both report `Char` and `TextChanged` stays the value-level
         // signal.
-        if crate::focus::is_focusable(spec) {
+        if nrg_core::focus::is_focusable(spec) {
             use gtk::prelude::*;
             let keys = gtk::EventControllerKey::new();
             // Report before the control's own handlers run (B-497): a text
@@ -4990,7 +4994,7 @@ impl Backend for GtkBackend {
         // Shared labels mark access keys with `&`; GTK underlines the
         // character after `_` (FS-312).
         let label =
-            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+            nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Underscore);
         parent.items.append_submenu(Some(&label), &items);
         // B-542: the parent slot records where the submenu sits, so
         // `remove_submenu` can detach it again.
@@ -5024,7 +5028,7 @@ impl Backend for GtkBackend {
         // Shared labels mark access keys with `&`; GTK underlines the
         // character after `_` (FS-312).
         let label =
-            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+            nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Underscore);
         menu.items.append(Some(&label), Some(&detailed));
         menu.slots.push(NativeMenuSlot::Item(item_id));
 
@@ -5060,7 +5064,7 @@ impl Backend for GtkBackend {
         // remove + insert at the same position; the action (and its
         // accelerator) is untouched.
         let label =
-            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+            nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Underscore);
         let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
         menu.items.remove(position as i32);
         menu.items
@@ -5085,7 +5089,7 @@ impl Backend for GtkBackend {
         let position = index.min(menu.slots.len());
         let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
         let label =
-            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+            nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Underscore);
         menu.items
             .insert(position as i32, Some(&label), Some(&detailed));
         menu.slots.insert(position, NativeMenuSlot::Item(item_id));
@@ -5438,7 +5442,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[crate::TextRun]) -> GuiResult<()> {
+    fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[nrg_core::TextRun]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -5845,7 +5849,7 @@ impl Backend for GtkBackend {
     fn set_rich_text_images(
         &mut self,
         widget_id: WidgetId,
-        images: &[crate::widgets::RichTextImage],
+        images: &[nrg_core::widgets::RichTextImage],
     ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -6366,7 +6370,7 @@ impl Backend for GtkBackend {
         grid.area
             .set_content_width((col_count * GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH as usize) as i32);
         grid.area.set_content_height((row_count * 24) as i32);
-        *grid.model.borrow_mut() = Some(Box::new(crate::widgets::SimpleDataGridModel {
+        *grid.model.borrow_mut() = Some(Box::new(nrg_core::widgets::SimpleDataGridModel {
             rows: rows.to_vec(),
         }));
         grid.area.queue_draw();
@@ -6376,7 +6380,7 @@ impl Backend for GtkBackend {
     fn set_data_grid_model(
         &mut self,
         widget_id: WidgetId,
-        model: Box<dyn crate::widgets::DataGridModel>,
+        model: Box<dyn nrg_core::widgets::DataGridModel>,
     ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -6482,7 +6486,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[crate::TreeItem]) -> GuiResult<()> {
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[nrg_core::TreeItem]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -6673,8 +6677,8 @@ impl Backend for GtkBackend {
         ArtCapabilities::native(true, false)
     }
 
-    fn display_capabilities(&self) -> crate::DisplayCapabilities {
-        crate::DisplayCapabilities::all()
+    fn display_capabilities(&self) -> nrg_core::DisplayCapabilities {
+        nrg_core::DisplayCapabilities::all()
     }
 
     fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
@@ -6688,7 +6692,7 @@ impl Backend for GtkBackend {
         }
     }
 
-    fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
+    fn displays(&self) -> GuiResult<Vec<nrg_core::DisplayInfo>> {
         use gtk::gio::prelude::ListModelExt;
 
         let Some(display) = gtk::gdk::Display::default() else {
@@ -6697,7 +6701,7 @@ impl Backend for GtkBackend {
             ));
         };
         let monitors = display.monitors();
-        let mut displays: Vec<crate::DisplayInfo> = Vec::new();
+        let mut displays: Vec<nrg_core::DisplayInfo> = Vec::new();
         for index in 0..monitors.n_items() {
             let Some(monitor) = monitors
                 .item(index)
@@ -6735,7 +6739,7 @@ impl Backend for GtkBackend {
 
     fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
         let Some(display) = gtk::gdk::Display::default() else {
-            return Err(crate::artprov::unsupported_native_icon(
+            return Err(nrg_core::artprov::unsupported_native_icon(
                 role,
                 size,
                 "no default GTK display",
@@ -6751,7 +6755,7 @@ impl Backend for GtkBackend {
         let path = theme_icon_path(&theme, role.xdg_name(), size.pixels())
             .or_else(|| theme_icon_path(&theme, &symbolic, size.pixels()));
         let Some(path) = path else {
-            return Err(crate::artprov::unsupported_native_icon(
+            return Err(nrg_core::artprov::unsupported_native_icon(
                 role,
                 size,
                 "icon theme has neither the role name nor its symbolic fallback",
@@ -6900,7 +6904,7 @@ impl Backend for GtkBackend {
     fn set_calendar_selected_dates(
         &mut self,
         widget_id: WidgetId,
-        dates: &[crate::widgets::CalendarDate],
+        dates: &[nrg_core::widgets::CalendarDate],
     ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -6923,8 +6927,8 @@ impl Backend for GtkBackend {
     fn set_calendar_bounds(
         &mut self,
         widget_id: WidgetId,
-        _min_date: Option<crate::widgets::CalendarDate>,
-        _max_date: Option<crate::widgets::CalendarDate>,
+        _min_date: Option<nrg_core::widgets::CalendarDate>,
+        _max_date: Option<nrg_core::widgets::CalendarDate>,
     ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -6938,13 +6942,13 @@ impl Backend for GtkBackend {
     fn set_calendar_first_day_of_week(
         &mut self,
         widget_id: WidgetId,
-        first_day: crate::widgets::CalendarFirstDayOfWeek,
+        first_day: nrg_core::widgets::CalendarFirstDayOfWeek,
     ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::CalendarFirstDayOfWeek)?;
-        if first_day == crate::widgets::CalendarFirstDayOfWeek::LocaleDefault {
+        if first_day == nrg_core::widgets::CalendarFirstDayOfWeek::LocaleDefault {
             Ok(())
         } else {
             Err(GuiError::UnsupportedCapability(
@@ -6956,13 +6960,13 @@ impl Backend for GtkBackend {
     fn set_calendar_selection_mode(
         &mut self,
         widget_id: WidgetId,
-        mode: crate::widgets::CalendarSelectionMode,
+        mode: nrg_core::widgets::CalendarSelectionMode,
     ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::CalendarSelectionMode)?;
-        if mode == crate::widgets::CalendarSelectionMode::Single {
+        if mode == nrg_core::widgets::CalendarSelectionMode::Single {
             Ok(())
         } else {
             Err(GuiError::UnsupportedCapability(
@@ -7611,9 +7615,9 @@ impl Backend for GtkBackend {
     fn e2e_capability(
         &self,
         widget_id: WidgetId,
-        operation: crate::e2e::Operation,
-    ) -> GuiResult<crate::e2e::Capability> {
-        use crate::e2e::{Capability, InputMode, Operation};
+        operation: nrg_core::e2e::Operation,
+    ) -> GuiResult<nrg_core::e2e::Capability> {
+        use nrg_core::e2e::{Capability, InputMode, Operation};
         let widget = self
             .widgets
             .get(&widget_id)
@@ -7885,8 +7889,8 @@ impl Backend for GtkBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::toolbar::ToolSpec;
-    use crate::{Backend, TextRun, TextStyle};
+    use nrg_core::toolbar::ToolSpec;
+    use nrg_core::{Backend, TextRun, TextStyle};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static NEXT_APP_ID: AtomicUsize = AtomicUsize::new(1);
@@ -9153,7 +9157,7 @@ mod tests {
     fn calendar_selection_is_single_date_and_reports_selected_dates() {
         let mut backend = backend();
         let widget_id = create(&mut backend, 70, WidgetKind::Calendar, None);
-        let selected = crate::widgets::CalendarDate::new(2026, 3, 6);
+        let selected = nrg_core::widgets::CalendarDate::new(2026, 3, 6);
 
         backend
             .set_calendar_selected_dates(widget_id, &[selected])
@@ -9175,7 +9179,7 @@ mod tests {
             (selected.year, selected.month, selected.day)
         );
 
-        let changed = crate::widgets::CalendarDate::new(2026, 3, 9);
+        let changed = nrg_core::widgets::CalendarDate::new(2026, 3, 9);
         let changed_native = gtk_datetime_from_calendar_date(changed).unwrap();
         calendar.select_day(&changed_native);
         assert!(pumped_events(&mut backend).iter().any(|event| matches!(
@@ -9194,7 +9198,7 @@ mod tests {
         assert!(matches!(
             backend.set_calendar_selection_mode(
                 widget_id,
-                crate::widgets::CalendarSelectionMode::Multiple
+                nrg_core::widgets::CalendarSelectionMode::Multiple
             ),
             Err(GuiError::UnsupportedCapability(capability))
                 if capability == "calendar_selection_mode"
@@ -11587,9 +11591,9 @@ mod tests {
 
     #[test]
     fn computed_notepad_layout_expands_editor_without_flow_offset() {
-        use crate::declarative::{Button, Container, DeclarativeUi, Label, TextArea, Window};
+        use nrg_core::declarative::{Button, Container, DeclarativeUi, Label, TextArea, Window};
 
-        let mut ui = crate::Ui::new(backend());
+        let mut ui = nrg_core::Ui::new(backend());
         let mut window = WidgetId(0);
         let mut root = WidgetId(0);
         let mut editor = WidgetId(0);
@@ -11654,10 +11658,10 @@ mod tests {
 
     /// Builds the canonical Calculator composition (318x322, 6-key rows) and
     /// returns the Ui, window id and every key id in row-major order.
-    fn calculator_fixture() -> (crate::Ui<GtkBackend>, WidgetId, Vec<Vec<WidgetId>>) {
-        use crate::declarative::{Button, Container, DeclarativeUi, Label, Window};
+    fn calculator_fixture() -> (nrg_core::Ui<GtkBackend>, WidgetId, Vec<Vec<WidgetId>>) {
+        use nrg_core::declarative::{Button, Container, DeclarativeUi, Label, Window};
 
-        let mut ui = crate::Ui::new(backend());
+        let mut ui = nrg_core::Ui::new(backend());
         ui.set_theme_mode(ThemeMode::Dark).expect("theme");
         let mut window = WidgetId(0);
         let mut keypad = WidgetId(0);
@@ -11724,7 +11728,7 @@ mod tests {
     /// Every key's right edge must sit inside each native ancestor's
     /// allocation, so no trailing column is clipped by a viewport.
     fn assert_calculator_keys_inside_ancestors(
-        ui: &crate::Ui<GtkBackend>,
+        ui: &nrg_core::Ui<GtkBackend>,
         rows: &[Vec<WidgetId>],
         context: &str,
     ) {
@@ -11751,7 +11755,7 @@ mod tests {
         }
     }
 
-    fn settle(ui: &mut crate::Ui<GtkBackend>) {
+    fn settle(ui: &mut nrg_core::Ui<GtkBackend>) {
         for _ in 0..30 {
             ui.dispatch_events(|_| {}).unwrap();
             std::thread::sleep(std::time::Duration::from_millis(10));
@@ -11764,7 +11768,7 @@ mod tests {
     /// B-750: an unsized Slider keeps a usable native track (not just a knob).
     #[test]
     fn unsized_slider_keeps_a_usable_track() {
-        let mut ui = crate::Ui::new(backend());
+        let mut ui = nrg_core::Ui::new(backend());
         let window = ui.create(WidgetKind::Window, Some("Slider")).unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
         let slider = ui.create(WidgetKind::Slider, Some("Value")).unwrap();
@@ -11798,7 +11802,7 @@ mod tests {
     /// B-750: an unsized SplitPane in the window layer shows both labeled panes.
     #[test]
     fn unsized_split_pane_shows_both_panes() {
-        let mut ui = crate::Ui::new(backend());
+        let mut ui = nrg_core::Ui::new(backend());
         let window = ui.create(WidgetKind::Window, Some("Split")).unwrap();
         let split = ui.create(WidgetKind::SplitPane, None).unwrap();
         let left = ui.create(WidgetKind::Label, Some("Left pane")).unwrap();
@@ -11844,10 +11848,10 @@ mod tests {
     /// declarative padding never reached the native flow boxes either.
     #[test]
     fn declarative_auto_rows_match_computed_layout() {
-        use crate::declarative::{DeclarativeUi, Node};
+        use nrg_core::declarative::{DeclarativeUi, Node};
         use taffy::style::FlexDirection;
 
-        let mut ui = crate::Ui::new(backend());
+        let mut ui = nrg_core::Ui::new(backend());
         let (mut window, mut header, mut add_row, mut input) =
             (WidgetId(0), WidgetId(0), WidgetId(0), WidgetId(0));
         let (mut board, mut actions, mut list, mut status) =
@@ -12189,9 +12193,9 @@ mod tests {
 /// request against GTK never silently pretends to work. The arm uses no GTK
 /// APIs, so it compiles for the Linux CI lane from any host.
 #[cfg(feature = "property-grid")]
-impl crate::advanced::PropertyGridBackend for GtkBackend {
-    fn property_grid_capabilities(&self) -> crate::advanced::PropertyGridCapabilities {
-        crate::advanced::PropertyGridCapabilities {
+impl nrg_core::advanced::PropertyGridBackend for GtkBackend {
+    fn property_grid_capabilities(&self) -> nrg_core::advanced::PropertyGridCapabilities {
+        nrg_core::advanced::PropertyGridCapabilities {
             supported: false,
             portable: false,
             engine: None,
@@ -12202,30 +12206,30 @@ impl crate::advanced::PropertyGridBackend for GtkBackend {
 
     fn bind_property_model(
         &mut self,
-        host: crate::WidgetId,
-        _model: &crate::properties::PropertyModel,
-    ) -> crate::error::GuiResult<()> {
+        host: nrg_core::WidgetId,
+        _model: &nrg_core::properties::PropertyModel,
+    ) -> nrg_core::error::GuiResult<()> {
         let _ = host;
-        Err(crate::error::GuiError::UnsupportedCapability(
+        Err(nrg_core::error::GuiError::UnsupportedCapability(
             "property_grid_gtk_pending".to_owned(),
         ))
     }
 
     fn set_property_value(
         &mut self,
-        host: crate::WidgetId,
-        _id: crate::properties::PropertyId,
-        _value: &crate::properties::PropertyValue,
-    ) -> crate::error::GuiResult<()> {
+        host: nrg_core::WidgetId,
+        _id: nrg_core::properties::PropertyId,
+        _value: &nrg_core::properties::PropertyValue,
+    ) -> nrg_core::error::GuiResult<()> {
         let _ = host;
-        Err(crate::error::GuiError::UnsupportedCapability(
+        Err(nrg_core::error::GuiError::UnsupportedCapability(
             "property_grid_gtk_pending".to_owned(),
         ))
     }
 
-    fn refresh_property_grid(&mut self, host: crate::WidgetId) -> crate::error::GuiResult<()> {
+    fn refresh_property_grid(&mut self, host: nrg_core::WidgetId) -> nrg_core::error::GuiResult<()> {
         let _ = host;
-        Err(crate::error::GuiError::UnsupportedCapability(
+        Err(nrg_core::error::GuiError::UnsupportedCapability(
             "property_grid_gtk_pending".to_owned(),
         ))
     }

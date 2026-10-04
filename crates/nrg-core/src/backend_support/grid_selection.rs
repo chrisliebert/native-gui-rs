@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 #[derive(Default)]
-pub(super) struct GridSelectionGesture {
+pub struct GridSelectionGesture {
     anchor: Option<(usize, usize)>,
     base: HashSet<(usize, usize)>,
     dragging: bool,
@@ -9,7 +9,7 @@ pub(super) struct GridSelectionGesture {
 }
 
 impl GridSelectionGesture {
-    pub(super) fn begin(
+    pub fn begin(
         &mut self,
         cells: &mut HashSet<(usize, usize)>,
         cell: (usize, usize),
@@ -32,7 +32,7 @@ impl GridSelectionGesture {
         }
     }
 
-    pub(super) fn extend(&mut self, cells: &mut HashSet<(usize, usize)>, cell: (usize, usize)) {
+    pub fn extend(&mut self, cells: &mut HashSet<(usize, usize)>, cell: (usize, usize)) {
         if !self.dragging || self.last == Some(cell) {
             return;
         }
@@ -48,11 +48,11 @@ impl GridSelectionGesture {
         }
     }
 
-    pub(super) fn end(&mut self) {
+    pub fn end(&mut self) {
         self.dragging = false;
     }
 
-    pub(super) fn reset(&mut self, cells: &HashSet<(usize, usize)>) {
+    pub fn reset(&mut self, cells: &HashSet<(usize, usize)>) {
         self.anchor = cells.iter().copied().min();
         self.base.clear();
         self.last = None;
@@ -60,7 +60,7 @@ impl GridSelectionGesture {
     }
 }
 
-pub(super) fn ordered_cells(cells: &HashSet<(usize, usize)>) -> Vec<(usize, usize)> {
+pub fn ordered_cells(cells: &HashSet<(usize, usize)>) -> Vec<(usize, usize)> {
     let mut cells: Vec<_> = cells.iter().copied().collect();
     cells.sort_unstable();
     cells

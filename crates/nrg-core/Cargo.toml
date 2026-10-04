@@ -1,0 +1,25 @@
+[package]
+name = "nrg-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Core abstraction, widget model, and layout engine for NRG"
+license.workspace = true
+
+[dependencies]
+taffy = { workspace = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+ash = { workspace = true, optional = true }
+
+[dev-dependencies]
+nrg-mock = { workspace = true }
+
+[features]
+default = ["serde"]
+serde = ["dep:serde", "dep:serde_json"]
+vulkan-demo = ["dep:ash"]
+property-grid = []
+styled-text = []
+webview = []
+advanced-controls = ["property-grid", "styled-text", "webview"]

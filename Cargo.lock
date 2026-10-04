@@ -1151,27 +1151,82 @@ dependencies = [
 name = "nrg"
 version = "1.0.0"
 dependencies = [
- "ash",
  "criterion",
- "csv",
- "csv-core",
- "dirs",
- "gdk4-wayland",
- "gdk4-x11",
- "gtk4",
- "image",
  "native-gui-rs",
+ "nrg-cocoa",
+ "nrg-core",
+ "nrg-gtk",
+ "nrg-mock",
+ "nrg-win32",
+ "pretty_assertions",
+]
+
+[[package]]
+name = "nrg-builder"
+version = "1.0.0"
+dependencies = [
+ "nrg",
+]
+
+[[package]]
+name = "nrg-cocoa"
+version = "1.0.0"
+dependencies = [
+ "nrg-core",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
- "open",
- "pretty_assertions",
- "pulldown-cmark",
+]
+
+[[package]]
+name = "nrg-core"
+version = "1.0.0"
+dependencies = [
+ "ash",
+ "nrg-mock",
  "serde",
  "serde_json",
  "taffy",
+]
+
+[[package]]
+name = "nrg-examples"
+version = "1.0.0"
+dependencies = [
+ "csv",
+ "csv-core",
+ "dirs",
+ "image",
+ "nrg",
+ "open",
+ "pretty_assertions",
+ "pulldown-cmark",
  "trash",
  "ureq",
+]
+
+[[package]]
+name = "nrg-gtk"
+version = "1.0.0"
+dependencies = [
+ "gdk4-wayland",
+ "gdk4-x11",
+ "gtk4",
+ "nrg-core",
+]
+
+[[package]]
+name = "nrg-mock"
+version = "1.0.0"
+dependencies = [
+ "nrg-core",
+]
+
+[[package]]
+name = "nrg-win32"
+version = "1.0.0"
+dependencies = [
+ "nrg-core",
  "windows 0.62.2",
  "windows-core 0.62.2",
 ]
@@ -1691,6 +1746,13 @@ name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+
+[[package]]
+name = "size-probe"
+version = "0.1.0"
+dependencies = [
+ "nrg",
+]
 
 [[package]]
 name = "slab"

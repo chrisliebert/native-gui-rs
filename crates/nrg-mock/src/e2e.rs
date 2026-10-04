@@ -21,12 +21,12 @@ use std::marker::PhantomData;
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
-use crate::access::AccessibleRole;
-use crate::backend::mock::MockBackend;
-use crate::error::{GuiError, GuiResult};
-use crate::events::UiEvent;
-use crate::ui::{Backend, LoopFlow, Ui};
-use crate::widgets::{WidgetId, WidgetKind, WidgetProperty, WidgetSpec};
+use nrg_core::access::AccessibleRole;
+use nrg_core::MockBackend;
+use nrg_core::error::{GuiError, GuiResult};
+use nrg_core::events::UiEvent;
+use nrg_core::ui::{Backend, LoopFlow, Ui};
+use nrg_core::widgets::{WidgetId, WidgetKind, WidgetProperty, WidgetSpec};
 
 /// Compatibility bound for the driver; capabilities are supplied by `Backend`.
 #[doc(hidden)]
@@ -1015,7 +1015,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
         #[cfg(all(target_os = "windows", feature = "windows-backend"))]
         {
             if std::any::TypeId::of::<B>()
-                == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>()
+                == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>()
             {
                 let supported = match operation {
                     Operation::Click => spec.kind == WidgetKind::Button,
@@ -1057,7 +1057,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
         #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
         {
             if std::any::TypeId::of::<B>()
-                == std::any::TypeId::of::<crate::backend::linux_gtk::GtkBackend>()
+                == std::any::TypeId::of::<nrg_core::backend::linux_gtk::GtkBackend>()
             {
                 let supported = match operation {
                     Operation::Close => spec.kind == WidgetKind::Window,
@@ -1221,11 +1221,11 @@ impl<B: E2eBackend, H> Driver<B, H> {
         #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
         {
             if std::any::TypeId::of::<B>()
-                == std::any::TypeId::of::<crate::backend::macos_cocoa::MacosBackend>()
+                == std::any::TypeId::of::<nrg_core::backend::macos_cocoa::MacosBackend>()
             {
                 let any_backend: &dyn std::any::Any = self.ui.backend();
                 if let Some(macos) =
-                    any_backend.downcast_ref::<crate::backend::macos_cocoa::MacosBackend>()
+                    any_backend.downcast_ref::<nrg_core::backend::macos_cocoa::MacosBackend>()
                 {
                     let (w, h, data) = match target {
                         CaptureTarget::Window(wid) => macos.capture_window_rgba(wid, false)?,
@@ -1257,11 +1257,11 @@ impl<B: E2eBackend, H> Driver<B, H> {
         #[cfg(all(target_os = "windows", feature = "windows-backend"))]
         {
             if std::any::TypeId::of::<B>()
-                == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>()
+                == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>()
             {
                 let any_backend: &dyn std::any::Any = self.ui.backend();
                 if let Some(win32) =
-                    any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+                    any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
                 {
                     let (w, h, data) = match target {
                         CaptureTarget::Window(wid) => win32.capture_window_rgba(wid, true)?,
@@ -1941,15 +1941,15 @@ impl<B: E2eBackend, H> Driver<B, H> {
             "mock"
         } else {
             #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>() {
+            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>() {
                 return "win32";
             }
             #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<crate::backend::linux_gtk::GtkBackend>() {
+            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<nrg_core::backend::linux_gtk::GtkBackend>() {
                 return "gtk";
             }
             #[cfg(target_os = "macos")]
-            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<crate::backend::macos_cocoa::MacosBackend>() {
+            if std::any::TypeId::of::<B>() == std::any::TypeId::of::<nrg_core::backend::macos_cocoa::MacosBackend>() {
                 return "cocoa";
             }
             "unknown"
@@ -2497,13 +2497,13 @@ impl<B: E2eBackend, H> Driver<B, H> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETTEXT, WM_GETTEXTLENGTH};
         let is_win32 = std::any::TypeId::of::<B>()
-            == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
+            == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>();
         if !is_win32 {
             return Ok(None);
         }
         let any_backend: &dyn std::any::Any = self.ui.backend();
         if let Some(win32) =
-            any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+            any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
         {
             if let Ok(handle) = Backend::native_handle(win32, widget_id) {
                 let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
@@ -2536,13 +2536,13 @@ impl<B: E2eBackend, H> Driver<B, H> {
         use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
         const BST_CHECKED: isize = 1;
         let is_win32 = std::any::TypeId::of::<B>()
-            == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
+            == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>();
         if !is_win32 {
             return Ok(None);
         }
         let any_backend: &dyn std::any::Any = self.ui.backend();
         if let Some(win32) =
-            any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+            any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
         {
             if let Ok(handle) = Backend::native_handle(win32, widget_id) {
                 let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
@@ -2566,13 +2566,13 @@ impl<B: E2eBackend, H> Driver<B, H> {
         const BST_CHECKED: usize = 1;
         const BST_UNCHECKED: usize = 0;
         let is_win32 = std::any::TypeId::of::<B>()
-            == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
+            == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>();
         if !is_win32 {
             return Ok(false);
         }
         let any_backend: &dyn std::any::Any = self.ui.backend();
         if let Some(win32) =
-            any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+            any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
         {
             if let Ok(handle) = Backend::native_handle(win32, widget_id) {
                 let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
@@ -2601,13 +2601,13 @@ impl<B: E2eBackend, H> Driver<B, H> {
         use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
         const EM_REPLACESEL: u32 = 0x00C2;
         let is_win32 = std::any::TypeId::of::<B>()
-            == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
+            == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>();
         if !is_win32 {
             return Ok(false);
         }
         let any_backend: &dyn std::any::Any = self.ui.backend();
         if let Some(win32) =
-            any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+            any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
         {
             if let Ok(handle) = Backend::native_handle(win32, widget_id) {
                 let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
@@ -2630,13 +2630,13 @@ impl<B: E2eBackend, H> Driver<B, H> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
         let is_win32 = std::any::TypeId::of::<B>()
-            == std::any::TypeId::of::<crate::backend::windows_win32::Win32Backend>();
+            == std::any::TypeId::of::<nrg_core::backend::windows_win32::Win32Backend>();
         if !is_win32 {
             return Ok(false);
         }
         let any_backend: &dyn std::any::Any = self.ui.backend();
         if let Some(win32) =
-            any_backend.downcast_ref::<crate::backend::windows_win32::Win32Backend>()
+            any_backend.downcast_ref::<nrg_core::backend::windows_win32::Win32Backend>()
         {
             if let Ok(handle) = Backend::native_handle(win32, widget_id) {
                 let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
@@ -3711,12 +3711,12 @@ mod tests {
 
         // Color dialog
         let color_dlg = ui.create(WidgetKind::ColorDialog, Some("Choose Color")).unwrap();
-        ui.set_color_dialog_data(color_dlg, crate::ColorDialogData::new(crate::Rgba::new(255, 0, 0, 255))).unwrap();
+        ui.set_color_dialog_data(color_dlg, nrg_core::ColorDialogData::new(nrg_core::Rgba::new(255, 0, 0, 255))).unwrap();
         ui.show(color_dlg).unwrap();
 
         // Font dialog
         let font_dlg = ui.create(WidgetKind::FontDialog, Some("Choose Font")).unwrap();
-        ui.set_font_dialog_data(font_dlg, crate::FontDialogData::new(crate::FontDescriptor::new("Consolas", 14.0))).unwrap();
+        ui.set_font_dialog_data(font_dlg, nrg_core::FontDialogData::new(nrg_core::FontDescriptor::new("Consolas", 14.0))).unwrap();
         ui.show(font_dlg).unwrap();
 
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -3778,7 +3778,7 @@ mod tests {
             *events.borrow(),
             vec![UiEvent::ColorSelected {
                 widget_id: color_dlg,
-                color: Some(crate::Rgba::new(255, 0, 0, 255))
+                color: Some(nrg_core::Rgba::new(255, 0, 0, 255))
             }]
         );
         events.borrow_mut().clear();

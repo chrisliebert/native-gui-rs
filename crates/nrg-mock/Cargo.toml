@@ -1,0 +1,14 @@
+[package]
+name = "nrg-mock"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Headless Mock backend and in-process E2E testing framework for NRG"
+license.workspace = true
+
+[dependencies]
+nrg-core = { workspace = true }
+
+[features]
+default = []
+e2e = []

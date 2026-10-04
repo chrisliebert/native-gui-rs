@@ -1,0 +1,12 @@
+[package]
+name = "nrg-win32"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Native Win32 backend for NRG"
+license.workspace = true
+
+[dependencies]
+nrg-core = { workspace = true }
+windows = { workspace = true }
+windows-core = { workspace = true }
