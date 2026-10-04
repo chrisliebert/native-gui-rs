@@ -27,6 +27,7 @@ The format is based on Keep a Changelog.
 - Gallery verifier hermeticity (B-876): `--verify` builds and validates in memory without rewriting the manifest, gallery or examples-index, and the examples-index link loop now asserts a manifest-derived minimum count instead of passing vacuously.
 
 ### Added
+- Placeholder-content corruption guard: `scripts/check_corruption.py` fails when a tracked text file's body has been replaced by a note that merely promises the real content survives (or an ellipsis placeholder is left in Rust source). A finding is a **P0** — restore from the revision that predates the corrupting commit, never patch the stub. Wired into `check_all.py`, CI, and the `dev-cycle` skill, which now checks and repairs corruption at Phase 0 and after every wave.
 - Mock virtual-model retention (B-871): `MockBackend::set_data_grid_model` retains the model and exposes row/column counts, so virtual fixtures can be hosted headlessly.
 - CI checks (B-880): a `cargo check -p nrg-core --all-targets --all-features` step so the restored nrg-core test targets cannot go dark again.
 - Hygiene entry point (B-853): `scripts/check_all.py` runs the fast documentation
