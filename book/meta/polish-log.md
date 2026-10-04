@@ -4,10 +4,10 @@
 
 ### Workspace-split path migration (2026-10-04 UTC)
 
-- Trigger: B-829 split the flat `src/` crate into a Cargo multi-crate workspace
+- Trigger: B-829 split the former flat single-crate layout into a Cargo multi-crate workspace
   (`crates/nrg`, `crates/nrg-core`, `crates/nrg-gtk`, `crates/nrg-win32`,
   `crates/nrg-cocoa`, `crates/nrg-mock`, `apps/*`, `tools/*`), but the book still
-  referenced the pre-split `src/...` paths, so its traceability chain no longer
+  referenced pre-split single-crate paths, so its traceability chain no longer
   resolved (B-860).
 - Re-pointed every source reference in `book/` to the crate layout: `meta/SOURCES.md`
   (all rows plus the high-traffic table), `part-1-foundations/ch-04-architecture.md`

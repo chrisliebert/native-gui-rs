@@ -465,7 +465,7 @@ flowchart TD
     Q1{"Did cargo test fail on Mock?"}
     Q1 -- Yes --> A1["Semantic Bug in the shared model (nrg-core)<br/>Fix domain logic in the shared model.<br/>Zero platform dependencies needed."]
     Q1 -- No --> Q2{"Did cargo check fail with backend feature?"}
-    Q2 -- Yes --> A2["Backend FFI / Type Error<br/>Fix API call in the backend crate's src/lib.rs.<br/>Platform binding signature drift."]
+    Q2 -- Yes --> A2["Backend FFI / Type Error<br/>Fix API call in the backend crate's lib.rs.<br/>Platform binding signature drift."]
     Q2 -- No --> Q3{"Did L3 native smoke fail (exit != 124)?"}
     Q3 -- Yes --> A3["Runtime OS Initialization Crash<br/>Inspect window class registration, native styles,<br/>Xvfb display env, or missing system libs."]
     Q3 -- No --> A4["Visual / Capture Artifact Drift<br/>Inspect screenshot manifest, DPI scaling, font assets,<br/>or window manager decoration anomalies."]

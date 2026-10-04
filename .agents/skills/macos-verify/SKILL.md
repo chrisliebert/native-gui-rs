@@ -71,7 +71,7 @@ Mock behavior is the shared contract; a Cocoa change must never alter it. Follow
 ## Step 5 — Lint gate
 
 ```powershell
-cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings
+cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa -- -D warnings
 ```
 
 **Historical verification (2026-09-18; re-run on the current tree):** the lane passed with B-177/B-452's lint workaround. `macos_cocoa.rs` scopes `#![allow(deprecated)]` for legacy bindings and `Cargo.toml` declares the upstream `cargo-clippy` cfg value. This only suppresses lint noise; it is not an ObjC2 migration. Keep the warning workaround only as needed while completing the higher-priority migration. Re-verify after dependency or lint changes.
