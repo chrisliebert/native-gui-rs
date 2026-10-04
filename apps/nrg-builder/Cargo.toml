@@ -3,9 +3,13 @@ name = "nrg-builder"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "NRG visual GUI builder application"
+description = "NRG visual GUI builder application and reusable WYSIWYG library"
 license.workspace = true
 publish = false
+
+[lib]
+name = "nrg_builder"
+path = "src/lib.rs"
 
 [dependencies]
 nrg = { workspace = true, features = ["serde"] }
