@@ -54,7 +54,7 @@ The backend registers one custom class per instance. Members of it:
   painting; canvases need `WM_PAINT`, `WM_MOUSEMOVE`, capture, and key handling.
 - **Standard controls** — `BUTTON`, `EDIT`, `STATIC`, `LISTBOX`, `COMBOBOX`,
   `msctls_progress32`, and friends, kept exactly as the system made them.
-- **`NgrsDataGrid`** — a dedicated class for the data grid, whose custom painting,
+- **`NrgDataGrid`** — a dedicated class for the data grid, whose custom painting,
   in-place editors, and hit-testing justify the bespoke procedure.
 
 Labels remain `STATIC` controls. `LabelWrap::None` keeps the control to one
@@ -199,7 +199,7 @@ through `WM_GETOBJECT`, built from a shared snapshot:
 1. Every widget stores an `A11ySnapshot` (name, description, role, state) as the
    `NRG_A11Y` property; `set_enabled` and `set_accessible_*` update it live.
 2. `WM_GETOBJECT` answers with a COM `IAccessible` object built from that snapshot
-   (`#[windows::core::implement]`, the `NgrsAccessible_Impl` wrapper).
+   (`#[windows::core::implement]`, the `NrgAccessible_Impl` wrapper).
 3. Backend-owned classes answer from their procedures; standard controls get the
    composed subclass, which serves the same snapshot.
 4. The object delegates the rest to the system's standard accessible object

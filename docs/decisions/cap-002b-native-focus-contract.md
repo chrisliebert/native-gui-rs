@@ -166,13 +166,13 @@ In `crates/nrg-cocoa/src/lib.rs`:
   }
   ```
 - **Control Focusability (`set_focusable`)**:
-  AppKit standard controls inherit `acceptsFirstResponder` based on their `is_control` status. `set_focusable(false)` configures custom views (`NGRSCanvasView`, `NGRSTableView`) to return `NO` for `acceptsFirstResponder` and sets `refusesFirstResponder = YES` on standard controls where supported.
+  AppKit standard controls inherit `acceptsFirstResponder` based on their `is_control` status. `set_focusable(false)` configures custom views (`NRGCanvasView`, `NSTableView`) to return `NO` for `acceptsFirstResponder` and sets `refusesFirstResponder = YES` on standard controls where supported.
 
 ### 5.2 Cocoa Event Queue Bridging
 
 AppKit does not have a global `NSWindowDidMoveFirstResponderNotification`. Focus events are bridged using two complementary channels:
 1. **Programmatic Transitions**: `set_focus` explicitly synthesizes the `FocusChanged { focused: false }` for the prior responder and `FocusChanged { focused: true }` for the new responder into the thread-local queue.
-2. **Subclassed Controls & Custom Views**: Custom classes (`NGRSCanvasView`, `NGRSTableBridge`) override `becomeFirstResponder` and `resignFirstResponder`, posting `FocusChanged` directly to `pump_native_events`.
+2. **Subclassed Controls & Custom Views**: Custom classes (`NRGCanvasView`, `NRGTableBridge`) override `becomeFirstResponder` and `resignFirstResponder`, posting `FocusChanged` directly to `pump_native_events`.
 
 ---
 

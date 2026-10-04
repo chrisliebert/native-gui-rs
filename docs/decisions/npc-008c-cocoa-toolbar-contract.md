@@ -28,7 +28,7 @@ This contract defines the normative specification for Cocoa `NSToolbar` composit
 ### 2.1 The Placeholder View Pattern
 
 To participate in the backend-agnostic widget hierarchy without violating AppKit constraints:
-- `WidgetKind::Toolbar` instantiates a zero-height placeholder `NSView` (`NGRSToolbarPlaceholder`) inside the window's layout tree to maintain layout node parity.
+- `WidgetKind::Toolbar` instantiates a zero-height placeholder `NSView` inside the window's layout tree to maintain layout node parity (the placeholder is a plain `NSView`; no custom class is registered).
 - The actual native `NSToolbar` is instantiated and retained within `MacosBackend::toolbars: HashMap<WidgetId, id>`.
 - Attachment occurs at `Ui::add_child` or `Ui::show`: the backend walks the widget hierarchy to identify the ancestor `NSWindow` and calls:
   ```rust
@@ -89,7 +89,7 @@ For tools marked as `ToolKind::Dropdown`:
 
 ## 5. Shared Action Target and Event Translation
 
-All toolbar items route clicks through the retained `NGRSActionTarget` with selector `ngrsHandleToolbarAction:`:
+All toolbar items route clicks through the retained `NRGActionTarget` with selector `ngrsHandleToolbarAction`:
 
 ```rust
 // Event extraction in Action Target:

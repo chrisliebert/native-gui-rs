@@ -49,7 +49,7 @@ today):
 | Module | Contents | Approx. lines |
 |---|---|---|
 | `windows_win32.rs` (root) | Module declarations, `Win32Backend` struct + state maps, `Backend` impl dispatch, re-exports | 1,500 |
-| `win32/classes.rs` | Window-class registration, `NativeGuiRsApp`, `NgrsDataGrid` class, `window_proc` / `data_grid_window_proc` entry points | 1,200 |
+| `win32/classes.rs` | Window-class registration, `NativeGuiRsApp`, `NrgDataGrid` class, `window_proc` / `data_grid_window_proc` entry points | 1,200 |
 | `win32/controls.rs` | `create_widget` and per-kind construction helpers, standard-control subclass installation | 1,800 |
 | `win32/setters.rs` | Property application: text, checked, value/range/step, selection, backgrounds, tooltips, enabled/visibility | 1,600 |
 | `win32/content.rs` | Data list/grid/tree/tab content, `DataGridModel` plumbing, per-cell metrics | 1,400 |

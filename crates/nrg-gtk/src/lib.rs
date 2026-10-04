@@ -4259,7 +4259,7 @@ impl Backend for GtkBackend {
 
                 if !spec.data_grid_rows.is_empty() {
                     let simple = nrg_core::widgets::SimpleDataGridModel {
-                        rows: spec.data_grid_rows.clone(),
+                        rows: spec.data_grid_rows.as_ref().clone(),
                     };
                     *model_ref.borrow_mut() = Some(Box::new(simple));
                 }
@@ -6352,7 +6352,11 @@ impl Backend for GtkBackend {
         visible.ok_or_else(|| GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
     }
 
-    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+    fn set_data_grid_rows(
+        &mut self,
+        widget_id: WidgetId,
+        rows: std::sync::Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -6371,7 +6375,7 @@ impl Backend for GtkBackend {
             .set_content_width((col_count * GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH as usize) as i32);
         grid.area.set_content_height((row_count * 24) as i32);
         *grid.model.borrow_mut() = Some(Box::new(nrg_core::widgets::SimpleDataGridModel {
-            rows: rows.to_vec(),
+            rows: rows.as_ref().clone(),
         }));
         grid.area.queue_draw();
         Ok(())

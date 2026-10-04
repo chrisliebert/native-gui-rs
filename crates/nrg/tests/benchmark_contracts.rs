@@ -1,8 +1,12 @@
-//! Deterministic BENCH-001 conformance only: no adapters, clocks or measurements.
+//! Deterministic BENCH-001 conformance plus the B-870 storage-identity check:
+//! no clocks and no measurements.
 
+use nrg::backend::mock::MockBackend;
+use nrg::{Ui, WidgetKind};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 const CONTRACT: &str = include_str!("../../../docs/prds/competitive-task-benchmarks/contract-v1.json");
 const ORACLES: &str = include_str!("fixtures/benchmark_contracts/oracles-v1.json");
@@ -1077,4 +1081,36 @@ fn w2_large_grid_nrg_audit_records_limits_without_a_support_claim() {
             "audit evidence must cite a source path: {key}"
         );
     }
+}
+
+/// B-870: `set_data_grid_rows` must not keep two resident copies of the row
+/// matrix. The manager's `WidgetSpec` and the backend are handed the *same*
+/// `Arc`, so `Arc::ptr_eq` holds after the call. This is the runtime
+/// counterpart of the `manager_eager_copy` source audit above.
+#[test]
+fn manager_and_backend_share_one_data_grid_row_allocation() {
+    let mut ui = Ui::new(MockBackend::default());
+    let grid = ui
+        .create(WidgetKind::DataGrid, None)
+        .expect("grid should be created");
+
+    let rows = vec![
+        vec!["A1".to_owned(), "B1".to_owned()],
+        vec!["A2".to_owned(), "B2".to_owned()],
+    ];
+    ui.set_data_grid_rows(grid, &rows)
+        .expect("set_data_grid_rows should succeed");
+
+    let spec_rows = &ui.widget(grid).expect("manager spec").data_grid_rows;
+    let backend_rows = &ui
+        .backend()
+        .created
+        .get(&grid)
+        .expect("backend spec")
+        .data_grid_rows;
+    assert!(
+        Arc::ptr_eq(spec_rows, backend_rows),
+        "manager spec and backend must share one resident row allocation"
+    );
+    assert_eq!(spec_rows.as_ref(), &rows);
 }

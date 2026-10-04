@@ -1522,7 +1522,11 @@ pub struct WidgetSpec {
     /// beyond the column count are ignored.
     pub list_rows: Vec<Vec<String>>,
     /// Row-major cell values for data grid widgets.
-    pub data_grid_rows: Vec<Vec<String>>,
+    ///
+    /// Shared behind an [`Arc`] so the manager's spec and the backend hold a
+    /// single resident allocation instead of each keeping a private copy
+    /// (B-870).
+    pub data_grid_rows: Arc<Vec<Vec<String>>>,
     /// Hierarchical items for `WidgetKind::TreeView`.
     pub tree_items: Vec<TreeItem>,
     /// Optional background color.
@@ -1639,7 +1643,7 @@ impl WidgetSpec {
             data_list_items: Vec::new(),
             list_columns: Vec::new(),
             list_rows: Vec::new(),
-            data_grid_rows: Vec::new(),
+            data_grid_rows: Arc::new(Vec::new()),
             tree_items: Vec::new(),
             background_color: None,
             alert_level: if kind == WidgetKind::AlertDialog {
@@ -1781,7 +1785,7 @@ impl WidgetSpec {
 
     /// Sets row-major data for `WidgetKind::DataGrid`.
     pub fn with_data_grid_rows(mut self, rows: impl IntoIterator<Item = Vec<String>>) -> Self {
-        self.data_grid_rows = rows.into_iter().collect();
+        self.data_grid_rows = Arc::new(rows.into_iter().collect());
         self
     }
 
@@ -2106,7 +2110,7 @@ mod tests {
         assert_eq!(spec.size, None);
         assert_eq!(spec.position, None);
         assert_eq!(spec.data_list_items, Vec::<String>::new());
-        assert_eq!(spec.data_grid_rows, Vec::<Vec<String>>::new());
+        assert!(spec.data_grid_rows.is_empty());
         assert_eq!(spec.background_color, None);
         assert_eq!(spec.alert_level, None);
         assert_eq!(spec.checked, None);
@@ -2164,13 +2168,11 @@ mod tests {
                 vec!["r1c1".to_owned(), "r1c2".to_owned()],
                 vec!["r2c1".to_owned(), "r2c2".to_owned()],
             ]);
-        assert_eq!(
-            grid_spec.data_grid_rows,
-            vec![
-                vec!["r1c1".to_owned(), "r1c2".to_owned()],
-                vec!["r2c1".to_owned(), "r2c2".to_owned()],
-            ]
-        );
+        let expected = vec![
+            vec!["r1c1".to_owned(), "r1c2".to_owned()],
+            vec!["r2c1".to_owned(), "r2c2".to_owned()],
+        ];
+        assert_eq!(grid_spec.data_grid_rows.as_ref(), &expected);
     }
 
     #[test]

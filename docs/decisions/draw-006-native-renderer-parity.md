@@ -27,7 +27,7 @@ This document establishes the **normative execution contract** that every native
    The portable display-list command stream must render with visual and topological equivalence across:
    - **Win32:** Hardware-accelerated Direct2D 1.1 + DirectWrite + WIC (per DRAW-005).
    - **Linux:** GTK4 `GtkDrawingArea` + Cairo 2D vector context + Pango text layout.
-   - **macOS:** AppKit `NSView` (`NGRSCanvasView`) + Quartz 2D Core Graphics (`CGContextRef`) + Core Text (`CTFramesetterRef` / `CTLineRef`).
+   - **macOS:** AppKit `NSView` (`NRGCanvasView`) + Quartz 2D Core Graphics (`CGContextRef`) + Core Text (`CTFramesetterRef` / `CTLineRef`).
    - **Headless / Test:** `MockBackend` reference command verification and `tiny-skia` deterministic reference rasterization.
 
 2. **Inversion-of-Control Elimination (Zero Paint Callbacks):**
@@ -172,7 +172,7 @@ At 100% display scaling (standard density), 1 DIP corresponds to exactly 1.0 phy
 |---|---|---|---|
 | **Win32** | `GetDpiForWindow(hwnd)` | $\text{scale} = \frac{\text{dpi}}{96.0}$. Handled natively by Direct2D via `target.SetDpi(dpi, dpi)` or explicit transform scaling. | Origin `(0.0, 0.0)` at top-left. $Y$ increases downward. Direct2D standard. |
 | **GTK4** | `widget.scale_factor()` or `gdk_surface_get_scale_factor()` | Cairo context defaults to 1.0; backend applies `cairo_scale(cr, scale, scale)` or respects GTK4 compositor scaling. | Origin `(0.0, 0.0)` at top-left. $Y$ increases downward. Cairo standard. |
-| **Cocoa** | `window.backingScaleFactor` | Quartz 2D operates in points. AppKit points equal DIPs (1 pt = 1 DIP). Backing store scales automatically. | Origin is natively bottom-left. `NGRSCanvasView` overrides `isFlipped -> YES` so `(0.0, 0.0)` is top-left and $Y$ increases downward. |
+| **Cocoa** | `window.backingScaleFactor` | Quartz 2D operates in points. AppKit points equal DIPs (1 pt = 1 DIP). Backing store scales automatically. | Origin is natively bottom-left. `NRGCanvasView` overrides `isFlipped -> YES` so `(0.0, 0.0)` is top-left and $Y$ increases downward. |
 
 ### 5.3 Anti-Aliased Sub-Pixel Positioning
 

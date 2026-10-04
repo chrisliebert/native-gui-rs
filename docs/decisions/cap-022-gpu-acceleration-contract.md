@@ -256,7 +256,7 @@ To allow continuous integration testing of full applications using GPU viewports
   - Wire `WM_SIZE` on the child control to emit `UiEvent::GpuSurfaceResized`.
   - Implement `GpuNativeHandle::Win32` handle vendoring.
 - **Phase 3: macOS Cocoa implementation.**
-  - Replace `UnsupportedWidget("vulkan_canvas")` with a custom `NGRSMetalView : NSView`.
+  - Replace `UnsupportedWidget("vulkan_canvas")` with a custom `NGRSMetalView : NSView` (proposed; not yet implemented).
   - Configure layer-backing with `CAMetalLayer`.
   - Wire `setFrameSize:` to emit `UiEvent::GpuSurfaceResized`.
   - Implement `GpuNativeHandle::AppKit` vendoring.
