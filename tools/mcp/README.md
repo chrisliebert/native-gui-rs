@@ -41,6 +41,13 @@ cargo run -p ngrs-mcp -- --tool run_lane --args-file lane.json
 # Run a headless mock walkthrough and read its PASS/FAIL summary.
 cargo run -p ngrs-mcp -- --tool example_run --args-file example.json
 
+# Run an E2E test scenario headlessly.
+cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"notepad_save"}'
+
+# Inspect an E2E failure screenshot or tree artifact.
+cargo run -p ngrs-mcp -- --tool e2e_screenshot '{"scenario":"notepad_save"}'
+cargo run -p ngrs-mcp -- --tool e2e_tree '{"scenario":"notepad_save"}'
+
 # CI-style structural check of the table.
 cargo run -p ngrs-mcp -- --tool backlog_validate
 
