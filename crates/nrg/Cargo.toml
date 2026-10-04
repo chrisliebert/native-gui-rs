@@ -8,7 +8,7 @@ license.workspace = true
 
 [dependencies]
 nrg-core = { workspace = true }
-nrg-mock = { workspace = true, optional = true }
+nrg-mock = { workspace = true }
 nrg-gtk = { workspace = true, optional = true }
 nrg-win32 = { workspace = true, optional = true }
 nrg-cocoa = { workspace = true, optional = true }
@@ -22,10 +22,9 @@ taffy = { workspace = true }
 native-gui-rs = { path = "../nrg_shim", package = "native-gui-rs" }
 
 [features]
-default = ["serde", "mock"]
+default = ["serde"]
 serde = ["nrg-core/serde"]
-mock = ["dep:nrg-mock"]
-e2e = ["dep:nrg-mock", "nrg-mock/e2e"]
+e2e = ["nrg-mock/e2e"]
 gtk = ["dep:nrg-gtk"]
 gtk-backend = ["gtk"]
 win32 = ["dep:nrg-win32"]
