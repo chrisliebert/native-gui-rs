@@ -1142,6 +1142,176 @@ pub fn example_run(repo_root: &Path, arguments: &Value) -> ToolResult {
     execute_lane(repo_root, &lane, timeout, tail_lines)
 }
 
+/// `e2e_run(scenario, backend, timeout, tail_lines)` - runs E2E scenarios headlessly.
+pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
+    let scenario = optional_str(arguments, "scenario")?;
+    let backend = optional_str(arguments, "backend")?;
+    let timeout_secs = timeout_argument(arguments)?.unwrap_or(300);
+    let tail_lines = tail_argument(arguments)?;
+
+    let mut args = vec![
+        "test".to_owned(),
+        "--features".to_owned(),
+        "e2e".to_owned(),
+        "--lib".to_owned(),
+    ];
+
+    if let Some(sc) = &scenario {
+        for ch in sc.chars() {
+            if !ch.is_ascii_alphanumeric() && ch != '_' && ch != '-' && ch != ':' {
+                return Err(ToolError::InvalidArguments(format!(
+                    "scenario filter contains disallowed character: {ch:?}"
+                )));
+            }
+        }
+        args.push("--".to_owned());
+        args.push(sc.to_string());
+    }
+
+    let mut envs = Vec::new();
+    if let Some(b) = backend {
+        let b_lower = b.to_ascii_lowercase();
+        match b_lower.as_str() {
+            "mock" | "gtk" | "win32" | "cocoa" => envs.push(("NRG_E2E_BACKEND", b)),
+            _ => {
+                return Err(ToolError::InvalidArguments(format!(
+                    "invalid backend '{b}': expected 'mock', 'gtk', 'win32', or 'cocoa'"
+                )))
+            }
+        }
+    }
+
+    let outcome = run_process_with_env(
+        repo_root,
+        "cargo",
+        &args,
+        &envs,
+        Duration::from_secs(timeout_secs),
+        "e2e_run",
+    )?;
+
+    let summary = summarize(&read_capped(&outcome.log), tail_lines);
+    let relative_log = outcome
+        .log_path
+        .strip_prefix(repo_root)
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|_| outcome.log_path.display().to_string());
+
+    let artifacts_dir = scenario.map(|s| {
+        repo_root.join("target").join("nrg-e2e").join(&s)
+    });
+    let artifacts_exist = artifacts_dir.as_ref().map(|p| p.exists()).unwrap_or(false);
+
+    to_text(&json!({
+        "scenario": scenario,
+        "backend": backend.unwrap_or("default"),
+        "command": format!("cargo {}", args.join(" ")),
+        "status": outcome.status.label(),
+        "exit_code": outcome.exit_code,
+        "duration_ms": outcome.duration.as_millis() as u64,
+        "summary_lines": summary.summary_lines,
+        "failing_tests": summary.failing_tests,
+        "first_error": summary.first_error,
+        "tail": summary.tail,
+        "log_path": relative_log,
+        "artifacts_exist": artifacts_exist,
+    }))
+}
+
+/// `e2e_screenshot(scenario, timeout, tail_lines)` - inspects or runs an E2E screenshot artifact.
+pub fn e2e_screenshot(repo_root: &Path, arguments: &Value) -> ToolResult {
+    let scenario = optional_str(arguments, "scenario")?
+        .ok_or_else(|| ToolError::InvalidArguments("scenario is required".to_owned()))?;
+
+    for ch in scenario.chars() {
+        if !ch.is_ascii_alphanumeric() && ch != '_' && ch != '-' {
+            return Err(ToolError::InvalidArguments(format!(
+                "scenario contains disallowed character: {ch:?}"
+            )));
+        }
+    }
+
+    let artifact_path = repo_root
+        .join("target")
+        .join("nrg-e2e")
+        .join(&scenario)
+        .join("screenshot.png");
+
+    if !artifact_path.exists() {
+        let _ = e2e_run(repo_root, arguments)?;
+    }
+
+    if artifact_path.exists() {
+        let meta = std::fs::metadata(&artifact_path)
+            .map_err(|e| ToolError::Io(format!("cannot read artifact metadata: {e}")))?;
+        let rel_path = artifact_path
+            .strip_prefix(repo_root)
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| artifact_path.display().to_string());
+
+        to_text(&json!({
+            "scenario": scenario,
+            "exists": true,
+            "path": rel_path,
+            "bytes": meta.len(),
+        }))
+    } else {
+        to_text(&json!({
+            "scenario": scenario,
+            "exists": false,
+            "path": artifact_path.display().to_string(),
+            "message": "no screenshot artifact produced",
+        }))
+    }
+}
+
+/// `e2e_tree(scenario, timeout, tail_lines)` - inspects the widget hierarchy of an E2E scenario.
+pub fn e2e_tree(repo_root: &Path, arguments: &Value) -> ToolResult {
+    let scenario = optional_str(arguments, "scenario")?
+        .ok_or_else(|| ToolError::InvalidArguments("scenario is required".to_owned()))?;
+
+    for ch in scenario.chars() {
+        if !ch.is_ascii_alphanumeric() && ch != '_' && ch != '-' {
+            return Err(ToolError::InvalidArguments(format!(
+                "scenario contains disallowed character: {ch:?}"
+            )));
+        }
+    }
+
+    let tree_path = repo_root
+        .join("target")
+        .join("nrg-e2e")
+        .join(&scenario)
+        .join("widget_tree.txt");
+
+    if !tree_path.exists() {
+        let _ = e2e_run(repo_root, arguments)?;
+    }
+
+    if tree_path.exists() {
+        let content = std::fs::read_to_string(&tree_path)
+            .map_err(|e| ToolError::Io(format!("cannot read widget_tree.txt: {e}")))?;
+        let rel_path = tree_path
+            .strip_prefix(repo_root)
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| tree_path.display().to_string());
+
+        to_text(&json!({
+            "scenario": scenario,
+            "exists": true,
+            "path": rel_path,
+            "tree": content,
+        }))
+    } else {
+        to_text(&json!({
+            "scenario": scenario,
+            "exists": false,
+            "path": tree_path.display().to_string(),
+            "message": "no widget_tree.txt artifact produced",
+        }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1457,5 +1627,30 @@ mock_notepad FAIL — 1 scenario(s) failed
         assert!(killed.duration < Duration::from_secs(5));
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn e2e_tools_argument_validation() {
+        let repo = repo();
+
+        // 1. e2e_run rejects invalid scenario characters
+        let bad_run = e2e_run(&repo, &json!({ "scenario": "foo; rm -rf /" }));
+        assert!(matches!(bad_run, Err(ToolError::InvalidArguments(_))));
+
+        // 2. e2e_run rejects unknown backend
+        let bad_backend = e2e_run(&repo, &json!({ "backend": "invalid_backend" }));
+        assert!(matches!(bad_backend, Err(ToolError::InvalidArguments(_))));
+
+        // 3. e2e_screenshot requires scenario
+        let missing_sc = e2e_screenshot(&repo, &json!({}));
+        assert!(matches!(missing_sc, Err(ToolError::InvalidArguments(_))));
+
+        // 4. e2e_screenshot rejects invalid characters
+        let bad_sc = e2e_screenshot(&repo, &json!({ "scenario": "foo/bar" }));
+        assert!(matches!(bad_sc, Err(ToolError::InvalidArguments(_))));
+
+        // 5. e2e_tree requires scenario
+        let missing_tree_sc = e2e_tree(&repo, &json!({}));
+        assert!(matches!(missing_tree_sc, Err(ToolError::InvalidArguments(_))));
     }
 }

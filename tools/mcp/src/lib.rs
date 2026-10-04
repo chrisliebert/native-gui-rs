@@ -414,6 +414,48 @@ impl Server {
                     "additionalProperties": false,
                 },
             },
+            {
+                "name": "e2e_run",
+                "description": "Runs E2E test scenarios headlessly using cargo test with the e2e feature and returns status, failing tests, and artifacts. Exec class.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "scenario": { "type": "string", "description": "Scenario name or filter string." },
+                        "backend": { "type": "string", "enum": ["mock", "gtk", "win32", "cocoa"], "description": "Backend override passed via NRG_E2E_BACKEND." },
+                        "timeout": { "type": "integer", "minimum": 1, "maximum": 1800, "description": "Seconds; defaults to 300." },
+                        "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400, "description": "Log lines returned in tail; defaults to 60." },
+                    },
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "e2e_screenshot",
+                "description": "Inspects or runs an E2E scenario screenshot failure artifact. Exec class.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "scenario": { "type": "string", "description": "Scenario name whose screenshot to inspect or run." },
+                        "timeout": { "type": "integer", "minimum": 1, "maximum": 1800 },
+                        "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400 },
+                    },
+                    "required": ["scenario"],
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "e2e_tree",
+                "description": "Inspects the UI widget tree hierarchy of an E2E scenario from its artifacts or execution. Exec class.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "scenario": { "type": "string", "description": "Scenario name whose widget tree to inspect." },
+                        "timeout": { "type": "integer", "minimum": 1, "maximum": 1800 },
+                        "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400 },
+                    },
+                    "required": ["scenario"],
+                    "additionalProperties": false,
+                },
+            },
         ])
     }
 
@@ -431,6 +473,9 @@ impl Server {
             "run_lane" => verify::run_lane(&self.repo_root, arguments),
             "gallery_verify" => verify::gallery_verify(&self.repo_root, arguments),
             "example_run" => verify::example_run(&self.repo_root, arguments),
+            "e2e_run" => verify::e2e_run(&self.repo_root, arguments),
+            "e2e_screenshot" => verify::e2e_screenshot(&self.repo_root, arguments),
+            "e2e_tree" => verify::e2e_tree(&self.repo_root, arguments),
             "widget_props" => authoring::widget_props(arguments),
             "ui_snippet" => authoring::ui_snippet(arguments),
             "design_validate" => design::design_validate(&self.repo_root, arguments),
@@ -682,7 +727,10 @@ mod tests {
                 "ui_snippet",
                 "design_validate",
                 "design_to_rust",
-                "new_example_pair"
+                "new_example_pair",
+                "e2e_run",
+                "e2e_screenshot",
+                "e2e_tree"
             ]
         );
         for tool in tools {
