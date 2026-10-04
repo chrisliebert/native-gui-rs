@@ -18679,8 +18679,10 @@ mod tests {
             let state = &*ptr;
             let first = state.grid_metrics(dpi);
             let second = state.grid_metrics(dpi);
+            let first_ptr = &*first as *const GridMetrics;
+            let second_ptr = &*second as *const GridMetrics;
             assert!(
-                std::ptr::eq(&*first as *const GridMetrics, &*second as *const GridMetrics),
+                std::ptr::eq(first_ptr, second_ptr),
                 "the metrics are cached rather than rebuilt per hit test"
             );
         }
@@ -18739,8 +18741,7 @@ mod tests {
         assert_eq!(probe(10, row4_top - 5), (3, 0));
 
         // The live click path resolves through the same cached metrics.
-        let packed =
-            |x: i32, y: i32| ((x as usize) & 0xFFFF) | (((y as usize) & 0xFFFF) << 16);
+        let packed = |x: i32, y: i32| ((x as usize) & 0xFFFF) | (((y as usize) & 0xFFFF) << 16);
         // SAFETY: The live grid HWND stays valid for this synchronous click, and the pump maps the bridged selection message to a typed event.
         unsafe {
             SendMessageW(
