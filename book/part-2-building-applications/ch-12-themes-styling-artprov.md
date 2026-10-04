@@ -142,7 +142,7 @@ ui.set_background_color(header, Color::rgb(0xE8, 0xE8, 0xE8))?;
 This is also the chapter's best example of a *documented platform difference*:
 
 > **Platform note.** Win32 paints child controls via `WM_CTLCOLOR*` handlers that
-> return a brush attached to the control (a `NGRS_BG_BRUSH` window property, freed on
+> return a brush attached to the control (a `NRG_BG_BRUSH` window property, freed on
 > destroy), while GTK paints via CSS. The result: identical intent, slightly
 > different results in areas the platform computes itself — borders, focus rings,
 > disabled state tinting. Keep examples and apps tolerant of per-backend rendering

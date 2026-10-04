@@ -188,11 +188,11 @@ The Win32 backend interfaces directly with raw C APIs exposed by `windows.dll`, 
 #### Category 1: Window Properties as Ownership Slots (`SetPropW`, `GetPropW`, `RemovePropW`)
 - **Usage**: Win32 widgets store metadata and state pointers directly on the native window via `SetPropW`.
 - **Property Slots**:
-  - `NGRS_A11Y`: Accessibility snapshot (`drop_a11y_snapshot` called on destruction).
-  - `NGRS_BG_BRUSH`: GDI `HBRUSH` for control background coloring.
-  - `NGRS_CANVAS_SCENE` / `NGRS_CANVAS_SURFACE`: Retained 2D display lists and surface handles.
-  - `NGRS_IMAGE_ASSET`: Cached `HBITMAP` image buffers.
-  - `NGRS_IME_RESULT`: Active IME composition result buffers.
+  - `NRG_A11Y`: Accessibility snapshot (`drop_a11y_snapshot` called on destruction).
+  - `NRG_BG_BRUSH`: GDI `HBRUSH` for control background coloring.
+  - `NRG_CANVAS_SCENE` / `NRG_CANVAS_SURFACE`: Retained 2D display lists and surface handles.
+  - `NRG_IMAGE_ASSET`: Cached `HBITMAP` image buffers.
+  - `NRG_IME_RESULT`: Active IME composition result buffers.
 - **Safety Invariant**:
   - **Create-Then-Swap Pattern (B-556)**: When replacing a property carrying an allocation (e.g. `attach_background_brush`), the new resource is created and committed via `SetPropW` *before* the previous handle is deleted via `DeleteObject`. If `SetPropW` fails, the new handle is destroyed and the existing handle remains valid.
   - **Teardown Reclamation**: Every allocated property slot is explicitly removed via `RemovePropW` and its resource freed during `WM_DESTROY` and `Ui::remove()`.

@@ -15,7 +15,7 @@ it. Read it before debugging anything Windows-shaped.
 - Window properties: state across the static-procedure boundary.
 - Subclassing rules (`GWLP_WNDPROC`, always chain).
 - Painting: GDI canvases, `WM_CTLCOLOR*` brushes, the DataGrid's custom proc.
-- Accessibility via `WM_GETOBJECT` and the `NGRS_A11Y` snapshot.
+- Accessibility via `WM_GETOBJECT` and the `NRG_A11Y` snapshot.
 - Focus, IME, clipboard, tooltips — the platform integrations.
 - The debugging checklist.
 
@@ -144,10 +144,10 @@ on destroy:
 
 | Property | Carries | Read by |
 |---|---|---|
-| `NGRS_BG_BRUSH` | `HBRUSH` for the widget's background | `WM_CTLCOLOR*` handlers in parent procs |
-| `NGRS_CONTEXT_MENU` | the attached context-menu `HMENU` | `WM_CONTEXTMENU` handling |
-| `NGRS_CANVAS_SCENE` | an owned scene box | `WM_PAINT` canvas replay |
-| `NGRS_A11Y` | an accessibility snapshot | `WM_GETOBJECT` answers |
+| `NRG_BG_BRUSH` | `HBRUSH` for the widget's background | `WM_CTLCOLOR*` handlers in parent procs |
+| `NRG_CONTEXT_MENU` | the attached context-menu `HMENU` | `WM_CONTEXTMENU` handling |
+| `NRG_CANVAS_SCENE` | an owned scene box | `WM_PAINT` canvas replay |
+| `NRG_A11Y` | an accessibility snapshot | `WM_GETOBJECT` answers |
 
 Memory rules are part of the design: a replaced property's previous value is freed
 (e.g., the old brush deleted before storing a new one), and `WM_DESTROY` plus
@@ -161,7 +161,7 @@ release path — never a global.
 Three rules, all learned in this codebase:
 
 1. **Always chain.** Keep the original `WNDPROC` (stored as
-   `NGRS_A11Y_ORIG_PROC` or an equivalent property) and call it via
+   `NRG_A11Y_ORIG_PROC` or an equivalent property) and call it via
    `CallWindowProcW` for messages you do not consume. Composed subclasses (the
    accessibility subclass is composed with the Enter-and-cursor subclasses) must
    chain through each other in order.
@@ -182,7 +182,7 @@ Three painting stories coexist:
   editors and grid selection visuals.
 - **Backgrounds flow through `WM_CTLCOLOR*`.** The parent procedure answers
   `WM_CTLCOLORBTN`/`EDIT`/`LISTBOX`/`SCROLLBAR`/`STATIC`/`DLG` with the child's
-  `NGRS_BG_BRUSH`. This is the mechanism behind the platform note in Chapter 12:
+  `NRG_BG_BRUSH`. This is the mechanism behind the platform note in Chapter 12:
   Win32 paints backgrounds via brushes, GTK via CSS, and the visual result differs
   in exactly the details each platform owns (borders, focus rings, disabled tinting).
 
@@ -197,7 +197,7 @@ Windows accessibility here is not an afterthought — it is `IAccessible` served
 through `WM_GETOBJECT`, built from a shared snapshot:
 
 1. Every widget stores an `A11ySnapshot` (name, description, role, state) as the
-   `NGRS_A11Y` property; `set_enabled` and `set_accessible_*` update it live.
+   `NRG_A11Y` property; `set_enabled` and `set_accessible_*` update it live.
 2. `WM_GETOBJECT` answers with a COM `IAccessible` object built from that snapshot
    (`#[windows::core::implement]`, the `NgrsAccessible_Impl` wrapper).
 3. Backend-owned classes answer from their procedures; standard controls get the
@@ -268,7 +268,7 @@ implementation:
 | Create a Calendar | `UnsupportedWidget("calendar")` | Explicit refusal restores cross-target compilation (B-743); native Calendar parity remains B-723 |
 | Tooltip after `remove` | Tooltip control destroyed with the owner | Per-widget tooltip controls are owned children |
 | Background on a standard control | Parent answers `WM_CTLCOLOR*` with the child's brush | Child controls with their own painting (e.g. lists) tint only partially |
-| Context menu on any widget | `NGRS_CONTEXT_MENU` property + `TrackPopupMenuW` | The menu fires through the same `MenuItemSelected` path as the menu bar |
+| Context menu on any widget | `NRG_CONTEXT_MENU` property + `TrackPopupMenuW` | The menu fires through the same `MenuItemSelected` path as the menu bar |
 | Combo box with an attached list | List stays expanded (documented quirk) | Deliberate note in the source; avoid pop-out styles when in doubt |
 | Multiline `EDIT` text | CRLF line breaks in the control | Conversion happens at the seam; the shared model sees `\n` |
 | `Ctrl+C`/`Delete`/... with a focused `EDIT` | The stroke stays with the control; no registered accelerator fires | The control already processed the key natively, so the pump exempts the editing class (`is_text_editing_stroke`, FS-312) — mimicking GTK, where the widget claims those keys first (Chapter 9) |

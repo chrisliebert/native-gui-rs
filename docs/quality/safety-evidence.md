@@ -139,17 +139,17 @@ family below.
 ### Win32 verdicts
 
 1. **Window properties are the ownership slots.** Every property carrying an
-   allocation has exactly one reclamation path: `NGRS_A11Y`
+   allocation has exactly one reclamation path: `NRG_A11Y`
    (`drop_a11y_snapshot`, called from the standard-control subclass and from
-   `window_proc`'s `WM_DESTROY`), `NGRS_CANVAS_SCENE` / `NGRS_CANVAS_SURFACE` /
-   `NGRS_TOOLBAR_TIPS` (replace-then-drop on set, dropped in `WM_DESTROY`),
-   `NGRS_IMAGE_ASSET` (decode first, then swap and delete the previous
-   bitmap; freed in `remove()`), `NGRS_BG_BRUSH` / `NGRS_LINK_FONT` (GDI
-   objects deleted on replace and in `remove()`), `NGRS_IME_RESULT`
+   `window_proc`'s `WM_DESTROY`), `NRG_CANVAS_SCENE` / `NRG_CANVAS_SURFACE` /
+   `NRG_TOOLBAR_TIPS` (replace-then-drop on set, dropped in `WM_DESTROY`),
+   `NRG_IMAGE_ASSET` (decode first, then swap and delete the previous
+   bitmap; freed in `remove()`), `NRG_BG_BRUSH` / `NRG_LINK_FONT` (GDI
+   objects deleted on replace and in `remove()`), `NRG_IME_RESULT`
    (create-or-reuse with a reclaim-on-attach-failure arm, freed when drained
-   and on destruction), `NGRS_CONTROL_FONT` (borrowed handle owned by
-   `theme_fonts`). Flag-only properties (`NGRS_LINK`, `NGRS_CLOSE_GUARD`,
-   `NGRS_DEMO_CUBE`) and packed color properties carry no allocation.
+   and on destruction), `NRG_CONTROL_FONT` (borrowed handle owned by
+   `theme_fonts`). Flag-only properties (`NRG_LINK`, `NRG_CLOSE_GUARD`,
+   `NRG_DEMO_CUBE`) and packed color properties carry no allocation.
 2. **`GWLP_USERDATA` thin pointer** holds exactly one type, `DataGridState`:
    written by `grid_state_or_create` / `set_data_grid_model` (the replace path
    reclaims the previous box), freed in `data_grid_window_proc`'s `WM_DESTROY`;
@@ -179,7 +179,7 @@ family below.
 Resolved (B-556, fixed 2026-09-25 by the L1 win32 lane):
 `attach_background_brush` now uses `apply_widget_font`'s create-then-swap
 order - the replacement `CreateSolidBrush` is created and stored in
-`NGRS_BG_BRUSH` before the previous handle is released, and a failed store
+`NRG_BG_BRUSH` before the previous handle is released, and a failed store
 releases the replacement and keeps the previous (still-live) brush attached -
 so no path can park a freed handle in the property. The `WM_DESTROY` and
 `remove()` reclamation sites now also `RemovePropW` the slot after
