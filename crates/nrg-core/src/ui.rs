@@ -38,8 +38,8 @@ pub enum VulkanCanvasHandle {
 /// Control-flow answer for the UI event runners (`*_with` variants).
 ///
 /// [`LoopFlow::Continue`] keeps the runner going; [`LoopFlow::Exit`] stops
-/// it after the current event. The `app` bootstrap mirrors these values as
-/// `app::AppFlow` for the [`crate::App`] trait.
+/// it after the current event. The `nrg` facade's `app` module mirrors these
+/// values as `app::AppFlow` for its `App` trait.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LoopFlow {
     /// Keep dispatching events (the default).
