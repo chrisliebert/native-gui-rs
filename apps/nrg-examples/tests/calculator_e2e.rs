@@ -276,6 +276,12 @@ fn test_calculator_e2e_flow() {
     );
 
     let report = registry.run_all();
+    for res in &report.results {
+        println!("scenario: {}, status: {:?}", res.name, res.status);
+        for step in &res.steps {
+            println!("  step: {}", step);
+        }
+    }
     assert_eq!(report.total(), 1);
     assert_eq!(report.passed(), 1);
     assert_eq!(report.failed(), 0);

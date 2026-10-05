@@ -918,9 +918,13 @@ fn grid_rows_end_visible(grid: &NativeDataGrid) -> Option<bool> {
         return Some(false);
     }
     let bounds = grid.area.compute_bounds(&scroller)?;
-    let last_row_bottom = bounds.y() + row_count as f32 * DATA_GRID_ROW_HEIGHT as f32;
-    let viewport_height = scroller.height() as f32;
-    Some(bounds.y() < viewport_height && last_row_bottom > 0.0)
+    // B-873: extents in f64 - `row_count as f32` loses integer precision past
+    // 2^24 and the `bounds.y() + huge` sum absorbs the offset term; the f64
+    // product stays exact below 2^53 and cannot wrap.
+    let top = f64::from(bounds.y());
+    let last_row_bottom = top + row_count as f64 * DATA_GRID_ROW_HEIGHT;
+    let viewport_height = f64::from(scroller.height());
+    Some(top < viewport_height && last_row_bottom > 0.0)
 }
 
 /// Scrolls a grid's scrolled ancestor so `index` is its topmost visible row
@@ -1747,6 +1751,25 @@ fn move_resize_x11_child_window(
 }
 
 const GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH: i32 = 120;
+
+/// Largest content extent a data grid reports to its scrolled ancestor
+/// (B-873). `GtkDrawingArea::set_content_width`/`set_content_height` take
+/// `i32`; the extent products (`cols * 120`, `rows * 24`) are `usize`, and an
+/// unguarded `as i32` cast wraps an oversized grid's extent to a negative
+/// value (`89_478_486 * 24` truncates to `-2_147_483_632`, and every count
+/// above that flips the scroll range). Clamping keeps every extent a valid
+/// non-negative content size for any representable model.
+const GTK_DATA_GRID_MAX_CONTENT_EXTENT: i32 = i32::MAX;
+
+/// Converts a data-grid extent product (`count * unit`) into the `i32`
+/// content size GTK accepts, saturating at
+/// [`GTK_DATA_GRID_MAX_CONTENT_EXTENT`] so an oversized model clamps instead
+/// of wrapping (B-873). The `u64` product saturates before the clamp, so even
+/// a `usize::MAX` count cannot overflow the multiply.
+fn data_grid_content_extent(count: usize, unit: i32) -> i32 {
+    let extent = (count as u64).saturating_mul(unit.max(0) as u64);
+    extent.min(GTK_DATA_GRID_MAX_CONTENT_EXTENT as u64) as i32
+}
 
 fn grid_cell_at(
     area: &gtk::Widget,
@@ -4267,10 +4290,11 @@ impl Backend for GtkBackend {
                 if let Some(model) = model_ref.borrow().as_ref() {
                     let rows = model.row_count();
                     let cols = model.col_count();
-                    area.set_content_width(
-                        (cols * GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH as usize) as i32,
-                    );
-                    area.set_content_height((rows * 24) as i32);
+                    area.set_content_width(data_grid_content_extent(
+                        cols,
+                        GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH,
+                    ));
+                    area.set_content_height(data_grid_content_extent(rows, 24));
                 }
 
                 let draw_model = Rc::clone(&model_ref);
@@ -6378,9 +6402,11 @@ impl Backend for GtkBackend {
         // adapted through the shared in-memory model.
         let row_count = rows.len();
         let col_count = rows.first().map(Vec::len).unwrap_or(0);
-        grid.area
-            .set_content_width((col_count * GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH as usize) as i32);
-        grid.area.set_content_height((row_count * 24) as i32);
+        grid.area.set_content_width(data_grid_content_extent(
+            col_count,
+            GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH,
+        ));
+        grid.area.set_content_height(data_grid_content_extent(row_count, 24));
         *grid.model.borrow_mut() = Some(Box::new(nrg_core::widgets::SimpleDataGridModel {
             rows: rows.as_ref().clone(),
         }));
@@ -6405,9 +6431,11 @@ impl Backend for GtkBackend {
 
         let rows = model.row_count();
         let cols = model.col_count();
-        grid.area
-            .set_content_width((cols * GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH as usize) as i32);
-        grid.area.set_content_height((rows * 24) as i32);
+        grid.area.set_content_width(data_grid_content_extent(
+            cols,
+            GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH,
+        ));
+        grid.area.set_content_height(data_grid_content_extent(rows, 24));
 
         *grid.model.borrow_mut() = Some(model);
         grid.area.queue_draw();
@@ -7935,6 +7963,71 @@ mod tests {
             result.push(event);
         }
         result
+    }
+
+    /// B-873: extent products are clamped before the `i32` cast; the exact
+    /// count at which the unguarded expression wrapped is pinned here.
+    #[test]
+    fn data_grid_content_extent_clamps_instead_of_wrapping() {
+        assert_eq!(data_grid_content_extent(0, 24), 0);
+        assert_eq!(data_grid_content_extent(2, 24), 48);
+        assert_eq!(
+            data_grid_content_extent(3, GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
+            360
+        );
+        // The unguarded expression this helper replaced wrapped here:
+        // 89_478_486 * 24 = 2_147_483_664 -> `as i32` = -2_147_483_632.
+        assert_eq!((89_478_486usize * 24) as i32, -2_147_483_632);
+        assert_eq!(data_grid_content_extent(89_478_485, 24), 2_147_483_640);
+        assert_eq!(
+            data_grid_content_extent(89_478_486, 24),
+            GTK_DATA_GRID_MAX_CONTENT_EXTENT
+        );
+        // Columns wrap at the same kind of boundary: 17_895_697 * 120 fits,
+        // 17_895_698 * 120 = 2_147_483_760 -> negative as i32.
+        assert_eq!(
+            data_grid_content_extent(17_895_697, GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
+            2_147_483_640
+        );
+        assert_eq!(
+            data_grid_content_extent(17_895_698, GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
+            GTK_DATA_GRID_MAX_CONTENT_EXTENT
+        );
+        // A count whose product would overflow the 64-bit multiply clamps too.
+        assert_eq!(
+            data_grid_content_extent(usize::MAX, 24),
+            GTK_DATA_GRID_MAX_CONTENT_EXTENT
+        );
+    }
+
+    /// B-873: a model larger than the `i32` extent range installs and reports
+    /// a clamped, non-negative content size instead of a wrapped negative one
+    /// (pre-guard, the `usize` multiply panicked in debug builds).
+    #[test]
+    fn oversized_data_grid_model_extents_clamp_instead_of_wrapping() {
+        struct HugeGridModel;
+        impl nrg_core::widgets::DataGridModel for HugeGridModel {
+            fn row_count(&self) -> usize {
+                usize::MAX
+            }
+            fn col_count(&self) -> usize {
+                usize::MAX
+            }
+            fn value_at(&self, _row: usize, _col: usize) -> String {
+                String::new()
+            }
+        }
+
+        let mut backend = backend();
+        let id = create(&mut backend, 903, WidgetKind::DataGrid, None);
+        backend
+            .set_data_grid_model(id, Box::new(HugeGridModel))
+            .expect("oversized model installs");
+        let Some(NativeWidget::DataGrid(grid)) = backend.widgets.get(&id) else {
+            panic!("native data grid should exist");
+        };
+        assert_eq!(grid.area.content_width(), GTK_DATA_GRID_MAX_CONTENT_EXTENT);
+        assert_eq!(grid.area.content_height(), GTK_DATA_GRID_MAX_CONTENT_EXTENT);
     }
 
     #[test]
