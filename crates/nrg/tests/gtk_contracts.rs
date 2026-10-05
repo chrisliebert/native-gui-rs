@@ -840,3 +840,76 @@ fn gtk_progress_bar_allocation_is_not_degenerate_b969() {
     ui.remove(container).ok();
     ui.remove(window).ok();
 }
+
+#[test]
+fn zz_scratch_keyboard_layout_tmp() {
+    use nrg::backend::mock::MockBackend;
+    // 1. Shared geometry via the Mock backend (same shared layout engine).
+    let mut mock = Ui::new(MockBackend::default());
+    let window = mock.create(WidgetKind::Window, Some("Keyboard replica")).unwrap();
+    mock.set_size(window, 800, 600).unwrap();
+    let root = mock.create(WidgetKind::Container, None).unwrap();
+    mock.attach(window, root).unwrap();
+    mock.set_container_direction(root, nrg::ContainerDirection::Vertical).unwrap();
+    mock.set_flex_grow(root, 1.0).unwrap();
+    let label = mock.create(WidgetKind::Label, Some("Heading")).unwrap();
+    mock.attach(root, label).unwrap();
+    mock.set_position(label, 20, 16).unwrap();
+    mock.set_size(label, 760, 20).unwrap();
+    let list = mock.create(WidgetKind::DataList, None).unwrap();
+    mock.attach(root, list).unwrap();
+    mock.set_position(list, 20, 198).unwrap();
+    mock.set_min_size(list, 480, 180).unwrap();
+    let panel = mock.create(WidgetKind::TextArea, Some("panel line 1\npanel line 2")).unwrap();
+    mock.attach(root, panel).unwrap();
+    mock.set_min_size(panel, 480, 120).unwrap();
+    mock.set_flex_grow(panel, 1.0).unwrap();
+    mock.compute_layout(window, 800.0, 600.0).unwrap();
+    for (name, id) in [("root", root), ("label", label), ("list", list), ("panel", panel)] {
+        let spec = mock.widget(id).unwrap();
+        println!("MOCK {name}: size={:?} position={:?}", spec.size, spec.position);
+    }
+    println!("MOCK list min_size={:?}", mock.min_size(list));
+    println!("MOCK panel min_size={:?}", mock.min_size(panel));
+
+    // 2. GTK rendering of the same structure.
+    gtk::init().expect("GTK");
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_keyboard_tmp"));
+    let window = ui.create(WidgetKind::Window, Some("Keyboard replica")).unwrap();
+    ui.set_size(window, 800, 600).unwrap();
+    let root = ui.create(WidgetKind::Container, None).unwrap();
+    ui.attach(window, root).unwrap();
+    ui.set_container_direction(root, nrg::ContainerDirection::Vertical).unwrap();
+    ui.set_flex_grow(root, 1.0).unwrap();
+    let label = ui.create(WidgetKind::Label, Some("Heading")).unwrap();
+    ui.attach(root, label).unwrap();
+    ui.set_position(label, 20, 16).unwrap();
+    ui.set_size(label, 760, 20).unwrap();
+    let list = ui.create(WidgetKind::DataList, None).unwrap();
+    ui.attach(root, list).unwrap();
+    ui.set_position(list, 20, 198).unwrap();
+    ui.set_min_size(list, 480, 180).unwrap();
+    let panel = ui.create(WidgetKind::TextArea, Some("panel line 1\npanel line 2")).unwrap();
+    ui.attach(root, panel).unwrap();
+    ui.set_min_size(panel, 480, 120).unwrap();
+    ui.set_flex_grow(panel, 1.0).unwrap();
+    ui.set_background_color(panel, Color::rgb(245, 248, 252)).unwrap();
+    ui.show(window).unwrap();
+    for _ in 0..20 {
+        ui.dispatch_events(|_| {}).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let (w, h, pixels) = ui.backend().capture_window_rgba(window, false).unwrap();
+    let bg = [pixels[0], pixels[1], pixels[2], pixels[3]];
+    let mut painted_rows = 0;
+    for row in 0..h as usize {
+        let differs = (0..w as usize).any(|col| {
+            let i = (row * w as usize + col) * 4;
+            [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]] != bg
+        });
+        if differs {
+            painted_rows += 1;
+        }
+    }
+    println!("GTK window {w}x{h} bg={bg:?} painted_rows={painted_rows}");
+}

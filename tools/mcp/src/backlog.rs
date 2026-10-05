@@ -105,17 +105,21 @@ fn is_table_divider(line: &str) -> bool {
 }
 
 /// Reads the `B-nnn` id off a row line, matching the checker's row regex
-/// (`^\|\s*(B-\d{3})\s*\|`).
+/// (`^\|\s*(B-\d{3,})\s*\|`). The digit run is at least three wide so the table
+/// keeps working past `B-999`.
 fn id_of(line: &str) -> Option<String> {
     let rest = line.trim_start().strip_prefix('|')?.trim_start();
-    let candidate = rest.get(..5)?;
-    if !candidate.starts_with("B-") || !candidate[2..].bytes().all(|b| b.is_ascii_digit()) {
+    let digits = rest.strip_prefix("B-")?;
+    let width = digits
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(digits.len());
+    if width < 3 {
         return None;
     }
-    if !rest.get(5..)?.trim_start().starts_with('|') {
+    if !rest.get(2 + width..)?.trim_start().starts_with('|') {
         return None;
     }
-    Some(candidate.to_owned())
+    Some(rest[..2 + width].to_owned())
 }
 
 /// Validates a caller-supplied cell text: no line breaks, no raw pipes.
@@ -145,8 +149,9 @@ fn validate_cell_text(field: &str, value: &str) -> Result<(), ToolError> {
 }
 
 fn validate_id(id: &str) -> Result<(), ToolError> {
-    let shape_ok =
-        id.len() == 5 && id.starts_with("B-") && id[2..].bytes().all(|b| b.is_ascii_digit());
+    let shape_ok = id
+        .strip_prefix("B-")
+        .is_some_and(|digits| digits.len() >= 3 && digits.bytes().all(|b| b.is_ascii_digit()));
     if shape_ok {
         Ok(())
     } else {

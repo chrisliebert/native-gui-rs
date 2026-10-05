@@ -1532,6 +1532,15 @@ fn debug_dump_tree(widget: &gtk::Widget, depth: usize) {
         widget.is_visible(),
         widget.is_mapped(),
     );
+    let classes = widget
+        .css_classes()
+        .iter()
+        .map(|c| c.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    if !classes.is_empty() {
+        eprintln!("{pad}  classes: {classes}");
+    }
     let mut child = widget.first_child();
     while let Some(current) = child {
         child = current.next_sibling();
@@ -4034,6 +4043,14 @@ impl Backend for GtkBackend {
                             if std::env::var_os("NRG_DEBUG_TREE").is_some() {
                                 eprintln!("DBG tree after window size {:?}", size);
                                 debug_dump_tree(&host, 0);
+                                let delayed = host.clone();
+                                gtk::glib::timeout_add_local_once(
+                                    std::time::Duration::from_millis(1500),
+                                    move || {
+                                        eprintln!("DBG tree after 1.5s settle");
+                                        debug_dump_tree(&delayed, 0);
+                                    },
+                                );
                             }
                             refresh_container_hosts(&host);
                         }

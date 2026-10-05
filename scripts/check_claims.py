@@ -49,7 +49,7 @@ RUNTIME_BACKED_LEVELS = {
 STATUSES = {"supported", "partial", "in-development", "planned"}
 
 ID_RE = re.compile(r"^CL-\d{3}$")
-BACKLOG_ID_RE = re.compile(r"\bB-\d{3}\b")
+BACKLOG_ID_RE = re.compile(r"\bB-\d{3,}\b")
 PATH_TOKEN_RE = re.compile(r"`([^`]+)`")
 ROW_RE = re.compile(r"^\|\s*CL-")
 
@@ -73,11 +73,11 @@ def backlog_ids(path: Path) -> set[str]:
     ids: set[str] = set()
     if path.is_file():
         text = path.read_text(encoding="utf-8")
-        ids.update(re.findall(r"^\|\s*(B-\d{3})\s*\|", text, re.MULTILINE))
+        ids.update(re.findall(r"^\|\s*(B-\d{3,})\s*\|", text, re.MULTILINE))
     archive_path = path.parent / "archive" / "backlog-archive.md"
     if archive_path.is_file():
         archive_text = archive_path.read_text(encoding="utf-8")
-        ids.update(re.findall(r"^\|\s*(B-\d{3})\s*\|", archive_text, re.MULTILINE))
+        ids.update(re.findall(r"^\|\s*(B-\d{3,})\s*\|", archive_text, re.MULTILINE))
     return ids
 
 
@@ -215,7 +215,7 @@ def self_test() -> int:
         ),
         (
             "phantom backlog id fails",
-            good.replace("B-150", "B-999"),
+            good.replace("B-150", "B-999999"),
             "not a backlog row",
         ),
         (
