@@ -86,6 +86,7 @@ impl RenamerApp {
         self
     }
 
+    #[allow(dead_code)]
     pub fn enable_mutation(&mut self, allowed: bool) {
         self.mutation_allowed = allowed;
     }
