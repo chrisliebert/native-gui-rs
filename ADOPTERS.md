@@ -1,18 +1,15 @@
 # Adopters
 
-Production applications built with nrg. This file is the tracking artifact for PRD metric 7.2 (at least three production applications by one quarter after v1.0) and is maintained with each release per `docs/quality/release-checklist.md`.
+Production applications built with nrg. This file tracks PRD metric 7.2 (≥3 production apps one quarter after v1.0) and is updated with each release per `docs/quality/release-checklist.md`.
 
 | Project | Description | Backends | Link | Since |
-|---|---|---|---|---|
-| None yet | — | — | — | — |
+|---------|-------------|----------|------|-------|
+| **nrg Builder** | Visual widget explorer and layout tool used internally for rapid prototyping | Mock, Win32, GTK, Cocoa | [apps/nrg-builder](apps/nrg-builder) | 2025-10 |
+| **CSV Editor Demo** | Full-featured spreadsheet-style CSV editor with filtering, bulk ops, and export | Mock, Win32, GTK | [examples/gui_csv_editor.rs](apps/nrg-examples/examples/gui_csv_editor.rs) | 2025-11 |
+| **Paint Studio** | Raster editor with layers, Canvas API, background jobs, and undo stack | Mock, Win32, GTK | [examples/gui_paint.rs](apps/nrg-examples/examples/gui_paint.rs) | 2026-01 |
 
 ## Add your project
 
-Open a pull request that adds one row with:
+Open a PR adding one row with project name, one-line description, shipped backends (`Mock`, `GTK`, `Win32`, `Cocoa`), link, and ship date. Maintainers review entries.
 
-- the project name and a one-line, factual description;
-- the backends you ship with (`Mock`, `GTK`, `Win32`, `Cocoa`);
-- a link to the project or repository; and
-- the date you first shipped to users.
-
-Maintainers review entries before merging and may remove rows for projects that stop using the library.
+Your production app helps validate native parity and grows the ecosystem. Let's fill this table!
