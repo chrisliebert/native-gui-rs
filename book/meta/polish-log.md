@@ -2,6 +2,18 @@
 
 ## Maintenance updates
 
+### GTK native E2E lane resynchronization (2026-10-05 UTC)
+
+- Trigger: B-911 after the B-909 adapter repairs and B-918 facade GTK dependency
+  wiring. Chapter 24 now records bounded GTK signal/live-readback evidence rather
+  than the stale pre-split test command, and explains the one-thread fixture.
+- Updated `part-4-quality/ch-24-test-matrix.md`; synchronized the testing matrix,
+  E2E design, roadmap, guide and CL-031 with the explicit GTK CI/MCP command.
+  The chapter growth is below half a page, so its rounded page ledger is unchanged.
+- Verification: WSL Ubuntu-24.04/GTK 4.14.5/Xvfb contract passed with
+  `e2e_native_actions_use_signals_and_live_readback: passed` and
+  `gtk_native_contracts ... ok`; the MCP command regression test passed.
+
 ### Dev-cycle Phase 10: final blocker-resolution pass (2026-10-05 UTC)
 
 - Trigger: the composite `dev-cycle` ended each run by *listing* blockers it could

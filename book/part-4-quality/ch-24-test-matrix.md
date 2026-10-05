@@ -54,8 +54,9 @@ supports bound names and test ids, and returns session-bound elements. Mock
 actions currently include click, committed text insertion, and idempotent
 checkbox state changes; each action uses the normal event-dispatch path.
 The native seam now queries `Capability` per target and operation. GTK button
-activation, committed text insertion, checkbox changes and live readback have
-an isolated Xvfb fixture. These are semantic native paths, not hardware input;
+activation, committed text insertion, checkbox changes and live readback passed
+the repaired fixture on 2026-10-05 under WSL Ubuntu-24.04, GTK 4.14.5 and Xvfb
+(B-909/B-918/B-911). These are semantic native paths, not hardware input;
 requesting unsupported fidelity fails without performing input. Win32's
 button mapping is compile-checked here, not runtime-verified.
 
@@ -63,8 +64,14 @@ Run the focused suite with:
 
 ```bash
 cargo test --features e2e e2e::tests
-xvfb-run -a cargo test --features e2e,gtk-backend --test gtk_contracts e2e_native_actions_use_signals_and_live_readback -- --test-threads=1
+xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture
 ```
+
+The GTK CI cell runs this contract explicitly. You run both native invariants
+and E2E assertions inside `gtk_native_contracts` on one test thread, so GTK
+initialization does not race for its main context. The E2E helper prints
+`e2e_native_actions_use_signals_and_live_readback: passed`; its name is not a
+standalone test filter.
 
 These commands are also exposed to agent tooling as allowlisted `ngrs-mcp`
 lanes — `e2e_lib_tests`, `e2e_reference_suites`, `e2e_examples_check`, and the
