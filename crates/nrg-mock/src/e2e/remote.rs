@@ -35,9 +35,8 @@ const BASE64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
 /// Encodes raw bytes into a standard base64 string.
 pub fn base64_encode(data: &[u8]) -> String {
-    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
-    let chunks = data.chunks_exact(3);
-    let remainder = chunks.remainder();
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    let (chunks, remainder) = data.as_chunks::<3>();
 
     for chunk in chunks {
         let b = ((chunk[0] as u32) << 16) | ((chunk[1] as u32) << 8) | (chunk[2] as u32);
@@ -502,15 +501,15 @@ where
             Some(elem) => {
                 let id = elem.id();
                 let spec = self.driver.ui().widget(id);
-                let bounds = spec.and_then(|s| {
+                let bounds = spec.map(|s| {
                     let pos = s.position.unwrap_or((0, 0));
                     let size = s.size.unwrap_or((0, 0));
-                    Some(RemoteBounds {
+                    RemoteBounds {
                         x: pos.0,
                         y: pos.1,
                         width: size.0.max(0) as u32,
                         height: size.1.max(0) as u32,
-                    })
+                    }
                 });
                 let kind_str = spec.map(|s| format!("{:?}", s.kind));
                 let text_val = spec.and_then(|s| s.text.clone());
@@ -585,12 +584,10 @@ where
     #[cfg(feature = "serde")]
     fn execute_screenshot(&mut self, params: &Value) -> GuiResult<RemoteScreenshotResult> {
         let target = if let Some(target_val) = params.get("target") {
-            if let Some(s) = target_val.as_str() {
-                if s.eq_ignore_ascii_case("viewport") {
-                    CaptureTarget::Viewport
-                } else {
-                    CaptureTarget::Viewport
-                }
+            if target_val.is_string() {
+                // A string target always means the viewport; windows and elements are
+                // addressed by their JSON object shape.
+                CaptureTarget::Viewport
             } else if let Some(wid) = target_val.get("window").and_then(Value::as_u64) {
                 CaptureTarget::Window(WidgetId(wid))
             } else if let Some(elem_loc) = target_val.get("element") {
@@ -1049,7 +1046,7 @@ mod tests {
 
         let find_req = r#"{"jsonrpc":"2.0","id":2,"method":"FindWidget","params":{"locator":{"kind":"Button"}},"token":"token-xyz"}"#;
 
-        let find_resp = server.handle_line(&find_req);
+        let find_resp = server.handle_line(find_req);
         assert!(find_resp.contains("\"found\":true"));
         assert!(find_resp.contains("\"Client Button\""));
     }

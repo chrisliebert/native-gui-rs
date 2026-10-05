@@ -175,8 +175,12 @@ fn main() {
             .expect("refresh status");
     }
 
-    loop {
-        match ui.wait_event().expect("event loop should run") {
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_WIDGET_DATA_GRID_AUTOCLOSE_MS (or the shared
+    // NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
+    while let Ok(Some(event)) = platform_backend::wait_event_bounded(&mut ui, &autoclose) {
+        match event {
             UiEvent::WindowClosed { widget_id } if widget_id == window => break,
             UiEvent::TextChanged { widget_id, text } if widget_id == filter => {
                 table.set_filter(&text);

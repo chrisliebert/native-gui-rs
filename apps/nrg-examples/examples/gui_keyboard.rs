@@ -62,7 +62,14 @@ fn main() {
     }
 
     let mut closed = false;
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_KEYBOARD_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     while !closed {
+        if autoclose.expired() {
+            autoclose.report();
+            break;
+        }
         let mut needs_render = false;
         if let Err(err) = ui.dispatch_events(|event| match event {
             UiEvent::WindowClosed { .. } => closed = true,

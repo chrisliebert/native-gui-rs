@@ -128,6 +128,14 @@ even when the window had the requested size (B-749). Computed GTK widths now
 cap oversized requests and reduce button padding only when native minima
 exceed the available width. Unsized sliders reserve a usable track, and
 manual split panes fill their parent so both child labels appear (B-750).
+The same gallery pass caught the progress bar's flip side: a bare
+`GtkProgressBar` measures a 4 px natural height, so an unsized bar was laid out
+as a degenerate strip pinned to the window's top edge while Win32 created its
+240x24 default. Creation now floors an unsized progress bar at that same
+240x24 request (an explicit or computed size still replaces it), and the
+contract test asserts the floor. GTK's own band is still drawn by the theme:
+Adwaita paints a 4 px trough inside the 24 px control, so the platforms agree
+on the control footprint, not on the painted stripe height (B-969).
 Native geometry tests and serial re-captures cover those named regressions.
 
 A few mappings deserve a note because they reveal design decisions:

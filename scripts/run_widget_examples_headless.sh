@@ -5,6 +5,11 @@ set -euo pipefail
 # Runs each example under a per-example timeout; an app that runs an event
 # loop until its window is closed will hit the timeout, so exit 124 counts
 # as success. Any early non-zero exit is a failure.
+#
+# B-442: NGRS_EXAMPLE_AUTOCLOSE_MS bounds every example that owns its event
+# loop, so those exit cleanly (status 0) inside the deadline and the runner
+# also proves they shut down on their own. Examples on the library `app::run`
+# bootstrap ignore it and still rely on the timeout.
 
 examples=(
   gui_multi_widget
@@ -79,6 +84,12 @@ fi
 
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-20}"
 KILL_AFTER_SECONDS="${KILL_AFTER_SECONDS:-5}"
+# B-442: examples that own their event loop honor the shared autoclose, so a
+# healthy one ends by itself well inside the deadline and is reported as a
+# clean exit instead of a timeout. Examples still on the library `app::run`
+# bootstrap have no example-level hook yet and keep hitting TIMEOUT_SECONDS;
+# exit 124 stays a pass for them (the old behaviour). AUTOCLOSE_MS overrides.
+export NGRS_EXAMPLE_AUTOCLOSE_MS="${AUTOCLOSE_MS:-8000}"
 
 if [[ "${OSTYPE:-}" == linux* ]]; then
   feature="gtk-backend"
@@ -210,7 +221,7 @@ for example in "${examples[@]}"; do
   active_pid=""
 
   case "${status}" in
-    0)   echo "[pass] ${example} (clean exit)" ;;
+    0)   echo "[pass] ${example} (clean exit; autoclose ${NGRS_EXAMPLE_AUTOCLOSE_MS}ms)" ;;
     124) echo "[pass] ${example} (timed out as expected for an event loop)" ;;
     130) echo "[pass] ${example} (interrupted during shutdown)" ;;
     *)

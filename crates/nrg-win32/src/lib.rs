@@ -5756,6 +5756,7 @@ impl Backend for Win32Backend {
         use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETTEXT, WM_GETTEXTLENGTH};
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+            // SAFETY: `hwnd` is the live native handle of a widget this backend registered on the UI thread, and both messages are synchronous with the output buffer owned by this call and outliving the `WM_GETTEXT` that fills it.
             unsafe {
                 let len = SendMessageW(hwnd, WM_GETTEXTLENGTH, Some(WPARAM(0)), Some(LPARAM(0))).0 as usize;
                 let mut buf = vec![0u16; len + 1];
@@ -5773,6 +5774,7 @@ impl Backend for Win32Backend {
         const BST_CHECKED: isize = 1;
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+            // SAFETY: `hwnd` is the live native handle of a check-state widget this backend registered on the UI thread, and `BM_GETCHECK` is a synchronous read whose input and output are scalars.
             unsafe {
                 let state = SendMessageW(hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
                 return Ok(Some(state.0 == BST_CHECKED));
@@ -5787,6 +5789,7 @@ impl Backend for Win32Backend {
         const BST_CHECKED: usize = 1;
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+            // SAFETY: `hwnd` is the live native handle of the widget looked up in `self.widgets` just below; the button messages are synchronous and send scalar values only, and any `BM_CLICK` notification they raise re-enters this backend through its own pump.
             unsafe {
                 if let Some(spec) = self.widgets.get(&widget_id) {
                     if spec.kind == WidgetKind::Checkbox {
@@ -5808,6 +5811,7 @@ impl Backend for Win32Backend {
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
             let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+            // SAFETY: `wide` is a NUL-terminated UTF-16 buffer owned by this call and outlives the synchronous `EM_REPLACESEL`, and `hwnd` is the live native handle of a text widget this backend registered on the UI thread.
             unsafe {
                 SendMessageW(
                     hwnd,
@@ -5826,6 +5830,7 @@ impl Backend for Win32Backend {
         use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+            // SAFETY: `hwnd` is the live native handle of a window this backend created on the UI thread, and `WM_CLOSE` is a synchronous message that carries no pointers.
             unsafe {
                 SendMessageW(hwnd, WM_CLOSE, Some(WPARAM(0)), Some(LPARAM(0)));
                 return Ok(true);
@@ -15777,8 +15782,7 @@ mod tests {
         let rect_of = |id: WidgetId| {
             let hwnd = ui.backend().widgets.get(&id).expect("widget").hwnd;
             let mut rect = RECT::default();
-            // SAFETY: The HWND is live on the UI thread for this query and
-            // the output rect is a local value.
+            // SAFETY: The HWND is live on the UI thread for this query and the output rect is a local value.
             unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
             rect
         };
@@ -19118,8 +19122,7 @@ mod tests {
 
         // Force a real synchronous paint of the grid client area.
         let hwnd = ui.backend().widgets.get(&grid).expect("widget").hwnd;
-        // SAFETY: The grid HWND was created by this test and stays alive for
-        // the synchronous paint; no raw pointers or ABI outputs are involved.
+        // SAFETY: The grid HWND was created by this test and stays alive for the synchronous paint; no raw pointers or ABI outputs are involved.
         unsafe {
             let _ = InvalidateRect(Some(hwnd), None, true);
             let _ = UpdateWindow(hwnd);
@@ -20250,8 +20253,7 @@ mod tests {
 
         let tabs_hwnd = ui.backend().widgets.get(&tabs).expect("tabs").hwnd;
         let read_label = |index: usize| -> String {
-            // SAFETY: The tabs HWND is live on the UI thread; the buffer
-            // outlives the synchronous TCM_GETITEMW call.
+            // SAFETY: The tabs HWND is live on the UI thread and the 128-unit buffer outlives the synchronous TCM_GETITEMW call that fills it.
             unsafe {
                 let mut buffer = [0u16; 128];
                 let mut item = TCITEMW {
@@ -20376,8 +20378,7 @@ mod tests {
         let tabs_hwnd = ui.backend().widgets.get(&tabs).expect("tabs").hwnd;
         let page_one_hwnd = ui.backend().widgets.get(&page_one).expect("page").hwnd;
         let read_label = |index: usize| -> String {
-            // SAFETY: the tabs HWND is live on the UI thread; the buffer
-            // outlives the synchronous TCM_GETITEMW call.
+            // SAFETY: The tabs HWND is live on the UI thread and the 64-unit buffer outlives the synchronous TCM_GETITEMW call that fills it.
             unsafe {
                 let mut buffer = [0u16; 64];
                 let mut item = TCITEMW {

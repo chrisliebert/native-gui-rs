@@ -491,10 +491,7 @@ fn grid_budget_filter_sort_edit_and_update_oracles_cover_large_axes() {
             let ids: Vec<_> = (0..rows)
                 .filter(|r| divisor != 0 && r % divisor == 0)
                 .collect();
-            assert_eq!(
-                ids.len() as u64,
-                if divisor == 0 { 0 } else { rows / divisor }
-            );
+            assert_eq!(ids.len() as u64, rows.checked_div(divisor).unwrap_or(0));
             assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
         }
         for i in 0..1000 {

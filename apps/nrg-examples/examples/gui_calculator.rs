@@ -302,7 +302,14 @@ fn main() {
     let mut scientific_mode = true;
     let mut window_size: (i32, i32) = (318, 322);
 
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_CALCULATOR_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
+        if autoclose.expired() {
+            autoclose.report();
+            break;
+        }
         let state_for_loop = Rc::clone(&calculator_state);
         let pending_display_for_loop = Rc::clone(&pending_display);
         let mut mode_toggle: Option<bool> = None;

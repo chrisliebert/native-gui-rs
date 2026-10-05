@@ -54,8 +54,18 @@ fn main() -> GuiResult<()> {
     ui.compute_layout(window, 1024.0, 700.0)?;
     ui.show(window)?;
 
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_SQLITE_EXPLORER_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     loop {
-        match ui.wait_event()? {
+        let event = match platform_backend::wait_event_bounded(&mut ui, &autoclose)? {
+            Some(event) => event,
+            None => {
+                autoclose.report();
+                break;
+            }
+        };
+        match event {
             UiEvent::WindowClosed { widget_id } if widget_id == window => break,
             event => {
                 let _ = app.handle_event(&mut ui, event);

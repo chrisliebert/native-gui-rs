@@ -62,6 +62,7 @@ fn main() {
     automatic_flow_layout(&mut ui);
     link_and_toolbar_affordances(&mut ui);
     separator_and_grid_stacking(&mut ui);
+    cocoa_grid_cell_format_and_edit_contract(&mut ui);
     split_pane_side_by_side(&mut ui);
     empty_surfaces_keep_boundaries(&mut ui);
     accessibility_attribute_propagation_contract(&mut ui);
@@ -687,6 +688,229 @@ fn separator_and_grid_stacking(ui: &mut Ui<MacosBackend>) {
     );
 
     ui.remove(window).expect("remove rules window");
+}
+
+/// B-874: the Cocoa `DataGrid` cell formatting and in-place editing contract.
+///
+/// `GridCellAttr` formatting and the edit affordance were absent in this
+/// backend (B-866 child 5). This drives the registered `NRGTableBridge`
+/// exactly as AppKit does and asserts the native readback: the attribute
+/// colours, alignment, and bold/size font reach the `NSTextFieldCell`; the
+/// edit gate opens only for a model `GridCellEditor::Text` cell (the GTK and
+/// Win32 rule); and a commit writes `DataGridModel::set_value_at` and emits
+/// `UiEvent::GridCellEditingFinished`, the pair every native editor reports.
+/// The field-editor interaction itself (double-click, Return, Escape) stays a
+/// macOS-host observation; AppKit's own cancel path never reaches the commit
+/// hook, which is what keeps a cancelled edit a no-op.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_grid_cell_format_and_edit_contract(ui: &mut Ui<MacosBackend>) {
+    use nrg::widgets::{DataGridModel, GridCellAttr, GridCellEditor, TextAlignment};
+    use nrg::Color;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    /// Header + rows model: the header carries an attribute set, the owner
+    /// column is editable text, and the quantity column offers a `Number`
+    /// editor that this lane - like GTK and Win32 - does not open in place.
+    struct ContractModel {
+        rows: Rc<RefCell<Vec<Vec<String>>>>,
+    }
+
+    impl DataGridModel for ContractModel {
+        fn row_count(&self) -> usize {
+            self.rows.borrow().len()
+        }
+
+        fn col_count(&self) -> usize {
+            3
+        }
+
+        fn value_at(&self, row: usize, col: usize) -> String {
+            self.rows
+                .borrow()
+                .get(row)
+                .and_then(|cells| cells.get(col))
+                .cloned()
+                .unwrap_or_default()
+        }
+
+        fn get_attr(&self, row: usize, _col: usize) -> Option<GridCellAttr> {
+            (row == 0).then(|| GridCellAttr {
+                bg_color: Some(Color::rgb(0xEE, 0xEE, 0xEE)),
+                text_color: Some(Color::rgb(0x11, 0x22, 0x33)),
+                alignment: Some(TextAlignment::Right),
+                font_bold: true,
+                font_italic: false,
+                font_size: Some(18),
+            })
+        }
+
+        fn set_value_at(&mut self, row: usize, col: usize, value: String) {
+            if let Some(cell) = self
+                .rows
+                .borrow_mut()
+                .get_mut(row)
+                .and_then(|cells| cells.get_mut(col))
+            {
+                *cell = value;
+            }
+        }
+
+        fn get_editor(&self, row: usize, col: usize) -> Option<GridCellEditor> {
+            match (row, col) {
+                (1 | 2, 1) => Some(GridCellEditor::Text),
+                (1 | 2, 2) => Some(GridCellEditor::Number {
+                    min: 0,
+                    max: 9,
+                    step: 1,
+                }),
+                _ => None,
+            }
+        }
+    }
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Grid Contract"))
+        .expect("create window");
+    let grid = ui.create(WidgetKind::DataGrid, None).expect("create grid");
+    ui.attach(window, grid).expect("attach grid");
+
+    let rows = Rc::new(RefCell::new(vec![
+        vec!["Task".to_owned(), "Owner".to_owned(), "Qty".to_owned()],
+        vec!["Write book".to_owned(), "Ada".to_owned(), "3".to_owned()],
+        vec!["Ship it".to_owned(), "Grace".to_owned(), "7".to_owned()],
+    ]));
+    ui.set_data_grid_model(
+        grid,
+        Box::new(ContractModel {
+            rows: Rc::clone(&rows),
+        }),
+    )
+    .expect("install the virtual model");
+
+    // Formatting: the header attribute set reaches the native cell.
+    let header = ui
+        .backend()
+        .native_grid_cell_contract(grid, 0, 2)
+        .expect("header cell readback");
+    assert!(header.will_display_registered, "bridge draw hook");
+    assert_eq!(
+        header.background,
+        Some((0xEE, 0xEE, 0xEE)),
+        "GridCellAttr.bg_color must reach the native cell background"
+    );
+    assert_eq!(
+        header.text_color,
+        Some((0x11, 0x22, 0x33)),
+        "GridCellAttr.text_color must reach the native cell"
+    );
+    assert!(header.draws_background, "an attributed background draws");
+    assert_eq!(
+        header.alignment, 1,
+        "TextAlignment::Right must map to NSTextAlignmentRight"
+    );
+    assert!(
+        header.bold,
+        "GridCellAttr.font_bold must reach the cell font"
+    );
+    assert!(!header.italic);
+    assert_eq!(header.point_size, 18.0, "GridCellAttr.font_size in points");
+
+    // A cell without attributes keeps the lane default.
+    let plain = ui
+        .backend()
+        .native_grid_cell_contract(grid, 1, 0)
+        .expect("plain cell readback");
+    assert!(!plain.bold, "no attribute means the lane font");
+    assert_eq!(plain.alignment, 0, "the lane default stays left");
+    assert!(!plain.draws_background);
+
+    // The edit gate: only GridCellEditor::Text opens AppKit's in-place
+    // editor, exactly the GTK/Win32 rule; other editor kinds and computed
+    // cells keep the double-click as an Activated event.
+    let text_cell = ui
+        .backend()
+        .native_grid_cell_contract(grid, 1, 1)
+        .expect("text cell readback");
+    assert!(text_cell.edit_gate_registered, "bridge edit gate");
+    assert!(text_cell.cell_editable && text_cell.table_editable);
+    assert!(
+        text_cell.delegate_allows_edit,
+        "a GridCellEditor::Text cell must be editable"
+    );
+    let number_cell = ui
+        .backend()
+        .native_grid_cell_contract(grid, 1, 2)
+        .expect("number cell readback");
+    assert!(
+        !number_cell.delegate_allows_edit,
+        "a Number editor keeps the Activated double-click (GTK/Win32 parity)"
+    );
+    let computed_cell = ui
+        .backend()
+        .native_grid_cell_contract(grid, 0, 0)
+        .expect("computed cell readback");
+    assert!(
+        !computed_cell.delegate_allows_edit,
+        "a cell with no editor stays read-only"
+    );
+
+    // Commit: AppKit's data-source hook writes the model and reports the
+    // event the GTK/Win32 editors emit.
+    while let Ok(Some(_)) = ui.poll_event() {}
+    assert_eq!(
+        ui.backend().native_grid_commit_cell(grid, 1, 1, "Edited"),
+        Some(true),
+        "the bridge must answer the AppKit commit selector"
+    );
+    assert_eq!(
+        rows.borrow()[1][1],
+        "Edited",
+        "the commit must go through DataGridModel::set_value_at"
+    );
+    let mut events = Vec::new();
+    while let Ok(Some(event)) = ui.poll_event() {
+        events.push(event);
+    }
+    let edits: Vec<&UiEvent> = events
+        .iter()
+        .filter(|event| matches!(event, UiEvent::GridCellEditingFinished { .. }))
+        .collect();
+    assert_eq!(
+        edits,
+        vec![&UiEvent::GridCellEditingFinished {
+            widget_id: grid,
+            row: 1,
+            col: 1,
+            new_value: "Edited".to_owned(),
+        }],
+        "the edit commit must report GridCellEditingFinished; got {events:?}"
+    );
+
+    // A resident (model-free) grid keeps its rows read-only: the gate refuses
+    // every cell even though the column cell carries AppKit's editor.
+    let resident = ui
+        .create(WidgetKind::DataGrid, None)
+        .expect("create resident grid");
+    ui.attach(window, resident).expect("attach resident grid");
+    ui.set_data_grid_rows(
+        resident,
+        &[
+            vec!["one".to_owned(), "two".to_owned()],
+            vec!["three".to_owned(), "four".to_owned()],
+        ],
+    )
+    .expect("install resident rows");
+    let resident_cell = ui
+        .backend()
+        .native_grid_cell_contract(resident, 0, 0)
+        .expect("resident cell readback");
+    assert!(
+        !resident_cell.delegate_allows_edit,
+        "resident rows have no editor model to write through"
+    );
+
+    ui.remove(window).expect("remove grid window");
 }
 
 /// B-653: a split pane lays its two panes side by side by default (GTK/Win32

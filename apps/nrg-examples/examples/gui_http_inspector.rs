@@ -49,9 +49,16 @@ fn main() {
     let window = app.build(&mut ui).expect("build HTTP inspector UI");
     ui.show(window).expect("show window");
 
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_HTTP_INSPECTOR_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     loop {
-        let event = match ui.wait_event() {
-            Ok(ev) => ev,
+        let event = match platform_backend::wait_event_bounded(&mut ui, &autoclose) {
+            Ok(Some(ev)) => ev,
+            Ok(None) => {
+                autoclose.report();
+                break;
+            }
             Err(_) => break,
         };
         if let nrg::UiEvent::WindowClosed { .. } = event {

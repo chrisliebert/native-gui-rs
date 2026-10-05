@@ -18,6 +18,12 @@ use nrg_core::ui::{Backend, LoopFlow, Ui};
 use nrg_core::widgets::{WidgetId, WidgetKind, WidgetSpec};
 use crate::e2e::{CaptureTarget, Driver};
 
+/// Boxed event-loop handler owned by a Mock [`Driver`] during scenario runs.
+pub type MockLoopHandler = Box<dyn FnMut(&mut Ui<MockBackend>, UiEvent) -> GuiResult<LoopFlow>>;
+
+/// Boxed scenario body executed with a [`ScenarioContext`].
+pub type ScenarioRunFn = Box<dyn Fn(&mut ScenarioContext) -> GuiResult<()>>;
+
 /// Available backend implementation types for E2E scenario execution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BackendType {
@@ -321,10 +327,7 @@ pub struct ScenarioContext<'a> {
     /// The active backend type.
     pub backend_type: BackendType,
     /// Test driver managing the UI and mock/native event loops.
-    pub driver: &'a mut Driver<
-        MockBackend,
-        Box<dyn FnMut(&mut Ui<MockBackend>, UiEvent) -> GuiResult<LoopFlow>>,
-    >,
+    pub driver: &'a mut Driver<MockBackend, MockLoopHandler>,
     /// Chronological list of recorded events during this session.
     pub recorded_events: Rc<RefCell<Vec<UiEvent>>>,
     /// User-described steps executed in the scenario.
@@ -352,7 +355,7 @@ pub struct Scenario {
     /// Per-scenario timeout.
     pub timeout: Option<Duration>,
     /// The test body closure.
-    pub run_fn: Box<dyn Fn(&mut ScenarioContext) -> GuiResult<()>>,
+    pub run_fn: ScenarioRunFn,
 }
 
 impl Scenario {
@@ -476,7 +479,7 @@ impl ScenarioRegistry {
             Box::new(move |_ui: &mut Ui<MockBackend>, event: UiEvent| {
                 events_clone.borrow_mut().push(event);
                 Ok(LoopFlow::Continue)
-            }) as Box<dyn FnMut(&mut Ui<MockBackend>, UiEvent) -> GuiResult<LoopFlow>>,
+            }) as MockLoopHandler,
         );
         driver = driver.with_action_timeout(self.config.step_timeout);
 
@@ -539,10 +542,7 @@ impl ScenarioRegistry {
     fn save_artifacts(
         &self,
         name: &str,
-        driver: &mut Driver<
-            MockBackend,
-            Box<dyn FnMut(&mut Ui<MockBackend>, UiEvent) -> GuiResult<LoopFlow>>,
-        >,
+        driver: &mut Driver<MockBackend, MockLoopHandler>,
         events: &[UiEvent],
         steps: &[String],
         err_msg: &str,

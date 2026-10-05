@@ -1517,6 +1517,28 @@ fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
 /// receives input (`gui_event_dispatch`'s button/checkbox/combo row). Queueing
 /// a resize on the hosts re-measures the subtree against the size the window
 /// actually got.
+fn debug_dump_tree(widget: &gtk::Widget, depth: usize) {
+    let pad = "  ".repeat(depth);
+    let allocation = widget.allocation();
+    eprintln!(
+        "{pad}{} alloc=({},{}) {}x{} req=({},{}) visible={} mapped={}",
+        widget.type_().name(),
+        allocation.x(),
+        allocation.y(),
+        allocation.width(),
+        allocation.height(),
+        widget.width_request(),
+        widget.height_request(),
+        widget.is_visible(),
+        widget.is_mapped(),
+    );
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        child = current.next_sibling();
+        debug_dump_tree(&current, depth + 1);
+    }
+}
+
 fn refresh_container_hosts(widget: &gtk::Widget) {
     if widget.is::<gtk::ScrolledWindow>() {
         widget.queue_resize();
@@ -4009,6 +4031,10 @@ impl Backend for GtkBackend {
                         // B-975: re-resolve container allocations that were
                         // measured before the window had this size.
                         if let Some(host) = window.child() {
+                            if std::env::var_os("NRG_DEBUG_TREE").is_some() {
+                                eprintln!("DBG tree after window size {:?}", size);
+                                debug_dump_tree(&host, 0);
+                            }
                             refresh_container_hosts(&host);
                         }
                         resize_events
@@ -4719,10 +4745,8 @@ impl Backend for GtkBackend {
                 // default_widget_size (240x24); an explicit or computed size
                 // still replaces the request.
                 if spec.size.is_none() {
-                    progress_bar.set_size_request(
-                        DEFAULT_PROGRESS_BAR_SIZE.0,
-                        DEFAULT_PROGRESS_BAR_SIZE.1,
-                    );
+                    progress_bar
+                        .set_size_request(DEFAULT_PROGRESS_BAR_SIZE.0, DEFAULT_PROGRESS_BAR_SIZE.1);
                 }
                 NativeWidget::ProgressBar(progress_bar)
             }

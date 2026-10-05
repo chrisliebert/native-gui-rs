@@ -36,7 +36,11 @@ fn main() {
     ui.show(window).expect("show window");
 
     println!("Click the button to open the system font panel.");
-    ui.run_until_closed_with(|ui, event| -> GuiResult<LoopFlow> {
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_WIDGET_FONT_DIALOG_AUTOCLOSE_MS (or the shared
+    // NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
+    platform_backend::run_until_closed_with(&mut ui, &autoclose, |ui, event| -> GuiResult<LoopFlow> {
         if let UiEvent::FontSelected {
             widget_id,
             selection: Some((descriptor, _effects)),
