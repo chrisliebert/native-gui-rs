@@ -18,6 +18,13 @@ export GSK_RENDERER=cairo
 ORIGINAL_ARGS=("$@")
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Examples live in the nrg-examples workspace member; keep the legacy
+# top-level examples/ path as a fallback for older checkouts.
+if [[ -d "${ROOT_DIR}/apps/nrg-examples/examples" ]]; then
+  EXAMPLES_DIR="${ROOT_DIR}/apps/nrg-examples/examples"
+else
+  EXAMPLES_DIR="${ROOT_DIR}/examples"
+fi
 OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/linux/widgets"
 LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.0"
@@ -147,7 +154,7 @@ fi
 WINDOW_TIMEOUT="15"
 
 mapfile -t examples < <(
-  find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' \
+  find "${EXAMPLES_DIR}" -maxdepth 1 -type f -name 'gui_widget_*.rs' \
     ! -name 'gui_widget_color_dialog.rs' \
     ! -name 'gui_widget_font_dialog.rs' \
     -printf '%f\n' | sed 's/\.rs$//' | sort

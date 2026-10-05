@@ -27,9 +27,9 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 72 / 72 | 100.0% |
-| **macOS** | Cocoa | In Development | 56 / 72 | 77.8% |
-| **Linux** | GTK4 | Live Reference | 61 / 72 | 84.7% |
+| **Windows** | Win32 | Live / In-Progress | 72 / 73 | 98.6% |
+| **macOS** | Cocoa | In Development | 56 / 73 | 76.7% |
+| **Linux** | GTK4 | Live Reference | 61 / 73 | 83.6% |
 
 ## Application Examples Matrix
 
@@ -80,6 +80,7 @@ Targeted demonstration applications showcasing architectural capabilities such a
 | [Spin Control Pattern](examples-index.md#application-and-api-demonstrations)<br/>`gui_spin_control` | Composite speed and numeric controller combining checkboxes, sliders, and spin boxes with bidirectional data flow. | [<img src="screenshots/windows/widgets/gui_spin_control.png" alt="Spin Control Pattern Windows" width="240">](screenshots/windows/widgets/gui_spin_control.png) | [<img src="screenshots/macos/widgets/gui_spin_control.png" alt="Spin Control Pattern macOS" width="240">](screenshots/macos/widgets/gui_spin_control.png) | [<img src="screenshots/linux/widgets/gui_spin_control.png" alt="Spin Control Pattern Linux" width="240">](screenshots/linux/widgets/gui_spin_control.png) |
 | [Spreadsheet](reference/widget-reference.md#datagrid)<br/>`gui_spreadsheet` | Interactive spreadsheet table utilizing DataGrid inline cell editors and attributes with dynamic formula calculation. | [<img src="screenshots/windows/widgets/gui_spreadsheet.png" alt="Spreadsheet Windows" width="240">](screenshots/windows/widgets/gui_spreadsheet.png) | [<img src="screenshots/macos/widgets/gui_spreadsheet.png" alt="Spreadsheet macOS" width="240">](screenshots/macos/widgets/gui_spreadsheet.png) | [<img src="screenshots/linux/widgets/gui_spreadsheet.png" alt="Spreadsheet Linux" width="240">](screenshots/linux/widgets/gui_spreadsheet.png) |
 | [Tab Order](reference/widget-reference.md#focus-and-tab-order)<br/>`gui_taborder` | Focus traversal over a small form: creation-order tabbing that skips disabled widgets, non-focusable kinds, and `set_focusable(false)` overrides. | [<img src="screenshots/windows/widgets/gui_taborder.png" alt="Tab Order Windows" width="240">](screenshots/windows/widgets/gui_taborder.png) | [<img src="screenshots/macos/widgets/gui_taborder.png" alt="Tab Order macOS" width="240">](screenshots/macos/widgets/gui_taborder.png) | [<img src="screenshots/linux/widgets/gui_taborder.png" alt="Tab Order Linux" width="240">](screenshots/linux/widgets/gui_taborder.png) |
+| [Tray Icon](reference/widget-reference.md)<br/>`gui_tray_icon` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
 | [Vulkan Paint Surface](examples-index.md#application-and-api-demonstrations)<br/>`gui_vulkan_paint` | High-performance GPU rendering canvas embedding Vulkan graphics commands within a standard native window frame. | [<img src="screenshots/windows/widgets/gui_vulkan_paint.png" alt="Vulkan Paint Surface Windows" width="240">](screenshots/windows/widgets/gui_vulkan_paint.png) | *Unsupported (Cocoa)* | [<img src="screenshots/linux/widgets/gui_vulkan_paint.png" alt="Vulkan Paint Surface Linux" width="240">](screenshots/linux/widgets/gui_vulkan_paint.png) |
 
 ## Core Widget Matrix
@@ -165,4 +166,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-05T06:16:27.672483+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-05T20:57:46.281940+00:00 UTC.*
