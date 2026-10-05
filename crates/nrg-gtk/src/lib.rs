@@ -1544,9 +1544,13 @@ fn window_content_allocation(window: &gtk::ApplicationWindow) -> (i32, i32) {
 }
 
 /// Default native extents for unsized controls whose GTK natural size is
-/// degenerate (B-750).
+/// degenerate (B-750, B-969).
 const DEFAULT_SLIDER_TRACK_WIDTH: i32 = 160;
 const DEFAULT_SPLIT_PANE_SIZE: (i32, i32) = (320, 160);
+/// Win32 creates every `ProgressBar` at its `default_widget_size` (240x24);
+/// a bare `GtkProgressBar` measures a 4 px natural height, so an unsized bar
+/// rendered as a degenerate strip pinned to the window edge (B-969).
+const DEFAULT_PROGRESS_BAR_SIZE: (i32, i32) = (240, 24);
 
 /// Widget kinds that fill their parent box's cross axis, mirroring the Win32
 /// `layout_plan` rule (`fills_cross_axis`): layout containers and the row
@@ -4709,6 +4713,17 @@ impl Backend for GtkBackend {
             WidgetKind::ProgressBar => {
                 let progress_bar = gtk::ProgressBar::new();
                 progress_bar.set_fraction(parse_progress_fraction(spec));
+                // B-969: GTK's bare progress bar measures height 4, so an
+                // unsized bar was allocated a degenerate strip pinned to the
+                // window's top edge. Floor unsized bars at the Win32
+                // default_widget_size (240x24); an explicit or computed size
+                // still replaces the request.
+                if spec.size.is_none() {
+                    progress_bar.set_size_request(
+                        DEFAULT_PROGRESS_BAR_SIZE.0,
+                        DEFAULT_PROGRESS_BAR_SIZE.1,
+                    );
+                }
                 NativeWidget::ProgressBar(progress_bar)
             }
             WidgetKind::DataList => {
