@@ -108,18 +108,29 @@ def parse_log(out: str) -> list[dict]:
     return commits
 
 
-def load_allowlist(repo: Path) -> dict[str, str]:
-    """Map commit sha -> reason for incidents already triaged and repaired."""
+def load_allowlist(repo: Path) -> list[tuple[str, str | None, str]]:
+    """Map commit sha (and optional path) -> reason for incidents already triaged.
+
+    Supports path-scoped entries: `<commit-sha> <path> <reason>` (B-901)
+    as well as legacy commit-wide entries: `<commit-sha> <reason>`.
+    """
     path = repo / "scripts" / ALLOWLIST_NAME
-    allowed: dict[str, str] = {}
+    allowed: list[tuple[str, str | None, str]] = []
     if not path.is_file():
         return allowed
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
+        parts = line.split(None, 2)
+        if len(parts) == 3:
+            sha, target_path, reason = parts
+            norm_target = target_path.replace("\\", "/").strip("/")
+            if "/" in norm_target or "." in norm_target:
+                allowed.append((sha.lower(), norm_target, reason.strip()))
+                continue
         sha, _, reason = line.partition(" ")
-        allowed[sha.lower()] = reason.strip()
+        allowed.append((sha.lower(), None, reason.strip()))
     return allowed
 
 
@@ -133,16 +144,24 @@ def path_exists_in_commit(repo: Path, sha: str, path: str) -> bool:
     return result.returncode == 0
 
 
-def is_allowlisted(sha: str, allowlist: dict[str, str]) -> bool:
+def is_allowlisted(
+    sha: str, path: str, allowlist: list[tuple[str, str | None, str]]
+) -> bool:
     """Allowlist entries may be abbreviated commit shas (at least 7 characters).
 
-    Shorter prefixes are ignored rather than honoured: a two-character prefix
-    would silently suppress unrelated commits.
+    If path is specified in the allowlist entry, it must match the finding's path.
+    If path is None in the allowlist entry (legacy commit-wide entry), any path
+    in that commit matches.
+    Shorter prefixes (< 7 chars) are ignored rather than honoured: a two-character
+    prefix would silently suppress unrelated commits.
     """
     lowered = sha.lower()
-    return any(
-        len(prefix) >= 7 and lowered.startswith(prefix) for prefix in allowlist
-    )
+    norm_path = path.replace("\\", "/").strip("/")
+    for prefix, allowed_path, _reason in allowlist:
+        if len(prefix) >= 7 and lowered.startswith(prefix):
+            if allowed_path is None or norm_path == allowed_path:
+                return True
+    return False
 
 
 def load_path_allowlist(repo: Path) -> set[str]:
@@ -211,7 +230,7 @@ def find_findings(
     scan_last: int,
     ratio: float = DEFAULT_RATIO,
     min_deleted: int = DEFAULT_MIN_DELETED,
-) -> tuple[list[dict], dict[str, str], int]:
+) -> tuple[list[dict], list[tuple[str, str | None, str]], int]:
     """Return (findings, allowlist, commits_examined).
 
     A zero commit count means the history is shallow (a depth-1 clone of a
@@ -269,7 +288,7 @@ def find_findings(
                     "path": entry["path"],
                     "added": entry["added"],
                     "deleted": entry["deleted"],
-                    "known": is_allowlisted(commit["sha"], allowlist),
+                    "known": is_allowlisted(commit["sha"], entry["path"], allowlist),
                 }
             )
     return findings, allowlist, len(commits)
@@ -328,11 +347,47 @@ def run_self_test() -> int:
             problems.append("a short allowlist prefix suppressed a real finding")
         (repo / "scripts" / ALLOWLIST_NAME).unlink()
 
+        # B-901: Path-scoped allowlisting in multi-file commits.
+        # Create a commit that guts two files: gutted_a.rs and gutted_b.rs.
+        (repo / "gutted_a.rs").write_text("".join(f"a_{i} = 1\n" for i in range(100)), encoding="utf-8")
+        (repo / "gutted_b.rs").write_text("".join(f"b_{i} = 1\n" for i in range(100)), encoding="utf-8")
+        git(repo, "add", "-A")
+        git(repo, "commit", "--quiet", "-m", "seed-multi")
+
+        (repo / "gutted_a.rs").write_text("// stub a\n", encoding="utf-8")
+        (repo / "gutted_b.rs").write_text("// stub b\n", encoding="utf-8")
+        git(repo, "add", "-A")
+        git(repo, "commit", "--quiet", "-m", "gutted-multi")
+        multi_sha = git(repo, "rev-parse", "HEAD").strip()
+
+        # Allowlist ONLY gutted_a.rs using path-scoped syntax: <sha> <path> <reason>
+        (repo / "scripts" / ALLOWLIST_NAME).write_text(
+            f"{multi_sha[:8]} gutted_a.rs repaired in next commit\n", encoding="utf-8"
+        )
+        multi_findings, _allow, _ = find_findings(repo, scan_last=1)
+        known_paths = {f["path"] for f in multi_findings if f["known"]}
+        unknown_paths = {f["path"] for f in multi_findings if not f["known"]}
+
+        if known_paths != {"gutted_a.rs"}:
+            problems.append(f"expected gutted_a.rs to be known, got {known_paths}")
+        if unknown_paths != {"gutted_b.rs"}:
+            problems.append(f"expected gutted_b.rs to be unknown/flagged, got {unknown_paths}")
+
+        # Test fallback commit-wide syntax: <sha> <reason>
+        (repo / "scripts" / ALLOWLIST_NAME).write_text(
+            f"{multi_sha[:8]} blanket allowlist for all paths\n", encoding="utf-8"
+        )
+        blanket_findings, _allow, _ = find_findings(repo, scan_last=1)
+        if any(not f["known"] for f in blanket_findings):
+            problems.append("blanket allowlist failed to match all paths in commit")
+
+        (repo / "scripts" / ALLOWLIST_NAME).unlink()
+
         if problems:
             for problem in problems:
                 print(f"self-test FAIL: {problem}")
             return 1
-        print("content_shrink self-test: OK (gutted flagged; edit, delete and rename clean)")
+        print("content_shrink self-test: OK (gutted flagged; edit, delete, rename, and path-allowlist clean)")
         return 0
 
 
@@ -342,9 +397,9 @@ def main() -> int:
     parser.add_argument(
         "--scan-last",
         type=int,
-        default=1,
+        default=10,
         metavar="N",
-        help="newest N commits to examine (default 1)",
+        help="newest N commits to examine (default 10)",
     )
     parser.add_argument("--ratio", type=float, default=DEFAULT_RATIO, help="deleted/added ratio")
     parser.add_argument(
