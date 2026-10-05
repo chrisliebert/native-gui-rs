@@ -423,20 +423,68 @@ model-owned slot) is deliberately left to B-917 - this record only fixes the
 model-side contract: non-blocking `value_at`, a repaint signal, and an
 apply-through-handle drain path.
 
-### 12.2 Deferred
+### 12.2 Landed: native band bracketing and worker protocol decision (B-917, 2026-10-05)
 
-- **Provider verification and integration** (GTK/Win32/Cocoa): each native
-  paint path must bracket its read pass with
-  `pin_visible_band`/`clear_pinned_band`, and the culled read pass with a
-  windowed provider must be verified on its lane (Win32 on Windows, GTK
-  under Linux/Xvfb, Cocoa on macOS). Split off as backlog row **B-917**.
+- **Trait surface.** `DataGridModel` gains two defaulted methods:
+  `pin_visible_band(first_row, count)` and `clear_pinned_band()`. The
+  default is a no-op, so every eager model (the Win32 editor model, the
+  spreadsheet and CSV-editor models, the Mock fixtures) is unchanged;
+  `WindowedDataGridModel` forwards both to its handle. A backend brackets
+  its read pass with the pair; `count == 0` clears, and a later pin
+  replaces the previous band.
+- **Win32.** The custom `WM_PAINT` cell loop brackets its four draw loops
+  (the scrolling band, plus frozen rows while the intervals touch) with the
+  trait pair. Runtime evidence:
+  `crates/nrg-win32` `data_grid_paint_pins_visible_band_and_reads_only_visible_rows`
+  forces a real paint of a 1,000-row windowed provider and asserts one
+  pin/clear per pass, every requested row inside the pinned band, one
+  request per visible row (deduped while in flight), no off-screen fetch,
+  and zero resident rows afterwards - the paint never blocks.
+- **GTK.** The `DrawingArea` draw func brackets its four cell loops
+  identically. Runtime evidence under Xvfb/GTK4:
+  `data_grid_draw_pass_pins_visible_band_and_stays_non_blocking` renders a
+  realized grid through `gtk::WidgetPaintable` and asserts the same
+  invariants against a spy provider.
+- **Mock.** `crates/nrg-mock/tests/windowed_datagrid.rs`
+  `band_pinned_through_the_retained_trait_object_refuses_mid_pass_eviction`
+  proves that a band pinned through the backend-retained trait object
+  refuses a mid-pass eviction (`WindowedDeliveryRejection::NoEvictableVictim`)
+  and that releasing the band restores normal LRU eviction.
+- **Cocoa: no bracket, by measurement.** AppKit's grid reads are per-cell
+  `objectValueForTableColumn:row:` callbacks on the main thread
+  (`crates/nrg-cocoa/src/lib.rs` `table_object_value`); there is no
+  backend-owned multi-read pass to bracket, and pinning the single row a
+  callback serves would protect nothing (the returned string is owned
+  before any other main-thread work can run). Windowed providers remain
+  correct on Cocoa because `value_at` is non-blocking and AppKit asks only
+  for visible cells. Runtime verification stays macOS-gated; only the
+  off-Mac cross-target compile is exercised here.
+- **Worker protocol decision.** No `TaskCommand` row-fetch variant is
+  added. The fetch hook stays an app callback: the app routes the request
+  to its worker through the cloneable, `Send + Sync` `UiProxy` (or any
+  channel), wakes a parked UI loop with the existing wake hook, and applies
+  results on the UI thread by calling
+  `WindowedDataGridHandle::deliver_row` from its drain. This keeps the
+  model contract free of `Ui` vocabulary and keeps `TaskCommand` focused on
+  widget mutations; a typed row-fetch variant stays a deliberate
+  non-decision until adoption shows a need for library-owned delivery.
+- **Honesty.** No capacity or performance claim is attached. The GTK
+  runtime evidence ran under Xvfb and the Win32 evidence natively; Cocoa
+  runtime evidence and the W2-L measurement bundle remain outstanding, as
+  recorded below.
+
+### 12.3 Deferred
+
+- **Cocoa runtime evidence**: the per-cell data-source path is integrated
+  by measurement (see §12.2), but no windowed provider has run against a
+  live AppKit table; the off-Mac lane is compile-only.
 - File-backed T2 sources, per-row metadata hooks, and the editing/keyed
   interaction of §11 item 4 remain undesigned contracts (editing is outside
   the lazy contract; the trait defaults hold).
 - **No capacity, performance, or million-row claim is attached to this
   landing.** Measurement stays gated on the W2-L evidence bundle (§9 L4,
-  §10); no lazy-profile claim may be published until B-917 and that bundle
-  are complete.
+  §10); no lazy-profile claim may be published until that bundle is
+  complete.
 
 ## References
 
