@@ -193,10 +193,7 @@ impl CsvEditorDocument {
                 IndexStatus::Provisional { .. } => {}
                 IndexStatus::Failed { reason, .. } => {
                     return Err(DocumentError::Parse(super::parser::ParseError::Storage(
-                        super::storage::StorageError::Io(std::io::Error::new(
-                            std::io::ErrorKind::Other,
-                            reason,
-                        )),
+                        super::storage::StorageError::Io(std::io::Error::other(reason)),
                     )));
                 }
             }

@@ -80,6 +80,7 @@ impl RenamerApp {
         }
     }
 
+    #[allow(dead_code)] // constructed by the gui_batch_renamer example binary; dead in the batch_renamer test unit
     pub fn with_mutation(mut self, allowed: bool) -> Self {
         self.mutation_allowed = allowed;
         self

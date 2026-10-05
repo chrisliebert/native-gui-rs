@@ -58,7 +58,7 @@ fn test_inspector_ui_creation_and_events() -> GuiResult<()> {
     assert!(ui.widget_count() >= 15);
 
     // Initial state check
-    let ids = app.ids.as_ref().expect("widget IDs stored").clone();
+    let ids = *app.ids.as_ref().expect("widget IDs stored");
     assert_eq!(ids.window, window);
 
     // Simulate clicking add header

@@ -70,9 +70,10 @@ fn child<B: Backend>(
 
 impl LogViewerApp {
     pub fn with_file(path: Option<PathBuf>) -> Self {
-        let mut app = Self::default();
-        app.path = path;
-        app
+        Self {
+            path,
+            ..Self::default()
+        }
     }
 
     pub fn open_file<B: Backend>(&mut self, ui: &mut Ui<B>, path: PathBuf) -> GuiResult<()> {

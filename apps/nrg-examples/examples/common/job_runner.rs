@@ -608,7 +608,7 @@ pub fn spawn_real_job(
             let tx = stream_tx.clone();
             reader_handles.push(thread::spawn(move || {
                 let reader = BufReader::new(out);
-                for line in reader.lines().flatten() {
+                for line in reader.lines().map_while(Result::ok) {
                     if tx.send((StreamKind::Stdout, line)).is_err() {
                         break;
                     }
@@ -619,7 +619,7 @@ pub fn spawn_real_job(
             let tx = stream_tx.clone();
             reader_handles.push(thread::spawn(move || {
                 let reader = BufReader::new(err);
-                for line in reader.lines().flatten() {
+                for line in reader.lines().map_while(Result::ok) {
                     if tx.send((StreamKind::Stderr, line)).is_err() {
                         break;
                     }

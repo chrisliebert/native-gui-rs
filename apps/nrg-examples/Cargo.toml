@@ -71,3 +71,6 @@ required-features = ["e2e"]
 name = "wizard_e2e"
 required-features = ["e2e"]
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(test_standalone)'] }
+

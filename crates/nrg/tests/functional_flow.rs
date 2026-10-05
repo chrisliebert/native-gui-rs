@@ -3040,7 +3040,7 @@ Text after image"))
     let image = RichTextImage::new(17, "diagram.png", Some(600));
 
     assert!(ui.widget(rich_text).unwrap().rich_text_images.is_empty());
-    ui.set_rich_text_images(rich_text, &[image.clone()]).unwrap();
+    ui.set_rich_text_images(rich_text, std::slice::from_ref(&image)).unwrap();
 
     let spec = ui.widget(rich_text).unwrap();
     assert_eq!(spec.rich_text_images.len(), 1);
