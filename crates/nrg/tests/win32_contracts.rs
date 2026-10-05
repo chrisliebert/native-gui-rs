@@ -111,3 +111,104 @@ fn win32_native_contract_invariants() {
         "Remove cascade must leave only the slider in the native record"
     );
 }
+
+/// CAP-006 (B-979): Win32 system tray contract.
+///
+/// The phases that touch the shell are host-gated (a Windows host without a
+/// notification area must refuse, not panic); the capability gate and the
+/// icon-byte validation are deterministic on any Windows host.
+#[test]
+fn win32_system_tray_contract() {
+    use nrg::{Backend, TrayIconId, TrayIconSpec};
+
+    let mut ui =
+        Ui::new(Win32Backend::new("com.nrg.tests.win32_tray").expect("initialize Win32 backend"));
+
+    // Phase 1: the capability gate refuses cleanly when the tray is disabled,
+    // and reports the same typed error name the GTK backend uses for its gate.
+    std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", "1");
+    assert!(!Win32Backend::tray_icon_supported());
+    let refused = ui.create_tray_icon("Disabled");
+    std::env::remove_var("NRG_DISABLE_SYSTEM_TRAY");
+    assert_eq!(
+        refused,
+        Err(GuiError::UnsupportedCapability(
+            "shell_notify_icon".to_owned()
+        ))
+    );
+    assert_eq!(ui.backend().tray_icon_count(), 0);
+    assert!(!ui.backend().has_tray_icon(TrayIconId(1)));
+
+    // Phase 2: raw icon bytes that are not a whole square of RGBA8 pixels are
+    // rejected with the contract's typed dimension error, before any shell
+    // call is made. The capability override keeps this phase independent of a
+    // running notification area.
+    std::env::set_var("NRG_FORCE_SYSTEM_TRAY", "1");
+    let invalid_icon = TrayIconSpec::new(TrayIconId(7), "bytes").with_icon_bytes(vec![1, 2, 3]);
+    assert_eq!(
+        ui.backend_mut().create_tray_icon(&invalid_icon),
+        Err(GuiError::Backend("Invalid tray icon dimensions".to_owned()))
+    );
+    assert_eq!(ui.backend().tray_icon_count(), 0);
+    std::env::remove_var("NRG_FORCE_SYSTEM_TRAY");
+
+    // Phase 3: on a host with a notification area, the full lifecycle mirrors
+    // the shared Ui spec into the native record. A shell-less host is allowed
+    // to refuse; the probe and the call never disagree about the error type.
+    if !Win32Backend::tray_icon_supported() {
+        return;
+    }
+    let tray_id = match ui.create_tray_icon("NRG Tray Contract") {
+        Ok(id) => id,
+        Err(GuiError::UnsupportedCapability(_)) => return,
+        Err(error) => panic!("unexpected tray registration failure: {error:?}"),
+    };
+    assert!(ui.backend().has_tray_icon(tray_id));
+    assert_eq!(
+        ui.backend().tray_icon_tooltip(tray_id).as_deref(),
+        Some("NRG Tray Contract")
+    );
+    assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(None));
+    assert_eq!(ui.backend().tray_icon_visible(tray_id), Some(true));
+    assert!(ui.backend().tray_icon_is_registered(tray_id));
+
+    // The tray icon is a Ui-level service: it never enters the widget tree.
+    assert_eq!(ui.widget_count(), 0);
+
+    ui.set_tray_icon_tooltip(tray_id, "Syncing 42%")
+        .expect("update tooltip");
+    assert_eq!(
+        ui.backend().tray_icon_tooltip(tray_id).as_deref(),
+        Some("Syncing 42%")
+    );
+
+    let menu = ui.create_menu().expect("create tray menu");
+    let _item = ui.add_menu_item(menu, "Exit").expect("add menu item");
+    ui.set_tray_icon_menu(tray_id, Some(menu))
+        .expect("attach menu");
+    assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(Some(menu)));
+    ui.set_tray_icon_menu(tray_id, None).expect("detach menu");
+    assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(None));
+
+    ui.set_tray_icon_visible(tray_id, false).expect("hide icon");
+    assert_eq!(ui.backend().tray_icon_visible(tray_id), Some(false));
+    ui.set_tray_icon_visible(tray_id, true).expect("show icon");
+    assert_eq!(ui.backend().tray_icon_visible(tray_id), Some(true));
+
+    // Updates for an icon the backend does not hold are typed refusals, the
+    // same shape the GTK backend reports.
+    assert!(matches!(
+        ui.set_tray_icon_tooltip(TrayIconId(424_242), "missing"),
+        Err(GuiError::WidgetNotFound(424_242))
+    ));
+    assert!(matches!(
+        ui.set_tray_icon_menu(TrayIconId(424_242), None),
+        Err(GuiError::WidgetNotFound(424_242))
+    ));
+
+    // Destruction removes the shell registration and the native record.
+    ui.destroy_tray_icon(tray_id).expect("destroy tray icon");
+    assert!(!ui.backend().has_tray_icon(tray_id));
+    assert_eq!(ui.backend().tray_icon_count(), 0);
+    assert!(!ui.backend().tray_icon_is_registered(tray_id));
+}

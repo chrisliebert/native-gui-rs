@@ -209,18 +209,26 @@ if [[ "${#EXAMPLE_FILTERS[@]}" -gt 0 ]]; then
   done
 else
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "widgets" ]]; then
-    # Color and font dialogs are Cocoa-only until GTK picker mappings land.
+    # B-968: mirrors the Win32 lane's widget list. Color and font dialogs stay
+    # out of the list because their examples are Cocoa-only
+    # (cfg(target_os = "macos")) until GTK picker mappings land, so the Linux
+    # lane cannot capture them and their cells remain pending.
     while IFS= read -r f; do examples+=("$f"); done < <(find "${EXAMPLES_DIR}" -maxdepth 1 -type f -name 'gui_widget_*.rs' ! -name 'gui_widget_color_dialog.rs' ! -name 'gui_widget_font_dialog.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
+    # gui_dialog_confirm is widget-category but does not use the gui_widget_
+    # prefix, so the glob above misses it.
+    if [[ -f "${EXAMPLES_DIR}/gui_dialog_confirm.rs" ]]; then
+      examples+=("gui_dialog_confirm")
+    fi
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
-    for app in gui_todo_board gui_file_manager gui_batch_renamer gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery gui_example_browser; do
+    for app in gui_todo_board gui_file_manager gui_batch_renamer gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery gui_example_browser gui_csv_editor gui_http_inspector gui_job_runner gui_log_viewer gui_markpad gui_sqlite_explorer; do
       if [[ -f "${EXAMPLES_DIR}/${app}.rs" ]]; then
         examples+=("${app}")
       fi
     done
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "demos" ]]; then
-    for demo in gui_multi_widget gui_spin_control gui_declarative_demo gui_event_dispatch gui_menu_example gui_vulkan_paint gui_background_tasks gui_taborder gui_keyboard gui_access gui_artprov gui_socket_chat; do
+    for demo in gui_multi_widget gui_spin_control gui_declarative_demo gui_event_dispatch gui_menu_example gui_vulkan_paint gui_background_tasks gui_taborder gui_keyboard gui_access gui_artprov gui_socket_chat gui_form_validation gui_multi_state_tabs gui_tray_icon; do
       if [[ -f "${EXAMPLES_DIR}/${demo}.rs" ]]; then
         examples+=("${demo}")
       fi
@@ -532,7 +540,7 @@ prepare_gallery_fixture() {
 }
 
 for example in "${examples[@]}"; do
-  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_batch_renamer|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery|gui_example_browser)$ ]]; then
+  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_batch_renamer|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery|gui_example_browser|gui_csv_editor|gui_http_inspector|gui_job_runner|gui_log_viewer|gui_markpad|gui_sqlite_explorer)$ ]]; then
     dest_file="${OUTPUT_DIR}/apps/${example}.png"
   else
     dest_file="${OUTPUT_DIR}/widgets/${example}.png"

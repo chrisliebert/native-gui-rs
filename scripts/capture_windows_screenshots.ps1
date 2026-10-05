@@ -587,10 +587,14 @@ foreach ($ex in $TargetExamples) {
     )
     if ($ex -in $e2eScenarios) {
         Write-Host "  Executing E2E scenario capture for $ex..."
+        # The seeder writes the canonical apps/ or widgets/ asset and nothing
+        # at the lane root (B-977); verify exactly what it produced.
+        $e2eSubfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
+        $e2eDest = Join-Path $e2eSubfolder "$ex.png"
         try {
             $e2eProc = Start-Process -FilePath "cargo" -ArgumentList "test --features e2e,windows-backend --test e2e_gallery_scenarios test_seed_windows_gallery_captures -- --nocapture" -Wait -NoNewWindow -PassThru
-            if ($e2eProc.ExitCode -eq 0 -and (Test-Path "$OutputDir\$ex.png")) {
-                Write-Host "  [OK] E2E scenario captured: $OutputDir\$ex.png" -ForegroundColor Green
+            if ($e2eProc.ExitCode -eq 0 -and (Test-Path $e2eDest)) {
+                Write-Host "  [OK] E2E scenario captured: $e2eDest" -ForegroundColor Green
                 $SuccessCount++
                 continue
             }
@@ -744,7 +748,6 @@ foreach ($ex in $TargetExamples) {
 
         $subfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
         $destPath = Join-Path $subfolder "$ex.png"
-        $rootDestPath = Join-Path $BaseOutDir "$ex.png"
         $captured = $false
 
         if (-not $FullScreen) {
@@ -826,7 +829,6 @@ foreach ($ex in $TargetExamples) {
                 }
 
                 $bmp.Save($destPath, [System.Drawing.Imaging.ImageFormat]::Png)
-                $bmp.Save($rootDestPath, [System.Drawing.Imaging.ImageFormat]::Png)
                 $bmp.Dispose()
                 $captured = $true
                 Write-Host "  [OK] Saved window capture -> $destPath" -ForegroundColor Green
@@ -839,7 +841,6 @@ foreach ($ex in $TargetExamples) {
             $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
             $graphics.Dispose()
             $bmp.Save($destPath, [System.Drawing.Imaging.ImageFormat]::Png)
-            $bmp.Save($rootDestPath, [System.Drawing.Imaging.ImageFormat]::Png)
             $bmp.Dispose()
             $captured = $true
             Write-Host "  [OK] Saved full screen capture (-FullScreen) -> $destPath" -ForegroundColor Green
@@ -885,9 +886,7 @@ foreach ($ex in $TargetExamples) {
                     else {
                         Start-Sleep -Milliseconds 800
                         $previewDest = Join-Path $subfolder "${ex}_preview.png"
-                        $previewRootDest = Join-Path $BaseOutDir "${ex}_preview.png"
                         if (Save-PrintWindowCapture $previewHwnd $previewDest) {
-                            [System.IO.File]::Copy($previewDest, $previewRootDest, $true)
                             Write-Host "  [OK] Saved preview capture -> $previewDest" -ForegroundColor Green
                         }
                         else {
