@@ -1,5 +1,7 @@
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::rc::Rc;
 use std::sync::Arc;
-
 
 use crate::access::AccessibilitySpec;
 use crate::artprov::IconRole;
@@ -1427,6 +1429,19 @@ pub trait DataGridModel {
     /// Returns the string value for a given cell.
     fn value_at(&self, row: usize, col: usize) -> String;
 
+    /// Reports whether the row's cells are already resident, so a backend
+    /// can repaint precisely when a lazily-loaded row arrives instead of on
+    /// every drain (B-891; `docs/design/datagrid-model-tiers.md` §8).
+    ///
+    /// The default is `true`: every eager model answers reads immediately,
+    /// so nothing it serves can be "not loaded yet". A lazy model such as
+    /// [`WindowedDataGridModel`] overrides this with `false` for in-range
+    /// rows whose payload has not been applied yet; `value_at` for those
+    /// rows returns the model's placeholder until the fetch is delivered.
+    fn is_row_resident(&self, _row: usize) -> bool {
+        true
+    }
+
     // Phase 2: Formatting
     fn get_attr(&self, _row: usize, _col: usize) -> Option<GridCellAttr> {
         None
@@ -1470,6 +1485,463 @@ impl DataGridModel for SimpleDataGridModel {
             .cloned()
             .unwrap_or_default()
     }
+}
+
+/// Configuration for a [`WindowedDataGridModel`]'s resident window (B-891).
+///
+/// The resident window is bounded by **count and bytes**; whichever bound is
+/// reached first forces an eviction, so capacity is never inferred from
+/// `row_count` (design `docs/design/datagrid-model-tiers.md` §5.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowedDataGridConfig {
+    /// Maximum number of rows that may be resident at once. Values below 1
+    /// are clamped to 1 by [`Self::new`].
+    pub max_resident_rows: usize,
+    /// Maximum payload bytes summed across all resident rows. Values below
+    /// 1 are clamped to 1 by [`Self::new`]. A row's payload is the sum of
+    /// [`String::len`] over its (truncated to `col_count`) cells.
+    pub max_resident_bytes: usize,
+    /// Cell text [`DataGridModel::value_at`] returns for an in-range row
+    /// whose payload is not resident yet. Out-of-range coordinates return an
+    /// empty string instead, never the placeholder.
+    pub placeholder: String,
+}
+
+impl WindowedDataGridConfig {
+    /// Creates a config with the default `"…"` placeholder.
+    pub fn new(max_resident_rows: usize, max_resident_bytes: usize) -> Self {
+        Self {
+            max_resident_rows: max_resident_rows.max(1),
+            max_resident_bytes: max_resident_bytes.max(1),
+            placeholder: "…".to_owned(),
+        }
+    }
+
+    /// Overrides the placeholder returned for non-resident in-range cells.
+    pub fn with_placeholder(mut self, placeholder: impl Into<String>) -> Self {
+        self.placeholder = placeholder.into();
+        self
+    }
+}
+
+/// Outcome of [`WindowedDataGridHandle::deliver_row`] (B-891).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WindowedDelivery {
+    /// The row became resident. `evicted` lists the rows dropped to honor
+    /// the count/byte bounds, least-recently-used first.
+    Applied { evicted: Vec<usize> },
+    /// The row did not become resident. The fetch state is reset, so a later
+    /// `value_at` for the row requests it again; the bounded window is never
+    /// exceeded and nothing is partially applied.
+    Rejected(WindowedDeliveryRejection),
+}
+
+/// Why a delivered row was refused (B-891). Every variant is a typed,
+/// non-panicking refusal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowedDeliveryRejection {
+    /// `row >= row_count`: the result cannot belong to this model (for
+    /// example a stale result for a previous model shape).
+    RowOutOfRange,
+    /// No fetch was in flight for `row`: a late, duplicated, or foreign
+    /// result, discarded fail-closed.
+    NotInFlight,
+    /// The row's payload alone exceeds `max_resident_bytes`, so it can never
+    /// be resident (a byte budget that cannot hold one row is a caller
+    /// configuration error rather than a panic).
+    Oversized,
+    /// Making room would require evicting a pinned row: every resident row
+    /// lies in the active visible band, so the bounded window wins and the
+    /// delivery is refused until the band is cleared or replaced.
+    NoEvictableVictim,
+}
+
+/// A lazily-loaded, bounded resident row window over an arbitrary source
+/// (T1; B-891, contract in `docs/design/datagrid-model-tiers.md` §4.2/§5/§8).
+///
+/// # Protocol
+///
+/// 1. Reads ([`DataGridModel::value_at`]) never block and never fetch: a
+///    resident row returns its cells; an in-range miss records an in-flight
+///    request, signals the repaint hook (once per scheduled fetch; repeat
+///    reads while in flight only return the placeholder), and returns
+///    [`WindowedDataGridConfig::placeholder`].
+/// 2. A producer (the app's loader) turns requests into results off the UI
+///    thread and applies them through a [`WindowedDataGridHandle`] obtained
+///    with [`Self::handle`] - the drain path described in the design record
+///    §6 (shape A). [`DataGridModel::is_row_resident`] reports residency so
+///    a lane can repaint precisely when a row arrives.
+/// 3. Eviction is LRU over resident rows, bounded by count **and** bytes.
+///    [`WindowedDataGridHandle::pin_visible_band`] pins the visible band
+///    for one `value_at` sequence (a paint/hit-test pass) so the row being
+///    asked for can never be evicted while the pass reads it; pins are
+///    never time-based and a new band replaces the old one.
+/// 4. Dropping the model - or replacing it through
+///    `Ui::set_data_grid_model`, which moves and drops the old one - drops
+///    the request hook; a producer connected to it observes the closed
+///    channel and stops (fail-closed), and a late result has no handle left
+///    to be applied to.
+///
+/// The optional [`DataGridModel`] hooks (`get_attr`, editors, renderers,
+/// spans) keep their trait defaults: a lazy model must not fetch from them
+/// (design §3). Editing (`set_value_at`) is outside the lazy contract for
+/// now (design §11 item 4).
+///
+/// No capacity or performance claim is attached to this type; a number must
+/// be measured per the W2-L evidence rules before it is published.
+///
+/// ```
+/// use nrg_core::widgets::{DataGridModel, WindowedDataGridConfig, WindowedDataGridModel};
+///
+/// let requested = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+/// let log = std::rc::Rc::clone(&requested);
+/// let model = WindowedDataGridModel::new(
+///     500,
+///     2,
+///     WindowedDataGridConfig::new(8, 64 * 1024),
+///     move |row| log.borrow_mut().push(row),
+///     || {},
+/// );
+/// let handle = model.handle();
+///
+/// // A read of an un-fetched row is a non-blocking miss.
+/// assert_eq!(model.value_at(120, 0), "…");
+/// assert_eq!(*requested.borrow(), vec![120]);
+/// assert!(!model.is_row_resident(120));
+///
+/// // The drain applies the fetched row; the next read sees it.
+/// handle.deliver_row(120, vec!["a".to_owned(), "b".to_owned()]);
+/// assert!(model.is_row_resident(120));
+/// assert_eq!(model.value_at(120, 1), "b");
+/// ```
+pub struct WindowedDataGridModel {
+    handle: WindowedDataGridHandle,
+    on_fetch_requested: Box<dyn Fn(usize)>,
+    on_repaint_requested: Box<dyn Fn()>,
+}
+
+impl WindowedDataGridModel {
+    /// Creates a windowed model with a `row_count` x `col_count` shape.
+    ///
+    /// * `on_fetch_requested` is called with the row index on the first miss
+    ///   for that row. It must schedule work and return promptly (post
+    ///   through `UiProxy` in production); it runs after the model's state
+    ///   borrow ends, so it may re-enter the window through a handle.
+    /// * `on_repaint_requested` is called immediately after, so the layer
+    ///   that owns the event loop can arrange a repaint: a miss never blocks
+    ///   the paint. Under Mock, count the calls with
+    ///   `nrg_mock::windowed_fixture::RepaintCounter`.
+    ///
+    /// The hooks run on the calling (UI) thread and the model is `!Send`,
+    /// matching the [`DataGridModel`] contract.
+    pub fn new(
+        row_count: usize,
+        col_count: usize,
+        config: WindowedDataGridConfig,
+        on_fetch_requested: impl Fn(usize) + 'static,
+        on_repaint_requested: impl Fn() + 'static,
+    ) -> Self {
+        Self {
+            handle: WindowedDataGridHandle {
+                row_count,
+                col_count,
+                config,
+                state: Rc::new(RefCell::new(WindowedState::default())),
+            },
+            on_fetch_requested: Box::new(on_fetch_requested),
+            on_repaint_requested: Box::new(on_repaint_requested),
+        }
+    }
+
+    /// A cloneable handle to this model's window state (B-891).
+    ///
+    /// The handle is the *apply* path: keep it (for example in the UI
+    /// thread's task drain) and call [`WindowedDataGridHandle::deliver_row`]
+    /// when a producer has fetched a row, plus the pinning and counter
+    /// accessors. The installed model and every handle share one window.
+    pub fn handle(&self) -> WindowedDataGridHandle {
+        self.handle.clone()
+    }
+}
+
+impl DataGridModel for WindowedDataGridModel {
+    fn row_count(&self) -> usize {
+        self.handle.row_count
+    }
+
+    fn col_count(&self) -> usize {
+        self.handle.col_count
+    }
+
+    /// Non-blocking by contract: a resident row returns its cells; an
+    /// in-range miss returns the configured placeholder after scheduling
+    /// one fetch and one repaint signal; out-of-range coordinates return an
+    /// empty string. Reads touch the row's LRU position.
+    fn value_at(&self, row: usize, col: usize) -> String {
+        if row >= self.handle.row_count || col >= self.handle.col_count {
+            return String::new();
+        }
+        let scheduled = {
+            let mut state = self.handle.state.borrow_mut();
+            if state.resident.contains_key(&row) {
+                state.hits += 1;
+                state.touch(row);
+                return state
+                    .resident
+                    .get(&row)
+                    .and_then(|resident| resident.cells.get(col))
+                    .cloned()
+                    .unwrap_or_default();
+            }
+            state.misses += 1;
+            if state.in_flight.insert(row) {
+                state.fetches_requested += 1;
+                true
+            } else {
+                false
+            }
+        };
+        if scheduled {
+            // Hooks run after the state borrow ends so a hook may re-enter
+            // the handle without panicking.
+            (self.on_fetch_requested)(row);
+            (self.on_repaint_requested)();
+        }
+        self.handle.config.placeholder.clone()
+    }
+
+    /// `false` for an in-range row whose payload is not resident yet (or
+    /// whose fetch is still in flight); `true` for resident rows. Rows
+    /// outside `0..row_count` are not resident.
+    fn is_row_resident(&self, row: usize) -> bool {
+        row < self.handle.row_count && self.handle.state.borrow().resident.contains_key(&row)
+    }
+}
+
+impl std::fmt::Debug for WindowedDataGridModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WindowedDataGridModel")
+            .field("window", &self.handle)
+            .finish()
+    }
+}
+
+/// A cloneable handle to one [`WindowedDataGridModel`]'s resident window
+/// (B-891).
+///
+/// Handles share the model's window: the UI thread's drain applies fetched
+/// rows with [`Self::deliver_row`], a render path brackets a paint pass with
+/// [`Self::pin_visible_band`]/[`Self::clear_pinned_band`], and tests read
+/// the counters. The handle is `!Send` on purpose - the window stays on the
+/// UI thread (design §6), and a worker only ever posts a request or a result
+/// *toward* it.
+#[derive(Clone)]
+pub struct WindowedDataGridHandle {
+    row_count: usize,
+    col_count: usize,
+    config: WindowedDataGridConfig,
+    state: Rc<RefCell<WindowedState>>,
+}
+
+impl WindowedDataGridHandle {
+    /// Applies a fetched row to the window (the drain-side path, design §6
+    /// shape A). A delivery is only accepted for a row with a fetch in
+    /// flight, which makes stale, duplicated, or foreign results fail
+    /// closed; `cells` is truncated to `col_count` because trailing cells
+    /// are unreachable and must not occupy the byte budget.
+    ///
+    /// Nothing is applied on a [`WindowedDelivery::Rejected`] outcome and
+    /// the fetch state is reset, so a later `value_at` requests the row
+    /// again - a refusal never exceeds the bounded window.
+    pub fn deliver_row(&self, row: usize, cells: Vec<String>) -> WindowedDelivery {
+        if row >= self.row_count {
+            self.state.borrow_mut().rejected_deliveries += 1;
+            return WindowedDelivery::Rejected(WindowedDeliveryRejection::RowOutOfRange);
+        }
+        let mut cells = cells;
+        cells.truncate(self.col_count);
+        let bytes: usize = cells.iter().map(String::len).sum();
+
+        let mut state = self.state.borrow_mut();
+        if !state.in_flight.remove(&row) {
+            state.rejected_deliveries += 1;
+            return WindowedDelivery::Rejected(WindowedDeliveryRejection::NotInFlight);
+        }
+        if bytes > self.config.max_resident_bytes {
+            state.rejected_deliveries += 1;
+            return WindowedDelivery::Rejected(WindowedDeliveryRejection::Oversized);
+        }
+
+        // Defensive replace: the protocol cannot currently deliver a row
+        // that is resident (a fetch only starts on a miss), but keeping the
+        // accounting correct here costs nothing if that ever changes.
+        if let Some(previous) = state.resident.remove(&row) {
+            state.resident_bytes -= previous.bytes;
+            state.lru.retain(|resident| *resident != row);
+        }
+
+        let mut evicted: Vec<usize> = Vec::new();
+        while state.resident.len() >= self.config.max_resident_rows
+            || state.resident_bytes.saturating_add(bytes) > self.config.max_resident_bytes
+        {
+            let victim = state
+                .lru
+                .iter()
+                .copied()
+                .find(|candidate| !state.is_pinned(*candidate));
+            let Some(victim) = victim else {
+                state.rejected_deliveries += 1;
+                return WindowedDelivery::Rejected(WindowedDeliveryRejection::NoEvictableVictim);
+            };
+            state.lru.retain(|resident| *resident != victim);
+            if let Some(previous) = state.resident.remove(&victim) {
+                state.resident_bytes -= previous.bytes;
+                state.evictions += 1;
+                evicted.push(victim);
+            }
+        }
+
+        state.resident.insert(row, ResidentRow { cells, bytes });
+        state.resident_bytes += bytes;
+        state.lru.push_back(row);
+        WindowedDelivery::Applied { evicted }
+    }
+
+    /// Pins the contiguous visible band `[first_row, first_row + count)` for
+    /// one `value_at` sequence (B-891; design §5.3).
+    ///
+    /// The intended call site is a render path that brackets a paint or
+    /// hit-test pass: pin before the first read, [`Self::clear_pinned_band`]
+    /// after the last. A new `pin_visible_band` call *replaces* the previous
+    /// band, so a later pass never inherits stale protection, and pins never
+    /// expire on a timer - the bracket is the only scope. `count == 0`
+    /// clears the band like [`Self::clear_pinned_band`].
+    pub fn pin_visible_band(&self, first_row: usize, count: usize) {
+        let mut state = self.state.borrow_mut();
+        state.pinned_band = if count == 0 {
+            None
+        } else {
+            Some((first_row, count))
+        };
+    }
+
+    /// Ends the current pin scope (see [`Self::pin_visible_band`]).
+    pub fn clear_pinned_band(&self) {
+        self.state.borrow_mut().pinned_band = None;
+    }
+
+    /// The active visible band, when one is pinned.
+    pub fn pinned_band(&self) -> Option<(usize, usize)> {
+        self.state.borrow().pinned_band
+    }
+
+    /// Whether `row`'s payload is currently resident.
+    pub fn is_row_resident(&self, row: usize) -> bool {
+        row < self.row_count && self.state.borrow().resident.contains_key(&row)
+    }
+
+    /// Whether a fetch for `row` has been requested and not applied yet.
+    pub fn is_row_in_flight(&self, row: usize) -> bool {
+        self.state.borrow().in_flight.contains(&row)
+    }
+
+    /// Number of resident rows (never above `max_resident_rows`).
+    pub fn resident_row_count(&self) -> usize {
+        self.state.borrow().resident.len()
+    }
+
+    /// Payload bytes currently held by resident rows (never above
+    /// `max_resident_bytes`).
+    pub fn resident_bytes(&self) -> usize {
+        self.state.borrow().resident_bytes
+    }
+
+    /// Number of rows with a fetch requested but not applied yet.
+    pub fn in_flight_count(&self) -> usize {
+        self.state.borrow().in_flight.len()
+    }
+
+    /// Reads answered from the resident window (B-891 access counter).
+    pub fn hits(&self) -> usize {
+        self.state.borrow().hits
+    }
+
+    /// In-range reads answered with the placeholder, including repeat reads
+    /// while the row's fetch is still in flight.
+    pub fn misses(&self) -> usize {
+        self.state.borrow().misses
+    }
+
+    /// Fetches scheduled: one per row-load (the fetch hook ran that many
+    /// times). Repeat reads while in flight do not increment it.
+    pub fn fetches_requested(&self) -> usize {
+        self.state.borrow().fetches_requested
+    }
+
+    /// Rows dropped by bounds-driven eviction (B-891 eviction counter).
+    pub fn evictions(&self) -> usize {
+        self.state.borrow().evictions
+    }
+
+    /// Deliveries refused, for any [`WindowedDeliveryRejection`] reason.
+    pub fn rejected_deliveries(&self) -> usize {
+        self.state.borrow().rejected_deliveries
+    }
+}
+
+impl std::fmt::Debug for WindowedDataGridHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let state = self.state.borrow();
+        f.debug_struct("WindowedDataGridHandle")
+            .field("row_count", &self.row_count)
+            .field("col_count", &self.col_count)
+            .field("resident_rows", &state.resident.len())
+            .field("resident_bytes", &state.resident_bytes)
+            .field("in_flight", &state.in_flight.len())
+            .field("hits", &state.hits)
+            .field("misses", &state.misses)
+            .field("evictions", &state.evictions)
+            .finish()
+    }
+}
+
+#[derive(Default)]
+struct WindowedState {
+    resident: HashMap<usize, ResidentRow>,
+    /// Resident rows in LRU order: front is evicted first, back is MRU.
+    lru: VecDeque<usize>,
+    /// Rows requested by `value_at` whose payload was not applied yet.
+    in_flight: BTreeSet<usize>,
+    /// The active visible band, replaced (not extended) by each
+    /// `pin_visible_band` call.
+    pinned_band: Option<(usize, usize)>,
+    resident_bytes: usize,
+    hits: usize,
+    misses: usize,
+    fetches_requested: usize,
+    evictions: usize,
+    rejected_deliveries: usize,
+}
+
+impl WindowedState {
+    fn touch(&mut self, row: usize) {
+        if let Some(position) = self.lru.iter().position(|resident| *resident == row) {
+            self.lru.remove(position);
+        }
+        self.lru.push_back(row);
+    }
+
+    fn is_pinned(&self, row: usize) -> bool {
+        match self.pinned_band {
+            Some((first, count)) => row >= first && row - first < count,
+            None => false,
+        }
+    }
+}
+
+struct ResidentRow {
+    cells: Vec<String>,
+    bytes: usize,
 }
 
 /// In-memory widget description shared between `Ui` and backends.
@@ -2091,6 +2563,9 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+    use std::sync::mpsc;
+    use std::time::Duration;
 
     #[test]
     fn widget_spec_builder_sets_fields() {
@@ -2703,5 +3178,348 @@ mod tests {
                 }
             }
         }
+    }
+
+    // -----------------------------------------------------------------
+    // Windowed lazy DataGridModel adapter (B-891)
+    // -----------------------------------------------------------------
+
+    /// A windowed model plus recorders for the two hooks it fires.
+    struct WindowedProbe {
+        model: WindowedDataGridModel,
+        handle: WindowedDataGridHandle,
+        requested: Rc<RefCell<Vec<usize>>>,
+        repaints: Rc<Cell<usize>>,
+    }
+
+    fn probe(row_count: usize, col_count: usize, config: WindowedDataGridConfig) -> WindowedProbe {
+        let requested = Rc::new(RefCell::new(Vec::new()));
+        let repaints = Rc::new(Cell::new(0usize));
+        let model = WindowedDataGridModel::new(
+            row_count,
+            col_count,
+            config,
+            {
+                let requested = Rc::clone(&requested);
+                move |row| requested.borrow_mut().push(row)
+            },
+            {
+                let repaints = Rc::clone(&repaints);
+                move || repaints.set(repaints.get() + 1)
+            },
+        );
+        let handle = model.handle();
+        WindowedProbe {
+            model,
+            handle,
+            requested,
+            repaints,
+        }
+    }
+
+    #[test]
+    fn windowed_model_schedules_one_fetch_per_row_and_answers_reads_from_the_window() {
+        let probe = probe(3, 2, WindowedDataGridConfig::new(2, 1024));
+
+        // In-range miss: placeholder + one scheduled fetch + one repaint.
+        assert_eq!(probe.model.value_at(0, 1), "…");
+        assert_eq!(probe.handle.misses(), 1);
+        assert_eq!(probe.handle.fetches_requested(), 1);
+        assert_eq!(*probe.requested.borrow(), vec![0]);
+        assert_eq!(probe.repaints.get(), 1);
+        assert!(probe.handle.is_row_in_flight(0));
+        assert!(!probe.model.is_row_resident(0));
+
+        // Repeat reads while the fetch is in flight: more misses, no
+        // duplicate fetch and no extra repaint.
+        assert_eq!(probe.model.value_at(1, 0), "…");
+        assert_eq!(probe.model.value_at(1, 1), "…");
+        assert_eq!(probe.handle.misses(), 3);
+        assert_eq!(probe.handle.fetches_requested(), 2);
+        assert_eq!(*probe.requested.borrow(), vec![0, 1]);
+        assert_eq!(probe.repaints.get(), 2);
+
+        // Delivery makes the row resident and a read is now a hit.
+        assert_eq!(
+            probe
+                .handle
+                .deliver_row(1, vec!["1a".to_owned(), "1b".to_owned()]),
+            WindowedDelivery::Applied {
+                evicted: Vec::new()
+            }
+        );
+        assert!(probe.handle.is_row_resident(1));
+        assert!(probe.model.is_row_resident(1));
+        assert!(!probe.handle.is_row_in_flight(1));
+        assert_eq!(probe.model.value_at(1, 1), "1b");
+        assert_eq!(probe.handle.hits(), 1);
+        assert_eq!(probe.handle.resident_row_count(), 1);
+
+        // Out-of-range reads are total and empty - never the placeholder -
+        // and they are not window reads, so counters do not move.
+        assert_eq!(probe.model.value_at(3, 0), "");
+        assert_eq!(probe.model.value_at(1, 2), "");
+        assert_eq!(probe.handle.misses(), 3);
+        assert_eq!(probe.handle.hits(), 1);
+        assert!(!probe.model.is_row_resident(3), "out-of-range is not resident");
+    }
+
+    #[test]
+    fn windowed_model_lru_eviction_prefers_the_least_recently_used_row() {
+        let probe = probe(8, 1, WindowedDataGridConfig::new(2, 1024));
+        for row in 0..2 {
+            assert_eq!(probe.model.value_at(row, 0), "…");
+            assert_eq!(
+                probe.handle.deliver_row(row, vec![format!("r{row}")]),
+                WindowedDelivery::Applied {
+                    evicted: Vec::new()
+                }
+            );
+        }
+
+        // The third row needs room: row 0 is the least recently used.
+        assert_eq!(probe.model.value_at(2, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(2, vec!["r2".to_owned()]),
+            WindowedDelivery::Applied { evicted: vec![0] }
+        );
+        assert!(!probe.handle.is_row_resident(0));
+        assert_eq!(probe.handle.resident_row_count(), 2);
+        assert_eq!(probe.handle.evictions(), 1);
+
+        // A hit refreshes row 1's recency, so row 2 becomes the LRU victim.
+        assert_eq!(probe.model.value_at(1, 0), "r1");
+        assert_eq!(probe.model.value_at(3, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(3, vec!["r3".to_owned()]),
+            WindowedDelivery::Applied { evicted: vec![2] }
+        );
+        assert!(probe.handle.is_row_resident(1));
+        assert!(probe.handle.is_row_resident(3));
+        assert_eq!(probe.handle.evictions(), 2);
+    }
+
+    #[test]
+    fn windowed_model_evicts_on_the_byte_budget_and_refuses_oversized_rows() {
+        let probe = probe(8, 1, WindowedDataGridConfig::new(8, 10));
+        assert_eq!(probe.model.value_at(0, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(0, vec!["aaaaa".to_owned()]),
+            WindowedDelivery::Applied {
+                evicted: Vec::new()
+            }
+        );
+        assert_eq!(probe.model.value_at(1, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(1, vec!["bbbbb".to_owned()]),
+            WindowedDelivery::Applied {
+                evicted: Vec::new()
+            }
+        );
+        assert_eq!(probe.handle.resident_bytes(), 10);
+
+        // A third 5-byte row needs room: the byte budget evicts the LRU row.
+        assert_eq!(probe.model.value_at(2, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(2, vec!["ccccc".to_owned()]),
+            WindowedDelivery::Applied { evicted: vec![0] }
+        );
+        assert_eq!(probe.handle.resident_bytes(), 10);
+        assert!(!probe.handle.is_row_resident(0));
+
+        // A row that alone exceeds the byte budget can never be resident;
+        // the refusal is typed, leaves the bound intact, and the row stays
+        // re-requestable.
+        assert_eq!(probe.model.value_at(3, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(3, vec!["ccccccccccc".to_owned()]),
+            WindowedDelivery::Rejected(WindowedDeliveryRejection::Oversized)
+        );
+        assert!(!probe.handle.is_row_resident(3));
+        assert!(!probe.handle.is_row_in_flight(3));
+        assert_eq!(probe.handle.rejected_deliveries(), 1);
+        let fetches_before = probe.handle.fetches_requested();
+        assert_eq!(probe.model.value_at(3, 0), "…");
+        assert_eq!(probe.handle.fetches_requested(), fetches_before + 1);
+    }
+
+    #[test]
+    fn windowed_model_visible_band_pins_survive_until_replaced_or_cleared() {
+        let probe = probe(8, 1, WindowedDataGridConfig::new(3, 1024));
+        probe.handle.pin_visible_band(0, 2);
+        assert_eq!(probe.handle.pinned_band(), Some((0, 2)));
+        for row in 0..3 {
+            assert_eq!(probe.model.value_at(row, 0), "…");
+            assert_eq!(
+                probe.handle.deliver_row(row, vec![format!("r{row}")]),
+                WindowedDelivery::Applied {
+                    evicted: Vec::new()
+                }
+            );
+        }
+        assert_eq!(probe.handle.resident_row_count(), 3);
+
+        // Row 2 is the only unpinned resident row: it is the victim even
+        // though rows 0 and 1 are older.
+        assert_eq!(probe.model.value_at(3, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(3, vec!["r3".to_owned()]),
+            WindowedDelivery::Applied { evicted: vec![2] }
+        );
+        assert!(probe.handle.is_row_resident(0));
+        assert!(probe.handle.is_row_resident(1));
+
+        // The band keeps protecting its rows across deliveries.
+        assert_eq!(probe.model.value_at(4, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(4, vec!["r4".to_owned()]),
+            WindowedDelivery::Applied { evicted: vec![3] }
+        );
+        assert!(probe.handle.is_row_resident(0));
+        assert!(probe.handle.is_row_resident(1));
+        assert_eq!(probe.handle.resident_row_count(), 3);
+
+        // Clearing the band returns the window to pure LRU...
+        probe.handle.clear_pinned_band();
+        assert_eq!(probe.handle.pinned_band(), None);
+        assert_eq!(probe.model.value_at(5, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(5, vec!["r5".to_owned()]),
+            WindowedDelivery::Applied { evicted: vec![0] }
+        );
+
+        // ...and a new band replaces the old one instead of accumulating
+        // (pin scope is one pass, not a timer).
+        probe.handle.pin_visible_band(1, 1);
+        assert_eq!(probe.model.value_at(6, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(6, vec!["r6".to_owned()]),
+            WindowedDelivery::Applied { evicted: vec![4] }
+        );
+        assert!(probe.handle.is_row_resident(1));
+        assert!(probe.handle.is_row_resident(5));
+        assert!(probe.handle.is_row_resident(6));
+        assert_eq!(probe.handle.evictions(), 4);
+    }
+
+    #[test]
+    fn windowed_model_refuses_delivery_when_every_resident_row_is_pinned() {
+        let probe = probe(8, 1, WindowedDataGridConfig::new(2, 1024));
+        probe.handle.pin_visible_band(0, 2);
+        for row in 0..2 {
+            assert_eq!(probe.model.value_at(row, 0), "…");
+            assert_eq!(
+                probe.handle.deliver_row(row, vec![format!("r{row}")]),
+                WindowedDelivery::Applied {
+                    evicted: Vec::new()
+                }
+            );
+        }
+
+        assert_eq!(probe.model.value_at(2, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(2, vec!["r2".to_owned()]),
+            WindowedDelivery::Rejected(WindowedDeliveryRejection::NoEvictableVictim)
+        );
+        assert_eq!(probe.handle.rejected_deliveries(), 1);
+        assert_eq!(probe.handle.evictions(), 0);
+        assert!(!probe.handle.is_row_resident(2));
+        assert_eq!(probe.handle.resident_row_count(), 2, "the bound held");
+
+        // The refusal released the fetch state: once the band is cleared the
+        // row can be requested and delivered normally.
+        probe.handle.clear_pinned_band();
+        let fetches_before = probe.handle.fetches_requested();
+        assert_eq!(probe.model.value_at(2, 0), "…");
+        assert_eq!(probe.handle.fetches_requested(), fetches_before + 1);
+        assert_eq!(
+            probe.handle.deliver_row(2, vec!["r2".to_owned()]),
+            WindowedDelivery::Applied { evicted: vec![0] }
+        );
+        assert!(probe.handle.is_row_resident(2));
+    }
+
+    #[test]
+    fn windowed_model_discards_stale_duplicate_and_out_of_range_deliveries() {
+        let probe = probe(3, 1, WindowedDataGridConfig::new(2, 1024));
+
+        // Never requested: a foreign or late result is discarded.
+        assert_eq!(
+            probe.handle.deliver_row(1, vec!["stale".to_owned()]),
+            WindowedDelivery::Rejected(WindowedDeliveryRejection::NotInFlight)
+        );
+        // Beyond the model's shape: cannot belong to this model.
+        assert_eq!(
+            probe.handle.deliver_row(9, vec!["x".to_owned()]),
+            WindowedDelivery::Rejected(WindowedDeliveryRejection::RowOutOfRange)
+        );
+        // A duplicated result after the row was applied is discarded too.
+        assert_eq!(probe.model.value_at(0, 0), "…");
+        assert!(matches!(
+            probe.handle.deliver_row(0, vec!["r0".to_owned()]),
+            WindowedDelivery::Applied { .. }
+        ));
+        assert_eq!(
+            probe.handle.deliver_row(0, vec!["again".to_owned()]),
+            WindowedDelivery::Rejected(WindowedDeliveryRejection::NotInFlight)
+        );
+        assert_eq!(probe.model.value_at(0, 0), "r0", "no stale overwrite");
+        assert_eq!(probe.handle.rejected_deliveries(), 3);
+    }
+
+    #[test]
+    fn windowed_model_drop_closes_the_request_channel_fail_closed() {
+        let (request_tx, request_rx) = mpsc::channel::<usize>();
+        let (result_tx, result_rx) = mpsc::channel::<(usize, Vec<String>)>();
+        let (done_tx, done_rx) = mpsc::channel::<()>();
+
+        let worker = std::thread::spawn(move || {
+            while let Ok(row) = request_rx.recv() {
+                if result_tx.send((row, vec![format!("row {row}")])).is_err() {
+                    break;
+                }
+            }
+            let _ = done_tx.send(());
+        });
+
+        let model = WindowedDataGridModel::new(
+            100,
+            1,
+            WindowedDataGridConfig::new(4, 4096),
+            move |row| {
+                let _ = request_tx.send(row);
+            },
+            || {},
+        );
+
+        // Request a row but never apply it: the fetch is in flight when the
+        // model is dropped. Dropping the model drops the request hook, which
+        // closes the channel; the producer observes the close and stops.
+        assert_eq!(model.value_at(7, 0), "…");
+        assert!(model.handle().is_row_in_flight(7));
+        drop(model);
+
+        done_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the producer must stop once the model's request channel closes");
+        worker.join().expect("worker thread");
+
+        // Whatever raced out before the close is a result for the in-flight
+        // row and has no surviving model to be applied to.
+        for (row, _) in result_rx.try_iter() {
+            assert_eq!(row, 7);
+        }
+    }
+
+    #[test]
+    fn eager_models_report_every_row_resident_by_default() {
+        let model = SimpleDataGridModel {
+            rows: vec![vec!["a".to_owned()]],
+        };
+        assert!(model.is_row_resident(0));
+        assert!(
+            model.is_row_resident(500),
+            "the default has no non-resident state; out-of-range reads are still total"
+        );
     }
 }
