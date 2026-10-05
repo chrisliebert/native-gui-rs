@@ -67,15 +67,6 @@ Focus:
 Success criteria:
 - Functional tests pass with no platform GUI dependencies.
 
-### Feature-gated integration test suites & anti-vacuity contract (B-899)
-
-Several integration test suites in the workspace are gated by platform dependencies or optional feature capabilities:
-- `apps/nrg-examples/tests/e2e_reference_suites.rs`: Exercises multi-application E2E reference flows (Notepad, Todo Board, Dialog flows, 27 tests). Requires `--features e2e`.
-- `crates/nrg/tests/win32_contracts.rs`: Exercises Win32 native backend contract invariants, refusal taxonomy, and transactional cascade. Requires Windows host and `--features windows-backend` (plus `--features e2e` for native click interaction tests).
-
-**Anti-Vacuity Rule:**
-An integration test executable must never report `running 0 tests; test result: ok. 0 passed; 0 failed`. Silent zero-test execution masks omitted features in automated tooling and local development. When required feature gates are absent, test targets must emit an explicit fallback notification test (e.g. `e2e_reference_suites_require_e2e_feature`, `win32_contracts_require_windows_backend_feature`) that documents the required feature flag and instructions for running the active suite.
-
 ### 3) Native backend smoke tests (manual)
 
 #### Linux (GTK4)
