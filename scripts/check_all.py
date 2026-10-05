@@ -58,6 +58,7 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
         ("--self-test",),
         "Backlog archive tool fixtures",
     ),
+    ("go_live_self_test", "go_live_status.py", ("--self-test",), "Go-live status fixtures"),
     ("skill_parity", "check_skill_parity.py", (), "Skill-tree parity and frontmatter"),
     ("skill_parity_self_test", "check_skill_parity.py", ("--self-test",), "Skill parity fixtures"),
     ("skill_parity_fixtures", "check_skill_parity_test.py", (), "Skill parity fixture suite"),
