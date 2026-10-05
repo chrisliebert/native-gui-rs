@@ -364,12 +364,79 @@ as B-873/B-874 are.
 
 ## 12. Implementation follow-up
 
-The implementation is filed as a separate backlog row (not this record). Its
-scope is: the T1 windowed adapter in `nrg-core` with access/eviction
-counters, the Mock L1/L2 tests above, the Win32/GTK/Cocoa provider
-verification on their lanes, and the `is_row_resident`/repaint-signal
-decision from §11. No lazy-profile or million-row claim may be published
-until that row and the W2-L evidence bundle are complete.
+### 12.1 Landed: core adapter and Mock evidence (B-891, 2026-10-05)
+
+The T1 windowed adapter from §11 item 2 is now implemented as a
+library-owned type in `crates/nrg-core/src/widgets.rs`:
+
+- `WindowedDataGridModel` is `!Send` and UI-thread-only, matching §6, and is
+  constructed over two app-supplied hooks: a fetch-request callback
+  (`row -> ()`) and a repaint callback (`() -> ()`). `value_at` is total and
+  non-blocking: a resident row returns its cells; an in-range miss returns
+  the configured placeholder, schedules one fetch and one repaint signal per
+  row (repeat reads while in flight only return the placeholder);
+  out-of-range coordinates return `""`.
+- The §11 item 1 trait decision is resolved as a **defaulted
+  `DataGridModel::is_row_resident(row) -> bool`** (`true` for every eager
+  model, `false` for a windowed model's un-fetched in-range rows). It is
+  additive, so `SimpleDataGridModel`, the Win32 editor model, the spreadsheet
+  and CSV-editor models, and the Mock fixtures compile and behave unchanged.
+- The **repaint signal** is the constructor-provided callback (paired with
+  the fetch-request callback); the adapter names no event type, which keeps
+  the model contract free of `Ui` vocabulary.
+- The window is bounded by count **and** bytes
+  (`WindowedDataGridConfig::max_resident_rows` / `max_resident_bytes`), with
+  LRU eviction. `WindowedDataGridHandle::pin_visible_band` /
+  `clear_pinned_band` pin the visible band for one `value_at` sequence (a
+  paint/hit-test pass - a new band replaces the old; nothing is timer-based).
+  A delivery that would need to evict a pinned row is refused
+  (`WindowedDeliveryRejection::NoEvictableVictim`), so the bound always holds
+  and the refused row returns to the un-loaded state for a later pass. Reads
+  touch LRU order, so the row currently being asked for is the last eviction
+  candidate.
+- Observability: `hits`, `misses`, `fetches_requested`, `evictions`,
+  `rejected_deliveries`, `resident_row_count`, `resident_bytes`,
+  `in_flight_count`, `is_row_in_flight` on the handle; on the Mock lane,
+  `MockBackend::data_grid_model_is_row_resident` and the
+  `nrg_mock::windowed_fixture` producer/repaint harness
+  (`MockRowProducer`, `RepaintCounter`).
+- Fail-closed lifetime: `deliver_row` accepts a row only while its fetch is
+  in flight, so stale, duplicated, or out-of-range results are refused;
+  dropping the model drops its request callback, a connected producer
+  observes the closed channel and stops, and the existing move semantics of
+  `Ui::set_data_grid_model` make replacement the same cancellation. L1 unit
+  and L2 Mock tests cover misses/repaints, eviction order, count/byte
+  bounds, pinning, refusal outcomes, and drop-cancellation; no GTK, Win32,
+  or Cocoa runtime behaviour was exercised.
+
+**Production wiring (design intent, not built in B-891).** The app constructs
+the model with hooks that post toward a worker through the cloneable
+`Send + Sync` `UiProxy` (`crates/nrg-core/src/async_ui.rs`) and signal a
+repaint (a post wakes a parked `wait_event` via the backend wake hook, and
+the drain already produces `UiEvent::TasksPending`). On the UI thread the
+app keeps the `WindowedDataGridHandle` from `WindowedDataGridModel::handle()`;
+when a worker result arrives, the drain applies it with
+`handle.deliver_row(row, cells)`, and the next paint reads the resident row
+through `value_at`. There is no `TaskCommand` row-fetch variant yet, so the
+worker protocol (and whether the fetch posts via `TaskCommand` or a
+model-owned slot) is deliberately left to B-917 - this record only fixes the
+model-side contract: non-blocking `value_at`, a repaint signal, and an
+apply-through-handle drain path.
+
+### 12.2 Deferred
+
+- **Provider verification and integration** (GTK/Win32/Cocoa): each native
+  paint path must bracket its read pass with
+  `pin_visible_band`/`clear_pinned_band`, and the culled read pass with a
+  windowed provider must be verified on its lane (Win32 on Windows, GTK
+  under Linux/Xvfb, Cocoa on macOS). Split off as backlog row **B-917**.
+- File-backed T2 sources, per-row metadata hooks, and the editing/keyed
+  interaction of §11 item 4 remain undesigned contracts (editing is outside
+  the lazy contract; the trait defaults hold).
+- **No capacity, performance, or million-row claim is attached to this
+  landing.** Measurement stays gated on the W2-L evidence bundle (§9 L4,
+  §10); no lazy-profile claim may be published until B-917 and that bundle
+  are complete.
 
 ## References
 
