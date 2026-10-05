@@ -5,7 +5,7 @@
 //! invariants the windowed path must preserve.
 
 use nrg_core::widgets::{
-    DataGridModel, WindowedDataGridConfig, WindowedDataGridModel, WindowedDelivery,
+    WindowedDataGridConfig, WindowedDataGridModel, WindowedDelivery,
 };
 use nrg_core::{Ui, WidgetKind};
 use nrg_mock::windowed_fixture::{MockRowProducer, RepaintCounter};
