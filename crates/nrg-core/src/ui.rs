@@ -1617,6 +1617,10 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.text = Some(text.to_owned());
+        if let Some((start, end)) = spec.text_selection {
+            let len = text.chars().count();
+            spec.text_selection = Some((start.min(len), end.min(len)));
+        }
         self.backend.set_text(widget_id, text)?;
         self.backend
             .post_accessible_notification(widget_id, AccessibleNotification::TextChanged)

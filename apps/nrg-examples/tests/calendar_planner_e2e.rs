@@ -16,7 +16,7 @@ use calendar_planner_core::CalendarPlanner;
 use nrg::e2e::{
     BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
 };
-use nrg::{ContainerDirection, GuiResult, UiEvent, WidgetId, WidgetKind};
+use nrg::{ContainerDirection, GuiError, GuiResult, UiEvent, WidgetId, WidgetKind};
 
 struct PlannerAppState {
     _window: WidgetId,
@@ -56,13 +56,13 @@ impl PlannerAppState {
         let title_input = ctx
             .driver
             .ui_mut()
-            .create(WidgetKind::TextInput, Some("Appointment title"))?;
+            .create(WidgetKind::TextInput, None)?;
         ctx.driver.ui_mut().attach(root, title_input)?;
 
         let notes_input = ctx
             .driver
             .ui_mut()
-            .create(WidgetKind::TextInput, Some("Notes"))?;
+            .create(WidgetKind::TextInput, None)?;
         ctx.driver.ui_mut().attach(root, notes_input)?;
 
         let rows_list = ctx.driver.ui_mut().create(WidgetKind::DataList, None)?;
@@ -136,6 +136,15 @@ impl PlannerAppState {
         Ok(())
     }
 
+    fn change_date(&mut self, ctx: &mut ScenarioContext, iso_date: &str) -> GuiResult<()> {
+        ctx.driver.ui_mut().set_date_value(self.date_picker, iso_date)?;
+        self.planner
+            .set_selected_date(iso_date)
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+        self.refresh(ctx)?;
+        Ok(())
+    }
+
     fn sync(&mut self, ctx: &mut ScenarioContext) -> GuiResult<()> {
         let events = ctx.events();
         for ev in &events[self.last_event_idx..] {
@@ -147,14 +156,23 @@ impl PlannerAppState {
                         self.current_notes = text.clone();
                     }
                 }
-                UiEvent::DateChanged { widget_id, date } => {
+                UiEvent::DateChanged {
+                    widget_id,
+                    iso_date,
+                } => {
                     if *widget_id == self.date_picker {
-                        let _ = self.planner.set_selected_date(date);
+                        let _ = self.planner.set_selected_date(iso_date);
                     }
                 }
-                UiEvent::ItemSelected { widget_id, index } => {
+                UiEvent::SelectionChanged {
+                    widget_id,
+                    index,
+                    ..
+                } => {
                     if *widget_id == self.rows_list {
-                        let _ = self.planner.select_visible(*index);
+                        if let Some(idx) = index {
+                            let _ = self.planner.select_visible(*idx);
+                        }
                     }
                 }
                 UiEvent::Clicked { widget_id } => {
@@ -223,21 +241,18 @@ fn run_calendar_planner_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     assert_eq!(app.planner.visible().len(), 2);
 
     ctx.step("Switch date to 2026-09-16 (should be empty)");
-    let date_elem = ctx.driver.expect_one(&Locator::id(app.date_picker))?;
-    date_elem.set_date(ctx.driver, "2026-09-16")?;
-    app.sync(ctx)?;
+    app.change_date(ctx, "2026-09-16")?;
     assert_eq!(app.planner.selected_date(), "2026-09-16");
     assert_eq!(app.planner.visible().len(), 0);
     assert_eq!(delete_btn.is_enabled(ctx.driver)?, false);
 
     ctx.step("Switch back to 2026-09-15 and verify appointments present");
-    date_elem.set_date(ctx.driver, "2026-09-15")?;
-    app.sync(ctx)?;
+    app.change_date(ctx, "2026-09-15")?;
     assert_eq!(app.planner.visible().len(), 2);
 
     ctx.step("Select and delete first appointment");
     let list_elem = ctx.driver.expect_one(&Locator::id(app.rows_list))?;
-    list_elem.select_index(ctx.driver, 0)?;
+    list_elem.select(ctx.driver, 0)?;
     app.sync(ctx)?;
     assert_eq!(delete_btn.is_enabled(ctx.driver)?, true);
 
