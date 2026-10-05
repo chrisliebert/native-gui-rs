@@ -158,6 +158,7 @@ impl WizardState {
     }
 
     /// The entered card number (raw text, spaces included).
+    #[allow(dead_code)]
     pub fn card(&self) -> &str {
         &self.card
     }
