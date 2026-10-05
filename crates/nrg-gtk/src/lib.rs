@@ -2879,6 +2879,49 @@ impl GtkBackend {
         entry.set_placeholder_text(if text.is_empty() { None } else { Some(text) });
         Ok(())
     }
+
+    /// Captures a GTK widget by widget id to RGBA pixels without external tools (B-758).
+    pub fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let Some(native) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let widget = native.widget();
+        capture_gtk_widget_rgba(widget)
+    }
+
+    /// Captures a GTK window by widget id to RGBA pixels, optionally including decorations (B-758).
+    pub fn capture_window_rgba(
+        &self,
+        window_id: WidgetId,
+        include_decorations: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let Some(native) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        let NativeWidget::Window(window) = native else {
+            return Err(GuiError::UnsupportedWidget("capture_window"));
+        };
+        let (w, h, pixels) = capture_gtk_widget_rgba(window.upcast_ref())?;
+        if include_decorations {
+            Ok((w, h, pixels))
+        } else if let Some(titlebar) = window.titlebar() {
+            let tb_h = titlebar.height().max(0) as u32;
+            if tb_h > 0 && tb_h < h {
+                let client_h = h - tb_h;
+                let start_byte = (tb_h * w * 4) as usize;
+                let client_pixels = if start_byte < pixels.len() {
+                    pixels[start_byte..].to_vec()
+                } else {
+                    pixels
+                };
+                Ok((w, client_h, client_pixels))
+            } else {
+                Ok((w, h, pixels))
+            }
+        } else {
+            Ok((w, h, pixels))
+        }
+    }
 }
 
 /// Locates the input-method context a standard text control uses. `GtkEntry`
@@ -7942,6 +7985,79 @@ impl Backend for GtkBackend {
             }
         }
     }
+
+    fn capture_window_rgba(
+        &self,
+        widget_id: WidgetId,
+        include_decorations: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        GtkBackend::capture_window_rgba(self, widget_id, include_decorations)
+    }
+
+    fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        GtkBackend::capture_widget_rgba(self, widget_id)
+    }
+}
+
+/// Captures any GTK widget to RGBA pixels using , ,
+/// and  without external import/xwd tools (E2E-005/B-758).
+fn capture_gtk_widget_rgba(widget: &gtk::Widget) -> GuiResult<(u32, u32, Vec<u8>)> {
+    // Flush any pending GTK layout/render iterations so allocations are up to date.
+    let context = gtk::glib::MainContext::default();
+    while context.pending() {
+        context.iteration(false);
+    }
+
+    let width = if widget.width() > 0 {
+        widget.width()
+    } else {
+        let (_, nat_w, _, _) = widget.measure(gtk::Orientation::Horizontal, -1);
+        nat_w.max(1)
+    };
+    let height = if widget.height() > 0 {
+        widget.height()
+    } else {
+        let (_, nat_h, _, _) = widget.measure(gtk::Orientation::Vertical, width);
+        nat_h.max(1)
+    };
+
+    let paintable = gtk::WidgetPaintable::new(Some(widget));
+    let snapshot = gtk::Snapshot::new();
+    paintable.snapshot(&snapshot, f64::from(width), f64::from(height));
+    let Some(node) = snapshot.to_node() else {
+        return Ok((
+            width as u32,
+            height as u32,
+            vec![0u8; (width * height * 4) as usize],
+        ));
+    };
+
+    let display = widget.display();
+    let renderer = gtk::gsk::CairoRenderer::new();
+    renderer
+        .realize_for_display(&display)
+        .map_err(|e| GuiError::Backend(format!("GTK renderer realization failed: {e}")))?;
+    let texture = renderer.render_texture(&node, None);
+    renderer.unrealize();
+
+    let mut downloader = gtk::gdk::TextureDownloader::new(&texture);
+    downloader.set_format(gtk::gdk::MemoryFormat::R8g8b8a8);
+    let (bytes, stride) = downloader.download_bytes();
+
+    let w = texture.width().max(1) as usize;
+    let h = texture.height().max(1) as usize;
+    let raw = bytes.as_ref();
+    let mut pixels = Vec::with_capacity(w * h * 4);
+    for row in 0..h {
+        let start = row * stride;
+        let end = start + w * 4;
+        if end <= raw.len() {
+            pixels.extend_from_slice(&raw[start..end]);
+        } else {
+            pixels.resize(pixels.len() + w * 4, 0);
+        }
+    }
+    Ok((w as u32, h as u32, pixels))
 }
 
 #[cfg(test)]
