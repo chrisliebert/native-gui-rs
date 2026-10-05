@@ -39,6 +39,7 @@ native preview where captures exist.
 | Display or draw media | [Image](#image), [Canvas](#canvas), [VulkanCanvas](#vulkancanvas) (GPU/lane-dependent) |
 | Ask for a file or show an alert | [FileChooserDialog](#filechooserdialog), [AlertDialog](#alertdialog) |
 | Model a color or font picker | [ColorDialog](#colordialog), [FontDialog](#fontdialog) (Mock contracts; Cocoa panels landed, GTK/Win32 pending) |
+| System notification area / daemon | [System Tray & Status Icons](#system-tray-and-status-icons) (CAP-006 service owned by Ui) |
 
 **Often confused:** `Container` organizes children; `GroupBox` adds a titled
 frame. `Tabs` switches pages; `SplitPane` keeps two panes visible. `Image`
@@ -1048,6 +1049,25 @@ shows text overlapping column boundaries, tracked as B-670.*
 *Preview: Canvas in an application, with drawing controls around the surface
 (Windows Win32, Linux GTK4, and macOS Cocoa; `gui_paint`). This is a composite application, not an isolated widget.*
 
+### System Tray and Status Icons
+
+- Capability: Application-level notification area / system status bar icon service (CAP-006, CAP-007, B-920, B-957, B-958).
+- Architecture: System tray icons are owned directly by `Ui<B>` outside the hierarchical layout tree; they do not have a `WidgetId` and do not participate in Taffy layout.
+- Key specification: `TrayIconSpec { id, tooltip, menu, visible, icon_bytes }`.
+- Common APIs:
+  - `Ui::create_tray_icon(&mut self, tooltip: &str) -> GuiResult<TrayIconId>`
+  - `Ui::destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()>`
+  - `Ui::set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()>`
+  - `Ui::set_tray_icon_menu(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()>`
+  - `Ui::set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()>`
+- Events: Menu items bound to the tray icon dispatch the portable `UiEvent::MenuItemSelected { menu_id, item_id }`.
+- Backend coverage:
+  - **MockBackend**: Complete deterministic lifecycle and inspection state (`tray_icons` map; functional contract test `functional_tray_icon_lifecycle_and_mock_contract`).
+  - **Linux GTK4**: FreeDesktop D-Bus `org.kde.StatusNotifierItem` registration with session watcher detection; gracefully returns typed `Err(GuiError::UnsupportedCapability("status_notifier_item"))` when running headless or without an SNI host (`gtk_system_tray_contracts`).
+  - **Windows Win32**: `Shell_NotifyIconW` integration with explorer restart recovery planned (B-920).
+  - **macOS Cocoa**: `NSStatusItem` / `NSStatusBar` integration planned (B-920).
+- Example: [gui_tray_icon.rs](../../apps/nrg-examples/examples/gui_tray_icon.rs) (demonstrates tray creation, tooltip counter updates, context menu actions, and minimize-to-tray flow).
+
 ## Try a widget
 
 Run a preview on its matching desktop host from the repository root:
@@ -1073,6 +1093,7 @@ and event log help you connect the options above to actual interactions.
 - [Composite baseline](../../apps/nrg-examples/examples/gui_multi_widget.rs): combine several controls.
 - [Styling showcase](../../apps/nrg-examples/examples/gui_widget_background_colors.rs): compare native backgrounds.
 - [Menu flow](../../apps/nrg-examples/examples/gui_menu_example.rs) and [event dispatch](../../apps/nrg-examples/examples/gui_event_dispatch.rs): wire interactions.
+- [System Tray & Daemon](../../apps/nrg-examples/examples/gui_tray_icon.rs): portable notification area service, dynamic tooltips, context menus, and minimize-to-tray flows.
 - [TODO Board](../../apps/nrg-examples/examples/gui_todo_board.rs) / [Mock twin](../../apps/nrg-examples/examples/mock_todo_board.rs): application state, routing, and bindings.
 - [Tutorial](../guides/tutorial.md): build your first interface.
 - [Screenshot Gallery](../screenshot-gallery.md): compare all captured desktop lanes.
