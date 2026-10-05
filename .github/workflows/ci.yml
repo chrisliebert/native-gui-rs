@@ -91,6 +91,15 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo check -p nrg-core --all-targets --all-features
 
+      # B-912: `crates/nrg-core` is excluded from default-members, so `cargo
+      # test` / nextest never execute its 333 unit + 9 doctest = 342 tests.
+      # The existing check (B-880) only compiles. Add explicit test execution
+      # on all three OS runners (Mock cells cover the full suite; native cells
+      # add cross-compilation coverage for doctests and cfg(test) modules).
+      - name: Run nrg-core tests (B-912)
+        if: matrix.backend == 'mock' || matrix.backend == 'gtk' || matrix.backend == 'win32' || matrix.backend == 'cocoa'
+        run: cargo test -p nrg-core --all-features
+
       # B-887: `apps/nrg-builder` is a workspace member but not a
       # `default-members` entry, so `cargo nextest run` and `cargo clippy
       # --all-targets` never compile it -- commit 9c14dea shipped a builder
