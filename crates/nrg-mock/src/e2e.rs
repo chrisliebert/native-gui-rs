@@ -87,7 +87,8 @@ impl MockBackend {
             let current = spec.text.as_deref().unwrap_or_default();
             let chars: Vec<char> = current.chars().collect();
             let (start, end) = spec.text_selection.unwrap_or((chars.len(), chars.len()));
-            if start > end || end > chars.len() {
+            let (start, end) = (start.min(chars.len()), end.min(chars.len()));
+            if start > end {
                 return Err(GuiError::Backend(
                     "E2E text selection is outside the current text".to_owned(),
                 ));
