@@ -4796,9 +4796,7 @@ unsafe extern "C-unwind" fn table_handle_click(this: id, _cmd: Sel, sender: id) 
 
         let result = COLLECTIONS.with(|collections| {
             let mut collections = collections.borrow_mut();
-            let Some(entry) = collections.get_mut(&widget_id) else {
-                return None;
-            };
+            let entry = collections.get_mut(&widget_id)?;
             if !matches!(entry.rows, CollectionRows::Grid { .. }) {
                 return None;
             }
@@ -6537,12 +6535,10 @@ unsafe fn capture_view_rgba_internal(view: id) -> GuiResult<(u32, u32, Vec<u8>)>
                         buffer[dst_offset + 2] = *src_px.add(2);
                         buffer[dst_offset + 3] = *src_px.add(3);
                     }
-                } else if samples_per_pixel == 3 {
-                    buffer[dst_offset] = *src_px;
-                    buffer[dst_offset + 1] = *src_px.add(1);
-                    buffer[dst_offset + 2] = *src_px.add(2);
-                    buffer[dst_offset + 3] = 255;
                 } else {
+                    // Three samples per pixel (RGB) and every other bitmap
+                    // layout this lane accepts are unpacked the same way: copy
+                    // the RGB bytes and force an opaque alpha channel.
                     buffer[dst_offset] = *src_px;
                     buffer[dst_offset + 1] = *src_px.add(1);
                     buffer[dst_offset + 2] = *src_px.add(2);
@@ -7616,7 +7612,7 @@ fn tray_bytes_look_encoded(bytes: &[u8]) -> bool {
 /// memory layout, which the CAP-006 contract names for tray icons), or `None`
 /// when the buffer is not exactly one square raster.
 fn tray_rgba_side(bytes: &[u8]) -> Option<u32> {
-    if bytes.is_empty() || bytes.len() % 4 != 0 {
+    if bytes.is_empty() || !bytes.len().is_multiple_of(4) {
         return None;
     }
     let pixels = (bytes.len() / 4) as u32;
