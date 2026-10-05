@@ -57,6 +57,8 @@ FIELD = "\x1f"
 DEFAULT_RATIO = 2.0
 DEFAULT_MIN_DELETED = 30
 ALLOWLIST_NAME = "content-shrink-allowlist.txt"
+PATH_ALLOWLIST_NAME = "worktree-shrink-allowlist.txt"
+WORKTREE = "worktree"
 
 
 def repo_root() -> Path:
@@ -141,6 +143,67 @@ def is_allowlisted(sha: str, allowlist: dict[str, str]) -> bool:
     return any(
         len(prefix) >= 7 and lowered.startswith(prefix) for prefix in allowlist
     )
+
+
+def load_path_allowlist(repo: Path) -> set[str]:
+    """Paths whose working-tree shrinkage has already been reviewed.
+
+    The archive tool legitimately shrinks `docs/backlog.md` by more than half, so
+    the working-tree rule needs its own list: the commit list cannot help there,
+    because no commit is involved.
+    """
+    path = repo / "scripts" / PATH_ALLOWLIST_NAME
+    allowed: set[str] = set()
+    if not path.is_file():
+        return allowed
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        allowed.add(line.split(" ")[0])
+    return allowed
+
+
+def worktree_findings(
+    repo: Path,
+    ratio: float = DEFAULT_RATIO,
+    min_deleted: int = DEFAULT_MIN_DELETED,
+) -> list[dict]:
+    """Files that lost most of their content in the working tree or the index.
+
+    Damage is not always committed. On 2026-10-05 `docs/backlog.md` lost 33 rows
+    and `CHANGELOG.md` fell from 876 lines to 20 without either guard noticing,
+    because both only looked at commits. One `git diff --numstat HEAD` gives the
+    same added/deleted signal for uncommitted work.
+    """
+    out = git(repo, "diff", "--numstat", "HEAD", "--")
+    allowed = load_path_allowlist(repo)
+    findings: list[dict] = []
+    for line in out.split("\n"):
+        parts = line.split("\t")
+        if len(parts) != 3:
+            continue
+        added, deleted, path = parts
+        if added == "-" or deleted == "-":
+            continue
+        if " => " in path or "{" in path or path in allowed:
+            continue
+        if int(deleted) < min_deleted or int(deleted) <= ratio * int(added):
+            continue
+        if not (repo / path).is_file():
+            continue
+        findings.append(
+            {
+                "sha": WORKTREE,
+                "date": "uncommitted",
+                "subject": "working tree (or index) versus HEAD",
+                "path": path,
+                "added": int(added),
+                "deleted": int(deleted),
+                "known": False,
+            }
+        )
+    return findings
 
 
 def find_findings(
@@ -289,6 +352,11 @@ def main() -> int:
     )
     parser.add_argument("--self-test", action="store_true", help="run fixtures in a temp repo")
     parser.add_argument("--json", action="store_true", help="machine-readable report")
+    parser.add_argument(
+        "--no-worktree",
+        action="store_true",
+        help="skip the uncommitted working-tree/index comparison against HEAD",
+    )
     args = parser.parse_args()
 
     if args.self_test:
@@ -306,10 +374,14 @@ def main() -> int:
     unknown = [finding for finding in findings if not finding["known"]]
     known = [finding for finding in findings if finding["known"]]
 
+    if not args.no_worktree:
+        worktree = worktree_findings(repo, ratio=args.ratio, min_deleted=args.min_deleted)
+        findings = findings + worktree
+        unknown = unknown + worktree
+
     if args.json:
         print(json.dumps({"findings": findings, "scanned": scanned}, indent=2))
         return 1 if unknown else 0
-
     for finding in known:
         print(
             f"content-shrink: known incident {finding['sha'][:9]} ({finding['date']}) "

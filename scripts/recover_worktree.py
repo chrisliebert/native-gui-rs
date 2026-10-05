@@ -139,6 +139,8 @@ def source_revision(repo: Path, path: str, offending: str) -> str | None:
     guard applies, but localised to one path.
     """
     if offending:
+        if offending == "worktree":
+            return resolve(repo, "HEAD")
         return resolve(repo, f"{offending}~1")
 
     log = git_text(
