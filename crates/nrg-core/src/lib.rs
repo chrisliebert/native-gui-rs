@@ -17,8 +17,10 @@
 //! - portable accessibility metadata (`AccessibilitySpec`, `AccessibleRole`, `AccessibilityState`)
 //! - focus and tab-order model (`Ui::focus`, `Ui::focus_next`, `Ui::set_focusable`)
 //! - theme tokens and light/dark modes (`Theme`, `Ui::set_theme`, `Ui::set_theme_override`)
-//! - application bootstrap (`app::run`, `app::App`)
-//! - a developer-experience prelude (`nrg::prelude`)
+//!
+//! The application bootstrap (`app::run`, `app::App`) and the
+//! developer-experience prelude (`nrg::prelude`) live in the `nrg` facade
+//! crate, which re-exports this one.
 //!
 //! # Quick start (mock backend)
 //!
