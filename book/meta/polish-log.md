@@ -421,3 +421,18 @@
 - Verification: `python scripts/check_book.py` (0 issues); `--pages` reproduces
   381.1 pp; `python scripts/check_mojibake.py` 272 files clean;
   `python scripts/check_all.py` 21/21.
+
+### WYSIWYG core extraction completes (2026-10-05 UTC, wave 25 / B-886)
+
+- Trigger: B-886 completed - the editor core is now the reusable `nrg_builder` library
+  (`apps/nrg-builder/src/wysiwyg/`), examples and tests are thin consumers, and the retired
+  `examples/common/wysiwyg_editor/` tree is gone. The book still described the old layout.
+- Chapter 32's layer map now points at `apps/nrg-builder/src/wysiwyg/` and calls it the reusable
+  library; the responsive-reflow section references the library path and
+  `nrg_builder::wysiwyg::layout`. Chapter 14's canvas note, the chapter-32 row in
+  `book/meta/SOURCES.md`, the editor design doc, the tutorial's loading sample (now
+  `use nrg_builder::wysiwyg::json;` with the path-dependency note), the fuzzing audit and the
+  five-year plan were retargeted; a dated `Landed 2026-09-24` roadmap record keeps its
+  historical path on purpose.
+- Verification: `python scripts/check_book.py` (0 issues); `python scripts/check_mojibake.py`
+  (278 files clean); `python scripts/check_all.py` 22/22.
