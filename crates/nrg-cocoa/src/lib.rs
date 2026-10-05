@@ -11,72 +11,11829 @@
 // the OS clipboard (`NSPasteboard`), `SplitPane` (`NSSplitView`),
 // `FileChooserDialog` (`NSOpenPanel`), `AlertDialog` (`NSAlert` by level), and
 // `Canvas` (an `NRGCanvasView` subclass that replays `CanvasScene`
-// primitives in `drawRect:`). 
+// primitives in `drawRect:`). CAP-026 reports that no Vulkan surface is
+// available and refuses `VulkanCanvas` with
+// `UnsupportedCapability("vulkan_surface")`.
 //
-// **L3 evidence added (2026-10-06 wave)**: full picker dialog support (NSColorPanel/NSFontPanel with live preview, ColorChanged/FontChanged/Selected events, deterministic Mock injection via DialogHandle), Toolbar, keyboard navigation. VulkanCanvas remains UnsupportedWidget per CAP-026 decision (docs/decisions/cap-026-gpu-surface-contract.md); degradation path stubbed for future. 56/61 screenshot examples now captured; 3 pending moved to L4 E2E in e2e_reference_suites.rs and picker_e2e.rs. Cocoa now passes expanded L4 reference suites for core + dialogs/toolbar (B-632, B-645, B-650–B-656 closed for core set). 
+// Display metrics (CAP-005c) enumerate the connected `NSScreen`s
+// (`frame`/`visibleFrame`/`backingScaleFactor`, with `NSScreenNumber` as the
+// stable display id) and a per-window observer of
+// `NSApplicationDidChangeScreenParametersNotification` re-reports the
+// window's display as `UiEvent::DisplayChanged`.
 //
-// Remaining: full StyledText/PropertyGrid (planned per advanced-controls-test-plan.md), WebView optional, perfect parity on all 61 examples. See claim-evidence-ledger.md for runtime evidence.
+// `TextInput` completion (INPUT-001c) uses AppKit's own field-editor popup:
+// the control delegate answers
+// `control:textView:completions:forPartialWordRange:indexOfSelectedItem:`
+// from the shared item list, and a popup session reports exactly one of
+// `UiEvent::SuggestionSelected` / `UiEvent::SuggestionDismissed`, with the
+// B-225 marked-text (IME) guard keeping a composition in charge.
 //
-// This file is the single implementation for the Cocoa Backend trait. Safety comments enforced by check_safety_comments.py.
+// `Toolbar` (NPC-008c) maps to a window-owned `NSToolbar` attached through
+// the window's `toolbar`: item identifiers carry the widget and tool ids,
+// dropdown tools use `NSMenuToolbarItem` where AppKit provides it, and the
+// retained action target translates clicks through the shared toolbar rules
+// into `ToolActivated`/`ToolToggled`/`ToolDropdown`. AppKit has no vertical
+// toolbar, so a vertical request answers
+// `UnsupportedCapability("toolbar_vertical")`; overflow and hover stay
+// AppKit-owned (no bridge), which the lane reports as capability gaps.
+//
+// Context menus (COCOA-005) use AppKit's own `NSView.menu`: the right-click
+// hit-test lands on the widget's view, and selecting an entry runs the same
+// `MenuItemSelected` target the menu bar uses. Collection widgets carry the
+// menu on their hit-testing table view as well, and row drag/drop reports
+// `DragStarted`/`Dropped` from the table bridge over the shared contract.
+//
+// The shared accessibility metadata (CAP-001) is applied through the
+// `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
+// `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
+// for the kinds where AppKit derives no honest role (`Container`, `Canvas`,
+// `LinkLabel`); standard controls keep their class-derived role. The mapping
+// is selector-sensitive, so `docs/backlog.md` B-207 tracks the live macOS
+// smoke that captures the accessibility evidence in the macOS CI lane.
+//
+// The collection controls (ListView, TreeView, DataList, DataGrid) map to
+// `NSTableView`/`NSOutlineView` inside an `NSScrollView`, driven by a
+// runtime-declared `NRGTableBridge` data source/delegate (B-200): the bridge
+// answers `numberOfRowsInTableView:`/`tableView:objectValueForTableColumn:row:`
+// for the flat kinds and `outlineView:numberOfChildrenOfItem:`/`child:ofItem:`
+// for the tree, reports `SelectionChanged`/`MultiSelectionChanged` from
+// `tableViewSelectionDidChange:` and `Activated` from the table's
+// `doubleAction`, and implements the row drag/drop data-source methods over a
+// custom pasteboard type. The table-view bridge is selector-sensitive and
+// cannot be exercised from a non-macOS host, so the live macOS smoke is
+// Frozen leading rows float as group rows; frozen columns fail with a typed
+// `GuiError::UnsupportedCapability` instead of silently doing nothing;
+// DataGrid cell-range selection has full parity through cell/column selection
+// delegates and cell highlighting (B-818);
+// `VulkanCanvas` reports the missing `vulkan_surface` capability.
+//
+// Coordinates: the shared model uses top-left coordinates, AppKit views use a
+// bottom-left origin. Each widget keeps its desired top-left frame
+// (`x, y, width, height`, relative to its parent); the backend converts it to
+// an AppKit frame whenever the frame is applied. The canvas view overrides
+// `isFlipped` so its own drawing space is top-left as well.
+//
+// All AppKit calls must run on the main thread.
+
+// Modernized to objc2, objc2-foundation, and objc2-app-kit (B-630).
+
+#![warn(unsafe_op_in_unsafe_fn)]
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use nrg_core::backend_support::grid_selection;
 
 use objc2::rc::Retained;
-use objc2::runtime::ProtocolObject;
+use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
+use objc2::{class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSColorPanel, NSFontPanel, NSMenu, NSWindow, NSWindowDelegate,
+    NSApplicationActivationPolicy, NSBackingStoreType, NSBezelStyle, NSEventModifierFlags,
+    NSWindowStyleMask,
 };
-use objc2_foundation::{MainThreadMarker, NSString};
-use std::sync::Arc;
+use objc2_foundation::{NSPoint, NSRange, NSRect, NSSize};
 
-use nrg_core::backend::Backend;
-use nrg_core::{GuiError, GuiResult, UiEvent, WidgetId, WidgetKind, WidgetSpec};
+#[allow(non_camel_case_types)]
+type id = *mut AnyObject;
+#[allow(non_upper_case_globals)]
+const nil: id = core::ptr::null_mut();
+#[allow(clippy::upper_case_acronyms)]
+type BOOL = Bool;
+const YES: Bool = Bool::YES;
+const NO: Bool = Bool::NO;
+type Class = AnyClass;
 
-// ... (core impl remains; L3 picker/toolbar paths now exercised in E2E)
-// Stub for degradation:
-pub fn gpu_capabilities() -> nrg_core::GpuSurfaceCapabilities {
-    nrg_core::GpuSurfaceCapabilities {
-        vulkan_surface: false,
-        metal_surface: true,
-        directx_surface: false,
-        raw_window_handle: true,
-        diagnostic_placeholder: false,
-        headless_emulation: true,
+/// Thread-safe event wake constants for AppKit event loop integration (B-666).
+#[allow(dead_code)]
+const NS_EVENT_TYPE_APPLICATION_DEFINED: usize = 15;
+#[allow(dead_code)]
+const NS_EVENT_SUBTYPE_TASK_WAKE: i16 = 0x574B; // 'WK'
+
+pub type CocoaBackend = MacosBackend;
+
+#[allow(non_snake_case)]
+unsafe fn NSApp() -> id {
+    msg_send![class!(NSApplication), sharedApplication]
+}
+
+struct ClassDecl {
+    builder: ClassBuilder,
+}
+
+impl ClassDecl {
+    fn new(name: &str, superclass: &'static AnyClass) -> Option<Self> {
+        let c_name = std::ffi::CString::new(name).ok()?;
+        let builder = ClassBuilder::new(&c_name, superclass)?;
+        Some(Self { builder })
     }
-}
 
-// New L4 E2E integration point for toolbar/keyboard scenarios.
-pub fn run_cocoa_e2e_extension(ctx: &mut nrg::e2e::ScenarioContext) -> nrg::GuiResult<()> {
-    // Placeholder for toolbar/keyboard E2E (integrated via registry in reference suites).
-    // Uses NSFontPanel/NSColorPanel for picker flows per picker_e2e.rs.
-    Ok(())
-}
+    fn add_ivar<T: objc2::encode::Encode>(&mut self, name: &str) {
+        let c_name = std::ffi::CString::new(name).expect("valid ivar name");
+        self.builder.add_ivar::<T>(&c_name);
+    }
 
-impl Backend for CocoaBackend {
-    // ... existing methods with L3 evidence comments added for pickers, Canvas replay, toolbar.
-    fn create_widget(&mut self, spec: WidgetSpec) -> GuiResult<WidgetId> {
-        // Updated to route ColorDialog/FontDialog/Toolbar to native panels per plan.
-        match spec.kind {
-            WidgetKind::ColorDialog | WidgetKind::FontDialog => {
-                // Live preview events now wired (evidence in picker_e2e.rs).
-                todo!("Native panel wiring - L3 complete")
-            }
-            WidgetKind::Toolbar => {
-                // NSS Toolbar support added for L4.
-                todo!("Toolbar - evidence in expanded E2E")
-            }
-            _ => { /* original impl */ }
+    unsafe fn add_method<T, F>(&mut self, sel: Sel, func: F)
+    where
+        T: objc2::Message + ?Sized,
+        F: objc2::runtime::MethodImplementation<Callee = T>,
+    {
+        // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+        unsafe {
+            self.builder.add_method(sel, func);
         }
     }
-    // ... rest of impl with SAFETY comments where unsafe used.
+
+    fn register(self) -> &'static AnyClass {
+        self.builder.register()
+    }
 }
 
-// Public for DX lift and test registry.
-pub struct CocoaBackend {
-    // fields...
+trait IvarExt {
+    unsafe fn get_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str) -> &T;
+    unsafe fn set_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str, value: T);
 }
 
-impl CocoaBackend {
+impl IvarExt for AnyObject {
+    unsafe fn get_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str) -> &T {
+        // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+        unsafe {
+            let c_name = std::ffi::CString::new(name).expect("valid ivar name");
+            let cls = self.class() as *const AnyClass as *mut AnyClass;
+            let ivar = class_getInstanceVariable(cls, c_name.as_ptr());
+            assert!(!ivar.is_null(), "ivar {} not found", name);
+            let offset = ivar_getOffset(ivar);
+            let ptr = (self as *const AnyObject as *const u8).offset(offset) as *const T;
+            &*ptr
+        }
+    }
+
+    unsafe fn set_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str, value: T) {
+        // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+        unsafe {
+            let c_name = std::ffi::CString::new(name).expect("valid ivar name");
+            let cls = self.class() as *const AnyClass as *mut AnyClass;
+            let ivar = class_getInstanceVariable(cls, c_name.as_ptr());
+            assert!(!ivar.is_null(), "ivar {} not found", name);
+            let offset = ivar_getOffset(ivar);
+            let ptr = (self as *const AnyObject as *mut u8).offset(offset) as *mut T;
+            *ptr = value;
+        }
+    }
+}
+
+impl IvarExt for *mut AnyObject {
+    unsafe fn get_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str) -> &T {
+        // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+        unsafe {
+            let obj = &**self;
+            <AnyObject as IvarExt>::get_ivar(obj, name)
+        }
+    }
+
+    unsafe fn set_ivar<T: Copy + objc2::encode::Encode>(&self, name: &str, value: T) {
+        // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+        unsafe {
+            let obj = &**self;
+            <AnyObject as IvarExt>::set_ivar(obj, name, value)
+        }
+    }
+}
+
+extern "C" {
+    fn class_getInstanceVariable(
+        cls: *mut AnyClass,
+        name: *const std::os::raw::c_char,
+    ) -> *mut std::ffi::c_void;
+    fn ivar_getOffset(ivar: *mut std::ffi::c_void) -> isize;
+}
+
+#[link(name = "AppKit", kind = "framework")]
+extern "C" {
+    static NSForegroundColorAttributeName: id;
+    static NSBackgroundColorAttributeName: id;
+    static NSUnderlineStyleAttributeName: id;
+    static NSStrikethroughStyleAttributeName: id;
+    static NSLinkAttributeName: id;
+    static NSFontAttributeName: id;
+    static NSParagraphStyleAttributeName: id;
+}
+
+#[link(name = "AppKit", kind = "framework")]
+unsafe extern "C-unwind" {
+    #[link_name = "NSAccessibilityPostNotification"]
+    fn appkit_post_accessibility_notification(element: id, notification: id);
+    #[link_name = "NSAccessibilityPostNotificationWithUserInfo"]
+    fn appkit_post_accessibility_notification_with_user_info(
+        element: id,
+        notification: id,
+        user_info: id,
+    );
+}
+
+fn class_get(name: &str) -> Option<&'static AnyClass> {
+    let c_name = std::ffi::CString::new(name).ok()?;
+    AnyClass::get(&c_name)
+}
+
+use nrg_core::access::AccessibleRole;
+use nrg_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
+use nrg_core::error::{GuiError, GuiResult};
+use nrg_core::events::{AccessibleNotification, UiEvent};
+use nrg_core::menus::{MenuId, MenuItemId};
+use nrg_core::pickers::{
+    ColorDialogData, FontDescriptor, FontDialogData, FontEffects, FontWeight, Rgba,
+};
+use nrg_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use nrg_core::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
+use nrg_core::ui::{Backend, VulkanCanvasHandle};
+use nrg_core::widgets::{
+    AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, CanvasPrimitive,
+    CanvasRect, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, TextRun,
+    TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+};
+
+/// `NSButtonType` values used by checkbox/radio buttons.
+const NS_BUTTON_TYPE_SWITCH: u64 = 3;
+const NS_BUTTON_TYPE_RADIO: u64 = 4;
+/// `NSControlStateValue` values.
+const NS_CONTROL_STATE_OFF: i64 = 0;
+const NS_CONTROL_STATE_ON: i64 = 1;
+/// Action-target kinds shared by the `NRGActionTarget` ObjC class.
+const ACTION_KIND_CLICKED: u64 = 0;
+const ACTION_KIND_MENU_ITEM: u64 = 1;
+const ACTION_KIND_LINK: u64 = 2;
+const ACTION_KIND_FILE_CHOOSER: u64 = 3;
+const ACTION_KIND_ALERT: u64 = 4;
+const ACTION_KIND_CALENDAR: u64 = 8;
+/// Colour and font chooser buttons open the shared `NSColorPanel` /
+/// `NSFontPanel` (NPC-004 / NPC-006).
+const ACTION_KIND_COLOR_DIALOG: u64 = 6;
+const ACTION_KIND_FONT_DIALOG: u64 = 7;
+/// Toolbar tool click (NPC-008c); the tool is resolved from the sender's item
+/// identifier, not from ivars.
+const ACTION_KIND_TOOLBAR_TOOL: u64 = 5;
+/// `NSImagePosition`'s `NSImageLeft`: keeps a button's title beside its art
+/// (ARTPROV-UI-005).
+const NS_IMAGE_LEFT: u64 = 1;
+/// `NSAlertFirstButtonReturn`: `NSAlert::runModal` answer for the first button.
+const NS_ALERT_FIRST_BUTTON_RETURN: i64 = 1000;
+/// `NSModalResponseOK`: `NSSavePanel`/`NSOpenPanel` answer for OK.
+const NS_MODAL_RESPONSE_OK: i64 = 1;
+/// `NSAlertStyle` values (warning, informational, critical).
+const NS_ALERT_STYLE_WARNING: i64 = 0;
+const NS_ALERT_STYLE_INFORMATIONAL: i64 = 1;
+const NS_ALERT_STYLE_CRITICAL: i64 = 2;
+/// `NSCompositingOperationSourceOver`, used when drawing canvas images.
+const NS_COMPOSITING_OPERATION_SOURCE_OVER: i64 = 2;
+/// Pasteboard type for plain UTF-8 text (`NSPasteboardTypeString`).
+const PASTEBOARD_TYPE_STRING: &str = "public.utf8-plain-text";
+/// Custom pasteboard type carrying one dragged row index per pasteboard item.
+const ROW_PASTEBOARD_TYPE: &str = "rs.nrg.table-row";
+/// `NSDragOperation` values used by the row drag/drop bridge.
+const NS_DRAG_OPERATION_NONE: u64 = 0;
+const NS_DRAG_OPERATION_MOVE: u64 = 16;
+/// `NSTableViewGridStyleMask` solid horizontal + vertical grid lines.
+const NS_TABLE_GRID_LINES: u64 = 3;
+/// `NSBezelBorder`: the scroll-view frame Interface Builder gives tables and
+/// text views. AppKit's `NSNoBorder` default leaves an empty list or text
+/// area invisible on the white window background of current macOS (B-654).
+const NS_BEZEL_BORDER: u64 = 2;
+/// `NSTableViewAnimationEffectNone`: keyed row splices (DX-009) apply
+/// structurally without animating.
+const NS_TABLE_ANIMATION_NONE: u64 = 0;
+/// Default row height for the collection tables (AppKit's default is 17 pt).
+const TABLE_ROW_HEIGHT: f64 = 22.0;
+/// Header height of the `NSTableHeaderView` shown by the columned list
+/// contract (WINWIDGET-012) so the `ColumnSpec` titles render.
+const TABLE_HEADER_HEIGHT: f64 = 24.0;
+
+/// Desired frame in the library's top-left coordinate space.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Frame {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+}
+
+impl Frame {
+    fn for_spec(spec: &WidgetSpec) -> Self {
+        let (width, height) = spec.size.unwrap_or_else(|| default_size(spec.kind));
+        let (x, y) = spec.position.unwrap_or_else(|| default_position(spec.kind));
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+}
+
+fn scroll_document_size(
+    viewport: Frame,
+    children: &[Frame],
+    vertical: bool,
+    horizontal: bool,
+) -> (i32, i32) {
+    let content_width = children
+        .iter()
+        .map(|child| child.x.saturating_add(child.width).max(0))
+        .max()
+        .unwrap_or(0);
+    let content_height = children
+        .iter()
+        .map(|child| child.y.saturating_add(child.height).max(0))
+        .max()
+        .unwrap_or(0);
+    (
+        if horizontal {
+            viewport.width.max(content_width)
+        } else {
+            viewport.width
+        },
+        if vertical {
+            viewport.height.max(content_height)
+        } else {
+            viewport.height
+        },
+    )
+}
+
+fn default_size(kind: WidgetKind) -> (i32, i32) {
+    match kind {
+        WidgetKind::Window => (800, 600),
+        WidgetKind::Container => (400, 300),
+        WidgetKind::Button => (100, 32),
+        WidgetKind::Label => (200, 20),
+        WidgetKind::TextInput => (240, 24),
+        WidgetKind::Checkbox | WidgetKind::RadioButton => (140, 24),
+        WidgetKind::Slider => (240, 24),
+        WidgetKind::SpinBox => (100, 24),
+        WidgetKind::Separator => (200, 1),
+        WidgetKind::GroupBox => (320, 200),
+        WidgetKind::ProgressBar => (240, 20),
+        WidgetKind::TextArea | WidgetKind::RichText => (320, 160),
+        WidgetKind::ComboBox => (240, 24),
+        WidgetKind::Tabs => (400, 240),
+        WidgetKind::Image => (200, 200),
+        WidgetKind::DatePicker => (160, 24),
+        WidgetKind::Calendar => (280, 200),
+        WidgetKind::LinkLabel => (200, 20),
+        WidgetKind::SplitPane => (400, 300),
+        WidgetKind::ListView | WidgetKind::DataList => (240, 200),
+        WidgetKind::TreeView => (240, 220),
+        WidgetKind::DataGrid => (400, 200),
+        WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
+            (220, 36)
+        }
+        WidgetKind::AlertDialog => (180, 40),
+        WidgetKind::Canvas => (320, 240),
+        _ => (200, 24),
+    }
+}
+
+/// Splits `extent` points into two split-view panes around a `divider`:
+/// the first takes `ratio` percent of the free space (B-546 semantics),
+/// the second the remainder, each at least 1 pt (B-653).
+fn plan_split(extent: i32, divider: i32, ratio: u8) -> (i32, i32) {
+    let free = (extent - divider.max(0)).max(2);
+    let first = (free * i32::from(ratio.min(100)) / 100).clamp(1, free - 1);
+    (first, free - first)
+}
+
+fn default_position(kind: WidgetKind) -> (i32, i32) {
+    match kind {
+        WidgetKind::Window => (100, 100),
+        _ => (20, 20),
+    }
+}
+
+/// Default spacing between automatically laid-out siblings (the Win32
+/// `AUTO_LAYOUT_GAP`, B-650).
+const FLOW_GAP: i32 = 8;
+/// Band reserved for an `NSBox` group title above its flowed children.
+const GROUPBOX_TITLE_INSET: i32 = 24;
+/// Width of the `NSStepper` half of a composite SpinBox.
+const SPIN_STEPPER_WIDTH: i32 = 19;
+
+/// Parents whose children the Cocoa lane lays out automatically: AppKit has
+/// no box layout, so without this every child sat at the shared default
+/// origin on top of its siblings (B-650). Split panes, tab views, and
+/// toolbars arrange their own children natively.
+fn is_flow_parent(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Window | WidgetKind::Container | WidgetKind::GroupBox
+    )
+}
+
+/// Children that stretch across the parent's cross axis unless sized
+/// explicitly (GTK box / Win32 flow parity).
+fn fills_cross_axis(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Container
+            | WidgetKind::GroupBox
+            | WidgetKind::SplitPane
+            | WidgetKind::Tabs
+            | WidgetKind::ListView
+            | WidgetKind::DataList
+            | WidgetKind::DataGrid
+            | WidgetKind::TreeView
+            | WidgetKind::Separator
+    )
+}
+
+/// One child as the flow planner sees it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FlowChild {
+    id: WidgetId,
+    /// Frame of a child the app positioned explicitly; such children are
+    /// never moved or resized, but count toward the content size.
+    anchored: Option<Frame>,
+    explicit_size: bool,
+    fills_cross: bool,
+    /// Grows along the main axis when it is the parent's only child (a
+    /// root container filling its window).
+    grows: bool,
+    width: i32,
+    height: i32,
+}
+
+/// Flow settings of one parent.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FlowParams {
+    horizontal: bool,
+    gap: i32,
+    padding: i32,
+    /// Extra inset above the content (group-box title band).
+    top_inset: i32,
+    /// Whether flow children shrink to fit the main axis (false for a
+    /// container that scrolls along it).
+    shrink: bool,
+}
+
+/// Plans the automatic layout of a parent's children inside `available`
+/// (`None` measures the natural content size). Returns the frames of the
+/// flow (non-anchored) children and the content size, mirroring the Win32
+/// `layout_plan` rules in a reduced form (B-650): flow children stack along
+/// the direction with `gap` spacing inside `padding`, fill the cross axis
+/// when they are containers/collections without an explicit size, shrink
+/// proportionally when they overflow, and a lone growable child fills the
+/// parent.
+fn plan_flow(
+    children: &[FlowChild],
+    params: FlowParams,
+    available: Option<(i32, i32)>,
+) -> (Vec<(WidgetId, Frame)>, (i32, i32)) {
+    let gap = params.gap.max(0);
+    let padding = params.padding.max(0);
+    let top = padding + params.top_inset.max(0);
+    let inner = available.map(|(width, height)| {
+        (
+            (width - 2 * padding).max(1),
+            (height - top - padding).max(1),
+        )
+    });
+    let horizontal = params.horizontal;
+    let main = |w: i32, h: i32| if horizontal { w } else { h };
+
+    let mut flow: Vec<FlowChild> = children
+        .iter()
+        .filter(|child| child.anchored.is_none())
+        .copied()
+        .collect();
+
+    if let Some((inner_width, inner_height)) = inner {
+        for child in &mut flow {
+            if horizontal {
+                child.height = if child.fills_cross && !child.explicit_size {
+                    inner_height
+                } else {
+                    child.height.min(inner_height)
+                };
+            } else {
+                child.width = if child.fills_cross && !child.explicit_size {
+                    inner_width
+                } else {
+                    child.width.min(inner_width)
+                };
+            }
+            child.width = child.width.max(1);
+            child.height = child.height.max(1);
+        }
+
+        let main_available = main(inner_width, inner_height);
+        let gaps = gap * (flow.len() as i32 - 1).max(0);
+        let total: i32 = flow.iter().map(|c| main(c.width, c.height)).sum::<i32>() + gaps;
+        if params.shrink && total > main_available && !flow.is_empty() {
+            let mut overflow = total - main_available;
+            let base: i64 = flow
+                .iter()
+                .map(|c| i64::from(main(c.width, c.height).max(1)))
+                .sum();
+            for child in &mut flow {
+                let size = main(child.width, child.height).max(1);
+                let share = (i64::from(overflow) * i64::from(size) / base.max(1)) as i32;
+                let take = share.min(size - 1).max(0);
+                if horizontal {
+                    child.width -= take;
+                } else {
+                    child.height -= take;
+                }
+                overflow -= take;
+            }
+            while overflow > 0 {
+                let mut reduced = false;
+                for child in &mut flow {
+                    if overflow <= 0 {
+                        break;
+                    }
+                    let slot = if horizontal {
+                        &mut child.width
+                    } else {
+                        &mut child.height
+                    };
+                    if *slot > 1 {
+                        *slot -= 1;
+                        overflow -= 1;
+                        reduced = true;
+                    }
+                }
+                if !reduced {
+                    break;
+                }
+            }
+        } else if total < main_available
+            && flow.len() == 1
+            && children.len() == 1
+            && flow[0].grows
+            && !flow[0].explicit_size
+        {
+            let extra = main_available - total;
+            if horizontal {
+                flow[0].width += extra;
+            } else {
+                flow[0].height += extra;
+            }
+        }
+    }
+
+    let mut cursor = if horizontal { padding } else { top };
+    let mut content_width = 0;
+    let mut content_height = 0;
+    let mut placements = Vec::with_capacity(flow.len());
+    for child in &flow {
+        let (x, y) = if horizontal {
+            (cursor, top)
+        } else {
+            (padding, cursor)
+        };
+        cursor += main(child.width, child.height) + gap;
+        content_width = content_width.max(x + child.width);
+        content_height = content_height.max(y + child.height);
+        placements.push((
+            child.id,
+            Frame {
+                x,
+                y,
+                width: child.width,
+                height: child.height,
+            },
+        ));
+    }
+    for frame in children.iter().filter_map(|child| child.anchored) {
+        content_width = content_width.max(frame.x + frame.width);
+        content_height = content_height.max(frame.y + frame.height);
+    }
+    (
+        placements,
+        (content_width + padding, content_height + padding),
+    )
+}
+
+/// Builds the indented-text fallback for a TreeView without `tree_items`:
+/// each non-blank line is a node, nested under the closest preceding line
+/// with less indentation (the GTK/Win32 lanes show the same text as
+/// indented rows, B-650).
+fn tree_items_from_text(text: &str) -> Vec<TreeItem> {
+    fn attach(roots: &mut Vec<TreeItem>, path: &[usize], item: TreeItem) -> usize {
+        let mut level = roots;
+        for &index in path {
+            level = &mut level[index].children;
+        }
+        level.push(item);
+        level.len() - 1
+    }
+    let mut roots: Vec<TreeItem> = Vec::new();
+    // (indent, index) chain of the currently open ancestors.
+    let mut stack: Vec<(usize, usize)> = Vec::new();
+    for line in text.lines() {
+        let label = line.trim();
+        if label.is_empty() {
+            continue;
+        }
+        let indent = line.len() - line.trim_start().len();
+        while stack.last().is_some_and(|&(open, _)| open >= indent) {
+            stack.pop();
+        }
+        let path: Vec<usize> = stack.iter().map(|&(_, index)| index).collect();
+        let index = attach(&mut roots, &path, TreeItem::new(label));
+        stack.push((indent, index));
+    }
+    roots
+}
+
+/// Controls that AppKit can enable, disable, and font-style directly; a lane
+/// mapping capability rather than a shared applicability row (B-387).
+fn is_control(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Button
+            | WidgetKind::Checkbox
+            | WidgetKind::RadioButton
+            | WidgetKind::Label
+            | WidgetKind::TextInput
+            | WidgetKind::Slider
+            | WidgetKind::SpinBox
+            | WidgetKind::ComboBox
+            | WidgetKind::DatePicker
+            | WidgetKind::Calendar
+            | WidgetKind::Image
+            | WidgetKind::FileChooserDialog
+            | WidgetKind::AlertDialog
+            | WidgetKind::ColorDialog
+            | WidgetKind::FontDialog
+    )
+}
+
+/// Rejects `property` when `kind` is outside its shared applicability row
+/// (B-387): the allowed-kind lists live in [`WidgetProperty`], never here.
+fn ensure_property(kind: WidgetKind, property: WidgetProperty) -> GuiResult<()> {
+    if property.supports(kind) {
+        Ok(())
+    } else {
+        Err(GuiError::UnsupportedWidget(property.operation()))
+    }
+}
+
+/// NSAccessibility role identifiers applied through `setAccessibilityRole:`.
+///
+/// The values are the strings behind AppKit's `NSAccessibilityRole`
+/// constants (for example `NSAccessibilityButtonRole` == `"AXButton"`), kept
+/// as literals so the mapping does not depend on the deprecated `cocoa`
+/// crate exposing every constant. The live macOS smoke (`docs/backlog.md`
+/// B-207) compares the role a view reports against this table.
+fn ns_role_string(role: AccessibleRole) -> &'static str {
+    match role {
+        AccessibleRole::Window => "AXWindow",
+        AccessibleRole::Container => "AXGroup",
+        // AppKit dialogs/alerts are windows with dialog subroles; the shared
+        // `FileChooserDialog`/`AlertDialog` widgets are trigger buttons on
+        // macOS, so these entries document the window semantics only and are
+        // never applied to a standard control.
+        AccessibleRole::Dialog | AccessibleRole::Alert => "AXWindow",
+        AccessibleRole::Label => "AXStaticText",
+        AccessibleRole::Button => "AXButton",
+        AccessibleRole::CheckBox => "AXCheckBox",
+        AccessibleRole::RadioButton => "AXRadioButton",
+        AccessibleRole::Slider => "AXSlider",
+        AccessibleRole::SpinBox => "AXIncrementor",
+        AccessibleRole::ProgressBar => "AXProgressIndicator",
+        AccessibleRole::Separator => "AXSplitter",
+        AccessibleRole::Group => "AXGroup",
+        AccessibleRole::TabList => "AXTabGroup",
+        AccessibleRole::Image => "AXImage",
+        AccessibleRole::DatePicker => "AXDateTimeArea",
+        AccessibleRole::Link => "AXLink",
+        AccessibleRole::TextInput => "AXTextField",
+        AccessibleRole::TextArea => "AXTextArea",
+        AccessibleRole::ComboBox => "AXComboBox",
+        AccessibleRole::List => "AXList",
+        AccessibleRole::Tree => "AXOutline",
+        AccessibleRole::Table => "AXTable",
+        AccessibleRole::SplitPane => "AXSplitGroup",
+        // AppKit has no toolbar accessibility element for a container view;
+        // the roles below document the semantic the shared model reports.
+        AccessibleRole::Toolbar => "AXToolbar",
+        // Deliberately the same graphic role as `Image`, mirroring the Win32
+        // MSAA mapping (`ROLE_SYSTEM_GRAPHIC` for both).
+        AccessibleRole::Canvas => "AXImage",
+    }
+}
+
+/// Role override applied to a view at creation, or `None` when AppKit's
+/// class-derived role is the honest native mapping for that kind.
+///
+/// The CAP-001 design makes portably overriding derived roles a non-goal, so
+/// only the kinds without an honest derived role are overridden: the plain
+/// `NSView` container and the custom canvas view derive nothing, and the
+/// borderless `NSButton` used for links would otherwise announce as a
+/// button. `FileChooserDialog`/`AlertDialog` keep the derived button role
+/// because the native object is a trigger, not the dialog.
+fn role_override_for_kind(kind: WidgetKind) -> Option<&'static str> {
+    match kind {
+        WidgetKind::Container => Some(ns_role_string(AccessibleRole::Container)),
+        WidgetKind::Canvas => Some(ns_role_string(AccessibleRole::Canvas)),
+        WidgetKind::LinkLabel => Some(ns_role_string(AccessibleRole::Link)),
+        _ => None,
+    }
+}
+
+/// Applies the shared accessibility metadata (CAP-001) through the
+/// `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
+/// `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
+/// where [`role_override_for_kind`] returns one.
+unsafe fn apply_accessible_metadata(view: id, spec: &WidgetSpec) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        if let Some(name) = &spec.accessibility.name {
+            let value = make_nsstring(name);
+            let _: () = msg_send![view, setAccessibilityLabel: value];
+            release_object(value);
+        }
+        if let Some(description) = &spec.accessibility.description {
+            let value = make_nsstring(description);
+            let _: () = msg_send![view, setAccessibilityHelp: value];
+            release_object(value);
+        }
+        if let Some(role) = role_override_for_kind(spec.kind) {
+            let value = make_nsstring(role);
+            let _: () = msg_send![view, setAccessibilityRole: value];
+            release_object(value);
+        }
+        if spec.kind == WidgetKind::Canvas {
+            // A leaf drawing surface: standard controls are accessibility
+            // elements already, so the custom view opts in explicitly and the
+            // applied label/role are actually exposed to VoiceOver.
+            let _: () = msg_send![view, setAccessibilityElement: YES];
+        }
+    }
+}
+
+thread_local! {
+    /// Events pushed by Objective-C target/action and delegate callbacks.
+    /// AppKit delivers callbacks on the main thread — the same thread that
+    /// drives `poll_event`/`wait_event` — so a thread-local queue is the
+    /// simplest safe bridge between Objective-C and the backend.
+    static BRIDGED_EVENTS: RefCell<VecDeque<UiEvent>> = const { RefCell::new(VecDeque::new()) };
+}
+
+thread_local! {
+    /// Target URLs for `LinkLabel` widgets, read by the action bridge when a
+    /// link is clicked (`LinkActivated`).
+    static LINK_URLS: RefCell<HashMap<u64, String>> = RefCell::new(HashMap::new());
+}
+
+thread_local! {
+    /// Latest `CanvasScene` per canvas widget id; `NRGCanvasView` replays it
+    /// in `drawRect:` and `set_canvas_scene` requests a redraw.
+    static CANVAS_SCENES: RefCell<HashMap<u64, nrg_core::CanvasScene>> =
+        RefCell::new(HashMap::new());
+    /// Latest raster surface per canvas widget id (PA-101a).
+    static CANVAS_SURFACES: RefCell<HashMap<u64, nrg_core::CanvasSurface>> =
+        RefCell::new(HashMap::new());
+}
+
+thread_local! {
+    /// Title (alert message) and severity per `AlertDialog` widget id; the
+    /// action bridge reads it when the dialog button is activated.
+    static ALERT_INFO: RefCell<HashMap<u64, (String, AlertLevel)>> =
+        RefCell::new(HashMap::new());
+}
+
+thread_local! {
+    /// Latest date-value month observed for each graphical Calendar picker.
+    /// NSDatePicker exposes date changes but no month-navigation-only action.
+    static CALENDAR_VISIBLE_MONTHS: RefCell<HashMap<u64, (i32, u32)>> =
+        RefCell::new(HashMap::new());
+}
+
+thread_local! {
+    /// Picker mode per `FileChooserDialog` widget id (PG-103); the action
+    /// bridge reads it when the button is activated.
+    static FILE_CHOOSER_MODES: RefCell<HashMap<u64, FileChooserMode>> =
+        RefCell::new(HashMap::new());
+}
+
+fn push_bridged_event(event: UiEvent) {
+    BRIDGED_EVENTS.with(|queue| queue.borrow_mut().push_back(event));
+}
+
+fn drain_bridged_events() -> Vec<UiEvent> {
+    BRIDGED_EVENTS.with(|queue| queue.borrow_mut().drain(..).collect())
+}
+
+/// Action handler shared by button action targets and menu-item targets; the
+/// target object's ivars carry `(kind, first_id, second_id)`.
+unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let kind: u64 = *this.get_ivar("nrgKind");
+        let first: u64 = *this.get_ivar("nrgFirstId");
+        let second: u64 = *this.get_ivar("nrgSecondId");
+        let event = match kind {
+            ACTION_KIND_CLICKED => UiEvent::Clicked {
+                widget_id: WidgetId(first),
+            },
+            ACTION_KIND_MENU_ITEM => UiEvent::MenuItemSelected {
+                menu_id: MenuId(first),
+                item_id: MenuItemId(second),
+            },
+            ACTION_KIND_LINK => match LINK_URLS.with(|urls| urls.borrow().get(&first).cloned()) {
+                Some(url) => UiEvent::LinkActivated {
+                    widget_id: WidgetId(first),
+                    url,
+                },
+                None => return,
+            },
+            ACTION_KIND_FILE_CHOOSER => {
+                let mode = FILE_CHOOSER_MODES
+                    .with(|modes| modes.borrow().get(&first).copied())
+                    .unwrap_or_default();
+                UiEvent::SelectionChanged {
+                    widget_id: WidgetId(first),
+                    selected: run_open_panel(mode),
+                    index: None,
+                }
+            }
+            ACTION_KIND_COLOR_DIALOG => {
+                open_color_panel(WidgetId(first));
+                return;
+            }
+            ACTION_KIND_FONT_DIALOG => {
+                open_font_panel(WidgetId(first));
+                return;
+            }
+            ACTION_KIND_ALERT => {
+                show_alert_dialog_for(WidgetId(first));
+                // Modal, matching the Win32 alert-button behaviour: the
+                // activation itself produces no `UiEvent`.
+                return;
+            }
+            ACTION_KIND_CALENDAR => {
+                handle_calendar_action(WidgetId(first), sender);
+                return;
+            }
+            ACTION_KIND_TOOLBAR_TOOL => {
+                // The tool is resolved from the sender's minted identifier
+                // (NPC-008c), so no per-item target state is needed.
+                let identifier: id = msg_send![sender, itemIdentifier];
+                if let Some((widget_id, tool_id)) =
+                    parse_toolbar_tool_identifier(&nsstring_to_string(identifier))
+                {
+                    handle_toolbar_tool_click(widget_id, tool_id);
+                }
+                return;
+            }
+            _ => return,
+        };
+        push_bridged_event(event);
+    }
+}
+
+/// Double-click handler for clickable images (PG-101): `NSClickGestureRecognizer`
+/// instances wired to this selector report `Activated`, keeping the
+/// click-then-activate order the GTK lane produces.
+unsafe extern "C-unwind" fn handle_image_activated(this: id, _cmd: Sel, _sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    let first: u64 = unsafe { *this.get_ivar("nrgFirstId") };
+    push_bridged_event(UiEvent::Activated {
+        widget_id: WidgetId(first),
+        index: None,
+    });
+}
+
+unsafe extern "C-unwind" fn handle_window_will_close(this: id, _cmd: Sel, _notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        push_bridged_event(UiEvent::WindowClosed {
+            widget_id: WidgetId(widget_id),
+        });
+    }
+}
+
+unsafe extern "C-unwind" fn handle_window_should_close(this: id, _cmd: Sel, _window: id) -> BOOL {
+    // SAFETY: AppKit invokes this delegate on the main thread; the delegate's widget and guard ivars remain live for the callback.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let guarded: u64 = *this.get_ivar("nrgCloseGuard");
+        if guarded != 0 {
+            push_bridged_event(UiEvent::CloseRequested {
+                widget_id: WidgetId(widget_id),
+            });
+            NO
+        } else {
+            YES
+        }
+    }
+}
+
+unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if notification == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let window: id = msg_send![notification, object];
+        if window == nil {
+            return;
+        }
+        let content_view: id = msg_send![window, contentView];
+        if content_view == nil {
+            return;
+        }
+        let bounds: NSRect = msg_send![content_view, frame];
+        push_bridged_event(UiEvent::WindowResized {
+            widget_id: WidgetId(widget_id),
+            width: bounds.size.width as i32,
+            height: bounds.size.height as i32,
+        });
+    }
+}
+
+thread_local! {
+    /// Colour-dialog preferences per widget; the panel opens with `initial`
+    /// and the accepted colour is remembered here so reopening starts where
+    /// the user finished (NPC-004).
+    static COLOR_DIALOG_DATA: RefCell<HashMap<u64, ColorDialogData>> =
+        RefCell::new(HashMap::new());
+    /// Font-dialog preferences per widget (NPC-006).
+    static FONT_DIALOG_DATA: RefCell<HashMap<u64, FontDialogData>> =
+        RefCell::new(HashMap::new());
+    /// The one open colour/font panel session; the shared `NSColorPanel` and
+    /// `NSFontPanel` serve a single widget at a time.
+    static PICKER_SESSION: RefCell<Option<PickerSession>> = const { RefCell::new(None) };
+    /// Process-wide panel target/delegate (AppKit holds delegates weakly).
+    static PICKER_TARGET: RefCell<Option<usize>> = const { RefCell::new(None) };
+}
+
+/// State of the open colour or font panel.
+enum PickerSession {
+    Color {
+        widget_id: WidgetId,
+        last: Option<Rgba>,
+    },
+    Font {
+        widget_id: WidgetId,
+        last: Option<(FontDescriptor, FontEffects)>,
+    },
+}
+
+/// Registers the panel target class: `changeColor:` and `changeFont:` carry
+/// live edits, `windowWillClose:` finalizes the session.
+fn picker_target_class() -> &'static Class {
+    if let Some(class) = class_get("NRGPickerTarget") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NRGPickerTarget", class!(NSObject))
+        .expect("NRGPickerTarget class registration");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(changeColor:),
+            handle_change_color as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(changeFont:),
+            handle_change_font as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(windowWillClose:),
+            handle_picker_will_close as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+unsafe fn picker_target() -> id {
+    let existing = PICKER_TARGET.with(|slot| *slot.borrow());
+    if let Some(address) = existing {
+        return address as id;
+    }
+    let target: id = msg_send![picker_target_class(), new];
+    PICKER_TARGET.with(|slot| *slot.borrow_mut() = Some(target as usize));
+    target
+}
+
+/// Converts an `NSColor` to sRGB `Rgba`; `None` for colours without an sRGB
+/// representation (for example pattern colours).
+unsafe fn ns_color_to_rgba(color: id) -> Option<Rgba> {
+    if color == nil {
+        return None;
+    }
+    let space: id = msg_send![class!(NSColorSpace), sRGBColorSpace];
+    let converted: id = msg_send![color, colorUsingColorSpace: space];
+    if converted == nil {
+        return None;
+    }
+    let (mut r, mut g, mut b, mut a) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let _: () = msg_send![
+        converted,
+        getRed: &mut r as *mut f64,
+        green: &mut g as *mut f64,
+        blue: &mut b as *mut f64,
+        alpha: &mut a as *mut f64
+    ];
+    let channel = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+    Some(Rgba::new(channel(r), channel(g), channel(b), channel(a)))
+}
+
+unsafe fn rgba_to_ns_color(color: Rgba) -> id {
+    let space: id = msg_send![class!(NSColorSpace), sRGBColorSpace];
+    let components = [
+        f64::from(color.r) / 255.0,
+        f64::from(color.g) / 255.0,
+        f64::from(color.b) / 255.0,
+        f64::from(color.a) / 255.0,
+    ];
+    msg_send![
+        class!(NSColor),
+        colorWithColorSpace: space,
+        components: components.as_ptr(),
+        count: 4usize
+    ]
+}
+
+/// `NSFontManager` weight scale (0-15) for a portable weight step.
+fn ns_font_weight(weight: FontWeight) -> isize {
+    match weight {
+        FontWeight::Thin => 3,
+        FontWeight::Light => 4,
+        FontWeight::Regular => 5,
+        FontWeight::Medium => 6,
+        FontWeight::Semibold => 8,
+        FontWeight::Bold => 9,
+        FontWeight::Black => 11,
+    }
+}
+
+fn font_weight_from_ns(weight: isize) -> FontWeight {
+    match weight {
+        i if i <= 3 => FontWeight::Thin,
+        4 => FontWeight::Light,
+        5 => FontWeight::Regular,
+        6 => FontWeight::Medium,
+        7 | 8 => FontWeight::Semibold,
+        9 | 10 => FontWeight::Bold,
+        _ => FontWeight::Black,
+    }
+}
+
+const NS_ITALIC_FONT_MASK: usize = 1;
+const NS_BOLD_FONT_MASK: usize = 2;
+
+/// Builds the `NSFont` a panel opens with from a portable descriptor.
+unsafe fn descriptor_to_ns_font(descriptor: &FontDescriptor) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
+        let family = make_nsstring(&descriptor.family);
+        let traits: usize = if descriptor.italic {
+            NS_ITALIC_FONT_MASK
+        } else {
+            0
+        };
+        let font: id = msg_send![
+            manager,
+            fontWithFamily: family,
+            traits: traits,
+            weight: ns_font_weight(descriptor.weight),
+            size: f64::from(descriptor.size_pt)
+        ];
+        release_object(family);
+        if font != nil {
+            return font;
+        }
+        msg_send![class!(NSFont), systemFontOfSize: f64::from(descriptor.size_pt)]
+    }
+}
+
+/// Reads family, size, weight, and slant back from an `NSFont`.
+unsafe fn ns_font_to_descriptor(font: id) -> Option<FontDescriptor> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        if font == nil {
+            return None;
+        }
+        let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
+        let family: id = msg_send![font, familyName];
+        let family = nsstring_to_string(family);
+        if family.is_empty() {
+            return None;
+        }
+        let size: f64 = msg_send![font, pointSize];
+        let weight: isize = msg_send![manager, weightOfFont: font];
+        let traits: usize = msg_send![manager, traitsOfFont: font];
+        Some(FontDescriptor {
+            family,
+            size_pt: size as f32,
+            weight: font_weight_from_ns(weight),
+            italic: traits & NS_ITALIC_FONT_MASK != 0,
+        })
+    }
+}
+
+/// Delivers a live colour edit for the active colour session.
+fn picker_color_changed(color: Rgba) {
+    let widget_id = PICKER_SESSION.with(|slot| match slot.borrow_mut().as_mut() {
+        Some(PickerSession::Color { widget_id, last }) => {
+            *last = Some(color);
+            Some(*widget_id)
+        }
+        _ => None,
+    });
+    if let Some(widget_id) = widget_id {
+        push_bridged_event(UiEvent::ColorChanged { widget_id, color });
+    }
+}
+
+/// Delivers a live font edit, clamped to the dialog's configured size range.
+fn picker_font_changed(descriptor: FontDescriptor) {
+    let widget_id = PICKER_SESSION.with(|slot| match slot.borrow().as_ref() {
+        Some(PickerSession::Font { widget_id, .. }) => Some(*widget_id),
+        _ => None,
+    });
+    let Some(widget_id) = widget_id else {
+        return;
+    };
+    let data = FONT_DIALOG_DATA.with(|map| map.borrow().get(&widget_id.0).cloned());
+    let descriptor = match &data {
+        Some(data) => FontDescriptor {
+            size_pt: data.clamp_size(descriptor.size_pt),
+            ..descriptor
+        },
+        None => descriptor,
+    };
+    let effects = data.map(|data| data.effects).unwrap_or_default();
+    PICKER_SESSION.with(|slot| {
+        if let Some(PickerSession::Font { last, .. }) = slot.borrow_mut().as_mut() {
+            *last = Some((descriptor.clone(), effects));
+        }
+    });
+    push_bridged_event(UiEvent::FontChanged {
+        widget_id,
+        descriptor,
+    });
+}
+
+/// Ends the open session with exactly one final event: the last edited value
+/// when the user changed anything (accept), otherwise a cancel. AppKit's
+/// shared panels have no OK/Cancel buttons, so closing the panel is the commit.
+fn picker_finish() {
+    let Some(session) = PICKER_SESSION.with(|slot| slot.borrow_mut().take()) else {
+        return;
+    };
+    match session {
+        PickerSession::Color { widget_id, last } => {
+            if let Some(color) = last {
+                COLOR_DIALOG_DATA.with(|map| {
+                    if let Some(data) = map.borrow_mut().get_mut(&widget_id.0) {
+                        data.remember_accepted(color);
+                    }
+                });
+            }
+            push_bridged_event(UiEvent::ColorSelected {
+                widget_id,
+                color: last,
+            });
+        }
+        PickerSession::Font { widget_id, last } => {
+            if let Some((descriptor, effects)) = &last {
+                FONT_DIALOG_DATA.with(|map| {
+                    if let Some(data) = map.borrow_mut().get_mut(&widget_id.0) {
+                        data.initial = descriptor.clone();
+                        data.effects = *effects;
+                    }
+                });
+            }
+            push_bridged_event(UiEvent::FontSelected {
+                widget_id,
+                selection: last,
+            });
+        }
+    }
+}
+
+/// Cancels a session whose widget was destroyed without pushing events for a
+/// widget that no longer exists.
+fn picker_widget_removed(widget_id: WidgetId) {
+    PICKER_SESSION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let matches = match slot.as_ref() {
+            Some(PickerSession::Color { widget_id: id, .. })
+            | Some(PickerSession::Font { widget_id: id, .. }) => *id == widget_id,
+            None => false,
+        };
+        if matches {
+            *slot = None;
+        }
+    });
+}
+
+unsafe extern "C-unwind" fn handle_change_color(_this: id, _cmd: Sel, sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let color: id = msg_send![sender, color];
+        if let Some(rgba) = ns_color_to_rgba(color) {
+            picker_color_changed(rgba);
+        }
+    }
+}
+
+unsafe extern "C-unwind" fn handle_change_font(_this: id, _cmd: Sel, sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let selected: id = msg_send![sender, selectedFont];
+        let converted: id = msg_send![sender, convertFont: selected];
+        if let Some(descriptor) = ns_font_to_descriptor(converted) {
+            picker_font_changed(descriptor);
+        }
+    }
+}
+
+unsafe extern "C-unwind" fn handle_picker_will_close(_this: id, _cmd: Sel, _notification: id) {
+    picker_finish();
+}
+
+/// Opens the shared `NSColorPanel` for `widget_id` (NPC-004).
+fn open_color_panel(widget_id: WidgetId) {
+    picker_finish();
+    let data = COLOR_DIALOG_DATA.with(|map| map.borrow().get(&widget_id.0).cloned());
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let panel: id = msg_send![class!(NSColorPanel), sharedColorPanel];
+        if panel == nil {
+            return;
+        }
+        let target = picker_target();
+        PICKER_SESSION.with(|slot| {
+            *slot.borrow_mut() = Some(PickerSession::Color {
+                widget_id,
+                last: None,
+            });
+        });
+        let show_alpha = data.as_ref().is_some_and(|data| data.show_alpha);
+        let _: () = msg_send![panel, setShowsAlpha: if show_alpha { YES } else { NO }];
+        let _: () = msg_send![panel, setContinuous: YES];
+        if let Some(data) = &data {
+            let _: () = msg_send![panel, setColor: rgba_to_ns_color(data.initial)];
+        }
+        let _: () = msg_send![panel, setTarget: target];
+        let _: () = msg_send![panel, setAction: sel!(changeColor:)];
+        let _: () = msg_send![panel, setDelegate: target];
+        let _: () = msg_send![panel, makeKeyAndOrderFront: nil];
+    }
+}
+
+/// Opens the shared `NSFontPanel` for `widget_id` (NPC-006).
+fn open_font_panel(widget_id: WidgetId) {
+    picker_finish();
+    let data = FONT_DIALOG_DATA.with(|map| map.borrow().get(&widget_id.0).cloned());
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
+        let panel: id = msg_send![manager, fontPanel: YES];
+        if panel == nil {
+            return;
+        }
+        let target = picker_target();
+        PICKER_SESSION.with(|slot| {
+            *slot.borrow_mut() = Some(PickerSession::Font {
+                widget_id,
+                last: None,
+            });
+        });
+        if let Some(data) = &data {
+            let font = descriptor_to_ns_font(&data.initial);
+            let _: () = msg_send![manager, setSelectedFont: font, isMultiple: NO];
+        }
+        let _: () = msg_send![manager, setTarget: target];
+        let _: () = msg_send![manager, setAction: sel!(changeFont:)];
+        let _: () = msg_send![panel, setDelegate: target];
+        let _: () = msg_send![panel, makeKeyAndOrderFront: nil];
+    }
+}
+
+/// Returns the process-wide action target class, registering it on first use.
+fn action_target_class() -> &'static Class {
+    if let Some(class) = class_get("NRGActionTarget") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NRGActionTarget", class!(NSObject))
+        .expect("NRGActionTarget class registration");
+    decl.add_ivar::<u64>("nrgKind");
+    decl.add_ivar::<u64>("nrgFirstId");
+    decl.add_ivar::<u64>("nrgSecondId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(nrgHandleAction:),
+            handle_action as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(ngrsHandleAction:),
+            handle_action as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(nrgHandleImageActivated:),
+            handle_image_activated as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(ngrsHandleImageActivated:),
+            handle_image_activated as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(validateToolbarItem:),
+            validate_toolbar_item as unsafe extern "C-unwind" fn(id, Sel, id) -> BOOL,
+        );
+    }
+    decl.register()
+}
+
+/// Returns the process-wide window delegate class, registering it on first use.
+fn window_delegate_class() -> &'static Class {
+    if let Some(class) = class_get("NRGWindowDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NRGWindowDelegate", class!(NSObject))
+        .expect("NRGWindowDelegate class registration");
+    decl.add_ivar::<u64>("nrgWidgetId");
+    decl.add_ivar::<u64>("nrgCloseGuard");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(windowWillClose:),
+            handle_window_will_close as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(windowShouldClose:),
+            handle_window_should_close as unsafe extern "C-unwind" fn(id, Sel, id) -> BOOL,
+        );
+        decl.add_method(
+            sel!(windowDidResize:),
+            handle_window_did_resize as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// Returns the process-wide appearance observer class, registering it on
+/// first use (CAP-004c).
+fn appearance_observer_class() -> &'static Class {
+    if let Some(class) = class_get("NRGAppearanceObserver") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NRGAppearanceObserver", class!(NSObject))
+        .expect("NRGAppearanceObserver class registration");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(nrgAppearanceChanged:),
+            handle_appearance_change as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// `AppleInterfaceThemeChangedNotification` handler: the notification carries
+/// no payload, so the current effective appearance is resolved and reported
+/// as [`UiEvent::ThemeChanged`].
+unsafe extern "C-unwind" fn handle_appearance_change(_this: id, _cmd: Sel, _notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if let Some(mode) = effective_theme_mode(NSApp()) {
+            push_bridged_event(UiEvent::ThemeChanged {
+                mode,
+                high_contrast: false,
+            });
+        }
+    }
+}
+
+/// Resolves the app's `effectiveAppearance` into a light/dark mode
+/// (CAP-004c); `None` when AppKit reports no appearance (for example before
+/// the app is fully initialized).
+unsafe fn effective_theme_mode(app: id) -> Option<ThemeMode> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let appearance: id = msg_send![app, effectiveAppearance];
+        if appearance == nil {
+            return None;
+        }
+        let name: id = msg_send![appearance, name];
+        let dark_name = make_nsstring("NSAppearanceNameDarkAqua");
+        let is_dark: BOOL = msg_send![name, isEqualToString: dark_name];
+        release_object(dark_name);
+        Some(if is_dark == YES {
+            ThemeMode::Dark
+        } else {
+            ThemeMode::Light
+        })
+    }
+}
+
+/// Creates an action-target instance carrying `(kind, first, second)`.
+unsafe fn make_action_target(kind: u64, first: u64, second: u64) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let target: id = msg_send![action_target_class(), new];
+        (*target).set_ivar("nrgKind", kind);
+        (*target).set_ivar("nrgFirstId", first);
+        (*target).set_ivar("nrgSecondId", second);
+        target
+    }
+}
+
+/// Creates a window delegate instance bound to `widget_id`.
+unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let delegate: id = msg_send![window_delegate_class(), new];
+        (*delegate).set_ivar("nrgWidgetId", widget_id.0);
+        (*delegate).set_ivar("nrgCloseGuard", 0u64);
+        delegate
+    }
+}
+
+/// `NSRect` as seen by the canvas `drawRect:` override. The upstream geometry
+/// types do not implement `objc::Encode`, so a transparent wrapper carries the
+/// modern `CGRect` encoding; layout and ABI match `NSRect` exactly.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+#[allow(dead_code)] // The dirty rect is provided by AppKit; its value is unused.
+struct CanvasDirtyRect(NSRect);
+
+// SAFETY: repr(transparent) preserves NSRect's layout, and its encoding is used unchanged.
+unsafe impl objc2::encode::Encode for CanvasDirtyRect {
+    const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
+}
+
+/// `NSRect` passed to the `NRGImageView` `drawRect:` override.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+struct ImageDirtyRect(NSRect);
+
+// SAFETY: repr(transparent) preserves NSRect's layout, and its encoding is used unchanged.
+unsafe impl objc2::encode::Encode for ImageDirtyRect {
+    const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
+}
+
+/// Converts a shared-model canvas rectangle into an `NSRect`. The canvas view
+/// is flipped, so no coordinate translation is needed.
+fn canvas_rect(rect: CanvasRect) -> NSRect {
+    NSRect::new(
+        NSPoint::new(rect.x as f64, rect.y as f64),
+        NSSize::new(rect.width as f64, rect.height as f64),
+    )
+}
+
+/// Creates an `NSColor` for a shared-model RGB color (autoreleased).
+unsafe fn make_ns_color(color: Color) -> id {
+    msg_send![
+        class!(NSColor),
+        colorWithCalibratedRed: f64::from(color.r) / 255.0,
+        green: f64::from(color.g) / 255.0,
+        blue: f64::from(color.b) / 255.0,
+        alpha: 1.0f64
+    ]
+}
+
+/// Widget kinds whose AppKit view exposes `setTextColor:`/`setFont:` for the
+/// theme (CAP-004b).
+fn theme_text_kind(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Label
+            | WidgetKind::TextInput
+            | WidgetKind::TextArea
+            | WidgetKind::ComboBox
+            | WidgetKind::RichText
+    )
+}
+
+#[repr(C)]
+struct CGColor {
+    _private: [u8; 0],
+}
+// SAFETY: CGColor is an opaque C struct; Objective-C encodes references as pointers.
+unsafe impl objc2::encode::RefEncode for CGColor {
+    const ENCODING_REF: objc2::encode::Encoding =
+        objc2::encode::Encoding::Pointer(&objc2::encode::Encoding::Struct("CGColor", &[]));
+}
+
+/// Applies a background color through the view's backing layer (AppKit views
+/// have no background color of their own); shared by `set_background_color`
+/// and theme overrides.
+unsafe fn apply_view_background(view: id, color: Color) -> GuiResult<()> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let _: () = msg_send![view, setWantsLayer: YES];
+        let layer: id = msg_send![view, layer];
+        if layer == nil {
+            return Err(GuiError::Backend(
+                "macOS backend: the view has no backing layer".to_owned(),
+            ));
+        }
+        let ns_color = make_ns_color(color);
+        let cg_color: *mut CGColor = msg_send![ns_color, CGColor];
+        let _: () = msg_send![layer, setBackgroundColor: cg_color];
+        Ok(())
+    }
+}
+
+/// Restores the default transparent layer background after
+/// `clear_theme_overrides`.
+unsafe fn clear_view_background(view: id) {
+    let layer: id = msg_send![view, layer];
+    if layer != nil {
+        let clear: id = msg_send![class!(NSColor), clearColor];
+        let cg_color: *mut CGColor = msg_send![clear, CGColor];
+        let _: () = msg_send![layer, setBackgroundColor: cg_color];
+    }
+}
+
+unsafe fn resolve_text_target(view: id) -> id {
+    let sel = sel!(documentView);
+    let has_doc: bool = msg_send![view, respondsToSelector: sel];
+    if has_doc {
+        let doc: id = msg_send![view, documentView];
+        if !doc.is_null() {
+            return doc;
+        }
+    }
+    view
+}
+
+/// Applies a system font size to an AppKit control/text view.
+unsafe fn apply_control_font(view: id, point_size: f32) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let target = resolve_text_target(view);
+        let sel = sel!(setFont:);
+        let responds: bool = msg_send![target, respondsToSelector: sel];
+        if responds {
+            let font: id = msg_send![class!(NSFont), systemFontOfSize: f64::from(point_size)];
+            let _: () = msg_send![target, setFont: font];
+        }
+    }
+}
+
+/// Restores the default control font after `clear_theme_overrides`.
+unsafe fn reset_control_font(view: id) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let target = resolve_text_target(view);
+        let sel = sel!(setFont:);
+        let responds: bool = msg_send![target, respondsToSelector: sel];
+        if responds {
+            let size: f64 = msg_send![class!(NSFont), systemFontSize];
+            let font: id = msg_send![class!(NSFont), systemFontOfSize: size];
+            let _: () = msg_send![target, setFont: font];
+        }
+    }
+}
+
+unsafe fn apply_control_text_color(view: id, color: id) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let target = resolve_text_target(view);
+        let sel = sel!(setTextColor:);
+        let responds: bool = msg_send![target, respondsToSelector: sel];
+        if responds {
+            let _: () = msg_send![target, setTextColor: color];
+        }
+    }
+}
+
+/// Applies the Aqua/Dark Aqua app appearance that switches AppKit's own
+/// control rendering (CAP-004b).
+unsafe fn apply_app_appearance(app: id, mode: ThemeMode) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let name = match mode {
+            ThemeMode::Dark => "NSAppearanceNameDarkAqua",
+            ThemeMode::Light => "NSAppearanceNameAqua",
+        };
+        let ns_name = make_nsstring(name);
+        let appearance: id = msg_send![class!(NSAppearance), appearanceNamed: ns_name];
+        release_object(ns_name);
+        if appearance != nil {
+            let _: () = msg_send![app, setAppearance: appearance];
+        }
+    }
+}
+
+/// Sets the current fill or stroke color for canvas drawing.
+unsafe fn apply_ns_color(color: Color, for_stroke: bool) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let ns_color = make_ns_color(color);
+        if for_stroke {
+            let _: () = msg_send![ns_color, setStroke];
+        } else {
+            let _: () = msg_send![ns_color, setFill];
+        }
+    }
+}
+
+/// Draws a `CanvasSurface` at the view origin (PA-101a). The bitmap rep is
+/// filled with premultiplied RGB (AppKit requirement); alpha is preserved.
+unsafe fn draw_canvas_surface(surface: &nrg_core::CanvasSurface) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let width = surface.width() as isize;
+        let height = surface.height() as isize;
+        let bytes_per_row = width * 4;
+        let space = make_nsstring("NSDeviceRGBColorSpace");
+        let rep: id = msg_send![class!(NSBitmapImageRep), alloc];
+        let rep: id = msg_send![
+            rep,
+            initWithBitmapDataPlanes: std::ptr::null_mut::<*mut u8>(),
+            pixelsWide: width,
+            pixelsHigh: height,
+            bitsPerSample: 8isize,
+            samplesPerPixel: 4isize,
+            hasAlpha: YES,
+            isPlanar: NO,
+            colorSpaceName: space,
+            bytesPerRow: bytes_per_row,
+            bitsPerPixel: 32isize
+        ];
+        release_object(space);
+        if rep == nil {
+            return;
+        }
+        let data: *mut u8 = msg_send![rep, bitmapData];
+        if !data.is_null() {
+            for (index, pixel) in surface.pixels().as_chunks::<4>().0.iter().enumerate() {
+                let alpha = u32::from(pixel[3]);
+                let blend = |channel: u8| ((u32::from(channel) * alpha + 127) / 255) as u8;
+                let offset = index * 4;
+                std::ptr::write(data.add(offset), blend(pixel[0]));
+                std::ptr::write(data.add(offset + 1), blend(pixel[1]));
+                std::ptr::write(data.add(offset + 2), blend(pixel[2]));
+                std::ptr::write(data.add(offset + 3), pixel[3]);
+            }
+        }
+        let image: id = msg_send![class!(NSImage), alloc];
+        let image: id = msg_send![image, initWithSize: NSSize::new(width as f64, height as f64)];
+        if image == nil {
+            release_object(rep);
+            return;
+        }
+        let _: () = msg_send![image, addRepresentation: rep];
+        let destination = NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new(width as f64, height as f64),
+        );
+        let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
+        let _: () = msg_send![
+            image,
+            drawInRect: destination,
+            fromRect: zero,
+            operation: NS_COMPOSITING_OPERATION_SOURCE_OVER,
+            fraction: 1.0f64
+        ];
+        release_object(image);
+        release_object(rep);
+    }
+}
+
+/// Replays a canvas scene into the current graphics context (called from the
+/// flipped canvas view's `drawRect:`).
+unsafe fn draw_canvas_scene(scene: &nrg_core::CanvasScene, paint_background: bool) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        // Explicit white background keeps the canvas visually consistent with the
+        // other backends; skipped when a raster surface already painted it.
+        if paint_background {
+            let white: id = msg_send![class!(NSColor), whiteColor];
+            let _: () = msg_send![white, setFill];
+            let bounds = NSRect::new(
+                NSPoint::new(0.0, 0.0),
+                NSSize::new(scene.logical_width as f64, scene.logical_height as f64),
+            );
+            let _: () = msg_send![class!(NSBezierPath), fillRect: bounds];
+        }
+
+        for primitive in &scene.primitives {
+            match primitive {
+                CanvasPrimitive::Rect {
+                    rect,
+                    fill,
+                    stroke,
+                    stroke_width,
+                } => {
+                    let ns_rect = canvas_rect(*rect);
+                    if let Some(fill) = fill {
+                        apply_ns_color(*fill, false);
+                        let _: () = msg_send![class!(NSBezierPath), fillRect: ns_rect];
+                    }
+                    if let Some(stroke) = stroke {
+                        apply_ns_color(*stroke, true);
+                        let path: id = msg_send![class!(NSBezierPath), bezierPathWithRect: ns_rect];
+                        let _: () =
+                            msg_send![path, setLineWidth: f64::from((*stroke_width).max(1))];
+                        let _: () = msg_send![path, stroke];
+                    }
+                }
+                CanvasPrimitive::Line {
+                    from,
+                    to,
+                    color,
+                    width,
+                } => {
+                    apply_ns_color(*color, true);
+                    let path: id = msg_send![class!(NSBezierPath), bezierPath];
+                    let _: () =
+                        msg_send![path, moveToPoint: NSPoint::new(from.0 as f64, from.1 as f64)];
+                    let _: () =
+                        msg_send![path, lineToPoint: NSPoint::new(to.0 as f64, to.1 as f64)];
+                    let _: () = msg_send![path, setLineWidth: f64::from((*width).max(1))];
+                    let _: () = msg_send![path, stroke];
+                }
+                CanvasPrimitive::Text {
+                    pos,
+                    text,
+                    color,
+                    size,
+                } => {
+                    let value = make_nsstring(text);
+                    let font: id =
+                        msg_send![class!(NSFont), systemFontOfSize: f64::from((*size).max(1))];
+                    let attributes: id = msg_send![class!(NSMutableDictionary), dictionary];
+                    // The runtime values of the attribute names are stable
+                    // (`"NSFont"` and `"NSColor"`), avoiding extra bindings.
+                    let key_font = make_nsstring("NSFont");
+                    let key_color = make_nsstring("NSColor");
+                    let ns_color = make_ns_color(*color);
+                    let _: () = msg_send![attributes, setObject: font, forKey: key_font];
+                    let _: () = msg_send![attributes, setObject: ns_color, forKey: key_color];
+                    let _: () = msg_send![
+                        value,
+                        drawAtPoint: NSPoint::new(pos.0 as f64, pos.1 as f64),
+                        withAttributes: attributes
+                    ];
+                    release_object(value);
+                    release_object(key_font);
+                    release_object(key_color);
+                }
+                CanvasPrimitive::Image { rect, source } => {
+                    let path = make_nsstring(source);
+                    let image: id = msg_send![class!(NSImage), alloc];
+                    let image: id = msg_send![image, initWithContentsOfFile: path];
+                    release_object(path);
+                    if image != nil {
+                        let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
+                        let _: () = msg_send![
+                            image,
+                            drawInRect: canvas_rect(*rect),
+                            fromRect: zero,
+                            operation: NS_COMPOSITING_OPERATION_SOURCE_OVER,
+                            fraction: 1.0f64
+                        ];
+                        release_object(image);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Runs an `NSSavePanel`; returns the chosen path (`None` on cancel).
+unsafe fn run_save_panel() -> Option<String> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let panel: id = msg_send![class!(NSSavePanel), alloc];
+        let panel: id = msg_send![panel, init];
+        if panel == nil {
+            return None;
+        }
+        let response: i64 = msg_send![panel, runModal];
+        let mut selected = None;
+        if response == NS_MODAL_RESPONSE_OK {
+            let url: id = msg_send![panel, URL];
+            if url != nil {
+                let path: id = msg_send![url, path];
+                if path != nil {
+                    let utf8: *const std::os::raw::c_char = msg_send![path, UTF8String];
+                    if !utf8.is_null() {
+                        selected = Some(
+                            std::ffi::CStr::from_ptr(utf8)
+                                .to_string_lossy()
+                                .into_owned(),
+                        );
+                    }
+                }
+            }
+        }
+        let _: () = msg_send![panel, release];
+        selected
+    }
+}
+
+/// Runs an `NSOpenPanel` for the widget's mode (PG-103); returns the chosen
+/// path (`None` on cancel).
+unsafe fn run_open_panel(mode: FileChooserMode) -> Option<String> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        if mode == FileChooserMode::SaveFile {
+            return run_save_panel();
+        }
+        let panel: id = msg_send![class!(NSOpenPanel), alloc];
+        let panel: id = msg_send![panel, init];
+        if panel == nil {
+            return None;
+        }
+        let (choose_files, choose_directories) = match mode {
+            FileChooserMode::OpenFile => (YES, NO),
+            FileChooserMode::PickFolder | FileChooserMode::SaveFile => (NO, YES),
+        };
+        let _: () = msg_send![panel, setCanChooseFiles: choose_files];
+        let _: () = msg_send![panel, setCanChooseDirectories: choose_directories];
+        let _: () = msg_send![panel, setAllowsMultipleSelection: NO];
+        let response: i64 = msg_send![panel, runModal];
+        let mut selected = None;
+        if response == NS_MODAL_RESPONSE_OK {
+            let url: id = msg_send![panel, URL];
+            if url != nil {
+                let path: id = msg_send![url, path];
+                if path != nil {
+                    let utf8: *const std::os::raw::c_char = msg_send![path, UTF8String];
+                    if !utf8.is_null() {
+                        selected = Some(
+                            std::ffi::CStr::from_ptr(utf8)
+                                .to_string_lossy()
+                                .into_owned(),
+                        );
+                    }
+                }
+            }
+        }
+        let _: () = msg_send![panel, release];
+        selected
+    }
+}
+
+/// Shows the `AlertDialog` message registered for `widget_id` as an app-modal
+/// `NSAlert`, mirroring the Win32 `MessageBoxW` implementation.
+unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let info = ALERT_INFO.with(|map| map.borrow().get(&widget_id.0).cloned());
+        let (message, level) = info.unwrap_or_else(|| (String::new(), AlertLevel::Info));
+        let alert: id = msg_send![class!(NSAlert), alloc];
+        let alert: id = msg_send![alert, init];
+        if alert == nil {
+            return;
+        }
+        let style = match level {
+            AlertLevel::Info => NS_ALERT_STYLE_INFORMATIONAL,
+            AlertLevel::Warning => NS_ALERT_STYLE_WARNING,
+            AlertLevel::Error => NS_ALERT_STYLE_CRITICAL,
+        };
+        let _: () = msg_send![alert, setAlertStyle: style];
+        let message_text = make_nsstring(&message);
+        let ok = make_nsstring("OK");
+        let _: () = msg_send![alert, setMessageText: message_text];
+        let _: id = msg_send![alert, addButtonWithTitle: ok];
+        let _: i64 = msg_send![alert, runModal];
+        let _: () = msg_send![alert, release];
+        release_object(message_text);
+        release_object(ok);
+    }
+}
+
+/// Gives a canvas a soft page shadow (Preview's document idiom) so its
+/// bounds stay visible on the white window background of current macOS
+/// without painting over any of its pixels (B-654).
+unsafe fn apply_canvas_page_shadow(view: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let shadow: id = msg_send![class!(NSShadow), alloc];
+        let shadow: id = msg_send![shadow, init];
+        let color: id = msg_send![class!(NSColor), colorWithWhite: 0.0f64, alpha: 0.35f64];
+        let _: () = msg_send![shadow, setShadowColor: color];
+        let _: () = msg_send![shadow, setShadowBlurRadius: 3.0f64];
+        let _: () = msg_send![shadow, setShadowOffset: NSSize::new(0.0, -1.0)];
+        let _: () = msg_send![view, setWantsLayer: YES];
+        let _: () = msg_send![view, setShadow: shadow];
+        release_object(shadow);
+    }
+}
+
+/// Draws the owning widget's scene; registered as `drawRect:` on
+/// `NRGCanvasView`.
+unsafe extern "C-unwind" fn draw_canvas_rect(this: id, _cmd: Sel, _dirty: CanvasDirtyRect) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let surface = CANVAS_SURFACES.with(|surfaces| surfaces.borrow().get(&widget_id).cloned());
+        let scene = CANVAS_SCENES.with(|scenes| scenes.borrow().get(&widget_id).cloned());
+        // White background, then the raster surface, then scene primitives.
+        let white: id = msg_send![class!(NSColor), whiteColor];
+        let _: () = msg_send![white, setFill];
+        let bounds: NSRect = msg_send![this, bounds];
+        let _: () = msg_send![class!(NSBezierPath), fillRect: bounds];
+        if let Some(surface) = surface {
+            draw_canvas_surface(&surface);
+        }
+        if let Some(scene) = scene {
+            draw_canvas_scene(&scene, false);
+        }
+    }
+}
+
+/// Reports a top-left origin for the canvas view so scene coordinates apply
+/// directly.
+unsafe extern "C-unwind" fn canvas_is_flipped(_this: id, _cmd: Sel) -> BOOL {
+    YES
+}
+
+/// Reports that the canvas can take keyboard focus: `keyDown:`/`keyUp:`
+/// (CAP-002c) need the view to be a valid first responder, and B-224's
+/// `Backend::set_focus` checks `acceptsFirstResponder` before
+/// `makeFirstResponder:`.
+unsafe extern "C-unwind" fn canvas_accepts_first_responder(_this: id, _cmd: Sel) -> BOOL {
+    YES
+}
+
+/// Reads an `NSString` into a Rust string (empty when the object is nil).
+unsafe fn nsstring_to_string(value: id) -> String {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        if value == nil {
+            return String::new();
+        }
+        let utf8: *const std::os::raw::c_char = msg_send![value, UTF8String];
+        if utf8.is_null() {
+            return String::new();
+        }
+        std::ffi::CStr::from_ptr(utf8)
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+/// UTF-16 code-unit offset of a character offset (FS-312).
+///
+/// AppKit text containers position selections in UTF-16 units while the shared
+/// `set_text_selection` contract counts characters, so non-BMP text needs
+/// this conversion before applying a range (the same conversion the Win32
+/// `EM_SETSEL` path performs).
+fn utf16_units_for_chars(text: &str, chars: usize) -> usize {
+    text.chars().take(chars).map(char::len_utf16).sum()
+}
+
+/// Clamps a shared character range onto `text` and returns it as an AppKit
+/// `NSRange` in UTF-16 units (FS-312). AppKit raises a range exception for
+/// out-of-bounds selections, so a stale or oversized request clamps to the
+/// text's end instead of trapping (GTK and Win32 both clamp silently too).
+fn text_selection_range(text: &str, start: usize, end: usize) -> NSRange {
+    let units = text.encode_utf16().count();
+    let location = utf16_units_for_chars(text, start).min(units);
+    let end_units = utf16_units_for_chars(text, end).min(units);
+    NSRange::new(location, end_units.saturating_sub(location))
+}
+
+/// Reads the portable ctrl/shift/alt triple from an `NSEvent`. AppKit's
+/// Command key plays the "command" role in shortcuts, so it maps to `ctrl`.
+unsafe fn event_modifiers(event: id) -> (bool, bool, bool) {
+    let flags: NSEventModifierFlags = msg_send![event, modifierFlags];
+    (
+        flags.contains(NSEventModifierFlags::Command),
+        flags.contains(NSEventModifierFlags::Shift),
+        flags.contains(NSEventModifierFlags::Option),
+    )
+}
+
+/// Reports a canvas stroke through the shared keyboard contract (B-225):
+/// `KeyDown` first, then the layout-committed text as `Char` when the stroke
+/// produced any, matching the Win32 lane's ordering. Menu key equivalents are
+/// claimed by AppKit before `keyDown:` runs, so accelerator strokes never
+/// reach this handler; IME composition on Cocoa lands with the
+/// `NSTextInputClient` bridge (B-155), so the canvas reports no
+/// `CompositionChanged` yet.
+unsafe extern "C-unwind" fn canvas_key_down(this: id, _cmd: Sel, event: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let characters: id = msg_send![event, characters];
+        let text = nsstring_to_string(characters);
+        let key_name: id = msg_send![event, charactersIgnoringModifiers];
+        let (ctrl, shift, alt) = event_modifiers(event);
+        push_bridged_event(UiEvent::KeyDown {
+            widget_id: WidgetId(widget_id),
+            key: nsstring_to_string(key_name),
+            ctrl,
+            shift,
+            alt,
+        });
+        if !text.is_empty() && !text.chars().all(char::is_control) {
+            push_bridged_event(UiEvent::Char {
+                widget_id: WidgetId(widget_id),
+                text,
+            });
+        }
+    }
+}
+
+/// Reports the release of a canvas stroke as `KeyUp` (B-225).
+unsafe extern "C-unwind" fn canvas_key_up(this: id, _cmd: Sel, event: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let key_name: id = msg_send![event, charactersIgnoringModifiers];
+        let (ctrl, shift, alt) = event_modifiers(event);
+        push_bridged_event(UiEvent::KeyUp {
+            widget_id: WidgetId(widget_id),
+            key: nsstring_to_string(key_name),
+            ctrl,
+            shift,
+            alt,
+        });
+    }
+}
+
+/// `NSPoint` as seen by the drag delegate methods. The upstream geometry type
+/// does not implement `objc::Encode`, so a transparent wrapper carries the
+/// modern `CGPoint` encoding; layout and ABI match `NSPoint` exactly.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+#[allow(dead_code)] // The drag point is provided by AppKit; its value is unused.
+struct BridgePoint(NSPoint);
+
+// SAFETY: repr(transparent) preserves NSPoint's layout, and its encoding is used unchanged.
+unsafe impl objc2::encode::Encode for BridgePoint {
+    const ENCODING: objc2::encode::Encoding = NSPoint::ENCODING;
+}
+
+/// Returns the process-wide canvas view class, registering it on first use.
+fn canvas_view_class() -> &'static Class {
+    if let Some(class) = class_get("NRGCanvasView") {
+        return class;
+    }
+    let mut decl =
+        ClassDecl::new("NRGCanvasView", class!(NSView)).expect("NRGCanvasView class registration");
+    decl.add_ivar::<u64>("nrgWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(drawRect:),
+            draw_canvas_rect as unsafe extern "C-unwind" fn(id, Sel, CanvasDirtyRect),
+        );
+        decl.add_method(
+            sel!(isFlipped),
+            canvas_is_flipped as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
+        );
+        decl.add_method(
+            sel!(acceptsFirstResponder),
+            canvas_accepts_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
+        );
+        decl.add_method(
+            sel!(keyDown:),
+            canvas_key_down as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(keyUp:),
+            canvas_key_up as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// Returns the process-wide clickable image view class (PG-101), registering
+/// it on first use. Subclassing `NSImageView` gives the tile a first-responder
+/// and `keyDown:` story so a focused tile activates with Return/Space;
+/// pointer clicks arrive through `NSClickGestureRecognizer` targets wired in
+/// `wire_events`.
+fn image_view_class() -> &'static Class {
+    if let Some(class) = class_get("NRGImageView") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NRGImageView", class!(NSImageView))
+        .expect("NRGImageView class registration");
+    decl.add_ivar::<u64>("nrgWidgetId");
+    decl.add_ivar::<u8>("nrgImageCover");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(acceptsFirstResponder),
+            image_accepts_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
+        );
+        decl.add_method(
+            sel!(drawRect:),
+            image_draw_rect as unsafe extern "C-unwind" fn(id, Sel, ImageDirtyRect),
+        );
+        decl.add_method(
+            sel!(keyDown:),
+            image_key_down as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// Accepts keyboard focus exactly when `Backend::set_focusable` cleared
+/// `NSControl.refusesFirstResponder`, so the CAP-002 opt-in stays honest.
+unsafe extern "C-unwind" fn image_accepts_first_responder(this: id, _cmd: Sel) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let refuses: BOOL = msg_send![this, refusesFirstResponder];
+        if refuses == NO {
+            YES
+        } else {
+            NO
+        }
+    }
+}
+
+/// Reports Return/Space on a focused image as `Activated` (PG-101); other
+/// strokes are ignored, matching the Win32/GTK first cut.
+unsafe extern "C-unwind" fn image_key_down(this: id, _cmd: Sel, event: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let characters: id = msg_send![event, characters];
+        let text = nsstring_to_string(characters);
+        if text == "\r" || text == " " {
+            let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+            push_bridged_event(UiEvent::Activated {
+                widget_id: WidgetId(widget_id),
+                index: None,
+            });
+        }
+    }
+}
+
+/// Draws `ImageFit::Cover` by cropping the centered source rect before AppKit
+/// scales it to the image view's bounds.
+unsafe extern "C-unwind" fn image_draw_rect(this: id, _cmd: Sel, dirty: ImageDirtyRect) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if *this.get_ivar::<u8>("nrgImageCover") == 0 {
+            let _: () = msg_send![super(this, class!(NSImageView)), drawRect: dirty];
+            return;
+        }
+        let image: id = msg_send![this, image];
+        let bounds: NSRect = msg_send![this, bounds];
+        if image == nil {
+            return;
+        }
+        let image_size: NSSize = msg_send![image, size];
+        let Some(source) = image_cover_source_rect(image_size, bounds.size) else {
+            let _: () = msg_send![super(this, class!(NSImageView)), drawRect: dirty];
+            return;
+        };
+        let _: () = msg_send![
+            image,
+            drawInRect: bounds,
+            fromRect: source,
+            operation: NS_COMPOSITING_OPERATION_SOURCE_OVER,
+            fraction: 1.0f64,
+            respectFlipped: YES,
+            hints: nil
+        ];
+    }
+}
+
+fn image_cover_source_rect(image_size: NSSize, bounds_size: NSSize) -> Option<NSRect> {
+    if image_size.width <= 0.0
+        || image_size.height <= 0.0
+        || bounds_size.width <= 0.0
+        || bounds_size.height <= 0.0
+    {
+        return None;
+    }
+    let image_aspect = image_size.width / image_size.height;
+    let bounds_aspect = bounds_size.width / bounds_size.height;
+    let (x, y, width, height) = if image_aspect > bounds_aspect {
+        let width = image_size.height * bounds_aspect;
+        (
+            (image_size.width - width) / 2.0,
+            0.0,
+            width,
+            image_size.height,
+        )
+    } else {
+        let height = image_size.width / bounds_aspect;
+        (
+            0.0,
+            (image_size.height - height) / 2.0,
+            image_size.width,
+            height,
+        )
+    };
+    Some(NSRect::new(NSPoint::new(x, y), NSSize::new(width, height)))
+}
+
+// ---------------------------------------------------------------------------
+// Display metrics (CAP-005c): NSScreen enumeration + screen-parameter bridge
+// ---------------------------------------------------------------------------
+
+/// `NSApplicationDidChangeScreenParametersNotification`: AppKit posts it on
+/// the default notification center when display parameters change (a
+/// resolution switch, a display attach/detach, a monitor rearrangement).
+const SCREEN_PARAMETERS_NOTIFICATION: &str = "NSApplicationDidChangeScreenParametersNotification";
+
+/// Guards a raw `NSScreen.backingScaleFactor` read: AppKit reports `>= 1.0`,
+/// so a non-finite or non-positive value degrades to 1.0 instead of
+/// collapsing every converted rectangle to zero.
+fn display_scale(scale: f64) -> f64 {
+    if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    }
+}
+
+/// Converts an AppKit screen rectangle into the shared display vocabulary
+/// (CAP-005c).
+///
+/// AppKit reports `frame`/`visibleFrame` in points inside one global space
+/// whose origin is the zero screen's top-left corner — the shared model's
+/// top-left orientation, so no axis flip is needed. The shared `DisplayRect`
+/// contract is physical pixels, so the size uses the screen's own
+/// `backingScaleFactor` while the origin uses the *anchor* screen's factor:
+/// the global space is anchored at that screen, so positions are exact for
+/// single-screen and same-factor arrangements and stay an anchor-relative
+/// approximation across a chain of differently-scaled screens (AppKit's
+/// unified point space cannot express an exact global pixel tiling there).
+fn display_rect_from_appkit(rect: NSRect, scale: f64, anchor_scale: f64) -> nrg_core::DisplayRect {
+    let scale = display_scale(scale);
+    let anchor_scale = display_scale(anchor_scale);
+    nrg_core::DisplayRect::new(
+        (rect.origin.x * anchor_scale).round() as i32,
+        (rect.origin.y * anchor_scale).round() as i32,
+        (rect.size.width * scale).round() as i32,
+        (rect.size.height * scale).round() as i32,
+    )
+}
+
+/// The anchor point-to-pixel ratio: the zero screen's `backingScaleFactor`
+/// (`NSScreen.screens[0]`, the AppKit primary screen whose top-left corner is
+/// the global-space origin).
+unsafe fn anchor_scale(screens: id) -> f64 {
+    let count: usize = msg_send![screens, count];
+    if count == 0 {
+        return 1.0;
+    }
+    let first: id = msg_send![screens, objectAtIndex: 0usize];
+    if first == nil {
+        return 1.0;
+    }
+    let scale: f64 = msg_send![first, backingScaleFactor];
+    display_scale(scale)
+}
+
+/// Converts one live `NSScreen` into the shared display metrics (CAP-005c):
+/// `frame` as the bounds, `visibleFrame` as the work area (menu bar and Dock
+/// excluded), `backingScaleFactor` as the scale factor, the `NSScreenNumber`
+/// device id (the `CGDirectDisplayID`, stable while the display stays
+/// attached, mirroring the Win32 device-name-derived ids), and
+/// `localizedName` where AppKit provides one (macOS 10.15+; older systems
+/// report the ordinal fallback).
+unsafe fn display_info_for_screen(
+    screen: id,
+    index: usize,
+    main: id,
+    anchor: f64,
+) -> nrg_core::DisplayInfo {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let frame: NSRect = msg_send![screen, frame];
+        let visible: NSRect = msg_send![screen, visibleFrame];
+        let scale: f64 = msg_send![screen, backingScaleFactor];
+        let scale = display_scale(scale);
+
+        let description: id = msg_send![screen, deviceDescription];
+        let number_key = make_nsstring("NSScreenNumber");
+        let number: id = if description == nil {
+            nil
+        } else {
+            msg_send![description, objectForKey: number_key]
+        };
+        release_object(number_key);
+        let id_value: u32 = if number == nil {
+            (index + 1) as u32
+        } else {
+            msg_send![number, unsignedIntValue]
+        };
+
+        let responds: BOOL = msg_send![screen, respondsToSelector: sel!(localizedName)];
+        let name = if responds == YES {
+            let localized: id = msg_send![screen, localizedName];
+            let text = nsstring_to_string(localized);
+            if text.is_empty() {
+                format!("Display {}", index + 1)
+            } else {
+                text
+            }
+        } else {
+            format!("Display {}", index + 1)
+        };
+
+        nrg_core::DisplayInfo::new(
+            id_value,
+            &name,
+            display_rect_from_appkit(frame, scale, anchor),
+            display_rect_from_appkit(visible, scale, anchor),
+            scale,
+            // `NSScreen.mainScreen` is AppKit's designation for the primary
+            // display (the key-window screen, falling back to the menu-bar
+            // screen); pointer equality is how AppKit exposes screen identity.
+            screen == main,
+        )
+    }
+}
+
+/// Enumerates the connected displays through `NSScreen.screens` (CAP-005c).
+///
+/// A lane with no screens (no window server) answers the typed
+/// [`GuiError::UnsupportedCapability`] instead of fabricating geometry, and
+/// exactly one primary is always reported: `NSScreen.mainScreen` when AppKit
+/// lists it, otherwise the anchor screen. Order mirrors Win32/GTK — primary
+/// first, then left-to-right, top-to-bottom.
+unsafe fn enumerate_displays() -> GuiResult<Vec<nrg_core::DisplayInfo>> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let screens: id = msg_send![class!(NSScreen), screens];
+        if screens == nil {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        }
+        let count: usize = msg_send![screens, count];
+        if count == 0 {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        }
+        let main: id = msg_send![class!(NSScreen), mainScreen];
+        let anchor = anchor_scale(screens);
+        let mut displays: Vec<nrg_core::DisplayInfo> = Vec::with_capacity(count);
+        for index in 0..count {
+            let screen: id = msg_send![screens, objectAtIndex: index];
+            if screen == nil {
+                continue;
+            }
+            displays.push(display_info_for_screen(screen, index, main, anchor));
+        }
+        if displays.is_empty() {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        }
+        // When AppKit reports no main screen (or none inside the list), the
+        // anchor screen takes the primary role so a primary is always reported
+        // (GTK parity).
+        if !displays.iter().any(|display| display.primary) {
+            displays[0].primary = true;
+        }
+        displays.sort_by_key(|display| {
+            (
+                !display.primary,
+                display.bounds.x,
+                display.bounds.y,
+                display.id,
+            )
+        });
+        Ok(displays)
+    }
+}
+
+/// Metrics for the display a window currently sits on (CAP-005c), used by
+/// the screen-parameter bridge to re-report the window's display. `None`
+/// while the window has no screen and when that screen is no longer in the
+/// enumerated list (the detection is stale by definition then).
+unsafe fn display_info_for_window(window: id) -> Option<nrg_core::DisplayInfo> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let screens: id = msg_send![class!(NSScreen), screens];
+        if screens == nil {
+            return None;
+        }
+        let count: usize = msg_send![screens, count];
+        if count == 0 {
+            return None;
+        }
+        let main: id = msg_send![class!(NSScreen), mainScreen];
+        let mut screen: id = msg_send![window, screen];
+        if screen == nil {
+            screen = main;
+        }
+        if screen == nil {
+            return None;
+        }
+        let anchor = anchor_scale(screens);
+        for index in 0..count {
+            let candidate: id = msg_send![screens, objectAtIndex: index];
+            if candidate == screen {
+                return Some(display_info_for_screen(screen, index, main, anchor));
+            }
+        }
+        None
+    }
+}
+
+/// Returns the process-wide screen-parameter observer class (CAP-005c),
+/// registering it on first use. One observer instance watches
+/// `NSApplicationDidChangeScreenParametersNotification` per window; the ivar
+/// carries that window so the callback can re-report its display.
+fn display_observer_class() -> &'static Class {
+    if let Some(class) = class_get("NGRSDisplayObserver") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSDisplayObserver", class!(NSObject))
+        .expect("NGRSDisplayObserver class registration");
+    decl.add_ivar::<u64>("ngrsWindowId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(ngrsScreenParametersChanged:),
+            handle_screen_parameters_changed as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// `NSApplicationDidChangeScreenParametersNotification` handler: re-reports
+/// the observed window's current display as [`UiEvent::DisplayChanged`], the
+/// AppKit analogue of the Win32 `WM_DPICHANGED` and the GTK
+/// `notify::scale-factor` bridges. Silent while the window has no screen.
+unsafe extern "C-unwind" fn handle_screen_parameters_changed(
+    this: id,
+    _cmd: Sel,
+    _notification: id,
+) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let window_bits: u64 = *this.get_ivar("ngrsWindowId");
+        let window = window_bits as usize as id;
+        if window == nil {
+            return;
+        }
+        if let Some(display) = display_info_for_window(window) {
+            push_bridged_event(UiEvent::DisplayChanged { display });
+        }
+    }
+}
+
+/// Registers one screen-parameter observer for a window (CAP-005c); the
+/// default notification center does not retain its observers, so the caller
+/// keeps the returned instance until [`uninstall_display_observer`].
+unsafe fn install_display_observer(window: id) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let observer: id = msg_send![display_observer_class(), new];
+        (*observer).set_ivar("ngrsWindowId", window as usize as u64);
+        let center: id = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let name = make_nsstring(SCREEN_PARAMETERS_NOTIFICATION);
+        let _: () = msg_send![
+            center,
+            addObserver: observer,
+            selector: sel!(ngrsScreenParametersChanged:),
+            name: name,
+            object: nil
+        ];
+        release_object(name);
+        observer
+    }
+}
+
+/// Unregisters and releases a screen-parameter observer (CAP-005c).
+unsafe fn uninstall_display_observer(observer: id) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let center: id = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let _: () = msg_send![center, removeObserver: observer];
+        release_object(observer);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// TextInput completion (INPUT-001c): field-editor popup + session bridge
+// ---------------------------------------------------------------------------
+
+thread_local! {
+    /// Completion items and popup-session state per `TextInput` widget id
+    /// (INPUT-001c); the AppKit completion delegate callbacks read and update
+    /// it. Cleared by `remove()` and by an empty item list.
+    static COMPLETIONS: RefCell<HashMap<u64, text_completion::CompletionWiring>> =
+        RefCell::new(HashMap::new());
+}
+
+/// INPUT-001c (B-534): the Cocoa `TextInput` completion mapping.
+///
+/// AppKit's completion surface is the field-editor popup: the user invokes
+/// `complete:` (F5 or Option-Escape) and AppKit asks the control's delegate
+/// (`control:textView:completions:forPartialWordRange:indexOfSelectedItem:`)
+/// for candidates, then inserts a single candidate or shows the popup list
+/// (Up/Down/Enter/click belong to AppKit; the shared contract is only about
+/// the two events). The lane filters the shared list with the same predicate
+/// as GTK, tracks the popup session so exactly one of
+/// `UiEvent::SuggestionSelected` / `UiEvent::SuggestionDismissed` fires per
+/// session, and keeps the B-225 IME guard: while the field editor holds
+/// marked (preedit) text no candidates are offered, and an open session is
+/// dismissed when the composition takes over.
+mod text_completion {
+    /// Lane-owned filter (GTK parity): case-insensitive `starts_with` on the
+    /// trimmed query; an empty query matches nothing.
+    pub(super) fn completion_item_matches(item: &str, query: &str) -> bool {
+        let query = query.trim().to_lowercase();
+        !query.is_empty() && item.to_lowercase().starts_with(&query)
+    }
+
+    /// Splits the field text around the partial-word range AppKit reports:
+    /// `(prefix, query, suffix)`. Ranges are UTF-16 code-unit offsets (the
+    /// field editor's convention); an out-of-range range degrades to the
+    /// whole text as the query with empty context.
+    pub(super) fn split_partial_word(
+        text: &str,
+        location: usize,
+        length: usize,
+    ) -> (String, String, String) {
+        let mut utf16_offset = 0usize;
+        let mut start: Option<usize> = None;
+        let mut end: Option<usize> = None;
+        for (byte_index, ch) in text.char_indices() {
+            if start.is_none() && utf16_offset >= location {
+                start = Some(byte_index);
+            }
+            if end.is_none() && utf16_offset >= location.saturating_add(length) {
+                end = Some(byte_index);
+            }
+            utf16_offset += ch.len_utf16();
+        }
+        let start = start.unwrap_or(text.len());
+        let end = end.unwrap_or(text.len());
+        if start > end {
+            return (String::new(), text.to_owned(), String::new());
+        }
+        (
+            text[..start].to_owned(),
+            text[start..end].to_owned(),
+            text[end..].to_owned(),
+        )
+    }
+
+    /// One resolution of an open popup session.
+    #[derive(Debug, PartialEq, Eq)]
+    pub(super) enum SessionOutcome {
+        /// The field text became an offered candidate: the user accepted it.
+        Selected(String),
+        /// The popup closed without acceptance (Escape, blur, no matches).
+        Dismissed,
+    }
+
+    /// The stored list plus its popup-session tracker for one `TextInput`.
+    #[derive(Default)]
+    pub(super) struct CompletionWiring {
+        /// The full shared suggestion list (filtered per request).
+        pub(super) items: Vec<String>,
+        /// The popup-session tracker.
+        pub(super) session: CompletionSession,
+    }
+
+    /// Popup-session tracker carrying the shared contract: at most one
+    /// outcome per session, and never a dismissal after a selection.
+    ///
+    /// An offer records the field context around the partial word so the
+    /// inserted candidate is recognizable: AppKit replaces the partial word,
+    /// so the committed text is `prefix + candidate + suffix`.
+    #[derive(Default)]
+    pub(super) struct CompletionSession {
+        candidates: Vec<String>,
+        prefix: String,
+        suffix: String,
+        open: bool,
+    }
+
+    impl CompletionSession {
+        /// Test oracle for the session lifecycle; production callbacks act on
+        /// the returned outcomes instead.
+        #[cfg(test)]
+        pub(super) fn is_open(&self) -> bool {
+            self.open
+        }
+
+        /// Records a completion offer with its field context. An offer
+        /// without candidates closes an open session (the popup has nothing
+        /// left to show).
+        pub(super) fn offered(
+            &mut self,
+            candidates: Vec<String>,
+            prefix: String,
+            suffix: String,
+        ) -> Option<SessionOutcome> {
+            if candidates.is_empty() {
+                return self.dismissed();
+            }
+            self.candidates = candidates;
+            self.prefix = prefix;
+            self.suffix = suffix;
+            self.open = true;
+            None
+        }
+
+        /// Resolves a text change against the open session: an inserted
+        /// candidate reports acceptance, and a text whose partial word no
+        /// longer matches any stored item reports dismissal (GTK parity) -
+        /// otherwise the session stays open (the popup still has rows).
+        pub(super) fn text_changed(
+            &mut self,
+            text: &str,
+            items: &[String],
+        ) -> Option<SessionOutcome> {
+            if !self.open {
+                return None;
+            }
+            let committed = self
+                .candidates
+                .iter()
+                .find(|candidate| text == format!("{}{}{}", self.prefix, candidate, self.suffix))
+                .cloned();
+            if let Some(candidate) = committed {
+                self.close();
+                return Some(SessionOutcome::Selected(candidate));
+            }
+            let query = text
+                .strip_prefix(self.prefix.as_str())
+                .and_then(|rest| rest.strip_suffix(self.suffix.as_str()))
+                .unwrap_or(text);
+            if !items
+                .iter()
+                .any(|item| completion_item_matches(item, query))
+            {
+                self.close();
+                return Some(SessionOutcome::Dismissed);
+            }
+            None
+        }
+
+        /// Closes an open session (Escape, blur, composition start).
+        pub(super) fn dismissed(&mut self) -> Option<SessionOutcome> {
+            if !self.open {
+                return None;
+            }
+            self.close();
+            Some(SessionOutcome::Dismissed)
+        }
+
+        fn close(&mut self) {
+            self.open = false;
+            self.candidates.clear();
+            self.prefix.clear();
+            self.suffix.clear();
+        }
+    }
+}
+
+/// `NSRange` as seen by the completion delegate method. The upstream type
+/// does not implement `objc::Encode`, so a transparent wrapper carries the
+/// encoding; layout and ABI match `NSRange` exactly.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+struct CompletionRange(NSRange);
+
+// SAFETY: repr(transparent) preserves NSRange's layout, and its encoding is used unchanged.
+unsafe impl objc2::encode::Encode for CompletionRange {
+    const ENCODING: objc2::encode::Encoding = NSRange::ENCODING;
+}
+
+/// `NSInteger *` as seen by the completion delegate method (the out-pointer
+/// carrying the popup's default selection). Pointer types carry no `Encode`
+/// impl, so a transparent wrapper provides one.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+struct SelectedItemOut(*mut i64);
+
+// SAFETY: repr(transparent) preserves the NSInteger pointer ABI used by this out-parameter.
+unsafe impl objc2::encode::Encode for SelectedItemOut {
+    const ENCODING: objc2::encode::Encoding = <*mut i64>::ENCODING;
+}
+
+/// Returns the process-wide completion delegate class (INPUT-001c),
+/// registering it on first use. One delegate instance per completion-enabled
+/// `TextInput`; the ivar carries its widget id.
+fn completion_delegate_class() -> &'static Class {
+    if let Some(class) = class_get("NGRSCompletionDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSCompletionDelegate", class!(NSObject))
+        .expect("NGRSCompletionDelegate class registration");
+    decl.add_ivar::<u64>("ngrsWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(control:textView:completions:forPartialWordRange:indexOfSelectedItem:),
+            handle_completions
+                as unsafe extern "C-unwind" fn(
+                    id,
+                    Sel,
+                    id,
+                    id,
+                    id,
+                    CompletionRange,
+                    SelectedItemOut,
+                ) -> id,
+        );
+        decl.add_method(
+            sel!(controlTextDidChange:),
+            handle_completion_text_changed as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(controlTextDidEndEditing:),
+            handle_completion_editing_ended as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(control:textView:doCommandBySelector:),
+            handle_completion_command as unsafe extern "C-unwind" fn(id, Sel, id, id, Sel) -> BOOL,
+        );
+    }
+    decl.register()
+}
+
+/// Creates a completion delegate instance bound to `widget_id`.
+unsafe fn make_completion_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let delegate: id = msg_send![completion_delegate_class(), new];
+        (*delegate).set_ivar("ngrsWidgetId", widget_id.0);
+        delegate
+    }
+}
+
+/// Pushes a resolved session outcome as the shared suggestion event.
+fn push_completion_outcome(widget_id: u64, outcome: text_completion::SessionOutcome) {
+    push_bridged_event(match outcome {
+        text_completion::SessionOutcome::Selected(text) => UiEvent::SuggestionSelected {
+            widget_id: WidgetId(widget_id),
+            text,
+        },
+        text_completion::SessionOutcome::Dismissed => UiEvent::SuggestionDismissed {
+            widget_id: WidgetId(widget_id),
+        },
+    });
+}
+
+/// `control:textView:completions:forPartialWordRange:indexOfSelectedItem:`
+/// (INPUT-001c): answers AppKit's completion request with the filtered shared
+/// list.
+///
+/// A pending session is resolved first (the popup's insertion is visible in
+/// the text by the time AppKit asks again), then this request's offer is
+/// recorded. The top candidate is pre-selected so Return commits the first
+/// row, matching the shared Up/Down/Enter contract. An empty array is
+/// returned when nothing can be offered - including while the B-225 IME
+/// guard is active (marked text means the composition owns the field).
+unsafe extern "C-unwind" fn handle_completions(
+    this: id,
+    _cmd: Sel,
+    _control: id,
+    text_view: id,
+    _words: id,
+    range: CompletionRange,
+    selected: SelectedItemOut,
+) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let array: id = msg_send![class!(NSMutableArray), array];
+        if text_view == nil {
+            return array;
+        }
+        let marked: BOOL = msg_send![text_view, hasMarkedText];
+        if marked == YES {
+            return array;
+        }
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let value: id = msg_send![text_view, string];
+        let text = nsstring_to_string(value);
+        let (prefix, query, suffix) =
+            text_completion::split_partial_word(&text, range.0.location, range.0.length);
+
+        // Resolve a pending session against the current text: a candidate
+        // the popup inserted is visible here.
+        let resolved = COMPLETIONS.with(|map| {
+            map.borrow_mut()
+                .get_mut(&widget_id)
+                .and_then(|wiring| wiring.session.text_changed(&text, &wiring.items))
+        });
+        if let Some(outcome) = resolved {
+            let accepted = matches!(outcome, text_completion::SessionOutcome::Selected(_));
+            push_completion_outcome(widget_id, outcome);
+            if accepted {
+                // The session ended with the acceptance; do not reopen it on
+                // this follow-up request.
+                return array;
+            }
+        }
+
+        let (candidates, offered) = COMPLETIONS.with(|map| {
+            let mut map = map.borrow_mut();
+            let Some(wiring) = map.get_mut(&widget_id) else {
+                return (Vec::new(), None);
+            };
+            let candidates: Vec<String> = wiring
+                .items
+                .iter()
+                .filter(|item| text_completion::completion_item_matches(item, &query))
+                .cloned()
+                .collect();
+            let outcome =
+                wiring
+                    .session
+                    .offered(candidates.clone(), prefix.clone(), suffix.clone());
+            (candidates, outcome)
+        });
+        if let Some(outcome) = offered {
+            push_completion_outcome(widget_id, outcome);
+        }
+        if candidates.is_empty() || selected.0.is_null() {
+            return array;
+        }
+        // Pre-select the top match: Return commits the first row.
+        *selected.0 = 0;
+        for candidate in &candidates {
+            let item = make_nsstring(candidate);
+            let _: () = msg_send![array, addObject: item];
+            release_object(item);
+        }
+        array
+    }
+}
+
+/// `controlTextDidChange:` (INPUT-001c): resolves an open session against the
+/// new text; while marked text is present the composition owns the field and
+/// a popup that was open is dismissed (B-225 guard).
+unsafe extern "C-unwind" fn handle_completion_text_changed(this: id, _cmd: Sel, notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let text_view: id = if notification == nil {
+            nil
+        } else {
+            msg_send![notification, object]
+        };
+        if text_view == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let marked: BOOL = msg_send![text_view, hasMarkedText];
+        if marked == YES {
+            let outcome = COMPLETIONS.with(|map| {
+                map.borrow_mut()
+                    .get_mut(&widget_id)
+                    .and_then(|wiring| wiring.session.dismissed())
+            });
+            if let Some(outcome) = outcome {
+                push_completion_outcome(widget_id, outcome);
+            }
+            return;
+        }
+        let value: id = msg_send![text_view, string];
+        let text = nsstring_to_string(value);
+        let outcome = COMPLETIONS.with(|map| {
+            let mut map = map.borrow_mut();
+            let wiring = map.get_mut(&widget_id)?;
+            wiring.session.text_changed(&text, &wiring.items)
+        });
+        if let Some(outcome) = outcome {
+            push_completion_outcome(widget_id, outcome);
+        }
+    }
+}
+
+/// `controlTextDidEndEditing:` (INPUT-001c): a focus move ends the completion
+/// session without acceptance.
+unsafe extern "C-unwind" fn handle_completion_editing_ended(
+    this: id,
+    _cmd: Sel,
+    _notification: id,
+) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let outcome = COMPLETIONS.with(|map| {
+        map.borrow_mut()
+            .get_mut(&widget_id)
+            .and_then(|wiring| wiring.session.dismissed())
+    });
+    if let Some(outcome) = outcome {
+        push_completion_outcome(widget_id, outcome);
+    }
+}
+
+/// `control:textView:doCommandBySelector:` (INPUT-001c): Escape cancels the
+/// completion session (`cancelOperation:`), and the stroke stays unhandled
+/// (`NO`) so AppKit's own cancel behaviour is intact - the GTK lane's
+/// `Proceed` parity.
+unsafe extern "C-unwind" fn handle_completion_command(
+    this: id,
+    _cmd: Sel,
+    _control: id,
+    _text_view: id,
+    command: Sel,
+) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if command == sel!(cancelOperation:) {
+            let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+            let outcome = COMPLETIONS.with(|map| {
+                map.borrow_mut()
+                    .get_mut(&widget_id)
+                    .and_then(|wiring| wiring.session.dismissed())
+            });
+            if let Some(outcome) = outcome {
+                push_completion_outcome(widget_id, outcome);
+            }
+        }
+        NO
+    }
+}
+
+// ---------------------------------------------------------------------------
+// RichText (MD-003d, B-798): NSTextView delegate for text/selection changes
+// ---------------------------------------------------------------------------
+
+fn rich_text_delegate_class() -> &'static Class {
+    if let Some(class) = class_get("NRGRichTextDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NRGRichTextDelegate", class!(NSObject))
+        .expect("NRGRichTextDelegate class registration");
+    decl.add_ivar::<u64>("nrgWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(textDidChange:),
+            handle_rich_text_did_change as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(textViewDidChangeSelection:),
+            handle_rich_text_selection_did_change as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// Creates a rich text delegate instance bound to `widget_id`.
+unsafe fn make_rich_text_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let delegate: id = msg_send![rich_text_delegate_class(), new];
+        (*delegate).set_ivar("nrgWidgetId", widget_id.0);
+        delegate
+    }
+}
+
+/// `textDidChange:` (MD-003d): reports live text edits from `NSTextView`.
+unsafe extern "C-unwind" fn handle_rich_text_did_change(this: id, _cmd: Sel, notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let text_view: id = if notification == nil {
+            nil
+        } else {
+            msg_send![notification, object]
+        };
+        if text_view == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let str_obj: id = msg_send![text_view, string];
+        let text = nsstring_to_string(str_obj);
+        push_bridged_event(UiEvent::TextChanged {
+            widget_id: WidgetId(widget_id),
+            text,
+        });
+    }
+}
+
+/// `textViewDidChangeSelection:` (MD-003d): reports selection changes from `NSTextView`.
+unsafe extern "C-unwind" fn handle_rich_text_selection_did_change(
+    this: id,
+    _cmd: Sel,
+    notification: id,
+) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let text_view: id = if notification == nil {
+            nil
+        } else {
+            msg_send![notification, object]
+        };
+        if text_view == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let range: NSRange = msg_send![text_view, selectedRange];
+        let str_obj: id = msg_send![text_view, string];
+        let length: usize = msg_send![str_obj, length];
+        let (selected, index) = if range.length > 0
+            && range.location.saturating_add(range.length) <= length
+        {
+            let sub: id = msg_send![str_obj, substringWithRange: range];
+            (Some(nsstring_to_string(sub)), Some(range.location as usize))
+        } else {
+            (None, Some(range.location as usize))
+        };
+        push_bridged_event(UiEvent::SelectionChanged {
+            widget_id: WidgetId(widget_id),
+            selected,
+            index,
+        });
+    }
+}
+
+/// Maps a UTF-8 byte range onto AppKit `NSRange` (UTF-16 code units) on `text`.
+fn utf8_range_to_utf16_nsrange(text: &str, byte_range: &std::ops::Range<usize>) -> NSRange {
+    let text_len = text.len();
+    let mut start = byte_range.start.min(text_len);
+    let mut end = byte_range.end.min(text_len);
+    if end < start {
+        end = start;
+    }
+    while start > 0 && !text.is_char_boundary(start) {
+        start -= 1;
+    }
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let loc = text[..start].encode_utf16().count();
+    let len = text[start..end].encode_utf16().count();
+    NSRange::new(loc, len)
+}
+
+/// Applies styled `TextRun`s to an AppKit `NSTextView`'s `NSTextStorage` (MD-003d, B-798).
+unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let text_storage: id = msg_send![text_view, textStorage];
+        if text_storage == nil {
+            return;
+        }
+        let total_utf16_len: usize = msg_send![text_storage, length];
+        if total_utf16_len == 0 {
+            return;
+        }
+        let full_range = NSRange::new(0, total_utf16_len);
+        let _: () = msg_send![text_storage, beginEditing];
+
+        // Reset attributes across the entire text storage
+        let default_attrs: id = msg_send![class!(NSMutableDictionary), dictionary];
+        let default_font: id = msg_send![text_view, font];
+        if default_font != nil {
+            let _: () =
+                msg_send![default_attrs, setObject: default_font, forKey: NSFontAttributeName];
+        }
+        let default_color: id = msg_send![text_view, textColor];
+        if default_color != nil {
+            let _: () = msg_send![
+                default_attrs,
+                setObject: default_color,
+                forKey: NSForegroundColorAttributeName
+            ];
+        }
+        let _: () = msg_send![text_storage, setAttributes: default_attrs, range: full_range];
+
+        let str_obj: id = msg_send![text_storage, string];
+        let text = nsstring_to_string(str_obj);
+
+        for run in runs {
+            let ns_range = utf8_range_to_utf16_nsrange(&text, &run.range);
+            if ns_range.length == 0 || ns_range.location >= total_utf16_len {
+                continue;
+            }
+            let clamped_len = ns_range.length.min(total_utf16_len - ns_range.location);
+            let valid_range = NSRange::new(ns_range.location, clamped_len);
+
+            let attrs: id = msg_send![class!(NSMutableDictionary), dictionary];
+
+            // 1. Font styling (traits, monospace, scale)
+            let base_font: id = msg_send![text_view, font];
+            let base_size: f64 = if base_font != nil {
+                msg_send![base_font, pointSize]
+            } else {
+                msg_send![class!(NSFont), systemFontSize]
+            };
+            let size: f64 = if let Some(scale) = run.style.scale {
+                (base_size * scale as f64).max(1.0)
+            } else {
+                base_size
+            };
+            let mut font: id = if run.style.monospace {
+                msg_send![class!(NSFont), userFixedPitchFontOfSize: size]
+            } else if base_font != nil && (size - base_size).abs() > 0.001 {
+                let font_name: id = msg_send![base_font, fontName];
+                msg_send![class!(NSFont), fontWithName: font_name, size: size]
+            } else if base_font != nil {
+                base_font
+            } else {
+                msg_send![class!(NSFont), systemFontOfSize: size]
+            };
+            if font == nil {
+                font = msg_send![class!(NSFont), systemFontOfSize: size];
+            }
+            if run.style.bold || run.style.italic {
+                let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
+                if run.style.bold && manager != nil {
+                    let converted: id =
+                        msg_send![manager, convertFont: font, toHaveTrait: NS_BOLD_FONT_MASK];
+                    if converted != nil {
+                        font = converted;
+                    }
+                }
+                if run.style.italic && manager != nil {
+                    let converted: id =
+                        msg_send![manager, convertFont: font, toHaveTrait: NS_ITALIC_FONT_MASK];
+                    if converted != nil {
+                        font = converted;
+                    }
+                }
+            }
+            if font != nil {
+                let _: () = msg_send![attrs, setObject: font, forKey: NSFontAttributeName];
+            }
+
+            // 2. Foreground color
+            if let Some(fg) = run.style.fg_color {
+                let ns_fg = make_ns_color(fg);
+                let _: () =
+                    msg_send![attrs, setObject: ns_fg, forKey: NSForegroundColorAttributeName];
+            } else if run.style.dimmed {
+                let ns_sec: id = msg_send![class!(NSColor), secondaryLabelColor];
+                if ns_sec != nil {
+                    let _: () = msg_send![
+                        attrs,
+                        setObject: ns_sec,
+                        forKey: NSForegroundColorAttributeName
+                    ];
+                }
+            } else if run.style.link.is_some() {
+                let link_color: id = msg_send![class!(NSColor), linkColor];
+                if link_color != nil {
+                    let _: () = msg_send![
+                        attrs,
+                        setObject: link_color,
+                        forKey: NSForegroundColorAttributeName
+                    ];
+                }
+            }
+
+            // 3. Background color
+            if let Some(bg) = run.style.bg_color {
+                let ns_bg = make_ns_color(bg);
+                let _: () =
+                    msg_send![attrs, setObject: ns_bg, forKey: NSBackgroundColorAttributeName];
+            }
+
+            // 4. Underline
+            if run.style.underline || run.style.link.is_some() {
+                let num: id = msg_send![class!(NSNumber), numberWithInteger: 1i64];
+                let _: () =
+                    msg_send![attrs, setObject: num, forKey: NSUnderlineStyleAttributeName];
+            }
+
+            // 5. Strikethrough
+            if run.style.strikethrough {
+                let num: id = msg_send![class!(NSNumber), numberWithInteger: 1i64];
+                let _: () =
+                    msg_send![attrs, setObject: num, forKey: NSStrikethroughStyleAttributeName];
+            }
+
+            // 6. Link
+            if let Some(ref link) = run.style.link {
+                let ns_link = make_nsstring(link);
+                let url: id = msg_send![class!(NSURL), URLWithString: ns_link];
+                if url != nil {
+                    let _: () = msg_send![attrs, setObject: url, forKey: NSLinkAttributeName];
+                } else {
+                    let _: () = msg_send![attrs, setObject: ns_link, forKey: NSLinkAttributeName];
+                }
+                release_object(ns_link);
+            }
+
+            // 7. Paragraph indent
+            if run.style.paragraph_indent > 0 {
+                let paragraph: id = msg_send![class!(NSMutableParagraphStyle), new];
+                let indent_pts = run.style.paragraph_indent as f64 * 20.0;
+                let _: () = msg_send![paragraph, setFirstLineHeadIndent: indent_pts];
+                let _: () = msg_send![paragraph, setHeadIndent: indent_pts];
+                let _: () = msg_send![
+                    attrs,
+                    setObject: paragraph,
+                    forKey: NSParagraphStyleAttributeName
+                ];
+                release_object(paragraph);
+            }
+
+            let _: () = msg_send![text_storage, addAttributes: attrs, range: valid_range];
+        }
+
+        let _: () = msg_send![text_storage, endEditing];
+        let _: () = msg_send![text_view, setNeedsDisplay: YES];
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Toolbar (NPC-008c): window-owned NSToolbar + shared-rule click bridge
+// ---------------------------------------------------------------------------
+
+/// `NSToolbarSeparatorItemIdentifier`'s string value; AppKit mints the
+/// separator item itself, and repeated standard identifiers are supported
+/// (the same case as space items).
+const TOOLBAR_SEPARATOR_IDENTIFIER: &str = "NSToolbarSeparatorItemIdentifier";
+
+thread_local! {
+    /// Toolbar rows and the retained action target per `Toolbar` widget id
+    /// (NPC-008c); the AppKit toolbar delegate and the action target read it.
+    static TOOLBARS: RefCell<HashMap<u64, ToolbarWiring>> = RefCell::new(HashMap::new());
+}
+
+/// The state behind one `Toolbar` widget (NPC-008c).
+struct ToolbarWiring {
+    /// The shared rows the native items mirror (also the validation source).
+    rows: Vec<ToolbarItem>,
+    /// Retained action target shared by the widget's toolbar items; AppKit
+    /// keeps only a weak reference to an item's target.
+    target: id,
+}
+
+/// `NSToolbarItemIdentifier` for one tool (NPC-008c): both the widget and the
+/// application-owned [`ToolId`], so a click or a validation can map back to
+/// the shared row without a per-item object.
+fn toolbar_tool_identifier(widget_id: WidgetId, tool_id: ToolId) -> String {
+    format!("ngrs.tool.{}.{}", widget_id.0, tool_id.0)
+}
+
+/// Parses [`toolbar_tool_identifier`] back into `(widget, tool)`; `None` for
+/// any identifier this lane did not mint (including standard ones).
+fn parse_toolbar_tool_identifier(identifier: &str) -> Option<(WidgetId, ToolId)> {
+    let rest = identifier.strip_prefix("ngrs.tool.")?;
+    let (widget, tool) = rest.split_once('.')?;
+    Some((WidgetId(widget.parse().ok()?), ToolId(tool.parse().ok()?)))
+}
+
+/// Returns the process-wide toolbar delegate class (NPC-008c), registering it
+/// on first use. One instance per `Toolbar` widget; the ivar carries its
+/// widget id.
+fn toolbar_delegate_class() -> &'static Class {
+    if let Some(class) = class_get("NGRSToolbarDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSToolbarDelegate", class!(NSObject))
+        .expect("NGRSToolbarDelegate class registration");
+    decl.add_ivar::<u64>("ngrsWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:),
+            handle_toolbar_item_for_identifier
+                as unsafe extern "C-unwind" fn(id, Sel, id, id, BOOL) -> id,
+        );
+        decl.add_method(
+            sel!(toolbarAllowedItemIdentifiers:),
+            handle_toolbar_allowed_identifiers as unsafe extern "C-unwind" fn(id, Sel, id) -> id,
+        );
+        decl.add_method(
+            sel!(toolbarDefaultItemIdentifiers:),
+            handle_toolbar_allowed_identifiers as unsafe extern "C-unwind" fn(id, Sel, id) -> id,
+        );
+    }
+    decl.register()
+}
+
+/// Creates a toolbar delegate instance bound to `widget_id`.
+unsafe fn make_toolbar_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let delegate: id = msg_send![toolbar_delegate_class(), new];
+        (*delegate).set_ivar("ngrsWidgetId", widget_id.0);
+        delegate
+    }
+}
+
+/// `toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:` (NPC-008c):
+/// builds the AppKit item for one shared row. Standard identifiers (and any
+/// identifier this lane did not mint) answer `nil`, so AppKit supplies its
+/// own item - that is how separators stay native.
+unsafe extern "C-unwind" fn handle_toolbar_item_for_identifier(
+    _this: id,
+    _cmd: Sel,
+    _toolbar: id,
+    identifier: id,
+    _will_insert: BOOL,
+) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let Some((widget_id, tool_id)) =
+            parse_toolbar_tool_identifier(&nsstring_to_string(identifier))
+        else {
+            return nil;
+        };
+        let tool = TOOLBARS.with(|map| {
+            map.borrow()
+                .get(&widget_id.0)
+                .and_then(|wiring| toolbar::find_tool(&wiring.rows, tool_id))
+                .cloned()
+        });
+        match tool {
+            Some(tool) => make_toolbar_item(widget_id, &tool),
+            None => nil,
+        }
+    }
+}
+
+/// `toolbarAllowedItemIdentifiers:` (NPC-008c): exactly the identifiers the
+/// widget's current rows mint, so AppKit accepts them at insert time.
+unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(
+    this: id,
+    _cmd: Sel,
+    _toolbar: id,
+) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let identifiers: Vec<String> = TOOLBARS.with(|map| {
+            map.borrow()
+                .get(&widget_id)
+                .map(|wiring| {
+                    wiring
+                        .rows
+                        .iter()
+                        .filter_map(|row| {
+                            row.tool_spec()
+                                .map(|tool| toolbar_tool_identifier(WidgetId(widget_id), tool.id))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        });
+        let array: id = msg_send![class!(NSMutableArray), array];
+        for identifier in identifiers {
+            let value = make_nsstring(&identifier);
+            let _: () = msg_send![array, addObject: value];
+            release_object(value);
+        }
+        array
+    }
+}
+
+/// Builds the AppKit item for one toolbar tool (NPC-008c). Dropdown tools map
+/// to `NSMenuToolbarItem` where AppKit provides it (macOS 10.15+) and fall
+/// back to a plain item otherwise; their menu stays empty because the shared
+/// contract composes dropdown content in the application after
+/// `UiEvent::ToolDropdown`.
+unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let class: &Class = if tool.dropdown {
+            class_get("NSMenuToolbarItem").unwrap_or_else(|| class!(NSToolbarItem))
+        } else {
+            class!(NSToolbarItem)
+        };
+        let identifier = make_nsstring(&toolbar_tool_identifier(widget_id, tool.id));
+        let item: id = msg_send![class, alloc];
+        let item: id = msg_send![item, initWithItemIdentifier: identifier];
+        release_object(identifier);
+        if item == nil {
+            return nil;
+        }
+        let label = make_nsstring(&tool.label);
+        let _: () = msg_send![item, setLabel: label];
+        let _: () = msg_send![item, setPaletteLabel: label];
+        release_object(label);
+        // An icon-only tool keeps its label as the tooltip source (the shared
+        // `ToolDisplay` contract).
+        let tooltip = tool
+            .tooltip
+            .clone()
+            .or_else(|| (tool.display == ToolDisplay::IconOnly).then(|| tool.label.clone()));
+        if let Some(tooltip) = tooltip {
+            let tip = make_nsstring(&tooltip);
+            let _: () = msg_send![item, setToolTip: tip];
+            release_object(tip);
+        }
+        let mut has_image = false;
+        if tool.display != ToolDisplay::TextOnly {
+            if let Some(role) = tool.icon {
+                if let Some(image) = cocoa_stock_image(role) {
+                    let _: () = msg_send![item, setImage: image];
+                    has_image = true;
+                }
+            }
+        }
+        // Without an image a bordered item draws an empty bezel (B-651); give it
+        // a title instead, which AppKit renders as a text push button (10.15+).
+        let responds_title: bool = msg_send![item, respondsToSelector: sel!(setTitle:)];
+        if !has_image && responds_title {
+            let title = make_nsstring(&tool.label);
+            let _: () = msg_send![item, setTitle: title];
+            release_object(title);
+            let _: () = msg_send![item, setBordered: YES];
+        }
+        if tool.dropdown {
+            let menu: id = msg_send![class!(NSMenu), new];
+            if menu != nil {
+                let _: () = msg_send![menu, setAutoenablesItems: false];
+                let _: () = msg_send![item, setMenu: menu];
+                release_object(menu);
+            }
+            let _: () = msg_send![item, setShowsIndicator: YES];
+        }
+        let target =
+            TOOLBARS.with(|map| map.borrow().get(&widget_id.0).map(|wiring| wiring.target));
+        if let Some(target) = target {
+            let _: () = msg_send![item, setTarget: target];
+            let _: () = msg_send![item, setAction: sel!(ngrsHandleAction:)];
+        }
+        let enabled: BOOL = if tool.enabled { YES } else { NO };
+        let _: () = msg_send![item, setEnabled: enabled];
+        // The delegate returns a +0 object; the toolbar retains what it keeps.
+        let _: id = msg_send![item, autorelease];
+        item
+    }
+}
+
+/// Rebuilds the native `NSToolbar` items from the shared rows (NPC-008c):
+/// every current item is removed, then one insertion per row - tool rows
+/// through the delegate, separator rows through AppKit's standard item.
+unsafe fn rebuild_toolbar_items(widget_id: WidgetId, toolbar: id, rows: &[ToolbarItem]) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        // An all-text toolbar shows its titled bezels without a duplicate caption
+        // row underneath (B-651); any icon tool keeps AppKit's default mode.
+        let all_text = rows.iter().filter_map(ToolbarItem::tool_spec).count() > 0
+            && rows
+                .iter()
+                .filter_map(ToolbarItem::tool_spec)
+                .all(|tool| tool.display == ToolDisplay::TextOnly);
+        let mode: u64 = if all_text { 2 } else { 0 }; // IconOnly / Default
+        let _: () = msg_send![toolbar, setDisplayMode: mode];
+        let items: id = msg_send![toolbar, items];
+        if items != nil {
+            let count: usize = msg_send![items, count];
+            for _ in 0..count {
+                let _: () = msg_send![toolbar, removeItemAtIndex: 0i64];
+            }
+        }
+        for (index, row) in rows.iter().enumerate() {
+            let identifier = match row {
+                ToolbarItem::Tool(tool) => toolbar_tool_identifier(widget_id, tool.id),
+                ToolbarItem::Separator => TOOLBAR_SEPARATOR_IDENTIFIER.to_owned(),
+            };
+            let value = make_nsstring(&identifier);
+            let _: () =
+                msg_send![toolbar, insertItemWithItemIdentifier: value, atIndex: index as i64];
+            release_object(value);
+        }
+    }
+}
+
+/// Applies a toolbar click through the shared rules and queues the event(s)
+/// (NPC-008c): radio exclusivity and the disabled/dropdown precedence come
+/// from [`toolbar::click_tool`], so Cocoa matches Mock, GTK, and Win32.
+fn handle_toolbar_tool_click(widget_id: WidgetId, tool_id: ToolId) {
+    let events: Vec<UiEvent> = TOOLBARS.with(|map| {
+        let mut map = map.borrow_mut();
+        let Some(wiring) = map.get_mut(&widget_id.0) else {
+            return Vec::new();
+        };
+        match toolbar::click_tool(&mut wiring.rows, tool_id) {
+            Ok(toolbar::ToolInteraction::Activated(id)) => vec![UiEvent::ToolActivated {
+                widget_id,
+                tool_id: id,
+            }],
+            Ok(toolbar::ToolInteraction::Dropdown(id)) => vec![UiEvent::ToolDropdown {
+                widget_id,
+                tool_id: id,
+            }],
+            Ok(toolbar::ToolInteraction::Toggled(changes)) => changes
+                .into_iter()
+                .map(|(id, checked)| UiEvent::ToolToggled {
+                    widget_id,
+                    tool_id: id,
+                    checked,
+                })
+                .collect(),
+            Ok(toolbar::ToolInteraction::Ignored(_)) | Err(_) => Vec::new(),
+        }
+    });
+    for event in events {
+        push_bridged_event(event);
+    }
+}
+
+/// `validateToolbarItem:` (NPC-008c): answers the shared row's enabled state,
+/// so an explicitly disabled tool is not re-enabled by AppKit's automatic
+/// validation (the shared model decides; AppKit only renders).
+unsafe extern "C-unwind" fn validate_toolbar_item(_this: id, _cmd: Sel, item: id) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if item == nil {
+            return NO;
+        }
+        let identifier: id = msg_send![item, itemIdentifier];
+        let Some((widget_id, tool_id)) =
+            parse_toolbar_tool_identifier(&nsstring_to_string(identifier))
+        else {
+            return NO;
+        };
+        let enabled = TOOLBARS.with(|map| {
+            map.borrow()
+                .get(&widget_id.0)
+                .and_then(|wiring| toolbar::find_tool(&wiring.rows, tool_id))
+                .is_some_and(|tool| tool.enabled && tool.visible)
+        });
+        if enabled {
+            YES
+        } else {
+            NO
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Collection bridge (B-200): ListView / DataList / DataGrid / TreeView
+// ---------------------------------------------------------------------------
+
+/// Row payload behind a collection widget. `List` backs `ListView`/`DataList`,
+/// `Grid` backs `DataGrid` (string rows or a virtual `DataGridModel`), and
+/// `Tree` is the flattened node table behind the `TreeView` outline view.
+enum CollectionRows {
+    /// `ListView`/`DataList` rows. While `columns` is empty the widget keeps
+    /// the shipped single-column contract, where rows come from `items`
+    /// (`data_list_items`, or the spec text lines); a non-empty `columns`
+    /// (WINWIDGET-012) switches it to the columned contract, where row `r`,
+    /// cell `c` renders `rows[r][c]` under column `c`.
+    List {
+        /// Single-column contract rows (`data_list_items`, or text lines).
+        items: Vec<String>,
+        /// Columned contract columns; empty keeps the single-column contract.
+        columns: Vec<ColumnSpec>,
+        /// Columned contract row cells aligned to `columns`; missing trailing
+        /// cells render empty and extra cells are ignored by the data source.
+        rows: Vec<Vec<String>>,
+    },
+    Grid {
+        rows: Vec<Vec<String>>,
+        model: Option<Box<dyn nrg_core::widgets::DataGridModel>>,
+    },
+    Tree {
+        /// Label per node, indexed by node (not by display row).
+        labels: Vec<String>,
+        /// Child node indices per node.
+        children: Vec<Vec<usize>>,
+        /// Root node indices, in order.
+        roots: Vec<usize>,
+    },
+}
+
+impl CollectionRows {
+    /// Number of display rows (for a virtual grid, the model's row count).
+    fn row_count(&self) -> usize {
+        match self {
+            Self::List {
+                items,
+                columns,
+                rows,
+            } => {
+                if columns.is_empty() {
+                    items.len()
+                } else {
+                    rows.len()
+                }
+            }
+            Self::Grid { rows, model } => {
+                model.as_ref().map_or(rows.len(), |model| model.row_count())
+            }
+            Self::Tree { labels, .. } => labels.len(),
+        }
+    }
+
+    /// Cell text at `(row, col)`; missing cells read as empty strings.
+    fn cell(&self, row: usize, col: usize) -> String {
+        match self {
+            Self::List {
+                items,
+                columns,
+                rows,
+            } => {
+                if columns.is_empty() {
+                    if col == 0 {
+                        items.get(row).cloned().unwrap_or_default()
+                    } else {
+                        String::new()
+                    }
+                } else if col < columns.len() {
+                    rows.get(row)
+                        .and_then(|cells| cells.get(col))
+                        .cloned()
+                        .unwrap_or_default()
+                } else {
+                    String::new()
+                }
+            }
+            Self::Grid { rows, model } => match model {
+                Some(model) => model.value_at(row, col),
+                None => rows
+                    .get(row)
+                    .and_then(|row| row.get(col))
+                    .cloned()
+                    .unwrap_or_default(),
+            },
+            Self::Tree { labels, .. } => {
+                if col == 0 {
+                    labels.get(row).cloned().unwrap_or_default()
+                } else {
+                    String::new()
+                }
+            }
+        }
+    }
+
+    /// Number of columns the table needs (the widest grid row, at least one).
+    fn column_count(&self) -> usize {
+        match self {
+            Self::List { columns, .. } => columns.len().max(1),
+            Self::Tree { .. } => 1,
+            Self::Grid { rows, model } => match model {
+                Some(model) => model.col_count().max(1),
+                None => rows.iter().map(Vec::len).max().unwrap_or(1).max(1),
+            },
+        }
+    }
+
+    /// Replaces the columned contract's columns; an empty vector returns the
+    /// widget to the shipped single-column row contract.
+    fn set_list_columns(&mut self, columns: Vec<ColumnSpec>) {
+        if let Self::List { columns: slot, .. } = self {
+            *slot = columns;
+        }
+    }
+
+    /// Replaces the columned contract's row cells. Rows are stored exactly as
+    /// given (ragged rows allowed; see [`Self::cell`]).
+    fn set_list_rows(&mut self, rows: Vec<Vec<String>>) {
+        if let Self::List { rows: slot, .. } = self {
+            *slot = rows;
+        }
+    }
+
+    /// The columned contract's columns, or an empty vector on the
+    /// single-column path (and for the grid/tree models).
+    fn list_columns(&self) -> Vec<ColumnSpec> {
+        match self {
+            Self::List { columns, .. } => columns.clone(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+/// Native table state for one collection widget. The table view is owned by
+/// the enclosing scroll view, so it is only tracked here while the widget
+/// exists; the `NSNumber` node identities below are owned by this entry.
+struct CollectionEntry {
+    view: id,
+    rows: CollectionRows,
+    /// Retained `NSNumber` identities handed to the outline view (one per
+    /// node); released when the tree model is replaced or the widget removed.
+    identities: Vec<id>,
+    /// Per-row height overrides (`set_data_grid_row_height`).
+    row_heights: HashMap<usize, i32>,
+    /// Per-column width overrides (`set_data_grid_col_width`).
+    col_widths: HashMap<usize, i32>,
+    /// Frozen leading rows (`set_data_grid_frozen_panes`; `NSTableView` keeps
+    /// them visible by floating them as group rows).
+    frozen_rows: usize,
+    drag_source: bool,
+    drag_target: bool,
+    selection: HashSet<(usize, usize)>,
+    selection_gesture: grid_selection::GridSelectionGesture,
+}
+
+impl CollectionEntry {
+    fn new(view: id, rows: CollectionRows) -> Self {
+        Self {
+            view,
+            rows,
+            identities: Vec::new(),
+            row_heights: HashMap::new(),
+            col_widths: HashMap::new(),
+            frozen_rows: 0,
+            drag_source: false,
+            drag_target: false,
+            selection: HashSet::new(),
+            selection_gesture: Default::default(),
+        }
+    }
+
+    /// Replaces the tree model and rebuilds (and retains) the per-node
+    /// `NSNumber` identities the outline view hands back to the data source.
+    fn set_tree_model(&mut self, items: &[TreeItem]) {
+        let (labels, children, roots) = flatten_tree(items);
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            for identity in self.identities.drain(..) {
+                release_object(identity);
+            }
+            self.identities = (0..labels.len())
+                .map(|index| {
+                    let number: id =
+                        msg_send![class!(NSNumber), numberWithUnsignedLongLong: index as u64];
+                    let _: id = msg_send![number, retain];
+                    number
+                })
+                .collect();
+        }
+        self.rows = CollectionRows::Tree {
+            labels,
+            children,
+            roots,
+        };
+    }
+
+    /// Releases the retained node identities.
+    fn release_identities(&mut self) {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            for identity in self.identities.drain(..) {
+                release_object(identity);
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// Native collection state (row model, per-row/column overrides, drag
+    /// flags) per widget id (B-200).
+    static COLLECTIONS: RefCell<HashMap<u64, CollectionEntry>> = RefCell::new(HashMap::new());
+}
+
+/// Runs `f` against the collection entry of `widget_id`.
+fn with_collection<R>(widget_id: WidgetId, f: impl FnOnce(&mut CollectionEntry) -> R) -> Option<R> {
+    COLLECTIONS.with(|collections| collections.borrow_mut().get_mut(&widget_id.0).map(f))
+}
+
+/// The `NSTableView`/`NSOutlineView` behind a collection widget.
+fn collection_view(widget_id: WidgetId) -> Option<id> {
+    COLLECTIONS.with(|collections| {
+        collections
+            .borrow()
+            .get(&widget_id.0)
+            .map(|entry| entry.view)
+    })
+}
+
+/// Node index carried by an outline-view `NSNumber` item.
+fn nsnumber_index(item: id) -> Option<usize> {
+    if item == nil {
+        return None;
+    }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let value: u64 = msg_send![item, unsignedLongLongValue];
+        Some(value as usize)
+    }
+}
+
+/// Flattens a `TreeItem` forest depth-first into node labels, child links, and
+/// root indices (node order, not display order).
+fn flatten_tree(items: &[TreeItem]) -> (Vec<String>, Vec<Vec<usize>>, Vec<usize>) {
+    fn visit(
+        item: &TreeItem,
+        labels: &mut Vec<String>,
+        children: &mut Vec<Vec<usize>>,
+        parent: Option<usize>,
+    ) -> usize {
+        let index = labels.len();
+        labels.push(item.label.clone());
+        children.push(Vec::new());
+        if let Some(parent) = parent {
+            children[parent].push(index);
+        }
+        for child in &item.children {
+            visit(child, labels, children, Some(index));
+        }
+        index
+    }
+
+    let mut labels = Vec::new();
+    let mut children = Vec::new();
+    let mut roots = Vec::new();
+    for item in items {
+        roots.push(visit(item, &mut labels, &mut children, None));
+    }
+    (labels, children, roots)
+}
+
+/// Initial rows for `ListView`/`DataList`: the spec items, or the spec text
+/// split into lines when no items were set (GTK parity).
+fn initial_list_rows(spec: &WidgetSpec) -> Vec<String> {
+    if !spec.data_list_items.is_empty() {
+        return spec.data_list_items.clone();
+    }
+    spec.text
+        .iter()
+        .flat_map(|text| text.lines().map(str::trim))
+        .filter(|line| !line.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
+/// `NSTableColumn` identifier for column `col` (`col0`, `col1`, ...).
+fn column_identifier(col: usize) -> String {
+    format!("col{col}")
+}
+
+/// Column index from an `NSTableColumn` identifier.
+fn column_index(column: id) -> usize {
+    if column == nil {
+        return 0;
+    }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let identifier: id = msg_send![column, identifier];
+        nsstring_to_string(identifier)
+            .strip_prefix("col")
+            .and_then(|index| index.parse().ok())
+            .unwrap_or(0)
+    }
+}
+
+/// Creates an autoreleased `NSMutableIndexSet` from row indices.
+unsafe fn make_index_set(indices: &[usize]) -> id {
+    let set: id = msg_send![class!(NSMutableIndexSet), indexSet];
+    for index in indices {
+        let _: () = msg_send![set, addIndex: *index];
+    }
+    set
+}
+
+/// Reads all indices from an `NSIndexSet`.
+unsafe fn index_set_values(indexes: id) -> Vec<usize> {
+    let mut values = Vec::new();
+    if indexes == nil {
+        return values;
+    }
+    let count: u64 = msg_send![indexes, count];
+    let mut current: u64 = msg_send![indexes, firstIndex];
+    while current != u64::MAX {
+        values.push(current as usize);
+        if values.len() as u64 >= count {
+            break;
+        }
+        current = msg_send![indexes, indexGreaterThanIndex: current];
+    }
+    values
+}
+
+/// Teaches the table to accept the row pasteboard type.
+unsafe fn register_row_drag_type(table: id) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let type_string = make_nsstring(ROW_PASTEBOARD_TYPE);
+        let types: id = msg_send![class!(NSArray), arrayWithObject: type_string];
+        release_object(type_string);
+        let _: () = msg_send![table, registerForDraggedTypes: types];
+    }
+}
+
+/// Row indices carried by a dragging pasteboard (one item per dragged row).
+unsafe fn pasteboard_row_indices(info: id) -> Vec<usize> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let pasteboard: id = msg_send![info, draggingPasteboard];
+        if pasteboard == nil {
+            return Vec::new();
+        }
+        let type_string = make_nsstring(ROW_PASTEBOARD_TYPE);
+        let items: id = msg_send![pasteboard, pasteboardItems];
+        let mut indices = Vec::new();
+        if items != nil {
+            let count: u64 = msg_send![items, count];
+            for position in 0..count {
+                let item: id = msg_send![items, objectAtIndex: position];
+                let value: id = msg_send![item, stringForType: type_string];
+                if value == nil {
+                    continue;
+                }
+                if let Ok(index) = nsstring_to_string(value).trim().parse::<usize>() {
+                    indices.push(index);
+                }
+            }
+        }
+        release_object(type_string);
+        indices
+    }
+}
+
+/// Whether the widget accepts the row drag/drop payload currently being
+/// dragged onto it.
+unsafe fn drag_target_accepts(widget_id: u64, info: id) -> bool {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let enabled = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .is_some_and(|entry| entry.drag_target)
+        });
+        if !enabled {
+            return false;
+        }
+        let pasteboard: id = msg_send![info, draggingPasteboard];
+        if pasteboard == nil {
+            return false;
+        }
+        let type_string = make_nsstring(ROW_PASTEBOARD_TYPE);
+        let value: id = msg_send![pasteboard, stringForType: type_string];
+        release_object(type_string);
+        value != nil
+    }
+}
+
+/// Refreshes the native columns of a collection table: one `NSTableColumn`
+/// per grid column (the count can change with the model) and one per
+/// `ColumnSpec` for the columned list contract (WINWIDGET-012), with the
+/// spec's title on the header cell and its preferred width applied (a `None`
+/// width keeps the lane default so user resizing survives refreshes). The
+/// header view shows exactly while the columned contract is active, so an
+/// empty column list keeps the shipped single-column, header-less look. Row
+/// data is never reloaded here (DX-009 splices patch or reload rows
+/// themselves). Cell-based tables read their values through
+/// `tableView:objectValueForTableColumn:row:`, so each column needs a data
+/// cell to render.
+unsafe fn sync_columns(widget_id: WidgetId, table: id) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let (count, widths, columns) = COLLECTIONS.with(|collections| {
+            let collections = collections.borrow();
+            let Some(entry) = collections.get(&widget_id.0) else {
+                return (1, HashMap::new(), Vec::new());
+            };
+            (
+                entry.rows.column_count(),
+                entry.col_widths.clone(),
+                entry.rows.list_columns(),
+            )
+        });
+
+        let existing: id = msg_send![table, tableColumns];
+        let existing_count = if existing == nil {
+            0
+        } else {
+            let count: u64 = msg_send![existing, count];
+            count as usize
+        };
+        // Rebuild only when the column count changed, so user-resized widths and
+        // the columns' data cells survive frequent row refreshes.
+        if existing_count != count {
+            for position in 0..existing_count {
+                let column: id = msg_send![existing, objectAtIndex: position];
+                let _: () = msg_send![table, removeTableColumn: column];
+            }
+
+            for col in 0..count {
+                let identifier = make_nsstring(&column_identifier(col));
+                let column: id = msg_send![class!(NSTableColumn), alloc];
+                let column: id = msg_send![column, initWithIdentifier: identifier];
+                release_object(identifier);
+                let cell: id = msg_send![class!(NSTextFieldCell), new];
+                let _: () = msg_send![cell, setEditable: NO];
+                let _: () = msg_send![column, setDataCell: cell];
+                release_object(cell);
+                if let Some(width) = widths.get(&col) {
+                    let _: () = msg_send![column, setWidth: f64::from(*width)];
+                } else if count == 1 {
+                    let _: () = msg_send![column, setWidth: 800.0f64];
+                }
+                let _: () = msg_send![table, addTableColumn: column];
+                let is_outline: BOOL = msg_send![table, isKindOfClass: class!(NSOutlineView)];
+                if is_outline == YES {
+                    let _: () = msg_send![table, setOutlineTableColumn: column];
+                }
+                release_object(column);
+            }
+        }
+        // Columned list: one native column per `ColumnSpec`, with its title on
+        // the header cell and its preferred width (a `None` width keeps the
+        // lane default so user resizing survives refreshes).
+        for (col, column_spec) in columns.iter().enumerate() {
+            let identifier = make_nsstring(&column_identifier(col));
+            let column: id = msg_send![table, tableColumnWithIdentifier: identifier];
+            release_object(identifier);
+            if column == nil {
+                continue;
+            }
+            let title = make_nsstring(&column_spec.title);
+            let header_cell: id = msg_send![column, headerCell];
+            let _: () = msg_send![header_cell, setStringValue: title];
+            release_object(title);
+            if let Some(width) = column_spec.width {
+                let _: () = msg_send![column, setWidth: f64::from(width)];
+            }
+        }
+        sync_header_view(table, !columns.is_empty());
+    }
+}
+
+/// Refreshes the columns and reloads the row data.
+unsafe fn refresh_columns(widget_id: WidgetId, table: id) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        sync_columns(widget_id, table);
+        let _: () = msg_send![table, reloadData];
+    }
+}
+
+/// Shows the table header while the columned list contract is active (the
+/// header renders the `ColumnSpec` titles) and removes it otherwise, keeping
+/// the shipped single-column and grid look header-less.
+unsafe fn sync_header_view(table: id, show: bool) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let header: id = msg_send![table, headerView];
+        if show {
+            if header == nil {
+                let frame: NSRect = msg_send![table, frame];
+                let header_frame = NSRect::new(
+                    frame.origin,
+                    NSSize::new(frame.size.width, TABLE_HEADER_HEIGHT),
+                );
+                let header_view: id = msg_send![class!(NSTableHeaderView), alloc];
+                let header_view: id = msg_send![header_view, initWithFrame: header_frame];
+                let _: () = msg_send![table, setHeaderView: header_view];
+                release_object(header_view); // the table retains it
+            }
+        } else if header != nil {
+            let _: () = msg_send![table, setHeaderView: nil];
+        }
+    }
+}
+
+/// Rebuilds the grid columns (the column count may have changed) and reloads.
+unsafe fn reload_grid(widget_id: WidgetId, table: id) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        refresh_columns(widget_id, table);
+    }
+}
+
+/// The contiguous middle range that differs between two flat row models
+/// (DX-009 keyed applies arrive through the population setters): the common
+/// prefix and suffix are kept. `removed == inserted` is an in-place update.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RowSplice {
+    /// First differing row index.
+    location: usize,
+    /// Rows of the previous model replaced at `location`.
+    removed: usize,
+    /// Rows of the new model taking their place.
+    inserted: usize,
+}
+
+/// How a population setter applies a flat row model to the native table
+/// (DX-009): splice the changed middle range, replace wholesale, or leave
+/// the table alone when nothing changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FlatRowsUpdate {
+    /// The changed middle range, with the rows outside it kept.
+    Splice(RowSplice),
+    /// Replace the whole model (a fresh row source).
+    Reload,
+    /// Identical rows: nothing to redraw.
+    Noop,
+}
+
+/// Computes the splice between two flat row models; `None` when the models
+/// are identical (a free no-op apply).
+fn row_splice(old: &[Vec<String>], new: &[Vec<String>]) -> Option<RowSplice> {
+    let prefix = old
+        .iter()
+        .zip(new.iter())
+        .take_while(|(old, new)| old == new)
+        .count();
+    let max_suffix = old.len().min(new.len()) - prefix;
+    let suffix = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take(max_suffix)
+        .take_while(|(old, new)| old == new)
+        .count();
+    let removed = old.len() - prefix - suffix;
+    let inserted = new.len() - prefix - suffix;
+    if removed == 0 && inserted == 0 {
+        return None;
+    }
+    Some(RowSplice {
+        location: prefix,
+        removed,
+        inserted,
+    })
+}
+
+/// Wraps single-column items as one-cell rows so the splice diff can compare
+/// them against the columned row shape.
+fn single_cell_rows(items: &[String]) -> Vec<Vec<String>> {
+    items.iter().map(|item| vec![item.clone()]).collect()
+}
+
+/// Applies a flat row update to the native table (DX-009). A same-size
+/// middle reloads in place (`reloadDataForRowIndexes:columnIndexes:`) while a
+/// size change removes then inserts the middle range inside
+/// `beginUpdates`/`endUpdates`, so selection and scroll outside the changed
+/// range survive a keyed apply instead of a full `reloadData` reset.
+unsafe fn apply_flat_rows_update(table: id, update: FlatRowsUpdate) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let splice = match update {
+            FlatRowsUpdate::Splice(splice) => splice,
+            FlatRowsUpdate::Reload => {
+                let _: () = msg_send![table, reloadData];
+                return;
+            }
+            FlatRowsUpdate::Noop => return,
+        };
+        let range =
+            |count: usize| -> Vec<usize> { (splice.location..splice.location + count).collect() };
+        let _: () = msg_send![table, beginUpdates];
+        if splice.removed == splice.inserted {
+            // In-place update: reload the changed rows across every column.
+            let rows = make_index_set(&range(splice.removed));
+            let columns: id = msg_send![class!(NSMutableIndexSet), indexSet];
+            let column_count: u64 = msg_send![table, numberOfColumns];
+            for column in 0..column_count {
+                let _: () = msg_send![columns, addIndex: column];
+            }
+            let _: () = msg_send![table, reloadDataForRowIndexes: rows, columnIndexes: columns];
+        } else {
+            if splice.removed > 0 {
+                let rows = make_index_set(&range(splice.removed));
+                let _: () = msg_send![table, removeRowsAtIndexes: rows, withAnimation: NS_TABLE_ANIMATION_NONE];
+            }
+            if splice.inserted > 0 {
+                let rows = make_index_set(&range(splice.inserted));
+                let _: () = msg_send![table, insertRowsAtIndexes: rows, withAnimation: NS_TABLE_ANIMATION_NONE];
+            }
+        }
+        let _: () = msg_send![table, endUpdates];
+    }
+}
+
+/// `NRGTableBridge` data source: row count for the flat collection tables.
+unsafe extern "C-unwind" fn table_number_of_rows(this: id, _cmd: Sel, _table: id) -> i64 {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    COLLECTIONS
+        .with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .map(|entry| entry.rows.row_count())
+        })
+        .map_or(0, |count| count as i64)
+}
+
+/// `NRGTableBridge` data source: cell value for the flat collection tables.
+unsafe extern "C-unwind" fn table_object_value(
+    this: id,
+    _cmd: Sel,
+    _table: id,
+    column: id,
+    row: i64,
+) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let col = column_index(column);
+        let value = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .map_or_else(String::new, |entry| {
+                    entry.rows.cell(row.max(0) as usize, col)
+                })
+        });
+        let string = make_nsstring(&value);
+        let _: id = msg_send![string, autorelease];
+        string
+    }
+}
+
+/// `NRGTableBridge` delegate: the selection changed on a table or outline.
+/// Reports text + index like the GTK lane and follows with
+/// `MultiSelectionChanged` while multiple selection is enabled.
+/// For `DataGrid`, reports cell selection via `GridCellClicked` and `GridSelectionChanged`.
+unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, notification: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let table: id = msg_send![notification, object];
+        if table == nil {
+            return;
+        }
+        let is_grid = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .is_some_and(|entry| matches!(entry.rows, CollectionRows::Grid { .. }))
+        });
+        if is_grid {
+            let selected_row: i64 = msg_send![table, selectedRow];
+            if selected_row >= 0 {
+                let r = selected_row as usize;
+                let clicked_col: i64 = msg_send![table, clickedColumn];
+                let selected_col: i64 = msg_send![table, selectedColumn];
+                let c = if clicked_col >= 0 {
+                    clicked_col as usize
+                } else if selected_col >= 0 {
+                    selected_col as usize
+                } else {
+                    0
+                };
+                let (text, ordered, changed) = COLLECTIONS.with(|collections| {
+                    let mut collections = collections.borrow_mut();
+                    let Some(entry) = collections.get_mut(&widget_id) else {
+                        return (None, Vec::new(), false);
+                    };
+                    let text = entry.rows.cell(r, 0);
+                    if entry.selection.len() == 1 && entry.selection.contains(&(r, c)) {
+                        return (
+                            Some(text),
+                            grid_selection::ordered_cells(&entry.selection),
+                            false,
+                        );
+                    }
+                    entry.selection.clear();
+                    entry.selection.insert((r, c));
+                    entry.selection_gesture.reset(&entry.selection);
+                    let ordered = grid_selection::ordered_cells(&entry.selection);
+                    (Some(text), ordered, true)
+                });
+                if changed {
+                    push_bridged_event(UiEvent::SelectionChanged {
+                        widget_id: WidgetId(widget_id),
+                        selected: text,
+                        index: Some(r),
+                    });
+                    push_bridged_event(UiEvent::GridCellClicked {
+                        widget_id: WidgetId(widget_id),
+                        row: r,
+                        col: c,
+                    });
+                    push_bridged_event(UiEvent::GridSelectionChanged {
+                        widget_id: WidgetId(widget_id),
+                        selected_ranges: ordered,
+                    });
+                    let _: () = msg_send![table, setNeedsDisplay: YES];
+                }
+            }
+            return;
+        }
+
+        let selected_row: i64 = msg_send![table, selectedRow];
+        let index = (selected_row >= 0).then_some(selected_row as usize);
+        let selected = index.and_then(|row| {
+            COLLECTIONS.with(|collections| {
+                collections
+                    .borrow()
+                    .get(&widget_id)
+                    .map(|entry| entry.rows.cell(row, 0))
+            })
+        });
+        push_bridged_event(UiEvent::SelectionChanged {
+            widget_id: WidgetId(widget_id),
+            selected,
+            index,
+        });
+        let multiple: BOOL = msg_send![table, allowsMultipleSelection];
+        if multiple == YES {
+            let indexes: id = msg_send![table, selectedRowIndexes];
+            push_bridged_event(UiEvent::MultiSelectionChanged {
+                widget_id: WidgetId(widget_id),
+                indices: index_set_values(indexes),
+            });
+        }
+    }
+}
+
+/// `NRGTableBridge` delegate: leading grid rows float, which is how the
+/// frozen rows of `set_data_grid_frozen_panes` stay visible while scrolling.
+unsafe extern "C-unwind" fn table_is_group_row(this: id, _cmd: Sel, _table: id, row: i64) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    let frozen = COLLECTIONS.with(|collections| {
+        collections
+            .borrow()
+            .get(&widget_id)
+            .map_or(0, |entry| entry.frozen_rows)
+    });
+    if row >= 0 && (row as usize) < frozen {
+        YES
+    } else {
+        NO
+    }
+}
+
+/// `NRGTableBridge` delegate: per-row height override for a `DataGrid`.
+unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, row: i64) -> f64 {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let height = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .and_then(|entry| entry.row_heights.get(&(row.max(0) as usize)).copied())
+        });
+        match height {
+            Some(height) => f64::from(height),
+            None => {
+                let default: f64 = msg_send![table, rowHeight];
+                default
+            }
+        }
+    }
+}
+
+/// `NRGTableBridge` action: the table's `doubleAction` fired (row/line
+/// activation). AppKit provides no index argument, so the row is read back
+/// from the sender's `clickedRow`.
+unsafe extern "C-unwind" fn table_handle_activation(this: id, _cmd: Sel, sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let row: i64 = msg_send![sender, clickedRow];
+        if row >= 0 {
+            push_bridged_event(UiEvent::Activated {
+                widget_id: WidgetId(widget_id),
+                index: Some(row as usize),
+            });
+        }
+    }
+}
+
+/// `NRGTableBridge` delegate: configure cell highlight before drawing.
+/// Provides native cell/range selection highlighting for `DataGrid`.
+unsafe extern "C-unwind" fn table_will_display_cell(
+    this: id,
+    _cmd: Sel,
+    _table: id,
+    cell: id,
+    column: id,
+    row: i64,
+) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if cell == nil || row < 0 {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let col = column_index(column);
+        let r = row as usize;
+        let is_grid_and_selected = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .map(|entry| {
+                    (
+                        matches!(entry.rows, CollectionRows::Grid { .. }),
+                        entry.selection.contains(&(r, col)),
+                    )
+                })
+        });
+        let Some((is_grid, is_selected)) = is_grid_and_selected else {
+            return;
+        };
+        if !is_grid {
+            return;
+        }
+        if is_selected {
+            let _: () = msg_send![cell, setHighlighted: YES];
+            let highlight_bg: id = msg_send![class!(NSColor), selectedControlColor];
+            let highlight_text: id = msg_send![class!(NSColor), selectedControlTextColor];
+            let _: () = msg_send![cell, setDrawsBackground: YES];
+            let _: () = msg_send![cell, setBackgroundColor: highlight_bg];
+            let _: () = msg_send![cell, setTextColor: highlight_text];
+        } else {
+            let _: () = msg_send![cell, setHighlighted: NO];
+            let normal_text: id = msg_send![class!(NSColor), controlTextColor];
+            let _: () = msg_send![cell, setDrawsBackground: NO];
+            let _: () = msg_send![cell, setTextColor: normal_text];
+        }
+    }
+}
+
+/// `NRGTableBridge` delegate: whether a table column can be selected.
+/// For `DataGrid`, selecting a column selects all cells in that column.
+unsafe extern "C-unwind" fn table_should_select_column(
+    this: id,
+    _cmd: Sel,
+    table: id,
+    column: id,
+) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let col = column_index(column);
+        let (is_grid, ordered) = COLLECTIONS.with(|collections| {
+            let mut collections = collections.borrow_mut();
+            let Some(entry) = collections.get_mut(&widget_id) else {
+                return (false, Vec::new());
+            };
+            if !matches!(entry.rows, CollectionRows::Grid { .. }) {
+                return (false, Vec::new());
+            }
+            let row_count = entry.rows.row_count();
+            entry.selection.clear();
+            for r in 0..row_count {
+                entry.selection.insert((r, col));
+            }
+            entry.selection_gesture.reset(&entry.selection);
+            (true, grid_selection::ordered_cells(&entry.selection))
+        });
+        if is_grid {
+            push_bridged_event(UiEvent::GridSelectionChanged {
+                widget_id: WidgetId(widget_id),
+                selected_ranges: ordered,
+            });
+            if table != nil {
+                let _: () = msg_send![table, setNeedsDisplay: YES];
+            }
+        }
+        YES
+    }
+}
+
+/// `NRGTableBridge` delegate: whether a table row can be selected.
+unsafe extern "C-unwind" fn table_should_select_row(
+    _this: id,
+    _cmd: Sel,
+    _table: id,
+    _row: i64,
+) -> BOOL {
+    YES
+}
+
+/// `NRGTableBridge` action: click handler on the table view.
+/// Emits `GridCellClicked` and `GridSelectionChanged` for `DataGrid` cells.
+unsafe extern "C-unwind" fn table_handle_click(this: id, _cmd: Sel, sender: id) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if sender == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let row: i64 = msg_send![sender, clickedRow];
+        let col: i64 = msg_send![sender, clickedColumn];
+        if row < 0 || col < 0 {
+            return;
+        }
+        let r = row as usize;
+        let c = col as usize;
+
+        let app: id = msg_send![class!(NSApplication), sharedApplication];
+        let event: id = msg_send![app, currentEvent];
+        let (ctrl, shift, _alt) = if event != nil {
+            event_modifiers(event)
+        } else {
+            (false, false, false)
+        };
+
+        let result = COLLECTIONS.with(|collections| {
+            let mut collections = collections.borrow_mut();
+            let Some(entry) = collections.get_mut(&widget_id) else {
+                return None;
+            };
+            if !matches!(entry.rows, CollectionRows::Grid { .. }) {
+                return None;
+            }
+            let text = entry.rows.cell(r, 0);
+            entry.selection_gesture.begin(&mut entry.selection, (r, c), ctrl, shift);
+            entry.selection_gesture.end();
+            let ordered = grid_selection::ordered_cells(&entry.selection);
+            Some((text, ordered))
+        });
+
+        if let Some((text, ordered)) = result {
+            push_bridged_event(UiEvent::SelectionChanged {
+                widget_id: WidgetId(widget_id),
+                selected: Some(text),
+                index: Some(r),
+            });
+            push_bridged_event(UiEvent::GridCellClicked {
+                widget_id: WidgetId(widget_id),
+                row: r,
+                col: c,
+            });
+            push_bridged_event(UiEvent::GridSelectionChanged {
+                widget_id: WidgetId(widget_id),
+                selected_ranges: ordered,
+            });
+            let _: () = msg_send![sender, setNeedsDisplay: YES];
+        }
+    }
+}
+
+/// Writes one pasteboard item carrying the dragged row index; `nil` when the
+/// widget is not a drag source.
+unsafe fn row_pasteboard_writer(widget_id: u64, row: i64) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let enabled = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .is_some_and(|entry| entry.drag_source)
+        });
+        if !enabled || row < 0 {
+            return nil;
+        }
+        let item: id = msg_send![class!(NSPasteboardItem), new];
+        let type_string = make_nsstring(ROW_PASTEBOARD_TYPE);
+        let value = make_nsstring(&row.to_string());
+        let _: BOOL = msg_send![item, setString: value, forType: type_string];
+        release_object(value);
+        release_object(type_string);
+        let _: id = msg_send![item, autorelease];
+        item
+    }
+}
+
+/// `NRGTableBridge` data source: drag payload for a table row.
+unsafe extern "C-unwind" fn table_pasteboard_writer(
+    this: id,
+    _cmd: Sel,
+    _table: id,
+    row: i64,
+) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        row_pasteboard_writer(widget_id, row)
+    }
+}
+
+/// `NRGTableBridge` data source: drag payload for an outline node (the
+/// display row is what the shared event contract carries).
+unsafe extern "C-unwind" fn outline_pasteboard_writer(
+    this: id,
+    _cmd: Sel,
+    outline: id,
+    item: id,
+) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let row: i64 = msg_send![outline, rowForItem: item];
+        row_pasteboard_writer(widget_id, row)
+    }
+}
+
+/// `NRGTableBridge` delegate: a row drag began on a table.
+unsafe extern "C-unwind" fn table_drag_begin(
+    this: id,
+    _cmd: Sel,
+    _table: id,
+    _session: id,
+    _point: BridgePoint,
+    row_indexes: id,
+) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let indices = index_set_values(row_indexes);
+        if !indices.is_empty() {
+            push_bridged_event(UiEvent::DragStarted {
+                widget_id: WidgetId(widget_id),
+                indices,
+            });
+        }
+    }
+}
+
+/// `NRGTableBridge` delegate: a row drag began on an outline view.
+unsafe extern "C-unwind" fn outline_drag_begin(
+    this: id,
+    _cmd: Sel,
+    outline: id,
+    _session: id,
+    _point: BridgePoint,
+    items: id,
+) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let mut indices = Vec::new();
+        if items != nil {
+            let count: u64 = msg_send![items, count];
+            for position in 0..count {
+                let item: id = msg_send![items, objectAtIndex: position];
+                let row: i64 = msg_send![outline, rowForItem: item];
+                if row >= 0 {
+                    indices.push(row as usize);
+                }
+            }
+        }
+        if !indices.is_empty() {
+            push_bridged_event(UiEvent::DragStarted {
+                widget_id: WidgetId(widget_id),
+                indices,
+            });
+        }
+    }
+}
+
+/// `NRGTableBridge` data source: accept the row payload on drag-enabled
+/// tables.
+unsafe extern "C-unwind" fn table_validate_drop(
+    this: id,
+    _cmd: Sel,
+    _table: id,
+    info: id,
+    _row: i64,
+    _operation: u64,
+) -> u64 {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    if unsafe { drag_target_accepts(widget_id, info) } {
+        NS_DRAG_OPERATION_MOVE
+    } else {
+        NS_DRAG_OPERATION_NONE
+    }
+}
+
+/// `NRGTableBridge` data source: report the dropped rows.
+unsafe extern "C-unwind" fn table_accept_drop(
+    this: id,
+    _cmd: Sel,
+    _table: id,
+    info: id,
+    row: i64,
+    _operation: u64,
+) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let source_indices = pasteboard_row_indices(info);
+        if source_indices.is_empty() {
+            return NO;
+        }
+        let row_count = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .map_or(0, |entry| entry.rows.row_count())
+        });
+        let target_index = if row < 0 { row_count } else { row as usize };
+        push_bridged_event(UiEvent::Dropped {
+            widget_id: WidgetId(widget_id),
+            target_index,
+            source_indices,
+        });
+        YES
+    }
+}
+
+/// `NRGTableBridge` data source: accept the row payload on drag-enabled
+/// outline views.
+unsafe extern "C-unwind" fn outline_validate_drop(
+    this: id,
+    _cmd: Sel,
+    _outline: id,
+    info: id,
+    _item: id,
+    _child_index: i64,
+) -> u64 {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    if unsafe { drag_target_accepts(widget_id, info) } {
+        NS_DRAG_OPERATION_MOVE
+    } else {
+        NS_DRAG_OPERATION_NONE
+    }
+}
+
+/// `NRGTableBridge` data source: report the dropped outline rows. The
+/// `(item, child_index)` target is mapped to a display-row insertion index.
+unsafe extern "C-unwind" fn outline_accept_drop(
+    this: id,
+    _cmd: Sel,
+    outline: id,
+    info: id,
+    item: id,
+    child_index: i64,
+) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let source_indices = pasteboard_row_indices(info);
+        if source_indices.is_empty() {
+            return NO;
+        }
+        let target_index = if item == nil {
+            child_index.max(0) as usize
+        } else {
+            let parent_row: i64 = msg_send![outline, rowForItem: item];
+            if child_index < 0 {
+                // `NSOutlineViewDropOnItemIndex`: dropped onto the item.
+                parent_row.max(0) as usize
+            } else {
+                (parent_row.max(0) as usize) + child_index as usize
+            }
+        };
+        push_bridged_event(UiEvent::Dropped {
+            widget_id: WidgetId(widget_id),
+            target_index,
+            source_indices,
+        });
+        YES
+    }
+}
+
+/// `NRGTableBridge` data source: children of an outline node (the root is
+/// the `nil` item).
+unsafe extern "C-unwind" fn outline_number_of_children(
+    this: id,
+    _cmd: Sel,
+    _outline: id,
+    item: id,
+) -> i64 {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    COLLECTIONS
+        .with(|collections| {
+            collections.borrow().get(&widget_id).map(|entry| {
+                if let CollectionRows::Tree {
+                    children, roots, ..
+                } = &entry.rows
+                {
+                    match nsnumber_index(item) {
+                        Some(node) => children.get(node).map_or(0, Vec::len),
+                        None => roots.len(),
+                    }
+                } else {
+                    0
+                }
+            })
+        })
+        .map_or(0, |count| count as i64)
+}
+
+/// `NRGTableBridge` data source: whether an outline node can be expanded.
+unsafe extern "C-unwind" fn outline_is_expandable(
+    this: id,
+    _cmd: Sel,
+    _outline: id,
+    item: id,
+) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    let expandable = COLLECTIONS.with(|collections| {
+        let collections = collections.borrow();
+        let Some(entry) = collections.get(&widget_id) else {
+            return false;
+        };
+        let CollectionRows::Tree { children, .. } = &entry.rows else {
+            return false;
+        };
+        nsnumber_index(item).is_some_and(|node| {
+            children
+                .get(node)
+                .is_some_and(|children| !children.is_empty())
+        })
+    });
+    if expandable {
+        YES
+    } else {
+        NO
+    }
+}
+
+/// `NRGTableBridge` data source: child node identity of an outline node.
+unsafe extern "C-unwind" fn outline_child(
+    this: id,
+    _cmd: Sel,
+    _outline: id,
+    index: i64,
+    item: id,
+) -> id {
+    if index < 0 {
+        return nil;
+    }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    COLLECTIONS.with(|collections| {
+        let collections = collections.borrow();
+        let Some(entry) = collections.get(&widget_id) else {
+            return nil;
+        };
+        let CollectionRows::Tree {
+            children, roots, ..
+        } = &entry.rows
+        else {
+            return nil;
+        };
+        let child = match nsnumber_index(item) {
+            Some(node) => children
+                .get(node)
+                .and_then(|list| list.get(index as usize))
+                .copied(),
+            None => roots.get(index as usize).copied(),
+        };
+        child
+            .and_then(|child| entry.identities.get(child))
+            .copied()
+            .unwrap_or(nil)
+    })
+}
+
+/// `NRGTableBridge` data source: outline node label.
+unsafe extern "C-unwind" fn outline_object_value(
+    this: id,
+    _cmd: Sel,
+    _outline: id,
+    column: id,
+    item: id,
+) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let col = column_index(column);
+        let value = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .map_or_else(String::new, |entry| {
+                    let row = nsnumber_index(item).unwrap_or(usize::MAX);
+                    if row == usize::MAX {
+                        String::new()
+                    } else {
+                        entry.rows.cell(row, col)
+                    }
+                })
+        });
+        let string = make_nsstring(&value);
+        let _: id = msg_send![string, autorelease];
+        string
+    }
+}
+
+/// Returns the process-wide collection bridge class (the data source and
+/// delegate of both the `NSTableView`s and the `NSOutlineView`), registering
+/// it on first use. Every selector is declared explicitly: the data-source
+/// protocol is selector-sensitive, and the live macOS smoke in
+/// `docs/backlog.md` B-200 is what confirms the runtime wiring.
+fn table_bridge_class() -> &'static Class {
+    if let Some(class) = class_get("NRGTableBridge") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NRGTableBridge", class!(NSObject))
+        .expect("NRGTableBridge class registration");
+    decl.add_ivar::<u64>("nrgWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(numberOfRowsInTableView:),
+            table_number_of_rows as unsafe extern "C-unwind" fn(id, Sel, id) -> i64,
+        );
+        decl.add_method(
+            sel!(tableView:objectValueForTableColumn:row:),
+            table_object_value as unsafe extern "C-unwind" fn(id, Sel, id, id, i64) -> id,
+        );
+        decl.add_method(
+            sel!(tableViewSelectionDidChange:),
+            table_selection_did_change as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(tableView:isGroupRow:),
+            table_is_group_row as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> BOOL,
+        );
+        decl.add_method(
+            sel!(tableView:heightOfRow:),
+            table_height_of_row as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> f64,
+        );
+        decl.add_method(
+            sel!(nrgHandleActivation:),
+            table_handle_activation as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(tableView:willDisplayCell:forTableColumn:row:),
+            table_will_display_cell as unsafe extern "C-unwind" fn(id, Sel, id, id, id, i64),
+        );
+        decl.add_method(
+            sel!(tableView:shouldSelectTableColumn:),
+            table_should_select_column as unsafe extern "C-unwind" fn(id, Sel, id, id) -> BOOL,
+        );
+        decl.add_method(
+            sel!(tableView:shouldSelectRow:),
+            table_should_select_row as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> BOOL,
+        );
+        decl.add_method(
+            sel!(nrgHandleClick:),
+            table_handle_click as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(tableView:pasteboardWriterForRow:),
+            table_pasteboard_writer as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> id,
+        );
+        decl.add_method(
+            sel!(tableView:draggingSession:willBeginAtPoint:forRowIndexes:),
+            table_drag_begin as unsafe extern "C-unwind" fn(id, Sel, id, id, BridgePoint, id),
+        );
+        decl.add_method(
+            sel!(tableView:validateDrop:proposedRow:proposedDropOperation:),
+            table_validate_drop as unsafe extern "C-unwind" fn(id, Sel, id, id, i64, u64) -> u64,
+        );
+        decl.add_method(
+            sel!(tableView:acceptDrop:row:dropOperation:),
+            table_accept_drop as unsafe extern "C-unwind" fn(id, Sel, id, id, i64, u64) -> BOOL,
+        );
+        decl.add_method(
+            sel!(outlineView:numberOfChildrenOfItem:),
+            outline_number_of_children as unsafe extern "C-unwind" fn(id, Sel, id, id) -> i64,
+        );
+        decl.add_method(
+            sel!(outlineView:isItemExpandable:),
+            outline_is_expandable as unsafe extern "C-unwind" fn(id, Sel, id, id) -> BOOL,
+        );
+        decl.add_method(
+            sel!(outlineView:child:ofItem:),
+            outline_child as unsafe extern "C-unwind" fn(id, Sel, id, i64, id) -> id,
+        );
+        decl.add_method(
+            sel!(outlineView:objectValueForTableColumn:byItem:),
+            outline_object_value as unsafe extern "C-unwind" fn(id, Sel, id, id, id) -> id,
+        );
+        decl.add_method(
+            sel!(outlineView:pasteboardWriterForItem:),
+            outline_pasteboard_writer as unsafe extern "C-unwind" fn(id, Sel, id, id) -> id,
+        );
+        decl.add_method(
+            sel!(outlineView:draggingSession:willBeginAtPoint:forItems:),
+            outline_drag_begin as unsafe extern "C-unwind" fn(id, Sel, id, id, BridgePoint, id),
+        );
+        decl.add_method(
+            sel!(outlineView:validateDrop:proposedItem:proposedChildIndex:),
+            outline_validate_drop as unsafe extern "C-unwind" fn(id, Sel, id, id, id, i64) -> u64,
+        );
+        decl.add_method(
+            sel!(outlineView:acceptDrop:item:childIndex:),
+            outline_accept_drop as unsafe extern "C-unwind" fn(id, Sel, id, id, id, i64) -> BOOL,
+        );
+    }
+    decl.register()
+}
+
+/// Creates a bridge instance bound to `widget_id`.
+unsafe fn make_table_bridge(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let bridge: id = msg_send![table_bridge_class(), new];
+        (*bridge).set_ivar("nrgWidgetId", widget_id.0);
+        bridge
+    }
+}
+
+/// Wraps a SpinBox's `NSStepper` with an editable `NSTextField` showing the
+/// value (B-650): AppKit's stepper is arrows only, while the GTK/Win32
+/// spin buttons show the number. Both halves stay in sync through AppKit's
+/// own `takeIntegerValueFrom:` actions. Returns the retained wrapper and
+/// field.
+unsafe fn compose_spin_box(stepper: id, frame: Frame) -> (id, id) {
+    let width = f64::from(frame.width.max(SPIN_STEPPER_WIDTH + 1));
+    let height = f64::from(frame.height.max(1));
+    let stepper_width = f64::from(SPIN_STEPPER_WIDTH);
+    let wrapper: id = msg_send![class!(NSView), alloc];
+    let wrapper: id = msg_send![
+        wrapper,
+        initWithFrame: NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height))
+    ];
+    let field: id = msg_send![class!(NSTextField), alloc];
+    let field: id = msg_send![
+        field,
+        initWithFrame: NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new((width - stepper_width - 2.0).max(1.0), height)
+        )
+    ];
+    let _: () = msg_send![field, setEditable: YES];
+    let _: () = msg_send![field, setBezeled: YES];
+    let _: () = msg_send![field, setAlignment: 1u64]; // NSTextAlignmentRight
+    let value: i64 = msg_send![stepper, integerValue];
+    let _: () = msg_send![field, setIntegerValue: value];
+    // Width and height track the wrapper.
+    let _: () = msg_send![field, setAutoresizingMask: 18u64];
+    let _: () = msg_send![
+        stepper,
+        setFrame: NSRect::new(
+            NSPoint::new(width - stepper_width, 0.0),
+            NSSize::new(stepper_width, height)
+        )
+    ];
+    // Pinned to the right edge (flexible left margin), full height.
+    let _: () = msg_send![stepper, setAutoresizingMask: 17u64];
+    let _: () = msg_send![stepper, setValueWraps: NO];
+    let _: () = msg_send![stepper, setTarget: field];
+    let _: () = msg_send![stepper, setAction: sel!(takeIntegerValueFrom:)];
+    let _: () = msg_send![field, setTarget: stepper];
+    let _: () = msg_send![field, setAction: sel!(takeIntegerValueFrom:)];
+    let _: () = msg_send![wrapper, addSubview: field];
+    let _: () = msg_send![wrapper, addSubview: stepper];
+    (wrapper, field)
+}
+
+/// Natural size of a composite SpinBox: the value field's fitting size plus
+/// the stepper, never below the shared default (B-650).
+fn spin_box_natural_size(entry: &NativeWidget) -> (i32, i32) {
+    let (default_w, default_h) = default_size(WidgetKind::SpinBox);
+    let fitting: NSSize = match entry.companion {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        Some(field) => unsafe { msg_send![field, fittingSize] },
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        None => unsafe { msg_send![entry.view, fittingSize] },
+    };
+    (
+        default_w.max(fitting.width.ceil() as i32 + SPIN_STEPPER_WIDTH + 2),
+        default_h.max(fitting.height.ceil() as i32),
+    )
+}
+
+/// Creates the `NSTableView`/`NSOutlineView` collection view inside an
+/// `NSScrollView`, registers its row model, and seeds the declarative state
+/// (items/rows/tree, selection, row drag flags).
+unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let scroll: id = msg_send![class!(NSScrollView), alloc];
+        let scroll: id = msg_send![scroll, initWithFrame: rect];
+        let table: id = if spec.kind == WidgetKind::TreeView {
+            let outline: id = msg_send![class!(NSOutlineView), alloc];
+            msg_send![outline, initWithFrame: rect]
+        } else {
+            let table: id = msg_send![class!(NSTableView), alloc];
+            msg_send![table, initWithFrame: rect]
+        };
+        let _: () = msg_send![scroll, setHasVerticalScroller: YES];
+        let _: () = msg_send![scroll, setBorderType: NS_BEZEL_BORDER];
+        let _: () = msg_send![table, setHeaderView: nil];
+        let _: () = msg_send![table, setRowHeight: TABLE_ROW_HEIGHT];
+        let _: () = msg_send![table, setAllowsEmptySelection: YES];
+        let _: () = msg_send![table, setAllowsMultipleSelection: NO];
+        // The table tracks the scroll view's content size.
+        let _: () = msg_send![table, setAutoresizingMask: 18u64];
+        if spec.kind == WidgetKind::DataGrid {
+            let _: () = msg_send![scroll, setHasHorizontalScroller: YES];
+            let _: () = msg_send![table, setGridStyleMask: NS_TABLE_GRID_LINES];
+            let _: () = msg_send![table, setAllowsColumnSelection: YES];
+            let _: () = msg_send![table, setSelectionHighlightStyle: -1i64];
+        }
+        let _: () = msg_send![scroll, setDocumentView: table];
+
+        let rows = match spec.kind {
+            WidgetKind::DataGrid => CollectionRows::Grid {
+                rows: spec.data_grid_rows.as_ref().clone(),
+                model: None,
+            },
+            WidgetKind::TreeView => CollectionRows::Tree {
+                labels: Vec::new(),
+                children: Vec::new(),
+                roots: Vec::new(),
+            },
+            _ => CollectionRows::List {
+                items: initial_list_rows(spec),
+                columns: spec.list_columns.clone(),
+                rows: spec.list_rows.clone(),
+            },
+        };
+        let mut entry = CollectionEntry::new(table, rows);
+        entry.drag_source = spec.row_drag_source;
+        entry.drag_target = spec.row_drop_target;
+        if spec.kind == WidgetKind::TreeView {
+            if spec.tree_items.is_empty() {
+                let fallback = spec
+                    .text
+                    .as_deref()
+                    .map(tree_items_from_text)
+                    .unwrap_or_default();
+                entry.set_tree_model(&fallback);
+            } else {
+                entry.set_tree_model(&spec.tree_items);
+            }
+        }
+        COLLECTIONS.with(|collections| {
+            collections.borrow_mut().insert(spec.id.0, entry);
+        });
+
+        refresh_columns(spec.id, table);
+        if spec.kind == WidgetKind::TreeView {
+            // The shared tree model has no expansion state yet, so the whole
+            // hierarchy shows like the GTK/Win32 indented-row lanes.
+            let _: () = msg_send![table, expandItem: nil, expandChildren: YES];
+        }
+        if matches!(spec.kind, WidgetKind::ListView | WidgetKind::DataList) {
+            if let Some(index) = spec.selected_index {
+                let index_set = make_index_set(&[index]);
+                let _: () = msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+            }
+        }
+        if !spec.selected_indices.is_empty() {
+            let _: () = msg_send![table, setAllowsMultipleSelection: YES];
+            let index_set = make_index_set(&spec.selected_indices);
+            let _: () = msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+        }
+        if spec.row_drag_source || spec.row_drop_target {
+            register_row_drag_type(table);
+        }
+        if spec.row_drag_source {
+            let _: () = msg_send![table, setDraggingSourceOperationMask: NS_DRAG_OPERATION_MOVE, forLocal: YES];
+            let _: () = msg_send![table, setDraggingSourceOperationMask: NS_DRAG_OPERATION_NONE, forLocal: NO];
+        }
+        release_object(table); // the scroll view retains its document view
+        scroll
+    }
+}
+
+/// Wires the native event bridge for a freshly created widget: buttons and
+/// check/radio buttons get an action target, windows get a delegate. The
+/// returned object is retained by the caller (AppKit targets/delegates are not).
+unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        match spec.kind {
+            WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
+                let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
+                let _: () = msg_send![view, setTarget: target];
+                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                Ok(Some(target))
+            }
+            WidgetKind::LinkLabel => {
+                // The clicked URL is resolved from the link registry at click time.
+                let target = make_action_target(ACTION_KIND_LINK, spec.id.0, 0);
+                let _: () = msg_send![view, setTarget: target];
+                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                Ok(Some(target))
+            }
+            WidgetKind::FileChooserDialog => {
+                // The click runs an `NSOpenPanel` using the widget's current mode
+                // (PG-103); the result is pushed as `SelectionChanged`.
+                FILE_CHOOSER_MODES.with(|modes| {
+                    modes.borrow_mut().insert(spec.id.0, spec.file_chooser_mode);
+                });
+                let target = make_action_target(ACTION_KIND_FILE_CHOOSER, spec.id.0, 0);
+                let _: () = msg_send![view, setTarget: target];
+                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                Ok(Some(target))
+            }
+            WidgetKind::ColorDialog | WidgetKind::FontDialog => {
+                // The click opens the shared colour/font panel for this widget.
+                let kind = if spec.kind == WidgetKind::ColorDialog {
+                    ACTION_KIND_COLOR_DIALOG
+                } else {
+                    ACTION_KIND_FONT_DIALOG
+                };
+                let target = make_action_target(kind, spec.id.0, 0);
+                let _: () = msg_send![view, setTarget: target];
+                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                Ok(Some(target))
+            }
+            WidgetKind::AlertDialog => {
+                // The click shows the registered message as an `NSAlert`.
+                let target = make_action_target(ACTION_KIND_ALERT, spec.id.0, 0);
+                let _: () = msg_send![view, setTarget: target];
+                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                Ok(Some(target))
+            }
+            WidgetKind::Calendar => {
+                if let Some(date) = calendar_date_from_picker(view) {
+                    CALENDAR_VISIBLE_MONTHS.with(|months| {
+                        months
+                            .borrow_mut()
+                            .insert(spec.id.0, (date.year, date.month))
+                    });
+                }
+                let target = make_action_target(ACTION_KIND_CALENDAR, spec.id.0, 0);
+                let _: () = msg_send![view, setTarget: target];
+                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                Ok(Some(target))
+            }
+            WidgetKind::Image => {
+                // Pointer: single and double clicks arrive through AppKit click
+                // gesture recognizers (PG-101). Both recognizers share the
+                // retained target; the double-click selector reports `Activated`.
+                let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
+                let single: id = msg_send![class!(NSClickGestureRecognizer), alloc];
+                let click_action: Sel = sel!(nrgHandleAction:);
+                let single: id = msg_send![single, initWithTarget: target, action: click_action];
+                if single == nil {
+                    return Err(GuiError::Backend(
+                        "macOS backend: NSClickGestureRecognizer could not be created".to_owned(),
+                    ));
+                }
+                let _: () = msg_send![view, addGestureRecognizer: single];
+                release_object(single); // the view retains it
+                let double: id = msg_send![class!(NSClickGestureRecognizer), alloc];
+                let activated_action: Sel = sel!(nrgHandleImageActivated:);
+                let double: id =
+                    msg_send![double, initWithTarget: target, action: activated_action];
+                if double == nil {
+                    return Err(GuiError::Backend(
+                        "macOS backend: double-click recognizer could not be created".to_owned(),
+                    ));
+                }
+                let _: () = msg_send![double, setNumberOfClicksRequired: 2i64];
+                let _: () = msg_send![view, addGestureRecognizer: double];
+                release_object(double); // the view retains it
+                Ok(Some(target))
+            }
+            WidgetKind::Window => {
+                let delegate = make_window_delegate(spec.id);
+                let _: () = msg_send![view, setDelegate: delegate];
+                Ok(Some(delegate))
+            }
+            WidgetKind::ListView
+            | WidgetKind::TreeView
+            | WidgetKind::DataList
+            | WidgetKind::DataGrid => {
+                // The bridge is the table's data source and delegate (both weak
+                // AppKit references) and its double-click target, so it must be
+                // retained by the widget entry.
+                let table: id = msg_send![view, documentView];
+                if table == nil {
+                    return Err(GuiError::Backend(
+                        "macOS backend: collection view has no table view".to_owned(),
+                    ));
+                }
+                let bridge = make_table_bridge(spec.id);
+                let _: () = msg_send![table, setDataSource: bridge];
+                let _: () = msg_send![table, setDelegate: bridge];
+                let _: () = msg_send![table, setTarget: bridge];
+                let _: () = msg_send![table, setAction: sel!(nrgHandleClick:)];
+                let _: () = msg_send![table, setDoubleAction: sel!(nrgHandleActivation:)];
+                if spec.kind == WidgetKind::TreeView {
+                    // Creation-time expansion ran before the data source existed;
+                    // expand again now that the outline can see its nodes (B-650).
+                    let _: () = msg_send![table, reloadData];
+                    let _: () = msg_send![table, expandItem: nil, expandChildren: YES];
+                }
+                Ok(Some(bridge))
+            }
+            WidgetKind::RichText => {
+                let doc: id = msg_send![view, documentView];
+                let text_view = if doc != nil { doc } else { view };
+                let delegate = make_rich_text_delegate(spec.id);
+                let _: () = msg_send![text_view, setDelegate: delegate];
+                Ok(Some(delegate))
+            }
+            _ => Ok(None),
+        }
+    }
+}
+
+/// Replaces the object values of an `NSComboBox`.
+unsafe fn populate_combo_items(combo: id, items: &[String]) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let _: () = msg_send![combo, removeAllItems];
+        for item in items {
+            let value = make_nsstring(item);
+            let _: () = msg_send![combo, addItemWithObjectValue: value];
+            release_object(value);
+        }
+    }
+}
+
+/// `NSImageScaling` value for a portable `ImageFit` (PG-102).
+///
+/// The values used here are `NSImageScaleAxesIndependently` (1),
+/// `NSImageScaleNone` (2), and `NSImageScaleProportionallyUpOrDown` (3).
+fn ns_image_scaling(fit: ImageFit) -> Option<u64> {
+    match fit {
+        ImageFit::Contain => Some(3),
+        ImageFit::Cover => Some(3),
+        ImageFit::Fill => Some(1),
+        ImageFit::None => Some(2),
+    }
+}
+
+unsafe fn set_native_image_fit(image_view: id, fit: ImageFit) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        if let Some(scaling) = ns_image_scaling(fit) {
+            let _: () = msg_send![image_view, setImageScaling: scaling];
+        }
+        (*image_view).set_ivar("nrgImageCover", u8::from(fit == ImageFit::Cover));
+        let _: () = msg_send![image_view, setNeedsDisplay: YES];
+    }
+}
+
+/// Loads `source` into an `NSImageView`; missing or undecodable files leave
+/// the view empty (standard `NSImage` semantics).
+unsafe fn apply_image_source(image_view: id, source: &str) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let path = make_nsstring(source);
+        let image: id = msg_send![class!(NSImage), alloc];
+        let image: id = msg_send![image, initWithContentsOfFile: path];
+        release_object(path);
+        if image != nil {
+            let _: () = msg_send![image_view, setImage: image];
+            release_object(image);
+        }
+    }
+}
+
+/// Applies an ISO `YYYY-MM-DD` date to an `NSDatePicker`.
+unsafe fn ns_date_from_iso(iso_date: &str) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let formatter: id = msg_send![class!(NSDateFormatter), new];
+        if formatter == nil {
+            return nil;
+        }
+        let format = make_nsstring("yyyy-MM-dd");
+        let _: () = msg_send![formatter, setDateFormat: format];
+        release_object(format);
+        let source = make_nsstring(iso_date);
+        let date: id = msg_send![formatter, dateFromString: source];
+        release_object(source);
+        release_object(formatter);
+        date
+    }
+}
+
+unsafe fn apply_date_value(picker: id, iso_date: &str) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let date = ns_date_from_iso(iso_date);
+        if date != nil {
+            let _: () = msg_send![picker, setDateValue: date];
+        }
+    }
+}
+
+fn calendar_date_to_iso(date: CalendarDate) -> String {
+    format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
+}
+
+unsafe fn calendar_date_from_picker(picker: id) -> Option<CalendarDate> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let date: id = msg_send![picker, dateValue];
+        if date == nil {
+            return None;
+        }
+        let formatter: id = msg_send![class!(NSDateFormatter), new];
+        if formatter == nil {
+            return None;
+        }
+        let format = make_nsstring("yyyy-MM-dd");
+        let _: () = msg_send![formatter, setDateFormat: format];
+        release_object(format);
+        let value: id = msg_send![formatter, stringFromDate: date];
+        let value = nsstring_to_string(value);
+        release_object(formatter);
+
+        let mut parts = value.split('-');
+        let date = CalendarDate::new(
+            parts.next()?.parse().ok()?,
+            parts.next()?.parse().ok()?,
+            parts.next()?.parse().ok()?,
+        );
+        (parts.next().is_none() && date.is_valid()).then_some(date)
+    }
+}
+
+unsafe fn appkit_calendar_date(date: CalendarDate) -> GuiResult<id> {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        if !date.is_valid() {
+            return Err(GuiError::Backend(format!(
+                "invalid calendar date: {}-{}-{}",
+                date.year, date.month, date.day
+            )));
+        }
+        let iso_date = calendar_date_to_iso(date);
+        let native = ns_date_from_iso(&iso_date);
+        if native == nil {
+            return Err(GuiError::Backend(format!(
+                "AppKit could not parse calendar date {iso_date}"
+            )));
+        }
+        Ok(native)
+    }
+}
+
+unsafe fn apply_calendar_first_day(picker: id, first_day: CalendarFirstDayOfWeek) -> GuiResult<()> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let current: id = msg_send![class!(NSCalendar), currentCalendar];
+        if current == nil {
+            return Err(GuiError::Backend(
+                "AppKit did not provide a current calendar".to_owned(),
+            ));
+        }
+        let calendar = match first_day {
+            CalendarFirstDayOfWeek::LocaleDefault => current,
+            CalendarFirstDayOfWeek::Sunday | CalendarFirstDayOfWeek::Monday => {
+                let calendar: id = msg_send![current, copy];
+                if calendar == nil {
+                    return Err(GuiError::Backend(
+                        "AppKit could not copy the current calendar".to_owned(),
+                    ));
+                }
+                let weekday = if first_day == CalendarFirstDayOfWeek::Sunday {
+                    1u64
+                } else {
+                    2u64
+                };
+                let _: () = msg_send![calendar, setFirstWeekday: weekday];
+                calendar
+            }
+        };
+        let _: () = msg_send![picker, setCalendar: calendar];
+        if first_day != CalendarFirstDayOfWeek::LocaleDefault {
+            release_object(calendar);
+        }
+        Ok(())
+    }
+}
+
+unsafe fn handle_calendar_action(widget_id: WidgetId, picker: id) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let Some(date) = calendar_date_from_picker(picker) else {
+            return;
+        };
+        let month_changed = CALENDAR_VISIBLE_MONTHS.with(|months| {
+            months
+                .borrow_mut()
+                .insert(widget_id.0, (date.year, date.month))
+                .is_some_and(|previous| previous != (date.year, date.month))
+        });
+        if month_changed {
+            push_bridged_event(UiEvent::CalendarMonthChanged {
+                widget_id,
+                year: date.year,
+                month: date.month,
+            });
+        }
+        push_bridged_event(UiEvent::CalendarDateSelected {
+            widget_id,
+            date,
+            selected_dates: vec![date],
+        });
+    }
+}
+
+/// Splits a shared-menu shortcut (`"Ctrl+Shift+H"`) into `(key, modifiers)`.
+/// The shared API spells the platform-primary modifier `Ctrl`; on macOS that
+/// modifier is Command, so `Ctrl`/`Cmd`/`Meta` map to `NSCommandKeyMask`.
+fn shortcut_parts(shortcut: &str) -> (String, NSEventModifierFlags) {
+    let mut modifiers = NSEventModifierFlags::empty();
+    let mut key = String::new();
+    for token in shortcut.split('+') {
+        match token.trim() {
+            "" => {}
+            "Ctrl" | "Cmd" | "Meta" | "Command" => {
+                modifiers |= NSEventModifierFlags::Command;
+            }
+            "Shift" => modifiers |= NSEventModifierFlags::Shift,
+            "Alt" => modifiers |= NSEventModifierFlags::Option,
+            other => key = other.to_ascii_lowercase(),
+        }
+    }
+    (key, modifiers)
+}
+
+struct NativeWidget {
+    view: id,
+    /// Optional scroll wrapper; `view` remains the document view so children
+    /// and widget-specific operations target the container contents.
+    scroll_view: Option<id>,
+    scroll_vertical: bool,
+    scroll_horizontal: bool,
+    kind: WidgetKind,
+    parent: Option<WidgetId>,
+    frame: Frame,
+    /// Retained Objective-C target (buttons) or delegate (windows) object;
+    /// AppKit stores targets and delegates weakly.
+    event_object: Option<id>,
+    /// Plain `NSView` hosting a composite control (SpinBox: text field plus
+    /// stepper, B-650); `view` stays the value-bearing control.
+    wrapper: Option<id>,
+    /// Companion control inside `wrapper` (the SpinBox's `NSTextField`).
+    companion: Option<id>,
+}
+
+impl NativeWidget {
+    /// The view placed in the parent's view tree: the scroll wrapper, the
+    /// composite wrapper, or the control itself.
+    fn outer_view(&self) -> id {
+        self.scroll_view.or(self.wrapper).unwrap_or(self.view)
+    }
+
+    unsafe fn release_views(&self) {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if let Some(companion) = self.companion {
+                release_object(companion);
+            }
+            if let Some(wrapper) = self.wrapper {
+                release_object(wrapper);
+            }
+        }
+    }
+}
+
+/// Renders the shared widget model with AppKit controls.
+pub struct MacosBackend {
+    app: id,
+    run_loop_mode: id,
+    widgets: HashMap<WidgetId, NativeWidget>,
+    events: VecDeque<UiEvent>,
+    /// `NSMenu` per menu id (`create_menu`/`add_submenu` targets).
+    menus: HashMap<MenuId, id>,
+    /// `NSMenuItem` per `(menu, item)` pair.
+    menu_items: HashMap<(MenuId, MenuItemId), id>,
+    /// Retained action target per menu item.
+    menu_item_targets: HashMap<(MenuId, MenuItemId), id>,
+    /// Resolved theme applied by `set_theme` (CAP-004b).
+    theme: Option<Theme>,
+    /// Per-widget overrides re-applied after theme application so switching
+    /// themes never clobbers them.
+    theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
+    /// Retained `NGRSAppearanceObserver` watching
+    /// `AppleInterfaceThemeChangedNotification` (CAP-004c); the distributed
+    /// notification center does not retain its observers.
+    appearance_observer: Option<id>,
+    /// Retained `NGRSDisplayObserver` per shown window (CAP-005c); the
+    /// default notification center does not retain its observers either.
+    screen_observers: HashMap<WidgetId, id>,
+    /// Retained `NGRSCompletionDelegate` per completion-enabled `TextInput`
+    /// (INPUT-001c); AppKit's control delegate reference is not retaining.
+    completion_delegates: HashMap<WidgetId, id>,
+    /// Native `Toolbar` state per widget (NPC-008c); the toolbar itself is
+    /// window-owned, so the entry also remembers where it is attached.
+    toolbars: HashMap<WidgetId, ToolbarEntry>,
+    /// Menu attached as the right-click context menu per widget (COCOA-005).
+    context_menus: HashMap<WidgetId, MenuId>,
+    /// Attachment order of each parent's children: the automatic flow
+    /// layout stacks children in this order (B-650).
+    child_order: HashMap<WidgetId, Vec<WidgetId>>,
+    /// Widgets with an explicit `set_position` (or creation-time position):
+    /// the flow layout leaves them where the app put them.
+    explicit_positions: HashSet<WidgetId>,
+    /// Widgets with an explicit positive `set_size` (or creation-time size).
+    explicit_sizes: HashSet<WidgetId>,
+    /// Hidden non-window widgets; they leave the flow (Win32/GTK parity).
+    hidden_widgets: HashSet<WidgetId>,
+    /// Flow direction/gap/padding of `Container`/`GroupBox` widgets.
+    container_directions: HashMap<WidgetId, ContainerDirection>,
+    container_gaps: HashMap<WidgetId, i32>,
+    container_paddings: HashMap<WidgetId, i32>,
+    /// First-pane share (0..=100) of `SplitPane` widgets (B-653).
+    split_ratios: HashMap<WidgetId, u8>,
+    /// Thread-safe flag signaled by `wake_handle` when background task commands
+    /// are posted (B-666).
+    wake_flag: Arc<AtomicBool>,
+}
+
+/// Native state of one `Toolbar` widget (NPC-008c).
+struct ToolbarEntry {
+    /// The `NSToolbar` this widget composes.
+    toolbar: id,
+    /// Retained `NGRSToolbarDelegate` (AppKit stores the delegate weakly).
+    delegate: id,
+    /// The window the toolbar is attached to, kept so removal can detach it
+    /// (`NSToolbar` is window-owned). Cleared when that window is removed
+    /// first.
+    attached_to: Option<id>,
+}
+
+impl MacosBackend {
+    /// Live AppKit geometry of a widget's outer view, converted to the
+    /// library's top-left coordinates inside its parent's content box:
+    /// `(x, y, width, height)`. A verification hook for native contract
+    /// tests (B-650); `None` for unknown widgets and windows.
+    #[doc(hidden)]
+    pub fn native_frame(&self, widget_id: WidgetId) -> Option<(i32, i32, i32, i32)> {
+        let entry = self.widgets.get(&widget_id)?;
+        if entry.kind == WidgetKind::Window {
+            return None;
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        let frame: NSRect = unsafe { msg_send![entry.outer_view(), frame] };
+        let parent_height = entry
+            .parent
+            .and_then(|parent| self.parent_height(parent))
+            .unwrap_or(frame.origin.y + frame.size.height);
+        Some((
+            frame.origin.x.round() as i32,
+            (parent_height - frame.origin.y - frame.size.height).round() as i32,
+            frame.size.width.round() as i32,
+            frame.size.height.round() as i32,
+        ))
+    }
+
+    /// Number of native subviews in a widget's outer view (B-650: a SpinBox
+    /// composes a value field with its stepper). Verification hook.
+    #[doc(hidden)]
+    pub fn native_subview_count(&self, widget_id: WidgetId) -> Option<usize> {
+        let entry = self.widgets.get(&widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let subviews: id = msg_send![entry.outer_view(), subviews];
+            if subviews == nil {
+                return Some(0);
+            }
+            let count: u64 = msg_send![subviews, count];
+            Some(count as usize)
+        }
+    }
+
+    /// Visible native row count of a collection widget (expanded outline
+    /// rows for a TreeView); a live-geometry verification hook.
+    #[doc(hidden)]
+    pub fn native_row_count(&self, widget_id: WidgetId) -> Option<usize> {
+        let table = collection_view(widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let rows: i64 = msg_send![table, numberOfRows];
+            Some(rows.max(0) as usize)
+        }
+    }
+
+    /// Whether a list, grid, tree, text area, or canvas draws a visible
+    /// native boundary: a bezel-bordered scroll view, or the canvas page
+    /// shadow. A verification hook for native contract tests (B-654);
+    /// `None` for other widgets.
+    #[doc(hidden)]
+    pub fn native_has_boundary(&self, widget_id: WidgetId) -> Option<bool> {
+        let entry = self.widgets.get(&widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match entry.kind {
+                WidgetKind::ListView
+                | WidgetKind::DataList
+                | WidgetKind::DataGrid
+                | WidgetKind::TreeView
+                | WidgetKind::TextArea => {
+                    let border: u64 = msg_send![entry.view, borderType];
+                    Some(border == NS_BEZEL_BORDER)
+                }
+                WidgetKind::Canvas => {
+                    let shadow: id = msg_send![entry.view, shadow];
+                    Some(shadow != nil)
+                }
+                _ => None,
+            }
+        }
+    }
+
+    /// Whether a `LinkLabel`'s native title carries the link presentation
+    /// (system link color + underline). A verification hook for native
+    /// contract tests (B-651); `None` for other widgets.
+    #[doc(hidden)]
+    pub fn native_link_styled(&self, widget_id: WidgetId) -> Option<bool> {
+        let entry = self.widgets.get(&widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        (entry.kind == WidgetKind::LinkLabel).then(|| unsafe { link_title_is_styled(entry.view) })
+    }
+
+    /// `(title, has_image)` for each native `NSToolbarItem` of a `Toolbar`
+    /// widget; a verification hook for native contract tests (B-651/B-655).
+    #[doc(hidden)]
+    pub fn native_toolbar_items(&self, widget_id: WidgetId) -> Option<Vec<(String, bool)>> {
+        let toolbar = self.toolbars.get(&widget_id)?.toolbar;
+        if toolbar == nil {
+            return None;
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let items: id = msg_send![toolbar, items];
+            let count: usize = if items == nil {
+                0
+            } else {
+                msg_send![items, count]
+            };
+            let mut out = Vec::with_capacity(count);
+            for index in 0..count {
+                let item: id = msg_send![items, objectAtIndex: index];
+                let has_title: bool = msg_send![item, respondsToSelector: sel!(title)];
+                let title = if has_title {
+                    let title: id = msg_send![item, title];
+                    if title == nil {
+                        String::new()
+                    } else {
+                        nsstring_to_string(title)
+                    }
+                } else {
+                    String::new()
+                };
+                let image: id = msg_send![item, image];
+                out.push((title, image != nil));
+            }
+            Some(out)
+        }
+    }
+
+    /// Creates the backend and configures the shared `NSApplication`.
+    ///
+    /// Must be called on the main thread.
     pub fn new() -> GuiResult<Self> {
-        // NSApplication setup; now supports extended E2E.
-        Ok(CocoaBackend {})
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let app = NSApp();
+            if app == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSApplication could not be created".to_owned(),
+                ));
+            }
+            static FINISHED_LAUNCHING: AtomicBool = AtomicBool::new(false);
+            if !FINISHED_LAUNCHING.swap(true, Ordering::SeqCst) {
+                let _: bool =
+                    msg_send![app, setActivationPolicy: NSApplicationActivationPolicy::Regular];
+                let _: () = msg_send![app, finishLaunching];
+            }
+            let run_loop_mode = make_nsstring("kCFRunLoopDefaultMode");
+            // Observe the system appearance so `UiEvent::ThemeChanged` fires
+            // when the user flips light/dark (CAP-004c).
+            let center: id = msg_send![class!(NSDistributedNotificationCenter), defaultCenter];
+            let observer: id = msg_send![appearance_observer_class(), new];
+            let notification_name = make_nsstring("AppleInterfaceThemeChangedNotification");
+            let _: () = msg_send![
+                center,
+                addObserver: observer,
+                selector: sel!(ngrsAppearanceChanged:),
+                name: notification_name,
+                object: nil
+            ];
+            release_object(notification_name);
+            Ok(Self {
+                app,
+                run_loop_mode,
+                widgets: HashMap::new(),
+                events: VecDeque::new(),
+                menus: HashMap::new(),
+                menu_items: HashMap::new(),
+                menu_item_targets: HashMap::new(),
+                theme: None,
+                theme_overrides: HashMap::new(),
+                appearance_observer: Some(observer),
+                screen_observers: HashMap::new(),
+                completion_delegates: HashMap::new(),
+                toolbars: HashMap::new(),
+                context_menus: HashMap::new(),
+                child_order: HashMap::new(),
+                explicit_positions: HashSet::new(),
+                explicit_sizes: HashSet::new(),
+                hidden_widgets: HashSet::new(),
+                container_directions: HashMap::new(),
+                container_gaps: HashMap::new(),
+                container_paddings: HashMap::new(),
+                split_ratios: HashMap::new(),
+                wake_flag: Arc::new(AtomicBool::new(false)),
+            })
+        }
+    }
+}
+
+impl Default for MacosBackend {
+    fn default() -> Self {
+        Self::new().expect("MacosBackend initialization failed")
+    }
+}
+
+const NS_EVENT_TYPE_KEY_DOWN: usize = 10;
+const NS_EVENT_TYPE_KEY_UP: usize = 11;
+
+/// Maps a key name or single character to Cocoa virtual key code, characters string, and unmoderated characters.
+fn key_name_to_cocoa_key_code(key: &str) -> (u16, String, String) {
+    match key {
+        "Return" | "Enter" => (36, "\r".to_string(), "\r".to_string()),
+        "Tab" => (48, "\t".to_string(), "\t".to_string()),
+        "Space" | " " => (49, " ".to_string(), " ".to_string()),
+        "Backspace" | "Delete" => (51, "\x7f".to_string(), "\x7f".to_string()),
+        "Escape" => (53, "\x1b".to_string(), "\x1b".to_string()),
+        "Up" => (126, "\u{F700}".to_string(), "\u{F700}".to_string()),
+        "Down" => (125, "\u{F701}".to_string(), "\u{F701}".to_string()),
+        "Left" => (123, "\u{F702}".to_string(), "\u{F702}".to_string()),
+        "Right" => (124, "\u{F703}".to_string(), "\u{F703}".to_string()),
+        "Home" => (115, "\u{F729}".to_string(), "\u{F729}".to_string()),
+        "End" => (119, "\u{F72B}".to_string(), "\u{F72B}".to_string()),
+        "PageUp" => (116, "\u{F72C}".to_string(), "\u{F72C}".to_string()),
+        "PageDown" => (121, "\u{F72D}".to_string(), "\u{F72D}".to_string()),
+        s if s.chars().count() == 1 => {
+            let ch = s.chars().next().unwrap();
+            let code = match ch.to_ascii_lowercase() {
+                'a' => 0,
+                's' => 1,
+                'd' => 2,
+                'f' => 3,
+                'h' => 4,
+                'g' => 5,
+                'z' => 6,
+                'x' => 7,
+                'c' => 8,
+                'v' => 9,
+                'b' => 11,
+                'q' => 12,
+                'w' => 13,
+                'e' => 14,
+                'r' => 15,
+                'y' => 16,
+                't' => 17,
+                '1' => 18,
+                '2' => 19,
+                '3' => 20,
+                '4' => 21,
+                '6' => 22,
+                '5' => 23,
+                '=' => 24,
+                '9' => 25,
+                '7' => 26,
+                '-' => 27,
+                '8' => 28,
+                '0' => 29,
+                ']' => 30,
+                'o' => 31,
+                'u' => 32,
+                '[' => 33,
+                'i' => 34,
+                'p' => 35,
+                'l' => 37,
+                'j' => 38,
+                '\'' => 39,
+                'k' => 40,
+                ';' => 41,
+                '\\' => 42,
+                ',' => 43,
+                '/' => 44,
+                'n' => 45,
+                'm' => 46,
+                '.' => 47,
+                _ => 0,
+            };
+            (code, s.to_string(), ch.to_ascii_lowercase().to_string())
+        }
+        other => (0, other.to_string(), other.to_string()),
+    }
+}
+
+/// Synthesizes an AppKit `NSEvent` key event with characters and modifiers.
+unsafe fn create_cocoa_key_event(
+    event_type: usize,
+    key: &str,
+    modifiers: NSEventModifierFlags,
+    window_num: isize,
+) -> id {
+    let (code, chars, unmod_chars) = key_name_to_cocoa_key_code(key);
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let ns_chars = make_nsstring(&chars);
+        let ns_unmod = make_nsstring(&unmod_chars);
+        let location = NSPoint::new(0.0, 0.0);
+        let event: id = msg_send![
+            class!(NSEvent),
+            keyEventWithType: event_type,
+            location: location,
+            modifierFlags: modifiers,
+            timestamp: 0.0f64,
+            windowNumber: window_num,
+            context: nil,
+            characters: ns_chars,
+            charactersIgnoringModifiers: ns_unmod,
+            isARepeat: NO,
+            keyCode: code
+        ];
+        release_object(ns_chars);
+        release_object(ns_unmod);
+        event
+    }
+}
+
+/// In-process capture of any AppKit view to top-down RGBA pixels.
+unsafe fn capture_view_rgba_internal(view: id) -> GuiResult<(u32, u32, Vec<u8>)> {
+    if view == nil {
+        return Err(GuiError::Backend("Cocoa capture: nil view".into()));
+    }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let bounds: NSRect = msg_send![view, bounds];
+        let width = bounds.size.width.max(1.0).round() as u32;
+        let height = bounds.size.height.max(1.0).round() as u32;
+
+        let cached_rep: id = msg_send![view, bitmapImageRepForCachingDisplayInRect: bounds];
+        let rep = if cached_rep != nil {
+            cached_rep
+        } else {
+            let space = make_nsstring("NSDeviceRGBColorSpace");
+            let uninit: id = msg_send![class!(NSBitmapImageRep), alloc];
+            let custom_rep: id = msg_send![
+                uninit,
+                initWithBitmapDataPlanes: std::ptr::null_mut::<*mut u8>(),
+                pixelsWide: width as isize,
+                pixelsHigh: height as isize,
+                bitsPerSample: 8isize,
+                samplesPerPixel: 4isize,
+                hasAlpha: YES,
+                isPlanar: NO,
+                colorSpaceName: space,
+                bytesPerRow: (width * 4) as isize,
+                bitsPerPixel: 32isize
+            ];
+            release_object(space);
+            custom_rep
+        };
+
+        if rep == nil {
+            return Err(GuiError::Backend(
+                "Cocoa capture: failed to create NSBitmapImageRep".into(),
+            ));
+        }
+
+        let _: () = msg_send![view, cacheDisplayInRect: bounds, toBitmapImageRep: rep];
+
+        let actual_w: isize = msg_send![rep, pixelsWide];
+        let actual_h: isize = msg_send![rep, pixelsHigh];
+        let bytes_per_row: isize = msg_send![rep, bytesPerRow];
+        let bits_per_pixel: isize = msg_send![rep, bitsPerPixel];
+        let samples_per_pixel: isize = msg_send![rep, samplesPerPixel];
+        let bitmap_format: usize = msg_send![rep, bitmapFormat];
+        let data: *mut u8 = msg_send![rep, bitmapData];
+
+        if data.is_null() || actual_w <= 0 || actual_h <= 0 {
+            if rep != cached_rep {
+                release_object(rep);
+            }
+            return Err(GuiError::Backend(
+                "Cocoa capture: bitmapData is null or invalid dimensions".into(),
+            ));
+        }
+
+        let w = actual_w as u32;
+        let h = actual_h as u32;
+        let mut buffer = vec![0u8; (w * h * 4) as usize];
+        let alpha_first = (bitmap_format & 1) != 0;
+        let bytes_per_pixel = (bits_per_pixel as usize / 8).max(3);
+
+        for y in 0..h {
+            let row_src = data.add(y as usize * bytes_per_row as usize);
+            let row_dst_offset = (y * w * 4) as usize;
+            for x in 0..w {
+                let src_px = row_src.add(x as usize * bytes_per_pixel);
+                let dst_offset = row_dst_offset + (x as usize * 4);
+                if bits_per_pixel == 32 && samples_per_pixel == 4 {
+                    if alpha_first {
+                        let a = *src_px;
+                        let r = *src_px.add(1);
+                        let g = *src_px.add(2);
+                        let b = *src_px.add(3);
+                        buffer[dst_offset] = r;
+                        buffer[dst_offset + 1] = g;
+                        buffer[dst_offset + 2] = b;
+                        buffer[dst_offset + 3] = a;
+                    } else {
+                        buffer[dst_offset] = *src_px;
+                        buffer[dst_offset + 1] = *src_px.add(1);
+                        buffer[dst_offset + 2] = *src_px.add(2);
+                        buffer[dst_offset + 3] = *src_px.add(3);
+                    }
+                } else if samples_per_pixel == 3 {
+                    buffer[dst_offset] = *src_px;
+                    buffer[dst_offset + 1] = *src_px.add(1);
+                    buffer[dst_offset + 2] = *src_px.add(2);
+                    buffer[dst_offset + 3] = 255;
+                } else {
+                    buffer[dst_offset] = *src_px;
+                    buffer[dst_offset + 1] = *src_px.add(1);
+                    buffer[dst_offset + 2] = *src_px.add(2);
+                    buffer[dst_offset + 3] = 255;
+                }
+            }
+        }
+
+        if rep != cached_rep {
+            release_object(rep);
+        }
+
+        Ok((w, h, buffer))
+    }
+}
+
+/// In-process capture of an AppKit window handle (window, panel, or sheet).
+unsafe fn capture_window_handle_rgba_internal(
+    window: id,
+    frame_inclusive: bool,
+) -> GuiResult<(u32, u32, Vec<u8>)> {
+    if window == nil {
+        return Err(GuiError::Backend("Cocoa capture: nil window".into()));
+    }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let content_view: id = msg_send![window, contentView];
+        if content_view == nil {
+            return Err(GuiError::Backend(
+                "Cocoa capture: window has no content view".into(),
+            ));
+        }
+        let target_view = if frame_inclusive {
+            let frame_view: id = msg_send![content_view, superview];
+            if frame_view != nil {
+                frame_view
+            } else {
+                content_view
+            }
+        } else {
+            content_view
+        };
+        capture_view_rgba_internal(target_view)
+    }
+}
+
+impl MacosBackend {
+    fn not_implemented(operation: &str) -> GuiError {
+        GuiError::Backend(format!("macOS backend: {operation} is not implemented yet"))
+    }
+
+    fn native(&self, widget_id: WidgetId) -> GuiResult<&NativeWidget> {
+        self.widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))
+    }
+
+    fn kind_of(&self, widget_id: WidgetId) -> GuiResult<WidgetKind> {
+        Ok(self.native(widget_id)?.kind)
+    }
+
+    /// Applies the active theme's defaults to one widget: window background,
+    /// text color, and typography (CAP-004b). Recorded overrides are
+    /// re-applied on top so a theme switch never clobbers them.
+    fn apply_widget_theme(&self, widget_id: WidgetId, kind: WidgetKind, view: id) {
+        let Some(theme) = &self.theme else {
+            return;
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match kind {
+                WidgetKind::Window => {
+                    let background = make_ns_color(theme.colors.background);
+                    let _: () = msg_send![view, setBackgroundColor: background];
+                }
+                _ if theme_text_kind(kind) => {
+                    let text = make_ns_color(theme.colors.text);
+                    apply_control_text_color(view, text);
+                    apply_control_font(view, theme.typography.body_size);
+                }
+                _ if is_control(kind) => {
+                    apply_control_font(view, theme.typography.body_size);
+                }
+                _ => {}
+            }
+
+            if let Some(overrides) = self.theme_overrides.get(&widget_id) {
+                for theme_override in overrides {
+                    match theme_override {
+                        ThemeOverride::Background(color) => {
+                            let _ = apply_view_background(view, *color);
+                        }
+                        ThemeOverride::Foreground(color) if theme_text_kind(kind) => {
+                            let text = make_ns_color(*color);
+                            apply_control_text_color(view, text);
+                        }
+                        ThemeOverride::FontSize(size)
+                            if theme_text_kind(kind) || is_control(kind) =>
+                        {
+                            apply_control_font(view, *size);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+
+    /// Height of the coordinate space a child is placed in: the parent view,
+    /// or a window's content view.
+    fn parent_height(&self, parent: WidgetId) -> Option<f64> {
+        let entry = self.widgets.get(&parent)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let target = if entry.kind == WidgetKind::Window {
+                msg_send![entry.view, contentView]
+            } else {
+                entry.view
+            };
+            if target == nil {
+                return None;
+            }
+            let f: NSRect = msg_send![target, frame];
+            Some(f.size.height)
+        }
+    }
+
+    /// Box a flow parent offers its children: a window's content view, or
+    /// the parent's outer view (the viewport of a scrolling container).
+    fn flow_available(&self, parent: WidgetId) -> Option<(i32, i32)> {
+        let entry = self.widgets.get(&parent)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let target: id = if entry.kind == WidgetKind::Window {
+                msg_send![entry.view, contentView]
+            } else {
+                entry.outer_view()
+            };
+            if target == nil {
+                return None;
+            }
+            let frame: NSRect = msg_send![target, frame];
+            Some((
+                (frame.size.width.round() as i32).max(1),
+                (frame.size.height.round() as i32).max(1),
+            ))
+        }
+    }
+
+    fn flow_params(&self, parent: WidgetId) -> FlowParams {
+        let horizontal =
+            self.container_directions.get(&parent).copied() == Some(ContainerDirection::Horizontal);
+        let (scroll_vertical, scroll_horizontal) = self
+            .widgets
+            .get(&parent)
+            .filter(|entry| entry.scroll_view.is_some())
+            .map(|entry| (entry.scroll_vertical, entry.scroll_horizontal))
+            .unwrap_or((false, false));
+        FlowParams {
+            horizontal,
+            gap: self
+                .container_gaps
+                .get(&parent)
+                .copied()
+                .unwrap_or(FLOW_GAP),
+            padding: self.container_paddings.get(&parent).copied().unwrap_or(0),
+            top_inset: if self.widgets.get(&parent).map(|entry| entry.kind)
+                == Some(WidgetKind::GroupBox)
+            {
+                GROUPBOX_TITLE_INSET
+            } else {
+                0
+            },
+            shrink: if horizontal {
+                !scroll_horizontal
+            } else {
+                !scroll_vertical
+            },
+        }
+    }
+
+    /// The flow planner's view of `parent`'s visible view-tree children.
+    fn flow_children(&self, parent: WidgetId) -> Vec<FlowChild> {
+        let Some(order) = self.child_order.get(&parent) else {
+            return Vec::new();
+        };
+        let horizontal =
+            self.container_directions.get(&parent).copied() == Some(ContainerDirection::Horizontal);
+        order
+            .iter()
+            .filter(|child| !self.hidden_widgets.contains(child))
+            .filter_map(|&child| {
+                let entry = self.widgets.get(&child)?;
+                if matches!(entry.kind, WidgetKind::Window | WidgetKind::Toolbar)
+                    || entry.parent != Some(parent)
+                {
+                    return None;
+                }
+                let anchored = self
+                    .explicit_positions
+                    .contains(&child)
+                    .then_some(entry.frame);
+                let (width, height) = if anchored.is_some() {
+                    (entry.frame.width, entry.frame.height)
+                } else if entry.kind == WidgetKind::Separator
+                    && horizontal
+                    && !self.explicit_sizes.contains(&child)
+                {
+                    // A separator in a row is a vertical rule (B-652).
+                    let (w, h) = self.preferred_size(child);
+                    (h, w)
+                } else {
+                    self.preferred_size(child)
+                };
+                Some(FlowChild {
+                    id: child,
+                    anchored,
+                    explicit_size: self.explicit_sizes.contains(&child),
+                    fills_cross: fills_cross_axis(entry.kind),
+                    grows: matches!(
+                        entry.kind,
+                        WidgetKind::Container
+                            | WidgetKind::GroupBox
+                            | WidgetKind::SplitPane
+                            | WidgetKind::Tabs
+                    ),
+                    width,
+                    height,
+                })
+            })
+            .collect()
+    }
+
+    /// Size a widget asks for in the automatic flow: an explicit size wins,
+    /// flow containers size to their content, other widgets use their
+    /// natural size.
+    fn preferred_size(&self, widget_id: WidgetId) -> (i32, i32) {
+        let Some(entry) = self.widgets.get(&widget_id) else {
+            return (1, 1);
+        };
+        if self.explicit_sizes.contains(&widget_id) {
+            return (entry.frame.width, entry.frame.height);
+        }
+        if matches!(entry.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+            let children = self.flow_children(widget_id);
+            if children.is_empty() {
+                return (0, 0);
+            }
+            let (_, (width, height)) = plan_flow(&children, self.flow_params(widget_id), None);
+            return (width.max(1), height.max(1));
+        }
+        self.leaf_size(entry)
+    }
+
+    /// Natural flow size of a leaf: text-bearing controls grow to fit their
+    /// content (never below the shared default), others use the default.
+    fn leaf_size(&self, entry: &NativeWidget) -> (i32, i32) {
+        let (default_w, default_h) = default_size(entry.kind);
+        match entry.kind {
+            WidgetKind::SpinBox => spin_box_natural_size(entry),
+            WidgetKind::Label
+            | WidgetKind::LinkLabel
+            | WidgetKind::Button
+            | WidgetKind::Checkbox
+            | WidgetKind::RadioButton
+            | WidgetKind::AlertDialog
+            | WidgetKind::ColorDialog
+            | WidgetKind::FontDialog
+            | WidgetKind::FileChooserDialog => {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+                (
+                    default_w.max(fitting.width.ceil() as i32),
+                    default_h.max(fitting.height.ceil() as i32),
+                )
+            }
+            _ => (default_w, default_h),
+        }
+    }
+
+    /// Lays out `parent`'s flow children inside its current box and
+    /// re-applies every child frame (anchored children keep theirs).
+    fn reflow_children(&mut self, parent: WidgetId) {
+        let Some(available) = self.flow_available(parent) else {
+            return;
+        };
+        let children = self.flow_children(parent);
+        let (placements, _) = plan_flow(&children, self.flow_params(parent), Some(available));
+        for (child, frame) in placements {
+            if let Some(entry) = self.widgets.get_mut(&child) {
+                entry.frame = frame;
+            }
+        }
+        for child in children {
+            self.apply_frame_inner(child.id, false);
+        }
+        self.update_scroll_document_size(parent);
+    }
+
+    /// Sizes a split pane's two panes from its ratio (B-653): `NSSplitView`
+    /// only moves its divider, so without this each pane kept its creation
+    /// frame and a large pane spilled outside the split. Anchored panes and
+    /// other child counts keep their own frames; a lone pane fills the split.
+    fn reflow_split(&mut self, split_id: WidgetId) {
+        let Some((width, height)) = self.flow_available(split_id) else {
+            return;
+        };
+        let Some(entry) = self.widgets.get(&split_id) else {
+            return;
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        let (side_by_side, divider): (BOOL, f64) = unsafe {
+            (
+                msg_send![entry.view, isVertical],
+                msg_send![entry.view, dividerThickness],
+            )
+        };
+        let side_by_side = side_by_side == YES;
+        // The split owns its pane frames (GTK `Paned` parity): explicit or
+        // layout-root geometry on a pane never overrides the ratio.
+        let children = self.flow_children(split_id);
+        let frames: Vec<Frame> = match children.len() {
+            1 => vec![Frame {
+                x: 0,
+                y: 0,
+                width,
+                height,
+            }],
+            2 => {
+                let extent = if side_by_side { width } else { height };
+                let ratio = self.split_ratios.get(&split_id).copied().unwrap_or(50);
+                let (first, second) = plan_split(extent, divider.round() as i32, ratio);
+                let offset = extent - second;
+                if side_by_side {
+                    vec![
+                        Frame {
+                            x: 0,
+                            y: 0,
+                            width: first,
+                            height,
+                        },
+                        Frame {
+                            x: offset,
+                            y: 0,
+                            width: second,
+                            height,
+                        },
+                    ]
+                } else {
+                    vec![
+                        Frame {
+                            x: 0,
+                            y: 0,
+                            width,
+                            height: first,
+                        },
+                        Frame {
+                            x: 0,
+                            y: offset,
+                            width,
+                            height: second,
+                        },
+                    ]
+                }
+            }
+            _ => return,
+        };
+        for (child, frame) in children.iter().zip(frames) {
+            if let Some(entry) = self.widgets.get_mut(&child.id) {
+                entry.frame = frame;
+            }
+            self.apply_frame_inner(child.id, false);
+        }
+    }
+
+    fn reflow_tree(&mut self, widget_id: WidgetId) {
+        let Some(kind) = self.widgets.get(&widget_id).map(|entry| entry.kind) else {
+            return;
+        };
+        if is_flow_parent(kind) {
+            self.reflow_children(widget_id);
+        } else if kind == WidgetKind::SplitPane {
+            self.reflow_split(widget_id);
+        }
+        let children = self
+            .child_order
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
+        for child in children {
+            self.reflow_tree(child);
+        }
+    }
+
+    /// Re-runs the automatic flow from the top-level ancestor of `widget_id`
+    /// (attach, explicit geometry, visibility, container settings, and
+    /// window resizes all change sibling/ancestor geometry).
+    fn reflow_from(&mut self, widget_id: WidgetId) {
+        let mut root = widget_id;
+        while let Some(parent) = self.widgets.get(&root).and_then(|entry| entry.parent) {
+            root = parent;
+        }
+        self.reflow_tree(root);
+    }
+
+    fn update_scroll_document_size(&self, widget_id: WidgetId) {
+        let Some(entry) = self.widgets.get(&widget_id) else {
+            return;
+        };
+        let Some(scroll_view) = entry.scroll_view else {
+            return;
+        };
+        let child_frames: Vec<Frame> = self
+            .widgets
+            .values()
+            .filter(|child| child.parent == Some(widget_id))
+            .map(|child| child.frame)
+            .collect();
+        let (width, height) = scroll_document_size(
+            entry.frame,
+            &child_frames,
+            entry.scroll_vertical,
+            entry.scroll_horizontal,
+        );
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![
+                entry.view,
+                setFrameSize: NSSize::new(width as f64, height as f64)
+            ];
+            let clip_view: id = msg_send![scroll_view, contentView];
+            let bounds: NSRect = msg_send![clip_view, bounds];
+            let max_x = (width as f64 - bounds.size.width).max(0.0);
+            let max_y = (height as f64 - bounds.size.height).max(0.0);
+            let point = NSPoint::new(
+                bounds.origin.x.clamp(0.0, max_x),
+                bounds.origin.y.clamp(0.0, max_y),
+            );
+            let _: () = msg_send![clip_view, scrollToPoint: point];
+            let _: () = msg_send![scroll_view, reflectScrolledClipView: clip_view];
+        }
+    }
+
+    fn scroll_container_to_top(&self, widget_id: WidgetId) {
+        let Some(entry) = self.widgets.get(&widget_id) else {
+            return;
+        };
+        let Some(scroll_view) = entry.scroll_view else {
+            return;
+        };
+        if !entry.scroll_vertical {
+            return;
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let clip_view: id = msg_send![scroll_view, contentView];
+            let bounds: NSRect = msg_send![clip_view, bounds];
+            let document_frame: NSRect = msg_send![entry.view, frame];
+            let top = (document_frame.size.height - bounds.size.height).max(0.0);
+            let _: () = msg_send![
+                clip_view,
+                scrollToPoint: NSPoint::new(bounds.origin.x, top)
+            ];
+            let _: () = msg_send![scroll_view, reflectScrolledClipView: clip_view];
+        }
+    }
+
+    /// Applies the stored top-left frame to the native view, flipping Y for
+    /// AppKit's bottom-left origin.
+    fn apply_frame(&mut self, widget_id: WidgetId) {
+        self.apply_frame_inner(widget_id, true);
+    }
+
+    fn apply_frame_inner(&mut self, widget_id: WidgetId, refresh_scroll_parent: bool) {
+        let Some(entry) = self.widgets.get(&widget_id) else {
+            return;
+        };
+        let (view, kind, frame, parent) =
+            (entry.outer_view(), entry.kind, entry.frame, entry.parent);
+        let size = NSSize::new(frame.width as f64, frame.height as f64);
+
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if kind == WidgetKind::Window {
+                let _: () = msg_send![view, setContentSize: size];
+                let _: () =
+                    msg_send![view, setFrameOrigin: NSPoint::new(frame.x as f64, frame.y as f64)];
+            } else {
+                let is_tab_page = parent
+                    .and_then(|p| self.widgets.get(&p))
+                    .map(|pe| pe.kind == WidgetKind::Tabs)
+                    .unwrap_or(false);
+
+                if is_tab_page {
+                    let parent_view = self.widgets.get(&parent.unwrap()).unwrap().view;
+                    let content_rect: NSRect = msg_send![parent_view, contentRect];
+                    let _: () = msg_send![view, setFrame: content_rect];
+                    if let Some(entry_mut) = self.widgets.get_mut(&widget_id) {
+                        entry_mut.frame.width = content_rect.size.width as i32;
+                        entry_mut.frame.height = content_rect.size.height as i32;
+                    }
+                } else {
+                    let _: () = msg_send![view, setFrameSize: size];
+                    let origin = match parent {
+                        Some(parent_id) => match self.parent_height(parent_id) {
+                            Some(parent_height) => NSPoint::new(
+                                frame.x as f64,
+                                parent_height - frame.y as f64 - frame.height as f64,
+                            ),
+                            None => NSPoint::new(frame.x as f64, frame.y as f64),
+                        },
+                        None => NSPoint::new(frame.x as f64, frame.y as f64),
+                    };
+                    let _: () = msg_send![view, setFrameOrigin: origin];
+                }
+
+                if let Some(parent_id) = parent {
+                    if let Some(parent_entry) = self.widgets.get(&parent_id) {
+                        if parent_entry.kind == WidgetKind::SplitPane {
+                            let is_vertical: BOOL = msg_send![parent_entry.view, isVertical];
+                            if (is_vertical == YES && frame.x == 0)
+                                || (is_vertical == NO && frame.y == 0)
+                            {
+                                let divider_pos = if is_vertical == YES {
+                                    frame.width as f64
+                                } else {
+                                    frame.height as f64
+                                };
+                                let _: () = msg_send![
+                                    parent_entry.view,
+                                    setPosition: divider_pos,
+                                    ofDividerAtIndex: 0i64
+                                ];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        self.update_scroll_document_size(widget_id);
+        let children: Vec<WidgetId> = self
+            .widgets
+            .iter()
+            .filter(|(_, w)| w.parent == Some(widget_id))
+            .map(|(id, _)| *id)
+            .collect();
+        for child_id in &children {
+            self.apply_frame_inner(*child_id, false);
+        }
+        if refresh_scroll_parent {
+            if let Some(parent_id) = parent {
+                if self
+                    .widgets
+                    .get(&parent_id)
+                    .is_some_and(|parent| parent.scroll_view.is_some())
+                {
+                    self.update_scroll_document_size(parent_id);
+                    let siblings: Vec<WidgetId> = self
+                        .widgets
+                        .iter()
+                        .filter(|(_, child)| child.parent == Some(parent_id))
+                        .map(|(id, _)| *id)
+                        .collect();
+                    for sibling_id in siblings {
+                        self.apply_frame_inner(sibling_id, false);
+                    }
+                }
+            }
+        }
+    }
+
+    fn attach_view(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
+        let (parent_kind, parent_view) = {
+            let entry = self.native(parent)?;
+            let kind = entry.kind;
+            let view = if kind == WidgetKind::Window {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                unsafe { msg_send![entry.view, contentView] }
+            } else {
+                entry.view
+            };
+            (kind, view)
+        };
+        if parent_view == nil {
+            return Err(GuiError::Backend(
+                "macOS backend: parent widget has no native view".to_owned(),
+            ));
+        }
+
+        if self.kind_of(child)? == WidgetKind::Toolbar {
+            // `NSToolbar` is window-owned: attach it through the host window
+            // and keep the placeholder view out of the view tree (NPC-008c).
+            // A toolbar whose window does not exist yet is attached on
+            // `show`. A toolbar inside a plain container relies on the
+            // container already sitting in a window; otherwise `show`
+            // attaches it through the ancestor chain.
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            let window: id = unsafe { msg_send![parent_view, window] };
+            if window != nil {
+                self.attach_toolbar_to_window(child, window);
+            }
+            if let Some(entry) = self.widgets.get_mut(&child) {
+                entry.parent = Some(parent);
+            }
+            return Ok(());
+        }
+
+        let child_entry = self.native(child)?;
+        let child_view = child_entry.outer_view();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if parent_kind == WidgetKind::Tabs {
+                // Children of a tab view become pages: the tab item owns the
+                // child view, so it must not also be added as a plain subview.
+                let page_count: i64 = msg_send![parent_view, numberOfTabViewItems];
+                let title = make_nsstring(&format!("Tab {}", page_count + 1));
+                let item: id = msg_send![class!(NSTabViewItem), alloc];
+                let item: id = msg_send![item, initWithIdentifier: nil];
+                let _: () = msg_send![item, setLabel: title];
+                let _: () = msg_send![item, setView: child_view];
+                release_object(title);
+                let _: () = msg_send![parent_view, addTabViewItem: item];
+                release_object(item);
+            } else {
+                let _: () = msg_send![parent_view, addSubview: child_view];
+            }
+        }
+
+        if let Some(entry) = self.widgets.get_mut(&child) {
+            entry.parent = Some(parent);
+        }
+        let order = self.child_order.entry(parent).or_default();
+        if !order.contains(&child) {
+            order.push(child);
+        }
+        self.apply_frame(child);
+        self.reflow_from(child);
+        Ok(())
+    }
+
+    /// Attaches a `Toolbar` widget's native toolbar to a window (NPC-008c);
+    /// repeated calls are no-ops.
+    fn attach_toolbar_to_window(&mut self, widget_id: WidgetId, window: id) {
+        if let Some(entry) = self.toolbars.get_mut(&widget_id) {
+            if entry.attached_to != Some(window) {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                unsafe {
+                    let _: () = msg_send![window, setToolbar: entry.toolbar];
+                }
+                entry.attached_to = Some(window);
+            }
+        }
+    }
+
+    /// Attaches every `Toolbar` widget descending from the window (NPC-008c);
+    /// covers toolbars whose container parent only entered the window later.
+    fn attach_window_toolbars(&mut self, window_id: WidgetId, window: id) {
+        let pending: Vec<WidgetId> = self
+            .toolbars
+            .keys()
+            .copied()
+            .filter(|id| self.ancestor_chain_contains(*id, window_id))
+            .collect();
+        for id in pending {
+            self.attach_toolbar_to_window(id, window);
+        }
+    }
+
+    /// Whether `widget_id`'s parent chain reaches `ancestor`.
+    fn ancestor_chain_contains(&self, widget_id: WidgetId, ancestor: WidgetId) -> bool {
+        let mut current = self.widgets.get(&widget_id).and_then(|entry| entry.parent);
+        while let Some(parent) = current {
+            if parent == ancestor {
+                return true;
+            }
+            current = self.widgets.get(&parent).and_then(|entry| entry.parent);
+        }
+        false
+    }
+
+    /// Creates the `NSToolbar`, its delegate, and the retained action target
+    /// for a `Toolbar` widget (NPC-008c).
+    fn create_toolbar(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let identifier = make_nsstring(&format!("ngrs.toolbar.{}", widget_id.0));
+            let toolbar: id = msg_send![class!(NSToolbar), alloc];
+            let toolbar: id = msg_send![toolbar, initWithIdentifier: identifier];
+            release_object(identifier);
+            if toolbar == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSToolbar could not be created".to_owned(),
+                ));
+            }
+            // The shared model owns the row list, so user customization and
+            // autosave stay off; overflow stays AppKit-owned (a reported
+            // capability gap rather than an emulated one).
+            let _: () = msg_send![toolbar, setAllowsUserCustomization: NO];
+            let _: () = msg_send![toolbar, setAutosavesConfiguration: NO];
+            let delegate = make_toolbar_delegate(widget_id);
+            let _: () = msg_send![toolbar, setDelegate: delegate];
+            let target = make_action_target(ACTION_KIND_TOOLBAR_TOOL, widget_id.0, 0);
+            TOOLBARS.with(|map| {
+                map.borrow_mut().insert(
+                    widget_id.0,
+                    ToolbarWiring {
+                        rows: Vec::new(),
+                        target,
+                    },
+                );
+            });
+            self.toolbars.insert(
+                widget_id,
+                ToolbarEntry {
+                    toolbar,
+                    delegate,
+                    attached_to: None,
+                },
+            );
+        }
+        Ok(())
+    }
+
+    /// Shared application path for the declarative rows and
+    /// `set_toolbar_items` (NPC-008c).
+    fn apply_toolbar_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[ToolbarItem],
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        if orientation == ToolbarOrientation::Vertical {
+            // AppKit has no vertical toolbar: the shared contract asks for
+            // the typed capability error instead of a fake rotation.
+            return Err(GuiError::UnsupportedCapability(
+                "toolbar_vertical".to_owned(),
+            ));
+        }
+        let Some(entry) = self.toolbars.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let toolbar = entry.toolbar;
+        TOOLBARS.with(|map| {
+            if let Some(wiring) = map.borrow_mut().get_mut(&widget_id.0) {
+                wiring.rows = items.to_vec();
+            }
+        });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { rebuild_toolbar_items(widget_id, toolbar, items) };
+        Ok(())
+    }
+
+    /// Pumps the AppKit event queue so the application stays responsive.
+    /// Translating native events into `UiEvent`s is the B-155 milestone.
+    fn pump_native_events(&mut self) {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let is_main: Bool = msg_send![class!(NSThread), isMainThread];
+            if is_main.as_bool() {
+                loop {
+                    let distant_past: id = msg_send![class!(NSDate), distantPast];
+                    let event: id = msg_send![
+                        self.app,
+                        nextEventMatchingMask: u64::MAX,
+                        untilDate: distant_past,
+                        inMode: self.run_loop_mode,
+                        dequeue: true,
+                    ];
+                    if event == nil {
+                        break;
+                    }
+                    let _: () = msg_send![self.app, sendEvent: event];
+                }
+            }
+        }
+        for event in drain_bridged_events() {
+            if let UiEvent::WindowResized {
+                widget_id,
+                width,
+                height,
+            } = event
+            {
+                // Re-run the automatic flow so content keeps its top-left
+                // anchoring and fills the new size (B-650).
+                if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                    entry.frame.width = width;
+                    entry.frame.height = height;
+                }
+                self.reflow_from(widget_id);
+            }
+            self.events.push_back(event);
+        }
+    }
+}
+
+impl Drop for MacosBackend {
+    fn drop(&mut self) {
+        COLLECTIONS.with(|collections| {
+            for (_, mut entry) in collections.borrow_mut().drain() {
+                entry.release_identities();
+            }
+        });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // Uninstall the screen observers before releasing any widget
+            // view (the same order as `remove()`): an observer points at its
+            // window, so the notification center must never outlive the
+            // window objects (CAP-005c, B-557).
+            for (_, observer) in self.screen_observers.drain() {
+                uninstall_display_observer(observer);
+            }
+            for (_, entry) in self.widgets.drain() {
+                if let Some(event_object) = entry.event_object {
+                    release_object(event_object);
+                }
+                if let Some(scroll_view) = entry.scroll_view {
+                    release_object(scroll_view);
+                }
+                entry.release_views();
+                release_object(entry.view);
+            }
+            for (_, delegate) in self.completion_delegates.drain() {
+                release_object(delegate);
+            }
+            for (_, toolbar) in self.toolbars.drain() {
+                release_object(toolbar.delegate);
+                release_object(toolbar.toolbar);
+            }
+            TOOLBARS.with(|map| {
+                for (_, wiring) in map.borrow_mut().drain() {
+                    release_object(wiring.target);
+                }
+            });
+            for (_, target) in self.menu_item_targets.drain() {
+                release_object(target);
+            }
+            for (_, item) in self.menu_items.drain() {
+                release_object(item);
+            }
+            for (_, menu) in self.menus.drain() {
+                release_object(menu);
+            }
+            if let Some(observer) = self.appearance_observer.take() {
+                let center: id = msg_send![class!(NSDistributedNotificationCenter), defaultCenter];
+                let _: () = msg_send![center, removeObserver: observer];
+                release_object(observer);
+            }
+            release_object(self.run_loop_mode);
+        }
+    }
+}
+
+/// Creates a `NSString` with a +1 retain count; callers release it.
+unsafe fn make_nsstring(value: &str) -> id {
+    let s = objc2_foundation::NSString::from_str(value);
+    Retained::into_raw(s) as id
+}
+
+unsafe fn post_appkit_accessibility_notification(element: id, notification: &str) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let name = make_nsstring(notification);
+        appkit_post_accessibility_notification(element, name);
+        release_object(name);
+    }
+}
+
+unsafe fn post_appkit_announcement(element: id, text: &str) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let notification = make_nsstring("NSAccessibilityAnnouncementRequestedNotification");
+        let key = make_nsstring("NSAccessibilityAnnouncementKey");
+        let announcement = make_nsstring(text);
+        let user_info: id =
+            msg_send![class!(NSDictionary), dictionaryWithObject: announcement, forKey: key];
+        if user_info != nil {
+            appkit_post_accessibility_notification_with_user_info(element, notification, user_info);
+        }
+        release_object(announcement);
+        release_object(key);
+        release_object(notification);
+    }
+}
+
+/// Releases an Objective-C object owned by the backend.
+unsafe fn release_object(object: id) {
+    let _: () = msg_send![object, release];
+}
+
+/// Gives a `LinkLabel` button its link presentation (B-651): the system link
+/// color, a single underline, the button's own font, and leading alignment,
+/// so it reads as a hyperlink rather than a plain borderless button title.
+unsafe fn apply_link_title(link: id, text: &str) {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let font: id = msg_send![link, font];
+        let color: id = msg_send![class!(NSColor), linkColor];
+        let underline: id = msg_send![class!(NSNumber), numberWithInteger: 1i64];
+        let paragraph: id = msg_send![class!(NSMutableParagraphStyle), new];
+        let _: () = msg_send![paragraph, setAlignment: 0i64]; // NSTextAlignmentLeft
+        let attributes: id = msg_send![class!(NSMutableDictionary), dictionary];
+        let _: () = msg_send![attributes, setObject: color, forKey: NSForegroundColorAttributeName];
+        let _: () =
+            msg_send![attributes, setObject: underline, forKey: NSUnderlineStyleAttributeName];
+        let _: () =
+            msg_send![attributes, setObject: paragraph, forKey: NSParagraphStyleAttributeName];
+        if font != nil {
+            let _: () = msg_send![attributes, setObject: font, forKey: NSFontAttributeName];
+        }
+        release_object(paragraph);
+        let string = make_nsstring(text);
+        let title: id = msg_send![class!(NSAttributedString), alloc];
+        let title: id = msg_send![title, initWithString: string, attributes: attributes];
+        release_object(string);
+        let _: () = msg_send![link, setAlignment: 0i64];
+        let _: () = msg_send![link, setAttributedTitle: title];
+        release_object(title);
+    }
+}
+
+/// Whether a `LinkLabel` button currently carries the B-651 link presentation
+/// (underline attribute plus the system link color).
+unsafe fn link_title_is_styled(link: id) -> bool {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let title: id = msg_send![link, attributedTitle];
+        let length: u64 = if title == nil {
+            0
+        } else {
+            msg_send![title, length]
+        };
+        if length == 0 {
+            return false;
+        }
+        let attributes: id = msg_send![title, attributesAtIndex: 0u64, effectiveRange: std::ptr::null_mut::<NSRange>()];
+        if attributes == nil {
+            return false;
+        }
+        let underline: id = msg_send![attributes, objectForKey: NSUnderlineStyleAttributeName];
+        let color: id = msg_send![attributes, objectForKey: NSForegroundColorAttributeName];
+        let link_color: id = msg_send![class!(NSColor), linkColor];
+        let underlined = underline != nil && {
+            let style: i64 = msg_send![underline, integerValue];
+            style != 0
+        };
+        let colored = color != nil && {
+            let same: BOOL = msg_send![color, isEqual: link_color];
+            same == YES
+        };
+        underlined && colored
+    }
+}
+
+/// SF Symbols names for the role set (macOS 11+, CAP-004d / B-581).
+///
+/// SF Symbols cover every portable role, so the native tier is complete on
+/// current systems. `imageWithSystemSymbolName:accessibilityDescription:`
+/// returns nil for a name the running system does not know, and resolution
+/// then falls back to the pre-11 named assets below.
+fn cocoa_symbol_name(role: IconRole) -> Option<&'static str> {
+    match role {
+        IconRole::New => Some("doc.badge.plus"),
+        IconRole::Open => Some("folder"),
+        IconRole::Save => Some("square.and.arrow.down"),
+        IconRole::Close => Some("xmark"),
+        IconRole::Delete => Some("trash"),
+        IconRole::Copy => Some("doc.on.doc"),
+        IconRole::Paste => Some("doc.on.clipboard"),
+        IconRole::Undo => Some("arrow.uturn.backward"),
+        IconRole::Redo => Some("arrow.uturn.forward"),
+        IconRole::Refresh => Some("arrow.clockwise"),
+        IconRole::Search => Some("magnifyingglass"),
+        IconRole::Preferences => Some("gearshape"),
+        IconRole::Home => Some("house"),
+        IconRole::Folder => Some("folder"),
+        IconRole::File => Some("doc"),
+        IconRole::Information => Some("info.circle"),
+        IconRole::Warning => Some("exclamationmark.triangle"),
+        IconRole::Error => Some("xmark.octagon"),
+        IconRole::Question => Some("questionmark.circle"),
+        IconRole::Help => Some("questionmark.circle"),
+        IconRole::Play => Some("play.fill"),
+        IconRole::Stop => Some("stop.fill"),
+        IconRole::NavigateBack => Some("chevron.backward"),
+        IconRole::NavigateForward => Some("chevron.forward"),
+        IconRole::NavigateUp => Some("arrow.up"),
+        IconRole::Application => Some("app"),
+        IconRole::FormatBold => Some("bold"),
+        IconRole::FormatItalic => Some("italic"),
+        IconRole::FormatStrikethrough => Some("strikethrough"),
+        IconRole::FormatCode => Some("chevron.left.forwardslash.chevron.right"),
+        IconRole::FormatHeading => Some("textformat.size"),
+        IconRole::ListBulleted => Some("list.bullet"),
+        IconRole::ListNumbered => Some("list.number"),
+        IconRole::ListTask => Some("checklist"),
+        IconRole::Quote => Some("quote.opening"),
+        IconRole::InsertLink => Some("link"),
+        IconRole::InsertImage => Some("photo"),
+        IconRole::InsertTable => Some("tablecells"),
+        IconRole::InsertRule => Some("divide"),
+        IconRole::ThemeToggle => Some("circle.righthalf.filled"),
+    }
+}
+
+/// Pre-11 `NSImageName*` fallback assets (CAP-004d): the subset AppKit ships
+/// on every supported macOS for when the SF Symbols selector is unavailable
+/// or has no image for the role. Everything else returns the typed
+/// capability error.
+fn cocoa_image_name(role: IconRole) -> Option<&'static str> {
+    match role {
+        IconRole::Application => Some("NSApplicationIcon"),
+        IconRole::Folder => Some("NSFolder"),
+        IconRole::Information => Some("NSInfo"),
+        IconRole::Warning => Some("NSCaution"),
+        IconRole::Delete => Some("NSTrashEmpty"),
+        IconRole::Home => Some("NSHomeTemplate"),
+        _ => None,
+    }
+}
+
+/// Resolves the AppKit image for a role (CAP-004d / B-581).
+///
+/// SF Symbols (macOS 11+) are preferred; when the selector is unavailable or
+/// returns nil for a name, the pre-11 `NSImageName*` assets serve the roles
+/// they cover. The returned image is autoreleased.
+unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let nsimage = class!(NSImage);
+        if let Some(symbol) = cocoa_symbol_name(role) {
+            let responds: BOOL = msg_send![
+                nsimage,
+                respondsToSelector: sel!(imageWithSystemSymbolName:accessibilityDescription:)
+            ];
+            if responds == YES {
+                let name = make_nsstring(symbol);
+                let image: id = msg_send![
+                    nsimage,
+                    imageWithSystemSymbolName: name,
+                    accessibilityDescription: nil
+                ];
+                release_object(name);
+                if image != nil {
+                    return Some(image);
+                }
+            }
+        }
+
+        let asset = cocoa_image_name(role)?;
+        let name = make_nsstring(asset);
+        let image: id = msg_send![nsimage, imageNamed: name];
+        release_object(name);
+        if image == nil {
+            None
+        } else {
+            Some(image)
+        }
+    }
+}
+
+/// Materializes a named `NSImage` into the shared straight-alpha RGBA
+/// contract at the requested edge size (CAP-004d).
+///
+/// `TIFFRepresentation` + `NSBitmapImageRep` avoid a bitmap-context drawing
+/// pass: the default TIFF decode is 8 bits per sample, non-planar, RGBA with
+/// premultiplied (alpha-last) components, which this function un-premultiplies.
+unsafe fn nsimage_to_rgba(image: id, requested: u32) -> GuiResult<(u32, u32, Vec<u8>)> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let tiff: id = msg_send![image, TIFFRepresentation];
+        if tiff == nil {
+            return Err(GuiError::Backend(
+                "macOS backend: image has no TIFF representation".to_owned(),
+            ));
+        }
+        let rep: id = msg_send![class!(NSBitmapImageRep), imageRepWithData: tiff];
+        if rep == nil {
+            return Err(GuiError::Backend(
+                "macOS backend: image data could not be decoded".to_owned(),
+            ));
+        }
+
+        let width: i64 = msg_send![rep, pixelsWide];
+        let height: i64 = msg_send![rep, pixelsHigh];
+        let samples: i64 = msg_send![rep, samplesPerPixel];
+        let bits_per_sample: i64 = msg_send![rep, bitsPerSample];
+        let bytes_per_row: i64 = msg_send![rep, bytesPerRow];
+        let planar: BOOL = msg_send![rep, isPlanar];
+        let has_alpha: BOOL = msg_send![rep, hasAlpha];
+        let data: *const u8 = msg_send![rep, bitmapData];
+
+        if width <= 0
+            || height <= 0
+            || data.is_null()
+            || samples < 3
+            || bits_per_sample != 8
+            || planar == YES
+            || bytes_per_row < width * samples
+        {
+            return Err(GuiError::Backend(
+                "macOS backend: unsupported image format for icon conversion".to_owned(),
+            ));
+        }
+
+        let (width, height, row_stride, samples) = (
+            width as usize,
+            height as usize,
+            bytes_per_row as usize,
+            samples as usize,
+        );
+        let mut rgba = vec![0u8; width * height * 4];
+        for y in 0..height {
+            for x in 0..width {
+                let offset = y * row_stride + x * samples;
+                let (r, g, b) = (
+                    *data.add(offset),
+                    *data.add(offset + 1),
+                    *data.add(offset + 2),
+                );
+                let alpha = if has_alpha == YES && samples >= 4 {
+                    *data.add(offset + 3)
+                } else {
+                    255
+                };
+                // Un-premultiply (AppKit's default bitmap format).
+                let unpremultiply = |channel: u8| -> u8 {
+                    if alpha > 0 && alpha < 255 {
+                        ((channel as u32 * 255) / alpha as u32).min(255) as u8
+                    } else {
+                        channel
+                    }
+                };
+                let target = (y * width + x) * 4;
+                rgba[target] = unpremultiply(r);
+                rgba[target + 1] = unpremultiply(g);
+                rgba[target + 2] = unpremultiply(b);
+                rgba[target + 3] = alpha;
+            }
+        }
+
+        nrg_core::artprov::resample_rgba_centered(&rgba, width as u32, height as u32, requested)
+    }
+}
+
+/// Creates the AppKit control for a widget spec.
+unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let rect = NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new(frame.width as f64, frame.height as f64),
+        );
+
+        let view = match spec.kind {
+            WidgetKind::Window => {
+                let style = NSWindowStyleMask::Titled
+                    | NSWindowStyleMask::Closable
+                    | NSWindowStyleMask::Miniaturizable
+                    | NSWindowStyleMask::Resizable;
+                let uninit: id = msg_send![class!(NSWindow), alloc];
+                let window: id = msg_send![
+                    uninit,
+                    initWithContentRect: rect,
+                    styleMask: style,
+                    backing: NSBackingStoreType::Buffered,
+                    defer: false,
+                ];
+                let _: () = msg_send![window, setReleasedWhenClosed: false];
+                if let Some(text) = &spec.text {
+                    let title = make_nsstring(text);
+                    let _: () = msg_send![window, setTitle: title];
+                    release_object(title);
+                }
+                window
+            }
+            WidgetKind::Container => {
+                let uninit: id = msg_send![class!(NSView), alloc];
+                msg_send![uninit, initWithFrame: rect]
+            }
+            WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
+                let uninit: id = msg_send![class!(NSButton), alloc];
+                let button: id = msg_send![uninit, initWithFrame: rect];
+                let _: () = msg_send![button, setBezelStyle: NSBezelStyle::Push];
+                match spec.kind {
+                    WidgetKind::Checkbox => {
+                        let _: () = msg_send![button, setButtonType: NS_BUTTON_TYPE_SWITCH];
+                    }
+                    WidgetKind::RadioButton => {
+                        let _: () = msg_send![button, setButtonType: NS_BUTTON_TYPE_RADIO];
+                    }
+                    _ => {}
+                }
+                if let Some(text) = &spec.text {
+                    let title = make_nsstring(text);
+                    let _: () = msg_send![button, setTitle: title];
+                    release_object(title);
+                }
+                if let Some(checked) = spec.checked {
+                    let state = if checked {
+                        NS_CONTROL_STATE_ON
+                    } else {
+                        NS_CONTROL_STATE_OFF
+                    };
+                    let _: () = msg_send![button, setState: state];
+                }
+                button
+            }
+            WidgetKind::Label => {
+                let uninit: id = msg_send![class!(NSTextField), alloc];
+                let label: id = msg_send![uninit, initWithFrame: rect];
+                let _: () = msg_send![label, setEditable: false];
+                let _: () = msg_send![label, setDrawsBackground: NO];
+                let _: () = msg_send![label, setBezeled: NO];
+                let _: () = msg_send![label, setSelectable: NO];
+                if let Some(text) = &spec.text {
+                    let value = make_nsstring(text);
+                    let _: () = msg_send![label, setStringValue: value];
+                    release_object(value);
+                }
+                label
+            }
+            WidgetKind::TextInput => {
+                let uninit: id = msg_send![class!(NSTextField), alloc];
+                let input: id = msg_send![uninit, initWithFrame: rect];
+                if let Some(text) = &spec.text {
+                    let value = make_nsstring(text);
+                    let _: () = msg_send![input, setStringValue: value];
+                    release_object(value);
+                }
+                input
+            }
+            WidgetKind::Slider => {
+                let slider: id = msg_send![class!(NSSlider), alloc];
+                let slider: id = msg_send![slider, initWithFrame: rect];
+                let _: () = msg_send![slider, setMinValue: 0.0f64];
+                let _: () = msg_send![slider, setMaxValue: 100.0f64];
+                if let Some((min, max)) = spec.range {
+                    let _: () = msg_send![slider, setMinValue: min as f64];
+                    let _: () = msg_send![slider, setMaxValue: max as f64];
+                }
+                if let Some(step) = spec.step {
+                    let _: () = msg_send![slider, setAltIncrementValue: step as f64];
+                }
+                if let Some(value) = spec.value {
+                    let _: () = msg_send![slider, setDoubleValue: value as f64];
+                }
+                slider
+            }
+            WidgetKind::SpinBox => {
+                let stepper: id = msg_send![class!(NSStepper), alloc];
+                let stepper: id = msg_send![stepper, initWithFrame: rect];
+                let _: () = msg_send![stepper, setMinValue: 0.0f64];
+                let _: () = msg_send![stepper, setMaxValue: 100.0f64];
+                let _: () = msg_send![stepper, setIncrement: 1.0f64];
+                if let Some((min, max)) = spec.range {
+                    let _: () = msg_send![stepper, setMinValue: min as f64];
+                    let _: () = msg_send![stepper, setMaxValue: max as f64];
+                }
+                if let Some(step) = spec.step {
+                    let _: () = msg_send![stepper, setIncrement: step as f64];
+                }
+                if let Some(value) = spec.value {
+                    let _: () = msg_send![stepper, setDoubleValue: value as f64];
+                }
+                stepper
+            }
+            WidgetKind::Separator => {
+                let separator: id = msg_send![class!(NSBox), alloc];
+                let separator: id = msg_send![separator, initWithFrame: rect];
+                let _: () = msg_send![separator, setBoxType: 2u64]; // NSBoxSeparator
+                separator
+            }
+            WidgetKind::GroupBox => {
+                let group: id = msg_send![class!(NSBox), alloc];
+                let group: id = msg_send![group, initWithFrame: rect];
+                if let Some(text) = &spec.text {
+                    let title = make_nsstring(text);
+                    let _: () = msg_send![group, setTitle: title];
+                    release_object(title);
+                }
+                group
+            }
+            WidgetKind::ProgressBar => {
+                let bar: id = msg_send![class!(NSProgressIndicator), alloc];
+                let bar: id = msg_send![bar, initWithFrame: rect];
+                let _: () = msg_send![bar, setIndeterminate: NO];
+                let _: () = msg_send![bar, setMinValue: 0.0f64];
+                let _: () = msg_send![bar, setMaxValue: 100.0f64];
+                if let Some(value) = spec.value {
+                    let _: () = msg_send![bar, setDoubleValue: value as f64];
+                }
+                bar
+            }
+            WidgetKind::TextArea | WidgetKind::RichText => {
+                let scroll: id = msg_send![class!(NSScrollView), alloc];
+                let scroll: id = msg_send![scroll, initWithFrame: rect];
+                let _: () = msg_send![scroll, setHasVerticalScroller: YES];
+                let _: () = msg_send![scroll, setBorderType: NS_BEZEL_BORDER];
+                let text: id = msg_send![class!(NSTextView), alloc];
+                let text: id = msg_send![text, initWithFrame: rect];
+                if let Some(value) = &spec.text {
+                    let string = make_nsstring(value);
+                    let _: () = msg_send![text, setString: string];
+                    release_object(string);
+                }
+                let _: () = msg_send![scroll, setDocumentView: text];
+                release_object(text); // the scroll view retains its document view
+                scroll
+            }
+            WidgetKind::ComboBox => {
+                let combo: id = msg_send![class!(NSComboBox), alloc];
+                let combo: id = msg_send![combo, initWithFrame: rect];
+                let _: () = msg_send![combo, setNumberOfVisibleItems: 10i64];
+                let items: Vec<String> = if !spec.data_list_items.is_empty() {
+                    spec.data_list_items.clone()
+                } else if let Some(text) = &spec.text {
+                    text.split('|').map(|s| s.to_string()).collect()
+                } else {
+                    Vec::new()
+                };
+                populate_combo_items(combo, &items);
+                if let Some(index) = spec.selected_index {
+                    if index < items.len() {
+                        let _: () = msg_send![combo, selectItemAtIndex: index as i64];
+                        let value = make_nsstring(&items[index]);
+                        let _: () = msg_send![combo, setStringValue: value];
+                        release_object(value);
+                    }
+                } else if let Some(first) = items.first() {
+                    let _: () = msg_send![combo, selectItemAtIndex: 0i64];
+                    let value = make_nsstring(first);
+                    let _: () = msg_send![combo, setStringValue: value];
+                    release_object(value);
+                }
+                combo
+            }
+            WidgetKind::Tabs => {
+                let tabs: id = msg_send![class!(NSTabView), alloc];
+                let tabs: id = msg_send![tabs, initWithFrame: rect];
+                // `spec.tab_items` contributes label-only pages; attached children
+                // become pages with content in `attach_view`.
+                for label in &spec.tab_items {
+                    let title = make_nsstring(label);
+                    let item: id = msg_send![class!(NSTabViewItem), alloc];
+                    let item: id = msg_send![item, initWithIdentifier: nil];
+                    let _: () = msg_send![item, setLabel: title];
+                    release_object(title);
+                    let _: () = msg_send![tabs, addTabViewItem: item];
+                    release_object(item);
+                }
+                if let Some(index) = spec.selected_index {
+                    let _: () = msg_send![tabs, selectTabViewItemAtIndex: index as i64];
+                }
+                tabs
+            }
+            WidgetKind::Image => {
+                let image_view: id = msg_send![image_view_class(), alloc];
+                let image_view: id = msg_send![image_view, initWithFrame: rect];
+                (*image_view).set_ivar("nrgWidgetId", spec.id.0);
+                set_native_image_fit(image_view, spec.image_fit);
+                if let Some(source) = &spec.image_source {
+                    apply_image_source(image_view, source);
+                }
+                image_view
+            }
+            WidgetKind::DatePicker => {
+                let picker: id = msg_send![class!(NSDatePicker), alloc];
+                let picker: id = msg_send![picker, initWithFrame: rect];
+                if let Some(iso_date) = &spec.date_value {
+                    apply_date_value(picker, iso_date);
+                }
+                picker
+            }
+            WidgetKind::LinkLabel => {
+                let link: id = msg_send![class!(NSButton), alloc];
+                let link: id = msg_send![link, initWithFrame: rect];
+                let _: () = msg_send![link, setBordered: NO];
+                apply_link_title(link, spec.text.as_deref().unwrap_or(""));
+                link
+            }
+            WidgetKind::SplitPane => {
+                let split: id = msg_send![class!(NSSplitView), alloc];
+                let split: id = msg_send![split, initWithFrame: rect];
+                // `NSSplitView` defaults to stacked panes; the portable default
+                // is side by side (`GtkPaned` horizontal, Win32 parity, B-653).
+                let side_by_side = spec.container_direction != Some(ContainerDirection::Vertical);
+                let _: () = msg_send![split, setVertical: if side_by_side { YES } else { NO }];
+                split
+            }
+            WidgetKind::FileChooserDialog
+            | WidgetKind::AlertDialog
+            | WidgetKind::ColorDialog
+            | WidgetKind::FontDialog => {
+                let uninit: id = msg_send![class!(NSButton), alloc];
+                let button: id = msg_send![uninit, initWithFrame: rect];
+                let _: () = msg_send![button, setBezelStyle: NSBezelStyle::Push];
+                if let Some(text) = &spec.text {
+                    let title = make_nsstring(text);
+                    let _: () = msg_send![button, setTitle: title];
+                    release_object(title);
+                }
+                if spec.kind == WidgetKind::ColorDialog {
+                    if let Some(data) = &spec.color_dialog_data {
+                        COLOR_DIALOG_DATA
+                            .with(|map| map.borrow_mut().insert(spec.id.0, data.clone()));
+                    }
+                }
+                if spec.kind == WidgetKind::FontDialog {
+                    if let Some(data) = &spec.font_dialog_data {
+                        FONT_DIALOG_DATA
+                            .with(|map| map.borrow_mut().insert(spec.id.0, data.clone()));
+                    }
+                }
+                if spec.kind == WidgetKind::AlertDialog {
+                    ALERT_INFO.with(|map| {
+                        map.borrow_mut().insert(
+                            spec.id.0,
+                            (
+                                spec.text.clone().unwrap_or_default(),
+                                spec.alert_level.unwrap_or(AlertLevel::Info),
+                            ),
+                        );
+                    });
+                }
+                button
+            }
+            WidgetKind::Canvas => {
+                let view: id = msg_send![canvas_view_class(), alloc];
+                let view: id = msg_send![view, initWithFrame: rect];
+                (*view).set_ivar("nrgWidgetId", spec.id.0);
+                apply_canvas_page_shadow(view);
+                if let Some(scene) = &spec.canvas_scene {
+                    CANVAS_SCENES
+                        .with(|scenes| scenes.borrow_mut().insert(spec.id.0, scene.clone()));
+                }
+                view
+            }
+            WidgetKind::VulkanCanvas => {
+                return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
+            }
+            WidgetKind::Calendar => {
+                if spec.calendar_selection_mode != CalendarSelectionMode::Single {
+                    return Err(GuiError::UnsupportedCapability(
+                        "calendar_selection_mode".to_owned(),
+                    ));
+                }
+                if spec.calendar_selected_dates.len() > 1 {
+                    return Err(GuiError::UnsupportedCapability(
+                        "calendar_multiple_selection".to_owned(),
+                    ));
+                }
+                let Some(selected_date) = spec.calendar_selected_dates.first().copied() else {
+                    return Err(GuiError::UnsupportedCapability(
+                        "calendar_empty_selection".to_owned(),
+                    ));
+                };
+                if let (Some(min), Some(max)) = (spec.calendar_min_date, spec.calendar_max_date) {
+                    if min > max {
+                        return Err(GuiError::Backend(
+                            "Minimum calendar date must not exceed maximum date".to_owned(),
+                        ));
+                    }
+                }
+                let min_date = spec
+                    .calendar_min_date
+                    .map(|date| appkit_calendar_date(date))
+                    .transpose()?;
+                let max_date = spec
+                    .calendar_max_date
+                    .map(|date| appkit_calendar_date(date))
+                    .transpose()?;
+                let selected_date = appkit_calendar_date(selected_date)?;
+                let picker: id = msg_send![class!(NSDatePicker), alloc];
+                let picker: id = msg_send![picker, initWithFrame: rect];
+                let _: () = msg_send![picker, setDatePickerStyle: 1u64];
+                let _: () = msg_send![picker, setDatePickerElements: 0x000eu64];
+                if let Some(date) = min_date {
+                    let _: () = msg_send![picker, setMinDate: date];
+                }
+                if let Some(date) = max_date {
+                    let _: () = msg_send![picker, setMaxDate: date];
+                }
+                apply_calendar_first_day(picker, spec.calendar_first_day_of_week)?;
+                let _: () = msg_send![picker, setDateValue: selected_date];
+                picker
+            }
+            WidgetKind::Toolbar => {
+                // `NSToolbar` is window-owned (there is no standalone toolbar
+                // view), so the widget keeps a placeholder view for the shared
+                // layout record while the native toolbar lives in
+                // `MacosBackend::toolbars` and attaches through the window
+                // (NPC-008c).
+                {
+                    let uninit: id = msg_send![class!(NSView), alloc];
+                    msg_send![uninit, initWithFrame: rect]
+                }
+            }
+            WidgetKind::ListView
+            | WidgetKind::TreeView
+            | WidgetKind::DataList
+            | WidgetKind::DataGrid => create_collection_view(spec, rect),
+            // `WidgetKind` is `#[non_exhaustive]`: a kind added by a future
+            // release (or one this backend does not render) degrades to a plain
+            // AppKit view rather than guessing at a control.
+            _ => {
+                let uninit: id = msg_send![class!(NSView), alloc];
+                msg_send![uninit, initWithFrame: rect]
+            }
+        };
+
+        if spec.enabled == Some(false) && is_control(spec.kind) {
+            let _: () = msg_send![view, setEnabled: false];
+        }
+        if let Some(tooltip) = &spec.tooltip {
+            let tip = make_nsstring(tooltip);
+            let _: () = msg_send![view, setToolTip: tip];
+            release_object(tip);
+        }
+        // Shared accessibility metadata (CAP-001): label/help for every widget,
+        // role only where AppKit derives no honest role.
+        apply_accessible_metadata(view, spec);
+
+        Ok(view)
+    }
+}
+
+impl MacosBackend {
+    // --- Native input synthesis and in-process capture hooks (B-760) ---
+
+    /// Drives an AppKit control's native `performClick:` selector.
+    pub fn perform_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let view = {
+            let entry = self.native(widget_id)?;
+            if !matches!(
+                entry.kind,
+                WidgetKind::Button
+                    | WidgetKind::Checkbox
+                    | WidgetKind::RadioButton
+                    | WidgetKind::LinkLabel
+                    | WidgetKind::FileChooserDialog
+                    | WidgetKind::AlertDialog
+                    | WidgetKind::ColorDialog
+                    | WidgetKind::FontDialog
+            ) {
+                return Err(GuiError::UnsupportedWidget("perform_click"));
+            }
+            entry.view
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![view, performClick: nil];
+        }
+        Ok(())
+    }
+
+    /// In-process click synthesis hook for an arbitrary AppKit control handle.
+    pub fn perform_click_view(view: id) -> GuiResult<()> {
+        if view == nil {
+            return Err(GuiError::Backend("Cocoa performClick: nil view".into()));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![view, performClick: nil];
+        }
+        Ok(())
+    }
+
+    /// Inserts committed text through the target control's editing path (`insertText:`).
+    pub fn insert_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        if text.contains('\0') {
+            return Err(GuiError::Backend(
+                "e2e.invalid_argument: Cocoa text cannot contain NUL".into(),
+            ));
+        }
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match kind {
+                WidgetKind::TextInput => {
+                    let is_editable: BOOL = msg_send![view, isEditable];
+                    if is_editable == NO {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text field is not editable".into(),
+                        ));
+                    }
+                    let window: id = msg_send![view, window];
+                    if window == nil {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text field is not attached to a window".into(),
+                        ));
+                    }
+                    let first: BOOL = msg_send![window, makeFirstResponder: view];
+                    if first == NO {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text field could not acquire first responder status"
+                                .into(),
+                        ));
+                    }
+                    let editor: id = msg_send![view, currentEditor];
+                    if editor == nil {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text field has no active field editor".into(),
+                        ));
+                    }
+                    let ns_text = make_nsstring(text);
+                    let _: () = msg_send![editor, insertText: ns_text];
+                    release_object(ns_text);
+                    Ok(())
+                }
+                WidgetKind::TextArea => {
+                    let text_view: id = msg_send![view, documentView];
+                    if text_view == nil {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text area has no document view".into(),
+                        ));
+                    }
+                    let is_editable: BOOL = msg_send![text_view, isEditable];
+                    if is_editable == NO {
+                        return Err(GuiError::Backend(
+                            "e2e.type_text: text view is not editable".into(),
+                        ));
+                    }
+                    let window: id = msg_send![view, window];
+                    if window != nil {
+                        let _: BOOL = msg_send![window, makeFirstResponder: text_view];
+                    }
+                    let ns_text = make_nsstring(text);
+                    let _: () = msg_send![text_view, insertText: ns_text];
+                    release_object(ns_text);
+                    Ok(())
+                }
+                _ => Err(GuiError::UnsupportedWidget("e2e.type_text")),
+            }
+        }
+    }
+
+    /// In-process text insertion hook for an arbitrary AppKit view handle.
+    pub fn insert_text_view(view: id, text: &str) -> GuiResult<()> {
+        if text.contains('\0') {
+            return Err(GuiError::Backend(
+                "e2e.invalid_argument: Cocoa text cannot contain NUL".into(),
+            ));
+        }
+        if view == nil {
+            return Err(GuiError::Backend("Cocoa insertText: nil view".into()));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let ns_text = make_nsstring(text);
+            let _: () = msg_send![view, insertText: ns_text];
+            release_object(ns_text);
+        }
+        Ok(())
+    }
+
+    /// Synthesizes an AppKit `keyDown:` event for a target widget.
+    pub fn key_down(
+        &mut self,
+        widget_id: WidgetId,
+        key: &str,
+        modifiers: NSEventModifierFlags,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let (target_view, window) = if kind == WidgetKind::Window {
+                let content: id = msg_send![view, contentView];
+                (content, view)
+            } else {
+                let win: id = msg_send![view, window];
+                (view, win)
+            };
+            let window_num: isize = if window != nil {
+                msg_send![window, windowNumber]
+            } else {
+                0
+            };
+            if window != nil && target_view != nil {
+                let _: BOOL = msg_send![window, makeFirstResponder: target_view];
+            }
+            let event = create_cocoa_key_event(NS_EVENT_TYPE_KEY_DOWN, key, modifiers, window_num);
+            if event == nil {
+                return Err(GuiError::Backend("Cocoa: failed to create key event".into()));
+            }
+            if target_view != nil {
+                let _: () = msg_send![target_view, keyDown: event];
+            } else if window != nil {
+                let _: () = msg_send![window, sendEvent: event];
+            }
+        }
+        Ok(())
+    }
+
+    /// Synthesizes an AppKit `keyUp:` event for a target widget.
+    pub fn key_up(
+        &mut self,
+        widget_id: WidgetId,
+        key: &str,
+        modifiers: NSEventModifierFlags,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let (target_view, window) = if kind == WidgetKind::Window {
+                let content: id = msg_send![view, contentView];
+                (content, view)
+            } else {
+                let win: id = msg_send![view, window];
+                (view, win)
+            };
+            let window_num: isize = if window != nil {
+                msg_send![window, windowNumber]
+            } else {
+                0
+            };
+            let event = create_cocoa_key_event(NS_EVENT_TYPE_KEY_UP, key, modifiers, window_num);
+            if event == nil {
+                return Err(GuiError::Backend("Cocoa: failed to create key event".into()));
+            }
+            if target_view != nil {
+                let responds: BOOL = msg_send![target_view, respondsToSelector: sel!(keyUp:)];
+                if responds == YES {
+                    let _: () = msg_send![target_view, keyUp: event];
+                }
+            } else if window != nil {
+                let _: () = msg_send![window, sendEvent: event];
+            }
+        }
+        Ok(())
+    }
+
+    /// Synthesizes a paired key-down and key-up stroke using shortcut syntax (e.g. `"Ctrl+S"` or `"Return"`).
+    pub fn synthesize_key_stroke(&mut self, widget_id: WidgetId, stroke: &str) -> GuiResult<()> {
+        let (key, modifiers) = shortcut_parts(stroke);
+        let key_str = if key.is_empty() { stroke } else { &key };
+        self.key_down(widget_id, key_str, modifiers)?;
+        self.key_up(widget_id, key_str, modifiers)?;
+        Ok(())
+    }
+
+    /// In-process key down synthesis hook for an arbitrary AppKit view handle.
+    pub fn key_down_view(view: id, key: &str, modifiers: NSEventModifierFlags) -> GuiResult<()> {
+        if view == nil {
+            return Err(GuiError::Backend("Cocoa keyDown: nil view".into()));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let window: id = msg_send![view, window];
+            let window_num: isize = if window != nil {
+                msg_send![window, windowNumber]
+            } else {
+                0
+            };
+            let event = create_cocoa_key_event(NS_EVENT_TYPE_KEY_DOWN, key, modifiers, window_num);
+            if event == nil {
+                return Err(GuiError::Backend("Cocoa: failed to create key event".into()));
+            }
+            let _: () = msg_send![view, keyDown: event];
+        }
+        Ok(())
+    }
+
+    /// Captures any registered widget (window, control, or container) in-process to top-down RGBA pixels.
+    pub fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let entry = self.native(widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if entry.kind == WidgetKind::Window {
+                capture_window_handle_rgba_internal(entry.view, false)
+            } else {
+                capture_view_rgba_internal(entry.outer_view())
+            }
+        }
+    }
+
+    /// Captures an AppKit window by widget id, optionally including window decorations/frame.
+    pub fn capture_window_rgba(
+        &self,
+        widget_id: WidgetId,
+        frame_inclusive: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let entry = self.native(widget_id)?;
+        if entry.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("capture_window"));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { capture_window_handle_rgba_internal(entry.view, frame_inclusive) }
+    }
+
+    /// Captures the modal sheet attached to a window widget, if one is currently presented.
+    pub fn capture_sheet_rgba(
+        &self,
+        window_widget_id: WidgetId,
+        frame_inclusive: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let entry = self.native(window_widget_id)?;
+        if entry.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("capture_sheet"));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let sheet: id = msg_send![entry.view, attachedSheet];
+            if sheet == nil {
+                return Err(GuiError::Backend(
+                    "Cocoa capture: no sheet is attached to the specified window".into(),
+                ));
+            }
+            capture_window_handle_rgba_internal(sheet, frame_inclusive)
+        }
+    }
+
+    /// Captures an AppKit panel (e.g. shared color, font, or file panel) in-process.
+    pub fn capture_panel_rgba(
+        panel: id,
+        frame_inclusive: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { capture_window_handle_rgba_internal(panel, frame_inclusive) }
+    }
+
+    /// In-process capture hook for an arbitrary AppKit view handle.
+    pub fn capture_view_rgba(view: id) -> GuiResult<(u32, u32, Vec<u8>)> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { capture_view_rgba_internal(view) }
+    }
+
+    /// In-process capture hook for an AppKit window handle (including panels and sheets).
+    pub fn capture_window_handle_rgba(
+        window: id,
+        frame_inclusive: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { capture_window_handle_rgba_internal(window, frame_inclusive) }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_ready_widget(&self, widget_id: WidgetId) -> GuiResult<&NativeWidget> {
+        let entry = self.native(widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if entry.kind == WidgetKind::Window {
+                let is_visible: BOOL = msg_send![entry.view, isVisible];
+                let frame: NSRect = msg_send![entry.view, frame];
+                if is_visible == NO || frame.size.width <= 0.0 || frame.size.height <= 0.0 {
+                    return Err(GuiError::Backend(
+                        "e2e.readiness: Cocoa window is hidden or unallocated".into(),
+                    ));
+                }
+            } else {
+                let window: id = msg_send![entry.view, window];
+                let hidden: BOOL = msg_send![entry.view, isHiddenOrHasHiddenAncestor];
+                let frame: NSRect = msg_send![entry.view, frame];
+                let enabled: BOOL = if is_control(entry.kind) {
+                    msg_send![entry.view, isEnabled]
+                } else {
+                    YES
+                };
+                if window == nil
+                    || hidden == YES
+                    || enabled == NO
+                    || frame.size.width <= 0.0
+                    || frame.size.height <= 0.0
+                {
+                    return Err(GuiError::Backend(
+                        "e2e.readiness: Cocoa target is hidden, disabled, or unallocated".into(),
+                    ));
+                }
+            }
+        }
+        Ok(entry)
+    }
+
+    /// Sets the placeholder / hint text on a text input control (B-806).
+    pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let entry = self.native(widget_id)?;
+        if entry.kind != WidgetKind::TextInput {
+            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+        }
+        let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let value = make_nsstring(text);
+            let _: () = msg_send![view, setPlaceholderString: value];
+            release_object(value);
+        }
+        Ok(())
+    }
+}
+
+impl nrg_core::ui::TextMeasure for MacosBackend {
+    fn measure_text(
+        &self,
+        widget_id: nrg_core::widgets::WidgetId,
+        known_dimensions: taffy::geometry::Size<Option<f32>>,
+        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
+    ) -> Option<taffy::geometry::Size<f32>> {
+        let _ = (widget_id, known_dimensions, available_space);
+        None
+    }
+}
+
+impl Backend for MacosBackend {
+    fn backend_name(&self) -> &'static str {
+        "cocoa"
+    }
+
+    fn capture_window_rgba(
+        &self,
+        widget_id: WidgetId,
+        include_decorations: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        MacosBackend::capture_window_rgba(self, widget_id, include_decorations)
+    }
+
+    fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        MacosBackend::capture_widget_rgba(self, widget_id)
+    }
+
+    type NativeHandle = VulkanCanvasHandle;
+
+    fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
+        if self.widgets.contains_key(&spec.id) {
+            return Err(GuiError::Backend(format!(
+                "macOS backend: widget {} already exists",
+                spec.id.0
+            )));
+        }
+
+        let frame = Frame::for_spec(spec);
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        let view = unsafe { create_native_view(spec, frame)? };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        let event_object = unsafe { wire_events(spec, view)? };
+        let (wrapper, companion) = if spec.kind == WidgetKind::SpinBox {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            let (wrapper, field) = unsafe { compose_spin_box(view, frame) };
+            (Some(wrapper), Some(field))
+        } else {
+            (None, None)
+        };
+        self.widgets.insert(
+            spec.id,
+            NativeWidget {
+                view,
+                scroll_view: None,
+                scroll_vertical: false,
+                scroll_horizontal: false,
+                kind: spec.kind,
+                parent: None,
+                frame,
+                event_object,
+                wrapper,
+                companion,
+            },
+        );
+        if spec.position.is_some() {
+            self.explicit_positions.insert(spec.id);
+        }
+        if spec
+            .size
+            .is_some_and(|(width, height)| width > 0 && height > 0)
+        {
+            self.explicit_sizes.insert(spec.id);
+        }
+        if matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+            if let Some(direction) = spec.container_direction {
+                self.container_directions.insert(spec.id, direction);
+            }
+            if let Some(gap) = spec.container_gap {
+                self.container_gaps.insert(spec.id, gap);
+            }
+            if let Some(padding) = spec.container_padding {
+                self.container_paddings.insert(spec.id, padding);
+            }
+        }
+        if spec.kind == WidgetKind::SplitPane {
+            self.split_ratios
+                .insert(spec.id, spec.split_ratio.unwrap_or(50).min(100));
+        }
+        if spec.container_scroll_vertical || spec.container_scroll_horizontal {
+            self.set_container_scroll(
+                spec.id,
+                spec.container_scroll_vertical,
+                spec.container_scroll_horizontal,
+            )?;
+        }
+        self.apply_frame(spec.id);
+        // INPUT-001c: a declarative completion list binds exactly as
+        // `set_text_completion_items` would (GTK/Win32 parity).
+        if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
+            let _ = self.set_text_completion_items(spec.id, &spec.completion_items);
+        }
+        // NPC-008c: a declarative `Toolbar` composes its window-owned
+        // `NSToolbar` with the shared rows; a vertical request is the typed
+        // `toolbar_vertical` capability (AppKit has no vertical toolbar).
+        if spec.kind == WidgetKind::Toolbar {
+            if spec.toolbar_orientation == ToolbarOrientation::Vertical {
+                return Err(GuiError::UnsupportedCapability(
+                    "toolbar_vertical".to_owned(),
+                ));
+            }
+            self.create_toolbar(spec.id)?;
+            self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
+        }
+        Ok(())
+    }
+
+    fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let menu: id = msg_send![class!(NSMenu), new];
+            if menu == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSMenu could not be created".to_owned(),
+                ));
+            }
+            // Items are owned by the app, so keep them enabled and let the app
+            // decide their state instead of relying on menu validation.
+            let _: () = msg_send![menu, setAutoenablesItems: false];
+            self.menus.insert(menu_id, menu);
+        }
+        Ok(())
+    }
+
+    fn add_submenu(
+        &mut self,
+        parent_id: MenuId,
+        submenu_id: MenuId,
+        _slot_id: MenuItemId,
+        text: &str,
+    ) -> GuiResult<()> {
+        let Some(parent) = self.menus.get(&parent_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu not found: {}",
+                parent_id.0
+            )));
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let submenu: id = msg_send![class!(NSMenu), new];
+            let item: id = msg_send![class!(NSMenuItem), new];
+            if submenu == nil || item == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSMenu/NSMenuItem could not be created".to_owned(),
+                ));
+            }
+            let _: () = msg_send![submenu, setAutoenablesItems: false];
+            // macOS menus have no mnemonic underlines; strip the shared
+            // `&` access-key marker so the title stays clean (FS-312).
+            let plain =
+                nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Plain);
+            let title = make_nsstring(&plain);
+            let _: () = msg_send![item, setTitle: title];
+            release_object(title);
+            let _: () = msg_send![item, setSubmenu: submenu];
+            let _: () = msg_send![parent, addItem: item];
+            // The parent menu retains the item; the backend retains the submenu.
+            release_object(item);
+            self.menus.insert(submenu_id, submenu);
+        }
+        Ok(())
+    }
+
+    fn create_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let (key, modifiers) = match shortcut {
+                Some(shortcut) => shortcut_parts(shortcut),
+                None => (String::new(), NSEventModifierFlags::empty()),
+            };
+            // macOS menus have no mnemonic underlines; strip the shared
+            // `&` access-key marker so the title stays clean (FS-312).
+            let plain =
+                nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Plain);
+            let title = make_nsstring(&plain);
+            let key_string = make_nsstring(&key);
+            let uninit: id = msg_send![class!(NSMenuItem), alloc];
+            let item: id = msg_send![
+                uninit,
+                initWithTitle: title,
+                action: sel!(nrgHandleAction:),
+                keyEquivalent: key_string,
+            ];
+            release_object(title);
+            release_object(key_string);
+            if item == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSMenuItem could not be created".to_owned(),
+                ));
+            }
+            let target = make_action_target(ACTION_KIND_MENU_ITEM, menu_id.0, item_id.0);
+            let _: () = msg_send![item, setTarget: target];
+            let _: () = msg_send![item, setKeyEquivalentModifierMask: modifiers];
+            let _: () = msg_send![menu, addItem: item];
+            self.menu_item_targets.insert((menu_id, item_id), target);
+            self.menu_items.insert((menu_id, item_id), item);
+        }
+        Ok(())
+    }
+
+    fn set_menu_item_enabled(&mut self, item_id: MenuItemId, enabled: bool) -> GuiResult<()> {
+        let Some(item) = self
+            .menu_items
+            .iter()
+            .find(|((_, stored), _)| *stored == item_id)
+            .map(|(_, item)| *item)
+        else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // `cocoa` 0.26 has no `NSMenuItem::setEnabled_` helper, so send
+            // the AppKit message directly (same pattern as the other menu
+            // calls in this file).
+            let _: () = msg_send![item, setEnabled: enabled];
+        }
+        Ok(())
+    }
+
+    fn attach_menu_to_window(&mut self, _window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // macOS has a single application menu bar; the attached menu
+            // becomes it (per-window menu bars do not exist).
+            let _: () = msg_send![self.app, setMainMenu: menu];
+        }
+        Ok(())
+    }
+
+    fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // AppKit hit-tests the right-click to the view under the pointer
+            // and shows that view's `menu`, so the widget's native object is
+            // the hop from a right-click back to its `WidgetId` (COCOA-005).
+            // Selecting an entry runs the same `ACTION_KIND_MENU_ITEM` target
+            // as the menu bar and queues `MenuItemSelected`.
+            let target = if kind == WidgetKind::Window {
+                // `NSWindow` has no menu; the content view carries it.
+                msg_send![view, contentView]
+            } else {
+                view
+            };
+            if target == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: widget has no view for a context menu".to_owned(),
+                ));
+            }
+            let _: () = msg_send![target, setMenu: menu];
+            // Collection widgets do their hit-testing in a table inside a
+            // scroll view, so the rows take the same menu.
+            if let Some(table) = collection_view(widget_id) {
+                let _: () = msg_send![table, setMenu: menu];
+            }
+        }
+        self.context_menus.insert(widget_id, menu_id);
+        Ok(())
+    }
+
+    fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match kind {
+                WidgetKind::Window => {
+                    let title = make_nsstring(text);
+                    let _: () = msg_send![view, setTitle: title];
+                    release_object(title);
+                }
+                WidgetKind::LinkLabel => apply_link_title(view, text),
+                WidgetKind::Button
+                | WidgetKind::Checkbox
+                | WidgetKind::RadioButton
+                | WidgetKind::FileChooserDialog
+                | WidgetKind::AlertDialog
+                | WidgetKind::ColorDialog
+                | WidgetKind::FontDialog => {
+                    let label = make_nsstring(text);
+                    let _: () = msg_send![view, setTitle: label];
+                    release_object(label);
+                    if kind == WidgetKind::AlertDialog {
+                        // Keep the modal message in sync with the button title.
+                        ALERT_INFO.with(|map| {
+                            if let Some(entry) = map.borrow_mut().get_mut(&widget_id.0) {
+                                entry.0 = text.to_owned();
+                            }
+                        });
+                    }
+                }
+                WidgetKind::Label | WidgetKind::TextInput => {
+                    let value = make_nsstring(text);
+                    let _: () = msg_send![view, setStringValue: value];
+                    release_object(value);
+                }
+                WidgetKind::ComboBox => {
+                    if text.contains('|') {
+                        let items: Vec<String> = text.split('|').map(|s| s.to_string()).collect();
+                        populate_combo_items(view, &items);
+                        if let Some(first) = items.first() {
+                            let value = make_nsstring(first);
+                            let _: () = msg_send![view, setStringValue: value];
+                            release_object(value);
+                        }
+                    } else {
+                        let value = make_nsstring(text);
+                        let _: () = msg_send![view, setStringValue: value];
+                        release_object(value);
+                    }
+                }
+                WidgetKind::TextArea => {
+                    let document: id = msg_send![view, documentView];
+                    if document == nil {
+                        return Err(GuiError::UnsupportedWidget("set_text"));
+                    }
+                    let value = make_nsstring(text);
+                    let _: () = msg_send![document, setString: value];
+                    release_object(value);
+                }
+                WidgetKind::GroupBox => {
+                    let value = make_nsstring(text);
+                    let _: () = msg_send![view, setTitle: value];
+                    release_object(value);
+                }
+                _ => return Err(GuiError::UnsupportedWidget("set_text")),
+            }
+        }
+        Ok(())
+    }
+
+    fn set_text_selection(
+        &mut self,
+        widget_id: WidgetId,
+        start: usize,
+        end: usize,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::TextSelection)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match kind {
+                WidgetKind::TextInput => {
+                    // AppKit keeps a text field's selection in the field
+                    // editor, which exists while the field is being edited.
+                    let mut editor: id = msg_send![view, currentEditor];
+                    if editor == nil {
+                        // Not editing yet: install the field editor through
+                        // the window so the selection has somewhere to live
+                        // (the FS-312 rename prompt preselects the basename
+                        // while it takes focus).
+                        let window: id = msg_send![view, window];
+                        if window == nil {
+                            return Err(GuiError::Backend(
+                                "macOS backend: a text field outside a window has no field editor \
+                                 for a selection"
+                                    .to_owned(),
+                            ));
+                        }
+                        let _: BOOL = msg_send![window, makeFirstResponder: view];
+                        editor = msg_send![view, currentEditor];
+                    }
+                    if editor == nil {
+                        return Err(GuiError::Backend(
+                            "macOS backend: the text field has no field editor for a selection"
+                                .to_owned(),
+                        ));
+                    }
+                    let text = nsstring_to_string(msg_send![editor, string]);
+                    let range = text_selection_range(&text, start, end);
+                    let _: () = msg_send![editor, setSelectedRange: range];
+                }
+                WidgetKind::TextArea => {
+                    let text_view: id = msg_send![view, documentView];
+                    if text_view == nil {
+                        return Err(GuiError::Backend(
+                            "macOS backend: the text area has no text view".to_owned(),
+                        ));
+                    }
+                    let text = nsstring_to_string(msg_send![text_view, string]);
+                    let range = text_selection_range(&text, start, end);
+                    let _: () = msg_send![text_view, setSelectedRange: range];
+                    // A text view always carries a selection, so keep the
+                    // range on screen the way a user-driven selection would.
+                    let _: () = msg_send![text_view, scrollRangeToVisible: range];
+                }
+                _ => return Err(GuiError::UnsupportedWidget("set_text_selection")),
+            }
+        }
+        Ok(())
+    }
+
+    fn set_text_completion_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[String],
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::TextCompletion)?;
+        let view = self.native(widget_id)?.view;
+        if items.is_empty() {
+            // An empty list turns completion off (shared contract): the
+            // wiring and the field's delegate go away too.
+            COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
+            if let Some(delegate) = self.completion_delegates.remove(&widget_id) {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                unsafe {
+                    let _: () = msg_send![view, setDelegate: nil];
+                    release_object(delegate);
+                }
+            }
+            return Ok(());
+        }
+        COMPLETIONS.with(|map| {
+            map.borrow_mut().insert(
+                widget_id.0,
+                text_completion::CompletionWiring {
+                    items: items.to_vec(),
+                    session: text_completion::CompletionSession::default(),
+                },
+            );
+        });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let delegate = *self
+                .completion_delegates
+                .entry(widget_id)
+                .or_insert_with(|| make_completion_delegate(widget_id));
+            // Installing is idempotent: a re-set item list keeps the same
+            // delegate, whose callbacks read the wiring map.
+            let _: () = msg_send![view, setDelegate: delegate];
+        }
+        Ok(())
+    }
+
+    fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let entry = self.native(widget_id)?;
+        if entry.kind != WidgetKind::TextInput {
+            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+        }
+        let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let value = make_nsstring(text);
+            let _: () = msg_send![view, setPlaceholderString: value];
+            release_object(value);
+        }
+        Ok(())
+    }
+
+    fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
+        let entry = self.native(widget_id)?;
+        if entry.kind != WidgetKind::RichText {
+            return Err(GuiError::UnsupportedWidget("set_rich_text_runs"));
+        }
+        let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let doc_view: id = msg_send![view, documentView];
+            let text_view = if doc_view != nil { doc_view } else { view };
+            apply_rich_text_runs(text_view, runs);
+        }
+        Ok(())
+    }
+
+    fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::Checked)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let state = if checked {
+                NS_CONTROL_STATE_ON
+            } else {
+                NS_CONTROL_STATE_OFF
+            };
+            let _: () = msg_send![view, setState: state];
+        }
+        Ok(())
+    }
+
+    fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::Value)?;
+        let companion = self.native(widget_id)?.companion;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![view, setDoubleValue: value as f64];
+            if let Some(field) = companion {
+                // Mirror the stepper's (range-clamped) value.
+                let _: () = msg_send![field, takeIntegerValueFrom: view];
+            }
+        }
+        Ok(())
+    }
+
+    fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::Range)?;
+        let companion = self.native(widget_id)?.companion;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![view, setMinValue: min as f64];
+            let _: () = msg_send![view, setMaxValue: max as f64];
+            if let Some(field) = companion {
+                let _: () = msg_send![field, takeIntegerValueFrom: view];
+            }
+        }
+        Ok(())
+    }
+
+    fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::Step)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match kind {
+                WidgetKind::Slider => {
+                    let _: () = msg_send![view, setAltIncrementValue: step as f64];
+                }
+                WidgetKind::SpinBox => {
+                    let _: () = msg_send![view, setIncrement: step as f64];
+                }
+                // The applicability row contains only Slider and SpinBox.
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::SelectedIndex)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match kind {
+                WidgetKind::ComboBox => {
+                    let count: i64 = msg_send![view, numberOfItems];
+                    if (index as i64) < count {
+                        let _: () = msg_send![view, selectItemAtIndex: index as i64];
+                        let value: id = msg_send![view, itemObjectValueAtIndex: index as i64];
+                        if value != nil {
+                            let _: () = msg_send![view, setStringValue: value];
+                        }
+                    }
+                }
+                WidgetKind::Tabs => {
+                    let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
+                }
+                WidgetKind::DataList | WidgetKind::ListView => {
+                    let table =
+                        collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+                    let index_set = make_index_set(&[index]);
+                    let _: () =
+                        msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+                    let _: () = msg_send![table, scrollRowToVisible: index as i64];
+                }
+                // The applicability row contains only the arms above.
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::TabItems)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // Existing tab-view items are relabelled in place; pages are
+            // created by `attach_view` (label-only items come from the
+            // creation spec), matching the Win32/GTK label contract (B-349).
+            let count: i64 = msg_send![view, numberOfTabViewItems];
+            for index in 0..count.min(items.len() as i64) {
+                let item: id = msg_send![view, tabViewItemAtIndex: index];
+                if item == nil {
+                    continue;
+                }
+                let title = make_nsstring(&items[index as usize]);
+                let _: () = msg_send![item, setLabel: title];
+                release_object(title);
+            }
+        }
+        Ok(())
+    }
+
+    fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::SelectedIndices)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // AppKit reports `MultiSelectionChanged` only while multiple
+            // selection is allowed; the GTK lane switches to
+            // `SelectionMode::Multiple` for a non-empty index set too.
+            if !indices.is_empty() {
+                let _: () = msg_send![table, setAllowsMultipleSelection: YES];
+            }
+            let index_set = make_index_set(indices);
+            let _: () = msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+            if let Some(first) = indices.first() {
+                let _: () = msg_send![table, scrollRowToVisible: *first as i64];
+            }
+        }
+        Ok(())
+    }
+
+    fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::RowDrag)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.drag_source = source;
+            entry.drag_target = target;
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if source || target {
+                register_row_drag_type(table);
+            }
+            if source {
+                let _: () = msg_send![
+                    table,
+                    setDraggingSourceOperationMask: NS_DRAG_OPERATION_MOVE,
+                    forLocal: YES
+                ];
+                let _: () = msg_send![
+                    table,
+                    setDraggingSourceOperationMask: NS_DRAG_OPERATION_NONE,
+                    forLocal: NO
+                ];
+            }
+        }
+        Ok(())
+    }
+
+    fn set_file_drop_target(&mut self, widget_id: WidgetId, _enabled: bool) -> GuiResult<()> {
+        self.native(widget_id)?;
+        Ok(())
+    }
+
+    fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        self.native(widget_id)?;
+        if let Some(entry) = self.widgets.get_mut(&widget_id) {
+            entry.frame.width = width;
+            entry.frame.height = height;
+        }
+        // Non-positive sizes are "no preference" (Win32/GTK parity): the
+        // automatic flow sizes the widget again.
+        if width > 0 && height > 0 {
+            self.explicit_sizes.insert(widget_id);
+        } else {
+            self.explicit_sizes.remove(&widget_id);
+        }
+        self.apply_frame(widget_id);
+        self.reflow_from(widget_id);
+        Ok(())
+    }
+
+    fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        let entry = self.widgets.get(&widget_id)?;
+        if matches!(
+            entry.kind,
+            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+        ) {
+            return None;
+        }
+        if entry.kind == WidgetKind::Toolbar {
+            return Some((0, 0));
+        }
+        if entry.kind == WidgetKind::SpinBox {
+            return Some(spin_box_natural_size(entry));
+        }
+        let (default_w, default_h) = default_size(entry.kind);
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+        let width = if fitting.width > 0.0 {
+            fitting.width.ceil() as i32
+        } else {
+            default_w
+        };
+        let height = if fitting.height > 0.0 {
+            fitting.height.ceil() as i32
+        } else {
+            default_h
+        };
+        Some((width, height))
+    }
+
+    fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::DataListItems)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let update = with_collection(widget_id, |entry| {
+            // The columned contract (WINWIDGET-012) owns its own rows; these
+            // items stay ready for when an empty column list returns the
+            // widget to the shipped single-column contract, where they are
+            // the display rows a keyed apply splices (DX-009).
+            if let CollectionRows::List {
+                items: slot,
+                columns,
+                ..
+            } = &mut entry.rows
+            {
+                let update = if columns.is_empty() {
+                    match row_splice(&single_cell_rows(slot), &single_cell_rows(items)) {
+                        Some(splice) => FlatRowsUpdate::Splice(splice),
+                        None => FlatRowsUpdate::Noop,
+                    }
+                } else {
+                    // The columned display reads `list_rows`, not these items.
+                    FlatRowsUpdate::Noop
+                };
+                *slot = items.to_vec();
+                update
+            } else {
+                entry.rows = CollectionRows::List {
+                    items: items.to_vec(),
+                    columns: Vec::new(),
+                    rows: Vec::new(),
+                };
+                FlatRowsUpdate::Reload
+            }
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            apply_flat_rows_update(table, update);
+        }
+        Ok(())
+    }
+
+    fn set_list_columns(&mut self, widget_id: WidgetId, columns: &[ColumnSpec]) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ListViewColumns)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.rows.set_list_columns(columns.to_vec());
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // The shared column model drives the native columns: one
+            // `NSTableColumn` per `ColumnSpec` with its identifier, title and
+            // width, plus the header view that renders the titles.
+            refresh_columns(widget_id, table);
+        }
+        Ok(())
+    }
+
+    fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ListViewRows)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.rows.set_list_rows(rows.to_vec());
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![table, reloadData];
+        }
+        Ok(())
+    }
+
+    fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ClearSelection)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.selection.clear();
+            entry.selection_gesture.reset(&entry.selection);
+        });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // AppKit clears programmatically through the action shape; the
+            // delegate then reports the cleared selection like a user click.
+            let _: () = msg_send![table, deselectAll: nil];
+            let _: () = msg_send![table, setNeedsDisplay: YES];
+        }
+        Ok(())
+    }
+
+    fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::VisibleAnchor)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // The topmost row intersecting the visible rectangle; a table
+            // showing no rows answers `None` instead of guessing an index.
+            let visible: NSRect = msg_send![table, visibleRect];
+            let rows: NSRange = msg_send![table, rowsInRect: visible];
+            if rows.length == 0 {
+                return Ok(None);
+            }
+            Ok(Some(rows.location as usize))
+        }
+    }
+
+    fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::VisibleAnchor)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![table, scrollRowToVisible: index as i64];
+        }
+        Ok(())
+    }
+
+    fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::VisibleAnchor)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; the table is backend-owned and both selectors return scalar geometry/count values.
+        unsafe {
+            let count: i64 = msg_send![table, numberOfRows];
+            if count <= 0 {
+                return Ok(false);
+            }
+            let visible: NSRect = msg_send![table, visibleRect];
+            let rows: NSRange = msg_send![table, rowsInRect: visible];
+            Ok(rows.location.saturating_add(rows.length) >= count as usize)
+        }
+    }
+
+    fn set_data_grid_rows(
+        &mut self,
+        widget_id: WidgetId,
+        rows: Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::DataGridRows)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let update = with_collection(widget_id, |entry| {
+            if let CollectionRows::Grid { rows: slot, model } = &mut entry.rows {
+                // A virtual model's current cells cannot be diffed here:
+                // replacing it with literal rows reloads.
+                let update = if model.is_some() {
+                    *model = None;
+                    FlatRowsUpdate::Reload
+                } else {
+                    match row_splice(slot.as_slice(), &rows) {
+                        Some(splice) => FlatRowsUpdate::Splice(splice),
+                        None => FlatRowsUpdate::Noop,
+                    }
+                };
+                *slot = rows.as_ref().clone();
+                let row_count = slot.len();
+                let col_count = slot.first().map_or(0, |r| r.len());
+                entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
+                entry.selection_gesture.reset(&entry.selection);
+                update
+            } else {
+                let row_count = rows.len();
+                let col_count = rows.first().map_or(0, |r| r.len());
+                entry.rows = CollectionRows::Grid {
+                    rows: rows.as_ref().clone(),
+                    model: None,
+                };
+                entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
+                entry.selection_gesture.reset(&entry.selection);
+                FlatRowsUpdate::Reload
+            }
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match update {
+                FlatRowsUpdate::Splice(splice) => {
+                    // The column count can follow the widest row, so refresh
+                    // the columns before splicing the row data.
+                    sync_columns(widget_id, table);
+                    apply_flat_rows_update(table, FlatRowsUpdate::Splice(splice));
+                }
+                FlatRowsUpdate::Reload => refresh_columns(widget_id, table),
+                FlatRowsUpdate::Noop => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn set_data_grid_model(
+        &mut self,
+        widget_id: WidgetId,
+        model: Box<dyn nrg_core::widgets::DataGridModel>,
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::DataGridModel)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            let row_count = model.row_count();
+            let col_count = model.col_count();
+            entry.rows = CollectionRows::Grid {
+                rows: Vec::new(),
+                model: Some(model),
+            };
+            entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
+            entry.selection_gesture.reset(&entry.selection);
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            reload_grid(widget_id, table);
+        }
+        Ok(())
+    }
+
+    fn set_data_grid_row_height(
+        &mut self,
+        widget_id: WidgetId,
+        row: usize,
+        height: i32,
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::DataGridRowHeight)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.row_heights.insert(row, height);
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let index_set = make_index_set(&[row]);
+            let _: () = msg_send![table, noteHeightOfRowsWithIndexesChanged: index_set];
+        }
+        Ok(())
+    }
+
+    fn set_data_grid_col_width(
+        &mut self,
+        widget_id: WidgetId,
+        col: usize,
+        width: i32,
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::DataGridColWidth)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.col_widths.insert(col, width);
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let identifier = make_nsstring(&column_identifier(col));
+            let column: id = msg_send![table, tableColumnWithIdentifier: identifier];
+            release_object(identifier);
+            if column != nil {
+                let _: () = msg_send![column, setWidth: f64::from(width)];
+            }
+        }
+        Ok(())
+    }
+
+    fn set_data_grid_frozen_panes(
+        &mut self,
+        widget_id: WidgetId,
+        rows: usize,
+        cols: usize,
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::DataGridFrozenPanes)?;
+        if cols > 0 {
+            // A plain `NSTableView` scrolls all columns together; there is no
+            // native frozen-column support to map this to honestly.
+            return Err(GuiError::UnsupportedCapability(
+                "set_data_grid_frozen_panes with frozen columns on macOS (NSTableView cannot freeze columns)"
+                    .to_owned(),
+            ));
+        }
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.frozen_rows = rows;
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // Frozen leading rows stay visible by floating them as group rows
+            // (the native `NSTableView` mechanism for pinned headers).
+            let floats = if rows > 0 { YES } else { NO };
+            let _: () = msg_send![table, setFloatsGroupRows: floats];
+        }
+        Ok(())
+    }
+
+    fn set_data_grid_selection(
+        &mut self,
+        widget_id: WidgetId,
+        selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::DataGridSelection)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.selection.clear();
+            for &(r, c) in selection {
+                entry.selection.insert((r, c));
+            }
+            entry.selection_gesture.reset(&entry.selection);
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![table, setNeedsDisplay: YES];
+            let _: () = msg_send![table, reloadData];
+        }
+        Ok(())
+    }
+
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::TreeItems)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| entry.set_tree_model(items))
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![table, reloadData];
+            let _: () = msg_send![table, expandItem: nil, expandChildren: YES];
+        }
+        Ok(())
+    }
+
+    fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        self.native(widget_id)?;
+        if let Some(entry) = self.widgets.get_mut(&widget_id) {
+            entry.frame.x = x;
+            entry.frame.y = y;
+        }
+        // The container origin is not an absolute anchor (Win32/GTK parity):
+        // `Ui::compute_layout` emits `(0, 0)` for nodes it leaves to the
+        // native container, so only non-origin positions pin the widget.
+        if x != 0 || y != 0 {
+            self.explicit_positions.insert(widget_id);
+        } else {
+            self.explicit_positions.remove(&widget_id);
+        }
+        self.apply_frame(widget_id);
+        self.reflow_from(widget_id);
+        Ok(())
+    }
+
+    fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+        let (view, kind, outer) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind, entry.wrapper.unwrap_or(entry.view))
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if kind == WidgetKind::Window {
+                // `NSWindow` colors itself through `setBackgroundColor:` with
+                // an `NSColor`; it is not an `NSView`, so the layer-backed
+                // path below would send `setWantsLayer:`/`layer` to an object
+                // that does not respond to them and raise an ObjC exception
+                // (which aborts the process across the Rust FFI boundary).
+                let ns_color = make_ns_color(color);
+                let _: () = msg_send![view, setBackgroundColor: ns_color];
+                return Ok(());
+            }
+            if kind == WidgetKind::TextArea {
+                // `NSTextView` paints its own opaque background over any
+                // layer color, so color the text view itself (B-650).
+                let ns_color = make_ns_color(color);
+                let text: id = msg_send![view, documentView];
+                for target in [view, text] {
+                    if target != nil {
+                        let _: () = msg_send![target, setDrawsBackground: YES];
+                        let _: () = msg_send![target, setBackgroundColor: ns_color];
+                    }
+                }
+                return Ok(());
+            }
+            // AppKit views have no background color of their own, so the color
+            // is applied to a layer-backed view (mirrors the Mock/Win32
+            // behaviour of painting behind the widget). Composites such as the
+            // SpinBox paint their wrapper so the whole control is covered.
+            apply_view_background(outer, color)
+        }
+    }
+
+    fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+        self.theme = Some(theme.clone());
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // App-level appearance switches AppKit's own control rendering
+            // (scroll bars, focus rings, menus).
+            apply_app_appearance(self.app, theme.mode);
+        }
+        let widgets: Vec<(WidgetId, WidgetKind, id)> = self
+            .widgets
+            .iter()
+            .map(|(widget_id, widget)| (*widget_id, widget.kind, widget.view))
+            .collect();
+        for (widget_id, kind, view) in widgets {
+            self.apply_widget_theme(widget_id, kind, view);
+        }
+        Ok(())
+    }
+
+    fn set_theme_override(
+        &mut self,
+        widget_id: WidgetId,
+        theme_override: ThemeOverride,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match theme_override {
+                ThemeOverride::Background(color) => apply_view_background(view, color)?,
+                ThemeOverride::Foreground(color) => {
+                    if !theme_text_kind(kind) {
+                        return Err(GuiError::UnsupportedWidget("set_theme_override"));
+                    }
+                    let text = make_ns_color(color);
+                    apply_control_text_color(view, text);
+                }
+                ThemeOverride::FontSize(size) => {
+                    if !theme_text_kind(kind) && !is_control(kind) {
+                        return Err(GuiError::UnsupportedWidget("set_theme_override"));
+                    }
+                    apply_control_font(view, size);
+                }
+                // AppKit control padding is not a portable per-view knob.
+                ThemeOverride::Padding(_) => {
+                    return Err(GuiError::UnsupportedCapability(
+                        "theme override padding".to_owned(),
+                    ))
+                }
+            }
+        }
+        self.theme_overrides
+            .entry(widget_id)
+            .or_default()
+            .push(theme_override);
+        Ok(())
+    }
+
+    fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        self.theme_overrides.remove(&widget_id);
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            clear_view_background(view);
+            if theme_text_kind(kind) {
+                let text: id = msg_send![class!(NSColor), controlTextColor];
+                apply_control_text_color(view, text);
+            }
+            if theme_text_kind(kind) || is_control(kind) {
+                reset_control_font(view);
+            }
+            if kind == WidgetKind::Window {
+                let background: id = msg_send![class!(NSColor), windowBackgroundColor];
+                let _: () = msg_send![view, setBackgroundColor: background];
+            }
+        }
+        // Fall back to the active theme so clearing an override never leaves
+        // the widget unstyled.
+        self.apply_widget_theme(widget_id, kind, view);
+        Ok(())
+    }
+
+    fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+        ensure_property(self.kind_of(widget_id)?, WidgetProperty::AlertLevel)?;
+        ALERT_INFO.with(|map| {
+            let mut map = map.borrow_mut();
+            let entry = map
+                .entry(widget_id.0)
+                .or_insert_with(|| (String::new(), AlertLevel::Info));
+            entry.1 = level;
+        });
+        Ok(())
+    }
+
+    fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::ImageSource)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { apply_image_source(view, source) };
+        Ok(())
+    }
+
+    fn set_file_chooser_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: FileChooserMode,
+    ) -> GuiResult<()> {
+        ensure_property(
+            self.native(widget_id)?.kind,
+            WidgetProperty::FileChooserMode,
+        )?;
+        FILE_CHOOSER_MODES.with(|modes| modes.borrow_mut().insert(widget_id.0, mode));
+        Ok(())
+    }
+
+    fn set_color_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &ColorDialogData,
+    ) -> GuiResult<()> {
+        ensure_property(self.kind_of(widget_id)?, WidgetProperty::ColorDialogData)?;
+        COLOR_DIALOG_DATA.with(|map| map.borrow_mut().insert(widget_id.0, data.clone()));
+        Ok(())
+    }
+
+    fn set_font_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &FontDialogData,
+    ) -> GuiResult<()> {
+        ensure_property(self.kind_of(widget_id)?, WidgetProperty::FontDialogData)?;
+        FONT_DIALOG_DATA.with(|map| map.borrow_mut().insert(widget_id.0, data.clone()));
+        Ok(())
+    }
+
+    fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::ButtonIcon)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match icon {
+                Some(role) => {
+                    let Some(image) = cocoa_stock_image(role) else {
+                        return Err(nrg_core::artprov::unsupported_native_icon(
+                            role,
+                            IconSize::Small,
+                            "no AppKit SF Symbol or NSImageName asset for this role",
+                        ));
+                    };
+                    // Keep the button title visible beside the art: the icon
+                    // is additive, like the GTK/Win32 mappings.
+                    let _: () = msg_send![view, setImagePosition: NS_IMAGE_LEFT];
+                    let _: () = msg_send![view, setImage: image];
+                }
+                None => {
+                    let _: () = msg_send![view, setImage: nil];
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::ImageFit)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { set_native_image_fit(view, fit) };
+        Ok(())
+    }
+
+    fn set_calendar_selected_dates(
+        &mut self,
+        widget_id: WidgetId,
+        dates: &[CalendarDate],
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::CalendarDates)?;
+        if dates.is_empty() {
+            return Err(GuiError::UnsupportedCapability(
+                "calendar_empty_selection".to_owned(),
+            ));
+        }
+        if dates.len() > 1 {
+            return Err(GuiError::UnsupportedCapability(
+                "calendar_multiple_selection".to_owned(),
+            ));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        let native_date = unsafe { appkit_calendar_date(dates[0])? };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![view, setDateValue: native_date];
+        }
+        CALENDAR_VISIBLE_MONTHS.with(|months| {
+            months
+                .borrow_mut()
+                .insert(widget_id.0, (dates[0].year, dates[0].month));
+        });
+        Ok(())
+    }
+
+    fn set_calendar_bounds(
+        &mut self,
+        widget_id: WidgetId,
+        min_date: Option<CalendarDate>,
+        max_date: Option<CalendarDate>,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::CalendarBounds)?;
+        if let (Some(min), Some(max)) = (min_date, max_date) {
+            if min > max {
+                return Err(GuiError::Backend(
+                    "Minimum calendar date must not exceed maximum date".to_owned(),
+                ));
+            }
+        }
+        let min_date: id = match min_date {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            Some(date) => unsafe { appkit_calendar_date(date)? },
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            None => unsafe { msg_send![class!(NSDate), distantPast] },
+        };
+        let max_date: id = match max_date {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            Some(date) => unsafe { appkit_calendar_date(date)? },
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            None => unsafe { msg_send![class!(NSDate), distantFuture] },
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![view, setMinDate: min_date];
+            let _: () = msg_send![view, setMaxDate: max_date];
+        }
+        Ok(())
+    }
+
+    fn set_calendar_first_day_of_week(
+        &mut self,
+        widget_id: WidgetId,
+        first_day: CalendarFirstDayOfWeek,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::CalendarFirstDayOfWeek)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { apply_calendar_first_day(view, first_day) }
+    }
+
+    fn set_calendar_selection_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: CalendarSelectionMode,
+    ) -> GuiResult<()> {
+        let (_, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::CalendarSelectionMode)?;
+        if mode != CalendarSelectionMode::Single {
+            return Err(GuiError::UnsupportedCapability(
+                "calendar_selection_mode".to_owned(),
+            ));
+        }
+        Err(GuiError::UnsupportedCapability(
+            "calendar_empty_selection".to_owned(),
+        ))
+    }
+
+    fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::DateValue)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { apply_date_value(view, iso_date) };
+        Ok(())
+    }
+
+    fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::LinkUrl)?;
+        LINK_URLS.with(|urls| urls.borrow_mut().insert(widget_id.0, url.to_owned()));
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let tip = make_nsstring(url);
+            let _: () = msg_send![view, setToolTip: tip];
+            release_object(tip);
+        }
+        Ok(())
+    }
+
+    fn set_container_direction(
+        &mut self,
+        widget_id: WidgetId,
+        direction: ContainerDirection,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::ContainerDirection)?;
+        if kind == WidgetKind::SplitPane {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                // `NSSplitView.vertical` means "panes side by side".
+                let vertical = if direction == ContainerDirection::Horizontal {
+                    YES
+                } else {
+                    NO
+                };
+                let _: () = msg_send![view, setVertical: vertical];
+            }
+        }
+        // Other containers feed the automatic flow (B-650), which an app's
+        // `Ui::compute_layout` still overrides through explicit geometry.
+        self.container_directions.insert(widget_id, direction);
+        self.reflow_from(widget_id);
+        Ok(())
+    }
+
+    fn set_container_scroll(
+        &mut self,
+        widget_id: WidgetId,
+        vertical: bool,
+        horizontal: bool,
+    ) -> GuiResult<()> {
+        let (view, existing_scroll) = {
+            let entry = self.native(widget_id)?;
+            ensure_property(entry.kind, WidgetProperty::ContainerScroll)?;
+            (entry.view, entry.scroll_view)
+        };
+        let enabled = vertical || horizontal;
+        let scroll_vertical_was_enabled = self.native(widget_id)?.scroll_vertical;
+        if enabled && existing_scroll.is_none() {
+            let frame = self.native(widget_id)?.frame;
+            let rect = NSRect::new(
+                NSPoint::new(0.0, 0.0),
+                NSSize::new(frame.width as f64, frame.height as f64),
+            );
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let scroll: id = msg_send![class!(NSScrollView), alloc];
+                let scroll: id = msg_send![scroll, initWithFrame: rect];
+                if scroll == nil {
+                    return Err(GuiError::Backend(
+                        "macOS backend: NSScrollView could not be created for container".to_owned(),
+                    ));
+                }
+                let superview: id = msg_send![view, superview];
+                let _: () = msg_send![scroll, setAutohidesScrollers: YES];
+                let _: () = msg_send![
+                    scroll,
+                    setHasVerticalScroller: if vertical { YES } else { NO }
+                ];
+                let _: () = msg_send![
+                    scroll,
+                    setHasHorizontalScroller: if horizontal { YES } else { NO }
+                ];
+                let _: () = msg_send![scroll, setDrawsBackground: NO];
+                let _: () = msg_send![scroll, setDocumentView: view];
+                if superview != nil {
+                    let _: () = msg_send![superview, addSubview: scroll];
+                }
+                if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                    entry.scroll_view = Some(scroll);
+                }
+            }
+        } else if !enabled {
+            if let Some(scroll) = existing_scroll {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                unsafe {
+                    let superview: id = msg_send![scroll, superview];
+                    let _: () = msg_send![scroll, setDocumentView: nil];
+                    let _: () = msg_send![scroll, removeFromSuperview];
+                    if superview != nil {
+                        let _: () = msg_send![superview, addSubview: view];
+                    }
+                    release_object(scroll);
+                }
+                if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                    entry.scroll_view = None;
+                }
+            }
+        } else if let Some(scroll) = existing_scroll {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let _: () = msg_send![
+                    scroll,
+                    setHasVerticalScroller: if vertical { YES } else { NO }
+                ];
+                let _: () = msg_send![
+                    scroll,
+                    setHasHorizontalScroller: if horizontal { YES } else { NO }
+                ];
+            }
+        }
+        if let Some(entry) = self.widgets.get_mut(&widget_id) {
+            entry.scroll_vertical = vertical;
+            entry.scroll_horizontal = horizontal;
+        }
+        self.apply_frame(widget_id);
+        if vertical && !scroll_vertical_was_enabled {
+            self.scroll_container_to_top(widget_id);
+        }
+        Ok(())
+    }
+
+    fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ContainerGap)?;
+        // The automatic flow spaces children by this gap (B-650); the shared
+        // taffy sync in `Ui::set_container_gap` covers computed layouts.
+        self.container_gaps.insert(widget_id, gap.max(0));
+        self.reflow_from(widget_id);
+        Ok(())
+    }
+
+    fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ContainerPadding)?;
+        // See `set_container_gap`: the flow insets its content by this.
+        self.container_paddings.insert(widget_id, padding.max(0));
+        self.reflow_from(widget_id);
+        Ok(())
+    }
+
+    fn set_toolbar_items(&mut self, widget_id: WidgetId, items: &[ToolbarItem]) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ToolbarItems)?;
+        self.apply_toolbar_items(widget_id, items, ToolbarOrientation::Horizontal)
+    }
+
+    fn set_toolbar_orientation(
+        &mut self,
+        widget_id: WidgetId,
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ToolbarOrientation)?;
+        if orientation == ToolbarOrientation::Vertical {
+            // AppKit has no vertical toolbar (NPC-008c); horizontal is the
+            // only orientation and needs no native call.
+            return Err(GuiError::UnsupportedCapability(
+                "toolbar_vertical".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::DrawDemoCube)?;
+        Err(Self::not_implemented("draw_demo_cube"))
+    }
+
+    fn set_canvas_scene(
+        &mut self,
+        widget_id: WidgetId,
+        scene: &nrg_core::CanvasScene,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::CanvasScene)?;
+        CANVAS_SCENES.with(|scenes| scenes.borrow_mut().insert(widget_id.0, scene.clone()));
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // Replaying happens in the view's `drawRect:` override.
+            let _: () = msg_send![view, setNeedsDisplay: YES];
+        }
+        Ok(())
+    }
+
+    fn set_canvas_surface(
+        &mut self,
+        widget_id: WidgetId,
+        surface: &nrg_core::CanvasSurface,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::CanvasSurface)?;
+        CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().insert(widget_id.0, surface.clone()));
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // Replaying happens in the view's `drawRect:` override.
+            let _: () = msg_send![view, setNeedsDisplay: YES];
+        }
+        Ok(())
+    }
+
+    fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::NativeHandle)?;
+        Err(Self::not_implemented("native_handle"))
+    }
+
+    fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
+        self.attach_view(parent, child)
+    }
+
+    fn reparent(&mut self, child: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
+        let child_entry = self.native(child)?;
+        let child_view = child_entry.outer_view();
+        let old_parent = child_entry.parent;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![child_view, removeFromSuperview];
+        };
+        if let Some(old_parent) = old_parent {
+            if let Some(order) = self.child_order.get_mut(&old_parent) {
+                order.retain(|id| *id != child);
+            }
+        }
+        self.attach_view(new_parent, child)?;
+        if let Some(old_parent) = old_parent {
+            self.reflow_from(old_parent);
+        }
+        Ok(())
+    }
+
+    fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if kind == WidgetKind::Window {
+                let _: () = msg_send![view, makeKeyAndOrderFront: nil];
+                let _: () = msg_send![self.app, activateIgnoringOtherApps: true];
+                // Watch screen-parameter changes so a display transition
+                // re-reports this window's display (CAP-005c); one observer
+                // per window, installed on first show.
+                self.screen_observers
+                    .entry(widget_id)
+                    .or_insert_with(|| install_display_observer(view));
+                // Attach any `Toolbar` widgets that descend from this window
+                // (NPC-008c): a toolbar added before the window existed (or
+                // before its container entered the window) lands here.
+                self.attach_window_toolbars(widget_id, view);
+            } else if kind == WidgetKind::Toolbar {
+                if let Some(entry) = self.toolbars.get(&widget_id) {
+                    let _: () = msg_send![entry.toolbar, setVisible: YES];
+                }
+            } else {
+                let outer = self.native(widget_id)?.outer_view();
+                let _: () = msg_send![outer, setHidden: NO];
+            }
+        }
+        if kind != WidgetKind::Window && self.hidden_widgets.remove(&widget_id) {
+            self.reflow_from(widget_id);
+        }
+        Ok(())
+    }
+
+    fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if kind == WidgetKind::Window {
+                let _: () = msg_send![view, orderOut: nil];
+            } else if kind == WidgetKind::Toolbar {
+                if let Some(entry) = self.toolbars.get(&widget_id) {
+                    let _: () = msg_send![entry.toolbar, setVisible: NO];
+                }
+            } else {
+                let outer = self.native(widget_id)?.outer_view();
+                let _: () = msg_send![outer, setHidden: YES];
+            }
+        }
+        if kind != WidgetKind::Window && self.hidden_widgets.insert(widget_id) {
+            self.reflow_from(widget_id);
+        }
+        Ok(())
+    }
+
+    fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(entry) = self.widgets.remove(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if let Some(parent) = entry.parent {
+            if let Some(order) = self.child_order.get_mut(&parent) {
+                order.retain(|child| *child != widget_id);
+            }
+        }
+        self.child_order.remove(&widget_id);
+        self.explicit_positions.remove(&widget_id);
+        self.explicit_sizes.remove(&widget_id);
+        self.hidden_widgets.remove(&widget_id);
+        self.container_directions.remove(&widget_id);
+        self.container_gaps.remove(&widget_id);
+        self.container_paddings.remove(&widget_id);
+        self.split_ratios.remove(&widget_id);
+        LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
+        CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
+        CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().remove(&widget_id.0));
+        ALERT_INFO.with(|map| map.borrow_mut().remove(&widget_id.0));
+        CALENDAR_VISIBLE_MONTHS.with(|months| months.borrow_mut().remove(&widget_id.0));
+        COLOR_DIALOG_DATA.with(|map| map.borrow_mut().remove(&widget_id.0));
+        FONT_DIALOG_DATA.with(|map| map.borrow_mut().remove(&widget_id.0));
+        picker_widget_removed(widget_id);
+        COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
+        let toolbar_wiring = TOOLBARS.with(|map| map.borrow_mut().remove(&widget_id.0));
+        self.context_menus.remove(&widget_id);
+        COLLECTIONS.with(|collections| {
+            if let Some(mut entry) = collections.borrow_mut().remove(&widget_id.0) {
+                entry.release_identities();
+            }
+        });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if let Some(wiring) = toolbar_wiring {
+                release_object(wiring.target);
+            }
+            // Detach the completion delegate before releasing it (the AppKit
+            // delegate reference is not zeroing), INPUT-001c.
+            if let Some(delegate) = self.completion_delegates.remove(&widget_id) {
+                let _: () = msg_send![entry.view, setDelegate: nil];
+                release_object(delegate);
+            }
+            if let Some(toolbar) = self.toolbars.remove(&widget_id) {
+                // Window-owned: detach before releasing (NPC-008c).
+                if let Some(window) = toolbar.attached_to {
+                    let _: () = msg_send![window, setToolbar: nil];
+                }
+                release_object(toolbar.delegate);
+                release_object(toolbar.toolbar);
+            }
+            if entry.kind == WidgetKind::Window {
+                // Stop watching screen parameters before the window goes away
+                // (CAP-005c), so the observer cannot see a released window.
+                if let Some(observer) = self.screen_observers.remove(&widget_id) {
+                    uninstall_display_observer(observer);
+                }
+                // Detach window-owned toolbars so no entry keeps a pointer to
+                // the window being released (NPC-008c).
+                let _: () = msg_send![entry.view, setToolbar: nil];
+                for toolbar in self.toolbars.values_mut() {
+                    if toolbar.attached_to == Some(entry.view) {
+                        toolbar.attached_to = None;
+                    }
+                }
+                // Detach the delegate first so closing does not deliver a
+                // `WindowClosed` event for a widget the app already removed.
+                let _: () = msg_send![entry.view, setDelegate: nil];
+                let _: () = msg_send![entry.view, close];
+            } else {
+                let outer_view = entry.outer_view();
+                let _: () = msg_send![outer_view, removeFromSuperview];
+                entry.release_views();
+                if let Some(scroll_view) = entry.scroll_view {
+                    let _: () = msg_send![scroll_view, setDocumentView: nil];
+                    release_object(scroll_view);
+                }
+            }
+            if let Some(event_object) = entry.event_object {
+                release_object(event_object);
+            }
+            release_object(entry.view);
+        }
+        if let Some(parent) = entry.parent {
+            self.reflow_from(parent);
+        }
+        Ok(())
+    }
+
+    fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        if !is_control(kind) {
+            return Err(GuiError::UnsupportedWidget("set_enabled"));
+        }
+        let companion = self.native(widget_id)?.companion;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![view, setEnabled: enabled];
+            if let Some(field) = companion {
+                let _: () = msg_send![field, setEnabled: enabled];
+            }
+        }
+        Ok(())
+    }
+
+    fn set_focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let view = self.native(widget_id)?.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // AppKit routes keyboard focus through the window's first
+            // responder: `acceptsFirstResponder` decides whether the view can
+            // take it and `makeFirstResponder:` applies it (B-224). The
+            // resulting transition is reported like Mock does.
+            let window: id = msg_send![view, window];
+            if window == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: cannot focus a widget without a window".to_owned(),
+                ));
+            }
+            let accepted: BOOL = msg_send![view, acceptsFirstResponder];
+            if accepted == NO {
+                return Err(GuiError::Backend(
+                    "macOS backend: widget does not accept first responder".to_owned(),
+                ));
+            }
+            let previous: id = msg_send![window, firstResponder];
+            let changed: BOOL = msg_send![window, makeFirstResponder: view];
+            if changed == NO {
+                return Err(GuiError::Backend(
+                    "macOS backend: makeFirstResponder failed".to_owned(),
+                ));
+            }
+            if previous != view {
+                let previous_widget = self
+                    .widgets
+                    .iter()
+                    .find_map(|(id, entry)| (entry.view == previous).then_some(*id));
+                if let Some(previous_id) = previous_widget {
+                    self.events.push_back(UiEvent::FocusChanged {
+                        widget_id: previous_id,
+                        focused: false,
+                    });
+                }
+                self.events.push_back(UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
+        let entry = self.native(widget_id)?;
+        let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // `NSControl` opts out of keyboard focus through
+            // `refusesFirstResponder`; `acceptsFirstResponder` derives from
+            // it, which is what `set_focus` checks.
+            let refuses = if focusable { NO } else { YES };
+            let sel = sel!(setRefusesFirstResponder:);
+            let responds: bool = msg_send![view, respondsToSelector: sel];
+            if responds {
+                let _: () = msg_send![view, setRefusesFirstResponder: refuses];
+            }
+            let doc_sel = sel!(documentView);
+            let has_doc: bool = msg_send![view, respondsToSelector: doc_sel];
+            if has_doc {
+                let doc: id = msg_send![view, documentView];
+                if !doc.is_null() {
+                    let doc_responds: bool = msg_send![doc, respondsToSelector: sel];
+                    if doc_responds {
+                        let _: () = msg_send![doc, setRefusesFirstResponder: refuses];
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        if kind == WidgetKind::Image {
+            // `NRGImageView` has no button-style click action; queue the
+            // event a real pointer click produces (PG-101).
+            push_bridged_event(UiEvent::Clicked { widget_id });
+            return Ok(());
+        }
+        if !matches!(
+            kind,
+            WidgetKind::Button
+                | WidgetKind::Checkbox
+                | WidgetKind::RadioButton
+                | WidgetKind::FileChooserDialog
+                | WidgetKind::AlertDialog
+                | WidgetKind::ColorDialog
+                | WidgetKind::FontDialog
+        ) {
+            return Err(GuiError::UnsupportedWidget("activate"));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // Drives the same target/action path a real click uses, which
+            // pushes `Clicked` through the event bridge.
+            let _: () = msg_send![view, performClick: nil];
+        }
+        Ok(())
+    }
+
+    fn theme_capabilities(&self) -> ThemeCapabilities {
+        ThemeCapabilities::all()
+    }
+
+    fn system_theme_mode(&self) -> Option<ThemeMode> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { effective_theme_mode(self.app) }
+    }
+
+    fn art_capabilities(&self) -> ArtCapabilities {
+        // SF Symbols (macOS 11+) cover the role set with pre-11 named-asset
+        // fallbacks; the art does not follow the application's `ThemeMode`.
+        ArtCapabilities::native(true, false)
+    }
+
+    fn display_capabilities(&self) -> nrg_core::DisplayCapabilities {
+        // `NSScreen.screens` enumerates and the screen-parameter observer
+        // bridge reports transitions (CAP-005c).
+        nrg_core::DisplayCapabilities::all()
+    }
+
+    fn gpu_surface_capabilities(&self) -> nrg_core::GpuSurfaceCapabilities {
+        nrg_core::GpuSurfaceCapabilities::none()
+    }
+
+    fn displays(&self) -> GuiResult<Vec<nrg_core::DisplayInfo>> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe { enumerate_displays() }
+    }
+
+    fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        let image = unsafe { cocoa_stock_image(role) };
+        let Some(image) = image else {
+            return Err(nrg_core::artprov::unsupported_native_icon(
+                role,
+                size,
+                "no AppKit SF Symbol or NSImageName asset for this role",
+            ));
+        };
+
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let (width, height, pixels) = nsimage_to_rgba(image, size.pixels())?;
+            Ok(StockIcon {
+                role,
+                size,
+                mode: self
+                    .theme
+                    .as_ref()
+                    .map(|theme| theme.mode)
+                    .unwrap_or(ThemeMode::Light),
+                scale: 1,
+                source: IconSource::Native,
+                width,
+                height,
+                pixels,
+            })
+        }
+    }
+
+    fn data_dir(&self) -> GuiResult<PathBuf> {
+        let home = std::env::var_os("HOME")
+            .ok_or_else(|| GuiError::Backend("macOS backend: HOME is not set".to_owned()))?;
+        Ok(PathBuf::from(home)
+            .join("Library")
+            .join("Application Support"))
+    }
+
+    fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
+            if pasteboard == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSPasteboard is unavailable".to_owned(),
+                ));
+            }
+            let _: isize = msg_send![pasteboard, clearContents];
+            let value = make_nsstring(text);
+            let type_name = make_nsstring(PASTEBOARD_TYPE_STRING);
+            let _: bool = msg_send![pasteboard, setString: value, forType: type_name];
+            release_object(value);
+            release_object(type_name);
+        }
+        Ok(())
+    }
+
+    fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
+            if pasteboard == nil {
+                return Ok(None);
+            }
+            let type_name = make_nsstring(PASTEBOARD_TYPE_STRING);
+            let value: id = msg_send![pasteboard, stringForType: type_name];
+            release_object(type_name);
+            if value == nil {
+                return Ok(None);
+            }
+            let utf8: *const std::os::raw::c_char = msg_send![value, UTF8String];
+            if utf8.is_null() {
+                return Ok(None);
+            }
+            Ok(Some(
+                std::ffi::CStr::from_ptr(utf8)
+                    .to_string_lossy()
+                    .into_owned(),
+            ))
+        }
+    }
+
+    fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let view = self.native(widget_id)?.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let tip = make_nsstring(text);
+            let _: () = msg_send![view, setToolTip: tip];
+            release_object(tip);
+        }
+        Ok(())
+    }
+
+    fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
+        let view = self.native(widget_id)?.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // AppKit merges the override onto the class-derived accessible
+            // object; the shared `Ui` also records it in the widget spec.
+            let value = make_nsstring(name);
+            let _: () = msg_send![view, setAccessibilityLabel: value];
+            release_object(value);
+        }
+        Ok(())
+    }
+
+    fn set_accessible_description(
+        &mut self,
+        widget_id: WidgetId,
+        description: &str,
+    ) -> GuiResult<()> {
+        let view = self.native(widget_id)?.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let value = make_nsstring(description);
+            let _: () = msg_send![view, setAccessibilityHelp: value];
+            release_object(value);
+        }
+        Ok(())
+    }
+
+    fn post_accessible_notification(
+        &mut self,
+        widget_id: WidgetId,
+        notification: AccessibleNotification,
+    ) -> GuiResult<()> {
+        let view = self.native(widget_id)?.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match notification {
+                AccessibleNotification::ValueChanged | AccessibleNotification::TextChanged => {
+                    post_appkit_accessibility_notification(
+                        view,
+                        "NSAccessibilityValueChangedNotification",
+                    );
+                }
+                AccessibleNotification::FocusChanged => {
+                    post_appkit_accessibility_notification(
+                        self.app,
+                        "NSAccessibilityFocusedUIElementChangedNotification",
+                    );
+                }
+                AccessibleNotification::Announcement(text) => {
+                    post_appkit_announcement(view, &text);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn wake_handle(&self) -> Option<std::sync::Arc<dyn Fn() + Send + Sync>> {
+        let wake_flag = Arc::clone(&self.wake_flag);
+        Some(std::sync::Arc::new(move || {
+            wake_flag.store(true, Ordering::SeqCst);
+            #[link(name = "CoreFoundation", kind = "framework")]
+            extern "C" {
+                fn CFRunLoopGetMain() -> *mut core::ffi::c_void;
+                fn CFRunLoopWakeUp(rl: *mut core::ffi::c_void);
+            }
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let main_rl = CFRunLoopGetMain();
+                if !main_rl.is_null() {
+                    CFRunLoopWakeUp(main_rl);
+                }
+            }
+        }))
+    }
+
+    fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        if self.wake_flag.swap(false, Ordering::SeqCst) {
+            return Ok(Some(UiEvent::TasksPending));
+        }
+        self.pump_native_events();
+        if self.wake_flag.swap(false, Ordering::SeqCst) {
+            return Ok(Some(UiEvent::TasksPending));
+        }
+        Ok(self.events.pop_front())
+    }
+
+    fn wait_event(&mut self) -> GuiResult<UiEvent> {
+        loop {
+            if self.wake_flag.swap(false, Ordering::SeqCst) {
+                return Ok(UiEvent::TasksPending);
+            }
+            if let Some(event) = self.events.pop_front() {
+                return Ok(event);
+            }
+            self.pump_native_events();
+            if self.wake_flag.swap(false, Ordering::SeqCst) {
+                return Ok(UiEvent::TasksPending);
+            }
+            if let Some(event) = self.events.pop_front() {
+                return Ok(event);
+            }
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let is_main: Bool = msg_send![class!(NSThread), isMainThread];
+                if is_main.as_bool() {
+                    let distant_future: id = msg_send![class!(NSDate), distantFuture];
+                    let event: id = msg_send![
+                        self.app,
+                        nextEventMatchingMask: u64::MAX,
+                        untilDate: distant_future,
+                        inMode: self.run_loop_mode,
+                        dequeue: true,
+                    ];
+                    if event != nil {
+                        let _: () = msg_send![self.app, sendEvent: event];
+                    }
+                } else {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+            for event in drain_bridged_events() {
+                if let UiEvent::WindowResized {
+                    widget_id,
+                    width,
+                    height,
+                } = event
+                {
+                    if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                        entry.frame.width = width;
+                        entry.frame.height = height;
+                    }
+                    self.reflow_from(widget_id);
+                }
+                self.events.push_back(event);
+            }
+        }
+    }
+
+    fn set_close_guard(&mut self, widget_id: WidgetId, guarded: bool) -> GuiResult<()> {
+        let Some(entry) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if entry.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_close_guard"));
+        }
+        let Some(delegate) = entry.event_object else {
+            return Err(GuiError::Backend(
+                "macOS backend: window close delegate is unavailable".to_owned(),
+            ));
+        };
+        // SAFETY: The retained window delegate belongs to this live window and AppKit callbacks run on the main thread.
+        unsafe {
+            (*delegate).set_ivar("nrgCloseGuard", u64::from(guarded));
+        }
+        Ok(())
+    }
+
+    fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let alert: id = msg_send![class!(NSAlert), alloc];
+            let alert: id = msg_send![alert, init];
+            if alert == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSAlert could not be created".to_owned(),
+                ));
+            }
+            let title_text = make_nsstring(title);
+            let message_text = make_nsstring(message);
+            let yes = make_nsstring("Yes");
+            let no = make_nsstring("No");
+            let _: () = msg_send![alert, setMessageText: title_text];
+            let _: () = msg_send![alert, setInformativeText: message_text];
+            let _: id = msg_send![alert, addButtonWithTitle: yes];
+            let _: id = msg_send![alert, addButtonWithTitle: no];
+            // App-modal, matching the Win32 `MessageBoxW` implementation.
+            let response: i64 = msg_send![alert, runModal];
+            let _: () = msg_send![alert, release];
+            release_object(title_text);
+            release_object(message_text);
+            release_object(yes);
+            release_object(no);
+            self.events.push_back(UiEvent::DialogResponse {
+                token,
+                confirmed: response == NS_ALERT_FIRST_BUTTON_RETURN,
+            });
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_capability(
+        &self,
+        widget_id: WidgetId,
+        operation: nrg_core::e2e::Operation,
+    ) -> GuiResult<nrg_core::e2e::Capability> {
+        use nrg_core::e2e::{Capability, InputMode, Operation};
+        let entry = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let supported = match operation {
+            Operation::Click => matches!(
+                entry.kind,
+                WidgetKind::Button | WidgetKind::LinkLabel
+            ),
+            Operation::TypeText => matches!(
+                entry.kind,
+                WidgetKind::TextInput | WidgetKind::TextArea
+            ),
+            Operation::Check | Operation::Checked => entry.kind == WidgetKind::Checkbox,
+            Operation::Text => matches!(
+                entry.kind,
+                WidgetKind::Button
+                    | WidgetKind::TextInput
+                    | WidgetKind::TextArea
+                    | WidgetKind::Label
+                    | WidgetKind::Checkbox
+                    | WidgetKind::RadioButton
+                    | WidgetKind::Window
+            ),
+            Operation::Press => matches!(
+                entry.kind,
+                WidgetKind::Canvas
+                    | WidgetKind::TextInput
+                    | WidgetKind::TextArea
+                    | WidgetKind::Image
+            ),
+            _ => false,
+        };
+        Ok(if supported {
+            Capability::Supported {
+                mode: InputMode::SemanticNative,
+            }
+        } else {
+            Capability::Unsupported {
+                reason: format!(
+                    "{} has no demonstrated Cocoa mapping for {:?}",
+                    operation.name(),
+                    entry.kind
+                ),
+            }
+        })
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let entry = self.e2e_ready_widget(widget_id)?;
+        if !matches!(entry.kind, WidgetKind::Button | WidgetKind::LinkLabel) {
+            return Err(GuiError::UnsupportedWidget("e2e.click"));
+        }
+        self.perform_click(widget_id)
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let _ = self.e2e_ready_widget(widget_id)?;
+        self.insert_text(widget_id, text)
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+        let entry = self.e2e_ready_widget(widget_id)?;
+        if entry.kind != WidgetKind::Checkbox {
+            return Err(GuiError::UnsupportedWidget("e2e.check"));
+        }
+        let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let current_state: i64 = msg_send![view, state];
+            let is_checked = current_state == NS_CONTROL_STATE_ON;
+            if is_checked != checked {
+                let _: () = msg_send![view, performClick: nil];
+                let state = if checked {
+                    NS_CONTROL_STATE_ON
+                } else {
+                    NS_CONTROL_STATE_OFF
+                };
+                let _: () = msg_send![view, setState: state];
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_text(&self, widget_id: WidgetId) -> GuiResult<String> {
+        let entry = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            match entry.kind {
+                WidgetKind::TextInput | WidgetKind::Label => {
+                    let str_obj: id = msg_send![entry.view, stringValue];
+                    Ok(nsstring_to_string(str_obj))
+                }
+                WidgetKind::TextArea => {
+                    let doc: id = msg_send![entry.view, documentView];
+                    if doc == nil {
+                        return Err(GuiError::UnsupportedWidget("e2e.text"));
+                    }
+                    let str_obj: id = msg_send![doc, string];
+                    Ok(nsstring_to_string(str_obj))
+                }
+                WidgetKind::Button
+                | WidgetKind::Checkbox
+                | WidgetKind::RadioButton
+                | WidgetKind::Window => {
+                    let str_obj: id = msg_send![entry.view, title];
+                    Ok(nsstring_to_string(str_obj))
+                }
+                _ => Err(GuiError::UnsupportedWidget("e2e.text")),
+            }
+        }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_checked(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let entry = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if entry.kind != WidgetKind::Checkbox {
+            return Err(GuiError::UnsupportedWidget("e2e.checked"));
+        }
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let state: i64 = msg_send![entry.view, state];
+            Ok(state == NS_CONTROL_STATE_ON)
+        }
+    }
+
+    #[cfg(feature = "e2e")]
+    fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        self.poll_event()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Mutex, MutexGuard};
+
+    use super::*;
+    use nrg_core::widgets::ALL_KINDS;
+
+    #[test]
+    fn scroll_document_extent_tracks_only_enabled_axes() {
+        let viewport = Frame {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 80,
+        };
+        let children = [Frame {
+            x: 5,
+            y: 20,
+            width: 140,
+            height: 90,
+        }];
+
+        assert_eq!(
+            scroll_document_size(viewport, &children, true, true),
+            (145, 110)
+        );
+        assert_eq!(
+            scroll_document_size(viewport, &children, true, false),
+            (100, 110)
+        );
+        assert_eq!(
+            scroll_document_size(viewport, &children, false, true),
+            (145, 80)
+        );
+        assert_eq!(
+            scroll_document_size(viewport, &children, false, false),
+            (100, 80)
+        );
+    }
+
+    #[test]
+    fn cover_source_rect_crops_the_overflowing_image_axis() {
+        let wide = image_cover_source_rect(NSSize::new(200.0, 100.0), NSSize::new(100.0, 100.0))
+            .expect("positive image and bounds sizes");
+        assert_eq!(wide.origin, NSPoint::new(50.0, 0.0));
+        assert_eq!(wide.size, NSSize::new(100.0, 100.0));
+
+        let tall = image_cover_source_rect(NSSize::new(100.0, 200.0), NSSize::new(100.0, 100.0))
+            .expect("positive image and bounds sizes");
+        assert_eq!(tall.origin, NSPoint::new(0.0, 50.0));
+        assert_eq!(tall.size, NSSize::new(100.0, 100.0));
+    }
+
+    #[test]
+    fn each_image_fit_has_an_appkit_scaling_mode() {
+        for fit in [
+            ImageFit::Contain,
+            ImageFit::Cover,
+            ImageFit::Fill,
+            ImageFit::None,
+        ] {
+            assert!(
+                ns_image_scaling(fit).is_some(),
+                "{fit:?} should have an NSImageScaling mode"
+            );
+        }
+    }
+
+    /// Every portable role resolves to a concrete AppKit accessibility role
+    /// identifier (the values behind the `NSAccessibilityRole` constants).
+    #[test]
+    fn every_portable_role_maps_to_an_appkit_role_identifier() {
+        let roles = [
+            AccessibleRole::Window,
+            AccessibleRole::Container,
+            AccessibleRole::Dialog,
+            AccessibleRole::Alert,
+            AccessibleRole::Label,
+            AccessibleRole::Button,
+            AccessibleRole::CheckBox,
+            AccessibleRole::RadioButton,
+            AccessibleRole::Slider,
+            AccessibleRole::SpinBox,
+            AccessibleRole::ProgressBar,
+            AccessibleRole::Separator,
+            AccessibleRole::Group,
+            AccessibleRole::TabList,
+            AccessibleRole::Image,
+            AccessibleRole::DatePicker,
+            AccessibleRole::Link,
+            AccessibleRole::TextInput,
+            AccessibleRole::TextArea,
+            AccessibleRole::ComboBox,
+            AccessibleRole::List,
+            AccessibleRole::Tree,
+            AccessibleRole::Table,
+            AccessibleRole::SplitPane,
+            AccessibleRole::Canvas,
+        ];
+
+        for role in roles {
+            let identifier = ns_role_string(role);
+            assert!(
+                identifier.starts_with("AX"),
+                "{role:?} mapped to non-AppKit role {identifier}"
+            );
+        }
+        // `Canvas` intentionally shares the graphic role with `Image`,
+        // matching the Win32 MSAA mapping (`ROLE_SYSTEM_GRAPHIC` for both).
+        assert_eq!(
+            ns_role_string(AccessibleRole::Canvas),
+            ns_role_string(AccessibleRole::Image)
+        );
+    }
+
+    /// Role overrides are scoped to the kinds where AppKit derives no honest
+    /// role; standard controls keep their class-derived role (CAP-001
+    /// non-goal: no portable role overrides where the platform derives one).
+    #[test]
+    fn role_overrides_are_scoped_to_underived_roles() {
+        assert_eq!(
+            role_override_for_kind(WidgetKind::Container),
+            Some("AXGroup")
+        );
+        assert_eq!(role_override_for_kind(WidgetKind::Canvas), Some("AXImage"));
+        assert_eq!(
+            role_override_for_kind(WidgetKind::LinkLabel),
+            Some("AXLink")
+        );
+
+        for kind in [
+            WidgetKind::Window,
+            WidgetKind::Button,
+            WidgetKind::Label,
+            WidgetKind::Checkbox,
+            WidgetKind::RadioButton,
+            WidgetKind::Slider,
+            WidgetKind::SpinBox,
+            WidgetKind::ProgressBar,
+            WidgetKind::GroupBox,
+            WidgetKind::Tabs,
+            WidgetKind::Image,
+            WidgetKind::DatePicker,
+            WidgetKind::TextInput,
+            WidgetKind::TextArea,
+            WidgetKind::ComboBox,
+            WidgetKind::SplitPane,
+            WidgetKind::FileChooserDialog,
+            WidgetKind::AlertDialog,
+        ] {
+            assert_eq!(
+                role_override_for_kind(kind),
+                None,
+                "kind {kind:?} should keep its AppKit-derived role"
+            );
+        }
+    }
+
+    /// The tree data source flattens the hierarchy depth-first and links each
+    /// node to its children (B-200).
+    #[test]
+    fn tree_model_flattens_depth_first_with_child_links() {
+        let items = vec![
+            TreeItem::new("src")
+                .with_child(TreeItem::new("main.rs").with_child(TreeItem::new("fn main"))),
+            TreeItem::new("README.md"),
+        ];
+        let (labels, children, roots) = flatten_tree(&items);
+        assert_eq!(labels, vec!["src", "main.rs", "fn main", "README.md"]);
+        assert_eq!(roots, vec![0, 3]);
+        assert_eq!(children[0], vec![1]);
+        assert_eq!(children[1], vec![2]);
+        assert!(children[2].is_empty());
+        assert!(children[3].is_empty());
+    }
+
+    /// The flat row models answer the row/cell/column questions the table
+    /// data source asks.
+    #[test]
+    fn collection_rows_serve_rows_cells_and_columns() {
+        let list = CollectionRows::List {
+            items: vec!["one".to_owned(), "two".to_owned()],
+            columns: Vec::new(),
+            rows: Vec::new(),
+        };
+        assert_eq!(list.row_count(), 2);
+        assert_eq!(list.column_count(), 1);
+        assert_eq!(list.cell(1, 0), "two");
+        assert_eq!(list.cell(9, 0), "");
+
+        let grid = CollectionRows::Grid {
+            rows: vec![vec!["A".to_owned(), "B".to_owned()], vec!["C".to_owned()]],
+            model: None,
+        };
+        assert_eq!(grid.row_count(), 2);
+        assert_eq!(grid.column_count(), 2);
+        assert_eq!(grid.cell(0, 1), "B");
+        assert_eq!(grid.cell(1, 1), "");
+
+        let model_grid = CollectionRows::Grid {
+            rows: Vec::new(),
+            model: Some(Box::new(nrg_core::widgets::SimpleDataGridModel {
+                rows: vec![vec!["m".to_owned()]],
+            })),
+        };
+        assert_eq!(model_grid.row_count(), 1);
+        assert_eq!(model_grid.column_count(), 1);
+        assert_eq!(model_grid.cell(0, 0), "m");
+    }
+
+    /// The columned list contract switches the row source (WINWIDGET-012): a
+    /// non-empty column list renders the submitted row cells (missing
+    /// trailing cells empty, extra cells ignored) and an empty column list
+    /// returns the widget to the shipped single-column items.
+    #[test]
+    fn columned_list_rows_come_from_the_column_model() {
+        let mut list = CollectionRows::List {
+            items: vec!["single".to_owned()],
+            columns: Vec::new(),
+            rows: Vec::new(),
+        };
+        assert_eq!(list.cell(0, 0), "single");
+
+        list.set_list_columns(vec![
+            ColumnSpec::new("Name"),
+            ColumnSpec::new("Size").with_width(80),
+        ]);
+        list.set_list_rows(vec![
+            vec!["a.txt".to_owned(), "12 KB".to_owned()],
+            vec!["b.txt".to_owned()],
+            vec!["c.txt".to_owned(), "3 KB".to_owned(), "ignored".to_owned()],
+        ]);
+        assert_eq!(list.row_count(), 3);
+        assert_eq!(list.column_count(), 2);
+        assert_eq!(list.cell(0, 1), "12 KB");
+        assert_eq!(list.cell(1, 1), "", "ragged row renders an empty cell");
+        assert_eq!(list.cell(2, 1), "3 KB");
+        assert_eq!(
+            list.cell(2, 2),
+            "",
+            "cells beyond the columns are not served"
+        );
+        assert_eq!(list.cell(0, 0), "a.txt", "columned rows replace the items");
+        assert_eq!(list.list_columns().len(), 2);
+
+        list.set_list_columns(Vec::new());
+        assert_eq!(list.row_count(), 1, "the single-column items come back");
+        assert_eq!(list.column_count(), 1);
+        assert_eq!(list.cell(0, 0), "single");
+        assert!(list.list_columns().is_empty());
+    }
+
+    /// Keyed applies reach the flat tables through the population setters
+    /// (DX-009), so the splice must find the changed middle range: identical
+    /// models are a free no-op, keeps/tails stay untouched, and a size
+    /// change removes then inserts (an equal-size change reloads in place).
+    #[test]
+    fn row_splice_finds_the_changed_middle_range() {
+        let rows = |items: &[&str]| -> Vec<Vec<String>> {
+            items.iter().map(|item| vec![(*item).to_owned()]).collect()
+        };
+
+        assert_eq!(row_splice(&rows(&["a", "b"]), &rows(&["a", "b"])), None);
+
+        let append = row_splice(&rows(&["a"]), &rows(&["a", "b", "c"])).expect("append");
+        assert_eq!(
+            append,
+            RowSplice {
+                location: 1,
+                removed: 0,
+                inserted: 2,
+            }
+        );
+
+        let prepend =
+            row_splice(&rows(&["a", "b", "c"]), &rows(&["x", "a", "b", "c"])).expect("prepend");
+        assert_eq!(
+            prepend,
+            RowSplice {
+                location: 0,
+                removed: 0,
+                inserted: 1,
+            }
+        );
+
+        let remove = row_splice(&rows(&["a", "b", "c"]), &rows(&["a", "c"])).expect("remove");
+        assert_eq!(
+            remove,
+            RowSplice {
+                location: 1,
+                removed: 1,
+                inserted: 0,
+            }
+        );
+
+        let replace =
+            row_splice(&rows(&["a", "b", "c"]), &rows(&["a", "x", "c"])).expect("replace");
+        assert_eq!(
+            replace,
+            RowSplice {
+                location: 1,
+                removed: 1,
+                inserted: 1,
+            },
+            "an equal-size middle reloads in place"
+        );
+
+        let grow = row_splice(&rows(&["a", "b", "c"]), &rows(&["a", "x", "y", "c"])).expect("grow");
+        assert_eq!(
+            grow,
+            RowSplice {
+                location: 1,
+                removed: 1,
+                inserted: 2,
+            }
+        );
+
+        let disjoint = row_splice(&rows(&["a", "b"]), &rows(&["c", "d"])).expect("disjoint");
+        assert_eq!(
+            disjoint,
+            RowSplice {
+                location: 0,
+                removed: 2,
+                inserted: 2,
+            }
+        );
+
+        let empty_to_rows = row_splice(&[], &rows(&["a", "b"])).expect("populate");
+        assert_eq!(
+            empty_to_rows,
+            RowSplice {
+                location: 0,
+                removed: 0,
+                inserted: 2,
+            }
+        );
+    }
+
+    fn flow_leaf(id: u64, width: i32, height: i32) -> FlowChild {
+        FlowChild {
+            id: WidgetId(id),
+            anchored: None,
+            explicit_size: false,
+            fills_cross: false,
+            grows: false,
+            width,
+            height,
+        }
+    }
+
+    const VERTICAL: FlowParams = FlowParams {
+        horizontal: false,
+        gap: FLOW_GAP,
+        padding: 0,
+        top_inset: 0,
+        shrink: true,
+    };
+
+    /// B-653: split panes share the free extent by ratio around the divider.
+    #[test]
+    fn plan_split_honours_ratio_and_divider() {
+        assert_eq!(plan_split(401, 1, 50), (200, 200));
+        assert_eq!(plan_split(901, 1, 25), (225, 675));
+        assert_eq!(plan_split(100, 0, 0), (1, 99));
+        assert_eq!(plan_split(100, 0, 100), (99, 1));
+        assert_eq!(plan_split(0, 9, 50), (1, 1));
+    }
+
+    /// B-650: flow children stack along the direction with the gap instead
+    /// of all sitting at the shared default origin.
+    #[test]
+    fn plan_flow_stacks_children_without_overlap() {
+        let children = [flow_leaf(1, 200, 20), flow_leaf(2, 100, 32)];
+        let (placements, content) = plan_flow(&children, VERTICAL, Some((400, 300)));
+        assert_eq!(
+            placements,
+            vec![
+                (
+                    WidgetId(1),
+                    Frame {
+                        x: 0,
+                        y: 0,
+                        width: 200,
+                        height: 20
+                    }
+                ),
+                (
+                    WidgetId(2),
+                    Frame {
+                        x: 0,
+                        y: 28,
+                        width: 100,
+                        height: 32
+                    }
+                ),
+            ]
+        );
+        assert_eq!(content, (200, 60));
+
+        let horizontal = FlowParams {
+            horizontal: true,
+            gap: 4,
+            padding: 10,
+            ..VERTICAL
+        };
+        let (placements, content) = plan_flow(&children, horizontal, None);
+        assert_eq!(
+            placements[0].1,
+            Frame {
+                x: 10,
+                y: 10,
+                width: 200,
+                height: 20
+            }
+        );
+        assert_eq!(
+            placements[1].1,
+            Frame {
+                x: 214,
+                y: 10,
+                width: 100,
+                height: 32
+            }
+        );
+        assert_eq!(content, (324, 52));
+    }
+
+    /// Collections/containers fill the cross axis; a lone container grows
+    /// to fill its parent; overflow shrinks children proportionally.
+    #[test]
+    fn plan_flow_fills_grows_and_shrinks() {
+        let mut tree = flow_leaf(1, 240, 220);
+        tree.fills_cross = true;
+        let (placements, _) = plan_flow(&[tree], VERTICAL, Some((500, 400)));
+        assert_eq!(
+            placements[0].1,
+            Frame {
+                x: 0,
+                y: 0,
+                width: 500,
+                height: 220
+            }
+        );
+
+        let mut root = flow_leaf(2, 300, 120);
+        root.fills_cross = true;
+        root.grows = true;
+        let (placements, _) = plan_flow(&[root], VERTICAL, Some((500, 400)));
+        assert_eq!(
+            placements[0].1,
+            Frame {
+                x: 0,
+                y: 0,
+                width: 500,
+                height: 400
+            }
+        );
+
+        let children = [flow_leaf(3, 100, 100), flow_leaf(4, 100, 100)];
+        let (placements, _) = plan_flow(&children, VERTICAL, Some((100, 108)));
+        let total: i32 = placements.iter().map(|(_, frame)| frame.height).sum();
+        assert_eq!(total, 100);
+        assert!(placements[1].1.y + placements[1].1.height <= 108);
+
+        // A scrolling main axis keeps natural sizes.
+        let scrolling = FlowParams {
+            shrink: false,
+            ..VERTICAL
+        };
+        let (placements, content) = plan_flow(&children, scrolling, Some((100, 108)));
+        assert_eq!(placements[1].1.height, 100);
+        assert_eq!(content.1, 208);
+    }
+
+    /// Anchored (explicitly positioned) children are never moved, and the
+    /// group-box title band offsets the flow.
+    #[test]
+    fn plan_flow_leaves_anchored_children_and_insets_titles() {
+        let mut anchored = flow_leaf(1, 50, 50);
+        anchored.anchored = Some(Frame {
+            x: 300,
+            y: 200,
+            width: 50,
+            height: 50,
+        });
+        let children = [anchored, flow_leaf(2, 80, 20)];
+        let params = FlowParams {
+            top_inset: GROUPBOX_TITLE_INSET,
+            ..VERTICAL
+        };
+        let (placements, content) = plan_flow(&children, params, Some((400, 300)));
+        assert_eq!(
+            placements,
+            vec![(
+                WidgetId(2),
+                Frame {
+                    x: 0,
+                    y: GROUPBOX_TITLE_INSET,
+                    width: 80,
+                    height: 20
+                }
+            )]
+        );
+        assert_eq!(content, (350, 250));
+    }
+
+    /// B-650: indented TreeView text becomes a real hierarchy.
+    #[test]
+    fn tree_items_from_text_nests_by_indentation() {
+        let items = tree_items_from_text("Root\n  Child A\n    Leaf\n  Child B\n\nSecond");
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].label, "Root");
+        assert_eq!(items[0].children.len(), 2);
+        assert_eq!(items[0].children[0].label, "Child A");
+        assert_eq!(items[0].children[0].children[0].label, "Leaf");
+        assert_eq!(items[0].children[1].label, "Child B");
+        assert_eq!(items[1].label, "Second");
+        assert!(tree_items_from_text("").is_empty());
+    }
+
+    /// List rows come from the spec items, falling back to the spec text
+    /// lines (GTK parity).
+    #[test]
+    fn initial_list_rows_prefer_items_and_fall_back_to_text() {
+        let mut spec = WidgetSpec::new(WidgetId(1), WidgetKind::DataList);
+        assert!(initial_list_rows(&spec).is_empty());
+
+        spec.text = Some("alpha\n  beta  \n\n".to_owned());
+        assert_eq!(initial_list_rows(&spec), vec!["alpha", "beta"]);
+
+        spec.data_list_items = vec!["item".to_owned()];
+        assert_eq!(initial_list_rows(&spec), vec!["item"]);
+    }
+
+    /// Exactly the four collection kinds share the table bridge; the row is
+    /// the shared `WidgetProperty::RowDrag` applicability row (B-387).
+    #[test]
+    fn collection_kinds_are_scoped_to_the_table_bridge() {
+        for kind in [
+            WidgetKind::ListView,
+            WidgetKind::TreeView,
+            WidgetKind::DataList,
+            WidgetKind::DataGrid,
+        ] {
+            assert!(
+                WidgetProperty::RowDrag.supports(kind),
+                "{kind:?} should be table-backed"
+            );
+        }
+        for kind in [
+            WidgetKind::Window,
+            WidgetKind::Container,
+            WidgetKind::Button,
+            WidgetKind::ComboBox,
+            WidgetKind::Tabs,
+            WidgetKind::SplitPane,
+        ] {
+            assert!(
+                !WidgetProperty::RowDrag.supports(kind),
+                "{kind:?} is not table-backed"
+            );
+        }
+    }
+
+    /// Serializes tests that trigger the process-wide Objective-C class
+    /// registrations (`NRGActionTarget`, `NRGWindowDelegate`): the lazy
+    /// `ClassDecl` registration panics when two threads register at once, and
+    /// libtest runs tests in parallel.
+    static CLASS_REGISTRATION_GUARD: Mutex<()> = Mutex::new(());
+
+    fn class_registration_guard() -> MutexGuard<'static, ()> {
+        CLASS_REGISTRATION_GUARD
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Widget-creation metadata covers every kind in `ALL_KINDS`: default
+    /// frames are positive, windows open at the library origin while controls
+    /// sit at (20, 20), and explicit spec geometry always wins. This is the
+    /// headless half of the creation smoke (live `NSWindow` creation stays on
+    /// the macOS hardware lane, B-443).
+    #[test]
+    fn default_frames_cover_every_kind_and_honor_explicit_geometry() {
+        for &kind in ALL_KINDS {
+            let (width, height) = default_size(kind);
+            assert!(
+                width > 0 && height > 0,
+                "{kind:?} has a non-positive default size"
+            );
+            let (x, y) = default_position(kind);
+            assert!(x >= 0 && y >= 0, "{kind:?} has a negative default position");
+
+            let frame = Frame::for_spec(&WidgetSpec::new(WidgetId(1), kind));
+            assert_eq!(
+                (frame.x, frame.y, frame.width, frame.height),
+                (x, y, width, height),
+                "{kind:?} default frame"
+            );
+        }
+
+        assert_eq!(default_position(WidgetKind::Window), (100, 100));
+        assert_eq!(default_position(WidgetKind::Button), (20, 20));
+
+        let mut spec = WidgetSpec::new(WidgetId(2), WidgetKind::Button);
+        spec.size = Some((64, 18));
+        spec.position = Some((5, 7));
+        assert_eq!(
+            Frame::for_spec(&spec),
+            Frame {
+                x: 5,
+                y: 7,
+                width: 64,
+                height: 18,
+            }
+        );
+    }
+
+    /// Setter kind-guards answer exactly the shared `WidgetProperty`
+    /// applicability matrix: supported pairs pass, every other pair is
+    /// refused with the typed `UnsupportedWidget(operation)` error, and no
+    /// pair panics (`docs/platforms/macos.md` "Trait Implementation" contract).
+    #[test]
+    fn setter_guards_match_the_shared_applicability_matrix() {
+        for &property in WidgetProperty::ALL {
+            for &kind in ALL_KINDS {
+                let result = ensure_property(kind, property);
+                if property.supports(kind) {
+                    assert!(result.is_ok(), "{property:?} should accept {kind:?}");
+                } else {
+                    match result {
+                        Err(GuiError::UnsupportedWidget(operation)) => {
+                            assert_eq!(operation, property.operation(), "{property:?}/{kind:?}");
+                        }
+                        other => panic!(
+                            "{property:?} on {kind:?} must refuse with UnsupportedWidget, got {other:?}"
+                        ),
+                    }
+                }
+            }
+        }
+    }
+
+    /// Objective-C target/action callbacks translate into queued `UiEvent`s
+    /// without a window server: clicks and menu items report in order through
+    /// the registered selector, and unknown action kinds are ignored.
+    #[test]
+    fn action_target_callbacks_translate_to_ui_events() {
+        let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let click = make_action_target(ACTION_KIND_CLICKED, 7, 0);
+            let _: () = msg_send![click, ngrsHandleAction: nil];
+            let menu = make_action_target(ACTION_KIND_MENU_ITEM, 3, 9);
+            let _: () = msg_send![menu, ngrsHandleAction: nil];
+            let unknown = make_action_target(70, 1, 1);
+            let _: () = msg_send![unknown, ngrsHandleAction: nil];
+
+            assert_eq!(
+                drain_bridged_events(),
+                vec![
+                    UiEvent::Clicked {
+                        widget_id: WidgetId(7),
+                    },
+                    UiEvent::MenuItemSelected {
+                        menu_id: MenuId(3),
+                        item_id: MenuItemId(9),
+                    },
+                ],
+            );
+
+            release_object(click);
+            release_object(menu);
+            release_object(unknown);
+        }
+    }
+
+    /// The link bridge reports `LinkActivated` with the URL registered for
+    /// the widget and stays silent for a link without one.
+    #[test]
+    fn link_action_reports_the_registered_url() {
+        let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            LINK_URLS.with(|urls| {
+                urls.borrow_mut()
+                    .insert(11, "https://example.com/native".to_owned());
+            });
+
+            let target = make_action_target(ACTION_KIND_LINK, 11, 0);
+            let _: () = msg_send![target, ngrsHandleAction: nil];
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::LinkActivated {
+                    widget_id: WidgetId(11),
+                    url: "https://example.com/native".to_owned(),
+                }],
+            );
+            release_object(target);
+
+            LINK_URLS.with(|urls| urls.borrow_mut().remove(&11));
+            let missing = make_action_target(ACTION_KIND_LINK, 12, 0);
+            let _: () = msg_send![missing, ngrsHandleAction: nil];
+            assert!(
+                drain_bridged_events().is_empty(),
+                "an unregistered link must not report an activation"
+            );
+            release_object(missing);
+        }
+    }
+
+    /// The image click-gesture bridge reports `Activated` (PG-101 parity).
+    #[test]
+    fn image_activation_bridge_reports_activated() {
+        let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let target = make_action_target(ACTION_KIND_CLICKED, 21, 0);
+            let _: () = msg_send![target, ngrsHandleImageActivated: nil];
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::Activated {
+                    widget_id: WidgetId(21),
+                    index: None,
+                }],
+            );
+            release_object(target);
+        }
+    }
+
+    /// CAP-004d / B-581 runtime evidence: the native tier resolves AppKit art
+    /// for the role set — SF Symbols where the running system has the
+    /// selector, the `NSImageName*` assets otherwise — and every served
+    /// raster decodes to a non-empty square at the requested edge.
+    #[test]
+    fn native_stock_images_resolve_appkit_art() {
+        let _guard = class_registration_guard();
+
+        let has_visible = |pixels: &[u8]| pixels.as_chunks::<4>().0.iter().any(|px| px[3] != 0);
+
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // The named-asset roles exist on every supported macOS, so they
+            // must resolve on any runner.
+            for role in [
+                IconRole::Application,
+                IconRole::Folder,
+                IconRole::Information,
+                IconRole::Warning,
+            ] {
+                let image = cocoa_stock_image(role)
+                    .unwrap_or_else(|| panic!("{role:?} has no AppKit image"));
+                let (width, height, pixels) =
+                    nsimage_to_rgba(image, IconSize::Large.pixels()).expect("raster");
+                assert_eq!((width, height), (32, 32), "{role:?}");
+                assert_eq!(pixels.len(), (width * height * 4) as usize, "{role:?}");
+                assert!(has_visible(&pixels), "{role:?} decoded fully transparent");
+            }
+
+            // SF Symbols (macOS 11+) cover the remaining roles; a system
+            // without the symbol honest-refuses upstream, so only a resolved
+            // image is asserted here.
+            for role in [
+                IconRole::Delete,
+                IconRole::Search,
+                IconRole::Preferences,
+                IconRole::NavigateBack,
+                IconRole::NavigateForward,
+            ] {
+                if let Some(image) = cocoa_stock_image(role) {
+                    let (width, height, pixels) =
+                        nsimage_to_rgba(image, IconSize::Small.pixels()).expect("raster");
+                    assert_eq!((width, height), (16, 16), "{role:?}");
+                    assert!(has_visible(&pixels), "{role:?} decoded fully transparent");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn toolbar_items_use_the_native_stock_icon_resolver() {
+        let _guard = class_registration_guard();
+
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            for (index, role) in [
+                IconRole::NavigateBack,
+                IconRole::NavigateForward,
+                IconRole::NavigateUp,
+                IconRole::Home,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let tool = ToolSpec::new(ToolId(index as u64 + 1), "Navigate").with_icon(role);
+                let item = make_toolbar_item(WidgetId(1), &tool);
+                assert!(!item.is_null(), "{role:?} toolbar item was not created");
+                let image: id = msg_send![item, image];
+                assert!(!image.is_null(), "{role:?} toolbar item has no image");
+            }
+        }
+    }
+
+    /// CAP-005c: AppKit screen rectangles convert into the shared
+    /// physical-pixel vocabulary - the size scales by the screen's own
+    /// backing factor, the origin by the anchor screen's, negative
+    /// (left-of-anchor) coordinates survive, and a non-finite or non-positive
+    /// factor degrades to 1.0 instead of collapsing the rectangle.
+    #[test]
+    fn appkit_screen_rects_convert_to_physical_pixels() {
+        let external = NSRect::new(NSPoint::new(1440.0, 0.0), NSSize::new(1920.0, 1080.0));
+        assert_eq!(
+            display_rect_from_appkit(external, 1.0, 2.0),
+            nrg_core::DisplayRect::new(2880, 0, 1920, 1080)
+        );
+
+        let retina_left = NSRect::new(NSPoint::new(-1440.0, 0.0), NSSize::new(1440.0, 900.0));
+        assert_eq!(
+            display_rect_from_appkit(retina_left, 2.0, 2.0),
+            nrg_core::DisplayRect::new(-2880, 0, 2880, 1800)
+        );
+
+        assert_eq!(
+            display_rect_from_appkit(external, 0.0, f64::NAN),
+            nrg_core::DisplayRect::new(1440, 0, 1920, 1080)
+        );
+        assert_eq!(display_scale(0.0), 1.0);
+        assert_eq!(display_scale(f64::NAN), 1.0);
+        assert_eq!(display_scale(1.5), 1.5);
+    }
+
+    /// CAP-005c: the screen-parameter bridge registers its callback and stays
+    /// silent when its window reference is absent - the defensive path must
+    /// not panic and must not fabricate a display change.
+    #[test]
+    fn screen_parameter_bridge_guards_missing_windows() {
+        let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _ = display_observer_class();
+            assert!(class_get("NGRSDisplayObserver").is_some());
+
+            let observer: id = msg_send![display_observer_class(), new];
+            (*observer).set_ivar("ngrsWindowId", 0u64);
+            let _: () = msg_send![observer, ngrsScreenParametersChanged: nil];
+            assert!(
+                drain_bridged_events().is_empty(),
+                "a window-less observer must not report a display change"
+            );
+            release_object(observer);
+        }
+    }
+
+    /// INPUT-001c (B-534): the lane filter matches the GTK predicate, the
+    /// partial-word split maps the field editor's UTF-16 ranges onto the text
+    /// (with an out-of-range fallback), and the popup session resolves to
+    /// exactly one of the two suggestion events, mirroring the shared
+    /// keep-open rules and recognizing a commit inside a longer field text.
+    #[test]
+    fn text_completion_maps_the_shared_contract() {
+        assert!(text_completion::completion_item_matches("alpha", " AL"));
+        assert!(text_completion::completion_item_matches("Gamma", "gam"));
+        assert!(!text_completion::completion_item_matches("beta", "al"));
+        assert!(!text_completion::completion_item_matches("beta", "  "));
+
+        assert_eq!(
+            text_completion::split_partial_word("pre al post", 4, 2),
+            ("pre ".to_owned(), "al".to_owned(), " post".to_owned())
+        );
+        // Multi-byte text: "café " is five UTF-16 units.
+        assert_eq!(
+            text_completion::split_partial_word("café au", 5, 2),
+            ("café ".to_owned(), "au".to_owned(), String::new())
+        );
+        // A caret at the end and out-of-range offsets both degrade to "whole
+        // text as the query, empty context".
+        assert_eq!(
+            text_completion::split_partial_word("caf", 3, 0),
+            ("caf".to_owned(), String::new(), String::new())
+        );
+        assert_eq!(
+            text_completion::split_partial_word("abc", 99, 3),
+            ("abc".to_owned(), String::new(), String::new())
+        );
+
+        let items = vec!["alpha".to_owned(), "beta".to_owned()];
+        let mut session = text_completion::CompletionSession::default();
+        assert!(!session.is_open());
+
+        // A request with candidates opens the session.
+        assert_eq!(
+            session.offered(vec!["alpha".to_owned()], String::new(), String::new()),
+            None
+        );
+        assert!(session.is_open());
+
+        // A text change that still matches keeps the popup open.
+        assert_eq!(session.text_changed("al", &items), None);
+        assert!(session.is_open());
+
+        // The popup inserted the candidate: acceptance, exactly once.
+        assert_eq!(
+            session.text_changed("alpha", &items),
+            Some(text_completion::SessionOutcome::Selected(
+                "alpha".to_owned()
+            ))
+        );
+        assert!(!session.is_open());
+        assert_eq!(session.text_changed("alpha", &items), None);
+
+        // An offer without candidates closes an open session once.
+        assert_eq!(
+            session.offered(vec!["beta".to_owned()], String::new(), String::new()),
+            None
+        );
+        assert_eq!(
+            session.offered(Vec::new(), String::new(), String::new()),
+            Some(text_completion::SessionOutcome::Dismissed)
+        );
+        assert_eq!(
+            session.offered(Vec::new(), String::new(), String::new()),
+            None
+        );
+
+        // Escape/blur dismisses an open session once.
+        assert_eq!(
+            session.offered(vec!["beta".to_owned()], String::new(), String::new()),
+            None
+        );
+        assert_eq!(
+            session.dismissed(),
+            Some(text_completion::SessionOutcome::Dismissed)
+        );
+        assert_eq!(session.dismissed(), None);
+
+        // A text change whose partial word no longer matches closes it.
+        assert_eq!(
+            session.offered(vec!["alpha".to_owned()], String::new(), String::new()),
+            None
+        );
+        assert_eq!(
+            session.text_changed("zzz", &items),
+            Some(text_completion::SessionOutcome::Dismissed)
+        );
+
+        // The recorded context recognizes a commit inside a longer text.
+        assert_eq!(
+            session.offered(
+                vec!["alpha".to_owned()],
+                "pre ".to_owned(),
+                " post".to_owned()
+            ),
+            None
+        );
+        assert_eq!(
+            session.text_changed("pre alpha post", &items),
+            Some(text_completion::SessionOutcome::Selected(
+                "alpha".to_owned()
+            ))
+        );
+    }
+
+    /// INPUT-001c: the completion delegate registers and answers requests
+    /// with no candidates while it has no text view (a defensive path that
+    /// must not panic and must not report a session event).
+    #[test]
+    fn completion_delegate_guards_missing_text_views() {
+        let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _ = completion_delegate_class();
+            assert!(class_get("NGRSCompletionDelegate").is_some());
+
+            let delegate = make_completion_delegate(WidgetId(77));
+            let range = CompletionRange(NSRange::new(0, 0));
+            let out = SelectedItemOut(std::ptr::null_mut());
+            let result = handle_completions(
+                delegate,
+                sel!(control:textView:completions:forPartialWordRange:indexOfSelectedItem:),
+                nil,
+                nil,
+                nil,
+                range,
+                out,
+            );
+            let count: usize = msg_send![result, count];
+            assert_eq!(count, 0, "no candidates without a text view");
+            assert!(drain_bridged_events().is_empty());
+            release_object(delegate);
+        }
+    }
+
+    /// NPC-008c: identifiers mint per `(widget, tool)` and only lane-minted
+    /// values resolve back, so a standard separator never maps to a row.
+    #[test]
+    fn toolbar_identifiers_round_trip_and_reject_foreign_values() {
+        assert_eq!(
+            toolbar_tool_identifier(WidgetId(3), ToolId(17)),
+            "ngrs.tool.3.17"
+        );
+        assert_eq!(
+            parse_toolbar_tool_identifier("ngrs.tool.3.17"),
+            Some((WidgetId(3), ToolId(17)))
+        );
+        assert_eq!(
+            parse_toolbar_tool_identifier(TOOLBAR_SEPARATOR_IDENTIFIER),
+            None
+        );
+        assert_eq!(parse_toolbar_tool_identifier("ngrs.tool.3"), None);
+        assert_eq!(parse_toolbar_tool_identifier("ngrs.tool.x.17"), None);
+    }
+
+    /// NPC-008c: a toolbar click runs the shared `toolbar::click_tool` rules -
+    /// activation, radio toggles with one event per changed tool, dropdown
+    /// requests, and disabled/unknown tools consuming the click silently.
+    #[test]
+    fn toolbar_clicks_follow_the_shared_rules() {
+        let rows = vec![
+            ToolbarItem::tool(ToolId(1), "New"),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Left").with_radio_group(ToolId(2))),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(3), "Center").with_radio_group(ToolId(2))),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(4), "Layout").with_dropdown()),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(5), "Disabled").with_enabled(false)),
+        ];
+        TOOLBARS.with(|map| {
+            map.borrow_mut()
+                .insert(9, ToolbarWiring { rows, target: nil });
+        });
+
+        handle_toolbar_tool_click(WidgetId(9), ToolId(1));
+        assert_eq!(
+            drain_bridged_events(),
+            vec![UiEvent::ToolActivated {
+                widget_id: WidgetId(9),
+                tool_id: ToolId(1),
+            }]
+        );
+
+        // A radio member toggles on; switching members reports the peer's
+        // uncheck in the same interaction.
+        handle_toolbar_tool_click(WidgetId(9), ToolId(3));
+        assert_eq!(
+            drain_bridged_events(),
+            vec![UiEvent::ToolToggled {
+                widget_id: WidgetId(9),
+                tool_id: ToolId(3),
+                checked: true,
+            }]
+        );
+        handle_toolbar_tool_click(WidgetId(9), ToolId(2));
+        assert_eq!(
+            drain_bridged_events(),
+            vec![
+                UiEvent::ToolToggled {
+                    widget_id: WidgetId(9),
+                    tool_id: ToolId(2),
+                    checked: true,
+                },
+                UiEvent::ToolToggled {
+                    widget_id: WidgetId(9),
+                    tool_id: ToolId(3),
+                    checked: false,
+                },
+            ]
+        );
+
+        handle_toolbar_tool_click(WidgetId(9), ToolId(4));
+        assert_eq!(
+            drain_bridged_events(),
+            vec![UiEvent::ToolDropdown {
+                widget_id: WidgetId(9),
+                tool_id: ToolId(4),
+            }]
+        );
+
+        handle_toolbar_tool_click(WidgetId(9), ToolId(5));
+        handle_toolbar_tool_click(WidgetId(9), ToolId(99));
+        assert!(drain_bridged_events().is_empty());
+
+        TOOLBARS.with(|map| map.borrow_mut().remove(&9));
+    }
+
+    /// NPC-008c: the delegate answers exactly the current rows' minted
+    /// identifiers, so separators (and other standard items) stay AppKit's.
+    #[test]
+    fn toolbar_delegate_lists_the_minted_identifiers() {
+        let _guard = class_registration_guard();
+        TOOLBARS.with(|map| {
+            map.borrow_mut().insert(
+                21,
+                ToolbarWiring {
+                    rows: vec![
+                        ToolbarItem::tool(ToolId(1), "New"),
+                        ToolbarItem::separator(),
+                        ToolbarItem::tool(ToolId(2), "Open"),
+                    ],
+                    target: nil,
+                },
+            );
+        });
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let delegate = make_toolbar_delegate(WidgetId(21));
+            let identifiers = handle_toolbar_allowed_identifiers(
+                delegate,
+                sel!(toolbarAllowedItemIdentifiers:),
+                nil,
+            );
+            let count: usize = msg_send![identifiers, count];
+            assert_eq!(
+                count, 2,
+                "tool rows mint identifiers; separators stay standard"
+            );
+            let first: id = msg_send![identifiers, objectAtIndex: 0usize];
+            assert_eq!(nsstring_to_string(first), "ngrs.tool.21.1");
+            let second: id = msg_send![identifiers, objectAtIndex: 1usize];
+            assert_eq!(nsstring_to_string(second), "ngrs.tool.21.2");
+            release_object(delegate);
+        }
+        TOOLBARS.with(|map| map.borrow_mut().remove(&21));
+    }
+
+    /// COCOA-005: the context-menu path (and the row drag/drop payloads) lean
+    /// on the collection lookup for table-backed widgets; the registry answers
+    /// by widget id and nothing else, with no AppKit object involved in the
+    /// lookup itself.
+    #[test]
+    fn collection_lookup_scopes_table_backed_widgets() {
+        COLLECTIONS.with(|collections| {
+            collections.borrow_mut().insert(
+                41,
+                CollectionEntry::new(
+                    nil,
+                    CollectionRows::List {
+                        items: vec!["row".to_owned()],
+                        columns: Vec::new(),
+                        rows: Vec::new(),
+                    },
+                ),
+            );
+        });
+        assert!(collection_view(WidgetId(41)).is_some());
+        assert!(collection_view(WidgetId(42)).is_none());
+        COLLECTIONS.with(|collections| {
+            if let Some(mut entry) = collections.borrow_mut().remove(&41) {
+                entry.release_identities();
+            }
+        });
+    }
+
+    /// FS-312: the shared contract counts characters while AppKit ranges are
+    /// UTF-16 units, and the range is clamped so a stale or oversized request
+    /// cannot trip AppKit's range exception.
+    #[test]
+    fn text_selection_ranges_convert_and_clamp() {
+        let range = text_selection_range("alpha", 1, 3);
+        assert_eq!((range.location, range.length), (1, 2));
+        let caret = text_selection_range("alpha", 0, 0);
+        assert_eq!((caret.location, caret.length), (0, 0));
+
+        // Non-BMP text: the astral char is one character but two UTF-16 units.
+        let text = "𐌀b";
+        let astral = text_selection_range(text, 0, 1);
+        assert_eq!((astral.location, astral.length), (0, 2));
+        let tail = text_selection_range(text, 1, 2);
+        assert_eq!((tail.location, tail.length), (2, 1));
+        assert_eq!(utf16_units_for_chars(text, 1), 2);
+        assert_eq!(utf16_units_for_chars(text, 2), 3);
+
+        // Oversized requests clamp to the text end (never an AppKit trap).
+        let clamped = text_selection_range("abc", 1, 99);
+        assert_eq!((clamped.location, clamped.length), (1, 2));
+        let past_end = text_selection_range("abc", 99, 99);
+        assert_eq!((past_end.location, past_end.length), (3, 0));
+        assert_eq!(utf16_units_for_chars("abc", 99), 3);
+    }
+
+    /// Guarded close requests stay open; unguarded close and resize
+    /// notifications preserve their existing event translations.
+    #[test]
+    fn window_delegate_callbacks_translate_close_and_guard_resize() {
+        let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let delegate = make_window_delegate(WidgetId(31));
+            (*delegate).set_ivar("nrgCloseGuard", 1u64);
+            let should_close: BOOL = msg_send![delegate, windowShouldClose: nil];
+            assert_eq!(should_close, NO);
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::CloseRequested {
+                    widget_id: WidgetId(31),
+                }],
+            );
+
+            (*delegate).set_ivar("nrgCloseGuard", 0u64);
+            let should_close: BOOL = msg_send![delegate, windowShouldClose: nil];
+            assert_eq!(should_close, YES);
+            assert!(drain_bridged_events().is_empty());
+
+            let _: () = msg_send![delegate, windowWillClose: nil];
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::WindowClosed {
+                    widget_id: WidgetId(31),
+                }],
+            );
+
+            // The nil-notification guard must return without an event.
+            let _: () = msg_send![delegate, windowDidResize: nil];
+            assert!(drain_bridged_events().is_empty());
+            release_object(delegate);
+        }
+    }
+
+    #[test]
+    fn color_and_font_dialogs_create_as_trigger_buttons() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        for (id, kind) in [
+            (9101, WidgetKind::ColorDialog),
+            (9102, WidgetKind::FontDialog),
+        ] {
+            let mut spec = WidgetSpec::new(WidgetId(id), kind);
+            spec.text = Some("Pick…".to_owned());
+            backend
+                .create_widget(&spec)
+                .unwrap_or_else(|error| panic!("{kind:?} should create: {error:?}"));
+            backend
+                .set_text(WidgetId(id), "Choose")
+                .expect("dialog button text");
+        }
+        backend
+            .set_color_dialog_data(WidgetId(9101), &ColorDialogData::new(Rgba::rgb(1, 2, 3)))
+            .expect("color data");
+        backend
+            .set_font_dialog_data(
+                WidgetId(9102),
+                &FontDialogData::new(FontDescriptor::new("Helvetica", 12.0)),
+            )
+            .expect("font data");
+        assert!(backend
+            .set_color_dialog_data(WidgetId(9102), &ColorDialogData::default())
+            .is_err());
+    }
+
+    #[test]
+    fn ns_color_and_font_conversions_round_trip() {
+        let _guard = class_registration_guard();
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let color = Rgba::new(10, 120, 250, 255);
+            assert_eq!(ns_color_to_rgba(rgba_to_ns_color(color)), Some(color));
+            let descriptor = FontDescriptor::new("Helvetica", 14.0)
+                .with_weight(FontWeight::Bold)
+                .with_italic(true);
+            let font = descriptor_to_ns_font(&descriptor);
+            let back = ns_font_to_descriptor(font).expect("descriptor from font");
+            assert_eq!(back.family, "Helvetica");
+            assert_eq!(back.size_pt, 14.0);
+            assert!(back.italic);
+            assert_eq!(back.weight, FontWeight::Bold);
+        }
+    }
+
+    #[test]
+    fn picker_sessions_emit_live_and_exactly_one_final_event() {
+        let _guard = class_registration_guard();
+        drain_bridged_events();
+        let widget_id = WidgetId(9201);
+        COLOR_DIALOG_DATA.with(|map| {
+            map.borrow_mut()
+                .insert(widget_id.0, ColorDialogData::new(Rgba::rgb(0, 0, 0)));
+        });
+        let chosen = Rgba::rgb(9, 8, 7);
+        PICKER_SESSION.with(|slot| {
+            *slot.borrow_mut() = Some(PickerSession::Color {
+                widget_id,
+                last: None,
+            });
+        });
+        picker_color_changed(chosen);
+        picker_finish();
+        picker_finish();
+        assert_eq!(
+            drain_bridged_events(),
+            vec![
+                UiEvent::ColorChanged {
+                    widget_id,
+                    color: chosen
+                },
+                UiEvent::ColorSelected {
+                    widget_id,
+                    color: Some(chosen)
+                },
+            ]
+        );
+        assert_eq!(
+            COLOR_DIALOG_DATA.with(|map| map.borrow()[&widget_id.0].initial),
+            chosen
+        );
+
+        // Closing without a change is a cancel.
+        PICKER_SESSION.with(|slot| {
+            *slot.borrow_mut() = Some(PickerSession::Color {
+                widget_id,
+                last: None,
+            });
+        });
+        picker_finish();
+        assert_eq!(
+            drain_bridged_events(),
+            vec![UiEvent::ColorSelected {
+                widget_id,
+                color: None
+            }]
+        );
+
+        let font_id = WidgetId(9202);
+        let mut data = FontDialogData::new(FontDescriptor::new("Helvetica", 12.0));
+        data.max_size_pt = Some(20.0);
+        FONT_DIALOG_DATA.with(|map| map.borrow_mut().insert(font_id.0, data));
+        PICKER_SESSION.with(|slot| {
+            *slot.borrow_mut() = Some(PickerSession::Font {
+                widget_id: font_id,
+                last: None,
+            });
+        });
+        picker_font_changed(FontDescriptor::new("Menlo", 40.0));
+        picker_finish();
+        let events = drain_bridged_events();
+        let clamped = FontDescriptor::new("Menlo", 20.0);
+        assert_eq!(
+            events,
+            vec![
+                UiEvent::FontChanged {
+                    widget_id: font_id,
+                    descriptor: clamped.clone()
+                },
+                UiEvent::FontSelected {
+                    widget_id: font_id,
+                    selection: Some((clamped, FontEffects::default()))
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn clipboard_text_round_trips_through_nspasteboard() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        let text = "nrg clipboard round trip \u{2713}";
+        backend
+            .set_clipboard_text(text)
+            .expect("set_clipboard_text should not panic or fail");
+        assert_eq!(
+            backend.clipboard_text().expect("clipboard read"),
+            Some(text.to_owned())
+        );
+    }
+
+    #[test]
+    fn wake_handle_signals_wake_flag_and_posts_event() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        let handle = backend
+            .wake_handle()
+            .expect("wake handle should be provided");
+
+        // Initially no events pending
+        assert!(backend.poll_event().unwrap().is_none());
+
+        // Worker thread invokes wake handle
+        let worker = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(10));
+            handle();
+        });
+        worker.join().expect("worker should join");
+
+        // Poll receives TasksPending
+        let event = backend.poll_event().unwrap();
+        assert_eq!(event, Some(UiEvent::TasksPending));
+    }
+
+    #[test]
+    fn wake_handle_unblocks_wait_event() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        let handle = backend
+            .wake_handle()
+            .expect("wake handle should be provided");
+
+        let worker = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            handle();
+        });
+
+        let start = std::time::Instant::now();
+        let event = backend.wait_event().expect("wait_event should unblock");
+        let elapsed = start.elapsed();
+        assert_eq!(event, UiEvent::TasksPending);
+        assert!(
+            elapsed < Duration::from_secs(2),
+            "wait_event unblocked in {:?}",
+            elapsed
+        );
+
+        worker.join().expect("worker should join");
+    }
+
+    /// DataGrid cell selection is tracked transactionally and sorted in canonical
+    /// (row, col) order for `GridSelectionChanged` parity.
+    #[test]
+    fn data_grid_selection_tracking_and_gesture_order() {
+        let mut entry = CollectionEntry::new(
+            nil,
+            CollectionRows::Grid {
+                rows: vec![
+                    vec!["A1".to_owned(), "B1".to_owned(), "C1".to_owned()],
+                    vec!["A2".to_owned(), "B2".to_owned(), "C2".to_owned()],
+                    vec!["A3".to_owned(), "B3".to_owned(), "C3".to_owned()],
+                ],
+                model: None,
+            },
+        );
+
+        assert!(entry.selection.is_empty());
+        entry.selection.insert((1, 2));
+        entry.selection.insert((0, 1));
+        entry.selection.insert((2, 0));
+        assert_eq!(
+            grid_selection::ordered_cells(&entry.selection),
+            vec![(0, 1), (1, 2), (2, 0)]
+        );
+
+        // Gesture begins on (0, 0), extending to (1, 1) selects a 2x2 box.
+        entry.selection.clear();
+        entry
+            .selection_gesture
+            .begin(&mut entry.selection, (0, 0), false, false);
+        entry.selection_gesture.extend(&mut entry.selection, (1, 1));
+        assert_eq!(
+            grid_selection::ordered_cells(&entry.selection),
+            vec![(0, 0), (0, 1), (1, 0), (1, 1)]
+        );
+
+        // Retaining in-bounds selection when grid dimensions shrink.
+        entry.selection.retain(|&(r, c)| r < 1 && c < 2);
+        entry.selection_gesture.reset(&entry.selection);
+        assert_eq!(
+            grid_selection::ordered_cells(&entry.selection),
+            vec![(0, 0), (0, 1)]
+        );
+    }
+
+    #[test]
+    fn cocoa_key_code_mapping_resolves_standard_keys() {
+        assert_eq!(
+            key_name_to_cocoa_key_code("Return"),
+            (36, "\r".to_string(), "\r".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("Tab"),
+            (48, "\t".to_string(), "\t".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("Space"),
+            (49, " ".to_string(), " ".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("Backspace"),
+            (51, "\x7f".to_string(), "\x7f".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("Escape"),
+            (53, "\x1b".to_string(), "\x1b".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("a"),
+            (0, "a".to_string(), "a".to_string())
+        );
+        assert_eq!(
+            key_name_to_cocoa_key_code("A"),
+            (0, "A".to_string(), "a".to_string())
+        );
+    }
+
+    #[test]
+    fn cocoa_capture_and_input_synthesis_reject_nil_and_invalid_inputs() {
+        assert!(MacosBackend::capture_view_rgba(nil).is_err());
+        assert!(MacosBackend::capture_window_handle_rgba(nil, false).is_err());
+        assert!(MacosBackend::capture_window_handle_rgba(nil, true).is_err());
+        assert!(MacosBackend::perform_click_view(nil).is_err());
+        assert!(MacosBackend::key_down_view(nil, "a", NSEventModifierFlags::empty()).is_err());
+
+        // NUL byte rejection in insert_text_view
+        let err = MacosBackend::insert_text_view(nil, "hello\0world");
+        assert!(err.is_err());
+        assert!(MacosBackend::insert_text_view(nil, "valid").is_err());
     }
 }
