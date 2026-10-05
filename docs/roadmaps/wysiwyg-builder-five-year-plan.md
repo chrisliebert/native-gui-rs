@@ -42,7 +42,7 @@ The original five-bet estimate is **6.5 planned engineer-years**, delivered by a
 
 ### Current-state evidence
 
-- The editor core exists and is headless: `apps/nrg-examples/examples/common/wysiwyg_editor/` holds `document.rs`, `json.rs` (unit-tested), `commands.rs`, `interaction.rs`, `preview.rs`; `apps/nrg-examples/examples/mock_wysiwyg_editor.rs` runs 11 scenarios as the L1 oracle.
+- The editor core exists and is headless: `apps/nrg-builder/src/wysiwyg/` holds `document.rs`, `json.rs` (unit-tested), `commands.rs`, `interaction.rs`, `preview.rs`; `apps/nrg-examples/examples/mock_wysiwyg_editor.rs` runs 11 scenarios as the L1 oracle.
 - The shell exists: `gui_wysiwyg_editor` renders the grid, node frames, selection, and eight handles through `CanvasScene`, places via palette arming, and selects via `hit_test` (B-059).
 - The library seams it needs are real: `WidgetKind::Canvas` + `Ui::set_canvas_scene`, pointer/keyboard `UiEvent`s, and `Ui::reparent` are implemented; the editor command model also supports undoable reparenting, but the shell does not yet expose a drag-to-container gesture.
 - Canvas truth and evidence work have landed: GTK no longer injects a white background or grid, and unsupported image primitives are rejected rather than silently skipped; native paint-evidence harnesses cover show, replacement, invalidation, and resize. Renderer support still varies by backend, and zoom, damage optimization, and export remain future scope.
@@ -503,7 +503,7 @@ The epic closes only when the WYS-F and WYS-UX groups are green per the quarterl
 - [Product Improvements Roadmap](product-improvements-roadmap.md): M8-M16 milestone context and Phase 3 execution order - T1, reviewed 2026-10-02.
 - [Widget Expansion Roadmap](widget-expansion-roadmap.md): doc-first rule and WYSIWYG support section - T1, reviewed 2026-09-13.
 - [Testing Matrix](../quality/testing-matrix.md), [Test Plan](../quality/test-plan.md), [Backend Development](../guides/backend-development.md) - T1 verification lanes and conventions, reviewed 2026-09-13.
-- `apps/nrg-examples/examples/common/wysiwyg_editor/`, `apps/nrg-examples/examples/gui_wysiwyg_editor.rs`, `apps/nrg-examples/examples/mock_wysiwyg_editor.rs` - T1 implementation and current preview/interaction behavior, reviewed 2026-10-02.
+- `apps/nrg-builder/src/wysiwyg/`, `apps/nrg-examples/examples/gui_wysiwyg_editor.rs`, `apps/nrg-examples/examples/mock_wysiwyg_editor.rs` - T1 implementation and current preview/interaction behavior, reviewed 2026-10-02.
 - [Gallery Review skill](../../.github/skills/gallery-review/SKILL.md), [Add Widget skill](../../.github/skills/add-widget/SKILL.md) - T1 quality/pipeline tooling, reviewed 2026-09-13.
 
 ### External references

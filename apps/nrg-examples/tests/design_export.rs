@@ -1,26 +1,7 @@
-#[path = "../examples/common/wysiwyg_editor/commands.rs"]
-pub mod commands;
 #[path = "../examples/common/design_export/mod.rs"]
 mod design_export;
-#[path = "../examples/common/wysiwyg_editor/document.rs"]
-pub mod document;
-#[path = "../examples/common/wysiwyg_editor/interaction.rs"]
-pub mod interaction;
-#[allow(dead_code)]
-#[path = "../examples/common/wysiwyg_editor/journal.rs"]
-pub mod journal;
-#[path = "../examples/common/wysiwyg_editor/json.rs"]
-pub mod json;
-#[path = "../examples/common/wysiwyg_editor/layout.rs"]
-pub mod layout;
-#[path = "../examples/common/wysiwyg_editor/preview.rs"]
-pub mod preview;
-#[path = "../examples/common/wysiwyg_editor/shell.rs"]
-pub mod shell;
 
-mod wysiwyg_editor {
-    pub use crate::{document, journal, json, preview};
-}
+use nrg_builder::wysiwyg::{json, preview, shell};
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -29,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use design_export::{preview_project, preview_rust, write, write_with, ExportFs, ExportKind};
 use nrg::backend::mock::MockBackend;
 use nrg::{Color, ContainerDirection, Ui, WidgetKind};
-use wysiwyg_editor::document::{DesignDocument, DesignNode, Direction, LayoutProps, NodeId, Rgb};
+use nrg_builder::wysiwyg::document::{DesignDocument, DesignNode, Direction, LayoutProps, NodeId, Rgb};
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(1);
 

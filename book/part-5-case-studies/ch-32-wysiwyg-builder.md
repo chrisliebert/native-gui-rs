@@ -28,7 +28,7 @@ coverage ledger) defines the editor in four layers, and the implementation follo
 them exactly:
 
 ```text
-examples/common/wysiwyg_editor/
+apps/nrg-builder/src/wysiwyg/    the reusable core (the `nrg_builder` library)
     document.rs     DesignDocument, DesignNode, props, invariants
     json.rs         versioned .ngrs-design.json load/save with validation
     commands.rs     Command enum, apply/invert, history
@@ -150,14 +150,14 @@ Desktop visual designers demand flexible multi-pane environments. The builder's 
 
 In early revisions of complex application shells, placing multiple collection controls into a single native container caused subtle, cross-platform visual collision bugs. Native container implementations on Win32, GTK4, and AppKit make different assumptions about parent scroll boundaries, child frame origins, and automatic layout passes. Statically hardcoding pixel heights or relying on loose vertical flow led to controls overlapping each other's headers, clipping bottom items, or failing to expand when the user maximized the window.
 
-To eliminate this fragility and keep platform work in the library rather than scattered across example event handlers, the project decoupled left-column geometry into a dedicated layout module (`examples/common/wysiwyg_editor/layout.rs`, B-660).
+To eliminate this fragility and keep platform work in the library rather than scattered across example event handlers, the project decoupled left-column geometry into a dedicated layout module (`apps/nrg-builder/src/wysiwyg/layout.rs`, B-660).
 
 ### Proportional Bounds and Non-Overlapping Math
 
-Rather than assigning fixed pixel heights, `wysiwyg_editor::layout` defines fixed proportional ratios that divide the available vertical container height:
+Rather than assigning fixed pixel heights, `nrg_builder::wysiwyg::layout` defines fixed proportional ratios that divide the available vertical container height:
 
 ```rust
-// From examples/common/wysiwyg_editor/layout.rs (B-660)
+// From apps/nrg-builder/src/wysiwyg/layout.rs (B-660)
 pub const PALETTE_HEIGHT_RATIO: f32 = 0.45;
 pub const TREE_HEIGHT_RATIO: f32 = 0.35;
 pub const RECENTS_HEIGHT_RATIO: f32 = 0.20;
@@ -168,7 +168,7 @@ pub const LEFT_COL_GAP: i32 = 6;
 The `LeftColLayout` struct computes exact, non-overlapping bounds by reserving space for vertical gaps between panes and applying safe minimum height floors (`.max(60)` for the total available area, `.max(20)` for recents):
 
 ```rust
-// From examples/common/wysiwyg_editor/layout.rs
+// From apps/nrg-builder/src/wysiwyg/layout.rs
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LeftColLayout {
     pub palette_height: i32,
@@ -379,7 +379,7 @@ harder," it was converting the class into a convention.
 5. Run `cargo test --test dialog_layout_regression` to see how the proportional left-column layout math handles edge cases (such as constrained vertical heights) and prevents overlapping bounding boxes without requiring an active display server.
 
 *Sources:* `docs/design/wysiwyg-editor-design.md`, `docs/design/wysiwyg-coverage.md`,
-`examples/common/wysiwyg_editor/*` (including `layout.rs`), `examples/gui_wysiwyg_editor.rs`,
+`apps/nrg-builder/src/wysiwyg/*` (including `layout.rs`), `examples/gui_wysiwyg_editor.rs`,
 `examples/mock_wysiwyg_editor.rs`, `apps/nrg-examples/tests/dialog_layout_regression.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`, `B-660`).
 
 **Next:** [Chapter 33 — Migrating from Webview Shells and Toolkits](ch-33-migrating-from-webviews.md) →
