@@ -2,8 +2,9 @@
 
 The macOS lane is an active and advancing backend in the repository, and this
 chapter treats that as the engineering fact it is. What exists: a working `MacosBackend`
-behind the `cocoa-backend` Cargo feature running on real Mac hardware (all 56 supported native
-examples launch and render with window-scoped Retina captures under B-645), powered by a modern
+behind the `cocoa-backend` Cargo feature running on real Mac hardware (56 of the 73
+matrix examples launch and render with window-scoped Retina captures under B-645; the
+remainder are pending an on-Mac capture or are unsupported), powered by a modern
 `objc2` runtime (B-632), live AppKit contract tests (`crates/nrg/tests/cocoa_contracts.rs`), an automatic
 container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
 that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
@@ -92,8 +93,8 @@ The operational reality of the backend is summarized in Table 21.1:
 | Backend module | `crates/nrg-cocoa/src/lib.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
 | Dependencies | `objc2 = "0.6.4"`, `objc2-foundation = "0.3.2"`, `objc2-app-kit = "0.3.2"` (migrated in `B-632`; deprecated `cocoa`/`objc` removed) | `B-150`, `B-632` |
 | Widget coverage | Cocoa core and collection controls map to native views; support remains capability-specific, with current gaps listed in the testing matrix | `MATRIX-007`, `B-719` |
-| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/nrg/tests/cocoa_contracts.rs`), and 56/61 screenshot examples captured | `MATRIX-007`, `B-645`, `B-696` |
-| Parity gate | Core shipped and verified on Apple Silicon; two Vulkan cells are unsupported and three screenshot cells remain pending | `MATRIX-007`, `B-696`, `B-719` |
+| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/nrg/tests/cocoa_contracts.rs`), and 56/73 screenshot examples captured | `MATRIX-007`, `B-645`, `B-696` |
+| Parity gate | Core shipped and verified on Apple Silicon; two Vulkan cells are unsupported and fifteen screenshot cells remain pending | `MATRIX-007`, `B-696`, `B-968`, `B-719` |
 | Documentation | `docs/platforms/macos.md` (normative spec, AppKit mappings, test plan, bounty ledger) | `B-152` |
 
 When documentation or release notes state that a control is supported on macOS, it means the
@@ -660,7 +661,9 @@ cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D 
 - **`L3` Live Contract Verification**: Runs on live macOS hardware via `crates/nrg/tests/cocoa_contracts.rs`,
   asserting live `NSView` geometry, refusal taxonomy, outline hierarchies, and native affordances.
 - **`L4` Hardware & Screenshot Smoke**: Requires a physical Mac display or virtual window session
-  (`scripts/capture_macos_screenshots.sh`). All 56 supported examples generate verified Retina PNGs.
+  (`scripts/capture_macos_screenshots.sh`). 56 of the 73 examples have verified
+  window-scoped Retina PNGs; fifteen are pending an on-Mac capture and the two
+  Vulkan cells are unsupported (B-696/B-968).
 
 Never describe a cross-compiled patch as "tested on macOS." Always state the exact evidence level
 in PR descriptions and backlog claims.

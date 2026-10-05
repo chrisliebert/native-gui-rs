@@ -514,3 +514,24 @@
   `python scripts/check_mojibake.py` (282 files clean);
   `python scripts/check_corruption.py` OK; `python scripts/check_content_shrink.py`
   OK.
+
+### Capture-lane repair and lane-count resync (2026-10-05 UTC)
+
+- Trigger: gallery review (B-965/B-966). Three capture scripts resolved examples
+  under a top-level `examples/` path that no longer exists since the examples
+  moved into the `nrg-examples` workspace member, so the Linux and macOS lanes
+  could not re-capture by category or by name; `docs/screenshots/manifest.json`,
+  `docs/screenshot-gallery.md` and `docs/examples-index.md` had also fallen one
+  example behind (`gui_tray_icon`, added by B-959), so `--verify` exited 1.
+- Chapters touched: `part-4-quality/ch-24-test-matrix.md` (MATRIX-007's lane
+  status now reads `L4` 56/73 captures, two unsupported and fifteen pending, and
+  its command column keeps the shared example-root resolver semantics) and
+  `part-3-backends/ch-21-cocoa-backend.md` (the 56-example claim is scoped to the
+  73-example matrix and names the pending and unsupported cells).
+- Meta-only resync: no chapter was added or removed, so word/page counts in
+  `book/meta/OUTLINE.md` are unaffected and `book/meta/SOURCES.md` already maps
+  both chapters to `docs/quality/testing-matrix.md`.
+- Verification: `python scripts/check_book.py` (0 issues);
+  `python scripts/update_screenshot_gallery.py --verify` (pass);
+  `bash scripts/verify_screenshot_manifest.sh` (34 features validated);
+  `python scripts/check_all.py` (23/23).

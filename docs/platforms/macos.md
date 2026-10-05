@@ -138,8 +138,8 @@ generally feature-complete; unsupported capabilities remain explicit.
   `objc2-foundation` (0.3.2), and `objc2-app-kit` (0.3.2), completely removing the
   deprecated `cocoa 0.26` and `objc 0.2` dependencies.
 - **Screenshot lane**: Eliminated the unisolated whole-desktop captures. The current
-  gallery has 56/61 Cocoa screenshot examples captured; the two Vulkan examples are
-  unsupported and three newer captures remain pending (B-696). CoreGraphics window
+  gallery has 56 of 73 Cocoa screenshot examples captured; the two Vulkan examples are
+  unsupported and fifteen remain pending (B-696/B-968). CoreGraphics window
   discovery and bounds validation provide window-scoped Retina captures.
 - **Native runtime verification (B-645 DONE)**: Full test suite passing on macOS Apple
   Silicon; live AppKit window execution, event loops, and control interactions were
