@@ -167,15 +167,36 @@ def find_findings(
     commits = parse_log(out)
     findings: list[dict] = []
     for commit in commits:
-        for entry in commit["files"]:
-            if " => " in entry["path"] or "{" in entry["path"]:
-                continue  # rename or copy
-            if entry["deleted"] < min_deleted:
-                continue
-            if entry["deleted"] <= ratio * entry["added"]:
-                continue
+        candidates = [
+            entry
+            for entry in commit["files"]
+            if " => " not in entry["path"]
+            and "{" not in entry["path"]
+            and entry["deleted"] >= min_deleted
+            and entry["deleted"] > ratio * entry["added"]
+        ]
+        if not candidates:
+            continue
+        # A legitimate move deletes from one file and creates another, so look
+        # for move targets once per commit, and only when it has candidates.
+        move_targets = [
+            other
+            for other in commit["files"]
+            if other["added"] > 0
+            and " => " not in other["path"]
+            and "{" not in other["path"]
+            and not path_exists_in_commit(repo, f"{commit['sha']}~1", other["path"])
+        ]
+        for entry in candidates:
             if not path_exists_in_commit(repo, commit["sha"], entry["path"]):
                 continue  # whole-file deletion, not in-place gutting
+            if any(
+                target["path"] != entry["path"]
+                and Path(target["path"]).suffix == Path(entry["path"]).suffix
+                and target["added"] >= entry["deleted"] / 2
+                for target in move_targets
+            ):
+                continue  # the content moved into a file this commit created
             findings.append(
                 {
                     "sha": commit["sha"],

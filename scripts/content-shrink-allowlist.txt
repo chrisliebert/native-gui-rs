@@ -16,3 +16,12 @@ b28bf96  2026-10-04 placeholder-content write: gutted AGENTS.md, docs/backlog.md
 4b1832d  2026-10-04 placeholder-content write: gutted crates/nrg-core/src/async_ui.rs (886 to 13), destroying the shipped B-666 wake implementation - repaired in e0307d3
 9c14dea  2026-10-04 stub-style gutting of the WYSIWYG builder: apps/nrg-builder/src/main.rs (615 to 15), gui_wysiwyg_editor.rs (1664 to 13), mock_wysiwyg_editor.rs (973 to 17), book ch-32 (385 to 12) - repaired in the dev-cycle iteration 1 Phase 0 (B-884); book chapter tracked as B-885
 6fa6b3d38  2026-10-04 reviewed and legitimate: removal of debug logging plus an LB_ITEMFROMPOINT message-constant correction in crates/nrg-win32/src/lib.rs (58 deleted / 9 added); the crate compiles and all 79 nrg-win32 unit tests pass at HEAD
+# Incident 3 (2026-10-05 01:07 UTC): commit d8e9baf mixed a legitimate change with
+# content destruction in the same commit, which is why the entry is per-commit.
+# Legitimate: crates/nrg-mock/src/lib.rs -306 with crates/nrg-mock/tests/modal_loops.rs
+# +322 is a test-module move (B-890), verified by `cargo test -p nrg-mock`.
+# Corrupt: docs/quality/claim-evidence-ledger.md was replaced by a three-line summary
+# that left zero `| CL-` rows; the committed ledger had 33 claims. Repaired in the
+# working tree from d8e9baf~1 (ac9a80d) plus the re-added CL-035 row, and
+# `check_claims.py` is clean again. Do not treat this entry as proof the commit was safe.
+d8e9baf  2026-10-05 reviewed: nrg-mock test move (legitimate, see above) plus a claim-ledger gutting that was repaired from d8e9baf~1; recorded so the guard fails only on NEW damage
