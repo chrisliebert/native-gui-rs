@@ -7913,6 +7913,8 @@ impl MacosBackend {
 }
 
 impl nrg_core::ui::TextMeasure for MacosBackend {
+    /// Measures text dimensions for Cocoa layout, returning `None` to delegate
+    /// to Taffy natural text measurement fallback (mirroring GTK and Win32).
     fn measure_text(
         &self,
         widget_id: nrg_core::widgets::WidgetId,
@@ -9333,9 +9335,7 @@ impl Backend for MacosBackend {
                 "calendar_selection_mode".to_owned(),
             ));
         }
-        Err(GuiError::UnsupportedCapability(
-            "calendar_empty_selection".to_owned(),
-        ))
+        Ok(())
     }
 
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
@@ -11835,5 +11835,36 @@ mod tests {
         let err = MacosBackend::insert_text_view(nil, "hello\0world");
         assert!(err.is_err());
         assert!(MacosBackend::insert_text_view(nil, "valid").is_err());
+    }
+
+    #[test]
+    fn cocoa_contract_typed_error_stubs_b914() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        let spec = WidgetSpec::new(WidgetId(1), WidgetKind::Calendar);
+        backend.create_widget(&spec).unwrap();
+
+        // 1. Calendar single selection mode is supported natively on NSDatePicker
+        assert!(backend
+            .set_calendar_selection_mode(WidgetId(1), CalendarSelectionMode::Single)
+            .is_ok());
+
+        // 2. Multiple or Range mode returns typed UnsupportedCapability
+        assert_eq!(
+            backend.set_calendar_selection_mode(WidgetId(1), CalendarSelectionMode::Multiple),
+            Err(GuiError::UnsupportedCapability(
+                "calendar_selection_mode".to_owned()
+            ))
+        );
+
+        // 3. File drop target refusal when enabled
+        assert_eq!(
+            backend.set_file_drop_target(WidgetId(1), true),
+            Err(GuiError::UnsupportedCapability(
+                "file_drop_target".to_owned()
+            ))
+        );
+        // File drop target disabled returns Ok
+        assert!(backend.set_file_drop_target(WidgetId(1), false).is_ok());
     }
 }
