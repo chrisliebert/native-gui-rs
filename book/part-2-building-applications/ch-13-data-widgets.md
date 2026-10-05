@@ -187,7 +187,8 @@ actions. The interaction layer keeps a rectangular selection by stable record
 ID, clamps keyboard navigation, maps conventional undo/redo/copy/paste/select-all
 shortcuts, and caps quoted TSV operations at 1 MiB and 16,384 cells. Paste is
 parsed with CSV quoting rules and applied as one transaction; it refuses to add
-rows or columns.
+rows or columns. Every art-capable command button carries a stock-art role
+(Chapter 12), so the same shell reads as native chrome on each lane.
 
 This is an early editor shell, not a finished spreadsheet or a large-file
 responsiveness claim. Indexing the next page is synchronous, import choices

@@ -3,7 +3,7 @@
 #[path = "common/csv_editor/mod.rs"]
 mod csv_editor;
 
-use csv_editor::shell::CsvEditorApp;
+use csv_editor::shell::{button_icons, CsvEditorApp};
 use nrg::app::App;
 use nrg::backend::mock::MockBackend;
 use nrg::{AppFlow, GuiResult, Ui, UiEvent};
@@ -38,6 +38,23 @@ fn main() -> GuiResult<()> {
         .ok_or_else(|| nrg::GuiError::Backend("CSV widgets were not built".into()))?;
     assert_eq!(window, ids.window);
     assert_eq!(ui.backend().shown, vec![window]);
+    let icon_table = button_icons(&ids);
+    assert_eq!(icon_table.len(), 14, "every art-capable button carries a role");
+    for (widget_id, role) in icon_table {
+        assert_eq!(
+            ui.widget(widget_id).and_then(|spec| spec.icon),
+            Some(role),
+            "the shared spec should record {role:?} for widget {widget_id:?}"
+        );
+        assert_eq!(
+            ui.backend()
+                .created
+                .get(&widget_id)
+                .and_then(|spec| spec.icon),
+            Some(role),
+            "the backend should record {role:?} for widget {widget_id:?}"
+        );
+    }
     let initial_grid_size = ui.widget(ids.grid).and_then(|spec| spec.size);
     ui.compute_layout(window, 1260.0, 900.0)?;
     let resized_grid_size = ui.widget(ids.grid).and_then(|spec| spec.size);

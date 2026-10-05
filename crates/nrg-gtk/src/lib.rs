@@ -1201,7 +1201,7 @@ fn apply_widget_background_color(
     native: &NativeWidget,
     widget_id: WidgetId,
     color: Color,
-    css_providers: &mut Vec<gtk::CssProvider>,
+    bg_providers: &mut HashMap<WidgetId, gtk::CssProvider>,
 ) -> GuiResult<()> {
     let widget = native.widget();
     let class = css_class_for_widget(widget_id);
@@ -1226,6 +1226,14 @@ fn apply_widget_background_color(
         b = color.b,
     );
 
+    // B-962: reload existing provider in place to prevent accumulating CSS
+    // providers on GdkDisplay when background color is updated repeatedly.
+    if let Some(provider) = bg_providers.get(&widget_id) {
+        provider.load_from_string(&css);
+        widget.add_css_class(&class);
+        return Ok(());
+    }
+
     let provider = gtk::CssProvider::new();
     provider.load_from_string(&css);
 
@@ -1242,7 +1250,7 @@ fn apply_widget_background_color(
     );
 
     widget.add_css_class(&class);
-    css_providers.push(provider);
+    bg_providers.insert(widget_id, provider);
     Ok(())
 }
 
@@ -1252,10 +1260,18 @@ fn apply_widget_padding(
     widget: &gtk::Widget,
     widget_id: WidgetId,
     padding: i32,
-    css_providers: &mut Vec<gtk::CssProvider>,
+    padding_providers: &mut HashMap<WidgetId, gtk::CssProvider>,
 ) -> GuiResult<()> {
     let class = format!("ngrs-pad-{}", widget_id.0);
     let css = format!(".{class} {{ padding: {}px; }}", padding.max(0));
+
+    // B-962: reload existing provider in place to prevent accumulating CSS
+    // providers on GdkDisplay when padding is updated repeatedly.
+    if let Some(provider) = padding_providers.get(&widget_id) {
+        provider.load_from_string(&css);
+        widget.add_css_class(&class);
+        return Ok(());
+    }
 
     let provider = gtk::CssProvider::new();
     provider.load_from_string(&css);
@@ -1273,7 +1289,7 @@ fn apply_widget_padding(
     );
 
     widget.add_css_class(&class);
-    css_providers.push(provider);
+    padding_providers.insert(widget_id, provider);
     Ok(())
 }
 
@@ -1442,14 +1458,18 @@ fn theme_css(theme: &Theme) -> String {
     )
 }
 
-/// CSS class carrying one per-widget theme override.
-fn theme_override_class(widget_id: WidgetId, theme_override: ThemeOverride) -> String {
-    let role = match theme_override {
+fn theme_override_role(theme_override: ThemeOverride) -> &'static str {
+    match theme_override {
         ThemeOverride::Background(_) => "bg",
         ThemeOverride::Foreground(_) => "fg",
         ThemeOverride::Padding(_) => "pad",
         ThemeOverride::FontSize(_) => "font",
-    };
+    }
+}
+
+/// CSS class carrying one per-widget theme override.
+fn theme_override_class(widget_id: WidgetId, theme_override: ThemeOverride) -> String {
+    let role = theme_override_role(theme_override);
     format!("ngrs-ov-{role}-{}", widget_id.0)
 }
 
@@ -1481,6 +1501,39 @@ fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
             native.set_margin_start(x.max(0));
             native.set_margin_top(y.max(0));
         }
+    }
+}
+
+/// TEMP DIAGNOSTIC (remove): prints the GTK allocation tree when NRG_TRACE_LAYOUT is set.
+fn trace_layout_enabled() -> bool {
+    std::env::var_os("NRG_TRACE_LAYOUT").is_some()
+}
+
+fn dump_alloc_tree(widget: &gtk::Widget, depth: usize) {
+    if depth > 4 {
+        return;
+    }
+    let (min_w, nat_w, _, _) = widget.measure(gtk::Orientation::Horizontal, -1);
+    let (min_h, nat_h, _, _) = widget.measure(gtk::Orientation::Vertical, -1);
+    eprintln!(
+        "TRACE tree {}{} alloc={}x{} req={}x{} hexpand={} vexpand={} meas_w={}x{} meas_h={}x{}",
+        "  ".repeat(depth),
+        widget.type_().name(),
+        widget.width(),
+        widget.height(),
+        widget.width_request(),
+        widget.height_request(),
+        widget.hexpands(),
+        widget.vexpands(),
+        min_w,
+        nat_w,
+        min_h,
+        nat_h,
+    );
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        child = current.next_sibling();
+        dump_alloc_tree(&current, depth + 1);
     }
 }
 
@@ -1700,6 +1753,8 @@ fn paint_demo_cube(cr: &gtk::cairo::Context, width: f64, height: f64) {
 }
 
 #[link(name = "X11")]
+// SAFETY: External C declarations from standard X11 library (libX11.so).
+// The caller must provide valid Display pointers and Window IDs allocated by the X server.
 unsafe extern "C" {
     fn XCreateSimpleWindow(
         display: *mut c_void,
@@ -1722,6 +1777,7 @@ unsafe extern "C" {
         width: c_uint,
         height: c_uint,
     ) -> c_int;
+    fn XDestroyWindow(display: *mut c_void, window: c_ulong) -> c_int;
     fn XFlush(display: *mut c_void) -> c_int;
 }
 
@@ -1749,6 +1805,8 @@ fn move_resize_x11_child_window(
 ) -> GuiResult<()> {
     let (x, y, width, height) = x11_canvas_geometry(area, root_window)?;
 
+    // SAFETY: x11_child.display is a valid X11 Display pointer and x11_child.window
+    // is a valid child window handle created via XCreateSimpleWindow.
     unsafe {
         XMoveResizeWindow(
             x11_child.display as *mut c_void,
@@ -1761,6 +1819,19 @@ fn move_resize_x11_child_window(
         XFlush(x11_child.display as *mut c_void);
     }
     Ok(())
+}
+
+/// B-964: Destroys the X11 child window created for Vulkan rendering and flushes the X display.
+fn destroy_x11_child_window(x11_child: X11ChildWindow) {
+    // SAFETY: x11_child.display is a valid X11 Display pointer and x11_child.window
+    // is a valid child window handle created via XCreateSimpleWindow.
+    unsafe {
+        XDestroyWindow(
+            x11_child.display as *mut c_void,
+            x11_child.window as c_ulong,
+        );
+        XFlush(x11_child.display as *mut c_void);
+    }
 }
 
 const GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH: i32 = 120;
@@ -2239,10 +2310,16 @@ pub struct GtkBackend {
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     /// Picker mode per file chooser, read at dialog time (PG-103).
     file_chooser_modes: Rc<RefCell<HashMap<WidgetId, FileChooserMode>>>,
-    css_providers: Vec<gtk::CssProvider>,
+    bg_providers: HashMap<WidgetId, gtk::CssProvider>,
+    padding_providers: HashMap<WidgetId, gtk::CssProvider>,
+    flow_padding_providers: HashMap<WidgetId, gtk::CssProvider>,
+    theme_override_providers: HashMap<(WidgetId, &'static str), gtk::CssProvider>,
     /// Per-widget providers that trim horizontal padding when a computed
     /// layout width is below the control's natural minimum (B-749).
     fit_providers: HashMap<WidgetId, gtk::CssProvider>,
+    /// B-963: locally cached clipboard text to satisfy in-process reads without
+    /// pumping nested main context iterations.
+    cached_clipboard_text: Option<String>,
     /// Resolved theme applied by `set_theme` (CAP-004b); its CSS is loaded
     /// into a single display provider that is reloaded in place.
     theme: Option<Theme>,
@@ -2374,8 +2451,12 @@ impl GtkBackend {
             close_guards: Rc::new(RefCell::new(HashSet::new())),
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             file_chooser_modes: Rc::new(RefCell::new(HashMap::new())),
-            css_providers: Vec::new(),
+            bg_providers: HashMap::new(),
+            padding_providers: HashMap::new(),
+            flow_padding_providers: HashMap::new(),
+            theme_override_providers: HashMap::new(),
             fit_providers: HashMap::new(),
+            cached_clipboard_text: None,
             theme: None,
             theme_provider: None,
             window_hosts: HashMap::new(),
@@ -2447,6 +2528,48 @@ impl GtkBackend {
             }
         }
         Ok(())
+    }
+
+    /// B-962: Unregisters and drops all display CSS providers associated with a widget.
+    fn remove_widget_css_providers(&mut self, widget_id: WidgetId) {
+        if let Some(display) = gtk::gdk::Display::default() {
+            if let Some(provider) = self.bg_providers.remove(&widget_id) {
+                gtk::style_context_remove_provider_for_display(&display, &provider);
+            }
+            if let Some(provider) = self.padding_providers.remove(&widget_id) {
+                gtk::style_context_remove_provider_for_display(&display, &provider);
+            }
+            if let Some(provider) = self.flow_padding_providers.remove(&widget_id) {
+                gtk::style_context_remove_provider_for_display(&display, &provider);
+            }
+            if let Some(provider) = self.fit_providers.remove(&widget_id) {
+                gtk::style_context_remove_provider_for_display(&display, &provider);
+            }
+            for role in ["bg", "fg", "pad", "font"] {
+                if let Some(provider) = self.theme_override_providers.remove(&(widget_id, role)) {
+                    gtk::style_context_remove_provider_for_display(&display, &provider);
+                }
+            }
+        } else {
+            self.bg_providers.remove(&widget_id);
+            self.padding_providers.remove(&widget_id);
+            self.flow_padding_providers.remove(&widget_id);
+            self.fit_providers.remove(&widget_id);
+            for role in ["bg", "fg", "pad", "font"] {
+                self.theme_override_providers.remove(&(widget_id, role));
+            }
+        }
+    }
+
+    /// Returns the count of active CSS providers managed by the backend (B-962 verification).
+    #[doc(hidden)]
+    pub fn active_css_provider_count(&self) -> usize {
+        self.bg_providers.len()
+            + self.padding_providers.len()
+            + self.flow_padding_providers.len()
+            + self.fit_providers.len()
+            + self.theme_override_providers.len()
+            + usize::from(self.theme_provider.is_some())
     }
 
     /// Runs `update` with the programmatic-echo suppression armed (B-572).
@@ -3886,6 +4009,17 @@ impl Backend for GtkBackend {
                 let resize_events = Rc::clone(&events);
                 win.add_tick_callback(move |window, _clock| {
                     let size = window_content_allocation(window);
+                    if trace_layout_enabled() {
+                        eprintln!(
+                            "TRACE tick window={} size={size:?} win={}x{}",
+                            widget_id.0,
+                            window.width(),
+                            window.height()
+                        );
+                        if let Some(host) = window.child() {
+                            dump_alloc_tree(&host, 0);
+                        }
+                    }
                     if size.0 > 0 && size.1 > 0 && size != last_size.get() {
                         last_size.set(size);
                         resize_events
@@ -5197,7 +5331,7 @@ impl Backend for GtkBackend {
                 &native,
                 spec.id,
                 color,
-                &mut self.css_providers,
+                &mut self.bg_providers,
             )?;
         }
 
@@ -6446,6 +6580,12 @@ impl Backend for GtkBackend {
         expand_width: bool,
         expand_height: bool,
     ) -> GuiResult<()> {
+        if trace_layout_enabled() {
+            eprintln!(
+                "TRACE set_layout_size {} -> {width}x{height} expand=({expand_width},{expand_height})",
+                widget_id.0
+            );
+        }
         self.enable_data_list_scrolling(widget_id)?;
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -6460,12 +6600,12 @@ impl Backend for GtkBackend {
             let v_policy = container.scroller.vscrollbar_policy();
             container.scroller.set_policy(
                 if h_policy == gtk::PolicyType::Never {
-                    gtk::PolicyType::External
+                    gtk::PolicyType::Never
                 } else {
                     h_policy
                 },
                 if v_policy == gtk::PolicyType::Never {
-                    gtk::PolicyType::External
+                    gtk::PolicyType::Never
                 } else {
                     v_policy
                 },
@@ -6960,6 +7100,9 @@ impl Backend for GtkBackend {
     }
 
     fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        if trace_layout_enabled() {
+            eprintln!("TRACE set_layout_position {} -> {x},{y}", widget_id.0);
+        }
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -6982,7 +7125,7 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        apply_widget_background_color(widget, widget_id, color, &mut self.css_providers)
+        apply_widget_background_color(widget, widget_id, color, &mut self.bg_providers)
     }
 
     fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
@@ -7027,21 +7170,32 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        let role = theme_override_role(theme_override);
+        let class = theme_override_class(widget_id, theme_override);
+        let css = theme_override_css(&class, theme_override);
+
+        // B-962: reload existing provider in place if one is already active for
+        // this widget role, preventing unbounded provider accumulation on GdkDisplay.
+        if let Some(provider) = self.theme_override_providers.get(&(widget_id, role)) {
+            provider.load_from_string(&css);
+            widget.widget().add_css_class(&class);
+            return Ok(());
+        }
+
         let Some(display) = gtk::gdk::Display::default() else {
             return Err(GuiError::Backend(
                 "No default GTK display available".to_owned(),
             ));
         };
-        let class = theme_override_class(widget_id, theme_override);
         let provider = gtk::CssProvider::new();
-        provider.load_from_string(&theme_override_css(&class, theme_override));
+        provider.load_from_string(&css);
         gtk::style_context_add_provider_for_display(
             &display,
             &provider,
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
         widget.widget().add_css_class(&class);
-        self.css_providers.push(provider);
+        self.theme_override_providers.insert((widget_id, role), provider);
         Ok(())
     }
 
@@ -7050,9 +7204,20 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        // Removing the classes neutralizes the providers pushed by
-        // `set_theme_override`; the providers themselves stay installed for
-        // the process lifetime like the background-color ones.
+        // B-962: unregister all active theme override providers from GdkDisplay
+        // and drop them instead of leaving them installed for the process lifetime.
+        if let Some(display) = gtk::gdk::Display::default() {
+            for role in ["bg", "fg", "pad", "font"] {
+                if let Some(provider) = self.theme_override_providers.remove(&(widget_id, role)) {
+                    gtk::style_context_remove_provider_for_display(&display, &provider);
+                }
+            }
+        } else {
+            for role in ["bg", "fg", "pad", "font"] {
+                self.theme_override_providers.remove(&(widget_id, role));
+            }
+        }
+
         for role in ["bg", "fg", "pad", "font"] {
             widget
                 .widget()
@@ -7483,7 +7648,7 @@ impl Backend for GtkBackend {
             target.upcast_ref(),
             widget_id,
             padding.max(0),
-            &mut self.css_providers,
+            &mut self.padding_providers,
         )
     }
 
@@ -7495,24 +7660,34 @@ impl Backend for GtkBackend {
             Some(_) => return Err(GuiError::UnsupportedWidget("apply_flow_padding")),
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
+        let class = format!("ngrs-flow-pad-{}", widget_id.0);
+        let [top, right, bottom, left] = padding.map(|side| side.max(0));
+        let css = format!(
+            ".{class} {{ padding: {top}px {right}px {bottom}px {left}px; }}"
+        );
+
+        // B-962: reload existing provider in place to prevent accumulating CSS
+        // providers on GdkDisplay when flow padding is updated repeatedly.
+        if let Some(provider) = self.flow_padding_providers.get(&widget_id) {
+            provider.load_from_string(&css);
+            content.add_css_class(&class);
+            return Ok(());
+        }
+
         let Some(display) = gtk::gdk::Display::default() else {
             return Err(GuiError::Backend(
                 "No default GTK display available".to_owned(),
             ));
         };
-        let class = format!("ngrs-flow-pad-{}", widget_id.0);
-        let [top, right, bottom, left] = padding.map(|side| side.max(0));
         let provider = gtk::CssProvider::new();
-        provider.load_from_string(&format!(
-            ".{class} {{ padding: {top}px {right}px {bottom}px {left}px; }}"
-        ));
+        provider.load_from_string(&css);
         gtk::style_context_add_provider_for_display(
             &display,
             &provider,
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
         content.add_css_class(&class);
-        self.css_providers.push(provider);
+        self.flow_padding_providers.insert(widget_id, provider);
         Ok(())
     }
 
@@ -7533,6 +7708,9 @@ impl Backend for GtkBackend {
         // fallback owns the canvas.
         canvas.demo_cube.set(true);
         if let Some(child) = *canvas.x11_child.borrow() {
+            // SAFETY: child.display is a valid X11 Display pointer and child.window is a valid
+            // X11 child window created by XCreateSimpleWindow. XUnmapWindow unmaps the window
+            // and XFlush synchronizes with the X server.
             unsafe {
                 XUnmapWindow(child.display as *mut c_void, child.window as c_ulong);
                 XFlush(child.display as *mut c_void);
@@ -7575,11 +7753,15 @@ impl Backend for GtkBackend {
                     ));
                 };
 
+                // SAFETY: wayland_surface is a verified WaylandSurface GObject.
+                // gdk_wayland_surface_get_wl_surface returns the underlying wl_surface pointer.
                 let wl_surface = unsafe {
                     gdk4_wayland::ffi::gdk_wayland_surface_get_wl_surface(
                         wayland_surface.to_glib_none().0,
                     )
                 };
+                // SAFETY: wayland_display is a verified WaylandDisplay GObject.
+                // gdk_wayland_display_get_wl_display returns the underlying wl_display pointer.
                 let wl_display = unsafe {
                     gdk4_wayland::ffi::gdk_wayland_display_get_wl_display(
                         wayland_display.to_glib_none().0,
@@ -7603,6 +7785,8 @@ impl Backend for GtkBackend {
                     return Err(GuiError::Backend("Failed to access X11 display".to_owned()));
                 };
 
+                // SAFETY: x11_display is a verified X11Display GObject.
+                // gdk_x11_display_get_xdisplay returns the underlying X11 Display pointer.
                 let xdisplay = unsafe {
                     gdk4_x11::ffi::gdk_x11_display_get_xdisplay(x11_display.to_glib_none().0)
                 };
@@ -7616,6 +7800,8 @@ impl Backend for GtkBackend {
                     // Re-show the host window in case the software fallback
                     // cube (draw_demo_cube) hid it, then keep it aligned with
                     // the canvas allocation.
+                    // SAFETY: xdisplay and existing_child.window are valid X11 display and window
+                    // handles previously allocated and checked.
                     unsafe {
                         XMapWindow(xdisplay as *mut c_void, existing_child.window as c_ulong);
                         XFlush(xdisplay as *mut c_void);
@@ -7629,6 +7815,9 @@ impl Backend for GtkBackend {
 
                 let (x, y, width, height) = x11_canvas_geometry(&canvas.area, &root_window)?;
 
+                // SAFETY: xdisplay is a valid non-null X11 Display pointer and x11_surface.xid()
+                // is the valid root X11 window. XCreateSimpleWindow allocates a child window with
+                // the specified geometry.
                 let child_window = unsafe {
                     XCreateSimpleWindow(
                         xdisplay as *mut c_void,
@@ -7649,6 +7838,8 @@ impl Backend for GtkBackend {
                     ));
                 }
 
+                // SAFETY: xdisplay is a valid Display pointer and child_window was successfully
+                // allocated above. XMapWindow maps the child window and XFlush synchronizes.
                 unsafe {
                     XMapWindow(xdisplay as *mut c_void, child_window);
                     XFlush(xdisplay as *mut c_void);
@@ -7954,6 +8145,16 @@ impl Backend for GtkBackend {
         // the widget too.
         self.button_labels.remove(&widget_id);
         self.button_icons.remove(&widget_id);
+        // B-962: unregister all display CSS providers for this widget.
+        self.remove_widget_css_providers(widget_id);
+        // B-964: destroy X11 child window for Vulkan canvas if allocated.
+        if let Some(NativeWidget::VulkanCanvas(canvas)) = self.widgets.get(&widget_id) {
+            if let Some(child) = canvas.x11_child.borrow_mut().take() {
+                destroy_x11_child_window(child);
+            }
+        }
+        self.canvas_scenes.remove(&widget_id);
+        self.canvas_surfaces.remove(&widget_id);
         Ok(())
     }
 
@@ -8175,6 +8376,7 @@ impl Backend for GtkBackend {
     }
 
     fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
+        self.cached_clipboard_text = Some(text.to_owned());
         // Headless runs have no default display; the Ui-level mirror still
         // carries the text so paste keeps working.
         if let Some(display) = gtk::gdk::Display::default() {
@@ -8188,24 +8390,35 @@ impl Backend for GtkBackend {
             return Ok(None);
         };
         let clipboard = display.clipboard();
+        if clipboard.is_local() && self.cached_clipboard_text.is_some() {
+            return Ok(self.cached_clipboard_text.clone());
+        }
         let result: Rc<RefCell<Option<Option<String>>>> = Rc::new(RefCell::new(None));
         let slot = Rc::clone(&result);
-        clipboard.read_text_async(None::<&gtk::gio::Cancellable>, move |res| {
-            *slot.borrow_mut() = Some(match res {
-                Ok(Some(text)) => Some(text.to_string()),
-                Ok(None) | Err(_) => None,
+        let sub_context = gtk::glib::MainContext::new();
+        let _ = sub_context.with_thread_default(|| {
+            clipboard.read_text_async(None::<&gtk::gio::Cancellable>, move |res| {
+                *slot.borrow_mut() = Some(match res {
+                    Ok(Some(text)) => Some(text.to_string()),
+                    Ok(None) | Err(_) => None,
+                });
             });
         });
 
-        // Drive the main context until the async read lands (bounded).
-        let context = gtk::glib::MainContext::default();
-        for _ in 0..1000 {
+        // Drive the isolated sub_context until the async read lands (bounded).
+        // B-963: Driving an isolated sub_context instead of MainContext::default()
+        // ensures no pending UI events, signals, or user callbacks are pumped re-entrantly.
+        for _ in 0..50 {
             if result.borrow().is_some() {
-                return Ok(result.borrow_mut().take().flatten());
+                let text = result.borrow_mut().take().flatten();
+                self.cached_clipboard_text = text.clone();
+                return Ok(text);
             }
-            context.iteration(false);
+            sub_context.iteration(false);
             if result.borrow().is_some() {
-                return Ok(result.borrow_mut().take().flatten());
+                let text = result.borrow_mut().take().flatten();
+                self.cached_clipboard_text = text.clone();
+                return Ok(text);
             }
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
@@ -11339,6 +11552,9 @@ mod tests {
         /// `CurrentTime`.
         const NOW: u64 = 0;
 
+        // SAFETY: XOpenDisplay connects to the default X display (passing null uses $DISPLAY).
+        // If display is non-null, XSetInputFocus sets input focus to the target window,
+        // XFlush pushes the request buffer, and XCloseDisplay cleanly disconnects.
         unsafe {
             let display = xtest::XOpenDisplay(std::ptr::null());
             if display.is_null() {
@@ -11363,6 +11579,10 @@ mod tests {
         /// `CurrentTime`.
         const NOW: u64 = 0;
 
+        // SAFETY: XOpenDisplay connects to the default X display. If valid,
+        // XKeysymToKeycode converts valid keysyms to keycodes on that display,
+        // XTestFakeKeyEvent sends synthetic key press/release events via the Xtst
+        // extension, XFlush pushes the requests, and XCloseDisplay closes the connection.
         unsafe {
             let display = xtest::XOpenDisplay(std::ptr::null());
             if display.is_null() {

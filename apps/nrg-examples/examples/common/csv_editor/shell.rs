@@ -9,7 +9,7 @@ use nrg::declarative::{
 };
 use nrg::widgets::{DataGridModel, GridCellEditor};
 use nrg::{
-    Backend, FileChooserMode, GuiError, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, FileChooserMode, GuiError, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 use super::document::{CellEdit, CsvEditorDocument, IndexingJob};
@@ -135,6 +135,30 @@ pub struct WidgetIds {
     pub status: WidgetId,
 }
 
+/// Stock-art role for every art-capable workbench command, in on-screen order
+/// (ARTPROV-UI-005).
+///
+/// Single source of truth shared by the shell's `set_icon` pass and the
+/// headless walkthrough, which asserts the applied roles match this table.
+pub fn button_icons(ids: &WidgetIds) -> [(WidgetId, IconRole); 14] {
+    [
+        (ids.open, IconRole::Open),
+        (ids.confirm_import, IconRole::InsertTable),
+        (ids.previous, IconRole::NavigateBack),
+        (ids.next, IconRole::NavigateForward),
+        (ids.filter_button, IconRole::Search),
+        (ids.reset_view, IconRole::Refresh),
+        (ids.sort_button, IconRole::ListNumbered),
+        (ids.validate_button, IconRole::ListTask),
+        (ids.export_button, IconRole::Save),
+        (ids.apply, IconRole::Play),
+        (ids.undo, IconRole::Undo),
+        (ids.redo, IconRole::Redo),
+        (ids.copy, IconRole::Copy),
+        (ids.paste, IconRole::Paste),
+    ]
+}
+
 #[derive(Clone, Default)]
 struct CsvGridModel {
     rows: Vec<Vec<String>>,
@@ -185,6 +209,7 @@ pub struct CsvEditorApp {
     status: String,
     clipboard: String,
     metrics_note: Option<String>,
+    icon_note: Option<String>,
     close_confirmation: Option<u64>,
     indexing_job: Option<IndexingJob>,
 }
@@ -207,6 +232,7 @@ impl Default for CsvEditorApp {
             status: "Open a UTF-8 CSV file to inspect its import preview".to_owned(),
             clipboard: String::new(),
             metrics_note: None,
+            icon_note: None,
             close_confirmation: None,
             indexing_job: None,
         }
@@ -240,10 +266,15 @@ impl CsvEditorApp {
             .as_ref()
             .is_some_and(CsvEditorDocument::is_dirty);
         let prefix = if dirty { "Modified · " } else { "" };
-        match &self.metrics_note {
+        let mut text = match &self.metrics_note {
             Some(note) => format!("{prefix}{} · {note}", self.status),
             None => format!("{prefix}{}", self.status),
+        };
+        if let Some(note) = &self.icon_note {
+            text.push_str(" · ");
+            text.push_str(note);
         }
+        text
     }
 
     fn set_status<B: Backend>(&mut self, ui: &mut Ui<B>, text: impl Into<String>) -> GuiResult<()> {
@@ -976,6 +1007,20 @@ impl<B: Backend> App<B> for CsvEditorApp {
 
         ui.set_file_chooser_mode(ids.open, FileChooserMode::OpenFile)?;
         ui.set_file_chooser_mode(ids.export_button, FileChooserMode::SaveFile)?;
+        // ARTPROV-UI-005: every art-capable command renders the art provider's
+        // stock art beside its label, resolved natively per lane. A lane with
+        // no system art reports one typed capability note instead of failing
+        // the build (mirrors the column-width fallback below).
+        self.icon_note = None;
+        for (widget_id, role) in button_icons(&ids) {
+            match ui.set_icon(widget_id, Some(role)) {
+                Ok(()) => {}
+                Err(GuiError::UnsupportedCapability(note)) => {
+                    self.icon_note = Some(format!("no button art on this lane ({note})"));
+                }
+                Err(error) => return Err(error),
+            }
+        }
         ui.set_data_grid_model(ids.grid, Box::new(CsvGridModel::default()))?;
         self.metrics_note = match ui.set_data_grid_col_width(ids.grid, 0, 260) {
             Ok(()) => None,
