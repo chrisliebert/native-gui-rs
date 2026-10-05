@@ -3590,21 +3590,48 @@ mod tests {
         assert_eq!(BackendType::Win32.as_str(), "win32");
         assert_eq!(BackendType::Cocoa.as_str(), "cocoa");
         assert!(BackendType::Mock.is_available());
+        assert_eq!(BackendType::platform_default(), BackendType::Mock);
+        assert!(!BackendType::Gtk.is_available());
+        assert!(!BackendType::Win32.is_available());
+        assert!(!BackendType::Cocoa.is_available());
 
-        // Test environment override parsing
-        std::env::set_var("NRG_E2E_BACKEND", "mock");
-        assert_eq!(BackendType::from_env(), BackendType::Mock);
+        for (name, expected) in [
+            ("mock", BackendType::Mock),
+            ("win32", BackendType::Win32),
+            (" WINDOWS ", BackendType::Win32),
+            ("gtk", BackendType::Gtk),
+            ("gtk4", BackendType::Gtk),
+            ("cocoa", BackendType::Cocoa),
+            ("macos", BackendType::Cocoa),
+            ("appkit", BackendType::Cocoa),
+        ] {
+            assert_eq!(BackendType::from_name(name), Some(expected));
+        }
+        assert_eq!(BackendType::from_name("unknown"), None);
+    }
 
-        std::env::set_var("NRG_E2E_BACKEND", "win32");
-        assert_eq!(BackendType::from_env(), BackendType::Win32);
+    #[test]
+    fn harness_refuses_native_requests_instead_of_running_mock() {
+        for backend in [BackendType::Gtk, BackendType::Win32, BackendType::Cocoa] {
+            let mut registry = ScenarioRegistry::new().with_config(HarnessConfig {
+                backend,
+                ..HarnessConfig::default()
+            });
+            registry.register_fn("native_request", |_| {
+                panic!("a native request must not execute a Mock scenario")
+            });
 
-        std::env::set_var("NRG_E2E_BACKEND", "gtk4");
-        assert_eq!(BackendType::from_env(), BackendType::Gtk);
-
-        std::env::set_var("NRG_E2E_BACKEND", "cocoa");
-        assert_eq!(BackendType::from_env(), BackendType::Cocoa);
-
-        std::env::remove_var("NRG_E2E_BACKEND");
+            let report = registry.run_all();
+            assert_eq!(report.total(), 1);
+            assert_eq!(report.passed(), 0);
+            assert_eq!(report.failed(), 1);
+            assert!(matches!(
+                &report.results[0].status,
+                ScenarioStatus::Failed(message)
+                    if message.contains("e2e.unsupported_backend")
+                        && message.contains(backend.as_str())
+            ));
+        }
     }
 
     #[test]

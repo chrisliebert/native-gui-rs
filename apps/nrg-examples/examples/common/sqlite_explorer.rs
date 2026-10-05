@@ -204,6 +204,7 @@ impl TableSchema {
 pub struct Database {
     pub name: String,
     pub file_path: Option<PathBuf>,
+    #[allow(dead_code)]
     pub file_bytes: Option<Vec<u8>>,
     pub tables: HashMap<String, TableSchema>,
     pub table_order: Vec<String>,
@@ -237,6 +238,7 @@ impl Database {
         self.tables.get(&clean)
     }
 
+    #[allow(dead_code)]
     pub fn table_names(&self) -> &[String] {
         &self.table_order
     }
@@ -246,6 +248,7 @@ impl Database {
     }
 
     /// Verifies that the backing file on disk (if any) remains completely untouched.
+    #[allow(dead_code)]
     pub fn verify_file_unchanged(&self) -> bool {
         if let (Some(path), Some(expected_bytes)) = (&self.file_path, &self.file_bytes) {
             if let Ok(current_bytes) = fs::read(path) {
@@ -342,6 +345,7 @@ impl Database {
     }
 
     /// Generates Mermaid ER diagram text.
+    #[allow(dead_code)]
     pub fn generate_mermaid_diagram(&self) -> String {
         let mut out = String::from("erDiagram\n");
         for name in &self.table_order {
@@ -1269,6 +1273,7 @@ impl Default for PaginationState {
 }
 
 impl PaginationState {
+    #[allow(dead_code)]
     pub fn new(page_size: usize) -> Self {
         Self {
             page: 0,
@@ -1384,6 +1389,7 @@ impl PaginationState {
 /// Explorer UI layout widgets.
 #[derive(Debug, Clone, Copy)]
 pub struct ExplorerWidgetIds {
+    #[allow(dead_code)]
     pub window: WidgetId,
     #[allow(dead_code)]
     pub split_pane: WidgetId,
@@ -1466,6 +1472,7 @@ impl SqliteExplorerApp {
         }
     }
 
+    #[allow(dead_code)]
     pub fn widget_ids(&self) -> Option<ExplorerWidgetIds> {
         self.ids
     }
@@ -1863,6 +1870,7 @@ impl SqliteExplorerApp {
 }
 
 /// Creates a temporary SQLite 3 file fixture with valid header and initial page.
+#[allow(dead_code)]
 pub fn create_sqlite3_fixture_file(path: &Path) -> std::io::Result<Vec<u8>> {
     let mut header = vec![0u8; 4096];
     // 0..16: "SQLite format 3\0"

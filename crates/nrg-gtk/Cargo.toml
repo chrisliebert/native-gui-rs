@@ -24,3 +24,4 @@ gdk4-x11 = { workspace = true }
 # overrides in src/lib.rs, which surface semantic-native operations and live
 # readback for widgets that are mapped and allocated.
 e2e = []
+property-grid = ["nrg-core/property-grid"]

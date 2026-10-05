@@ -109,6 +109,10 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo check -p nrg-builder --all-targets
 
+      - name: Run nrg-builder tests (B-930)
+        if: matrix.backend == 'mock'
+        run: cargo test -p nrg-builder
+
       # Backlog B-328 / DEFENSE-003: the cores under `examples/common/` carry
       # their own unit tests (wysiwyg editor, file manager, paint engine, photo
       # gallery, calculator, ...) that `cargo check --examples` only compiles.
@@ -117,27 +121,14 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo test --examples
 
-      # B-904: E2E scenario suites in `apps/nrg-examples/tests/` are gated behind
-      # the `e2e` feature; plain `cargo test` skips them. Run the e2e test lane
-      # explicitly on the Mock cell so the harness cannot silently rot.
-      - name: Run E2E scenario suite (B-904)
+      # Run the driver unit tests, app scenarios, and gallery suites together.
+      - name: Run E2E suites (B-904/B-910)
         if: matrix.backend == 'mock'
-        run: cargo test -p nrg-examples --features e2e
+        run: cargo test --features e2e
 
-      # B-910: crates/nrg/tests/e2e_gallery_scenarios.rs now has [[test]]
-      # + required-features = ["e2e"] (B-900). The only prior e2e step targeted
-      # nrg-examples; add the nrg-package Mock-cell lane (3 tests) so the
-      # gallery scenarios execute in CI. Decision: full `cargo test -p nrg
-      # --features e2e` (covers e2e_gallery_scenarios + any future nrg e2e
-      # targets); gtk_* OS-gated targets remain documented in test-plan.md as
-      # "explicit invocation required on matching host or they report 0-test OK".
-      - name: Run nrg E2E gallery scenarios (B-910)
-        if: matrix.backend == 'mock'
-        run: cargo test -p nrg --features e2e
-
-      - name: Run GTK native E2E contract (B-911)
+      - name: Run GTK contracts and E2E suites (B-911)
         if: matrix.backend == 'gtk'
-        run: xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture
+        run: xvfb-run -a cargo test --features gtk-backend -- --nocapture
 
       # Backlog B-432 / IRB-006: the app walkthroughs under `examples/mock_*.rs`
       # are `main()` PASS/FAIL flows, so `cargo test --examples` never executes

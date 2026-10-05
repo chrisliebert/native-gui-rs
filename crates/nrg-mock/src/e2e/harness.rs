@@ -1,7 +1,7 @@
 //! E2E test harness, backend selection, scenario runner, and failure artifacts.
 //!
-//! Provides infrastructure to write a single test scenario and execute it across
-//! any backend (`Mock`, `GTK4`, `Win32`, `Cocoa`). On failure, captures and saves
+//! Runs registered scenarios on Mock. Native backends use `Driver` directly.
+//! On failure, captures and saves
 //! screenshots, the UI widget tree hierarchy, chronological event logs, and error
 //! reports into `target/nrg-e2e/[scenario_name]/`.
 
@@ -45,48 +45,30 @@ impl BackendType {
     /// Determines the active backend from the `NRG_E2E_BACKEND` environment variable,
     /// falling back to the compile-time platform default.
     pub fn from_env() -> Self {
-        if let Ok(val) = std::env::var("NRG_E2E_BACKEND") {
-            match val.trim().to_ascii_lowercase().as_str() {
-                "mock" => return BackendType::Mock,
-                "gtk" | "gtk4" => return BackendType::Gtk,
-                "win32" | "windows" => return BackendType::Win32,
-                "cocoa" | "macos" | "appkit" => return BackendType::Cocoa,
-                _ => {}
-            }
-        }
-        Self::platform_default()
+        std::env::var("NRG_E2E_BACKEND")
+            .ok()
+            .and_then(|val| Self::from_name(&val))
+            .unwrap_or_else(Self::platform_default)
     }
 
-    /// Returns the compiled platform default backend.
+    pub(super) fn from_name(name: &str) -> Option<Self> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "mock" => Some(Self::Mock),
+            "gtk" | "gtk4" => Some(Self::Gtk),
+            "win32" | "windows" => Some(Self::Win32),
+            "cocoa" | "macos" | "appkit" => Some(Self::Cocoa),
+            _ => None,
+        }
+    }
+
+    /// Returns the backend implemented by `ScenarioRegistry`.
     pub fn platform_default() -> Self {
-        #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-        {
-            return BackendType::Win32;
-        }
-        #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-        {
-            return BackendType::Gtk;
-        }
-        #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-        {
-            return BackendType::Cocoa;
-        }
-        #[allow(unreachable_code)]
         BackendType::Mock
     }
 
-    /// Returns `true` if this backend is compiled and available in the current build.
+    /// Returns `true` if `ScenarioRegistry` can execute this backend.
     pub fn is_available(&self) -> bool {
-        match self {
-            BackendType::Mock => true,
-            #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-            BackendType::Win32 => true,
-            #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-            BackendType::Gtk => true,
-            #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-            BackendType::Cocoa => true,
-            _ => false,
-        }
+        matches!(self, BackendType::Mock)
     }
 }
 
@@ -470,6 +452,20 @@ impl ScenarioRegistry {
     fn run_single_scenario(&self, scenario: &Scenario) -> ScenarioResult {
         let start = Instant::now();
         let timeout = scenario.timeout.unwrap_or(self.config.default_timeout);
+
+        if !self.config.backend.is_available() {
+            return ScenarioResult {
+                name: scenario.name.clone(),
+                status: ScenarioStatus::Failed(format!(
+                    "e2e.unsupported_backend: ScenarioRegistry supports Mock only; \
+                     use Driver with a native backend for {}",
+                    self.config.backend.as_str()
+                )),
+                duration: start.elapsed(),
+                steps: Vec::new(),
+                artifacts_dir: None,
+            };
+        }
 
         let ui = Ui::new(MockBackend::default());
         let events = Rc::new(RefCell::new(Vec::new()));
