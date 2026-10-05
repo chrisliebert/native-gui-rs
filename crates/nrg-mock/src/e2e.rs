@@ -1152,6 +1152,15 @@ impl<B: E2eBackend, H> Driver<B, H> {
     }
 
     /// Captures an in-memory RGBA8 screenshot for the given target surface.
+    ///
+    /// For headless testing ([`MockBackend`]), renders deterministic synthetic
+    /// widget and window layouts via [`Self::mock_screenshot`].
+    ///
+    /// For native backends (`gtk`, `win32`, `cocoa`), delegates directly to the
+    /// shared [`Backend::capture_window_rgba`] and [`Backend::capture_widget_rgba`]
+    /// trait methods (B-945). Window captures include frame decorations where
+    /// appropriate (e.g. on Win32, or for Viewport targets), matching live window
+    /// borders and titlebars.
     pub fn screenshot(&mut self, target: CaptureTarget) -> GuiResult<CaptureImage> {
         self.ensure_running()?;
         let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
@@ -1159,9 +1168,13 @@ impl<B: E2eBackend, H> Driver<B, H> {
             return self.mock_screenshot(target);
         }
 
-        if self.backend_name() == "cocoa" {
+        let bname = self.backend_name();
+        if bname == "gtk" || bname == "win32" || bname == "cocoa" {
             let (w, h, data) = match target {
-                CaptureTarget::Window(wid) => self.ui.backend().capture_window_rgba(wid, false)?,
+                CaptureTarget::Window(wid) => {
+                    let include_decorations = bname == "win32";
+                    self.ui.backend().capture_window_rgba(wid, include_decorations)?
+                }
                 CaptureTarget::Element(loc) => {
                     let elem = self.expect_one(&loc)?;
                     self.ui.backend().capture_widget_rgba(elem.widget_id)?
@@ -1173,35 +1186,9 @@ impl<B: E2eBackend, H> Driver<B, H> {
                         .find(|s| s.kind == WidgetKind::Window && self.ui.is_visible(s.id))
                         .map(|s| s.id)
                         .ok_or_else(|| {
-                            GuiError::Backend(
-                                "Cocoa capture: no active window for Viewport target"
-                                    .to_owned(),
-                            )
-                        })?;
-                    self.ui.backend().capture_window_rgba(window_id, true)?
-                }
-            };
-            return Ok(CaptureImage::new(w, h, data));
-        }
-
-        if self.backend_name() == "win32" {
-            let (w, h, data) = match target {
-                CaptureTarget::Window(wid) => self.ui.backend().capture_window_rgba(wid, true)?,
-                CaptureTarget::Element(loc) => {
-                    let elem = self.expect_one(&loc)?;
-                    self.ui.backend().capture_widget_rgba(elem.widget_id)?
-                }
-                CaptureTarget::Viewport => {
-                    let window_id = self
-                        .ui
-                        .e2e_widget_specs()
-                        .find(|s| s.kind == WidgetKind::Window && self.ui.is_visible(s.id))
-                        .map(|s| s.id)
-                        .ok_or_else(|| {
-                            GuiError::Backend(
-                                "Win32 capture: no active window for Viewport target"
-                                    .to_owned(),
-                            )
+                            GuiError::Backend(format!(
+                                "{bname} capture: no active window for Viewport target"
+                            ))
                         })?;
                     self.ui.backend().capture_window_rgba(window_id, true)?
                 }
@@ -2595,6 +2582,26 @@ mod tests {
             window,
             button,
         )
+    }
+
+
+    #[test]
+    fn screenshot_mock_and_capture_routing_b945() {
+        let (mut driver, win, btn) = driver();
+        // Mock driver routes through mock_screenshot producing valid RGBA buffers
+        let win_shot = driver.screenshot(CaptureTarget::Window(win)).expect("window shot");
+        assert!(win_shot.width() > 0);
+        assert!(win_shot.height() > 0);
+        assert_eq!(win_shot.data().len(), (win_shot.width() * win_shot.height() * 4) as usize);
+
+        let elem_shot = driver.screenshot(CaptureTarget::Element(Locator::id(btn))).expect("elem shot");
+        assert!(elem_shot.width() > 0);
+        assert!(elem_shot.height() > 0);
+        assert_eq!(elem_shot.data().len(), (elem_shot.width() * elem_shot.height() * 4) as usize);
+
+        let vp_shot = driver.screenshot(CaptureTarget::Viewport).expect("viewport shot");
+        assert!(vp_shot.width() >= win_shot.width());
+        assert!(vp_shot.height() >= win_shot.height());
     }
 
     #[test]
