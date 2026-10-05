@@ -27,7 +27,7 @@ use super::storage::{
     SourceReader, SourceSnapshot, StorageConfig, StorageError,
 };
 
-const CANDIDATE_DELIMITERS: [u8; 3] = [b',', b'\t', b';'];
+const CANDIDATE_DELIMITERS: [u8; 3] = *b",\t;";
 const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
 const BACKSLASH: u8 = b'\\';
 

@@ -1187,8 +1187,7 @@ fn match_like(text: &str, pattern: &str) -> bool {
         let sub = &p_lower[1..p_lower.len() - 1];
         return t_lower.contains(sub);
     }
-    if p_lower.starts_with('%') {
-        let sub = &p_lower[1..];
+    if let Some(sub) = p_lower.strip_prefix('%') {
         return t_lower.ends_with(sub);
     }
     if p_lower.ends_with('%') {
@@ -1287,7 +1286,7 @@ impl PaginationState {
         if total_rows == 0 {
             1
         } else {
-            (total_rows + self.page_size - 1) / self.page_size
+            total_rows.div_ceil(self.page_size)
         }
     }
 
