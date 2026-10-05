@@ -12,6 +12,7 @@
     "files.watcherExclude": {
         "**/target/**": true
     },
+    "diffEditor.maxComputationTime": 1000,
     "search.exclude": {
         "**/target/**": true
     }
