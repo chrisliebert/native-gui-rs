@@ -39,6 +39,13 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
     ("claims_self_test", "check_claims.py", ("--self-test",), "Claim ledger fixtures"),
     ("corruption", "check_corruption.py", (), "Placeholder-content corruption"),
     ("corruption_self_test", "check_corruption.py", ("--self-test",), "Corruption checker fixtures"),
+    ("content_shrink", "check_content_shrink.py", (), "Content-mass shrink guard"),
+    (
+        "content_shrink_self_test",
+        "check_content_shrink.py",
+        ("--self-test",),
+        "Content-shrink checker fixtures",
+    ),
     ("skill_parity", "check_skill_parity.py", (), "Skill-tree parity and frontmatter"),
     ("skill_parity_self_test", "check_skill_parity.py", ("--self-test",), "Skill parity fixtures"),
     ("skill_parity_fixtures", "check_skill_parity_test.py", (), "Skill parity fixture suite"),

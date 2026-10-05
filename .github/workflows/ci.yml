@@ -91,6 +91,15 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo check -p nrg-core --all-targets --all-features
 
+      # B-887: `apps/nrg-builder` is a workspace member but not a
+      # `default-members` entry, so `cargo nextest run` and `cargo clippy
+      # --all-targets` never compile it -- commit 9c14dea shipped a builder
+      # that failed with 9x E0433 and only an accidental `nrg-examples`
+      # dependency edge exposed it. Check the crate's targets explicitly.
+      - name: Check nrg-builder targets (B-887)
+        if: matrix.backend == 'mock'
+        run: cargo check -p nrg-builder --all-targets
+
       # Backlog B-328 / DEFENSE-003: the cores under `examples/common/` carry
       # their own unit tests (wysiwyg editor, file manager, paint engine, photo
       # gallery, calculator, ...) that `cargo check --examples` only compiles.
@@ -340,6 +349,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # B-888: the content-mass shrink guard walks `git log --numstat`, so a
+          # default depth-1 clone (a synthetic merge commit on PRs) would make
+          # the check vacuous. The hygiene job needs real history.
+          fetch-depth: 0
       - name: Check backlog table hygiene
         run: python3 scripts/check_backlog.py
       - name: Check backlog checker self-tests
@@ -360,6 +374,14 @@ jobs:
         run: python3 scripts/check_corruption.py
       - name: Check corruption checker self-tests
         run: python3 scripts/check_corruption.py --self-test
+      # B-888: the signature guard cannot see stub-style replacement (commit
+      # 9c14dea deleted the whole WYSIWYG builder with plausible prose). The
+      # content-mass guard scans the newest non-merge commit for files that lost
+      # more than half their lines with no matching rewrite.
+      - name: Check content-mass shrink
+        run: python3 scripts/check_content_shrink.py
+      - name: Check content-shrink checker self-tests
+        run: python3 scripts/check_content_shrink.py --self-test
       - name: Check claim-to-evidence ledger
         run: python3 scripts/check_claims.py
       - name: Check claim ledger self-tests
