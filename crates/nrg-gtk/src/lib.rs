@@ -7619,9 +7619,9 @@ impl Backend for GtkBackend {
     fn e2e_capability(
         &self,
         widget_id: WidgetId,
-        operation: nrg_core::e2e::Operation,
-    ) -> GuiResult<nrg_core::e2e::Capability> {
-        use nrg_core::e2e::{Capability, InputMode, Operation};
+        operation: nrg_core::Operation,
+    ) -> GuiResult<nrg_core::Capability> {
+        use nrg_core::{Capability, InputMode, Operation};
         let widget = self
             .widgets
             .get(&widget_id)
