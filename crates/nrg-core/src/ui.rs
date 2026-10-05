@@ -3631,6 +3631,34 @@ impl<B: Backend> Ui<B> {
         false
     }
 
+    /// Captures a screenshot of the specified window as top-down RGBA pixels (B-946).
+    ///
+    /// Validates that `window_id` exists and is a [`WidgetKind::Window`], then forwards
+    /// to the backend implementation.
+    pub fn capture_window_rgba(
+        &self,
+        window_id: WidgetId,
+        include_decorations: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let Some(spec) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("capture_window"));
+        }
+        self.backend.capture_window_rgba(window_id, include_decorations)
+    }
+
+    /// Captures a screenshot of the specified widget as top-down RGBA pixels (B-946).
+    ///
+    /// Validates that `widget_id` exists, then forwards to the backend implementation.
+    pub fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.backend.capture_widget_rgba(widget_id)
+    }
+
     /// Removes a widget (and, recursively, its descendants) from the UI tree.
     ///
     /// The child walk follows the adjacency index (`children_index`), so

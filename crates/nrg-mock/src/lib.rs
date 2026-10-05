@@ -2088,6 +2088,115 @@ impl Backend for MockBackend {
             let _ = cvar.wait_timeout(guard, std::time::Duration::from_millis(5));
         }
     }
+
+    fn capture_window_rgba(
+        &self,
+        widget_id: WidgetId,
+        include_decorations: bool,
+    ) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("capture_window_rgba"));
+        }
+        let (base_w, base_h) = spec
+            .size
+            .map(|(w, h)| (w.max(1) as u32, h.max(1) as u32))
+            .unwrap_or((800, 600));
+        let (w, h) = if include_decorations {
+            (base_w, base_h.saturating_add(30))
+        } else {
+            (base_w, base_h)
+        };
+        let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+        let bg = spec.background_color.unwrap_or(Color {
+            r: 240,
+            g: 240,
+            b: 245,
+        });
+        for y in 0..h {
+            for x in 0..w {
+                if include_decorations && y < 30 {
+                    pixels.extend_from_slice(&[210, 215, 225, 255]);
+                } else {
+                    let check = ((x / 16) + (y / 16)) % 2 == 0;
+                    if check {
+                        pixels.extend_from_slice(&[bg.r, bg.g, bg.b, 255]);
+                    } else {
+                        pixels.extend_from_slice(&[
+                            bg.r.saturating_sub(20),
+                            bg.g.saturating_sub(20),
+                            bg.b.saturating_sub(20),
+                            255,
+                        ]);
+                    }
+                }
+            }
+        }
+        Ok((w, h, pixels))
+    }
+
+    fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let (w, h) = spec
+            .size
+            .map(|(w, h)| (w.max(1) as u32, h.max(1) as u32))
+            .unwrap_or_else(|| match spec.kind {
+                WidgetKind::Window => (800, 600),
+                WidgetKind::Button => (100, 32),
+                WidgetKind::TextInput => (160, 28),
+                WidgetKind::TextArea | WidgetKind::RichText => (240, 120),
+                WidgetKind::Label => (120, 24),
+                WidgetKind::Slider | WidgetKind::ProgressBar => (150, 24),
+                WidgetKind::Checkbox | WidgetKind::RadioButton => (120, 24),
+                _ => (120, 32),
+            });
+        let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+        let id_factor = (widget_id.0 as u8).wrapping_mul(41);
+        let bg = spec.background_color.unwrap_or(Color {
+            r: 220u8.wrapping_add(id_factor),
+            g: 225u8.wrapping_add(id_factor),
+            b: 235u8.wrapping_add(id_factor),
+        });
+        for y in 0..h {
+            for x in 0..w {
+                let border = x == 0 || y == 0 || x == w - 1 || y == h - 1;
+                if border {
+                    pixels.extend_from_slice(&[100, 105, 115, 255]);
+                } else {
+                    let check = ((x / 8) + (y / 8)) % 2 == 0;
+                    if check {
+                        pixels.extend_from_slice(&[bg.r, bg.g, bg.b, 255]);
+                    } else {
+                        pixels.extend_from_slice(&[
+                            bg.r.saturating_sub(15),
+                            bg.g.saturating_sub(15),
+                            bg.b.saturating_sub(15),
+                            255,
+                        ]);
+                    }
+                }
+            }
+        }
+        Ok((w, h, pixels))
+    }
+
+    fn native_read_text(&self, widget_id: WidgetId) -> GuiResult<Option<String>> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        Ok(spec.text.clone())
+    }
+
+    fn native_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        Ok(spec.checked)
+    }
 }
 
 /// Outcome of [`Ui::run_modal_loop`] (TEST-006, B-520).

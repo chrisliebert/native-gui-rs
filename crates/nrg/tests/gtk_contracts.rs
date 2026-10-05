@@ -193,6 +193,17 @@ fn e2e_native_actions_use_signals_and_live_readback() {
         .set_text(entry, "native-only")
         .unwrap();
     assert_eq!(entry_element.text(&driver).unwrap(), "native-only");
+
+    // E2E Driver screenshot integration on GTK4 (B-945)
+    let shot = driver.screenshot(nrg::e2e::CaptureTarget::Element(Locator::id(button))).unwrap();
+    assert!(shot.width() > 0, "driver widget screenshot width > 0");
+    assert!(shot.height() > 0, "driver widget screenshot height > 0");
+    assert_eq!(shot.data().len(), (shot.width() * shot.height() * 4) as usize);
+
+    let win_shot = driver.screenshot(nrg::e2e::CaptureTarget::Window(window)).unwrap();
+    assert!(win_shot.width() > 0, "driver window screenshot width > 0");
+    assert!(win_shot.height() > 0, "driver window screenshot height > 0");
+    assert_eq!(win_shot.data().len(), (win_shot.width() * win_shot.height() * 4) as usize);
     driver.ui_mut().set_enabled(button, false).unwrap();
     assert!(button_element.click(&mut driver).is_err());
     driver.ui_mut().set_enabled(button, true).unwrap();
