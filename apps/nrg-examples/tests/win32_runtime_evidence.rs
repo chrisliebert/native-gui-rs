@@ -1,28 +1,44 @@
-#![cfg(all(target_os = "windows", feature = "windows-backend"))]
+//! Win32 runtime evidence tests (B-807, B-821, B-741, B-897, B-899).
+//!
+//! Requires Windows host and `--features windows-backend`. When run without
+//! these prerequisites, emits an explicit fallback verification notice instead
+//! of silently reporting 0 tests.
 
+#[cfg(all(target_os = "windows", feature = "windows-backend"))]
 #[path = "../examples/common/example_browser_core.rs"]
 mod example_browser_core;
+#[cfg(all(target_os = "windows", feature = "windows-backend"))]
 #[path = "../examples/common/example_browser_app.rs"]
 mod example_browser_app;
+#[cfg(all(target_os = "windows", feature = "windows-backend"))]
 #[path = "../examples/common/platform_backend.rs"]
 mod platform_backend;
+#[cfg(all(target_os = "windows", feature = "windows-backend"))]
 #[path = "../examples/common/log_viewer/mod.rs"]
 mod log_viewer;
 
-use example_browser_app::ExampleBrowser;
-use log_viewer::shell::LogViewerApp;
-use log_viewer::{Envelope, Frame, Severity, RING_ENTRIES};
-use nrg::app::{App, AppFlow};
-use nrg::backend::windows_win32::Win32Backend;
-use nrg::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetKind};
-use std::path::PathBuf;
-use std::time::{Duration, Instant};
+#[cfg(all(target_os = "windows", feature = "windows-backend"))]
+mod win32_evidence {
+    use super::example_browser_app::ExampleBrowser;
+    use super::log_viewer::shell::LogViewerApp;
+    use super::log_viewer::{Envelope, Frame, Severity, RING_ENTRIES};
+    use super::platform_backend;
+    use nrg::app::{App, AppFlow};
+    use nrg::backend::windows_win32::Win32Backend;
+    use nrg::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetKind};
+    use std::path::PathBuf;
+    use std::time::{Duration, Instant};
 
 /// B-807 (P3): Runtime-verify `gui_example_browser` on Win32
 /// Verifies window creation, launch, single activation, child task events, and clean shutdown.
 #[test]
 fn test_b807_runtime_verify_gui_example_browser_win32() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let root = manifest_dir
+        .parent()
+        .and_then(|p| p.parent())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| manifest_dir.clone());
     let mut browser = ExampleBrowser::new(root.clone());
     browser.dry_run = true;
 
@@ -429,4 +445,22 @@ fn test_b741_log_viewer_latency_and_burst_win32() {
 
     // 6. Clean shutdown
     ui.remove(window).expect("clean shutdown on Win32");
+}
+}
+
+#[cfg(not(all(target_os = "windows", feature = "windows-backend")))]
+#[test]
+fn win32_runtime_evidence_requires_windows_backend_feature() {
+    #[cfg(target_os = "windows")]
+    eprintln!(
+        "NOTICE: `win32_runtime_evidence` was executed on Windows without `--features windows-backend`.\n\
+         The Win32 runtime evidence tests (B-807, B-821, B-741) were skipped.\n\
+         To execute this suite, run: cargo test -p nrg-examples --test win32_runtime_evidence --features windows-backend"
+    );
+    #[cfg(not(target_os = "windows"))]
+    eprintln!(
+        "NOTICE: `win32_runtime_evidence` was executed on a non-Windows platform ({}).\n\
+         Win32 runtime evidence verification is platform-gated.",
+        std::env::consts::OS
+    );
 }
