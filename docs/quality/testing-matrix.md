@@ -24,10 +24,13 @@ Editable observations read live controls, not stale shared metadata. Win32 curre
 implements button `BM_CLICK` only (cross-target compilation, runtime pending).
 Cocoa and unmapped operations return explicit unsupported errors. Hardware
 input is not supported; readiness failures currently error without auto-wait.
+`gtk-backend` now enables `e2e` for both `nrg` and `nrg-examples`, so one
+`cargo test --features gtk-backend` run executes the GTK contracts and every
+E2E suite together.
 
 ```bash
 cargo test --features e2e e2e::tests
-xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture
+xvfb-run -a cargo test --features gtk-backend -- --nocapture
 ```
 
 The same commands are exposed to agent tooling as allowlisted `ngrs-mcp`
