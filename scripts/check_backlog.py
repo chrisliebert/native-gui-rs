@@ -55,6 +55,21 @@ PRIORITIES = {"P0", "P1", "P2", "P3"}
 STATUSES = {"open", "claimed", "done"}
 MAX_WARNINGS_PRINTED = 20
 CLAIM_STALE_AFTER_HOURS = 24
+# Table-size hygiene (B-896). The active table renders one giant row per item, so
+# a large done tail makes every edit rewrite multi-kilobyte lines; that is what
+# stalls a diff editor on this file. Keep the done tail archived and cells small.
+DONE_ROWS_WARN_THRESHOLD = 60
+CELL_CHARS_WARN_LIMIT = 1200
+CELL_NAMES = (
+    "ID",
+    "Priority",
+    "Item",
+    "Source",
+    "Status",
+    "Claimed by",
+    "Plan",
+    "Notes / Result",
+)
 # Renumbered ids that history notes may mention but that have no row.
 RETIRED_IDS = frozenset({
     "B-154", "B-155", "B-156", "B-157", "B-291", "B-453", "B-454", "B-455",
@@ -159,6 +174,8 @@ def check(
     lines = text.splitlines()
     issues: list[str] = []
     warnings: list[str] = []
+    oversized: list[tuple[int, str, str, int]] = []
+    done_rows = 0
     fixes: list[str] = []
     seen: dict[str, int] = {}
     out_lines: list[str] = []
@@ -193,6 +210,9 @@ def check(
             continue
 
         _, priority, item, source, status, claimed, _plan, notes = cells
+        for column, value in zip(CELL_NAMES, cells):
+            if len(value) > CELL_CHARS_WARN_LIMIT:
+                oversized.append((number, row_id, column, len(value)))
         if not item:
             issues.append(f"line {number} ({row_id}): empty item cell")
         if not source:
@@ -226,8 +246,10 @@ def check(
                         f"line {number} ({row_id}): claim is {age_hours:.0f} h old "
                         f"(> {CLAIM_STALE_AFTER_HOURS} h; rule 4 allows takeover)"
                     )
-        if status == "done" and not notes:
-            warnings.append(f"line {number} ({row_id}): done row without a result note")
+        if status == "done":
+            done_rows += 1
+            if not notes:
+                warnings.append(f"line {number} ({row_id}): done row without a result note")
         if row_id in seen:
             issues.append(
                 f"line {number} ({row_id}): duplicate id (first seen on line {seen[row_id]})"
@@ -269,6 +291,18 @@ def check(
         warnings.append(
             f"{reference} is referenced on line(s) {where} but has no row and is not a"
             " retired id"
+        )
+
+    if done_rows > DONE_ROWS_WARN_THRESHOLD:
+        warnings.append(
+            f"active table holds {done_rows} done rows (> {DONE_ROWS_WARN_THRESHOLD}); "
+            "archive the done tail with `python scripts/archive_backlog_done.py` so the "
+            "table stays cheap to edit and to diff"
+        )
+    for number, row_id, column, length in oversized:
+        warnings.append(
+            f"line {number} ({row_id}): {column} cell is {length} chars "
+            f"(> {CELL_CHARS_WARN_LIMIT}); trim it and move the detail into the archived row"
         )
 
     report = {
