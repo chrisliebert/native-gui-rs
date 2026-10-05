@@ -67,7 +67,7 @@ COOKBOOK = Path("docs/guides/cookbook.md")
 EXAMPLES_INDEX = Path("docs/examples-index.md")
 
 DEPENDENCY_PIN = re.compile(
-    r'^(?P<pkg>native-gui-rs|nrg)\s*=\s*\{(?P<body>[^}]+)\}',
+    r'^(?P<pkg>nrg|nrg)\s*=\s*\{(?P<body>[^}]+)\}',
     re.MULTILINE,
 )
 
@@ -215,7 +215,7 @@ def render_manifest(text: str, repo_root: Path) -> str:
         return f"[dependencies.{pkg}]\n{body}\n\n"
 
     return re.sub(
-        r"^\[dependencies\.(?P<pkg>native-gui-rs|nrg)\][^\S\n]*\n"
+        r"^\[dependencies\.(?P<pkg>nrg|nrg)\][^\S\n]*\n"
         r"(?P<body>.*?)(?=^\[|\Z)",
         _replace_table,
         rendered,
