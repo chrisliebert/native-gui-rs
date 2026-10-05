@@ -110,6 +110,7 @@ impl Calculator {
 
     /// Overrides the display with a message (e.g. menu feedback). The next
     /// digit starts a fresh expression.
+    #[allow(dead_code)]
     pub fn set_display(&mut self, text: impl Into<String>) {
         self.expression = text.into();
         self.result = None;

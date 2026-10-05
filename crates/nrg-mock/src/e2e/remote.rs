@@ -20,10 +20,8 @@ use nrg_core::access::AccessibleRole;
 use nrg_core::error::{GuiError, GuiResult};
 use nrg_core::events::UiEvent;
 use nrg_core::ui::{LoopFlow, Ui};
-use nrg_core::widgets::{WidgetId, WidgetKind, WidgetSpec};
-use crate::e2e::{
-    dump_widget_tree, CaptureTarget, Driver, E2eBackend, Locator,
-};
+use nrg_core::widgets::{WidgetId, WidgetKind};
+use crate::e2e::{Driver, E2eBackend, Locator};
 
 #[cfg(feature = "serde")]
 use serde_json::{json, Value};
@@ -753,9 +751,12 @@ fn parse_locator_param(params: &Value) -> GuiResult<RemoteLocator> {
 
 /// Out-of-process client helper for driving a [`RemoteDriverServer`] over streams.
 pub struct RemoteDriverClient<R, W> {
+    #[allow(dead_code)]
     reader: R,
+    #[allow(dead_code)]
     writer: W,
     token: Option<String>,
+    #[allow(dead_code)]
     next_id: u64,
 }
 
