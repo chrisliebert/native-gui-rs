@@ -126,6 +126,13 @@ agent sessions (Chapter 35's workstreams assume it). The protocol, compressed:
   damage is still being produced by a live session, the cycle does not trade
   blows with it — it probes for liveness, records a `P0` with the exact restore
   command, escalates, and repairs once the writer is quiet.
+- **Size is guarded too.** The same shrink checker compares the working tree and
+  the index against HEAD, so content lost in uncommitted work is caught as well
+  as damage inside commits (reviewed exceptions live in
+  `scripts/worktree-shrink-allowlist.txt`). Because the active backlog renders one
+  giant row per item, `python scripts/archive_backlog_done.py` moves the completed
+  tail into `docs/archive/backlog-archive.md`; `check_backlog.py` warns once more
+  than 60 completed rows are active or a cell passes 1,200 characters.
 
 The backlog is not bureaucracy; it is the project's memory and its concurrency
 control in one file. When something is deferred, the deferral gets a row *with the
