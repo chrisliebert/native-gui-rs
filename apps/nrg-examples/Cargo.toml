@@ -31,12 +31,21 @@ pulldown-cmark = { version = "0.13.4", default-features = false }
 [target.'cfg(windows)'.dev-dependencies]
 windows = { workspace = true }
 
+# The shared `common/platform_backend.rs` module (and one ignored GTK test)
+# call `gtk4` directly (e.g. `gtk::init()`), so `nrg-examples` needs `gtk4` in
+# scope. `nrg` keeps `gtk4` as an internal optional dep and does not re-export
+# it for external use, so we declare it here too — mirroring the `dep:gtk4`
+# feature wiring in `crates/nrg/Cargo.toml`. Gated on Linux and only active
+# when the GTK backend feature is enabled.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk4 = { workspace = true, optional = true }
+
 [features]
 default = ["serde"]
 serde = ["nrg/serde"]
 e2e = ["nrg/e2e"]
-gtk = ["nrg/gtk"]
-gtk-backend = ["nrg/gtk-backend"]
+gtk = ["nrg/gtk", "dep:gtk4"]
+gtk-backend = ["nrg/gtk-backend", "dep:gtk4"]
 win32 = ["nrg/win32"]
 windows-backend = ["nrg/windows-backend"]
 cocoa = ["nrg/cocoa"]
