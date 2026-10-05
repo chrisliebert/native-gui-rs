@@ -4794,6 +4794,13 @@ impl Backend for GtkBackend {
                     last_selected_date,
                 })
             }
+            // `WidgetKind` is `#[non_exhaustive]` in nrg-core, so a lane must
+            // carry a wildcard even when it maps every variant today; refuse
+            // unmapped kinds with the sibling backends' typed error (B-909:
+            // the B-829 crate split left this match without the arm, and the
+            // Linux-only lane had not been compiled since, so nothing caught
+            // it until the B-909 WSL verification).
+            _ => return Err(GuiError::UnsupportedWidget("unsupported widget kind")),
         };
 
         if let Some(color) = spec.background_color {

@@ -51,6 +51,179 @@ impl std::fmt::Debug for RetainedDataGridModel {
     }
 }
 
+/// Mock-side harness for [`nrg_core::widgets::WindowedDataGridModel`]
+/// (B-891).
+///
+/// A windowed model never fetches synchronously: `value_at` records a
+/// request and signals a repaint, and the UI thread applies results later
+/// through a [`nrg_core::widgets::WindowedDataGridHandle`]. These fixtures
+/// provide the producer half of that protocol in tests - no UI event loop,
+/// no threads unless the test wants one:
+///
+/// * [`windowed_fixture::MockRowProducer`] receives the queued row requests
+///   and applies scripted rows to a handle exactly when the test serves
+///   them;
+/// * [`windowed_fixture::RepaintCounter`] counts the model's repaint
+///   signals.
+///
+/// The retained-model accessors on [`MockBackend`] remain the read path
+/// (`data_grid_model`, `data_grid_model_is_row_resident`, ...).
+#[doc(hidden)]
+pub mod windowed_fixture {
+    use nrg_core::widgets::{WindowedDataGridHandle, WindowedDelivery};
+    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc::{self, Receiver, TryRecvError};
+    use std::sync::Arc;
+
+    /// Counts a windowed model's repaint signals from any thread (B-891).
+    ///
+    /// Hand [`RepaintCounter::hook`] to `WindowedDataGridModel::new` and
+    /// assert on [`RepaintCounter::count`]; every hook the instance hands
+    /// out shares the counter.
+    #[derive(Debug, Default, Clone)]
+    pub struct RepaintCounter {
+        count: Arc<AtomicUsize>,
+    }
+
+    impl RepaintCounter {
+        /// Creates a zeroed counter.
+        pub fn new() -> Self {
+            Self::default()
+        }
+
+        /// The hook to hand to the model constructor.
+        pub fn hook(&self) -> impl Fn() + 'static {
+            let count = Arc::clone(&self.count);
+            move || {
+                count.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+
+        /// Repaint signals observed so far.
+        pub fn count(&self) -> usize {
+            self.count.load(Ordering::SeqCst)
+        }
+    }
+
+    /// Test-controlled producer for the windowed model's load protocol
+    /// (B-891).
+    ///
+    /// [`Self::new`] returns the producer plus the request hook to hand to
+    /// `WindowedDataGridModel::new`; the producer owns the receiver, so
+    /// dropping or replacing the model surfaces here as a closed channel
+    /// (see [`Self::sender_dropped`]), mirroring the fail-closed production
+    /// contract.
+    ///
+    /// Rows are answered only when the test asks: script them with
+    /// [`Self::script_row`] or install a [`Self::set_default_cells`]
+    /// generator, then call [`Self::serve_next`]/[`Self::serve_pending`].
+    pub struct MockRowProducer {
+        requests: Receiver<usize>,
+        observed: Vec<usize>,
+        scripted: HashMap<usize, Vec<String>>,
+        default_cells: Option<Box<dyn Fn(usize) -> Vec<String>>>,
+    }
+
+    impl MockRowProducer {
+        /// Creates the producer and the request hook for the model
+        /// constructor.
+        pub fn new() -> (Self, impl Fn(usize) + 'static) {
+            let (sender, requests) = mpsc::channel();
+            let producer = Self {
+                requests,
+                observed: Vec::new(),
+                scripted: HashMap::new(),
+                default_cells: None,
+            };
+            let hook = move |row: usize| {
+                // A send failure means the model was dropped with the
+                // producer still queued; the producer side observes the
+                // close through `sender_dropped`.
+                let _ = sender.send(row);
+            };
+            (producer, hook)
+        }
+
+        /// Scripts the cells served for `row`.
+        pub fn script_row(&mut self, row: usize, cells: Vec<String>) {
+            self.scripted.insert(row, cells);
+        }
+
+        /// Installs the fallback generator used for rows without a scripted
+        /// answer (default: `["row {row}"]`).
+        pub fn set_default_cells(&mut self, generator: impl Fn(usize) -> Vec<String> + 'static) {
+            self.default_cells = Some(Box::new(generator));
+        }
+
+        /// Every request observed so far, in request order (served, next,
+        /// or drained by [`Self::sender_dropped`]).
+        pub fn observed_requests(&self) -> &[usize] {
+            &self.observed
+        }
+
+        /// Pops the next queued request, FIFO, recording it. `None` when no
+        /// request is queued (or the model is gone with the queue drained).
+        pub fn next_request(&mut self) -> Option<usize> {
+            match self.requests.try_recv() {
+                Ok(row) => {
+                    self.observed.push(row);
+                    Some(row)
+                }
+                Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => None,
+            }
+        }
+
+        /// Serves one queued request to `handle`: applies the scripted row
+        /// (or the default generator's cells). Returns the row and the
+        /// delivery outcome, or `None` when no request is queued.
+        pub fn serve_next(
+            &mut self,
+            handle: &WindowedDataGridHandle,
+        ) -> Option<(usize, WindowedDelivery)> {
+            let row = self.next_request()?;
+            let cells = self.cells_for(row);
+            let delivery = handle.deliver_row(row, cells);
+            Some((row, delivery))
+        }
+
+        /// Serves every queued request, FIFO.
+        pub fn serve_pending(
+            &mut self,
+            handle: &WindowedDataGridHandle,
+        ) -> Vec<(usize, WindowedDelivery)> {
+            let mut served = Vec::new();
+            while let Some(outcome) = self.serve_next(handle) {
+                served.push(outcome);
+            }
+            served
+        }
+
+        /// Drains and records every queued request, then reports whether the
+        /// model's hook was dropped (the model was dropped or replaced). A
+        /// real worker loop reacts to the same disconnect by stopping.
+        pub fn sender_dropped(&mut self) -> bool {
+            loop {
+                match self.requests.try_recv() {
+                    Ok(row) => self.observed.push(row),
+                    Err(TryRecvError::Empty) => return false,
+                    Err(TryRecvError::Disconnected) => return true,
+                }
+            }
+        }
+
+        fn cells_for(&self, row: usize) -> Vec<String> {
+            if let Some(cells) = self.scripted.get(&row) {
+                return cells.clone();
+            }
+            if let Some(generator) = &self.default_cells {
+                return generator(row);
+            }
+            vec![format!("row {row}")]
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct MockBackend {
     pub created: HashMap<WidgetId, WidgetSpec>,
@@ -275,6 +448,20 @@ impl MockBackend {
     pub fn data_grid_model_col_count(&self, widget_id: WidgetId) -> Option<usize> {
         self.data_grid_model(widget_id)
             .map(DataGridModel::col_count)
+    }
+
+    /// Residency of one row of the retained virtual model, or `None` when
+    /// the widget has no model (B-891). Uses the defaulted
+    /// [`DataGridModel::is_row_resident`] hook, so an eager model reports
+    /// `true` for every row while a windowed model reports whether the
+    /// row's payload has been delivered.
+    pub fn data_grid_model_is_row_resident(
+        &self,
+        widget_id: WidgetId,
+        row: usize,
+    ) -> Option<bool> {
+        self.data_grid_model(widget_id)
+            .map(|model| model.is_row_resident(row))
     }
 
     /// Injects the reported OS light/dark preference (CAP-004c).
