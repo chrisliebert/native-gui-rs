@@ -1,0 +1,10 @@
+# Working-tree content-shrink allowlist (the `--worktree` rule of check_content_shrink.py)
+#
+# One entry per line:  <repo-relative-path>  <reason>
+#
+# The commit allowlist cannot help here: this rule compares the working tree (and
+# the index) against HEAD, so there is no commit to name. Only add a path once
+# its shrinkage has been reviewed and is intentional - an unlisted path that has
+# lost most of its content is damage, which is the point of the rule.
+
+docs/backlog.md  the completed tail is archived into docs/archive/backlog-archive.md by scripts/archive_backlog_done.py, so the active table legitimately shrinks by more than half (B-896)
