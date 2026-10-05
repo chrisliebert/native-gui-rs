@@ -17,8 +17,7 @@ use std::collections::{HashMap, HashSet};
 use nrg::backend::mock::MockBackend;
 use nrg::{ContainerDirection, Ui, WidgetId, WidgetKind};
 
-#[path = "../examples/common/wysiwyg_editor/layout.rs"]
-mod wysiwyg_layout;
+use nrg_builder::wysiwyg::layout as wysiwyg_layout;
 
 // ============================================================================
 // 1. Geometry Types & Reusable Bounds Verifier

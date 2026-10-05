@@ -381,14 +381,13 @@ Designs saved by the WYSIWYG editor use a versioned `.ngrs-design.json` schema.
 Any app can load one through the backend-agnostic editor core:
 
 ```rust
-//! `apps/nrg-examples/examples/common/wysiwyg_editor` is an example module; in an app, copy the
-//! module (or the needed files) and declare it the same way.
-#[path = "common/wysiwyg_editor/mod.rs"]
-mod wysiwyg_editor;
+//! The editor core is the reusable `nrg-builder` workspace library; depend on
+//! it (`nrg-builder = { path = "../nrg-builder" }`) and use its `wysiwyg` module.
+use nrg_builder::wysiwyg::json;
 
 fn load_design(path: &std::path::Path) {
     let source = std::fs::read_to_string(path).expect("read design");
-    match wysiwyg_editor::json::load(&source) {
+    match json::load(&source) {
         Ok(doc) => println!("{} node(s) in \"{}\"", doc.nodes.len(), doc.window.title),
         Err(errors) => {
             for error in errors {
@@ -407,9 +406,9 @@ returned `DesignDocument` through the shared preview pipeline:
 
 ```rust
 let source = std::fs::read_to_string("design.ngrs-design.json")?;
-let document = wysiwyg_editor::json::load(&source)
+let document = nrg_builder::wysiwyg::json::load(&source)
     .map_err(|errors| errors.into_iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))?;
-let widget_ids = wysiwyg_editor::preview::apply_preview(&mut ui, &document)?;
+let widget_ids = nrg_builder::wysiwyg::preview::apply_preview(&mut ui, &document)?;
 println!("imported {} node(s)", widget_ids.len());
 ```
 

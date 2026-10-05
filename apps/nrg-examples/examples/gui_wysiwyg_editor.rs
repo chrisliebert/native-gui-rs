@@ -84,14 +84,6 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-#[path = "common/wysiwyg_editor/mod.rs"]
-mod wysiwyg_editor;
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-    all(target_os = "macos", feature = "cocoa-backend"),
-))]
 #[path = "common/design_export/mod.rs"]
 mod design_export;
 
@@ -102,12 +94,12 @@ mod design_export;
 ))]
 fn main() {
     use nrg::i18n::{Locale, Localizer};
-    use wysiwyg_editor::document::{validate_structure, DesignDocument, LayoutProps, NodeId};
-    use wysiwyg_editor::journal;
-    use wysiwyg_editor::preview::PreviewSession;
-    use wysiwyg_editor::shell::{EditorShell, ShellNotice};
-    use wysiwyg_editor::strings::{self, keys, LocaleStore};
-    use wysiwyg_editor::workspace::{RecentDesigns, Workspace};
+    use nrg_builder::wysiwyg::document::{validate_structure, DesignDocument, LayoutProps, NodeId};
+    use nrg_builder::wysiwyg::journal;
+    use nrg_builder::wysiwyg::preview::PreviewSession;
+    use nrg_builder::wysiwyg::shell::{EditorShell, ShellNotice};
+    use nrg_builder::wysiwyg::strings::{self, keys, LocaleStore};
+    use nrg_builder::wysiwyg::workspace::{RecentDesigns, Workspace};
 
     let backend = platform_backend::make_backend("NativeGuiRsWysiwyg").expect("create backend");
     let mut ui = Ui::new(backend);
@@ -196,7 +188,7 @@ fn main() {
 
     let split = ui
         .create_with(WidgetKind::SplitPane, |spec| {
-            spec.split_ratio = Some(wysiwyg_editor::layout::SPLIT_RATIO);
+            spec.split_ratio = Some(nrg_builder::wysiwyg::layout::SPLIT_RATIO);
         })
         .expect("create split");
     let left_col = ui
@@ -286,7 +278,7 @@ fn main() {
     ui.set_size(window, 960, 600).expect("set size");
 
     let (mut editor_width, mut editor_height) = (960, 600);
-    let editor_widgets = wysiwyg_editor::layout::EditorWidgets {
+    let editor_widgets = nrg_builder::wysiwyg::layout::EditorWidgets {
         window,
         column,
         toolbar,
@@ -305,7 +297,7 @@ fn main() {
         toggle: inspector_toggle,
         status,
     };
-    wysiwyg_editor::layout::apply_editor_layout(
+    nrg_builder::wysiwyg::layout::apply_editor_layout(
         &mut ui,
         editor_widgets,
         editor_width,
@@ -340,7 +332,7 @@ fn main() {
         .add_submenu(file, &localizer.tr(keys::MENU_TEMPLATES))
         .expect("add template gallery");
     let mut template_items = Vec::new();
-    for template in wysiwyg_editor::templates::templates() {
+    for template in nrg_builder::wysiwyg::templates::templates() {
         template_items.push(
             ui.add_menu_item(templates_menu, template.name)
                 .expect("add template entry"),
@@ -371,7 +363,7 @@ fn main() {
         .add_submenu(view, &localizer.tr(keys::MENU_LANGUAGE))
         .expect("add language menu");
     let mut locale_items = Vec::new();
-    for (_, endonym) in wysiwyg_editor::strings::SHIPPED_LOCALES {
+    for (_, endonym) in nrg_builder::wysiwyg::strings::SHIPPED_LOCALES {
         locale_items.push(
             ui.add_menu_item(language_menu, endonym)
                 .expect("add locale entry"),
@@ -407,7 +399,7 @@ fn main() {
     // Palette: the coverage ledger (B-297) is the source of truth for which
     // kinds are placeable and in what order, so the shell and the checked-in
     // ledger cannot drift.
-    let palette_kinds: Vec<WidgetKind> = wysiwyg_editor::coverage::palette_kinds();
+    let palette_kinds: Vec<WidgetKind> = nrg_builder::wysiwyg::coverage::palette_kinds();
     let palette_labels: Vec<String> = palette_kinds
         .iter()
         .map(|kind| format!("{kind:?}"))
@@ -800,7 +792,7 @@ fn main() {
         recents_list,
         &empty_recents,
     );
-    wysiwyg_editor::layout::apply_editor_layout(
+    nrg_builder::wysiwyg::layout::apply_editor_layout(
         &mut ui,
         editor_widgets,
         editor_width,
@@ -1472,9 +1464,9 @@ fn main() {
                     // Template gallery (PLAN-008): the chosen first-run design
                     // opens as an unsaved tab, so it starts dirty and the
                     // journal protects it until the first save.
-                    match wysiwyg_editor::templates::build(index) {
+                    match nrg_builder::wysiwyg::templates::build(index) {
                         Some(document) => {
-                            let entry = wysiwyg_editor::templates::template(index);
+                            let entry = nrg_builder::wysiwyg::templates::template(index);
                             let name = entry.map(|template| template.name).unwrap_or("Template");
                             let description =
                                 entry.map(|template| template.description).unwrap_or("");
@@ -1496,7 +1488,7 @@ fn main() {
                     }
                 }
                 Action::TutorialTip => {
-                    let steps = wysiwyg_editor::templates::TUTORIAL_STEPS;
+                    let steps = nrg_builder::wysiwyg::templates::TUTORIAL_STEPS;
                     let (title, detail) = steps[tutorial_step % steps.len()];
                     tutorial_step = (tutorial_step + 1) % steps.len();
                     let _ = ui.set_text(status, &format!("{title} — {detail}"));
@@ -1507,7 +1499,7 @@ fn main() {
                     // and the shell re-renders the strings it can rename.
                     // Submenu titles wait for `Ui::set_submenu_text`.
                     let Some((tag, endonym)) =
-                        wysiwyg_editor::strings::SHIPPED_LOCALES.get(index).copied()
+                        nrg_builder::wysiwyg::strings::SHIPPED_LOCALES.get(index).copied()
                     else {
                         let _ = ui.set_text(status, "unknown locale");
                         continue;
@@ -1554,7 +1546,7 @@ fn main() {
                 Action::WindowResized { width, height } => {
                     editor_width = width;
                     editor_height = height;
-                    if let Err(error) = wysiwyg_editor::layout::apply_editor_layout(
+                    if let Err(error) = nrg_builder::wysiwyg::layout::apply_editor_layout(
                         &mut ui,
                         editor_widgets,
                         editor_width,
@@ -1593,7 +1585,7 @@ fn main() {
             let tabs = localizer.trn(keys::STATUS_SUMMARY_TABS, workspace.len() as i64);
             let _ = ui.set_text(status, &format!("{nodes} · {undoable} · {tabs}"));
             let _ = validate_structure(&shell.doc); // commands mirror exactly
-            if let Err(error) = wysiwyg_editor::layout::apply_editor_layout(
+            if let Err(error) = nrg_builder::wysiwyg::layout::apply_editor_layout(
                 &mut ui,
                 editor_widgets,
                 editor_width,

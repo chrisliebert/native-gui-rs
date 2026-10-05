@@ -3,7 +3,7 @@
 //!
 //! # Schema-home decision (B-284)
 //!
-//! The executable design model stays in `examples/common/wysiwyg_editor/`
+//! The executable design model stays in `apps/nrg-builder/src/wysiwyg/`
 //! (`document.rs` + `json.rs`): it is editor application state (document-local
 //! `NodeId`s, editor caps, inspector rules), not a GUI contract the library
 //! must carry, and example modules are not importable from a workspace
@@ -20,7 +20,7 @@
 //!
 //! If the schema ever moves into the library, this module is replaced by
 //! direct calls; until then `design_to_rust` mirrors the preview pipeline in
-//! `examples/common/wysiwyg_editor/preview.rs` operation for operation.
+//! `apps/nrg-builder/src/wysiwyg/preview.rs` operation for operation.
 
 use std::path::Path;
 
@@ -1014,7 +1014,7 @@ pub fn validate_node(index: usize, node: &Node) -> Vec<Validation> {
 }
 
 // ---------------------------------------------------------------------------
-// Code generation (mirrors `examples/common/wysiwyg_editor/preview.rs`)
+// Code generation (mirrors `apps/nrg-builder/src/wysiwyg/preview.rs`)
 // ---------------------------------------------------------------------------
 
 /// Parents-first topological order of the document nodes (document order

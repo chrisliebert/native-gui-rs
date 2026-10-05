@@ -103,7 +103,7 @@ Files use the `.ngrs-design.json` extension with the versioned schema in section
 
 - `apps/nrg-examples/examples/gui_wysiwyg_editor.rs` — thin native entry point.
 - `apps/nrg-examples/examples/mock_wysiwyg_editor.rs` — headless entry point that runs a built-in editing scenario against `MockBackend`.
-- `apps/nrg-examples/examples/common/wysiwyg_editor/` — the backend-agnostic core: `mod.rs`, `document.rs`, `commands.rs`, `scene.rs`, `interaction.rs`, `json.rs`, `preview.rs`.
+- `apps/nrg-builder/src/wysiwyg/` — the backend-agnostic core: `mod.rs`, `document.rs`, `commands.rs`, `scene.rs`, `interaction.rs`, `json.rs`, `preview.rs`.
 
 The core never touches native handles or the UI thread; it transforms `DesignDocument` into `CanvasScene` primitives and preview operation lists, and is fully testable headlessly.
 

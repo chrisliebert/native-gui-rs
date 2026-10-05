@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 
 use nrg::WidgetKind;
 
-use super::wysiwyg_editor::document::{DesignDocument, LayoutProps, NodeId};
-use super::wysiwyg_editor::{json, preview};
+use nrg_builder::wysiwyg::document::{DesignDocument, LayoutProps, NodeId};
+use nrg_builder::wysiwyg::{json, preview};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExportKind {
@@ -188,7 +188,7 @@ fn validate(doc: &DesignDocument) -> Result<(), String> {
 }
 
 fn format_validation_errors(
-    errors: Vec<super::wysiwyg_editor::document::ValidationError>,
+    errors: Vec<nrg_builder::wysiwyg::document::ValidationError>,
 ) -> String {
     errors
         .into_iter()
