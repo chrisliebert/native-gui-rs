@@ -17,3 +17,9 @@ nrg-core = { workspace = true }
 gtk4 = { workspace = true }
 gdk4-wayland = { workspace = true }
 gdk4-x11 = { workspace = true }
+
+[features]
+# B-906/B-909: opt-in live E2E adapter. Enables the `Backend::e2e_*`
+# overrides in src/lib.rs, which surface semantic-native operations and live
+# readback for widgets that are mapped and allocated.
+e2e = []
