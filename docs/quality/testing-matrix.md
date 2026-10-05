@@ -452,6 +452,17 @@ single [Screenshot Gallery](../screenshot-gallery.md#core-widget-matrix),
 generated from `docs/screenshots/manifest.json`. To add or re-capture one, see
 [How to add a feature screenshot](#how-to-add-a-feature-screenshot).
 
+Three tracked PNGs live under `docs/screenshots/` deliberately outside the
+manifest: they are evidence pairs or retained alternates rather than lane
+cells, and the generator's example catalogue has no id for them. The two
+`apps/gui_wysiwyg_editor_preview.png` captures (Linux and Windows) are the
+B-577 builder-preview half of the PLAN-011 pair described in
+[Builder capture evidence](#builder-capture-evidence-plan-011--b-302), and
+`linux/widgets/gui_widget_background_colors_000.png` is the alternate frame
+retained deliberately by B-337. `update_screenshot_gallery.py --verify`
+neither requires nor lists them; `docs/screenshots/blog/*.png` (book and blog
+illustrations) is out of the gallery for the same reason.
+
 ## Screenshot manifest
 
 `docs/screenshots/widgets/manifest.json` records one entry per feature. Schema:

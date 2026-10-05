@@ -43,6 +43,24 @@
 // menu on their hit-testing table view as well, and row drag/drop reports
 // `DragStarted`/`Dropped` from the table bridge over the shared contract.
 //
+// System tray / status items (CAP-006, B-980) are application-level services
+// outside the widget tree, exactly as the shared contract defines them: each
+// `TrayIconSpec` becomes one `NSStatusItem` in
+// `NSStatusBar.systemStatusBar`, the tooltip maps to the item button's
+// tooltip, `visible` maps to `NSStatusItem.visible`, and an existing portable
+// `MenuId` is attached as the item's `NSMenu` so selections dispatch the
+// shared `UiEvent::MenuItemSelected` through the ordinary menu-item targets
+// (menu reuse, no parallel menu tree). A click on a menu-less item dispatches
+// `UiEvent::Clicked` with the tray id in the `widget_id` slot - the GTK
+// StatusNotifierItem `Activate` mapping - while an item that carries a menu
+// lets AppKit pop that menu, which is the platform's own click behaviour.
+// Removal and backend drop call `removeStatusItem:` so no status item
+// outlives its owner. The shared trait has no capability query, so the
+// capability report is the typed
+// `GuiError::UnsupportedCapability("tray_icon")` refusal when the shared
+// status bar is unavailable (`NRG_DISABLE_SYSTEM_TRAY` forces it, mirroring
+// the GTK probe).
+//
 // The shared accessibility metadata (CAP-001) is applied through the
 // `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
 // `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
@@ -249,6 +267,7 @@ use nrg_core::pickers::{
 };
 use nrg_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use nrg_core::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
+use nrg_core::tray::{TrayIconId, TrayIconSpec};
 use nrg_core::ui::{Backend, VulkanCanvasHandle};
 use nrg_core::widgets::{
     AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, CanvasPrimitive,
@@ -276,6 +295,20 @@ const ACTION_KIND_FONT_DIALOG: u64 = 7;
 /// Toolbar tool click (NPC-008c); the tool is resolved from the sender's item
 /// identifier, not from ivars.
 const ACTION_KIND_TOOLBAR_TOOL: u64 = 5;
+/// Tray icon click (CAP-006, B-980). The tray id fills the first ivar and is
+/// reported in `UiEvent::Clicked.widget_id`, the same slot mapping the GTK
+/// StatusNotifierItem `Activate` handler uses, because the portable event has
+/// no tray-specific variant.
+const ACTION_KIND_TRAY_CLICK: u64 = 9;
+/// `NSVariableStatusItemLength`: the status item sizes itself to its content.
+const NS_VARIABLE_STATUS_ITEM_LENGTH: f64 = -1.0;
+/// `NSEventMaskLeftMouseUp`, i.e. `1 << NSEventTypeLeftMouseUp` (the event
+/// type is 2, so the mask is 4): the click a menu-less status item reports.
+/// An item that carries a menu lets AppKit pop that menu instead (B-980).
+const NS_EVENT_MASK_LEFT_MOUSE_UP: u64 = 1 << 2;
+/// Largest accepted edge (in pixels) of a raw square icon raster, so a
+/// mis-detected buffer cannot ask AppKit for an absurd bitmap (B-980).
+const TRAY_ICON_MAX_SIDE: u32 = 1024;
 /// `NSImagePosition`'s `NSImageLeft`: keeps a button's title beside its art
 /// (ARTPROV-UI-005).
 const NS_IMAGE_LEFT: u64 = 1;
@@ -843,6 +876,12 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
             ACTION_KIND_MENU_ITEM => UiEvent::MenuItemSelected {
                 menu_id: MenuId(first),
                 item_id: MenuItemId(second),
+            },
+            // A tray icon is not a widget, so it has no `WidgetId` of its own;
+            // the shared event surface carries the tray id in that slot
+            // (identical to the GTK backend's `UiEvent::Clicked` mapping).
+            ACTION_KIND_TRAY_CLICK => UiEvent::Clicked {
+                widget_id: WidgetId(first),
             },
             ACTION_KIND_LINK => match LINK_URLS.with(|urls| urls.borrow().get(&first).cloned()) {
                 Some(url) => UiEvent::LinkActivated {
@@ -5604,6 +5643,10 @@ pub struct MacosBackend {
     /// Thread-safe flag signaled by `wake_handle` when background task commands
     /// are posted (B-666).
     wake_flag: Arc<AtomicBool>,
+    /// Live `NSStatusItem` per tray icon id (CAP-006, B-980). The mirror of
+    /// the GTK backend's `tray_icons` table: the shared state the inspection
+    /// hooks report and the native objects teardown must release.
+    tray_icons: HashMap<TrayIconId, NativeTrayIcon>,
 }
 
 /// Native state of one `Toolbar` widget (NPC-008c).
@@ -5616,6 +5659,32 @@ struct ToolbarEntry {
     /// (`NSToolbar` is window-owned). Cleared when that window is removed
     /// first.
     attached_to: Option<id>,
+}
+
+/// Shared state of one live `NSStatusItem` tray icon (CAP-006, B-980).
+///
+/// The same shape the GTK backend mirrors for its StatusNotifierItem, so the
+/// two native backends expose identical inspection hooks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NativeTrayState {
+    pub id: TrayIconId,
+    pub tooltip: String,
+    pub menu: Option<MenuId>,
+    pub visible: bool,
+    pub icon_bytes: Option<Vec<u8>>,
+}
+
+/// One `NSStatusItem` installed in the shared status bar (CAP-006, B-980).
+struct NativeTrayIcon {
+    /// The status item itself, retained by this backend (the status bar hands
+    /// it back autoreleased) so teardown removes exactly this instance.
+    status_item: id,
+    /// Retained click action target. AppKit stores target references weakly,
+    /// so the backend owns the `+1` this table holds; it is released when the
+    /// item is destroyed or the backend drops.
+    click_target: id,
+    /// Mirrored shared state for the inspection hooks.
+    state: NativeTrayState,
 }
 
 impl MacosBackend {
@@ -5801,6 +5870,7 @@ impl MacosBackend {
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
                 wake_flag: Arc::new(AtomicBool::new(false)),
+                tray_icons: HashMap::new(),
             })
         }
     }
@@ -6811,6 +6881,14 @@ impl MacosBackend {
 
 impl Drop for MacosBackend {
     fn drop(&mut self) {
+        // Tray icons are application-level services, not widgets, so the
+        // widget teardown below does not reach them: remove every status item
+        // from the shared status bar first (CAP-006 teardown invariant), then
+        // release the objects this backend retained (B-980).
+        let tray_ids: Vec<TrayIconId> = self.tray_icons.keys().copied().collect();
+        for id in tray_ids {
+            let _ = self.destroy_tray_icon_impl(id);
+        }
         COLLECTIONS.with(|collections| {
             for (_, mut entry) in collections.borrow_mut().drain() {
                 entry.release_identities();
@@ -7031,6 +7109,171 @@ fn cocoa_image_name(role: IconRole) -> Option<&'static str> {
         IconRole::Delete => Some("NSTrashEmpty"),
         IconRole::Home => Some("NSHomeTemplate"),
         _ => None,
+    }
+}
+
+/// Availability probe for the shared status bar (CAP-006, B-980), the Cocoa
+/// counterpart of the GTK backend's SNI-host probe.
+///
+/// `NRG_DISABLE_SYSTEM_TRAY` forces the unavailable answer so the typed
+/// refusal path is reachable on a host that does have a menu bar.
+fn is_status_bar_available() -> bool {
+    if std::env::var("NRG_DISABLE_SYSTEM_TRAY").is_ok() {
+        return false;
+    }
+    // `+[NSStatusBar systemStatusBar]` returns a live shared instance (not
+    // owned by the caller, so nothing is released here) or nil.
+    // SAFETY: the main thread owns AppKit; the receiver is a live class object and no ownership is transferred by this call.
+    unsafe {
+        let status_bar: id = msg_send![class!(NSStatusBar), systemStatusBar];
+        status_bar != nil
+    }
+}
+
+/// True when the buffer starts with a container signature `NSImage` decodes
+/// directly, so encoded icon data is never mistaken for a raw raster.
+fn tray_bytes_look_encoded(bytes: &[u8]) -> bool {
+    const SIGNATURES: [&[u8]; 7] = [
+        b"\x89PNG\r\n\x1a\n",
+        b"II*\0",
+        b"MM\0*",
+        b"icns",
+        b"\xff\xd8\xff",
+        b"GIF8",
+        b"BM",
+    ];
+    if SIGNATURES
+        .iter()
+        .any(|signature| bytes.starts_with(signature))
+    {
+        return true;
+    }
+    // ISO base media family (HEIC/AVIF): the `ftyp` box type at offset 4.
+    bytes.len() >= 8 && &bytes[4..8] == b"ftyp"
+}
+
+/// Edge length of a raw straight-alpha RGBA raster (the shared `StockIcon`
+/// memory layout, which the CAP-006 contract names for tray icons), or `None`
+/// when the buffer is not exactly one square raster.
+fn tray_rgba_side(bytes: &[u8]) -> Option<u32> {
+    if bytes.is_empty() || bytes.len() % 4 != 0 {
+        return None;
+    }
+    let pixels = (bytes.len() / 4) as u32;
+    let side = (pixels as f64).sqrt().round() as u32;
+    (side > 0 && side <= TRAY_ICON_MAX_SIDE && side * side == pixels).then_some(side)
+}
+
+/// Builds the `NSImage` for one tray icon (CAP-006, B-980) and returns it
+/// with a `+1` retain count for the caller to own.
+///
+/// The shared spec carries bytes without dimensions, so the two documented
+/// encodings are resolved in a fixed order: a recognised container signature
+/// decodes through `NSImage`, any other buffer is read as a square
+/// straight-alpha RGBA raster, and a buffer that fits neither shape is
+/// refused with a typed error instead of being shown as a wrong icon. A spec
+/// without bytes falls back to the application icon, so the status item is
+/// never invisible.
+unsafe fn tray_icon_image(icon_bytes: Option<&[u8]>) -> GuiResult<id> {
+    // `bytes` outlives every call; `alloc`/`init...` returns a `+1` object the
+    // caller owns (the image is returned, every other `+1` object is released
+    // here), and the `NSImage`/`NSBitmapImageRep` selectors keep their 64-bit
+    // ABI.
+    // SAFETY: main-thread AppKit only; `bytes` is borrowed for the call and each +1 object is either released here or handed to the caller.
+    unsafe {
+        let Some(bytes) = icon_bytes else {
+            let fallback: id = msg_send![NSApp(), applicationIconImage];
+            if fallback == nil {
+                return Ok(nil);
+            }
+            let retained: id = msg_send![fallback, retain];
+            return Ok(retained);
+        };
+
+        if tray_bytes_look_encoded(bytes) {
+            let uninit: id = msg_send![class!(NSData), alloc];
+            let data: id = msg_send![
+                uninit,
+                initWithBytes: bytes.as_ptr(),
+                length: bytes.len()
+            ];
+            if data == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: tray icon bytes could not be wrapped in NSData".to_owned(),
+                ));
+            }
+            let uninit: id = msg_send![class!(NSImage), alloc];
+            let image: id = msg_send![uninit, initWithData: data];
+            release_object(data);
+            if image == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: tray icon image data could not be decoded".to_owned(),
+                ));
+            }
+            return Ok(image);
+        }
+
+        let Some(side) = tray_rgba_side(bytes) else {
+            return Err(GuiError::Backend(
+                "macOS backend: tray icon bytes are neither a recognised encoded image nor a square RGBA raster"
+                    .to_owned(),
+            ));
+        };
+
+        // Canvas surfaces take the same route: AppKit bitmap reps want
+        // premultiplied components, the shared contract carries straight
+        // alpha (B-980, mirroring `draw_canvas_surface`).
+        let extent = side as isize;
+        let space = make_nsstring("NSDeviceRGBColorSpace");
+        let uninit: id = msg_send![class!(NSBitmapImageRep), alloc];
+        let rep: id = msg_send![
+            uninit,
+            initWithBitmapDataPlanes: std::ptr::null_mut::<*mut u8>(),
+            pixelsWide: extent,
+            pixelsHigh: extent,
+            bitsPerSample: 8isize,
+            samplesPerPixel: 4isize,
+            hasAlpha: YES,
+            isPlanar: NO,
+            colorSpaceName: space,
+            bytesPerRow: extent * 4,
+            bitsPerPixel: 32isize
+        ];
+        release_object(space);
+        if rep == nil {
+            return Err(GuiError::Backend(
+                "macOS backend: tray icon bitmap could not be created".to_owned(),
+            ));
+        }
+        let data: *mut u8 = msg_send![rep, bitmapData];
+        if data.is_null() {
+            release_object(rep);
+            return Err(GuiError::Backend(
+                "macOS backend: tray icon bitmap has no pixel storage".to_owned(),
+            ));
+        }
+        for (index, pixel) in bytes.as_chunks::<4>().0.iter().enumerate() {
+            let alpha = u32::from(pixel[3]);
+            let blend = |channel: u8| ((u32::from(channel) * alpha + 127) / 255) as u8;
+            let offset = index * 4;
+            std::ptr::write(data.add(offset), blend(pixel[0]));
+            std::ptr::write(data.add(offset + 1), blend(pixel[1]));
+            std::ptr::write(data.add(offset + 2), blend(pixel[2]));
+            std::ptr::write(data.add(offset + 3), pixel[3]);
+        }
+        let uninit: id = msg_send![class!(NSImage), alloc];
+        let image: id =
+            msg_send![uninit, initWithSize: NSSize::new(f64::from(side), f64::from(side))];
+        if image == nil {
+            release_object(rep);
+            return Err(GuiError::Backend(
+                "macOS backend: tray icon image could not be created".to_owned(),
+            ));
+        }
+        let _: () = msg_send![image, addRepresentation: rep];
+        // The image retains the representation, so the backend's `+1` goes away.
+        release_object(rep);
+        Ok(image)
     }
 }
 
@@ -7908,6 +8151,258 @@ impl MacosBackend {
             let _: () = msg_send![view, setPlaceholderString: value];
             release_object(value);
         }
+        Ok(())
+    }
+
+    // --- System tray / status items (CAP-006, B-980) ---
+    //
+    // The inspection hooks below mirror the GTK backend's tray accessors
+    // one-for-one, so a portable contract test reads the same facts from
+    // either native backend.
+
+    /// Returns the number of active tray icons registered with this backend
+    /// (CAP-006, B-980).
+    pub fn tray_icon_count(&self) -> usize {
+        self.tray_icons.len()
+    }
+
+    /// Returns whether the given tray icon exists in this backend
+    /// (CAP-006, B-980).
+    pub fn has_tray_icon(&self, id: TrayIconId) -> bool {
+        self.tray_icons.contains_key(&id)
+    }
+
+    /// Returns the tooltip text of the given tray icon, if present
+    /// (CAP-006, B-980).
+    pub fn tray_icon_tooltip(&self, id: TrayIconId) -> Option<String> {
+        self.tray_icons
+            .get(&id)
+            .map(|icon| icon.state.tooltip.clone())
+    }
+
+    /// Returns the menu bound to the given tray icon, if present
+    /// (CAP-006, B-980).
+    pub fn tray_icon_menu(&self, id: TrayIconId) -> Option<Option<MenuId>> {
+        self.tray_icons.get(&id).map(|icon| icon.state.menu)
+    }
+
+    /// Returns whether the given tray icon is visible, if present
+    /// (CAP-006, B-980).
+    pub fn tray_icon_visible(&self, id: TrayIconId) -> Option<bool> {
+        self.tray_icons.get(&id).map(|icon| icon.state.visible)
+    }
+
+    /// Returns whether the given tray icon has a live `NSStatusItem` in the
+    /// shared status bar (CAP-006, B-980).
+    ///
+    /// Unlike the GTK backend's D-Bus registration - which can fail while the
+    /// icon object still exists - an entry only ever reaches this table once
+    /// `statusItemWithLength:` succeeded, and teardown calls
+    /// `removeStatusItem:` before the entry leaves the table, so presence in
+    /// the table *is* installation here.
+    pub fn tray_icon_is_registered(&self, id: TrayIconId) -> bool {
+        self.tray_icons.contains_key(&id)
+    }
+
+    fn create_tray_icon_impl(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
+        if !is_status_bar_available() {
+            return Err(GuiError::UnsupportedCapability("tray_icon".to_owned()));
+        }
+        if self.tray_icons.contains_key(&spec.id) {
+            return Err(GuiError::Backend(format!(
+                "macOS backend: tray icon {} already exists",
+                spec.id.0
+            )));
+        }
+        // Resolve the menu before touching the status bar, so a spec that
+        // names an unknown `MenuId` is refused transactionally (the same
+        // `GuiError::Backend("Menu not found")` contract the context-menu and
+        // submenu paths use).
+        let menu = match spec.menu {
+            Some(menu_id) => Some(match self.menus.get(&menu_id).copied() {
+                Some(menu) => menu,
+                None => {
+                    return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+                }
+            }),
+            None => None,
+        };
+
+        // The status item is taken with `retain` (`+1`, released in
+        // `destroy_tray_icon_impl`/`Drop`), `button` is borrowed from it and
+        // stays owned by it for the whole call, and the action target is
+        // retained by this backend's tray table.
+        // SAFETY: main-thread AppKit; `status_item` is held +1 by this backend, `button` is owned by it, and the target is released only after the item.
+        unsafe {
+            let status_bar: id = msg_send![class!(NSStatusBar), systemStatusBar];
+            let status_item: id = msg_send![
+                status_bar,
+                statusItemWithLength: NS_VARIABLE_STATUS_ITEM_LENGTH
+            ];
+            if status_item == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSStatusItem could not be created".to_owned(),
+                ));
+            }
+            // The shared status bar returns the item autoreleased; this
+            // backend keeps its own reference so `removeStatusItem:` and the
+            // release below are exact.
+            let _: id = msg_send![status_item, retain];
+
+            let button: id = msg_send![status_item, button];
+            if button == nil {
+                release_object(status_item);
+                return Err(GuiError::Backend(
+                    "macOS backend: NSStatusItem has no button to configure".to_owned(),
+                ));
+            }
+
+            match tray_icon_image(spec.icon_bytes.as_deref()) {
+                Ok(image) => {
+                    if image != nil {
+                        let _: () = msg_send![button, setImage: image];
+                        release_object(image);
+                    }
+                }
+                Err(error) => {
+                    // No half-installed status item: release the item taken
+                    // above and report the decode failure.
+                    let status_bar: id = msg_send![class!(NSStatusBar), systemStatusBar];
+                    let _: () = msg_send![status_bar, removeStatusItem: status_item];
+                    release_object(status_item);
+                    return Err(error);
+                }
+            }
+
+            let target = make_action_target(ACTION_KIND_TRAY_CLICK, spec.id.0, 0);
+            let _: () = msg_send![button, setTarget: target];
+            let _: () = msg_send![button, setAction: sel!(nrgHandleAction:)];
+            // Report the click AppKit does not consume itself; an item that
+            // carries a menu pops that menu instead (documented platform
+            // behaviour for `NSStatusItem.menu`). `sendActionOn:` returns the
+            // previous mask, which is intentionally dropped.
+            let _: i64 = msg_send![button, sendActionOn: NS_EVENT_MASK_LEFT_MOUSE_UP];
+
+            let tooltip = make_nsstring(&spec.tooltip);
+            let _: () = msg_send![button, setToolTip: tooltip];
+            release_object(tooltip);
+
+            if let Some(menu) = menu {
+                // Reuse the existing `MenuId` tree in place: its items keep
+                // their ordinary `ACTION_KIND_MENU_ITEM` targets, so a
+                // selection reports the shared `UiEvent::MenuItemSelected`.
+                let _: () = msg_send![status_item, setMenu: menu];
+            }
+
+            // AppKit's `visible` maps the portable flag directly (10.12+).
+            let visible: BOOL = if spec.visible { YES } else { NO };
+            let _: () = msg_send![status_item, setVisible: visible];
+
+            self.tray_icons.insert(
+                spec.id,
+                NativeTrayIcon {
+                    status_item,
+                    click_target: target,
+                    state: NativeTrayState {
+                        id: spec.id,
+                        tooltip: spec.tooltip.clone(),
+                        menu: spec.menu,
+                        visible: spec.visible,
+                        icon_bytes: spec.icon_bytes.clone(),
+                    },
+                },
+            );
+        }
+
+        Ok(spec.id)
+    }
+
+    fn destroy_tray_icon_impl(&mut self, id: TrayIconId) -> GuiResult<()> {
+        let Some(icon) = self.tray_icons.remove(&id) else {
+            // An already-absent icon is a no-op, matching Mock and GTK.
+            return Ok(());
+        };
+        // The status item and target are the exact objects created by
+        // `create_tray_icon_impl`: `removeStatusItem:` runs before the single
+        // `release` of each `+1` reference this backend holds.
+        // SAFETY: main-thread AppKit; both pointers are live +1 references from `create_tray_icon_impl` and each is released exactly once here.
+        unsafe {
+            let status_bar: id = msg_send![class!(NSStatusBar), systemStatusBar];
+            if status_bar != nil {
+                let _: () = msg_send![status_bar, removeStatusItem: icon.status_item];
+            }
+            release_object(icon.click_target);
+            release_object(icon.status_item);
+        }
+        Ok(())
+    }
+
+    fn set_tray_icon_tooltip_impl(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()> {
+        let Some(icon) = self.tray_icons.get_mut(&id) else {
+            return Err(GuiError::WidgetNotFound(id.0));
+        };
+        // The receiver is the status item this backend retains, so its
+        // borrowed `button` is live for the call; the tooltip `NSString` is
+        // `+1` from `make_nsstring` and released right after `setToolTip:`.
+        // SAFETY: main-thread AppKit; the status item is a live +1 reference owned by this table, and the tooltip string is released after the call.
+        unsafe {
+            let button: id = msg_send![icon.status_item, button];
+            if button != nil {
+                let value = make_nsstring(tooltip);
+                let _: () = msg_send![button, setToolTip: value];
+                release_object(value);
+            }
+        }
+        icon.state.tooltip = tooltip.to_owned();
+        Ok(())
+    }
+
+    fn set_tray_icon_menu_impl(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()> {
+        let Some(icon) = self.tray_icons.get(&id) else {
+            return Err(GuiError::WidgetNotFound(id.0));
+        };
+        let resolved = match menu {
+            Some(menu_id) => match self.menus.get(&menu_id).copied() {
+                Some(menu) => Some(menu),
+                None => {
+                    return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+                }
+            },
+            None => None,
+        };
+        // The receiver is the live status item owned by this table, and the
+        // menu is the backend-owned `NSMenu` for that `MenuId` (it stays in
+        // `self.menus` for at least as long as the binding; `nil` only ever
+        // detaches).
+        // SAFETY: main-thread AppKit; the status item is a live +1 reference and the menu is owned by `self.menus` for at least as long as the item.
+        unsafe {
+            match resolved {
+                Some(menu) => {
+                    let _: () = msg_send![icon.status_item, setMenu: menu];
+                }
+                None => {
+                    let _: () = msg_send![icon.status_item, setMenu: nil];
+                }
+            }
+        }
+        if let Some(icon) = self.tray_icons.get_mut(&id) {
+            icon.state.menu = menu;
+        }
+        Ok(())
+    }
+
+    fn set_tray_icon_visible_impl(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
+        let Some(icon) = self.tray_icons.get_mut(&id) else {
+            return Err(GuiError::WidgetNotFound(id.0));
+        };
+        // The receiver is the status item this table holds a `+1` reference
+        // to, so `setVisible:` cannot outlive it.
+        // SAFETY: main-thread AppKit; the status item is a live +1 reference owned by this table for the whole call.
+        unsafe {
+            let flag: BOOL = if visible { YES } else { NO };
+            let _: () = msg_send![icon.status_item, setVisible: flag];
+        }
+        icon.state.visible = visible;
         Ok(())
     }
 }
@@ -10188,6 +10683,30 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    /// Creates one `NSStatusItem` for the spec (CAP-006, B-980): icon,
+    /// tooltip, visibility and an optional reused `MenuId` menu.
+    fn create_tray_icon(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
+        self.create_tray_icon_impl(spec)
+    }
+
+    /// Removes the status item from the shared status bar and releases the
+    /// objects this backend retained for it (CAP-006, B-980).
+    fn destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()> {
+        self.destroy_tray_icon_impl(id)
+    }
+
+    fn set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()> {
+        self.set_tray_icon_tooltip_impl(id, tooltip)
+    }
+
+    fn set_tray_icon_menu(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()> {
+        self.set_tray_icon_menu_impl(id, menu)
+    }
+
+    fn set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
+        self.set_tray_icon_visible_impl(id, visible)
+    }
+
     #[cfg(feature = "e2e")]
     fn e2e_capability(
         &self,
@@ -11866,5 +12385,169 @@ mod tests {
         );
         // File drop target disabled returns Ok
         assert!(backend.set_file_drop_target(WidgetId(1), false).is_ok());
+    }
+
+    /// The tray byte classifier is pure, so it is exercised on every host
+    /// (CAP-006, B-980): encoded containers are never read as raw rasters and
+    /// only exact square RGBA buffers take the bitmap route.
+    #[test]
+    fn tray_icon_bytes_are_classified_before_decode() {
+        // Encoded signatures (the leading bytes of a real PNG / TIFF / ICNS).
+        assert!(tray_bytes_look_encoded(b"\x89PNG\r\n\x1a\n\x00\x00"));
+        assert!(tray_bytes_look_encoded(b"II*\0\x08\x00\x00\x00"));
+        assert!(tray_bytes_look_encoded(b"MM\0*\x00\x00\x00\x08"));
+        assert!(tray_bytes_look_encoded(b"icns\x00\x00\x00\x08"));
+        assert!(tray_bytes_look_encoded(b"\xff\xd8\xff\xe0"));
+        assert!(tray_bytes_look_encoded(b"GIF89a"));
+        assert!(tray_bytes_look_encoded(b"BM\x36\x00\x00\x00"));
+        // ISO base media (HEIC/AVIF) carries `ftyp` at offset 4.
+        assert!(tray_bytes_look_encoded(b"\x00\x00\x00\x20ftypheic"));
+        assert!(!tray_bytes_look_encoded(&[0u8; 8]));
+        assert!(!tray_bytes_look_encoded(b"\x00\x00\x00"));
+
+        // Raw straight-alpha RGBA (the shared `StockIcon` layout).
+        assert_eq!(tray_rgba_side(&vec![0u8; 16 * 16 * 4]), Some(16));
+        assert_eq!(tray_rgba_side(&[0u8; 4]), Some(1));
+        assert_eq!(tray_rgba_side(&[]), None);
+        // Not a whole pixel, not a square, and beyond the sanity cap.
+        assert_eq!(tray_rgba_side(&[0u8; 7]), None);
+        assert_eq!(tray_rgba_side(&vec![0u8; 3 * 4 * 4]), None);
+        assert_eq!(
+            tray_rgba_side(&vec![
+                0u8;
+                (TRAY_ICON_MAX_SIDE as usize + 1)
+                    * (TRAY_ICON_MAX_SIDE as usize + 1)
+                    * 4
+            ]),
+            None
+        );
+    }
+
+    /// The availability probe is the capability report the typed refusal
+    /// hangs off; the env override keeps that refusal path reachable on a real
+    /// menu bar (CAP-006, B-980). The previous value is restored so the test
+    /// leaves the process as it found it.
+    #[test]
+    fn tray_probe_honors_the_disable_override() {
+        let previous = std::env::var("NRG_DISABLE_SYSTEM_TRAY").ok();
+        std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", "1");
+        let disabled = is_status_bar_available();
+        match previous {
+            Some(value) => std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", value),
+            None => std::env::remove_var("NRG_DISABLE_SYSTEM_TRAY"),
+        }
+        assert!(disabled, "the disable override must force the refusal path");
+        assert!(
+            !is_status_bar_available(),
+            "the probe must answer `true` again once the override is cleared"
+        );
+    }
+
+    /// The portable tray lifecycle driven through the shared `Ui` surface
+    /// (CAP-006, B-980): the same sequence `functional_flow` runs against the
+    /// Mock backend, plus the native facts only this backend can report. It
+    /// needs a session with a status bar (the CI cocoa cell) and is
+    /// type-checked for the macOS target from any host.
+    #[test]
+    fn tray_lifecycle_matches_the_portable_contract() {
+        let _guard = class_registration_guard();
+        let backend = MacosBackend::new().expect("backend should initialize");
+        let mut ui = nrg_core::Ui::new(backend);
+
+        let tray = ui
+            .create_tray_icon("NRG Background Service")
+            .expect("create tray icon");
+        assert_eq!(ui.backend().tray_icon_count(), 1);
+        assert!(ui.backend().has_tray_icon(tray));
+        assert!(
+            ui.backend().tray_icon_is_registered(tray),
+            "creation must install a live NSStatusItem"
+        );
+        assert_eq!(ui.tray_icon(tray).expect("shared spec").id, tray);
+        assert_eq!(
+            ui.backend().tray_icon_tooltip(tray).as_deref(),
+            Some("NRG Background Service")
+        );
+        assert_eq!(ui.backend().tray_icon_visible(tray), Some(true));
+        assert_eq!(ui.backend().tray_icon_menu(tray), Some(None));
+
+        ui.set_tray_icon_tooltip(tray, "Syncing 42%")
+            .expect("update tray tooltip");
+        assert_eq!(
+            ui.backend().tray_icon_tooltip(tray).as_deref(),
+            Some("Syncing 42%")
+        );
+
+        // An existing portable menu tree is reused; an unknown menu id is
+        // refused without disturbing the live binding.
+        let menu = ui.create_menu().expect("create menu");
+        let _ = ui.add_menu_item(menu, "Exit").expect("add menu item");
+        ui.set_tray_icon_menu(tray, Some(menu))
+            .expect("bind tray menu");
+        assert_eq!(ui.backend().tray_icon_menu(tray), Some(Some(menu)));
+        assert!(matches!(
+            ui.set_tray_icon_menu(tray, Some(MenuId(9_999))),
+            Err(GuiError::Backend(_))
+        ));
+        assert_eq!(ui.backend().tray_icon_menu(tray), Some(Some(menu)));
+        ui.set_tray_icon_menu(tray, None).expect("detach tray menu");
+        assert_eq!(ui.backend().tray_icon_menu(tray), Some(None));
+
+        // Visibility toggles the native status item in both records.
+        ui.set_tray_icon_visible(tray, false)
+            .expect("hide tray icon");
+        assert_eq!(ui.backend().tray_icon_visible(tray), Some(false));
+        ui.set_tray_icon_visible(tray, true)
+            .expect("show tray icon");
+        assert_eq!(ui.backend().tray_icon_visible(tray), Some(true));
+
+        // Unknown tray ids are refused, not silently accepted.
+        assert!(matches!(
+            ui.set_tray_icon_tooltip(TrayIconId(9_999), "Missing"),
+            Err(GuiError::WidgetNotFound(_))
+        ));
+
+        ui.destroy_tray_icon(tray).expect("destroy tray icon");
+        assert_eq!(ui.backend().tray_icon_count(), 0);
+        assert!(!ui.backend().has_tray_icon(tray));
+        assert!(!ui.backend().tray_icon_is_registered(tray));
+        ui.destroy_tray_icon(tray).expect("destroy is idempotent");
+    }
+
+    /// Raw icon data takes the bitmap route, and bytes that fit no documented
+    /// shape are refused transactionally (CAP-006, B-980). The shared `Ui`
+    /// surface carries only a tooltip today, so this drives the spec directly.
+    #[test]
+    fn tray_icon_bytes_decode_or_refuse_transactionally() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+
+        // A 2x2 straight-alpha RGBA raster in the shared `StockIcon` layout.
+        let raster = TrayIconSpec::new(TrayIconId(1), "Raster").with_icon_bytes(vec![
+            255, 0, 0, 255, //
+            0, 255, 0, 128, //
+            0, 0, 255, 255, //
+            255, 255, 255, 0,
+        ]);
+        backend
+            .create_tray_icon(&raster)
+            .expect("a square RGBA raster must install");
+        assert!(backend.tray_icon_is_registered(TrayIconId(1)));
+
+        // Neither an encoded image nor a square raster: refused, with no
+        // half-installed status item left behind.
+        let broken =
+            TrayIconSpec::new(TrayIconId(2), "Broken").with_icon_bytes(vec![1, 2, 3, 4, 5, 6, 7]);
+        assert!(matches!(
+            backend.create_tray_icon(&broken),
+            Err(GuiError::Backend(_))
+        ));
+        assert!(!backend.has_tray_icon(TrayIconId(2)));
+        assert_eq!(backend.tray_icon_count(), 1);
+
+        backend
+            .destroy_tray_icon(TrayIconId(1))
+            .expect("destroy tray icon");
+        assert_eq!(backend.tray_icon_count(), 0);
     }
 }
