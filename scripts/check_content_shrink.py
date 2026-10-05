@@ -46,6 +46,7 @@ unrecognised finding.  Read-only: it never writes to the repository.
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 import tempfile
@@ -287,6 +288,7 @@ def main() -> int:
         "--min-deleted", type=int, default=DEFAULT_MIN_DELETED, help="minimum deleted lines"
     )
     parser.add_argument("--self-test", action="store_true", help="run fixtures in a temp repo")
+    parser.add_argument("--json", action="store_true", help="machine-readable report")
     args = parser.parse_args()
 
     if args.self_test:
@@ -303,6 +305,10 @@ def main() -> int:
 
     unknown = [finding for finding in findings if not finding["known"]]
     known = [finding for finding in findings if finding["known"]]
+
+    if args.json:
+        print(json.dumps({"findings": findings, "scanned": scanned}, indent=2))
+        return 1 if unknown else 0
 
     for finding in known:
         print(
