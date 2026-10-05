@@ -1385,6 +1385,7 @@ impl PaginationState {
 #[derive(Debug, Clone, Copy)]
 pub struct ExplorerWidgetIds {
     pub window: WidgetId,
+    #[allow(dead_code)]
     pub split_pane: WidgetId,
     pub table_list: WidgetId,
     pub schema_info: WidgetId,
@@ -1445,6 +1446,7 @@ impl SqliteExplorerApp {
         }
     }
 
+    #[allow(dead_code)]
     pub fn with_database(db: Database) -> Self {
         let first_table = db.table_order.first().cloned();
         let query = match &first_table {

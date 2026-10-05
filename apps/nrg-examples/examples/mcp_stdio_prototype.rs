@@ -33,7 +33,12 @@ const SERVER_NAME: &str = "nrg-mcp-prototype";
 const DEFAULT_QUERY_LIMIT: usize = 50;
 
 fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    manifest
+        .ancestors()
+        .find(|p| p.join("docs").join("backlog.md").exists())
+        .map(PathBuf::from)
+        .unwrap_or(manifest)
 }
 
 // ---------------------------------------------------------------------------
@@ -178,7 +183,12 @@ fn run_widget_catalog() -> Result<String, String> {
 // ---------------------------------------------------------------------------
 
 fn run_example_parity() -> Result<String, String> {
-    let dir = repo_root().join("examples");
+    let manifest_examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples");
+    let dir = if manifest_examples.exists() {
+        manifest_examples
+    } else {
+        repo_root().join("apps").join("nrg-examples").join("examples")
+    };
     let entries =
         std::fs::read_dir(&dir).map_err(|err| format!("read {}: {err}", dir.display()))?;
 
