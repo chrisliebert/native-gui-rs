@@ -48,7 +48,7 @@ BACKLOG = Path("docs/backlog.md")
 ARCHIVE = Path("docs/archive/backlog-archive.md")
 HEADER_RE = re.compile(r"^\|\s*ID\s*\|\s*Priority\s*\|")
 SEPARATOR_RE = re.compile(r"^\|[\s:-]+\|")
-ROW_RE = re.compile(r"^\|\s*(B-\d{3})\s*\|")
+ROW_RE = re.compile(r"^\|\s*(B-\d{3,})\s*\|")
 DEFAULT_KEEP_RECENT = 25
 ARCHIVE_COLUMNS = (
     "| ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |\n"

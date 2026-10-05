@@ -873,11 +873,25 @@ def _effective_threads(args: argparse.Namespace) -> int:
 
 
 def build_engine(args: argparse.Namespace, cache: Path) -> TtsEngine:
-    """Instantiate the TTS engine (``auto`` tries Kokoro first, then Piper)."""
+    """Instantiate the TTS engine (``auto`` tries Kokoro first, then Piper).
 
-    order = ["kokoro-onnx", "piper"] if args.engine == "auto" else [args.engine]
+    Under ``auto`` a candidate that cannot be set up here - not importable, or
+    a Kokoro model whose files are missing and cannot be fetched - is reported
+    and skipped so the next candidate gets a turn; an explicitly selected
+    engine still raises its own error unchanged.
+    """
+
+    auto = args.engine == "auto"
+    order = ["kokoro-onnx", "piper"] if auto else [args.engine]
     problems: list[str] = []
-    for name in order:
+
+    def skip_candidate(name: str, exc: AudiobookError, last: bool) -> None:
+        problems.append(f"- {name}: {exc}")
+        if not last:
+            print(f"Skipping {name} (--engine auto): {exc}")
+
+    for index, name in enumerate(order):
+        last = index == len(order) - 1
         try:
             if name == "kokoro-onnx":
                 try:
@@ -887,7 +901,16 @@ def build_engine(args: argparse.Namespace, cache: Path) -> TtsEngine:
                         f"kokoro-onnx not installed ({exc}); install with "
                         "'pip install kokoro-onnx soundfile'"
                     ) from exc
-                model, voices = _ensure_kokoro_files(args, cache)
+                try:
+                    model, voices = _ensure_kokoro_files(args, cache)
+                except AudiobookError as exc:
+                    # Auto mode treats an unfetchable Kokoro model as
+                    # unavailability so a cached Piper voice can still be used;
+                    # an explicit --engine kokoro-onnx keeps failing hard here.
+                    if not auto:
+                        raise
+                    skip_candidate(name, exc, last)
+                    continue
                 engine = KokoroOnnxEngine(
                     model, voices, args.voice or DEFAULT_VOICE, args.speed, args.lang,
                     session_threads=_effective_threads(args),
@@ -906,7 +929,7 @@ def build_engine(args: argparse.Namespace, cache: Path) -> TtsEngine:
                 print(f"Engine: {engine.describe()}")
                 return engine
         except EngineUnavailable as exc:
-            problems.append(f"- {name}: {exc}")
+            skip_candidate(name, exc, last)
     raise AudiobookError(
         "no usable TTS engine found.\n"
         + "\n".join(problems)

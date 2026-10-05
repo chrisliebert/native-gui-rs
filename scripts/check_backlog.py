@@ -54,8 +54,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROW_RE = re.compile(r"^\|\s*(B-\d{3})\s*\|")
-ID_RE = re.compile(r"B-\d{3}")
+ROW_RE = re.compile(r"^\|\s*(B-\d{3,})\s*\|")
+ID_RE = re.compile(r"B-\d{3,}")
 CLAIMED_AT_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?")
 EXPECTED_CELLS = 8
 PRIORITIES = {"P0", "P1", "P2", "P3"}

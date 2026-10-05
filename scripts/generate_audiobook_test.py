@@ -11,13 +11,16 @@ bare Python install from any directory and in the CI hygiene job::
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 import wave
 from pathlib import Path
@@ -488,6 +491,123 @@ class EncoderAndResumeTests(unittest.TestCase):
             argparse.Namespace(threads=5, jobs=3)
         )
         self.assertEqual(explicit, 5)
+
+
+class StubPiperEngine(generate_audiobook.TtsEngine):
+    """Piper double: no piper-tts needed to exercise engine selection."""
+
+    name = "piper"
+
+    def __init__(self, model_path: Path, speed: float) -> None:
+        self.model_path = Path(model_path)
+        self.speed = speed
+
+    def describe(self) -> str:
+        return f"piper model={self.model_path.name} speed={self.speed}"
+
+
+class EngineFallbackTests(unittest.TestCase):
+    """B-996: ``--engine auto`` falls back to piper on model-acquisition
+    failure, while an explicit engine request still fails hard."""
+
+    def _stub_import(self, name: str, module_type: object) -> None:
+        previous = sys.modules.get(name, None)
+        sys.modules[name] = module_type  # type: ignore[assignment]
+        if previous is None:
+            self.addCleanup(sys.modules.pop, name, None)
+        else:
+            self.addCleanup(sys.modules.__setitem__, name, previous)
+
+    def _stub_piper_engine(self) -> None:
+        original = generate_audiobook.PiperEngine
+        generate_audiobook.PiperEngine = StubPiperEngine
+        self.addCleanup(setattr, generate_audiobook, "PiperEngine", original)
+
+    def _run_build_engine(self, extra: list[str], cache: Path):
+        args = generate_audiobook.build_parser().parse_args(
+            ["--no-download", *extra]
+        )
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            engine = generate_audiobook.build_engine(args, cache)
+        return engine, output.getvalue()
+
+    def _piper_model(self, root: Path) -> Path:
+        root.mkdir(parents=True, exist_ok=True)
+        model = root / "en_US-lessac-medium.onnx"
+        model.write_bytes(b"stub")
+        return model
+
+    def test_auto_falls_back_to_piper_when_kokoro_model_files_are_missing(self) -> None:
+        self._stub_import("kokoro_onnx", types.ModuleType("kokoro_onnx"))
+        self._stub_import("piper", types.ModuleType("piper"))
+        self._stub_piper_engine()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            model = self._piper_model(root / "piper-cache")
+            cache = root / "empty-kokoro-cache"
+            engine, output = self._run_build_engine(
+                ["--engine", "auto", "--cache-dir", str(cache), "--piper-model", str(model)],
+                cache,
+            )
+        self.assertEqual(engine.name, "piper")
+        self.assertIn("Skipping kokoro-onnx (--engine auto): model files not found", output)
+        self.assertIn("Engine: piper model=en_US-lessac-medium.onnx", output)
+
+    def test_auto_falls_back_to_piper_when_kokoro_is_not_importable(self) -> None:
+        # ``None`` in sys.modules makes ``import kokoro_onnx`` raise ImportError
+        # no matter what is installed in the running interpreter.
+        self._stub_import("kokoro_onnx", None)
+        self._stub_import("piper", types.ModuleType("piper"))
+        self._stub_piper_engine()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            model = self._piper_model(root / "piper-cache")
+            engine, output = self._run_build_engine(
+                [
+                    "--engine", "auto", "--cache-dir", str(root / "cache"),
+                    "--piper-model", str(model),
+                ],
+                root,
+            )
+        self.assertEqual(engine.name, "piper")
+        self.assertIn("Skipping kokoro-onnx (--engine auto): kokoro-onnx not installed", output)
+
+    def test_explicit_kokoro_still_raises_when_model_files_are_missing(self) -> None:
+        self._stub_import("kokoro_onnx", types.ModuleType("kokoro_onnx"))
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "empty-cache"
+            args = generate_audiobook.build_parser().parse_args(
+                ["--engine", "kokoro-onnx", "--no-download", "--cache-dir", str(cache)]
+            )
+            with self.assertRaises(generate_audiobook.AudiobookError) as caught:
+                generate_audiobook.build_engine(args, cache)
+        message = str(caught.exception)
+        self.assertIn("model files not found and --no-download is set", message)
+        self.assertIn("kokoro-v1.0.onnx", message)
+        self.assertNotIsInstance(caught.exception, generate_audiobook.EngineUnavailable)
+
+    def test_auto_reports_a_skip_when_no_candidate_can_start(self) -> None:
+        self._stub_import("kokoro_onnx", types.ModuleType("kokoro_onnx"))
+        self._stub_import("piper", None)  # not importable, whatever is installed
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "empty-cache"
+            cache.mkdir()
+            args = generate_audiobook.build_parser().parse_args(
+                ["--engine", "auto", "--no-download", "--cache-dir", str(cache)]
+            )
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                with self.assertRaises(generate_audiobook.AudiobookError) as caught:
+                    generate_audiobook.build_engine(args, cache)
+        self.assertIn(
+            "Skipping kokoro-onnx (--engine auto): model files not found",
+            output.getvalue(),
+        )
+        message = str(caught.exception)
+        self.assertIn("no usable TTS engine found", message)
+        self.assertIn("- kokoro-onnx: model files not found", message)
+        self.assertIn("- piper: piper-tts not installed", message)
 
 
 MINI_SUMMARY = """\

@@ -81,6 +81,22 @@ class CheckBacklogTests(unittest.TestCase):
         _, report = check_backlog.check(text)
         self.assertTrue(any("duplicate id" in issue for issue in report["issues"]), report)
 
+    def test_four_digit_ids_are_parsed_and_validated(self) -> None:
+        # The table crossed B-999 in October 2026; a 3-digit-only regex made
+        # every 4-digit row invisible to the checker instead of failing loudly.
+        text = HEADER + row("B-1000", status="claimed") + "\n" + row("B-1001") + "\n"
+        _, report = check_backlog.check(text)
+        self.assertEqual(report["rows"], 2)
+        self.assertTrue(
+            any("B-1000" in issue and "without a claimant" in issue for issue in report["issues"]),
+            report,
+        )
+
+    def test_four_digit_duplicate_id_is_an_issue(self) -> None:
+        text = HEADER + row("B-1000") + "\n" + row("B-1000", item="dupe") + "\n"
+        _, report = check_backlog.check(text)
+        self.assertTrue(any("duplicate id" in issue for issue in report["issues"]), report)
+
     def test_invalid_priority_and_status(self) -> None:
         text = HEADER + row("B-001", priority="P9", status="wip") + "\n"
         _, report = check_backlog.check(text)
