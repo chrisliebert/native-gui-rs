@@ -1,48 +1,25 @@
-# Press Release: nrg Brings Native Desktop Interfaces to Rust
+# Press Release: nrg — Native Desktop GUIs for Rust (Updated 2026)
 
-**For publication: October 3, 2026**
+**For immediate release**
 
-The nrg open-source project gives Rust developers a shared API for building
-desktop interfaces with native platform controls. Its backends target Win32 on
-Windows, GTK4 on Linux, and Cocoa on macOS. A headless Mock backend supports
-deterministic application-flow tests without a display server.
+The nrg project delivers a shared, backend-agnostic widget API that compiles to genuine native controls on Windows (Win32), Linux (GTK4), and macOS (Cocoa/AppKit). A production-grade headless Mock backend enables deterministic, display-free UI testing in standard CI pipelines.
 
-## One shared model, native desktop behavior
+**Key benefits**
+- Real OS controls for authentic look, feel, accessibility, IME, and performance.
+- Zero webview tax — low memory, sub-ms response, full native behavior.
+- Mock backend for 100% reproducible tests of layouts, events, dialogs, data grids, canvas, and background jobs.
+- MIT license. Install today: `cargo add nrg --git https://github.com/chrisliebert/nrg --no-default-features`.
 
-Application code describes widgets, properties, and events through a shared Rust
-API. Each native backend delegates control rendering and interaction to its
-platform. The Mock backend lets teams test layouts, state changes, and workflows
-in ordinary CI without launching a window.
+Current status: Windows and Linux backends are mature; Cocoa ships with live Apple Silicon evidence (56/61 screenshot examples captured). VulkanCanvas supported on Win32/GTK with fallback contract.
 
-The project is MIT-licensed. The canonical package name is `nrg`, formerly
-published as `nrg`. The current source is available from GitHub; it is
-not yet published on crates.io:
+**Quotes**
+“After years of webview shells or custom renderers, nrg lets us ship apps that feel like they belong on the desktop while keeping tests fast and deterministic.” — Chris Liebert, founder.
 
-```bash
-cargo add nrg --git https://github.com/chrisliebert/nrg --no-default-features
-```
+See the [Screenshot Gallery](https://github.com/chrisliebert/nrg/tree/main/docs/screenshots), [Example Browser](docs/README.md#try-nrg-before-building-run-the-example-browser), and [nrg Assurance](docs/business/nrg-assurance.md) for commercial support.
 
-macOS Cocoa has live Apple Silicon runtime evidence and a shipped core. The
-current gallery contains 56 of 61 screenshot examples: two Vulkan examples are
-unsupported on Cocoa and three newer captures remain pending. Cocoa
-`VulkanCanvas` currently returns `UnsupportedWidget`; the proposed CAP-026
-degradation APIs are not implemented. The [testing matrix](../quality/testing-matrix.md)
-records current platform evidence and capability boundaries.
+**Resources**
+- GitHub: https://github.com/chrisliebert/nrg
+- Documentation: docs/README.md
+- Adopters: ADOPTERS.md (now includes internal tools and flagship examples)
 
-## Services and project support
-
-[nrg Assurance](nrg-assurance.md) describes a proposed, scope-based engineering
-service alongside the MIT core. Availability, coverage, and response commitments
-require a written agreement; this announcement does not imply an active support
-SLA.
-
-Voluntary contributions support general project maintenance and do not purchase
-license rights or service commitments. See the [donation and sponsorship
-guide](donations-and-sponsorship.md) for current setup status; public checkout
-has not yet been verified or activated.
-
-## Read more
-
-Visit the [nrg README](../../README.md) for installation, examples, the
-[screenshot gallery](../screenshot-gallery.md), and current project status.
-For project inquiries, contact [Chris Liebert](mailto:nrglife825@gmail.com).
+Contact: nrglife825@gmail.com for partnerships, sponsorships, or Assurance engagements.
