@@ -7,8 +7,10 @@ Driven by the `go-live` skill. The split turns this private monorepo into:
   nrg-apps     public  application examples, nrg-builder (WYSIWYG editor), screenshot gallery
   nrg-tools    public  MCP server, size probe, generic checkers
   nrg-template public  cargo-generate starter template
-  nrg-lab      private this repository renamed: full history, book, reviews, business,
-                       backlog, lab-only skills; the public repos as submodules
+  lab          private this repository (chrisliebert/nrg), kept as is: full history, book,
+                       reviews, business, backlog, lab-only skills; public repos as submodules
+
+Public repos live under a GitHub organization recorded with --org (e.g. nrg-project).
 
 Each phase is detected from repository state (files, manifests, remotes, crates.io),
 plus a few manual checkpoints recorded with --mark in private/go-live/state.json.
@@ -18,6 +20,7 @@ Usage:
   python3 scripts/go_live_status.py --verbose  # also list the files behind each failing check
   python3 scripts/go_live_status.py --json
   python3 scripts/go_live_status.py --offline  # skip GitHub / crates.io probes
+  python3 scripts/go_live_status.py --org nrg-project   # record the public GitHub org
   python3 scripts/go_live_status.py --mark trial-export --note "all four builds green"
   python3 scripts/go_live_status.py --export /tmp/nrg-go-live   # trial export + leak scan
   python3 scripts/go_live_status.py --scan-root PATH            # leak-scan any directory
@@ -39,9 +42,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-OWNER = "chrisliebert"
+LAB_SLUG = "chrisliebert/nrg"
 PUBLIC_REPOS = ("nrg", "nrg-apps", "nrg-tools", "nrg-template")
-LAB_REPO = "nrg-lab"
+LAB_KEY = "lab"
+GOVERNANCE_FILES = ("LICENSE", "GOVERNANCE.md", "SECURITY.md", "CODE_OF_CONDUCT.md")
 CRATES = ("nrg-core", "nrg-mock", "nrg-gtk", "nrg-win32", "nrg-cocoa", "nrg")
 
 STATE_PATH = "private/go-live/state.json"
@@ -147,7 +151,9 @@ def load_json(path: Path, default):
 
 
 def load_state(root: Path) -> dict:
-    return load_json(root / STATE_PATH, {"marks": {}})
+    state = load_json(root / STATE_PATH, {})
+    state.setdefault("marks", {})
+    return state
 
 
 def save_state(root: Path, state: dict) -> None:
@@ -174,7 +180,7 @@ def assign(files, export_map: dict):
 
     Map shape: {"repos": {"<repo>": [rule, ...]}} where a rule is a path, a directory
     prefix ending in "/", an fnmatch glob, or {"from": "<prefix>/", "to": "<prefix>/"}
-    to relocate a subtree. The "nrg-lab" repo collects everything that stays private.
+    to relocate a subtree. The "lab" key collects everything that stays private.
     """
     by_repo: dict[str, list[tuple[str, str]]] = {r: [] for r in export_map.get("repos", {})}
     unassigned, ambiguous = [], []
@@ -260,10 +266,10 @@ def http_status(url: str, timeout: float = 10.0) -> int | None:
         return None
 
 
-def remote_exists(repo: str) -> bool | None:
+def remote_exists(slug: str) -> bool | None:
     try:
         r = subprocess.run(
-            ["git", "ls-remote", f"git@github.com:{OWNER}/{repo}.git", "HEAD"],
+            ["git", "ls-remote", f"git@github.com:{slug}.git", "HEAD"],
             capture_output=True, timeout=20,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -334,7 +340,24 @@ def phase_decouple(root: Path, files) -> list[dict]:
     missing = [r for r in ("nrg", "nrg-apps", "nrg-tools") if not (root / OVERLAY_DIR / r / "Cargo.toml").is_file()]
     out.append(check("standalone Cargo.toml overlays for nrg, nrg-apps, nrg-tools", not missing,
                      f"missing: {', '.join(missing) or 'none'}"))
+    out.append(governance_check(root))
     return out
+
+
+def governance_check(root: Path) -> dict:
+    """Public nrg needs governance files and a DCO sign-off rule (overlay wins over the root copy)."""
+    def find(name: str) -> Path | None:
+        for base in (root / OVERLAY_DIR / "nrg", root):
+            if (base / name).is_file():
+                return base / name
+        return None
+
+    missing = [f for f in GOVERNANCE_FILES if find(f) is None]
+    contributing = find("CONTRIBUTING.md")
+    if contributing is None or "Signed-off-by" not in contributing.read_text(encoding="utf-8"):
+        missing.append("CONTRIBUTING.md DCO sign-off section")
+    return check("governance files + DCO for public nrg", not missing,
+                 f"missing: {', '.join(missing) or 'none'}", missing)
 
 
 def phase_agents(root: Path, files, hits) -> list[dict]:
@@ -356,17 +379,20 @@ def phase_trial(root: Path, state) -> list[dict]:
     return [check("trial export builds green and leak-free", bool(mark), detail)]
 
 
-def phase_cutover(root: Path, offline: bool) -> list[dict]:
-    out = []
+def phase_cutover(root: Path, state, offline: bool) -> list[dict]:
+    org = state.get("org")
+    out = [check("public GitHub org chosen", bool(org), org or "run --org <name> after creating the org")]
     origin = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"], capture_output=True, text=True)
-    out.append(check("this checkout's origin is nrg-lab", origin.stdout.strip().removesuffix(".git").endswith(LAB_REPO),
-                     origin.stdout.strip() or "no origin"))
+    url = origin.stdout.strip().removesuffix(".git")
+    out.append(check(f"this checkout is the lab ({LAB_SLUG})", url.endswith(LAB_SLUG),
+                     url or "no origin"))
     gm = (root / ".gitmodules").read_text(encoding="utf-8") if (root / ".gitmodules").is_file() else ""
     missing = [r for r in PUBLIC_REPOS if not re.search(rf"(?m)^\s*path\s*=\s*{re.escape(r)}\s*$", gm)]
-    out.append(check("public repos are submodules of nrg-lab", not missing, f"missing: {', '.join(missing) or 'none'}"))
+    out.append(check("public repos are submodules of the lab", not missing, f"missing: {', '.join(missing) or 'none'}"))
     for repo in PUBLIC_REPOS:
-        ok = None if offline else remote_exists(repo)
-        out.append(check(f"remote {OWNER}/{repo} exists", ok, "skipped (--offline)" if offline else ""))
+        ok = None if offline or not org else remote_exists(f"{org}/{repo}")
+        out.append(check(f"remote {org or '<org>'}/{repo} exists", ok if org else False,
+                         "skipped (--offline)" if offline and org else ""))
     return out
 
 
@@ -385,12 +411,13 @@ def phase_public(root: Path, state, offline: bool) -> list[dict]:
                          ", ".join(f"{r}: {n}" for r, n in leaks.items()) or "clean"))
     out.append(check("final pre-flip review marked", "final-scan" in state["marks"],
                      "fresh clones scanned + secrets checked, then --mark final-scan"))
+    org = state.get("org") or "<org>"
     for repo in PUBLIC_REPOS:
-        code = None if offline else http_status(f"https://github.com/{OWNER}/{repo}")
-        out.append(check(f"{repo} is public", None if offline else code == 200,
+        code = None if offline else http_status(f"https://github.com/{org}/{repo}")
+        out.append(check(f"{org}/{repo} is public", None if offline else code == 200,
                          "skipped (--offline)" if offline else f"HTTP {code}"))
-    code = None if offline else http_status(f"https://github.com/{OWNER}/{LAB_REPO}")
-    out.append(check("nrg-lab stays private", None if offline else code == 404,
+    code = None if offline else http_status(f"https://github.com/{LAB_SLUG}")
+    out.append(check(f"lab {LAB_SLUG} stays private", None if offline else code == 404,
                      "skipped (--offline)" if offline else f"HTTP {code}"))
     return out
 
@@ -412,7 +439,7 @@ PHASES = (
     (3, "decouple", "Decouple apps/tools/screenshots and author the export map"),
     (4, "agents", "Split the agent surface (public vs lab-only)"),
     (5, "trial", "Trial export of every public repo"),
-    (6, "cutover", "Cutover: rename to nrg-lab, create repos, wire submodules"),
+    (6, "cutover", "Cutover: create org repos, push snapshots, wire submodules"),
     (7, "public", "Final review and flip public repos to public"),
     (8, "publish", "Publish crates and point the template at crates.io"),
 )
@@ -444,7 +471,7 @@ def evaluate(root: Path, offline: bool = False) -> dict:
         elif key == "trial":
             checks = phase_trial(root, state)
         elif key == "cutover":
-            checks = phase_cutover(root, offline)
+            checks = phase_cutover(root, state, offline)
         elif key == "public":
             checks = phase_public(root, state, offline)
         else:
@@ -522,7 +549,7 @@ def self_test() -> int:
         export_map = {"repos": {
             "nrg": ["crates/", "README.md", "docs/guide.md", ".github/"],
             "nrg-apps": [{"from": "apps/", "to": ""}],
-            "nrg-lab": ["docs/defense/", "docs/backlog.md", "docs/guide.md"],
+            LAB_KEY: ["docs/defense/", "docs/backlog.md", "docs/guide.md"],
         }}
         by_repo, unassigned, ambiguous = assign(files + ["apps/nrg-examples/Cargo.toml"], export_map)
         expect(unassigned == [], f"unassigned: {unassigned}")
@@ -546,6 +573,11 @@ def self_test() -> int:
         expect(is_lab_mode(root), "lab mode not detected")
         report = evaluate(root, offline=True)
         expect(all(p["done"] for p in report["phases"][:5]), "lab mode should close phases 1-5")
+        cut = {c["name"]: c["ok"] for c in report["phases"][5]["checks"]}
+        expect(cut.get("public GitHub org chosen") is False, f"org check: {cut}")
+        save_state(root, {"marks": {}, "org": "nrg-project"})
+        cut = {c["name"]: c["ok"] for c in evaluate(root, offline=True)["phases"][5]["checks"]}
+        expect(cut.get("public GitHub org chosen") is True and "remote nrg-project/nrg exists" in cut, f"org: {cut}")
         expect(report["current_phase"] == 6, f"lab phase: {report['current_phase']}")
 
     for f in failures:
@@ -565,6 +597,7 @@ def main(argv=None) -> int:
     ap.add_argument("--mark", metavar="CHECKPOINT", choices=("trial-export", "final-scan", "template-on-crates-io"))
     ap.add_argument("--unmark", metavar="CHECKPOINT")
     ap.add_argument("--note", default="")
+    ap.add_argument("--org", metavar="NAME", help="record the GitHub organization that hosts the public repos")
     ap.add_argument("--export", metavar="DEST", type=Path)
     ap.add_argument("--scan-root", metavar="PATH", type=Path)
     ap.add_argument("--self-test", action="store_true")
@@ -573,6 +606,15 @@ def main(argv=None) -> int:
 
     if args.self_test:
         return self_test()
+    if args.org:
+        if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", args.org):
+            print(f"error: {args.org!r} is not a valid GitHub organization name", file=sys.stderr)
+            return 2
+        state = load_state(root)
+        state["org"] = args.org
+        save_state(root, state)
+        print(f"public org recorded in {STATE_PATH}: {args.org}")
+        return 0
     if args.mark or args.unmark:
         state = load_state(root)
         if args.mark:
