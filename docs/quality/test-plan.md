@@ -67,28 +67,33 @@ Focus:
 Success criteria:
 - Functional tests pass with no platform GUI dependencies.
 
-### Feature-gated integration test suites & anti-vacuity contract (B-899, corrected by B-900)
+### Feature-gated integration test suites & anti-vacuity contract (B-899, B-900, B-910, B-932, B-934)
 
 Several integration test suites in the workspace are gated by platform dependencies or optional feature capabilities:
 - `apps/nrg-examples/tests/e2e_reference_suites.rs`: Exercises multi-application E2E reference flows (Notepad, Todo Board, Dialog flows, 27 tests). Requires `--features e2e`.
-- `apps/nrg-examples/tests/picker_e2e.rs`: Color/Font dialog picker flows. Requires `--features e2e`. **Currently does not compile with the feature enabled — see B-904.**
+- `apps/nrg-examples/tests/calculator_e2e.rs`: Calculator interactive math flows and key entry verification (16 tests). Requires `--features e2e`.
+- `apps/nrg-examples/tests/calendar_planner_e2e.rs`: Calendar planner atomic persistence and event filtering flows (4 tests). Requires `--features e2e`.
+- `apps/nrg-examples/tests/wizard_e2e.rs`: Multi-step registration wizard branching and validation flows (14 tests). Requires `--features e2e`.
+- `apps/nrg-examples/tests/picker_e2e.rs`: Color/Font dialog picker flows. Requires `--features e2e`.
+- `crates/nrg/tests/e2e_gallery_scenarios.rs`: Headless screenshot gallery automation scenarios (3 tests). Requires `--features e2e`.
 - `crates/nrg/tests/win32_contracts.rs`: Exercises Win32 native backend contract invariants, refusal taxonomy, and transactional cascade. Requires Windows host and `--features windows-backend` (plus `--features e2e` for native click interaction tests).
 - `apps/nrg-examples/tests/win32_runtime_evidence.rs`: Exercises runtime window lifecycle, launch, and resize evidence on Win32. Requires Windows host and `--features windows-backend`.
 
 **Anti-Vacuity Rule:**
 An integration test executable must never report `running 0 tests; test result: ok. 0 passed; 0 failed`. Silent zero-test execution masks omitted features in automated tooling and local development.
 
-**Mechanism (what actually works).** Declare the requirement in the manifest rather than inside the gated file:
+**Mandatory Manifest Policy (B-932, B-934):**
+Every feature-gated integration test suite in `tests/*.rs` across all workspace crates must declare an explicit `[[test]]` block with `required-features = [...]` in the package's `Cargo.toml`. Declaring the requirement in the manifest rather than inside the gated source file ensures that invoking `cargo test --test <name>` without the required features fails loudly with exit code 101/1:
 
 ```toml
 [[test]]
-name = "picker_e2e"
+name = "wizard_e2e"
 required-features = ["e2e"]
 ```
 
-With this in place, an explicit invocation without the feature fails loudly with `error: target `picker_e2e` in package `nrg-examples` requires the features: `e2e`` (cargo exit code 101) instead of returning a false green, and the target can no longer be mistaken for executed coverage.
+With this in place, an explicit invocation without the feature fails loudly with `error: target `<name>` in package `<package>` requires the features: `<feature>`` instead of returning a false green, and the target can no longer be mistaken for executed coverage.
 
-A fallback test *inside* the gated file does **not** work and must not be used: `#![cfg(feature = "e2e")]` at the top of the file removes the whole translation unit — fallback test included — in exactly the configuration the fallback is meant to detect. That was the defect in the original B-899 change (B-900).
+A fallback test *inside* the gated file does **not** work and must not be used: `#![cfg(feature = "...")]` at the top of the file removes the whole translation unit — fallback test included — in exactly the configuration the fallback is meant to detect. That was the defect in the original B-899 change (B-900).
 
 **Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`, `cargo test -p nrg-core --all-features` for the 342-test nrg-core suite per B-912, and `cargo test -p nrg --features e2e` for e2e_gallery_scenarios per B-910) for it to be enforced. The 5 OS-gated `gtk_*` targets (and similar cocoa/win32) report silent 0-test OK when explicitly invoked off-host; policy: document in this section, require matching-host or cross-check invocation in CI, treat as non-fatal for cross-platform matrix (see testing-matrix.md). nrg-core is now fully covered on all runners.
 
