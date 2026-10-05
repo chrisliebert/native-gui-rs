@@ -8049,6 +8049,125 @@ mod tests {
         assert_eq!(grid.area.content_height(), GTK_DATA_GRID_MAX_CONTENT_EXTENT);
     }
 
+    /// B-917: the grid draw pass pins its visible band on the model through
+    /// the trait object the backend holds and releases it after the last cell
+    /// read; reads stay non-blocking while the window has nothing resident.
+    #[test]
+    fn data_grid_draw_pass_pins_visible_band_and_stays_non_blocking() {
+        use nrg_core::widgets::{DataGridModel, WindowedDataGridConfig, WindowedDataGridModel};
+        use std::cell::{Cell, RefCell};
+        use std::rc::Rc;
+
+        /// A windowed model wrapped so the test can observe the band calls a
+        /// backend makes through the `dyn DataGridModel` it holds.
+        struct SpyModel {
+            inner: WindowedDataGridModel,
+            pins: Rc<RefCell<Vec<(usize, usize)>>>,
+            clears: Rc<Cell<usize>>,
+        }
+        impl DataGridModel for SpyModel {
+            fn row_count(&self) -> usize {
+                self.inner.row_count()
+            }
+            fn col_count(&self) -> usize {
+                self.inner.col_count()
+            }
+            fn value_at(&self, row: usize, col: usize) -> String {
+                self.inner.value_at(row, col)
+            }
+            fn is_row_resident(&self, row: usize) -> bool {
+                self.inner.is_row_resident(row)
+            }
+            fn pin_visible_band(&self, first_row: usize, count: usize) {
+                self.pins.borrow_mut().push((first_row, count));
+                self.inner.pin_visible_band(first_row, count);
+            }
+            fn clear_pinned_band(&self) {
+                self.clears.set(self.clears.get() + 1);
+                self.inner.clear_pinned_band();
+            }
+        }
+
+        let mut backend = backend();
+        let window = create(&mut backend, 904, WidgetKind::Window, Some("Grid draw band"));
+        let grid_id = create(&mut backend, 905, WidgetKind::DataGrid, None);
+        backend.add_child(window, grid_id).unwrap();
+        backend.set_size(window, 380, 160).unwrap();
+
+        let requested: Rc<RefCell<Vec<usize>>> = Rc::new(RefCell::new(Vec::new()));
+        let requests_log = Rc::clone(&requested);
+        let model = WindowedDataGridModel::new(
+            1_000,
+            2,
+            WindowedDataGridConfig::new(4, 16 * 1024),
+            move |row| requests_log.borrow_mut().push(row),
+            || {},
+        );
+        let handle = model.handle();
+        let pins: Rc<RefCell<Vec<(usize, usize)>>> = Rc::new(RefCell::new(Vec::new()));
+        let clears = Rc::new(Cell::new(0));
+        backend
+            .set_data_grid_model(
+                grid_id,
+                Box::new(SpyModel {
+                    inner: model,
+                    pins: Rc::clone(&pins),
+                    clears: Rc::clone(&clears),
+                }),
+            )
+            .expect("windowed model installs");
+        backend.show(window).unwrap();
+        assert!(pump_until(&mut backend, |backend| {
+            let NativeWidget::DataGrid(grid) = &backend.widgets[&grid_id] else {
+                return false;
+            };
+            grid.area.is_mapped() && grid.area.width() > 0
+        }));
+        let NativeWidget::DataGrid(grid) = &backend.widgets[&grid_id] else {
+            panic!("native data grid should exist");
+        };
+        let width = f64::from(grid.area.width());
+        let height = f64::from(grid.area.height());
+
+        // Render the realized grid offscreen: `WidgetPaintable` runs the same
+        // snapshot the compositor would run, which invokes the draw func.
+        let paintable = gtk::WidgetPaintable::new(Some(&grid.area));
+        paintable.snapshot(&gtk::Snapshot::new(), width, height);
+
+        let pins = pins.borrow();
+        let (pin_first, pin_count) = pins
+            .iter()
+            .rev()
+            .find(|(_, count)| *count > 0)
+            .copied()
+            .expect("a drawn pass pins a non-empty band");
+        assert_eq!(clears.get(), pins.len(), "pins pair with clears: {pins:?}");
+        assert_eq!(handle.pinned_band(), None, "the pass released its pin");
+        assert_eq!(pin_first, 0, "an unscrolled draw starts at row 0");
+
+        // The culled read pass touched only the pinned visible band: every
+        // requested row lies inside it, and the tail of the 1,000-row model
+        // is never read.
+        let requested = requested.borrow();
+        assert!(!requested.is_empty(), "a non-resident draw requests rows");
+        for row in requested.iter() {
+            assert!(
+                *row >= pin_first && *row < pin_first + pin_count,
+                "requested row {row} escapes the pinned band {pin_first}..{}",
+                pin_first + pin_count
+            );
+        }
+        assert!(
+            handle.fetches_requested() <= pin_count,
+            "only rows inside the visible band may be fetched"
+        );
+        assert_eq!(
+            handle.resident_row_count(),
+            0,
+            "the draw never blocks for or materialises a row"
+        );
+    }
+
     #[test]
     fn label_presentation_setters_survive_size_updates() {
         let mut backend = backend();
