@@ -3120,12 +3120,6 @@ impl<B: Backend> Ui<B> {
     /// changed. An unchanged pass performs no measurements and no writes
     /// while still applying any layout taffy reports as changed.
     pub fn compute_layout(&mut self, root_id: WidgetId, width: f32, height: f32) -> GuiResult<()> {
-        if std::env::var_os("NRG_TRACE_LAYOUT").is_some() {
-            eprintln!("TRACE compute_layout root={} {width}x{height}", root_id.0);
-        }
-        if std::env::var_os("NRG_TRACE_LAYOUT").is_some() {
-            eprintln!("TRACE compute_layout root={} {width}x{height}", root_id.0);
-        }
         let Some(root_node) = self.taffy_nodes.get(&root_id).copied() else {
             return Err(GuiError::WidgetNotFound(root_id.0));
         };

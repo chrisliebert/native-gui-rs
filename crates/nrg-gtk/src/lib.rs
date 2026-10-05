@@ -1504,45 +1504,27 @@ fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
     }
 }
 
-fn queue_resize_tree(widget: &gtk::Widget) {
-    widget.queue_resize();
+/// Re-queues the sizing of every container host in `widget`'s subtree (B-975).
+///
+/// A `GtkScrolledWindow` resolves its child allocation from the naturals GTK
+/// measures before the window is mapped, and those are wrong for a
+/// `GtkTextView`: without a width it reports the height of ~20 lines (380 px
+/// for a two-line text area) as its *minimum*, so a container holding one
+/// measures 460 px tall. Nothing re-resolves that allocation once the window
+/// maps at its real size, which leaves the container's content box over-tall,
+/// renders the text area over the whole window, and pushes every later
+/// sibling past the bottom edge - where it is never painted and never
+/// receives input (`gui_event_dispatch`'s button/checkbox/combo row). Queueing
+/// a resize on the hosts re-measures the subtree against the size the window
+/// actually got.
+fn refresh_container_hosts(widget: &gtk::Widget) {
+    if widget.is::<gtk::ScrolledWindow>() {
+        widget.queue_resize();
+    }
     let mut child = widget.first_child();
     while let Some(current) = child {
         child = current.next_sibling();
-        queue_resize_tree(&current);
-    }
-}
-
-/// TEMP DIAGNOSTIC (remove): prints the GTK allocation tree when NRG_TRACE_LAYOUT is set.
-fn trace_layout_enabled() -> bool {
-    std::env::var_os("NRG_TRACE_LAYOUT").is_some()
-}
-
-fn dump_alloc_tree(widget: &gtk::Widget, depth: usize) {
-    if depth > 4 {
-        return;
-    }
-    let (min_w, nat_w, _, _) = widget.measure(gtk::Orientation::Horizontal, -1);
-    let (min_h, nat_h, _, _) = widget.measure(gtk::Orientation::Vertical, -1);
-    eprintln!(
-        "TRACE tree {}{} alloc={}x{} req={}x{} hexpand={} vexpand={} meas_w={}x{} meas_h={}x{}",
-        "  ".repeat(depth),
-        widget.type_().name(),
-        widget.width(),
-        widget.height(),
-        widget.width_request(),
-        widget.height_request(),
-        widget.hexpands(),
-        widget.vexpands(),
-        min_w,
-        nat_w,
-        min_h,
-        nat_h,
-    );
-    let mut child = widget.first_child();
-    while let Some(current) = child {
-        child = current.next_sibling();
-        dump_alloc_tree(&current, depth + 1);
+        refresh_container_hosts(&current);
     }
 }
 
@@ -4018,21 +4000,12 @@ impl Backend for GtkBackend {
                 let resize_events = Rc::clone(&events);
                 win.add_tick_callback(move |window, _clock| {
                     let size = window_content_allocation(window);
-                    if trace_layout_enabled() {
-                        eprintln!(
-                            "TRACE tick window={} size={size:?} win={}x{}",
-                            widget_id.0,
-                            window.width(),
-                            window.height()
-                        );
-                        if let Some(host) = window.child() {
-                            dump_alloc_tree(&host, 0);
-                        }
-                    }
                     if size.0 > 0 && size.1 > 0 && size != last_size.get() {
                         last_size.set(size);
+                        // B-975: re-resolve container allocations that were
+                        // measured before the window had this size.
                         if let Some(host) = window.child() {
-                            queue_resize_tree(&host);
+                            refresh_container_hosts(&host);
                         }
                         resize_events
                             .borrow_mut()
@@ -6592,12 +6565,6 @@ impl Backend for GtkBackend {
         expand_width: bool,
         expand_height: bool,
     ) -> GuiResult<()> {
-        if trace_layout_enabled() {
-            eprintln!(
-                "TRACE set_layout_size {} -> {width}x{height} expand=({expand_width},{expand_height})",
-                widget_id.0
-            );
-        }
         self.enable_data_list_scrolling(widget_id)?;
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -7112,9 +7079,6 @@ impl Backend for GtkBackend {
     }
 
     fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
-        if trace_layout_enabled() {
-            eprintln!("TRACE set_layout_position {} -> {x},{y}", widget_id.0);
-        }
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -12559,6 +12523,99 @@ mod tests {
             panic!("data list");
         };
         assert!(data_list.scroller.vadjustment().upper() > 240.0);
+    }
+
+    /// B-975: a root container that stacks a `TextArea` above a fixed control
+    /// row must keep that row inside the window.
+    ///
+    /// GTK measures a text view before the window is mapped, where it reports
+    /// the height of ~20 lines as its *minimum* (380 px for the two-line text
+    /// area below). Because the container's host resolved its child
+    /// allocation from those pre-map naturals and never revisited it, a
+    /// mapped window could keep a 424 px tall content box inside a 280 px
+    /// window - painting the text area across the whole window and pushing
+    /// the row past the bottom edge, never painted and never picked (the
+    /// `gui_event_dispatch` report). Reproducing that end to end needs a
+    /// window manager's map/resize handshake, so the fix is covered by an
+    /// Xvfb + metacity run; this test pins the layout contract for the same
+    /// widget shape.
+    #[test]
+    fn text_area_control_row_stays_inside_the_window() {
+        use nrg_core::declarative::{Button, Container, DeclarativeUi, TextArea, Window};
+
+        let mut ui = nrg_core::Ui::new(backend());
+        let mut window = WidgetId(0);
+        let mut root = WidgetId(0);
+        let mut editor = WidgetId(0);
+        let mut row = WidgetId(0);
+        let mut button = WidgetId(0);
+        let mut app = Window::new("Event dispatch layout")
+            .size(620.0, 280.0)
+            .bind_id(&mut window)
+            .child(
+                Container::vertical()
+                    .bind_id(&mut root)
+                    .percent_size(1.0, 1.0)
+                    .padding(18.0)
+                    .gap(0.0, 12.0)
+                    .child(
+                        TextArea::new("type here\nsecond line")
+                            .bind_id(&mut editor)
+                            .flex_grow(1.0),
+                    )
+                    .child(
+                        Container::horizontal()
+                            .bind_id(&mut row)
+                            .gap(12.0, 0.0)
+                            .child(
+                                Button::new("Click me")
+                                    .size(110.0, 32.0)
+                                    .bind_id(&mut button),
+                            ),
+                    ),
+            );
+        ui.render(&mut app).expect("render event dispatch layout");
+        ui.set_size(window, 620, 280).expect("size window");
+        ui.compute_layout(window, 620.0, 280.0)
+            .expect("compute initial layout");
+        ui.set_layout_root(window).expect("register resize layout");
+        ui.show(window).expect("show event dispatch layout");
+        settle(&mut ui);
+
+        let window_native = ui.backend().widgets[&window].widget().clone();
+        let bounds = |id: WidgetId| {
+            ui.backend().widgets[&id]
+                .widget()
+                .compute_bounds(&window_native)
+                .expect("widget is allocated inside the window")
+        };
+        let editor_rect = bounds(editor);
+        let row_rect = bounds(row);
+        let button_rect = bounds(button);
+        let content_height = window_native.height() as f32;
+        let report = format!(
+            "window={}x{}, editor y={} h={}, row y={} h={}, button y={} h={}",
+            window_native.width(),
+            window_native.height(),
+            editor_rect.y(),
+            editor_rect.height(),
+            row_rect.y(),
+            row_rect.height(),
+            button_rect.y(),
+            button_rect.height(),
+        );
+        assert!(
+            editor_rect.height() < content_height,
+            "the text area must share the window with the control row: {report}"
+        );
+        assert!(
+            row_rect.y() + row_rect.height() <= content_height,
+            "the control row must stay inside the window: {report}"
+        );
+        assert!(
+            button_rect.height() > 0.0 && button_rect.width() > 0.0,
+            "the button must keep a real allocation: {report}"
+        );
     }
 
     #[test]

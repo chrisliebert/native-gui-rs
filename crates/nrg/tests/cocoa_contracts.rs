@@ -2,8 +2,8 @@
 use nrg::backend::macos_cocoa::MacosBackend;
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use nrg::{
-    Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, GuiError, Ui, UiEvent,
-    WidgetKind,
+    Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, GuiError, MenuId,
+    TrayIconId, Ui, UiEvent, WidgetKind,
 };
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use objc2::msg_send;
@@ -67,6 +67,7 @@ fn main() {
     accessibility_attribute_propagation_contract(&mut ui);
     dynamic_accessibility_notifications_contract(&mut ui);
     cocoa_calendar_native_setter_contract(&mut ui);
+    cocoa_system_tray_contract(&mut ui);
     cocoa_run_loop_wake_contract(&mut ui);
 }
 
@@ -817,6 +818,106 @@ fn cocoa_run_loop_wake_contract(ui: &mut Ui<MacosBackend>) {
     worker.join().expect("worker should join");
 
     ui.remove(window).expect("remove window");
+}
+
+/// CAP-006 / B-980: the native `NSStatusItem` tray contract.
+///
+/// Proves the Cocoa backend implements the same lifecycle the Mock and GTK
+/// backends do: creation installs a live status item, tooltip / menu /
+/// visibility updates land on both the shared `Ui` model and the native
+/// record, an existing portable `MenuId` tree is reused for the item's menu,
+/// unknown ids are refused instead of silently accepted, and teardown leaves
+/// no status item behind. The *appearance* of the icon in the menu bar stays
+/// a macOS-host observation; this asserts the native record and the AppKit
+/// calls that back it.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_system_tray_contract(ui: &mut Ui<MacosBackend>) {
+    assert_eq!(
+        ui.backend().tray_icon_count(),
+        0,
+        "no icons before creation"
+    );
+
+    let tray = ui
+        .create_tray_icon("NRG Tray Contract")
+        .expect("create tray icon");
+    assert_eq!(ui.backend().tray_icon_count(), 1);
+    assert!(ui.backend().has_tray_icon(tray));
+    assert!(
+        ui.backend().tray_icon_is_registered(tray),
+        "creation must install a live NSStatusItem"
+    );
+    assert_eq!(
+        ui.backend().tray_icon_tooltip(tray).as_deref(),
+        Some("NRG Tray Contract")
+    );
+    assert_eq!(ui.backend().tray_icon_menu(tray), Some(None));
+    assert_eq!(ui.backend().tray_icon_visible(tray), Some(true));
+    // The shared model and the native record describe the same icon.
+    assert_eq!(
+        ui.tray_icon(tray).expect("shared spec").tooltip,
+        "NRG Tray Contract"
+    );
+
+    // A live tooltip update must reach both records.
+    ui.set_tray_icon_tooltip(tray, "Syncing 42%")
+        .expect("update tray tooltip");
+    assert_eq!(
+        ui.backend().tray_icon_tooltip(tray).as_deref(),
+        Some("Syncing 42%")
+    );
+    assert_eq!(
+        ui.tray_icon(tray).expect("shared spec").tooltip,
+        "Syncing 42%"
+    );
+
+    // Visibility maps to `NSStatusItem.visible` in both records.
+    ui.set_tray_icon_visible(tray, false)
+        .expect("hide tray icon");
+    assert_eq!(ui.backend().tray_icon_visible(tray), Some(false));
+    ui.set_tray_icon_visible(tray, true)
+        .expect("show tray icon");
+    assert_eq!(ui.backend().tray_icon_visible(tray), Some(true));
+
+    // Menu reuse: an existing portable tree binds to the item as its NSMenu,
+    // and an id that was never created is refused without changing the
+    // binding (the context-menu path's `Menu not found` contract).
+    let menu = ui.create_menu().expect("create tray menu");
+    let _item = ui.add_menu_item(menu, "Exit").expect("add tray item");
+    ui.set_tray_icon_menu(tray, Some(menu))
+        .expect("bind tray menu");
+    assert_eq!(ui.backend().tray_icon_menu(tray), Some(Some(menu)));
+    assert!(matches!(
+        ui.set_tray_icon_menu(tray, Some(MenuId(9_998))),
+        Err(GuiError::Backend(_))
+    ));
+    assert_eq!(
+        ui.backend().tray_icon_menu(tray),
+        Some(Some(menu)),
+        "a refused menu must not disturb the live binding"
+    );
+    ui.set_tray_icon_menu(tray, None).expect("detach tray menu");
+    assert_eq!(ui.backend().tray_icon_menu(tray), Some(None));
+
+    // Unknown tray ids are refused, not silently accepted (Mock/GTK parity).
+    assert!(matches!(
+        ui.set_tray_icon_tooltip(TrayIconId(9_999), "Missing"),
+        Err(GuiError::WidgetNotFound(_))
+    ));
+    assert!(matches!(
+        ui.set_tray_icon_visible(TrayIconId(9_999), true),
+        Err(GuiError::WidgetNotFound(_))
+    ));
+
+    // Teardown removes the status item from the shared bar and the table.
+    ui.destroy_tray_icon(tray).expect("destroy tray icon");
+    assert_eq!(ui.backend().tray_icon_count(), 0);
+    assert!(!ui.backend().has_tray_icon(tray));
+    assert!(!ui.backend().tray_icon_is_registered(tray));
+    assert!(ui.tray_icon(tray).is_none());
+    assert_eq!(ui.backend().tray_icon_tooltip(tray), None);
+    // Destroying an absent icon is a no-op, matching Mock and GTK.
+    ui.destroy_tray_icon(tray).expect("destroy is idempotent");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

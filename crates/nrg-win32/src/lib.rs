@@ -175,8 +175,13 @@ use nrg_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
     ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId,
-    RichTextImage, TextRun, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    RichTextImage, TextRun, TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind,
+    WidgetProperty, WidgetSpec,
 };
+
+mod tray;
+
+pub use crate::tray::NativeTrayState;
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
 
@@ -1313,6 +1318,13 @@ pub struct Win32Backend {
     rich_text_images: HashMap<WidgetId, Vec<RichTextImage>>,
     /// Posted dynamic accessibility notifications, kept for inspection and tests (B-721).
     pub posted_accessible_notifications: Vec<(WidgetId, AccessibleNotification)>,
+    /// Active system tray icons registered with the shell (CAP-006, B-979).
+    /// The icon is a `Ui`-level service, never a `WidgetId`, so it stays out
+    /// of `widgets` and the layout tree.
+    tray_icons: HashMap<TrayIconId, tray::NativeTrayIcon>,
+    /// Hidden top-level host window that receives the shell's tray callbacks
+    /// and the `TaskbarCreated` broadcast (B-979); created on first use.
+    tray_host: Option<HWND>,
 }
 
 /// Native state of one `WidgetKind::Toolbar` widget (NPC-008a).
@@ -1396,6 +1408,28 @@ impl Win32Backend {
                 }
             }
 
+            // B-979: the hidden top-level host window that receives tray
+            // callbacks and Explorer's `TaskbarCreated` broadcast. It must be
+            // top-level (message-only windows are skipped by broadcasts), so
+            // the class is registered here like every other backend class.
+            let tray_class_name_w = to_wide(tray::TRAY_HOST_CLASS);
+            let tray_wc = WNDCLASSW {
+                hCursor: cursor,
+                hInstance: hinstance.into(),
+                lpszClassName: PCWSTR(tray_class_name_w.as_ptr()),
+                style: CS_HREDRAW | CS_VREDRAW,
+                lpfnWndProc: Some(tray::tray_host_proc),
+                hbrBackground: windows::Win32::Graphics::Gdi::HBRUSH((5 + 1) as _),
+                ..Default::default()
+            };
+            let tray_atom = RegisterClassW(&tray_wc);
+            if tray_atom == 0 {
+                let err = GetLastError();
+                if err.0 != 1410 {
+                    return Err(windows_error("RegisterClassW (NrgTrayHost)", err.0));
+                }
+            }
+
             Ok(Self {
                 widgets: HashMap::new(),
                 demo_cube_widgets: HashSet::new(),
@@ -1473,6 +1507,8 @@ impl Win32Backend {
                 rich_text_runs: HashMap::new(),
                 rich_text_images: HashMap::new(),
                 posted_accessible_notifications: Vec::new(),
+                tray_icons: HashMap::new(),
+                tray_host: None,
             })
         }
     }
@@ -5669,6 +5705,10 @@ impl Drop for Win32Backend {
     /// shell autocomplete objects (INPUT-001b); the objects themselves
     /// release through their smart pointers when the maps drop.
     fn drop(&mut self) {
+        // B-979: tear the tray down first so the shell never keeps a ghost
+        // icon and the host window dies before any later teardown touches the
+        // class it was created from.
+        self.shutdown_tray();
         if self.com_initialized {
             self.com_initialized = false;
 
@@ -9946,6 +9986,32 @@ impl Backend for Win32Backend {
         }
     }
 
+    /// Creates a native notification-area icon (CAP-006, B-979).
+    ///
+    /// Refusals are typed: a host without a notification area (or with
+    /// `NRG_DISABLE_SYSTEM_TRAY` set) returns
+    /// [`GuiError::UnsupportedCapability`] for `"shell_notify_icon"`, exactly
+    /// like the GTK backend's StatusNotifierItem gate.
+    fn create_tray_icon(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
+        self.create_tray_icon_impl(spec)
+    }
+
+    fn destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()> {
+        self.destroy_tray_icon_impl(id)
+    }
+
+    fn set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()> {
+        self.set_tray_icon_tooltip_impl(id, tooltip)
+    }
+
+    fn set_tray_icon_menu(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()> {
+        self.set_tray_icon_menu_impl(id, menu)
+    }
+
+    fn set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
+        self.set_tray_icon_visible_impl(id, visible)
+    }
+
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         // Queued responses (e.g. from modal confirm dialogs) come first.
         if let Some(event) = self.pending_events.pop_front() {
@@ -12249,6 +12315,13 @@ impl Win32Backend {
 
             if msg.message == WM_TASK_WAKE {
                 return Some(UiEvent::TasksPending);
+            }
+
+            // B-979: the tray host window's bridged callback and
+            // explorer-restart messages are consumed here, where the owning
+            // `&mut Win32Backend` is live for icon lookup and menu dispatch.
+            if let Some(result) = self.handle_tray_message(msg) {
+                return result;
             }
 
             if msg.message == WM_SETTINGCHANGE {
