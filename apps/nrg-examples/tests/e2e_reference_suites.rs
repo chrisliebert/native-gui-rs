@@ -3,17 +3,11 @@
 //! Executes reference scenarios across Notepad, Todo Board, and dialog flows
 //! using the unified `nrg::e2e` framework. Can be run directly via `cargo test`
 //! on the Mock backend, GTK4 (under Xvfb), Win32, or Cocoa runners.
-//!
-//! Requires `--features e2e`. When run without this feature, emits an explicit
-//! fallback notification test rather than silently reporting 0 tests (B-899).
 
-#[cfg(feature = "e2e")]
+#![cfg(feature = "e2e")]
+
 #[path = "../examples/common/notepad_core.rs"]
 mod notepad_core;
-
-#[cfg(feature = "e2e")]
-mod e2e {
-    use super::notepad_core;
 
 use std::time::Duration;
 
@@ -894,15 +888,4 @@ fn e2e_reference_suites_aggregate_harness_run() {
     assert!(json.contains("\"total\": 3"));
     assert!(json.contains("\"passed\": 3"));
     assert!(json.contains("\"failed\": 0"));
-}
-}
-
-#[cfg(not(feature = "e2e"))]
-#[test]
-fn e2e_reference_suites_require_e2e_feature() {
-    eprintln!(
-        "NOTICE: `e2e_reference_suites` was executed without `--features e2e`.\n\
-         The 27 reference scenarios (Notepad, Todo Board, Dialog flows) were skipped.\n\
-         To execute this suite, run: cargo test -p nrg-examples --test e2e_reference_suites --features e2e"
-    );
 }
