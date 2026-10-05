@@ -67,15 +67,30 @@ Focus:
 Success criteria:
 - Functional tests pass with no platform GUI dependencies.
 
-### Feature-gated integration test suites & anti-vacuity contract (B-899)
+### Feature-gated integration test suites & anti-vacuity contract (B-899, corrected by B-900)
 
 Several integration test suites in the workspace are gated by platform dependencies or optional feature capabilities:
 - `apps/nrg-examples/tests/e2e_reference_suites.rs`: Exercises multi-application E2E reference flows (Notepad, Todo Board, Dialog flows, 27 tests). Requires `--features e2e`.
+- `apps/nrg-examples/tests/picker_e2e.rs`: Color/Font dialog picker flows. Requires `--features e2e`. **Currently does not compile with the feature enabled — see B-904.**
 - `crates/nrg/tests/win32_contracts.rs`: Exercises Win32 native backend contract invariants, refusal taxonomy, and transactional cascade. Requires Windows host and `--features windows-backend` (plus `--features e2e` for native click interaction tests).
 - `apps/nrg-examples/tests/win32_runtime_evidence.rs`: Exercises runtime window lifecycle, launch, and resize evidence on Win32. Requires Windows host and `--features windows-backend`.
 
 **Anti-Vacuity Rule:**
-An integration test executable must never report `running 0 tests; test result: ok. 0 passed; 0 failed`. Silent zero-test execution masks omitted features in automated tooling and local development. When required feature gates are absent, test targets must emit an explicit fallback notification test (e.g. `e2e_reference_suites_require_e2e_feature`, `win32_contracts_require_windows_backend_feature`, `win32_runtime_evidence_requires_windows_backend_feature`) that documents the required feature flag and instructions for running the active suite.
+An integration test executable must never report `running 0 tests; test result: ok. 0 passed; 0 failed`. Silent zero-test execution masks omitted features in automated tooling and local development.
+
+**Mechanism (what actually works).** Declare the requirement in the manifest rather than inside the gated file:
+
+```toml
+[[test]]
+name = "picker_e2e"
+required-features = ["e2e"]
+```
+
+With this in place, an explicit invocation without the feature fails loudly with `error: target `picker_e2e` in package `nrg-examples` requires the features: `e2e`` (cargo exit code 101) instead of returning a false green, and the target can no longer be mistaken for executed coverage.
+
+A fallback test *inside* the gated file does **not** work and must not be used: `#![cfg(feature = "e2e")]` at the top of the file removes the whole translation unit — fallback test included — in exactly the configuration the fallback is meant to detect. That was the defect in the original B-899 change (B-900).
+
+**Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`) for it to be enforced; today the e2e lane is not invoked at all (B-904).
 
 ### 3) Native backend smoke tests (manual)
 

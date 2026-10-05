@@ -45,3 +45,15 @@ property-grid = ["nrg/property-grid"]
 styled-text = ["nrg/styled-text"]
 webview = ["nrg/webview"]
 advanced-controls = ["nrg/advanced-controls"]
+
+# B-900: these suites are meaningful only with `e2e`. Declaring the requirement
+# makes cargo fail loudly ("target `picker_e2e` in package `nrg-examples`
+# requires the features: `e2e`", exit 101) instead of reporting a vacuous
+# `running 0 tests; ok` when the feature is absent.
+[[test]]
+name = "picker_e2e"
+required-features = ["e2e"]
+
+[[test]]
+name = "e2e_reference_suites"
+required-features = ["e2e"]
