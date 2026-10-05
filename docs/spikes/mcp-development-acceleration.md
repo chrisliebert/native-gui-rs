@@ -4,7 +4,7 @@ Status: research complete — proposals filed as MCP-001 … MCP-005 in `docs/ba
 Date: 2026-09-13 · Backlog: **B-280** · Prototype: `apps/nrg-examples/examples/mcp_stdio_prototype.rs`
 
 Related: `docs/spikes/app-authoring-dx-research.md` (DX-001),
-`plan/infrastructure-testing-matrix-1.md` (MATRIX/L levels), `docs/quality/testing-matrix.md`,
+`docs/quality/testing-matrix.md` (MATRIX/L levels),
 `.github/skills/add-widget/SKILL.md`, `.github/skills/test-matrix/SKILL.md`,
 `.github/skills/gallery-review/SKILL.md`, `.vscode/mcp.json`, `docs/design/wysiwyg-editor-design.md`,
 `docs/roadmaps/wysiwyg-builder-five-year-plan.md` (PLAN-001).

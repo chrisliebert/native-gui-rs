@@ -79,7 +79,6 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - `docs/platforms/macos.md` — the single macOS/Cocoa document: requirements, detailed design + AppKit mapping, test plan, contributor runbook (session checklist, capture/re-capture loop), and bounty. Pair it with the `cocoa-backend` and `macos-verify` skills before any macOS session.
 - `docs/reference/widget-reference.md` — per-widget API reference.
 - `docs/quality/test-plan.md` — test conventions.
-- `plan/infrastructure-testing-matrix-1.md` — platform/backend test matrix (`MATRIX-001`…`MATRIX-007`) and test levels `L0`–`L4`. Use the `test-matrix` skill to detect the platform, run the applicable cells, and decide the next step.
 - `docs/quality/testing-matrix.md` — canonical live matrix and capture workflow (no images; every screenshot lives in `docs/screenshot-gallery.md`, the single generated visual gallery).
 - `tools/mcp/README.md` — the `ngrs-mcp` MCP stdio server: `backlog_query`/`backlog_claim`/`backlog_update`/`backlog_append`/`backlog_validate`, `verification_plan`/`run_lane`/`example_run`/`gallery_verify`, and `widget_catalog`/`example_parity`; per-platform editor wiring, security and consent model, and the adopter guide. The `add-widget`, `test-matrix`, and `gallery-review` skills name the tools they pair with.
 - `book/` — *The Native Contract*, the maintained technical book (`book/README.md`; `book/meta/SOURCES.md` maps every chapter to the sources it documents; update it via the `book-update` skill).

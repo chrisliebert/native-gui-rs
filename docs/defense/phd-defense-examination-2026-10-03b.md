@@ -155,7 +155,7 @@ The correctness argument is: a layout root is the window; when its *requested* s
 ## Work Orders
 
 ### B-833 (P0) — Win32 `batch_renamer` test target fails to compile on stable Rust
-- **Target files:** `examples/common/batch_renamer/guarded.rs:52–60`; `tests/batch_renamer.rs`; `.github/workflows/ci.yml`; `plan/infrastructure-testing-matrix-1.md`.
+- **Target files:** `examples/common/batch_renamer/guarded.rs:52–60`; `tests/batch_renamer.rs`; `.github/workflows/ci.yml`; `docs/archive/infrastructure-testing-matrix-1.md`.
 - **Action:** Replace `meta.volume_serial_number()` / `meta.file_index()` (both `windows_by_handle`-gated) with a stable `GetFileInformationByHandle` FFI reading `dw_volume_serial_number` and `n_file_index_high/low`, mirroring `examples/common/log_viewer/identity.rs:25–91`. Guard with `#[cfg(windows)]`. Preserve the `Option<Self>` "unsupported → None" semantics.
 - **Success criteria (measurable):** `cargo check --target x86_64-pc-windows-msvc --features windows-backend --tests` exits 0 on stable Rust 1.98.1; `cargo test --test batch_renamer` (Windows host) runs and passes; the Win32 `--tests` cell is added to the required lane set and `check_backlog.py` passes.
 - **Falsification boundary:** If the FFI returns a zeroed structure on a real volume, `FileIdentity::from_metadata` must return `None` (refuse) rather than a spurious identity — assert this with a unit test on the identity path.
