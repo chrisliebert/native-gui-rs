@@ -3643,7 +3643,7 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get(&window_id) else {
             return Err(GuiError::WidgetNotFound(window_id.0));
         };
-        if spec.kind != WidgetKind::Window {
+        if !spec.kind.is_window_like() {
             return Err(GuiError::UnsupportedWidget("capture_window"));
         }
         self.backend.capture_window_rgba(window_id, include_decorations)
@@ -3657,6 +3657,59 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         self.backend.capture_widget_rgba(widget_id)
+    }
+
+    /// Reads live text for a widget (E2E readback, B-950).
+    ///
+    /// Validates `widget_id`, attempts live backend readback, and gracefully falls
+    /// back to the cached `spec.text` if the backend returns `Ok(None)`.
+    pub fn native_read_text(&self, widget_id: WidgetId) -> GuiResult<Option<String>> {
+        let Some(spec) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        match self.backend.native_read_text(widget_id)? {
+            Some(live) => Ok(Some(live)),
+            None => Ok(spec.text.clone()),
+        }
+    }
+
+    /// Reads live checked state for a checkbox/radio widget (E2E readback, B-950).
+    ///
+    /// Validates `widget_id`, attempts live backend readback, and gracefully falls
+    /// back to the cached `spec.checked` if the backend returns `Ok(None)`.
+    pub fn native_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
+        let Some(spec) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        match self.backend.native_read_checked(widget_id)? {
+            Some(live) => Ok(Some(live)),
+            None => Ok(spec.checked),
+        }
+    }
+
+    /// Simulates a native click on an actionable widget (E2E action, B-950).
+    ///
+    /// Validates `widget_id` and forwards to the backend implementation.
+    pub fn native_click(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.backend.native_click(widget_id)
+    }
+
+    /// Simulates native text input on an editable widget (E2E action, B-950).
+    ///
+    /// Validates `widget_id` and forwards to the backend implementation.
+    pub fn native_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<bool> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let handled = self.backend.native_type_text(widget_id, text)?;
+        if handled {
+            spec.text = Some(text.to_owned());
+            let _ = self.backend.set_text(widget_id, text);
+        }
+        Ok(handled)
     }
 
     /// Removes a widget (and, recursively, its descendants) from the UI tree.

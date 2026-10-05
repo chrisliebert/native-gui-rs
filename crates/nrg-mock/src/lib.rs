@@ -2097,13 +2097,13 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::Window {
+        if !spec.kind.is_window_like() {
             return Err(GuiError::UnsupportedWidget("capture_window_rgba"));
         }
         let (base_w, base_h) = spec
             .size
             .map(|(w, h)| (w.max(1) as u32, h.max(1) as u32))
-            .unwrap_or((800, 600));
+            .unwrap_or_else(|| if spec.kind.is_dialog() { (420, 260) } else { (800, 600) });
         let (w, h) = if include_decorations {
             (base_w, base_h.saturating_add(30))
         } else {
@@ -2196,6 +2196,26 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         Ok(spec.checked)
+    }
+
+    fn native_click(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        Ok(matches!(
+            spec.kind,
+            WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton
+        ))
+    }
+
+    fn native_type_text(&self, widget_id: WidgetId, _text: &str) -> GuiResult<bool> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        Ok(matches!(
+            spec.kind,
+            WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+        ))
     }
 }
 

@@ -41,10 +41,6 @@ class EntryPointTests(unittest.TestCase):
     def test_clean_entry_point_passes(self) -> None:
         self.assertEqual(check_dx_metrics.scan_entry_point(CLEAN_MAIN), [])
 
-    def test_legacy_shim_prelude_passes(self) -> None:
-        text = CLEAN_MAIN.replace("use nrg::prelude::*;", "use nrg::prelude::*;")
-        self.assertEqual(check_dx_metrics.scan_entry_point(text), [])
-
     def test_cfg_attribute_is_flagged(self) -> None:
         text = CLEAN_MAIN + '#[cfg(feature = "windows-backend")]\nfn win_only() {}\n'
         issues = check_dx_metrics.scan_entry_point(text)
@@ -123,7 +119,7 @@ class RenderTests(unittest.TestCase):
         )
         repo = Path("/tmp/fake-repo")
         rendered = check_dx_metrics.render_manifest(manifest, repo)
-        expected_path = Path(repo).resolve().as_posix()
+        expected_path = (repo / "crates" / "nrg").resolve().as_posix()
         self.assertIn('name = "starter-check"', rendered)
         self.assertIn(
             f'nrg = {{ path = "{expected_path}", default-features = false }}',
@@ -141,62 +137,63 @@ class RenderTests(unittest.TestCase):
         )
         repo = Path("/tmp/fake-repo")
         rendered = check_dx_metrics.render_manifest(manifest, repo)
-        expected_path = Path(repo).resolve().as_posix()
+        expected_path = (repo / "crates" / "nrg").resolve().as_posix()
         self.assertIn('name = "starter-check"', rendered)
         self.assertIn(f'path = "{expected_path}"', rendered)
         self.assertNotIn("{{project-name}}", rendered)
         self.assertNotIn("git =", rendered)
 
-    def test_manifest_renders_shim_with_existing_crates_dir(self) -> None:
+    def test_manifest_renders_facade_in_workspace(self) -> None:
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            f'nrg = {{ git = "{check_dx_metrics.NRG_GIT_URL}", '
+            f'native-gui-rs = {{ git = "{check_dx_metrics.NRG_GIT_URL}", '
             'default-features = false }\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            shim = repo / "crates" / "nrg_shim"
-            shim.mkdir(parents=True)
+            facade = repo / "crates" / "nrg"
+            facade.mkdir(parents=True)
             rendered = check_dx_metrics.render_manifest(manifest, repo)
-            expected_path = shim.resolve().as_posix()
+            expected_path = facade.resolve().as_posix()
             self.assertIn(
-                f'nrg = {{ path = "{expected_path}", default-features = false }}',
+                f'native-gui-rs = {{ path = "{expected_path}", default-features = false }}',
                 rendered,
             )
 
-    def test_manifest_renders_nrg_even_when_shim_dir_exists(self) -> None:
+    def test_manifest_preserves_unrelated_dependencies(self) -> None:
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
             f'nrg = {{ git = "{check_dx_metrics.NRG_GIT_URL}", default-features = false }}\n'
+            'serde = { version = "1", features = ["derive"] }\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            shim = repo / "crates" / "nrg_shim"
-            shim.mkdir(parents=True)
             rendered = check_dx_metrics.render_manifest(manifest, repo)
-            expected_path = repo.resolve().as_posix()
+            expected_path = (repo / "crates" / "nrg").resolve().as_posix()
             self.assertIn(
                 f'nrg = {{ path = "{expected_path}", default-features = false }}',
                 rendered,
             )
+            self.assertEqual(
+                check_dx_metrics.tomllib.loads(rendered)["dependencies"]["serde"],
+                {"version": "1", "features": ["derive"]},
+            )
 
-    def test_manifest_renders_legacy_shim_dependency_table(self) -> None:
+    def test_manifest_renders_facade_dependency_table(self) -> None:
         manifest = (
-            '[dependencies.nrg]\n'
+            '[dependencies.native-gui-rs]\n'
             f'git = "{check_dx_metrics.NRG_GIT_URL}"\n'
             'default-features = false\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            shim = repo / "crates" / "nrg_shim"
-            shim.mkdir(parents=True)
             rendered = check_dx_metrics.render_manifest(manifest, repo)
             parsed = check_dx_metrics.tomllib.loads(rendered)
-            expected_path = shim.resolve().as_posix()
+            expected_path = (repo / "crates" / "nrg").resolve().as_posix()
             self.assertEqual(
-                parsed["dependencies"]["nrg"],
+                parsed["dependencies"]["native-gui-rs"],
                 {"path": expected_path, "default-features": False},
             )
 
@@ -231,6 +228,10 @@ class RenderTests(unittest.TestCase):
         manifest = '[dependencies]\nnrg = { version = "1.0", default-features = false }\n'
         with self.assertRaisesRegex(ValueError, "unpublished"):
             check_dx_metrics.render_manifest(manifest, Path("/tmp/repo"))
+
+    def test_missing_dependency_cannot_be_masked_by_rendering(self) -> None:
+        with self.assertRaisesRegex(ValueError, "nrg must use"):
+            check_dx_metrics.render_manifest("[dependencies]\n", Path("/tmp/repo"))
 
 
 class ManifestTests(unittest.TestCase):

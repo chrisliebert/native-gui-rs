@@ -2898,28 +2898,33 @@ impl GtkBackend {
         let Some(native) = self.widgets.get(&window_id) else {
             return Err(GuiError::WidgetNotFound(window_id.0));
         };
-        let NativeWidget::Window(window) = native else {
-            return Err(GuiError::UnsupportedWidget("capture_window"));
-        };
-        let (w, h, pixels) = capture_gtk_widget_rgba(window.upcast_ref())?;
-        if include_decorations {
-            Ok((w, h, pixels))
-        } else if let Some(titlebar) = window.titlebar() {
-            let tb_h = titlebar.height().max(0) as u32;
-            if tb_h > 0 && tb_h < h {
-                let client_h = h - tb_h;
-                let start_byte = (tb_h * w * 4) as usize;
-                let client_pixels = if start_byte < pixels.len() {
-                    pixels[start_byte..].to_vec()
+        match native {
+            NativeWidget::Window(window) => {
+                let (w, h, pixels) = capture_gtk_widget_rgba(window.upcast_ref())?;
+                if include_decorations {
+                    Ok((w, h, pixels))
+                } else if let Some(titlebar) = window.titlebar() {
+                    let tb_h = titlebar.height().max(0) as u32;
+                    if tb_h > 0 && tb_h < h {
+                        let client_h = h - tb_h;
+                        let start_byte = (tb_h * w * 4) as usize;
+                        let client_pixels = if start_byte < pixels.len() {
+                            pixels[start_byte..].to_vec()
+                        } else {
+                            pixels
+                        };
+                        Ok((w, client_h, client_pixels))
+                    } else {
+                        Ok((w, h, pixels))
+                    }
                 } else {
-                    pixels
-                };
-                Ok((w, client_h, client_pixels))
-            } else {
-                Ok((w, h, pixels))
+                    Ok((w, h, pixels))
+                }
             }
-        } else {
-            Ok((w, h, pixels))
+            NativeWidget::AlertDialog(_) | NativeWidget::FileChooserDialog(_) => {
+                capture_gtk_widget_rgba(native.widget())
+            }
+            _ => Err(GuiError::UnsupportedWidget("capture_window")),
         }
     }
 }
@@ -7996,6 +8001,71 @@ impl Backend for GtkBackend {
 
     fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
         GtkBackend::capture_widget_rgba(self, widget_id)
+    }
+
+    fn native_read_text(&self, widget_id: WidgetId) -> GuiResult<Option<String>> {
+        use gtk::prelude::*;
+        let Some(native) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        match native {
+            NativeWidget::Button(btn) => Ok(btn.label().map(|s| s.to_string())),
+            NativeWidget::Label(lbl) => Ok(Some(lbl.text().to_string())),
+            NativeWidget::TextInput(entry) => Ok(Some(entry.text().to_string())),
+            NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => {
+                let buf = tv.buffer();
+                Ok(Some(buf.text(&buf.start_iter(), &buf.end_iter(), true).to_string()))
+            }
+            NativeWidget::Window(win) => Ok(win.title().map(|s| s.to_string())),
+            _ => Ok(None),
+        }
+    }
+
+    fn native_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
+        use gtk::prelude::*;
+        let Some(native) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        match native {
+            NativeWidget::Checkbox(chk) | NativeWidget::RadioButton(chk) => Ok(Some(chk.is_active())),
+            _ => Ok(None),
+        }
+    }
+
+    fn native_click(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        use gtk::prelude::*;
+        let Some(native) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        match native {
+            NativeWidget::Button(btn) => {
+                btn.emit_clicked();
+                Ok(true)
+            }
+            NativeWidget::Checkbox(chk) | NativeWidget::RadioButton(chk) => {
+                chk.set_active(!chk.is_active());
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
+    fn native_type_text(&self, widget_id: WidgetId, text: &str) -> GuiResult<bool> {
+        use gtk::prelude::*;
+        let Some(native) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        match native {
+            NativeWidget::TextInput(entry) => {
+                entry.set_text(text);
+                Ok(true)
+            }
+            NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => {
+                tv.buffer().set_text(text);
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
     }
 }
 

@@ -16,6 +16,8 @@ fn gtk_native_contracts() {
     }
     gtk_capture_contracts();
     println!("gtk_capture_contracts: passed");
+    gtk_native_inspection_primitives_b949();
+    println!("gtk_native_inspection_primitives_b949: passed");
     gtk_native_contract_invariants();
 }
 
@@ -649,4 +651,49 @@ fn gtk_positioned_data_list_content_does_not_expand_window_minimum() {
         largest_height <= 620,
         "a scrollable list must not force its full natural row height into the window ({largest_height}px)"
     );
+}
+
+fn gtk_native_inspection_primitives_b949() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_inspection_b949"));
+
+    let window = ui.create(WidgetKind::Window, Some("Inspection Window")).expect("window");
+    let dialog = ui.create(WidgetKind::AlertDialog, Some("Dialog Message")).expect("dialog");
+    let button = ui.create(WidgetKind::Button, Some("Native Click Me")).expect("button");
+    let checkbox = ui.create(WidgetKind::Checkbox, Some("Native Checkbox")).expect("checkbox");
+    let entry = ui.create(WidgetKind::TextInput, Some("Original Entry Text")).expect("entry");
+
+    ui.attach(window, button).expect("attach");
+    ui.attach(window, checkbox).expect("attach");
+    ui.attach(window, entry).expect("attach");
+    ui.set_checked(checkbox, true).expect("check");
+    ui.show(window).expect("show window");
+    ui.show(dialog).expect("show dialog");
+    flush_gtk_accessibility();
+
+    // 1. Live text readbacks
+    let btn_text = ui.backend().native_read_text(button).expect("read text").expect("some text");
+    assert_eq!(btn_text, "Native Click Me");
+    let entry_text = ui.backend().native_read_text(entry).expect("read text").expect("some text");
+    assert_eq!(entry_text, "Original Entry Text");
+
+    // 2. Live checked state readback
+    let is_checked = ui.backend().native_read_checked(checkbox).expect("read checked").expect("some checked");
+    assert!(is_checked);
+
+    // 3. Native click simulation
+    let clicked = ui.backend().native_click(button).expect("click");
+    assert!(clicked);
+
+    // 4. Native text input simulation and live readback
+    let typed = ui.backend().native_type_text(entry, "GTK Injected Text").expect("type text");
+    assert!(typed);
+    let updated_text = ui.backend().native_read_text(entry).expect("read text").expect("some text");
+    assert_eq!(updated_text, "GTK Injected Text");
+
+    // 5. B-948: capture_window_rgba on dialog widget
+    let (dw, dh, d_pixels) = ui.backend().capture_window_rgba(dialog, false).expect("dialog capture");
+    assert!(dw > 0);
+    assert!(dh > 0);
+    assert_eq!(d_pixels.len(), (dw * dh * 4) as usize);
 }
