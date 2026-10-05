@@ -775,3 +775,50 @@ fn gtk_clipboard_contracts_b963() {
 }
 
 
+
+/// B-969: a `ProgressBar` created without an authored size must be allocated a
+/// usable control band. Before the fix GTK resolved the bare `GtkProgressBar`
+/// natural height (4 px) and the widget rendered as a degenerate strip pinned
+/// to the window's top edge, while Win32 allocates its 240x24 default.
+#[test]
+fn gtk_progress_bar_allocation_is_not_degenerate_b969() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_progress_b969"));
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Progress Bar Contract"))
+        .expect("create window");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("create container");
+    let progress = ui
+        .create(WidgetKind::ProgressBar, Some("80%"))
+        .expect("create progress bar");
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, progress).expect("attach progress bar");
+    ui.show(window).expect("show window");
+
+    for _ in 0..20 {
+        ui.dispatch_events(|_| {}).expect("dispatch GTK allocations");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    let (width, height, pixels) = ui
+        .backend()
+        .capture_widget_rgba(progress)
+        .expect("capture progress bar");
+    println!("B-969 progress bar allocation: {width}x{height}");
+    assert!(
+        height >= 20,
+        "GTK must floor an unsized ProgressBar at its 24 px default height, got {width}x{height}"
+    );
+    assert!(
+        width >= 100,
+        "GTK must floor an unsized ProgressBar at its 240 px default width, got {width}x{height}"
+    );
+    assert_eq!(pixels.len(), (width * height * 4) as usize);
+    assert!(
+        pixels.iter().any(|&byte| byte > 0),
+        "the allocated ProgressBar band must contain rendered pixels"
+    );
+}
