@@ -1195,6 +1195,7 @@ dependencies = [
  "csv",
  "csv-core",
  "dirs",
+ "gtk4",
  "image",
  "nrg",
  "nrg-builder",

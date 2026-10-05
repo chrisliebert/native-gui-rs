@@ -61,6 +61,7 @@ examples=(
   gui_widget_theme
   gui_menu_example
   gui_event_dispatch
+  gui_tray_icon
   gui_calculator
   gui_todo_board
   gui_file_manager
