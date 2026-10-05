@@ -16,6 +16,12 @@ Checks (exit 1 when any fail):
 5. The data rows form one contiguous markdown table: no blank, heading, or
    prose line between the first and last row (one blank line splits the table in
    two and drops the header row from the second half).
+6. (``--check-archive``, and always for the archive next to the checked backlog)
+   every row in ``docs/archive/backlog-archive.md`` is either ``done`` or carries
+   the explicit gate marker ``gated`` with a ``closing lane`` named in its Notes
+   cell (B-985). The archive is completed history, so a parked row must name the
+   lane that can close it instead of looking like claimable work; a row that is
+   genuinely still open belongs in the active table with a ``RESTORED`` note.
 
 Warnings (reported, exit 0): done rows without a result note, ``claimed`` rows
 older than 24 hours (claiming rule 4 allows takeover; date-only stamps age
@@ -29,6 +35,7 @@ Usage::
     python scripts/check_backlog.py --file X.md    # check another file (fixtures)
     python scripts/check_backlog.py --json         # machine-readable report
     python scripts/check_backlog.py --fix          # escape raw pipes in cells
+    python scripts/check_backlog.py --check-archive  # archived rows only (done | gated)
 
 ``--fix`` escapes unescaped pipes that cannot be cell separators (no space
 padding on at least one side, or inside a backtick code span) so the rendered
@@ -70,6 +77,13 @@ CELL_NAMES = (
     "Plan",
     "Notes / Result",
 )
+# Archive invariant (B-985). docs/archive/backlog-archive.md holds completed
+# history: a row is there because it is closed, or because it is parked behind a
+# host/contract gate that no lane on the current host can clear. A parked row
+# uses the single explicit gate marker `gated` and names its closing lane in
+# Notes; that keeps the active vocabulary (open/claimed/done) unchanged.
+GATE_STATUS = "gated"
+CLOSING_LANE_RE = re.compile(r"closing lane", re.IGNORECASE)
 # Renumbered ids that history notes may mention but that have no row.
 RETIRED_IDS = frozenset({
     "B-154", "B-155", "B-156", "B-157", "B-291", "B-453", "B-454", "B-455",
@@ -84,8 +98,13 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def archive_path_for(path: Path) -> Path:
+    """The archive that belongs to a backlog file (``docs/archive/`` sibling)."""
+    return path.parent / "archive" / "backlog-archive.md"
+
+
 def load_archived_ids(path: Path) -> set[str]:
-    archive_path = path.parent / "archive" / "backlog-archive.md"
+    archive_path = archive_path_for(path)
     if not archive_path.is_file():
         return set()
     try:
@@ -316,6 +335,69 @@ def check(
     return fixed_text, report
 
 
+def check_archive(text: str) -> dict:
+    """Validate the archive invariant: every archived row is closed or gated (B-985).
+
+    The archive is not a queue. A row may only stay there because it is ``done``
+    or because it is parked behind a host/contract gate: status ``gated`` plus a
+    ``closing lane`` named in the Notes cell. Anything else is either claimable
+    work that must be restored to the active table (with a ``RESTORED`` note) or
+    history that was never closed.
+
+    Returns a report shaped like ``check``'s: ``rows``, ``done``, ``gated``,
+    ``issues`` (exit 1), ``warnings`` (exit 0) and ``fixes`` (always empty).
+    """
+    issues: list[str] = []
+    warnings: list[str] = []
+    seen: dict[str, int] = {}
+    done = 0
+    gated = 0
+    rows = 0
+    for number, line in enumerate(text.splitlines(), start=1):
+        match = ROW_RE.match(line)
+        if not match:
+            continue
+        rows += 1
+        row_id = match.group(1)
+        cells = split_row_cells(line)
+        if len(cells) != EXPECTED_CELLS:
+            issues.append(
+                f"line {number} ({row_id}): expected {EXPECTED_CELLS} cells, found {len(cells)}"
+            )
+            continue
+        status, notes = cells[4], cells[7]
+        if status == "done":
+            done += 1
+        elif status == GATE_STATUS:
+            gated += 1
+            if not CLOSING_LANE_RE.search(notes):
+                issues.append(
+                    f"line {number} ({row_id}): gated row must name its closing lane in the"
+                    " Notes cell (add `closing lane: <lane>`)"
+                )
+        else:
+            issues.append(
+                f"line {number} ({row_id}): archived row status '{status}' is neither 'done'"
+                f" nor the gate marker '{GATE_STATUS}' (restore it to the active table or"
+                " close it)"
+            )
+        if row_id in seen:
+            warnings.append(
+                f"line {number} ({row_id}): duplicate archive id (first seen on line"
+                f" {seen[row_id]}); id references would resolve ambiguously"
+            )
+        else:
+            seen[row_id] = number
+    return {
+        "rows": rows,
+        "done": done,
+        "gated": gated,
+        "issues": issues,
+        "warnings": warnings,
+        "fixes": [],
+    }
+
+
 def normalize_row(line: str) -> tuple[str, list[str]]:
     """Repair a malformed row without losing cell text.
 
@@ -364,12 +446,35 @@ def explain_malformed(text: str) -> list[str]:
     return explanation
 
 
+def print_archive_report(report: dict, *, stream) -> None:
+    print(
+        f"backlog archive: {report['rows']} rows checked ({report['done']} done, "
+        f"{report['gated']} gated), {len(report['issues'])} issue(s), "
+        f"{len(report['warnings'])} warning(s)",
+        file=stream,
+    )
+    for issue in report["issues"]:
+        print(f"  ERROR: {issue}", file=stream)
+    for warning in report["warnings"][:MAX_WARNINGS_PRINTED]:
+        print(f"  warning: {warning}", file=stream)
+    hidden = len(report["warnings"]) - MAX_WARNINGS_PRINTED
+    if hidden > 0:
+        print(f"  ... and {hidden} more warning(s)", file=stream)
+
+
 def print_report(report: dict, *, stream) -> None:
     print(
         f"backlog hygiene: {report['rows']} rows checked, "
         f"{len(report['issues'])} issue(s), {len(report['warnings'])} warning(s)",
         file=stream,
     )
+    archive = report.get("archive")
+    if archive:
+        print(
+            f"  archive: {archive['rows']} rows ({archive['done']} done, "
+            f"{archive['gated']} gated), {len(archive['issues'])} issue(s)",
+            file=stream,
+        )
     for fix in report["fixes"]:
         print(f"  fixed: {fix}", file=stream)
     for issue in report["issues"]:
@@ -401,9 +506,30 @@ def main(argv: list[str] | None = None) -> int:
         help="escape raw pipes that corrupt table cells and drop table-splitting "
         "blank lines, then re-write the file",
     )
+    parser.add_argument(
+        "--check-archive",
+        action="store_true",
+        help="check only the archived rows (docs/archive/backlog-archive.md next to "
+        "--file): every row must be `done` or the explicit gate marker `gated`",
+    )
     args = parser.parse_args(argv)
 
     path = args.file or (repo_root() / "docs" / "backlog.md")
+    archive_path = archive_path_for(path)
+    if args.check_archive:
+        try:
+            archive_text = archive_path.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as err:
+            print(f"error: cannot read {archive_path}: {err}", file=sys.stderr)
+            return 2
+        archive_report = check_archive(archive_text)
+        archive_report["file"] = str(archive_path)
+        if args.json:
+            print(json.dumps(archive_report, indent=2))
+        else:
+            print_archive_report(archive_report, stream=sys.stdout)
+        return 1 if archive_report["issues"] else 0
+
     try:
         # Read bytes so ``--fix`` preserves the file's original line endings.
         text = path.read_bytes().decode("utf-8")
@@ -414,6 +540,19 @@ def main(argv: list[str] | None = None) -> int:
     archived = load_archived_ids(path) if path.name == "backlog.md" else set()
     fixed_text, report = check(text, apply_fix=args.fix, archived_ids=archived)
     report["file"] = str(path)
+    # The archive is completed history, so it is checked alongside the backlog it
+    # belongs to: every parked row keeps the explicit `gated` marker (B-985).
+    if path.name == "backlog.md" and archive_path.is_file():
+        try:
+            archive_report = check_archive(archive_path.read_bytes().decode("utf-8"))
+        except (OSError, UnicodeDecodeError) as err:
+            report["issues"].append(f"archive: cannot read {archive_path}: {err}")
+        else:
+            report["archive"] = archive_report
+            report["issues"].extend(f"archive: {issue}" for issue in archive_report["issues"])
+            report["warnings"].extend(
+                f"archive: {warning}" for warning in archive_report["warnings"]
+            )
 
     if args.fix and fixed_text != text:
         try:

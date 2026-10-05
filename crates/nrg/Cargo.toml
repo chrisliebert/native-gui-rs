@@ -32,6 +32,14 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 taffy = { workspace = true }
 
+# B-986: `tests/cocoa_contracts.rs` drives AppKit selectors directly
+# (`msg_send!`, `sel!`, `class!` and `objc2::runtime::AnyObject`), so the test
+# target needs the `objc2` crate itself rather than only the `nrg-cocoa`
+# backend that depends on it. Scoped to macOS so no other cell's test graph
+# changes.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2 = { workspace = true }
+
 [features]
 default = ["serde"]
 serde = ["nrg-core/serde"]

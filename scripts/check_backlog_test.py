@@ -10,7 +10,10 @@ hygiene job::
 from __future__ import annotations
 
 import importlib.util
+import io
+import contextlib
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,6 +31,22 @@ HEADER = (
     "| ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |\n"
     "|----|----------|------|--------|--------|------------|------|----------------|\n"
 )
+
+ARCHIVE_HEADER = (
+    "# Backlog Archive\n\n"
+    "| ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |\n"
+    "|----|----------|------|--------|--------|------------|------|----------------|\n"
+)
+
+
+def archive_row(
+    row_id: str,
+    *,
+    status: str = "done",
+    notes: str = "result note",
+    item: str = "an item",
+) -> str:
+    return f"| {row_id} | P2 | {item} | a source | {status} |  | plan | {notes} |"
 
 
 def row(
@@ -156,6 +175,91 @@ class CheckBacklogTests(unittest.TestCase):
         self.assertTrue(any("escaped raw pipe" in fix for fix in report["fixes"]), report)
         self.assertIn("a \\| b", fixed)
         self.assertIn("keeps `a", fixed)
+
+    def test_archive_accepts_done_and_gated_rows(self) -> None:
+        text = (
+            ARCHIVE_HEADER
+            + archive_row("B-001")
+            + "\n"
+            + archive_row(
+                "B-002",
+                status="gated",
+                notes="GATE 2026-10-05 (wave 28 L10): closing lane: macOS runtime smoke.",
+            )
+            + "\n"
+        )
+        report = check_backlog.check_archive(text)
+        self.assertEqual(report["issues"], [], report)
+        self.assertEqual(report["warnings"], [], report)
+        self.assertEqual(report["rows"], 2)
+        self.assertEqual(report["done"], 1)
+        self.assertEqual(report["gated"], 1)
+
+    def test_archive_rejects_rows_that_are_still_open_or_claimed(self) -> None:
+        for status in ("open", "claimed"):
+            text = ARCHIVE_HEADER + archive_row("B-001", status=status) + "\n"
+            report = check_backlog.check_archive(text)
+            self.assertTrue(
+                any("neither 'done' nor the gate marker 'gated'" in i for i in report["issues"]),
+                (status, report),
+            )
+
+    def test_archive_rejects_gated_row_without_a_closing_lane(self) -> None:
+        text = ARCHIVE_HEADER + archive_row("B-001", status="gated", notes="parked") + "\n"
+        report = check_backlog.check_archive(text)
+        self.assertTrue(any("closing lane" in issue for issue in report["issues"]), report)
+
+    def test_archive_malformed_row_is_an_issue(self) -> None:
+        text = ARCHIVE_HEADER + "| B-001 | P2 | only three cells |\n"
+        report = check_backlog.check_archive(text)
+        self.assertTrue(any("cells" in issue for issue in report["issues"]), report)
+
+    def test_archive_duplicate_id_warns(self) -> None:
+        text = ARCHIVE_HEADER + archive_row("B-001") + "\n" + archive_row("B-001") + "\n"
+        report = check_backlog.check_archive(text)
+        self.assertEqual(report["issues"], [], report)
+        self.assertTrue(
+            any("duplicate archive id" in warning for warning in report["warnings"]), report
+        )
+
+    def _write_tree(self, tmp: str, archive_text: str) -> Path:
+        """Write docs/backlog.md + docs/archive/backlog-archive.md under tmp."""
+        docs = Path(tmp) / "docs"
+        (docs / "archive").mkdir(parents=True)
+        backlog = docs / "backlog.md"
+        backlog.write_text(HEADER + row("B-001") + "\n", encoding="utf-8")
+        (docs / "archive" / "backlog-archive.md").write_text(archive_text, encoding="utf-8")
+        return backlog
+
+    def test_check_archive_flag_rejects_an_unclosed_archived_row(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            backlog = self._write_tree(tmp, ARCHIVE_HEADER + archive_row("B-001", status="open") + "\n")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = check_backlog.main(["--file", str(backlog), "--check-archive"])
+            self.assertEqual(code, 1)
+            self.assertIn("neither 'done' nor the gate marker", out.getvalue())
+
+    def test_check_archive_flag_passes_on_a_closed_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            backlog = self._write_tree(
+                tmp,
+                ARCHIVE_HEADER
+                + archive_row("B-001")
+                + "\n"
+                + archive_row("B-002", status="gated", notes="closing lane: macOS capture lane")
+                + "\n",
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = check_backlog.main(["--file", str(backlog), "--check-archive"])
+            self.assertEqual(code, 0)
+
+    def test_default_run_checks_the_archive_next_to_the_backlog(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            backlog = self._write_tree(tmp, ARCHIVE_HEADER + archive_row("B-001", status="open") + "\n")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = check_backlog.main(["--file", str(backlog)])
+            self.assertEqual(code, 1)
+            self.assertIn("archive:", out.getvalue())
 
 
 if __name__ == "__main__":
