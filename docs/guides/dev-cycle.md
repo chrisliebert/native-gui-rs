@@ -22,7 +22,9 @@ maintainer should expect from a cycle and how to steer it.
 | 6. Gate | Re-verify between waves; a regression becomes a P0 row at the head of the next wave | `test-matrix` | Green tree |
 | 7. Bug hunt | Independently inspect cycle changes after the wave loop; claim and fix actionable regressions, add tests, and verify | Backlog + `test-matrix` | Fixed findings or explicitly gated/open rows |
 | 8. Closeout | Re-capture changed examples; update `CHANGELOG.md`, the book, claims and README | `book-update` | Docs in sync |
-| 9. Report | Optional re-examination, then a final report with the stop reason | `phd-review` | Summary to the user |
+| 9. Re-examination | Optional short re-examination of the P0/P1 findings this cycle closed | `phd-review` | Confirmed fixes, or re-opened rows |
+| 10. Fix blockers | Classify every recorded blocker as resolvable, stale, host/CI-gated or external; fix the fixable ones one at a time under the claim protocol and report the residue | backlog + `test-matrix` | Dated blocker-audit notes; each remaining blocker with its closing host/CI lane |
+| Report | The final report, including what the blocker pass fixed and what remains | — | Summary to the user |
 
 Phases 5 and 6 repeat until one of these holds:
 
