@@ -2,6 +2,33 @@
 
 ## Maintenance updates
 
+### Go-live runbook and strategy reconciliation (2026-10-05 UTC)
+
+- Trigger: user request to make the `/go-live` skill use the new Go-Live Package
+  as its strategy source. Synced both skill copies to the package's locked
+  decisions and the state script: `chrisliebert/nrg` stays private and is not
+  renamed; public repos use a selected org; the package is lab-only; the license
+  decision gates the first public snapshot; announcement publication follows the
+  crates.io release.
+- Corrected the package's conflicting cutover, repo-name, licensing, and
+  announcement instructions. Chapter 35 now distinguishes the go-live plan from
+  the five-year roadmaps and points to the detected status script; its ledger is
+  refreshed to 7.6 pages.
+- Verification: `check_all.py`, book check, skill parity, go-live status
+  self-test, and relative-link audit.
+
+### Documentation plan relocation (2026-10-05 UTC)
+
+- Trigger: user request to reconcile the root `plan/` documents into the
+  organized documentation tree. Moved completed file-manager sprint plans and
+  the superseded matrix implementation plan into `docs/archive/`, retargeted
+  active and review-record references to their canonical or archived locations,
+  and updated the book's source map and matrix guidance.
+- Updated the matrix-related chapters and appendices; the edits do not change
+  their rounded page counts.
+- Verification: `python scripts/check_book.py --pages` (0 issues), skill parity
+  check (0 issues), `git diff --check`, and a live-reference scan.
+
 ### GTK native E2E lane resynchronization (2026-10-05 UTC)
 
 - Trigger: B-911 after the B-909 adapter repairs and B-918 facade GTK dependency

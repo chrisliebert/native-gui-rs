@@ -49,9 +49,10 @@ binaries running on the two gate lanes.
 
 ## The matrix: cells and levels
 
-The testing plan (`plan/infrastructure-testing-matrix-1.md`) defines seven cells; the
-live status lives in `docs/quality/testing-matrix.md`, which is the canonical source once the
-plan is fully implemented. The cells you will hear named:
+The canonical [testing matrix](../../docs/quality/testing-matrix.md) defines seven
+cells and records their current live status. The original
+[implementation plan](../../docs/archive/infrastructure-testing-matrix-1.md) is
+archived. The cells you will hear named:
 
 | Cell | What it runs | Where |
 |---|---|---|
@@ -172,8 +173,8 @@ process artifact this project has to offer:
 3. Draft (for your own project) a five-line parity policy using the five steps
    above. Compare it with `CONTRIBUTING.md`'s checklist; note what you left out.
 
-*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`,
-`docs/quality/test-plan.md`, `CONTRIBUTING.md`, `AGENTS.md`, `crates/nrg-core/src/access.rs`, `crates/nrg-core/src/theme.rs`,
+*Sources:* `docs/quality/testing-matrix.md`, `docs/quality/test-plan.md`,
+`CONTRIBUTING.md`, `AGENTS.md`, `crates/nrg-core/src/access.rs`, `crates/nrg-core/src/theme.rs`,
 `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/artprov.rs`.
 
 **Next:** [Chapter 23 — Porting a Widget End to End](ch-23-porting-a-widget.md) →

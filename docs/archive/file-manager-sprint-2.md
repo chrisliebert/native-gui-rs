@@ -1,6 +1,8 @@
 # File Manager Sprint Plan — Sprint 2 (Phase 2) + Sprint 3 (Phase 3)
 
-Follows `plan/file-manager-sprint-1.md` (Sprint 1 is complete: core model, GUI shell, ops helpers, headless walkthrough, Phase-2 designs, docs/CI).
+> Archived implementation plan. For current scope and status, use the file-manager PRD and active backlog.
+
+Follows `docs/archive/file-manager-sprint-1.md` (Sprint 1 is complete: core model, GUI shell, ops helpers, headless walkthrough, Phase-2 designs, docs/CI).
 
 ## Sprint 2 goal (Phase 2, P1)
 
@@ -40,7 +42,7 @@ Sprint 3: FS-301 (B-046 done, verified), FS-302 (B-047 done, verified), FS-303 s
 
 - Library files (`src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `src/backend/*`) — one claim at a time via the backlog. For FS-301/FS-302, Mock-first then GTK then Win32, and mark Win32 compile-verified on CI in the result note.
 - `examples/gui_file_manager.rs` — the agent implementing FS-203/204/205/206/208/303/304 (one claim at a time).
-- `examples/common/file_manager_core.rs` / `file_manager_ops.rs` — additive edits only; update the frozen contract section in `plan/file-manager-sprint-1.md` for every signature change.
+- `examples/common/file_manager_core.rs` / `file_manager_ops.rs` — additive edits only; update the frozen contract section in `docs/archive/file-manager-sprint-1.md` for every signature change.
 - `examples/mock_file_manager.rs` — owned by FS-005 (done); new scenarios go into core unit tests.
 
 ## Definition of done (per workstream)

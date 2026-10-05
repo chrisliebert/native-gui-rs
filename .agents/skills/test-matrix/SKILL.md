@@ -10,8 +10,8 @@ Determines which platform/backend matrix cells apply to the machine we are on, r
 
 ## Source of truth
 
-- Today: `plan/infrastructure-testing-matrix-1.md` (canonical matrix `MATRIX-001`…`MATRIX-007`, test-level taxonomy `L0`–`L4`, implementation tasks `TASK-001`…`TASK-026`).
-- Once created (TASK-001): `docs/quality/testing-matrix.md`. Prefer it when it exists; the plan file stays the fallback.
+- Source of truth: `docs/quality/testing-matrix.md` (live matrix `MATRIX-001`…`MATRIX-007` and test-level taxonomy `L0`–`L4`).
+- Historical implementation tasks (`TASK-001`…`TASK-026`) are retained in `docs/archive/infrastructure-testing-matrix-1.md`.
 
 ## Step 1 — Detect platform
 

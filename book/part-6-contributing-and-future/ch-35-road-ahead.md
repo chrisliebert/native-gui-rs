@@ -27,6 +27,12 @@ The planning documents each own a different horizon:
 | `docs/roadmaps/five-year-concurrent-execution-plan.md` | Quarterly horizons, workstreams, file ownership, capacity gates | 2026–2031 |
 | `docs/roadmaps/advanced-controls-five-year-plan.md` | PropertyGrid / StyledText / WebView program (Chapter 28) | 2026–2031 |
 | `docs/roadmaps/wysiwyg-builder-five-year-plan.md` | Builder ingestion pipeline, UX program, code export (Chapter 32) | 2026–2031 |
+| `docs/roadmaps/go-live/go-live-plan.md` | Repository split, public-release gates, and crates.io 1.0.0 sequence | Go-live |
+
+The [go-live package](../../docs/roadmaps/go-live/README.md) handles a different
+horizon: the bounded transition from the current private monorepo to public repositories
+and a crates.io release. Its phase is detected by `scripts/go_live_status.py`; the
+dated plan is not a live status report.
 
 The plans share a discipline worth noting even if you never read them: each has
 **gates** (quarterly continue/pivot/defer decisions), **kill criteria**, and

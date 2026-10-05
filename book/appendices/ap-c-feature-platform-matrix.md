@@ -61,7 +61,7 @@ app-side handling, and review questions live in Chapter 22 ("The taxonomy of 'no
 supported'"); the capability *names* travel in the error payloads, which is how you
 match on them programmatically.
 
-*Sources:* `Cargo.toml`, `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`,
+*Sources:* `Cargo.toml`, `docs/quality/testing-matrix.md`,
 `crates/nrg-core/src/access.rs`, `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/window_state.rs`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `docs/backlog.md`.

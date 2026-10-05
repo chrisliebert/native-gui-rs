@@ -1,5 +1,7 @@
 # File Manager Sprint Plan — Sprint 1 (Phase 1: Browsing Core)
 
+> Archived implementation plan. For current scope and status, use the file-manager PRD and active backlog.
+
 Sprint plan for the file manager epic (`docs/prds/prd-file-manager.md`, backlog epic `B-022`). Sprint 1 delivers the P0 scope; Sprint 2 covers P1 (Phase 2) and Sprint 3 covers P2 (Phase 3).
 
 ## 1. Sprint goal

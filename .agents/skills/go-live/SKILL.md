@@ -10,6 +10,17 @@ One command, resumable: every invocation detects where the split stands, does th
 safe chunk of work, and ends with a status report. **Detect, act, report — do not ask the
 user questions except the explicit confirmations listed under Guardrails.**
 
+The [Go-Live Package](../../../docs/roadmaps/go-live/README.md) is authoritative for
+strategy and locked decisions; its [consolidated plan](../../../docs/roadmaps/go-live/go-live-plan.md)
+defines phase scope and cross-cutting gates. This skill is the executable procedure,
+while [`go_live_status.py`](../../../scripts/go_live_status.py) is authoritative for
+detected phase and repository state. Consult the [risk assessment](../../../docs/roadmaps/go-live/risk-assessment.md),
+[legal review package](../../../docs/roadmaps/go-live/legal-review-package.md),
+[release announcement plan](../../../docs/roadmaps/go-live/release-announcement.md),
+and [five-year outlook](../../../docs/roadmaps/go-live/five-year-outlook.md) where
+relevant. If a runbook step conflicts with a locked decision, stop and reconcile the
+documents; do not follow a stale instruction.
+
 ## Decisions (locked 2026-10-05 by the maintainer)
 
 1. **Option A** — the public `nrg` repo is canonical for library code. External PRs land
@@ -43,26 +54,36 @@ of public files contain review links and backlog ids. Full history stays private
 
 ## Every invocation
 
-1. `python3 scripts/go_live_status.py --offline` (phases 1–5 need no network). From phase 6
-   on, run it without `--offline`. Add `--verbose` to see the files behind every failing check.
-   In the lab after cutover the script lives at the lab root, same path.
+1. Detect state from the script, not the plan's dated baseline: run
+   `python3 scripts/go_live_status.py --offline --verbose` in phases 1–5; from phase 6
+   onward run `python3 scripts/go_live_status.py --verbose` without `--offline`. Read the
+   reported current phase and failing checks. At Phase 6, do not proceed until the
+   maintainer has selected and created the GitHub org and recorded it with
+   `python3 scripts/go_live_status.py --org <org>`. After cutover the script stays at the
+   private lab root.
 2. Ensure a backlog row exists for the current phase: query `docs/backlog.md` for an item
    starting `go-live phase N`; append one (P1, source `B-952`) if missing, then claim it
    with the backlog MCP tools. One phase row at a time.
-3. Do **one bounded chunk** of the current phase's runbook below (a file group, a crate, a
-   category of leaks) — enough to make visible progress, small enough to verify.
+3. Read the matching phase in the [consolidated plan](../../../docs/roadmaps/go-live/go-live-plan.md)
+   and its risk/legal/announcement references below. Do **one bounded chunk** of the
+   runbook — enough to make progress, small enough to verify. Respect all gates and
+   current decisions in the Go-Live Package.
 4. Keep the monorepo green after every chunk: `cargo test`, `cargo check --examples`,
    `cargo check -p nrg-builder --all-targets`, `python3 scripts/check_all.py`, and on Linux
-   `cargo check --features gtk --lib --examples`. Commit the chunk (with the Copilot trailer).
-5. Re-run the status script; when the phase flips to done, mark its backlog row done.
-6. Report: current phase, what changed this session, the check deltas (e.g. backlog-id
-   hits 5180 → 4310), and the **single next action** — or the confirmation you need.
+   `cargo check --features gtk --lib --examples`. Commit the verified chunk with the
+   required Copilot co-author trailer.
+5. Re-run the status script; when all checks for the phase pass, mark its backlog row
+   done. Do not infer completion from a plan checkbox or checkpoint mark alone.
+6. Report: current phase, what changed, verification results, meaningful status deltas,
+   and the **single next action** — or the exact external commands awaiting confirmation.
 
 ## Guardrails
 
 - **Ask for explicit confirmation in the current turn** before any external or irreversible
-  step: renaming/creating GitHub repos, pushing to a new remote, changing visibility,
-  `cargo publish`, `cargo login`. Show the exact commands, then stop.
+  step: creating GitHub repos, removing paths assigned to public repos from the lab,
+  pushing snapshots, changing visibility, `cargo owner --add`, `cargo publish`, or
+  `cargo login`. Show the exact command(s) for the next bounded operation, then stop.
+  Do not run `gh auth login`; require the maintainer to authenticate beforehand.
 - Never use destructive git (`reset --hard`, `checkout --`, `restore`, force-push). Moves use
   `git mv` so history follows the file.
 - Never delete private material — it moves to `private/` (phase 1) or stays in the lab.
@@ -71,6 +92,10 @@ of public files contain review links and backlog ids. Full history stays private
 ## Phase runbook
 
 ### Phase 1 — Quarantine private material under `private/`
+
+Plan: [Phase 1](../../../docs/roadmaps/go-live/go-live-plan.md#phase-1--quarantine-private-material-under-private).
+Risk gate: [R-01](../../../docs/roadmaps/go-live/risk-assessment.md) — prevent private
+material from entering any public snapshot.
 
 `git mv` each path in `PRIVATE_MOVES` (see the script): `book/` → `private/book/`,
 `docs/defense/` → `private/defense/`, `docs/business/` and `docs/customer-validation.md` →
@@ -82,6 +107,11 @@ and other hygiene globs, `.github/workflows/ci.yml` (point the book steps at
 into the repo (one more `../`; `private/scripts/check_book.py` reports them).
 
 ### Phase 2 — Scrub public files and add the leak guard
+
+Plan: [Phase 2 and workstream 2.1](../../../docs/roadmaps/go-live/go-live-plan.md#phase-2--scrub-public-files-and-add-the-leak-guard).
+Risk gates: [R-01, R-05, R-13](../../../docs/roadmaps/go-live/risk-assessment.md).
+Keep `docs/roadmaps/go-live/**` assigned to the private lab in the Phase 3 export map;
+its legal, business, and internal repository-split content is not public documentation.
 
 Work from `--verbose` output, highest-count files first. Per file choose one:
 
@@ -103,6 +133,13 @@ files, honours the export map when present) and wire it into `ci.yml` and `check
 
 ### Phase 3 — Decouple apps/tools/screenshots and author the export map
 
+Plan: [Phase 3 and workstreams 2.2–2.4](../../../docs/roadmaps/go-live/go-live-plan.md#phase-3--decouple-appstoolsscreenshots-and-author-the-export-map).
+Supporting gates: [legal review](../../../docs/roadmaps/go-live/legal-review-package.md),
+[R-08](../../../docs/roadmaps/go-live/risk-assessment.md). Before creating the first
+public snapshot, obtain and record the maintainer's choice of MIT-only or
+`MIT OR Apache-2.0`; stop if undecided. The public org must also be selected before
+Phase 6, not guessed from candidate names.
+
 1. Copy a small widget showcase (button, label, text input, list, layout, dialog) into
    `crates/nrg/examples/gui_widget_*.rs`; update `scripts/check_example_coverage.py`.
 2. `git mv docs/screenshots apps/screenshots` and `docs/screenshot-gallery.md` →
@@ -122,11 +159,15 @@ files, honours the export map when present) and wire it into `ci.yml` and `check
    decides, path to a steering group later), `SECURITY.md` (private reporting via GitHub
    security advisories), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), and a DCO
    section in `CONTRIBUTING.md` requiring `Signed-off-by:` (enforced by the DCO GitHub app).
-   **Ask the maintainer once** whether to switch to the Rust-standard `MIT OR Apache-2.0`
-   dual license before the first public commit — relicensing later needs every
-   contributor's consent.
+   **Ask the maintainer once** whether to keep MIT-only or switch to `MIT OR Apache-2.0`
+   before the first public snapshot. Record the decision in the Go-Live Package, then
+   synchronize crate manifests, `LICENSE` files, overlays, and counsel review. This is a
+   hard gate; do not create or push public snapshots while undecided.
 
 ### Phase 4 — Split the agent surface
+
+Plan: [Phase 4](../../../docs/roadmaps/go-live/go-live-plan.md#phase-4--split-the-agent-surface).
+Keep the full Go-Live Package assigned to `lab` in the export map.
 
 Assign the lab-only skill folders (both `.agents/` and `.github/` trees),
 `docs/guides/dev-cycle.md`, and backlog tooling to `"lab"` in the map. Scrub public skills,
@@ -137,6 +178,9 @@ backlog from `NRG_BACKLOG_PATH` and disable the backlog tools when it is unset, 
 `nrg-tools` never mentions the lab backlog.
 
 ### Phase 5 — Trial export
+
+Plan: [Phase 5](../../../docs/roadmaps/go-live/go-live-plan.md#phase-5--trial-export).
+Risk gates: [R-01, R-08, R-12](../../../docs/roadmaps/go-live/risk-assessment.md).
 
 `python3 scripts/go_live_status.py --export /tmp/nrg-go-live` copies each public repo
 (map + overlays) and leak-scans it; it must report `leaks=0` everywhere. Then in each
@@ -149,16 +193,24 @@ all are green: `--mark trial-export --note "<summary>"` and commit the state fil
 
 ### Phase 6 — Cutover (confirmation required for each external step)
 
-Prereqs: `gh` installed and `gh auth login`; the maintainer has created the organization in
-the GitHub UI and you have run `python3 scripts/go_live_status.py --org <name>`. Re-run the
-export at the final HEAD first. This repo is **not** renamed — it stays `chrisliebert/nrg`.
+Plan: [Phase 6](../../../docs/roadmaps/go-live/go-live-plan.md#phase-6--cutover-confirmation-required-for-each-external-step).
+Risk gate: [R-06](../../../docs/roadmaps/go-live/risk-assessment.md). Keep this repository
+(`chrisliebert/nrg`) private and unchanged; create public repos under the selected org.
+The organization name is not yet selected. Never rename this repository.
+
+Prereqs: `gh` installed and authenticated; the maintainer has selected and created the
+organization in the GitHub UI and recorded it with
+`python3 scripts/go_live_status.py --org <org>`. Candidate names are `nrg-project` and
+`nrg-foundation`; neither is selected. Stop if the org is unset. Re-run the export at the
+final HEAD first. This repo is **not** renamed — it stays `chrisliebert/nrg`.
 
 1. Org settings: require 2FA, default member permission *read*, the maintainer as sole owner.
 2. `gh repo create <org>/<repo> --private` for nrg, nrg-apps, nrg-tools, nrg-template
    (private until phase 7).
 3. Per export: `git init -b main && git add -A && git commit -m "Initial public release"`,
    add the remote, push `main`. Enable branch protection.
-4. In the lab: `git rm -r` every path the map assigns to public repos, then
+4. After explicit confirmation, in the lab: `git rm -r` only the paths the verified
+   export map assigns to public repos (never lab/private paths), then
    `git submodule add git@github.com:<org>/<repo>.git <repo>` for all four; move
    `private/AGENTS.md` to the root; add `.cargo/config.toml` with
    `[patch."https://github.com/<org>/nrg"] nrg = { path = "nrg/crates/nrg" }`;
@@ -168,6 +220,12 @@ export at the final HEAD first. This repo is **not** renamed — it stays `chris
 
 ### Phase 7 — Final review and flip public
 
+Plan: [Phase 7 and workstreams 2.2–2.5](../../../docs/roadmaps/go-live/go-live-plan.md#phase-7--final-review-and-flip-public).
+Risk gates: [R-01, R-03, R-05, R-07, R-10, R-13](../../../docs/roadmaps/go-live/risk-assessment.md).
+Use the [legal review package](../../../docs/roadmaps/go-live/legal-review-package.md)
+for counsel gates. EULA finalization gates the later Premium offering, not the open-source
+public flip. Prepare the announcement here; do not publish it until Phase 8.
+
 Fresh-clone each public repo to a temp dir and run
 `python3 scripts/go_live_status.py --scan-root <clone>` (must be 0), a secret scan, and a
 README/LICENSE/links review. Then `--mark final-scan`. With confirmation:
@@ -176,10 +234,16 @@ for the four public repos. `chrisliebert/nrg` (the lab) stays private.
 
 ### Phase 8 — Publish crates
 
-With confirmation, `cargo login`, then publish in dependency order, waiting for each to
-index: `nrg-core` → `nrg-mock` → `nrg-gtk`, `nrg-win32`, `nrg-cocoa` → `nrg`. Check docs.rs.
-Add a crates.io owner team (`cargo owner --add github:<org>:<team>`) so ownership is not tied
-only to a personal account and can move to a future legal entity.
+Plan: [Phase 8](../../../docs/roadmaps/go-live/go-live-plan.md#phase-8--publish-crates-the-100-capstone).
+Risk gate: [R-02](../../../docs/roadmaps/go-live/risk-assessment.md). Follow the
+[release sequence](../../../docs/roadmaps/go-live/release-announcement.md) only after
+all six crates are published and verified.
+
+After explicit confirmation for each external command, `cargo login`, then publish in
+dependency order, waiting for each to index: `nrg-core` → `nrg-mock` → `nrg-gtk`,
+`nrg-win32`, `nrg-cocoa` → `nrg`. Check docs.rs. With confirmation, add a crates.io
+owner team (`cargo owner --add github:<org>:<team>`) so ownership is not tied only to a
+personal account and can move to a future legal entity.
 Switch `nrg-apps`/`nrg-tools` from the git dep to `nrg = "1.0"`, switch `nrg-template`
 to the crates.io release, then `--mark template-on-crates-io`. Announce.
 

@@ -31,7 +31,7 @@ maintained entry point. The parts of it this book draws on most:
   (Chapter 28).
 - `docs/roadmaps/five-year-concurrent-execution-plan.md`,
   `docs/roadmaps/wysiwyg-builder-five-year-plan.md` — the horizon documents (Chapter 35).
-- `plan/infrastructure-testing-matrix-1.md` — matrix cells and test levels.
+- `docs/quality/testing-matrix.md` — live matrix cells and test levels.
 
 **Product and evidence**
 - `prd.md` + feature PRDs (`docs/prds/prd-file-manager.md`, `docs/prds/prd-paint-app.md`,

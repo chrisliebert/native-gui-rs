@@ -53,7 +53,7 @@ runner recomputes automatically on resize (Chapter 8).
 consumed by galleries and verification (Chapter 25).
 
 **MATRIX cell** — A named test lane/activity in
-`plan/infrastructure-testing-matrix-1.md` (`MATRIX-001`…`MATRIX-007`) (Chapter 24).
+`docs/quality/testing-matrix.md` (`MATRIX-001`…`MATRIX-007`) (Chapter 24).
 
 **Mock** — `MockBackend`: the always-compiled headless backend and the **semantic
 oracle** — when lanes disagree, Mock's tests define the contract (Chapter 18).
