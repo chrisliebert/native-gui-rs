@@ -138,22 +138,22 @@ fn run_calculator_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     let display = ctx.driver.expect_one(&Locator::id(app.display_label))?;
     assert_eq!(display.text(ctx.driver)?, "0");
 
-    let btn_7 = ctx.driver.expect_one(&Locator::text("7"))?;
-    let btn_5 = ctx.driver.expect_one(&Locator::text("5"))?;
-    let btn_3 = ctx.driver.expect_one(&Locator::text("3"))?;
-    let btn_2 = ctx.driver.expect_one(&Locator::text("2"))?;
-    let btn_4 = ctx.driver.expect_one(&Locator::text("4"))?;
-    let btn_0 = ctx.driver.expect_one(&Locator::text("0"))?;
-    let btn_plus = ctx.driver.expect_one(&Locator::text("+"))?;
-    let btn_mult = ctx.driver.expect_one(&Locator::text("×"))?;
-    let btn_div = ctx.driver.expect_one(&Locator::text("÷"))?;
-    let btn_eq = ctx.driver.expect_one(&Locator::text("＝"))?;
-    let btn_clear = ctx.driver.expect_one(&Locator::text("Clear"))?;
-    let btn_undo = ctx.driver.expect_one(&Locator::text("Undo"))?;
-    let btn_dot = ctx.driver.expect_one(&Locator::text("."))?;
-    let btn_sqr = ctx.driver.expect_one(&Locator::text("x²"))?;
-    let btn_lparen = ctx.driver.expect_one(&Locator::text("("))?;
-    let btn_rparen = ctx.driver.expect_one(&Locator::text(")"))?;
+    let btn_7 = ctx.driver.expect_one(&Locator::text("7").with_kind(WidgetKind::Button))?;
+    let btn_5 = ctx.driver.expect_one(&Locator::text("5").with_kind(WidgetKind::Button))?;
+    let btn_3 = ctx.driver.expect_one(&Locator::text("3").with_kind(WidgetKind::Button))?;
+    let btn_2 = ctx.driver.expect_one(&Locator::text("2").with_kind(WidgetKind::Button))?;
+    let btn_4 = ctx.driver.expect_one(&Locator::text("4").with_kind(WidgetKind::Button))?;
+    let btn_0 = ctx.driver.expect_one(&Locator::text("0").with_kind(WidgetKind::Button))?;
+    let btn_plus = ctx.driver.expect_one(&Locator::text("+").with_kind(WidgetKind::Button))?;
+    let btn_mult = ctx.driver.expect_one(&Locator::text("×").with_kind(WidgetKind::Button))?;
+    let btn_div = ctx.driver.expect_one(&Locator::text("÷").with_kind(WidgetKind::Button))?;
+    let btn_eq = ctx.driver.expect_one(&Locator::text("＝").with_kind(WidgetKind::Button))?;
+    let btn_clear = ctx.driver.expect_one(&Locator::text("Clear").with_kind(WidgetKind::Button))?;
+    let btn_undo = ctx.driver.expect_one(&Locator::text("Undo").with_kind(WidgetKind::Button))?;
+    let btn_dot = ctx.driver.expect_one(&Locator::text(".").with_kind(WidgetKind::Button))?;
+    let btn_sqr = ctx.driver.expect_one(&Locator::text("x²").with_kind(WidgetKind::Button))?;
+    let btn_lparen = ctx.driver.expect_one(&Locator::text("(").with_kind(WidgetKind::Button))?;
+    let btn_rparen = ctx.driver.expect_one(&Locator::text(")").with_kind(WidgetKind::Button))?;
 
     ctx.step("Basic addition: 7 + 5 = 12");
     btn_7.click(ctx.driver)?;
