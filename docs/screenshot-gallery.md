@@ -27,7 +27,7 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 71 / 72 | 98.6% |
+| **Windows** | Win32 | Live / In-Progress | 72 / 72 | 100.0% |
 | **macOS** | Cocoa | In Development | 56 / 72 | 77.8% |
 | **Linux** | GTK4 | Live Reference | 61 / 72 | 84.7% |
 
@@ -37,7 +37,7 @@ Full-fledged native desktop applications built on top of `nrg`, exercising compl
 
 | Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
 |---|---|---|---|---|
-| [Batch Renamer Preview](examples-index.md#app-style-applications)<br/>`gui_batch_renamer` | Bounded, non-mutating rename preview with conflict feedback; Apply and recovery remain gated on guarded filesystem operations. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [<img src="screenshots/linux/apps/gui_batch_renamer.png" alt="Batch Renamer Preview Linux" width="240">](screenshots/linux/apps/gui_batch_renamer.png) |
+| [Batch Renamer Preview](examples-index.md#app-style-applications)<br/>`gui_batch_renamer` | Bounded, non-mutating rename preview with conflict feedback; Apply and recovery remain gated on guarded filesystem operations. | [<img src="screenshots/windows/widgets/gui_batch_renamer.png" alt="Batch Renamer Preview Windows" width="240">](screenshots/windows/widgets/gui_batch_renamer.png) | *In Development (Cocoa)* | [<img src="screenshots/linux/apps/gui_batch_renamer.png" alt="Batch Renamer Preview Linux" width="240">](screenshots/linux/apps/gui_batch_renamer.png) |
 | [Calculator](examples-index.md#app-style-applications)<br/>`gui_calculator` | Arithmetic and scientific calculation engine with button grid layout, memory registers, keyboard input, and transient status display. | [<img src="screenshots/windows/apps/gui_calculator.png" alt="Calculator Windows" width="240">](screenshots/windows/apps/gui_calculator.png) | [<img src="screenshots/macos/apps/gui_calculator.png" alt="Calculator macOS" width="240">](screenshots/macos/apps/gui_calculator.png) | [<img src="screenshots/linux/apps/gui_calculator.png" alt="Calculator Linux" width="240">](screenshots/linux/apps/gui_calculator.png) |
 | [Controls Lab](examples-index.md#app-style-applications)<br/>`gui_controls_lab` | Searchable, categorized browser of the shared widget set with a live preview, inspector controls, a reset action, and an event log. | [<img src="screenshots/windows/apps/gui_controls_lab.png" alt="Controls Lab Windows" width="240">](screenshots/windows/apps/gui_controls_lab.png) | [<img src="screenshots/macos/apps/gui_controls_lab.png" alt="Controls Lab macOS" width="240">](screenshots/macos/apps/gui_controls_lab.png) | [<img src="screenshots/linux/apps/gui_controls_lab.png" alt="Controls Lab Linux" width="240">](screenshots/linux/apps/gui_controls_lab.png) |
 | [CSV Workbench](examples-index.md#app-style-applications)<br/>`gui_csv_editor` | Flagship tabular data workbench with formula evaluation, sort/filter, cell formatting, sliding viewport, and CSV export. | [<img src="screenshots/windows/apps/gui_csv_editor.png" alt="CSV Workbench Windows" width="240">](screenshots/windows/apps/gui_csv_editor.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
@@ -165,4 +165,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-05T01:40:34.014196+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-05T06:16:27.672483+00:00 UTC.*
