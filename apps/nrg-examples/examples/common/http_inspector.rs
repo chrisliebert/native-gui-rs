@@ -1646,15 +1646,15 @@ impl InspectorApp {
                     }
                 }
             }
-            UiEvent::Task(TaskEvent::Failed { task, message }) => {
-                if self.in_flight.as_ref().map(|f| f.token_id) == Some(*task) {
-                    if let Some(mut flight) = self.in_flight.take() {
-                        if let Some(h) = flight.join_handle.take() {
-                            let _ = h.join();
-                        }
+            UiEvent::Task(TaskEvent::Failed { task, message })
+                if self.in_flight.as_ref().map(|f| f.token_id) == Some(*task) =>
+            {
+                if let Some(mut flight) = self.in_flight.take() {
+                    if let Some(h) = flight.join_handle.take() {
+                        let _ = h.join();
                     }
-                    self.apply_failure(ui, message.to_string())?;
                 }
+                self.apply_failure(ui, message.to_string())?;
             }
             _ => {}
         }
