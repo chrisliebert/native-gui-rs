@@ -41,14 +41,14 @@ mod tests {
 
     #[test]
     fn library_smoke() {
-        let shell = EditorShell::new();
+        let shell = EditorShell::new("Test Document");
         assert!(!shell.is_dirty(), "Newly initialized shell must not be dirty");
-        assert!(shell.selected_id().is_none(), "Newly initialized shell has no selection");
-        assert_eq!(shell.active_document().nodes().count(), 1, "Root document has one node");
-        let root = shell.active_document().root();
-        assert_eq!(root.kind(), WidgetKind::Window);
+        assert!(shell.selected.is_none(), "Newly initialized shell has no selection");
+        assert_eq!(shell.doc.nodes.len(), 1, "Root document has one node");
+        let root = shell.doc.window_node().expect("Root window node must exist");
+        assert_eq!(root.kind, WidgetKind::Window);
 
-        let errors = validate_structure(shell.active_document());
+        let errors = validate_structure(&shell.doc);
         assert!(errors.is_empty(), "Fresh default document has zero validation errors");
     }
 }

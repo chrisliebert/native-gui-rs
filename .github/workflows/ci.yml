@@ -109,6 +109,13 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo check -p nrg-builder --all-targets
 
+      # B-930: execute builder unit and integration tests (100 tests) on
+      # the Mock cells so the extracted library and integration tests
+      # are actively executed in CI rather than merely type-checked.
+      - name: Run nrg-builder tests (B-930)
+        if: matrix.backend == 'mock'
+        run: cargo test -p nrg-builder
+
       # Backlog B-328 / DEFENSE-003: the cores under `examples/common/` carry
       # their own unit tests (wysiwyg editor, file manager, paint engine, photo
       # gallery, calculator, ...) that `cargo check --examples` only compiles.
