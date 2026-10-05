@@ -1,7 +1,7 @@
 ---
 name: "Backlog Dev"
 description: "Autonomous backlog-driven developer for nrg. Figures out project state, prioritizes docs/backlog.md, CLAIMS the next open item in the backlog before doing any work (concurrency-safe for parallel agents), writes a plan in the backlog, then executes the development lane, verifies with cargo test/check, and marks the item done. Use for autonomous development, backlog triage/prioritization, or running multiple dev agents in parallel without conflicts."
-tools: [vscode, execute, read, agent, edit, search, web, browser, 'nrg/*', 'rustanalyzer/*', 'pm-skills/*', todo]
+tools: [vscode, execute, read, agent, ms-python.python/getPythonEnvironmentInfo, ms-python.python/getPythonExecutableCommand, ms-python.python/installPythonPackage, ms-python.python/configurePythonEnvironment, ms-toolsai.jupyter/configureNotebook, ms-toolsai.jupyter/listNotebookPackages, ms-toolsai.jupyter/installNotebookPackages, edit, search, web, browser, 'nrg/*', 'rustanalyzer/*', 'pm-skills/*', 'pylance-mcp-server/*', todo]
 user-invocable: true
 disable-model-invocation: false
 argument-hint: "Optional: max backlog items to process this session (default: 1)"
