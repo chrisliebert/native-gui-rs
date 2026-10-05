@@ -12,7 +12,9 @@
 > fidelity refusal. GTK button activation, committed text insertion and checkbox
 > actions/readback passed `gtk_native_contracts` on 2026-10-05 under WSL
 > Ubuntu-24.04, GTK 4.14.5 and Xvfb after B-909/B-918 repairs (B-911).
-> The GTK CI cell explicitly runs the `gtk-backend,e2e` contract target;
+> `ScenarioRegistry` itself is Mock-only; native backend coverage uses
+> `Driver` directly in backend-specific fixtures.
+> The GTK CI cell explicitly runs the `gtk-backend` contract target;
 > the MCP `gtk_e2e_contract` lane invokes the same command without a test filter.
 > Win32 button activation is
 > cross-target compile-checked only. Additional actions/readiness auto-wait

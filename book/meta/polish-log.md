@@ -2,6 +2,20 @@
 
 ## Maintenance updates
 
+### GTK backend E2E unification and warning cleanup (2026-10-05 UTC)
+
+- Trigger: user request to make `cargo test --features gtk-backend` run the
+  complete E2E suite and to fix all resulting diagnostics.
+- Updated `part-4-quality/ch-24-test-matrix.md` to document the new contract:
+  `gtk-backend` implies `e2e` for both `nrg` and `nrg-examples`, so one GTK
+  test command now runs GTK native contracts plus all E2E suites.
+- Synced the corresponding docs in `docs/quality/testing-matrix.md` and
+  `docs/design/e2e-testing-framework.md`, including an explicit statement that
+  `ScenarioRegistry` remains Mock-only while native coverage uses `Driver`
+  fixtures.
+- Verification: `dbus-run-session -- xvfb-run -a cargo test --features gtk-backend`
+  passed with all suites green and no `warning:` lines in the run log.
+
 ### Audiobook narrator rotation (2026-10-05 UTC)
 
 - Trigger: user request to rotate among auditioned audiobook voices. Kokoro now
