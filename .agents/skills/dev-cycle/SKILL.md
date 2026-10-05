@@ -66,7 +66,7 @@ When `Iterations = N > 1`, run `N` complete cycles **sequentially**, one Phase 0
 
 ## Cycle record
 
-The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle (YYYY-MM-DD)` section placed above the items table, written as **bullets, never a table** (`check_backlog.py` enforces one contiguous data table). Track: inputs, phase status with UTC timestamps, IDs filed per phase, wave numbers with their dispatch section names, gated list, bug-hunt findings/fixes and their verification, and the stop reason. Each wave still writes its own `dispatch-wave` section; the cycle section only links them. `resume` means: read this section, find the first incomplete phase, and continue from there.
+The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle (YYYY-MM-DD)` section placed above the items table, written as **bullets, never a table** (`check_backlog.py` enforces one contiguous data table). Track: inputs, phase status with UTC timestamps, IDs filed per phase, wave numbers with their dispatch section names, gated list, bug-hunt findings/fixes and their verification, the Phase 10 blocker audit (each blocker, its class, what was fixed and the residue with its closing lane), and the stop reason. Each wave still writes its own `dispatch-wave` section; the cycle section only links them. `resume` means: read this section, find the first incomplete phase, and continue from there.
 
 ## Phase 0 — Preflight and baseline
 
