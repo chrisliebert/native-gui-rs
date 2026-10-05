@@ -40,6 +40,33 @@ fn functional_invalid_widget_errors() {
     assert_eq!(err, GuiError::WidgetNotFound(1234));
 }
 
+/// B-883: `Ui::set_min_size` records the floor on the shared model and
+/// forwards it to the backend (Win32 applies it as a size floor in its
+/// automatic layout), and `(0, 0)` clears it on both.
+#[test]
+fn functional_set_min_size_forwards_the_floor_to_the_backend() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Min")).unwrap();
+    let list = ui.create(WidgetKind::DataList, None).unwrap();
+    ui.attach(window, list).unwrap();
+
+    ui.set_min_size(list, 280, 86).expect("min size");
+    assert_eq!(ui.min_size(list), Ok((280, 86)));
+    assert_eq!(ui.backend().min_sizes.get(&list), Some(&(280, 86)));
+
+    ui.set_min_size(list, 0, 0).expect("clear");
+    assert_eq!(ui.min_size(list), Ok((0, 0)));
+    assert_eq!(ui.backend().min_sizes.get(&list), None);
+    assert_eq!(
+        ui.set_min_size(list, -1, 0),
+        Err(GuiError::Backend(
+            "Minimum size must not be negative".to_owned()
+        ))
+    );
+}
+
 /// WINWIDGET-012 (B-528): the columned list contract round-trips through the
 /// shared model and the Mock reference lane, rows stay ragged as given, and
 /// clearing the columns returns to the shipped single-column row contract.

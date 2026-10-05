@@ -60,6 +60,10 @@ pub struct MockBackend {
     pub size_writes: HashMap<WidgetId, usize>,
     /// Per-widget count of `set_position` geometry applications (PERF-006).
     pub position_writes: HashMap<WidgetId, usize>,
+    /// Layout size floors recorded by `set_min_size` (B-883), so a portable
+    /// test can assert the shared API forwards the floor to the backend that
+    /// owns its automatic layout. An absent entry means "no minimum".
+    pub min_sizes: HashMap<WidgetId, (i32, i32)>,
     /// `natural_size` probe count (PERF-006). Mock never measures, so the
     /// return value stays `None` - this counter is pure instrumentation for
     /// the layout invalidation-bound tests.
@@ -1022,6 +1026,21 @@ impl Backend for MockBackend {
         };
         spec.size = Some((width, height));
         *self.size_writes.entry(widget_id).or_insert(0) += 1;
+        Ok(())
+    }
+
+    /// Records the layout size floor forwarded by `Ui::set_min_size` (B-883).
+    /// Mock owns no layout, so the floor is stored only for contract
+    /// assertions and `(0, 0)` clears it.
+    fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        if width == 0 && height == 0 {
+            self.min_sizes.remove(&widget_id);
+        } else {
+            self.min_sizes.insert(widget_id, (width.max(0), height.max(0)));
+        }
         Ok(())
     }
 
