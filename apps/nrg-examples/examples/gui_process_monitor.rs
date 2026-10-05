@@ -180,9 +180,17 @@ fn main() {
 
     ui.show(window).expect("show window");
 
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_PROCESS_MONITOR_AUTOCLOSE_MS (or the shared
+    // NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     loop {
-        let event = match ui.wait_event() {
-            Ok(event) => event,
+        let event = match platform_backend::wait_event_bounded(&mut ui, &autoclose) {
+            Ok(Some(event)) => event,
+            Ok(None) => {
+                autoclose.report();
+                break;
+            }
             Err(err) => {
                 eprintln!("event loop error: {err}");
                 break;

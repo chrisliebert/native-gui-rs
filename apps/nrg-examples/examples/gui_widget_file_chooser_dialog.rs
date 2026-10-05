@@ -49,7 +49,15 @@ fn main() {
     println!("Click the button to open the system file chooser dialog.");
 
     let mut closed = false;
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_WIDGET_FILE_CHOOSER_DIALOG_AUTOCLOSE_MS (or
+    // NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     while !closed {
+        if autoclose.expired() {
+            autoclose.report();
+            break;
+        }
         ui.dispatch_events(|event| match event {
             UiEvent::SelectionChanged {
                 widget_id,

@@ -3730,6 +3730,56 @@ impl CollectionRows {
             _ => Vec::new(),
         }
     }
+
+    /// The virtual model's `GridCellAttr` for the cell (B-874). `None` for
+    /// resident rows and the list/tree kinds, which have no attribute source:
+    /// they keep the lane default, exactly like the GTK/Win32 painters.
+    fn cell_attr(&self, row: usize, col: usize) -> Option<nrg_core::widgets::GridCellAttr> {
+        match self {
+            Self::Grid {
+                model: Some(model), ..
+            } => model.get_attr(row, col),
+            _ => None,
+        }
+    }
+
+    /// The virtual model's editor for the cell. `None` when the grid has no
+    /// model (resident rows stay read-only, like the Mock lane) or the model
+    /// leaves the cell plain.
+    fn cell_editor(&self, row: usize, col: usize) -> Option<nrg_core::widgets::GridCellEditor> {
+        match self {
+            Self::Grid {
+                model: Some(model), ..
+            } => model.get_editor(row, col),
+            _ => None,
+        }
+    }
+
+    /// Whether AppKit may open its in-place editor for the cell: only a
+    /// `GridCellEditor::Text` cell qualifies, the same gate GTK and Win32
+    /// apply before showing their editor, where every other editor kind (or
+    /// no editor at all) keeps the double-click as an `Activated` event.
+    fn cell_is_text_editable(&self, row: usize, col: usize) -> bool {
+        matches!(
+            self.cell_editor(row, col),
+            Some(nrg_core::widgets::GridCellEditor::Text)
+        )
+    }
+
+    /// Commits an AppKit in-place edit through the model, mirroring the GTK
+    /// and Win32 editors (`DataGridModel::set_value_at`); returns `false`
+    /// when there is no virtual model to write into.
+    fn set_cell(&mut self, row: usize, col: usize, value: String) -> bool {
+        match self {
+            Self::Grid {
+                model: Some(model), ..
+            } => {
+                model.set_value_at(row, col, value);
+                true
+            }
+            _ => false,
+        }
+    }
 }
 
 /// Native table state for one collection widget. The table view is owned by
@@ -4009,15 +4059,16 @@ unsafe fn drag_target_accepts(widget_id: u64, info: id) -> bool {
 unsafe fn sync_columns(widget_id: WidgetId, table: id) {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
-        let (count, widths, columns) = COLLECTIONS.with(|collections| {
+        let (count, widths, columns, is_grid) = COLLECTIONS.with(|collections| {
             let collections = collections.borrow();
             let Some(entry) = collections.get(&widget_id.0) else {
-                return (1, HashMap::new(), Vec::new());
+                return (1, HashMap::new(), Vec::new(), false);
             };
             (
                 entry.rows.column_count(),
                 entry.col_widths.clone(),
                 entry.rows.list_columns(),
+                matches!(entry.rows, CollectionRows::Grid { .. }),
             )
         });
 
@@ -4042,7 +4093,12 @@ unsafe fn sync_columns(widget_id: WidgetId, table: id) {
                 let column: id = msg_send![column, initWithIdentifier: identifier];
                 release_object(identifier);
                 let cell: id = msg_send![class!(NSTextFieldCell), new];
-                let _: () = msg_send![cell, setEditable: NO];
+                // B-874: a grid's cells expose AppKit's in-place editor; the
+                // per-cell decision lives in the delegate's
+                // `tableView:shouldEditTableColumn:row:`, which allows only a
+                // model `GridCellEditor::Text` cell. List/tree rows stay
+                // read-only, exactly as before.
+                let _: () = msg_send![cell, setEditable: is_grid];
                 let _: () = msg_send![column, setDataCell: cell];
                 release_object(cell);
                 if let Some(width) = widths.get(&col) {
@@ -4403,12 +4459,26 @@ unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, 
 /// `NRGTableBridge` action: the table's `doubleAction` fired (row/line
 /// activation). AppKit provides no index argument, so the row is read back
 /// from the sender's `clickedRow`.
+///
+/// B-874: a double-click on a cell whose model reports
+/// `GridCellEditor::Text` opens the in-place editor instead (AppKit's own
+/// rule for an editable cell), so that cell reports no `Activated` event -
+/// the GTK/Win32 parity contract, where the editor replaces activation.
 unsafe extern "C-unwind" fn table_handle_activation(this: id, _cmd: Sel, sender: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let row: i64 = msg_send![sender, clickedRow];
-        if row >= 0 {
+        if row < 0 {
+            return;
+        }
+        let column: i64 = msg_send![sender, clickedColumn];
+        let editing = if column >= 0 {
+            grid_cell_is_text_editable(widget_id, row as usize, column as usize)
+        } else {
+            false
+        };
+        if !editing {
             push_bridged_event(UiEvent::Activated {
                 widget_id: WidgetId(widget_id),
                 index: Some(row as usize),
@@ -4417,12 +4487,93 @@ unsafe extern "C-unwind" fn table_handle_activation(this: id, _cmd: Sel, sender:
     }
 }
 
-/// `NRGTableBridge` delegate: configure cell highlight before drawing.
-/// Provides native cell/range selection highlighting for `DataGrid`.
+/// Whether the live grid at `widget_id` reports a `GridCellEditor::Text`
+/// cell at `(row, col)`: the shared edit gate behind both the AppKit
+/// `tableView:shouldEditTableColumn:row:` delegate answer and the
+/// `Activated` suppression for an editable double-click.
+fn grid_cell_is_text_editable(widget_id: u64, row: usize, col: usize) -> bool {
+    COLLECTIONS.with(|collections| {
+        collections
+            .borrow()
+            .get(&widget_id)
+            .is_some_and(|entry| entry.rows.cell_is_text_editable(row, col))
+    })
+}
+
+/// The font a grid cell's attribute formatting derives from: the table's own
+/// font, or AppKit's default system font when the table carries none.
+unsafe fn grid_cell_base_font(table: id) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let font: id = msg_send![table, font];
+        if font == nil {
+            msg_send![class!(NSFont), systemFontOfSize: 0.0f64]
+        } else {
+            font
+        }
+    }
+}
+
+/// `NSTextAlignment` for the portable alignment (left is the lane default,
+/// matching the GTK/Win32 painters).
+fn ns_text_alignment(alignment: nrg_core::widgets::TextAlignment) -> i64 {
+    // NSTextAlignmentLeft / Right / Center.
+    match alignment {
+        nrg_core::widgets::TextAlignment::Left => 0,
+        nrg_core::widgets::TextAlignment::Right => 1,
+        nrg_core::widgets::TextAlignment::Center => 2,
+    }
+}
+
+/// The attribute's font: the cell's base font with the portable bold/italic
+/// traits added and `font_size` (points) applied, exactly the derivation the
+/// Win32 lane performs from the font already selected into the grid DC
+/// (B-500). The base font's own symbolic traits are preserved, so a system
+/// font keeps its UI variants.
+unsafe fn grid_cell_attribute_font(base_font: id, attr: &nrg_core::widgets::GridCellAttr) -> id {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let descriptor: id = msg_send![base_font, fontDescriptor];
+        if descriptor == nil {
+            return base_font;
+        }
+        // NSFontDescriptorTraitItalic (1 << 0) / NSFontDescriptorTraitBold
+        // (1 << 1); `symbolicTraits` is a 32-bit option set.
+        let mut traits: u32 = msg_send![descriptor, symbolicTraits];
+        if attr.font_italic {
+            traits |= 1;
+        }
+        if attr.font_bold {
+            traits |= 2;
+        }
+        let styled: id = msg_send![descriptor, fontDescriptorWithSymbolicTraits: traits];
+        if styled == nil {
+            return base_font;
+        }
+        let size: f64 = attr
+            .font_size
+            .map_or_else(|| msg_send![base_font, pointSize], f64::from);
+        let font: id = msg_send![class!(NSFont), fontWithDescriptor: styled, size: size];
+        if font == nil {
+            base_font
+        } else {
+            font
+        }
+    }
+}
+
+/// `NRGTableBridge` delegate: configure cell highlight and formatting before
+/// drawing. Provides native cell/range selection highlighting for `DataGrid`
+/// and applies the model's `GridCellAttr` (B-874) with the same precedence
+/// the GTK/Win32 painters use: the selection background wins over the
+/// attribute background, while the text colour, alignment, and font always
+/// come from the attribute when it sets them and fall back to the lane
+/// default otherwise. Every branch rewrites the whole set, so a reused
+/// `NSTableColumn` data cell never inherits the previous row's formatting.
 unsafe extern "C-unwind" fn table_will_display_cell(
     this: id,
     _cmd: Sel,
-    _table: id,
+    table: id,
     cell: id,
     column: id,
     row: i64,
@@ -4436,17 +4587,15 @@ unsafe extern "C-unwind" fn table_will_display_cell(
         let col = column_index(column);
         let r = row as usize;
         let is_grid_and_selected = COLLECTIONS.with(|collections| {
-            collections
-                .borrow()
-                .get(&widget_id)
-                .map(|entry| {
-                    (
-                        matches!(entry.rows, CollectionRows::Grid { .. }),
-                        entry.selection.contains(&(r, col)),
-                    )
-                })
+            collections.borrow().get(&widget_id).map(|entry| {
+                (
+                    matches!(entry.rows, CollectionRows::Grid { .. }),
+                    entry.selection.contains(&(r, col)),
+                    entry.rows.cell_attr(r, col),
+                )
+            })
         });
-        let Some((is_grid, is_selected)) = is_grid_and_selected else {
+        let Some((is_grid, is_selected, attr)) = is_grid_and_selected else {
             return;
         };
         if !is_grid {
@@ -4455,15 +4604,116 @@ unsafe extern "C-unwind" fn table_will_display_cell(
         if is_selected {
             let _: () = msg_send![cell, setHighlighted: YES];
             let highlight_bg: id = msg_send![class!(NSColor), selectedControlColor];
-            let highlight_text: id = msg_send![class!(NSColor), selectedControlTextColor];
             let _: () = msg_send![cell, setDrawsBackground: YES];
             let _: () = msg_send![cell, setBackgroundColor: highlight_bg];
-            let _: () = msg_send![cell, setTextColor: highlight_text];
         } else {
             let _: () = msg_send![cell, setHighlighted: NO];
-            let normal_text: id = msg_send![class!(NSColor), controlTextColor];
-            let _: () = msg_send![cell, setDrawsBackground: NO];
-            let _: () = msg_send![cell, setTextColor: normal_text];
+            match attr.as_ref().and_then(|attr| attr.bg_color) {
+                Some(color) => {
+                    let background = rgba_to_ns_color(Rgba::new(color.r, color.g, color.b, 255));
+                    let _: () = msg_send![cell, setDrawsBackground: YES];
+                    let _: () = msg_send![cell, setBackgroundColor: background];
+                }
+                None => {
+                    let _: () = msg_send![cell, setDrawsBackground: NO];
+                }
+            }
+        }
+        let default_text: id = if is_selected {
+            msg_send![class!(NSColor), selectedControlTextColor]
+        } else {
+            msg_send![class!(NSColor), controlTextColor]
+        };
+        // The portable `Color` channels are the sRGB bytes the GTK/Win32
+        // painters write straight to their surfaces, so both attribute
+        // colours convert through the sRGB space rather than the calibrated
+        // one (a round trip then returns the exact bytes).
+        let text_color: id = match attr.as_ref().and_then(|attr| attr.text_color) {
+            Some(color) => rgba_to_ns_color(Rgba::new(color.r, color.g, color.b, 255)),
+            None => default_text,
+        };
+        let _: () = msg_send![cell, setTextColor: text_color];
+        let alignment = attr
+            .as_ref()
+            .and_then(|attr| attr.alignment)
+            .unwrap_or(nrg_core::widgets::TextAlignment::Left);
+        let _: () = msg_send![cell, setAlignment: ns_text_alignment(alignment)];
+        let base_font = grid_cell_base_font(table);
+        let font = attr
+            .as_ref()
+            .map_or(base_font, |attr| grid_cell_attribute_font(base_font, attr));
+        let _: () = msg_send![cell, setFont: font];
+    }
+}
+
+/// `NRGTableBridge` delegate: the per-cell edit gate. AppKit asks this before
+/// it opens the in-place editor (double-click or `editColumn:row:...`), so it
+/// is where the portable editor contract lives (B-874): only a model-backed
+/// `DataGrid` cell whose `DataGridModel` reports `GridCellEditor::Text` is
+/// editable, exactly the gate GTK and Win32 apply. Every other cell keeps the
+/// `Activated` double-click path.
+unsafe extern "C-unwind" fn table_should_edit_cell(
+    this: id,
+    _cmd: Sel,
+    _table: id,
+    column: id,
+    row: i64,
+) -> BOOL {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if row < 0 || column == nil {
+            return NO;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let col = column_index(column);
+        if grid_cell_is_text_editable(widget_id, row as usize, col) {
+            YES
+        } else {
+            NO
+        }
+    }
+}
+
+/// `NRGTableBridge` data source: AppKit's in-place edit commit. A cell-based
+/// `NSTableView` sends this when editing ends with a value (Return or a focus
+/// change); Escape tears the field editor down without this call, so a
+/// cancelled edit stays a genuine no-op - the contract the book's data-grid
+/// chapter states for every backend.
+///
+/// The commit writes through `DataGridModel::set_value_at` and then reports
+/// `UiEvent::GridCellEditingFinished`, the same pair the GTK and Win32
+/// editors perform, and repaints the grid from the model.
+unsafe extern "C-unwind" fn table_set_object_value(
+    this: id,
+    _cmd: Sel,
+    table: id,
+    value: id,
+    column: id,
+    row: i64,
+) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if value == nil || row < 0 || column == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let col = column_index(column);
+        let r = row as usize;
+        let new_value = nsstring_to_string(value);
+        let applied = COLLECTIONS.with(|collections| {
+            collections
+                .borrow_mut()
+                .get_mut(&widget_id)
+                .is_some_and(|entry| entry.rows.set_cell(r, col, new_value.clone()))
+        });
+        if applied {
+            push_bridged_event(UiEvent::GridCellEditingFinished {
+                widget_id: WidgetId(widget_id),
+                row: r,
+                col,
+                new_value,
+            });
+            let _: () = msg_send![table, setNeedsDisplay: YES];
         }
     }
 }
@@ -4967,6 +5217,18 @@ fn table_bridge_class() -> &'static Class {
             sel!(tableView:willDisplayCell:forTableColumn:row:),
             table_will_display_cell as unsafe extern "C-unwind" fn(id, Sel, id, id, id, i64),
         );
+        // B-874: the DataGrid cell editor. `shouldEditTableColumn:row:` is
+        // AppKit's per-cell edit gate; `setObjectValue:forTableColumn:row:`
+        // is the data source's commit hook (Return/focus change end editing,
+        // Escape cancels without it).
+        decl.add_method(
+            sel!(tableView:shouldEditTableColumn:row:),
+            table_should_edit_cell as unsafe extern "C-unwind" fn(id, Sel, id, id, i64) -> BOOL,
+        );
+        decl.add_method(
+            sel!(tableView:setObjectValue:forTableColumn:row:),
+            table_set_object_value as unsafe extern "C-unwind" fn(id, Sel, id, id, id, i64),
+        );
         decl.add_method(
             sel!(tableView:shouldSelectTableColumn:),
             table_should_select_column as unsafe extern "C-unwind" fn(id, Sel, id, id) -> BOOL,
@@ -5133,6 +5395,10 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
             let _: () = msg_send![table, setGridStyleMask: NS_TABLE_GRID_LINES];
             let _: () = msg_send![table, setAllowsColumnSelection: YES];
             let _: () = msg_send![table, setSelectionHighlightStyle: -1i64];
+            // B-874: double-clicking a cell opens AppKit's in-place editor for
+            // the cells the delegate allows (a model `GridCellEditor::Text`);
+            // every other cell keeps the `Activated` double-click path.
+            let _: () = msg_send![table, setEditable: YES];
         }
         let _: () = msg_send![scroll, setDocumentView: table];
 
@@ -5674,6 +5940,37 @@ pub struct NativeTrayState {
     pub icon_bytes: Option<Vec<u8>>,
 }
 
+/// Native readback of one `DataGrid` cell for the B-874 formatting/editing
+/// contract test: what the registered `NRGTableBridge` answers and what the
+/// AppKit cell carries after the draw hook ran.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NativeGridCellContract {
+    /// The bridge implements `tableView:willDisplayCell:forTableColumn:row:`.
+    pub will_display_registered: bool,
+    /// The bridge implements `tableView:shouldEditTableColumn:row:`.
+    pub edit_gate_registered: bool,
+    /// The delegate's answer to the edit gate for this cell.
+    pub delegate_allows_edit: bool,
+    /// `NSTextFieldCell.isEditable` for the column's data cell.
+    pub cell_editable: bool,
+    /// `NSTableView.isEditable` for the grid's table.
+    pub table_editable: bool,
+    /// `NSTextFieldCell.drawsBackground` (false = the table background shows).
+    pub draws_background: bool,
+    /// Cell background resolved to sRGB, when it has one.
+    pub background: Option<(u8, u8, u8)>,
+    /// Cell text colour resolved to sRGB.
+    pub text_color: Option<(u8, u8, u8)>,
+    /// Raw `NSTextAlignment` (0 left, 1 right, 2 center).
+    pub alignment: i64,
+    /// `NSFontDescriptorTraitBold` on the cell font.
+    pub bold: bool,
+    /// `NSFontDescriptorTraitItalic` on the cell font.
+    pub italic: bool,
+    /// Cell font point size.
+    pub point_size: f64,
+}
+
 /// One `NSStatusItem` installed in the shared status bar (CAP-006, B-980).
 struct NativeTrayIcon {
     /// The status item itself, retained by this backend (the status bar hands
@@ -5737,6 +6034,169 @@ impl MacosBackend {
         unsafe {
             let rows: i64 = msg_send![table, numberOfRows];
             Some(rows.max(0) as usize)
+        }
+    }
+
+    /// Native readback of a `DataGrid` cell's B-874 contract (formatting plus
+    /// the in-place edit gate).
+    ///
+    /// Drives the live table's registered `NRGTableBridge` the way AppKit
+    /// does - `tableView:willDisplayCell:forTableColumn:row:` for the
+    /// draw-time formatting and `tableView:shouldEditTableColumn:row:` for
+    /// the edit decision - and reports what the native cell and the bridge
+    /// answered. `None` for widgets that are not a live collection table or
+    /// for an out-of-range column.
+    #[doc(hidden)]
+    pub fn native_grid_cell_contract(
+        &self,
+        widget_id: WidgetId,
+        row: usize,
+        col: usize,
+    ) -> Option<NativeGridCellContract> {
+        let table = collection_view(widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let columns: id = msg_send![table, tableColumns];
+            if columns == nil {
+                return None;
+            }
+            let count: u64 = msg_send![columns, count];
+            if col as u64 >= count {
+                return None;
+            }
+            let column: id = msg_send![columns, objectAtIndex: col];
+            let cell: id = msg_send![column, dataCell];
+            if cell == nil {
+                return None;
+            }
+            let bridge: id = msg_send![table, delegate];
+            let responds: BOOL = if bridge == nil {
+                NO
+            } else {
+                msg_send![
+                    bridge,
+                    respondsToSelector: sel!(tableView:willDisplayCell:forTableColumn:row:)
+                ]
+            };
+            let will_display_registered = responds == YES;
+            if will_display_registered {
+                let _: () = msg_send![
+                    bridge,
+                    tableView: table,
+                    willDisplayCell: cell,
+                    forTableColumn: column,
+                    row: row as i64
+                ];
+            }
+            let responds: BOOL = if bridge == nil {
+                NO
+            } else {
+                msg_send![
+                    bridge,
+                    respondsToSelector: sel!(tableView:shouldEditTableColumn:row:)
+                ]
+            };
+            let edit_gate_registered = responds == YES;
+            let allows: BOOL = if edit_gate_registered {
+                msg_send![
+                    bridge,
+                    tableView: table,
+                    shouldEditTableColumn: column,
+                    row: row as i64
+                ]
+            } else {
+                NO
+            };
+            let delegate_allows_edit = edit_gate_registered && allows == YES;
+            let cell_editable: BOOL = msg_send![cell, isEditable];
+            let table_editable: BOOL = msg_send![table, isEditable];
+            let draws_background: BOOL = msg_send![cell, drawsBackground];
+            let background = ns_color_to_rgba(msg_send![cell, backgroundColor])
+                .map(|rgba| (rgba.r, rgba.g, rgba.b));
+            let text_color =
+                ns_color_to_rgba(msg_send![cell, textColor]).map(|rgba| (rgba.r, rgba.g, rgba.b));
+            let alignment: i64 = msg_send![cell, alignment];
+            let font: id = msg_send![cell, font];
+            let (bold, italic, point_size) = if font == nil {
+                (false, false, 0.0f64)
+            } else {
+                let descriptor: id = msg_send![font, fontDescriptor];
+                let traits: u32 = if descriptor == nil {
+                    0
+                } else {
+                    msg_send![descriptor, symbolicTraits]
+                };
+                // NSFontDescriptorTraitBold (1 << 1) / TraitItalic (1 << 0).
+                let size: f64 = msg_send![font, pointSize];
+                (traits & 2 != 0, traits & 1 != 0, size)
+            };
+            Some(NativeGridCellContract {
+                will_display_registered,
+                edit_gate_registered,
+                delegate_allows_edit,
+                cell_editable: cell_editable == YES,
+                table_editable: table_editable == YES,
+                draws_background: draws_background == YES,
+                background,
+                text_color,
+                alignment,
+                bold,
+                italic,
+                point_size,
+            })
+        }
+    }
+
+    /// Drives the `NRGTableBridge` AppKit edit commit
+    /// (`tableView:setObjectValue:forTableColumn:row:`) for a live `DataGrid`
+    /// cell, exactly as AppKit does when in-place editing ends with Return or
+    /// a focus change (B-874). The commit leaves its
+    /// `UiEvent::GridCellEditingFinished` on the shared event queue for the
+    /// caller to drain. Returns whether the bridge answered the selector;
+    /// `None` for widgets that are not a live collection table or for an
+    /// out-of-range column.
+    #[doc(hidden)]
+    pub fn native_grid_commit_cell(
+        &self,
+        widget_id: WidgetId,
+        row: usize,
+        col: usize,
+        value: &str,
+    ) -> Option<bool> {
+        let table = collection_view(widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let columns: id = msg_send![table, tableColumns];
+            if columns == nil {
+                return None;
+            }
+            let count: u64 = msg_send![columns, count];
+            if col as u64 >= count {
+                return None;
+            }
+            let column: id = msg_send![columns, objectAtIndex: col];
+            let bridge: id = msg_send![table, dataSource];
+            let responds: BOOL = if bridge == nil {
+                NO
+            } else {
+                msg_send![
+                    bridge,
+                    respondsToSelector: sel!(tableView:setObjectValue:forTableColumn:row:)
+                ]
+            };
+            if responds != YES {
+                return Some(false);
+            }
+            let text = make_nsstring(value);
+            let _: () = msg_send![
+                bridge,
+                tableView: table,
+                setObjectValue: text,
+                forTableColumn: column,
+                row: row as i64
+            ];
+            release_object(text);
+            Some(true)
         }
     }
 

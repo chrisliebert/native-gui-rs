@@ -100,7 +100,14 @@ fn main() {
     let mut speed = 1.0_f32;
     let mut closed = false;
 
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_SPIN_CONTROL_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     while !closed {
+        if autoclose.expired() {
+            autoclose.report();
+            break;
+        }
         let mut status_changed = false;
 
         ui.dispatch_events(|event| match event {

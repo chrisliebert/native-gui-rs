@@ -113,7 +113,14 @@ fn main() {
     ui.show(window).expect("show window");
     ui.set_layout_root(window).expect("register layout root");
 
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_MENU_EXAMPLE_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
+        if autoclose.expired() {
+            autoclose.report();
+            break;
+        }
         ui.dispatch_events(|event| {
             if let UiEvent::MenuItemSelected { menu_id, item_id } = event {
                 println!("Menu event: menu={}, item={}", menu_id.0, item_id.0);

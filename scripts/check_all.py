@@ -81,6 +81,12 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
         "Customization fixture suite",
     ),
     ("safety_comments", "check_safety_comments.py", (), "Backend SAFETY comments"),
+    (
+        "safety_comments_win32",
+        "check_safety_comments.py",
+        ("--backend", "win32"),
+        "Win32 SAFETY comments",
+    ),
     ("example_coverage", "check_example_coverage.py", (), "Example twin coverage"),
 )
 

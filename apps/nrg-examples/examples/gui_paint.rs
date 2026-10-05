@@ -12,7 +12,8 @@
 //! Smoke self-demo (used by verification and CI):
 //! - `NGRS_PAINT_SELF_DEMO=<image>` opens the image and draws a red diagonal.
 //! - `NGRS_PAINT_SELF_SAVE=<out.(png|jpg)>` saves the edited document.
-//! - `NGRS_PAINT_AUTOCLOSE_MS=<ms>` closes the window automatically.
+//! - `NGRS_PAINT_AUTOCLOSE_MS=<ms>` closes the window automatically; the
+//!   shared `NGRS_EXAMPLE_AUTOCLOSE_MS` fallback works too (B-442).
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -44,13 +45,6 @@ mod paint_shell_core;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::path::Path;
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-    all(target_os = "macos", feature = "cocoa-backend"),
-))]
-use std::time::{Duration, Instant};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -542,10 +536,7 @@ fn native_main() {
 
     ui.show(window).expect("show should succeed");
 
-    let autoclose = std::env::var("NGRS_PAINT_AUTOCLOSE_MS")
-        .ok()
-        .and_then(|value| value.parse::<u64>().ok());
-    let started = Instant::now();
+    let autoclose = platform_backend::Autoclose::from_env();
     let mut running = true;
     let mut last_pointer = (0i32, 0i32);
 
@@ -771,12 +762,11 @@ fn native_main() {
             }
         }
 
-        if let Some(limit) = autoclose {
-            if started.elapsed() >= Duration::from_millis(limit) {
-                running = false;
-            }
+        if autoclose.expired() {
+            autoclose.report();
+            running = false;
         }
-        std::thread::sleep(Duration::from_millis(8));
+        std::thread::sleep(platform_backend::AUTOCLOSE_POLL_INTERVAL);
     }
 
     println!("[gui_paint] event loop finished");

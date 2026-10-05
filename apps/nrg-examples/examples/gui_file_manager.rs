@@ -1333,7 +1333,14 @@ fn main() {
     let proxy = ui.task_proxy();
     let mut running: Option<RunningOp> = None;
 
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_FILE_MANAGER_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
+        if autoclose.expired() {
+            autoclose.report();
+            break;
+        }
         let pending_loop = Rc::clone(&pending);
         let crumbs_snapshot = crumbs.clone();
         ui.dispatch_events(|event| {

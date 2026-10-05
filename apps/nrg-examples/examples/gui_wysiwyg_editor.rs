@@ -839,7 +839,15 @@ fn main() {
     // Monotonic clock for the journal's debounce.
     let autosave_clock = std::time::Instant::now();
 
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_WYSIWYG_EDITOR_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS); the
+    // canvas-evidence mode above keeps its own NGRS_CANVAS_EVIDENCE window.
+    let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
+        if autoclose.expired() {
+            autoclose.report();
+            break;
+        }
         if evidence_mode {
             let elapsed = evidence_started.elapsed().as_millis();
             let stage = if elapsed >= 8_000 {

@@ -1,7 +1,12 @@
 #[test]
 fn gtk_backend_enables_e2e() {
+    // Read the resolved wiring through bindings: the check then still fails in
+    // any configuration where `gtk-backend` ships without `e2e`, but it is no
+    // longer a constant-valued assertion under the default feature set.
+    let gtk_backend = cfg!(feature = "gtk-backend");
+    let e2e = cfg!(feature = "e2e");
     assert!(
-        !cfg!(feature = "gtk-backend") || cfg!(feature = "e2e"),
+        !gtk_backend || e2e,
         "gtk-backend must enable the facade's E2E driver and test targets"
     );
 }

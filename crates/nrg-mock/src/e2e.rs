@@ -706,94 +706,142 @@ fn encode_png_rgba(width: u32, height: u32, rgba_data: &[u8]) -> GuiResult<Vec<u
     Ok(out)
 }
 
-fn draw_rect(
-    buffer: &mut [u8],
-    canvas_w: u32,
-    canvas_h: u32,
-    x: i32,
-    y: i32,
-    w: u32,
-    h: u32,
-    color: [u8; 4],
-) {
-    let x_start = x.max(0) as u32;
-    let y_start = y.max(0) as u32;
-    let x_end = ((x + w as i32).max(0) as u32).min(canvas_w);
-    let y_end = ((y + h as i32).max(0) as u32).min(canvas_h);
+/// A writable RGBA8 pixel canvas used by the Mock screenshot raster painters.
+///
+/// Keeping the buffer and its dimensions together removes the repeated
+/// `(canvas_w, canvas_h)` pairs that pushed the painter helpers past the
+/// argument-count limit.
+struct RasterCanvas<'a> {
+    buffer: &'a mut [u8],
+    width: u32,
+    height: u32,
+}
 
-    for cy in y_start..y_end {
-        for cx in x_start..x_end {
-            let idx = ((cy * canvas_w + cx) * 4) as usize;
-            buffer[idx..idx + 4].copy_from_slice(&color);
+impl RasterCanvas<'_> {
+    /// Wraps an RGBA8 pixel buffer holding `width * height` pixels.
+    fn new(buffer: &mut [u8], width: u32, height: u32) -> RasterCanvas<'_> {
+        RasterCanvas { buffer, width, height }
+    }
+
+    /// Fills the `w * h` rectangle at `(x, y)` with `color`, clamped to the canvas.
+    fn draw_rect(&mut self, x: i32, y: i32, w: u32, h: u32, color: [u8; 4]) {
+        let x_start = x.max(0) as u32;
+        let y_start = y.max(0) as u32;
+        let x_end = ((x + w as i32).max(0) as u32).min(self.width);
+        let y_end = ((y + h as i32).max(0) as u32).min(self.height);
+
+        for cy in y_start..y_end {
+            for cx in x_start..x_end {
+                let idx = ((cy * self.width + cx) * 4) as usize;
+                self.buffer[idx..idx + 4].copy_from_slice(&color);
+            }
         }
     }
-}
 
-fn draw_border(
-    buffer: &mut [u8],
-    canvas_w: u32,
-    canvas_h: u32,
-    x: i32,
-    y: i32,
-    w: u32,
-    h: u32,
-    color: [u8; 4],
-) {
-    if w == 0 || h == 0 {
-        return;
+    /// Outlines the `w * h` rectangle at `(x, y)` with `color`.
+    fn draw_border(&mut self, x: i32, y: i32, w: u32, h: u32, color: [u8; 4]) {
+        if w == 0 || h == 0 {
+            return;
+        }
+        // Top & bottom lines
+        self.draw_rect(x, y, w, 1, color);
+        self.draw_rect(x, y + h as i32 - 1, w, 1, color);
+        // Left & right lines
+        self.draw_rect(x, y, 1, h, color);
+        self.draw_rect(x + w as i32 - 1, y, 1, h, color);
     }
-    // Top & bottom lines
-    draw_rect(buffer, canvas_w, canvas_h, x, y, w, 1, color);
-    draw_rect(buffer, canvas_w, canvas_h, x, y + h as i32 - 1, w, 1, color);
-    // Left & right lines
-    draw_rect(buffer, canvas_w, canvas_h, x, y, 1, h, color);
-    draw_rect(buffer, canvas_w, canvas_h, x + w as i32 - 1, y, 1, h, color);
-}
 
-fn draw_text_indicator(
-    buffer: &mut [u8],
-    canvas_w: u32,
-    canvas_h: u32,
-    x: i32,
-    y: i32,
-    w: u32,
-    h: u32,
-    text: &str,
-    color: [u8; 4],
-) {
-    if text.is_empty() || w < 8 || h < 4 {
-        return;
+    /// Paints a stand-in text bar centred in the given widget rectangle.
+    fn draw_text_indicator(
+        &mut self,
+        x: i32,
+        y: i32,
+        w: u32,
+        h: u32,
+        text: &str,
+        color: [u8; 4],
+    ) {
+        if text.is_empty() || w < 8 || h < 4 {
+            return;
+        }
+        let text_len = text.chars().count();
+        let line_len = (text_len * 6).min((w as usize).saturating_sub(8)).max(4) as u32;
+        let cy = y + (h as i32) / 2;
+        let cx = x + 4;
+        self.draw_rect(cx, cy, line_len, 2.min(h), color);
     }
-    let text_len = text.chars().count();
-    let line_len = (text_len * 6).min((w as usize).saturating_sub(8)).max(4) as u32;
-    let cy = y + (h as i32) / 2;
-    let cx = x + 4;
-    draw_rect(buffer, canvas_w, canvas_h, cx, cy, line_len, 2.min(h), color);
-}
 
-fn blit(
-    dst: &mut [u8],
-    dst_w: u32,
-    dst_h: u32,
-    x: i32,
-    y: i32,
-    src: &[u8],
-    src_w: u32,
-    src_h: u32,
-) {
-    let x_start = x.max(0) as u32;
-    let y_start = y.max(0) as u32;
-    let x_end = ((x + src_w as i32).max(0) as u32).min(dst_w);
-    let y_end = ((y + src_h as i32).max(0) as u32).min(dst_h);
+    /// Copies the `src_w * src_h` RGBA block from `src` into the canvas at `(x, y)`.
+    fn blit(&mut self, x: i32, y: i32, src: &[u8], src_w: u32, src_h: u32) {
+        let x_start = x.max(0) as u32;
+        let y_start = y.max(0) as u32;
+        let x_end = ((x + src_w as i32).max(0) as u32).min(self.width);
+        let y_end = ((y + src_h as i32).max(0) as u32).min(self.height);
 
-    for dy in y_start..y_end {
-        let sy = (dy as i32 - y) as u32;
-        let dst_row_start = ((dy * dst_w + x_start) * 4) as usize;
-        let src_row_start = ((sy * src_w + (x_start as i32 - x) as u32) * 4) as usize;
-        let copy_len = ((x_end - x_start) * 4) as usize;
-        if dst_row_start + copy_len <= dst.len() && src_row_start + copy_len <= src.len() {
-            dst[dst_row_start..dst_row_start + copy_len]
-                .copy_from_slice(&src[src_row_start..src_row_start + copy_len]);
+        for dy in y_start..y_end {
+            let sy = (dy as i32 - y) as u32;
+            let dst_row_start = ((dy * self.width + x_start) * 4) as usize;
+            let src_row_start = ((sy * src_w + (x_start as i32 - x) as u32) * 4) as usize;
+            let copy_len = ((x_end - x_start) * 4) as usize;
+            if dst_row_start + copy_len <= self.buffer.len() && src_row_start + copy_len <= src.len()
+            {
+                self.buffer[dst_row_start..dst_row_start + copy_len]
+                    .copy_from_slice(&src[src_row_start..src_row_start + copy_len]);
+            }
+        }
+    }
+
+    /// Paints a schematic stand-in for `spec` at `(x, y)` sized `w * h`.
+    fn render_mock_widget_raster(&mut self, x: i32, y: i32, w: u32, h: u32, spec: &WidgetSpec) {
+        let bg_color = if let Some(c) = spec.background_color {
+            [c.r, c.g, c.b, 255]
+        } else {
+            match spec.kind {
+                WidgetKind::Button => [66, 133, 244, 255],
+                WidgetKind::LinkLabel => [240, 244, 255, 255],
+                WidgetKind::TextInput | WidgetKind::TextArea => [255, 255, 255, 255],
+                WidgetKind::Checkbox | WidgetKind::RadioButton => [245, 245, 245, 255],
+                WidgetKind::Slider | WidgetKind::ProgressBar => [52, 168, 83, 255],
+                WidgetKind::Label => [235, 235, 238, 255],
+                WidgetKind::Container | WidgetKind::GroupBox => [240, 242, 245, 255],
+                WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => [250, 250, 250, 255],
+                _ => [220, 222, 226, 255],
+            }
+        };
+
+        let border_color = match spec.kind {
+            WidgetKind::Button => [40, 100, 200, 255],
+            WidgetKind::TextInput | WidgetKind::TextArea => [180, 184, 192, 255],
+            _ => [170, 175, 185, 255],
+        };
+
+        self.draw_rect(x, y, w, h, bg_color);
+        self.draw_border(x, y, w, h, border_color);
+
+        if spec.kind == WidgetKind::Checkbox {
+            let box_size = 14u32.min(h.saturating_sub(4));
+            let bx = x + 4;
+            let by = y + ((h as i32) - box_size as i32) / 2;
+            self.draw_rect(bx, by, box_size, box_size, [255, 255, 255, 255]);
+            self.draw_border(bx, by, box_size, box_size, [100, 100, 100, 255]);
+            if spec.checked == Some(true) {
+                let inner_size = box_size.saturating_sub(4);
+                self.draw_rect(bx + 2, by + 2, inner_size, inner_size, [30, 140, 30, 255]);
+            }
+        }
+
+        if let Some(text) = &spec.text {
+            let text_color = match spec.kind {
+                WidgetKind::Button => [255, 255, 255, 255],
+                WidgetKind::LinkLabel => [25, 103, 210, 255],
+                _ => [40, 44, 52, 255],
+            };
+            let text_x = if spec.kind == WidgetKind::Checkbox {
+                x + 24
+            } else {
+                x + 6
+            };
+            self.draw_text_indicator(text_x, y, w.saturating_sub(12), h, text, text_color);
         }
     }
 }
@@ -1216,11 +1264,11 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 }
                 let (w, h) = Self::mock_widget_dimensions(&spec);
                 let mut buffer = vec![0u8; (w * h * 4) as usize];
-                Self::render_mock_widget_raster(&mut buffer, w, h, 0, 0, w, h, &spec);
+                let mut canvas = RasterCanvas::new(&mut buffer, w, h);
+                canvas.render_mock_widget_raster(0, 0, w, h, &spec);
                 let children: Vec<WidgetSpec> = self
                     .ui
                     .e2e_widget_specs()
-                    .into_iter()
                     .filter(|s| s.parent == Some(element.widget_id) && self.ui.is_visible(s.id))
                     .cloned()
                     .collect();
@@ -1229,7 +1277,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                     let (cx, cy) = child_spec
                         .position
                         .unwrap_or((10, 10 + (idx as i32) * 36));
-                    Self::render_mock_widget_raster(&mut buffer, w, h, cx, cy, cw, ch, child_spec);
+                    canvas.render_mock_widget_raster(cx, cy, cw, ch, child_spec);
                 }
                 Ok(CaptureImage::new(w, h, buffer))
             }
@@ -1263,16 +1311,14 @@ impl<B: E2eBackend, H> Driver<B, H> {
                     .background_color
                     .map(|c| [c.r, c.g, c.b, 255])
                     .unwrap_or([245, 245, 247, 255]);
-                draw_rect(&mut buffer, win_w, win_h, 0, 0, win_w, win_h, bg_color);
+                let mut canvas = RasterCanvas::new(&mut buffer, win_w, win_h);
+                canvas.draw_rect(0, 0, win_w, win_h, bg_color);
 
                 if win_h >= 28 {
-                    draw_rect(&mut buffer, win_w, win_h, 0, 0, win_w, 28, [225, 227, 232, 255]);
-                    draw_border(&mut buffer, win_w, win_h, 0, 0, win_w, 28, [200, 202, 208, 255]);
+                    canvas.draw_rect(0, 0, win_w, 28, [225, 227, 232, 255]);
+                    canvas.draw_border(0, 0, win_w, 28, [200, 202, 208, 255]);
                     if let Some(title) = &win_spec.text {
-                        draw_text_indicator(
-                            &mut buffer,
-                            win_w,
-                            win_h,
+                        canvas.draw_text_indicator(
                             12,
                             4,
                             win_w.saturating_sub(24),
@@ -1282,23 +1328,14 @@ impl<B: E2eBackend, H> Driver<B, H> {
                         );
                     }
                 }
-                draw_border(&mut buffer, win_w, win_h, 0, 0, win_w, win_h, [160, 164, 172, 255]);
+                canvas.draw_border(0, 0, win_w, win_h, [160, 164, 172, 255]);
 
                 let descendants = self.collect_visible_descendants(window_id)?;
                 for (idx, child_spec) in descendants.iter().enumerate() {
                     let (cw, ch) = Self::mock_widget_dimensions(child_spec);
                     let (rel_x, rel_y) = self.relative_position(child_spec.id, window_id)?
                         .unwrap_or((16, 36 + (idx as i32) * 40));
-                    Self::render_mock_widget_raster(
-                        &mut buffer,
-                        win_w,
-                        win_h,
-                        rel_x,
-                        rel_y,
-                        cw,
-                        ch,
-                        child_spec,
-                    );
+                    canvas.render_mock_widget_raster(rel_x, rel_y, cw, ch, child_spec);
                 }
 
                 Ok(CaptureImage::new(win_w, win_h, buffer))
@@ -1307,7 +1344,6 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 let visible_windows: Vec<WidgetSpec> = self
                     .ui
                     .e2e_widget_specs()
-                    .into_iter()
                     .filter(|s| {
                         (s.kind == WidgetKind::Window
                             || matches!(
@@ -1334,15 +1370,13 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 }
 
                 let mut buffer = vec![0u8; (vp_w * vp_h * 4) as usize];
-                draw_rect(&mut buffer, vp_w, vp_h, 0, 0, vp_w, vp_h, [38, 42, 51, 255]);
+                let mut canvas = RasterCanvas::new(&mut buffer, vp_w, vp_h);
+                canvas.draw_rect(0, 0, vp_w, vp_h, [38, 42, 51, 255]);
 
                 for win in &visible_windows {
                     let (wx, wy) = win.position.unwrap_or((10, 10));
                     let win_capture = self.mock_screenshot(CaptureTarget::Window(win.id))?;
-                    blit(
-                        &mut buffer,
-                        vp_w,
-                        vp_h,
+                    canvas.blit(
                         wx,
                         wy,
                         &win_capture.data,
@@ -1383,78 +1417,6 @@ impl<B: E2eBackend, H> Driver<B, H> {
             WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => (220, 160),
             WidgetKind::Canvas | WidgetKind::VulkanCanvas => (300, 200),
             _ => (100, 30),
-        }
-    }
-
-    fn render_mock_widget_raster(
-        buffer: &mut [u8],
-        canvas_w: u32,
-        canvas_h: u32,
-        x: i32,
-        y: i32,
-        w: u32,
-        h: u32,
-        spec: &WidgetSpec,
-    ) {
-        let bg_color = if let Some(c) = spec.background_color {
-            [c.r, c.g, c.b, 255]
-        } else {
-            match spec.kind {
-                WidgetKind::Button => [66, 133, 244, 255],
-                WidgetKind::LinkLabel => [240, 244, 255, 255],
-                WidgetKind::TextInput | WidgetKind::TextArea => [255, 255, 255, 255],
-                WidgetKind::Checkbox | WidgetKind::RadioButton => [245, 245, 245, 255],
-                WidgetKind::Slider | WidgetKind::ProgressBar => [52, 168, 83, 255],
-                WidgetKind::Label => [235, 235, 238, 255],
-                WidgetKind::Container | WidgetKind::GroupBox => [240, 242, 245, 255],
-                WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => [250, 250, 250, 255],
-                _ => [220, 222, 226, 255],
-            }
-        };
-
-        let border_color = match spec.kind {
-            WidgetKind::Button => [40, 100, 200, 255],
-            WidgetKind::TextInput | WidgetKind::TextArea => [180, 184, 192, 255],
-            _ => [170, 175, 185, 255],
-        };
-
-        draw_rect(buffer, canvas_w, canvas_h, x, y, w, h, bg_color);
-        draw_border(buffer, canvas_w, canvas_h, x, y, w, h, border_color);
-
-        if spec.kind == WidgetKind::Checkbox {
-            let box_size = 14u32.min(h.saturating_sub(4));
-            let bx = x + 4;
-            let by = y + ((h as i32) - box_size as i32) / 2;
-            draw_rect(buffer, canvas_w, canvas_h, bx, by, box_size, box_size, [255, 255, 255, 255]);
-            draw_border(buffer, canvas_w, canvas_h, bx, by, box_size, box_size, [100, 100, 100, 255]);
-            if spec.checked == Some(true) {
-                let inner_size = box_size.saturating_sub(4);
-                draw_rect(buffer, canvas_w, canvas_h, bx + 2, by + 2, inner_size, inner_size, [30, 140, 30, 255]);
-            }
-        }
-
-        if let Some(text) = &spec.text {
-            let text_color = match spec.kind {
-                WidgetKind::Button => [255, 255, 255, 255],
-                WidgetKind::LinkLabel => [25, 103, 210, 255],
-                _ => [40, 44, 52, 255],
-            };
-            let text_x = if spec.kind == WidgetKind::Checkbox {
-                x + 24
-            } else {
-                x + 6
-            };
-            draw_text_indicator(
-                buffer,
-                canvas_w,
-                canvas_h,
-                text_x,
-                y,
-                w.saturating_sub(12),
-                h,
-                text,
-                text_color,
-            );
         }
     }
 
