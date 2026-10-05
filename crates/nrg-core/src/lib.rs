@@ -23,10 +23,10 @@
 //! # Quick start (mock backend)
 //!
 //! ```rust
-//! use nrg::backend::mock::MockBackend;
-//! use nrg::{ContainerDirection, Ui, WidgetKind};
+//! use nrg_mock::MockBackend;
+//! use nrg_core::{ContainerDirection, Ui, WidgetKind};
 //!
-//! # fn main() -> nrg::GuiResult<()> {
+//! # fn main() -> nrg_core::GuiResult<()> {
 //! let backend = MockBackend::default();
 //! let mut ui = Ui::new(backend);
 //!

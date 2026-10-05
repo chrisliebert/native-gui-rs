@@ -9,8 +9,8 @@
 //! [`crate::UiEvent::Task`] values.
 //!
 //! ```
-//! use nrg::backend::mock::MockBackend;
-//! use nrg::{Ui, UiEvent, WidgetKind};
+//! use nrg_mock::MockBackend;
+//! use nrg_core::{Ui, UiEvent, WidgetKind};
 //!
 //! let mut ui = Ui::new(MockBackend::default());
 //! let label = ui.create(WidgetKind::Label, Some("idle"))?;
@@ -31,7 +31,7 @@
 //!     }
 //! }
 //! assert_eq!(ui.widget(label).and_then(|spec| spec.text.as_deref()), Some("done"));
-//! # Ok::<(), nrg::GuiError>(())
+//! # Ok::<(), nrg_core::GuiError>(())
 //! ```
 //!
 //! Guarantees:
@@ -446,8 +446,8 @@ impl UiProxy {
     ///   silently dropped.
     ///
     /// ```
-    /// use nrg::backend::mock::MockBackend;
-    /// use nrg::{TaskEvent, Ui, UiEvent};
+    /// use nrg_mock::MockBackend;
+    /// use nrg_core::{TaskEvent, Ui, UiEvent};
     /// use std::time::Duration;
     ///
     /// let mut ui = Ui::new(MockBackend::default());
