@@ -42,6 +42,7 @@ Quick start
 
     python scripts/generate_audiobook.py --list                 # inventory
     python scripts/generate_audiobook.py --dry-run              # text only
+    python scripts/generate_audiobook.py --voice am_fenrir      # one voice throughout
     python scripts/generate_audiobook.py --chapters 1-3         # short run
     python scripts/generate_audiobook.py --jobs 3               # full book, parallel
     python scripts/generate_audiobook.py --single-file m4b      # one audiobook
@@ -56,8 +57,12 @@ Output layout (default ``dist/audiobook/``):
   single file; M4B output carries per-chapter markers.
 
 Runs are incremental: chapter narration is hashed and existing output is reused
-only when its recorded narration matches. Leftover chapter WAVs from an
-interrupted MP3 run are also reused only when their recorded narration matches.
+only when its recorded narration and assigned voice match. Kokoro rotates
+``af_bella``, ``am_fenrir``, ``bf_emma``, and ``bm_george`` by book part, keeping
+one narrator within each part. ``--voice`` selects one narrator for the whole
+book. Piper uses its configured model voice throughout. Leftover chapter WAVs
+from an interrupted MP3 run are also reused only when their recorded narration
+and voice match.
 A chapter that renders again (changed narration, or ``--force``) always
 re-encodes its MP3, so stale audio from an earlier run is replaced; the encode
 step is skipped only when the existing MP3 is at least as new as the leftover
@@ -93,6 +98,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BOOK_DIR = REPO_ROOT / "book"
 DEFAULT_OUT_DIR = REPO_ROOT / "dist" / "audiobook"
 DEFAULT_VOICE = "af_heart"
+VOICE_CYCLE = ("af_bella", "am_fenrir", "bf_emma", "bm_george")
 DEFAULT_SPEED = 1.0
 DEFAULT_FORMAT = "mp3"
 WORDS_PER_MINUTE = 155  # narration pace used for "estimated duration" displays
@@ -115,7 +121,6 @@ RECOMMENDED_VOICES = {
     "bf_emma": "British English, female -- classic audiobook narration",
     "bm_george": "British English, male -- classic audiobook narration",
 }
-
 CACHE_DIR_ENV = "NGRS_AUDIOBOOK_CACHE"
 
 
@@ -237,6 +242,26 @@ def select_chapters(
         lowered = [t.lower() for t in title_filters]
         selected = [c for c in selected if any(t in c.title.lower() for t in lowered)]
     return selected
+
+
+def chapter_voice_plan(
+    chapters: Sequence[Chapter],
+    engine_name: str,
+    requested_voice: Optional[str],
+    piper_voice: str,
+) -> dict[str, str]:
+    """Assign one Kokoro narrator per book part, or a fixed voice per engine."""
+
+    if engine_name == "kokoro-onnx" and not requested_voice:
+        part_voices: dict[str, str] = {}
+        for chapter in chapters:
+            if chapter.part not in part_voices:
+                part_voices[chapter.part] = VOICE_CYCLE[len(part_voices) % len(VOICE_CYCLE)]
+        return {chapter.rel: part_voices[chapter.part] for chapter in chapters}
+    if engine_name == "piper":
+        return {chapter.rel: piper_voice for chapter in chapters}
+    voice = requested_voice or DEFAULT_VOICE
+    return {chapter.rel: voice for chapter in chapters}
 
 
 # ---------------------------------------------------------------------------
@@ -864,7 +889,7 @@ def build_engine(args: argparse.Namespace, cache: Path) -> TtsEngine:
                     ) from exc
                 model, voices = _ensure_kokoro_files(args, cache)
                 engine = KokoroOnnxEngine(
-                    model, voices, args.voice, args.speed, args.lang,
+                    model, voices, args.voice or DEFAULT_VOICE, args.speed, args.lang,
                     session_threads=_effective_threads(args),
                 )
                 print(f"Engine: {engine.describe()}")
@@ -1118,6 +1143,8 @@ def _worker_render(payload: dict) -> dict:
 
     if _WORKER_ENGINE is None:  # pragma: no cover - defensive
         raise RuntimeError("worker engine was not initialized")
+    if isinstance(_WORKER_ENGINE, KokoroOnnxEngine):
+        _WORKER_ENGINE.voice = payload["voice"]
     blocks = [NarrationBlock(text=text, kind=kind) for text, kind in payload["blocks"]]
     result = write_chapter_audio(
         _WORKER_ENGINE,
@@ -1141,12 +1168,15 @@ def _chapter_needs_render(
     out_dir: Path,
     manifest: Optional[dict] = None,
     narration_hash: str = "",
+    voice: Optional[str] = None,
 ) -> bool:
     """True unless a matching final output or resumable WAV is present."""
 
     if args.force:
         return True
     previous = (manifest or {}).get("chapters", {}).get(chapter.rel, {})
+    if voice is not None and previous.get("voice") != voice:
+        return True
     # Manifests created before content hashing are deliberately refreshed once.
     matches_narration = bool(narration_hash) and previous.get("narration_sha256") == narration_hash
     wav = out_dir / _chapter_output_name(chapter, "wav")
@@ -1190,6 +1220,7 @@ def _render_chapters_parallel(
     args: argparse.Namespace,
     out_dir: Path,
     manifest: dict,
+    voices: dict[str, str],
     mp3_encoder: Optional[Mp3Encoder] = None,
 ) -> dict[str, ChapterResult]:
     """Render every chapter that needs synthesis across ``--jobs`` workers."""
@@ -1197,7 +1228,12 @@ def _render_chapters_parallel(
     pending = [
         chapter for chapter in selected
         if _chapter_needs_render(
-            chapter, args, out_dir, manifest, narration_sha256(prepared[chapter.rel])
+            chapter,
+            args,
+            out_dir,
+            manifest,
+            narration_sha256(prepared[chapter.rel]),
+            voices[chapter.rel],
         )
     ]
     if not pending:
@@ -1207,6 +1243,7 @@ def _render_chapters_parallel(
         {
             "chapter": c.rel,
             "title": c.title,
+            "voice": voices[c.rel],
             "output": str(out_dir / _chapter_output_name(c, "wav")),
             "blocks": [(b.text, b.kind) for b in prepared[c.rel]],
             "gap_ms": args.gap_ms,
@@ -1490,8 +1527,11 @@ def _chapter_output_name(chapter: Chapter, extension: str) -> str:
 
 def command_list(chapters: Sequence[Chapter], manifest: dict, args: argparse.Namespace) -> int:
     selected = select_chapters(chapters, args.chapters, args.title_contains)
-    print(f"{'#':>3}  {'Title':<58} {'Words':>6}  {'Est.':>7}  State")
-    print("-" * 92)
+    voice_engine = "piper" if args.engine == "piper" else "kokoro-onnx"
+    piper_voice = Path(args.piper_model or args.piper_voice).stem
+    voices = chapter_voice_plan(chapters, voice_engine, args.voice, piper_voice)
+    print(f"{'#':>3}  {'Title':<52} {'Voice':<12} {'Words':>6}  {'Est.':>7}  State")
+    print("-" * 100)
     total_words = 0
     for chapter in selected:
         md = chapter.path.read_text(encoding="utf-8")
@@ -1503,11 +1543,14 @@ def command_list(chapters: Sequence[Chapter], manifest: dict, args: argparse.Nam
         recorded = entry.get("output")
         narration_hash = narration_sha256(_narration_for(chapter, args))
         state = "done" if not _chapter_needs_render(
-            chapter, args, args.out_dir, manifest, narration_hash
+            chapter, args, args.out_dir, manifest, narration_hash, voices[chapter.rel]
         ) else "stale" if recorded and (args.out_dir / recorded).is_file() else "pending"
-        title = chapter.title if len(chapter.title) <= 58 else chapter.title[:55] + "..."
-        print(f"{chapter.index:>3}  {title:<58} {words:>6}  {_fmt_seconds(estimate):>7}  {state}")
-    print("-" * 92)
+        title = chapter.title if len(chapter.title) <= 52 else chapter.title[:49] + "..."
+        print(
+            f"{chapter.index:>3}  {title:<52} {voices[chapter.rel]:<12} "
+            f"{words:>6}  {_fmt_seconds(estimate):>7}  {state}"
+        )
+    print("-" * 100)
     print(
         f"{len(selected)} chapter(s), {total_words:,} words, "
         f"estimated narration {_fmt_seconds(total_words / WORDS_PER_MINUTE * 60)}"
@@ -1576,6 +1619,32 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
         manifest["engine"] = engine.name
         manifest["engine_detail"] = engine.describe()
         manifest["speed"] = args.speed
+        voice_engine = engine.name
+        piper_voice = Path(getattr(engine, "model_path", args.piper_voice)).stem
+    else:
+        voice_engine = "piper" if args.engine == "piper" else "kokoro-onnx"
+        piper_voice = Path(args.piper_model or args.piper_voice).stem
+
+    voices = chapter_voice_plan(
+        chapters,
+        voice_engine,
+        args.voice,
+        piper_voice,
+    )
+    if engine is not None and engine.name == "kokoro-onnx" and not args.voice:
+        manifest["voice_mode"] = "part-cycle"
+        manifest["engine_detail"] = (
+            f"kokoro-onnx voice=part-cycle ({', '.join(VOICE_CYCLE)}) speed={args.speed}"
+        )
+    else:
+        manifest["voice_mode"] = (
+            "part-cycle" if voice_engine == "kokoro-onnx" and not args.voice else "fixed"
+        )
+    if engine is not None:
+        if manifest["voice_mode"] == "part-cycle":
+            print(f"Voice plan: by book part ({', '.join(VOICE_CYCLE)})")
+        else:
+            print(f"Voice plan: {next(iter(voices.values()))} throughout")
 
     prepared: dict[str, list[NarrationBlock]] = {
         chapter.rel: _narration_for(chapter, args) for chapter in selected
@@ -1584,6 +1653,7 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
     if engine is not None and args.jobs > 1:
         render_results = _render_chapters_parallel(
             selected, prepared, args, out_dir, manifest,
+            voices,
             mp3_encoder if args.format == "mp3" else None,
         )
 
@@ -1609,6 +1679,7 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
             words=words,
             chars=sum(len(b.text) for b in blocks),
             narration_sha256=narration_sha256(blocks),
+            voice=voices[chapter.rel],
         )
 
         if args.dry_run:
@@ -1626,7 +1697,12 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
             recorded = previous.get("output")
             wav_output = out_dir / _chapter_output_name(chapter, "wav")
             if not _chapter_needs_render(
-                chapter, args, out_dir, manifest, entry["narration_sha256"]
+                chapter,
+                args,
+                out_dir,
+                manifest,
+                entry["narration_sha256"],
+                voices[chapter.rel],
             ) and recorded:
                 print(f"    skip (already generated: {recorded})")
                 total_seconds += float(previous.get("duration_seconds") or 0.0)
@@ -1639,13 +1715,20 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
                     and args.format == "mp3"
                     and wav_output.is_file()
                     and not _chapter_needs_render(
-                        chapter, args, out_dir, manifest, entry["narration_sha256"]
+                        chapter,
+                        args,
+                        out_dir,
+                        manifest,
+                        entry["narration_sha256"],
+                        voices[chapter.rel],
                     )
                 ):
                     result = ChapterResult(duration_seconds=_wav_duration(wav_output))
                     print("    reusing chapter WAV from an earlier run")
 
                 if result is None:
+                    if isinstance(engine, KokoroOnnxEngine):
+                        engine.voice = voices[chapter.rel]
                     def progress(done: int, total: int) -> None:
                         print(f"    chunk {done}/{total}", end="\r", flush=True)
 
@@ -1777,8 +1860,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="model cache directory (env: " + CACHE_DIR_ENV + ")")
     parser.add_argument("--engine", choices=["auto", "kokoro-onnx", "piper"], default="auto",
                         help="TTS engine; auto tries kokoro-onnx, then piper")
-    parser.add_argument("--voice", default=DEFAULT_VOICE,
-                        help="Kokoro voice name (see --list-voices)")
+    parser.add_argument("--voice", default=None,
+                        help="Kokoro voice name (see --list-voices); set one voice instead of the default part rotation")
     parser.add_argument("--lang", default="en-us", help="Kokoro language code")
     parser.add_argument("--speed", type=float, default=DEFAULT_SPEED,
                         help="speaking rate (0.5-2.0)")
@@ -1851,9 +1934,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.list_voices:
         print("Recommended Kokoro voices (all 54 v1.0 voices work with --voice):")
         for name, description in RECOMMENDED_VOICES.items():
-            marker = " (default)" if name == DEFAULT_VOICE else ""
+            marker = " (voice-sample default)" if name == DEFAULT_VOICE else ""
             print(f"  {name:<12} {description}{marker}")
-        print("\nAudition one: python scripts/generate_audiobook.py --voice <name> --voice-sample")
+        print(
+            "\nAudiobook default rotation by book part: "
+            + ", ".join(VOICE_CYCLE)
+            + "\nAudition one: python scripts/generate_audiobook.py "
+            "--voice <name> --voice-sample"
+        )
         return 0
 
     try:

@@ -15,8 +15,8 @@ use nrg_core::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrien
 use nrg_core::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    ImageFit, LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, TextRun, Ui, UiEvent, WidgetId,
-    WidgetKind, WidgetProperty, WidgetSpec,
+    ImageFit, LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, TextRun, TrayIconId,
+    TrayIconSpec, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// One frame of the scripted modal-loop stack (TEST-006, B-520).
@@ -224,6 +224,28 @@ pub mod windowed_fixture {
     }
 }
 
+/// Mock state representation of an active system tray icon (B-957).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MockTrayIconState {
+    pub id: TrayIconId,
+    pub tooltip: String,
+    pub menu: Option<MenuId>,
+    pub visible: bool,
+    pub icon_bytes: Option<Vec<u8>>,
+}
+
+impl From<&TrayIconSpec> for MockTrayIconState {
+    fn from(spec: &TrayIconSpec) -> Self {
+        Self {
+            id: spec.id,
+            tooltip: spec.tooltip.clone(),
+            menu: spec.menu,
+            visible: spec.visible,
+            icon_bytes: spec.icon_bytes.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct MockBackend {
     pub created: HashMap<WidgetId, WidgetSpec>,
@@ -296,6 +318,8 @@ pub struct MockBackend {
     pub menu_shortcuts: HashMap<MenuItemId, String>,
     pub clipboard: Option<String>,
     pub context_menus: HashMap<WidgetId, MenuId>,
+    /// Active system tray icons registered with this backend (B-957).
+    pub tray_icons: HashMap<TrayIconId, MockTrayIconState>,
     /// Requests recorded by `show_confirm_dialog`: `(token, title, message)`.
     pub confirm_requests: Vec<(u64, String, String)>,
     /// Per-window close-request interception flags (PA-101f); a guarded
@@ -2216,6 +2240,38 @@ impl Backend for MockBackend {
             spec.kind,
             WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
         ))
+    }
+
+    fn create_tray_icon(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
+        self.tray_icons
+            .insert(spec.id, MockTrayIconState::from(spec));
+        Ok(spec.id)
+    }
+
+    fn destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()> {
+        self.tray_icons.remove(&id);
+        Ok(())
+    }
+
+    fn set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()> {
+        if let Some(state) = self.tray_icons.get_mut(&id) {
+            state.tooltip = tooltip.to_owned();
+        }
+        Ok(())
+    }
+
+    fn set_tray_icon_menu(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()> {
+        if let Some(state) = self.tray_icons.get_mut(&id) {
+            state.menu = menu;
+        }
+        Ok(())
+    }
+
+    fn set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
+        if let Some(state) = self.tray_icons.get_mut(&id) {
+            state.visible = visible;
+        }
+        Ok(())
     }
 }
 
