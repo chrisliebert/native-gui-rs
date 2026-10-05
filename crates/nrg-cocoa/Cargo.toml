@@ -18,3 +18,9 @@ objc2 = { workspace = true }
 objc2-foundation = { workspace = true }
 objc2-app-kit = { workspace = true }
 taffy = { workspace = true }
+
+[features]
+# B-906/B-909: opt-in live E2E adapter. Enables the `Backend::e2e_*`
+# overrides in src/lib.rs, which surface semantic-native operations and live
+# readback for widgets that are mapped and allocated.
+e2e = []

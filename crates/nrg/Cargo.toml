@@ -33,7 +33,15 @@ native-gui-rs = { path = "../nrg_shim", package = "native-gui-rs" }
 [features]
 default = ["serde"]
 serde = ["nrg-core/serde"]
-e2e = ["nrg-mock/e2e"]
+# Weak (`?/`) forwarding: the backend E2E adapter is enabled only when that
+# backend is also selected, so `--features gtk,e2e` (or win32/cocoa + e2e)
+# builds the native adapter while any other host stays unaffected.
+e2e = [
+    "nrg-mock/e2e",
+    "nrg-gtk?/e2e",
+    "nrg-win32?/e2e",
+    "nrg-cocoa?/e2e",
+]
 gtk = ["dep:nrg-gtk"]
 gtk-backend = ["gtk"]
 win32 = ["dep:nrg-win32"]
