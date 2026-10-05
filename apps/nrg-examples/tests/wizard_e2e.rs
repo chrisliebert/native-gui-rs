@@ -238,15 +238,21 @@ impl WizardAppState {
                         self.state.set_card(text);
                     }
                 }
-                UiEvent::CheckboxToggled { widget_id, checked } => {
+                UiEvent::Toggled { widget_id, checked } => {
                     if *widget_id == self.agree_checkbox {
                         self.state.set_agreed(*checked);
                     }
                 }
-                UiEvent::ItemSelected { widget_id, index } => {
+                UiEvent::SelectionChanged {
+                    widget_id,
+                    index,
+                    ..
+                } => {
                     if *widget_id == self.plan_list {
-                        if let Some(&plan) = Plan::ALL.get(*index) {
-                            self.state.set_plan(plan);
+                        if let Some(idx) = index {
+                            if let Some(&plan) = Plan::ALL.get(*idx) {
+                                self.state.set_plan(plan);
+                            }
                         }
                     }
                 }
@@ -358,7 +364,7 @@ fn run_wizard_paid_plan_billing_scenario(ctx: &mut ScenarioContext) -> GuiResult
 
     ctx.step("Select Pro paid plan");
     let plan_list_elem = ctx.driver.expect_one(&Locator::id(app.plan_list))?;
-    plan_list_elem.select_index(ctx.driver, 1)?;
+    plan_list_elem.select(ctx.driver, 1)?;
     app.sync(ctx)?;
     assert_eq!(app.state.plan(), Plan::Pro);
 
