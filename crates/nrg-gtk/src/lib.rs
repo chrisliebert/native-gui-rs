@@ -1504,6 +1504,15 @@ fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
     }
 }
 
+fn queue_resize_tree(widget: &gtk::Widget) {
+    widget.queue_resize();
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        child = current.next_sibling();
+        queue_resize_tree(&current);
+    }
+}
+
 /// TEMP DIAGNOSTIC (remove): prints the GTK allocation tree when NRG_TRACE_LAYOUT is set.
 fn trace_layout_enabled() -> bool {
     std::env::var_os("NRG_TRACE_LAYOUT").is_some()
@@ -4022,6 +4031,9 @@ impl Backend for GtkBackend {
                     }
                     if size.0 > 0 && size.1 > 0 && size != last_size.get() {
                         last_size.set(size);
+                        if let Some(host) = window.child() {
+                            queue_resize_tree(&host);
+                        }
                         resize_events
                             .borrow_mut()
                             .push_back(UiEvent::WindowResized {
@@ -6600,12 +6612,12 @@ impl Backend for GtkBackend {
             let v_policy = container.scroller.vscrollbar_policy();
             container.scroller.set_policy(
                 if h_policy == gtk::PolicyType::Never {
-                    gtk::PolicyType::Never
+                    gtk::PolicyType::External
                 } else {
                     h_policy
                 },
                 if v_policy == gtk::PolicyType::Never {
-                    gtk::PolicyType::Never
+                    gtk::PolicyType::External
                 } else {
                     v_policy
                 },
