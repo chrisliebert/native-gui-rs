@@ -124,6 +124,17 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo test -p nrg-examples --features e2e
 
+      # B-910: crates/nrg/tests/e2e_gallery_scenarios.rs now has [[test]]
+      # + required-features = ["e2e"] (B-900). The only prior e2e step targeted
+      # nrg-examples; add the nrg-package Mock-cell lane (3 tests) so the
+      # gallery scenarios execute in CI. Decision: full `cargo test -p nrg
+      # --features e2e` (covers e2e_gallery_scenarios + any future nrg e2e
+      # targets); gtk_* OS-gated targets remain documented in test-plan.md as
+      # "explicit invocation required on matching host or they report 0-test OK".
+      - name: Run nrg E2E gallery scenarios (B-910)
+        if: matrix.backend == 'mock'
+        run: cargo test -p nrg --features e2e
+
       # Backlog B-432 / IRB-006: the app walkthroughs under `examples/mock_*.rs`
       # are `main()` PASS/FAIL flows, so `cargo test --examples` never executes
       # them. Run the full Mock walkthrough suite on the Linux Mock cell so a

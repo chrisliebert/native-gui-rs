@@ -1632,7 +1632,7 @@ record](../decisions/cap-026-gpu-surface-contract.md) and
 
 ## `RichText` styled-text widget (MD-003, epic B-792)
 
-Design source: [MarkPad PRD](../prds/prd-markpad.md) §7. Status: **planned** — no backend implements it yet.
+Design source: [MarkPad PRD](../prds/prd-markpad.md) §7. Status: **delivered** (Mock + GTK4 + Win32 + Cocoa; B-795–B-798, B-800).
 
 - **Kind:** `WidgetKind::RichText` — an editable multi-line text control whose text is plain UTF-8 and whose presentation is a list of `TextRun { range, style }` byte ranges with a `TextStyle` (bold, italic, underline, strikethrough, monospace, scale, foreground/background, dimmed, indent, link).
 - **Contract:** `Ui::set_rich_text_runs` never mutates text, caret, or selection (offset-stable restyling); runs layer in order; ranges must fall on UTF-8 boundaries and backends convert to native units. `UiEvent::TextChanged` and selection events match `TextArea`.
