@@ -77,3 +77,11 @@ required-features = ["cocoa-backend"]
 [[test]]
 name = "win32_contracts"
 required-features = ["windows-backend"]
+
+# B-910: third instance of the B-899/B-900 silent-vacuity class. The file-level
+# `#![cfg(feature = "e2e")]` in e2e_gallery_scenarios.rs deletes all 3 gallery
+# scenario tests when the feature is absent, and an explicit run reported
+# `running 0 tests; ok` (exit 0). required-features makes that a hard error.
+[[test]]
+name = "e2e_gallery_scenarios"
+required-features = ["e2e"]

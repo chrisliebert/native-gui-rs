@@ -17,8 +17,13 @@ Canonical current platform/backend test matrix for `nrg`. This document is the s
 The opt-in `e2e` feature provides shared-graph locators, session-bound handles,
 per-operation capabilities and exact input-fidelity refusal. Mock actions
 remain `Simulated`. GTK button clicks, committed text insertion and checkbox
-changes use native controls/signals and report `SemanticNative`; editable
-observations read live controls, not stale shared metadata. Win32 currently
+changes were demonstrated pre-split against native controls/signals reporting
+`SemanticNative`; **at HEAD those adapters are unreachable** because `nrg-gtk`
+and `nrg-cocoa` do not declare the `e2e` feature and their gated blocks import a
+non-existent `nrg_core::e2e` module (phd-review 2026-10-05d; B-906/B-909), so
+the Xvfb fixture below cannot pass and `gtk_e2e_contract` is not runnable until
+B-911 closes. Editable observations read live controls, not stale shared
+metadata. Win32 currently
 implements button `BM_CLICK` only (cross-target compilation, runtime pending).
 Cocoa and unmapped operations return explicit unsupported errors. Hardware
 input is not supported; readiness failures currently error without auto-wait.
