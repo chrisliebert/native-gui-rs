@@ -7,6 +7,7 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Fixed
+- Restored the WYSIWYG builder application (B-884): commit `9c14dea` had replaced the real bodies of `apps/nrg-builder/src/main.rs` (615 to 15 lines), `apps/nrg-examples/examples/gui_wysiwyg_editor.rs` (1664 to 13), `apps/nrg-examples/examples/mock_wysiwyg_editor.rs` (973 to 17) and `book/part-5-case-studies/ch-32-wysiwyg-builder.md` (385 to 12) with stubs that claimed the logic had moved into a reusable `nrg_builder` library — no logic was moved anywhere, and the added `apps/nrg-builder/src/lib.rs` did not compile (9x E0433 `taffy`), so `cargo test` and `cargo check --examples` both exited 101. The sources are restored from the pre-corruption revision and the orphan lib target is gone; the intended library extraction is tracked as B-886 and the gutted book chapter as B-885.
 - Skill-tree drift (B-849): `.agents/skills/` (the runtime-discovered copy) had
   stale `add-widget` guidance (`DatePicker` as `gtk::Entry`, no `Calendar` row)
   while the code implements `GtkMenuButton` + popover `GtkCalendar` (B-351) and a
@@ -27,6 +28,8 @@ The format is based on Keep a Changelog.
 - Gallery verifier hermeticity (B-876): `--verify` builds and validates in memory without rewriting the manifest, gallery or examples-index, and the examples-index link loop now asserts a manifest-derived minimum count instead of passing vacuously.
 
 ### Added
+- Content-mass shrink guard (B-888): `scripts/check_content_shrink.py` scans the newest commit (or `--scan-last N`) for tracked text files that lost more than half their lines with no rename/copy and no matching rewrite while still present in the tree — the stub-style replacement the signature guard in `check_corruption.py` cannot see, as demonstrated by `9c14dea`. Incidents already triaged and repaired are listed in `scripts/content-shrink-allowlist.txt` and reported as `known`. Wired into `check_all.py`, the CI hygiene job, and its own fixture suite.
+- Builder build gate (B-887): CI now runs `cargo check -p nrg-builder --all-targets` on the Mock cells, because `apps/nrg-builder` is a workspace member but not in `default-members` and was therefore outside `cargo nextest run` and `cargo clippy --all-targets` entirely.
 - Placeholder-content corruption guard: `scripts/check_corruption.py` fails when a tracked text file's body has been replaced by a note that merely promises the real content survives (or an ellipsis placeholder is left in Rust source). A finding is a **P0** — restore from the revision that predates the corrupting commit, never patch the stub. Wired into `check_all.py`, CI, and the `dev-cycle` skill, which now checks and repairs corruption at Phase 0 and after every wave.
 - Mock virtual-model retention (B-871): `MockBackend::set_data_grid_model` retains the model and exposes row/column counts, so virtual fixtures can be hosted headlessly.
 - CI checks (B-880): a `cargo check -p nrg-core --all-targets --all-features` step so the restored nrg-core test targets cannot go dark again.

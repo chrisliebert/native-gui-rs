@@ -346,3 +346,21 @@
   114,152 words ≈ 380.5 pages, which `python scripts/check_book.py --pages`
   reproduces exactly.
 - Verification: `python scripts/check_book.py` (0 issues).
+
+### Content-loss guard coverage (2026-10-04 UTC, dev-cycle iteration 1)
+
+- Trigger: the iteration-1 P0 (B-884). Commit `9c14dea` deleted the WYSIWYG
+  builder and two of its examples and replaced them with plausible refactor
+  prose; `scripts/check_corruption.py` reported "OK" because the replacements
+  used none of its placeholder idioms. B-888 added
+  `scripts/check_content_shrink.py` (a content-mass shrink guard, with
+  `scripts/content-shrink-allowlist.txt` recording triaged history, its own
+  fixtures, and wiring into `check_all.py` and the CI hygiene job); B-887 added
+  the `apps/nrg-builder` CI check step that the gutted crate had slipped past.
+- `part-6-contributing-and-future/ch-34-working-in-the-repo.md` now describes
+  both guards and the P0 repair rule (read the good bytes from the
+  pre-corruption revision, never patch the stub); the chapter-34 row in
+  `book/meta/SOURCES.md` lists `scripts/check_corruption.py` and
+  `scripts/check_content_shrink.py`.
+- Verification: `python scripts/check_book.py` (0 issues);
+  `python scripts/check_all.py` (20/20 checks).

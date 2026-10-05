@@ -110,6 +110,16 @@ agent sessions (Chapter 35's workstreams assume it). The protocol, compressed:
   (cell counts, unique IDs, valid status/priority, single contiguous table, claim
   freshness, resolved references); `--fix` repairs malformed rows. The checker has
   its own fixture tests (`check_backlog_test.py`).
+- **Content loss is guarded twice.** `scripts/check_corruption.py` fails on the
+  placeholder idioms a truncated write leaves behind (a promise that the original
+  content survives, an ellipsis-only `// ...`). `scripts/check_content_shrink.py`
+  covers the case that guard cannot see: a commit that deletes most of a file and
+  replaces it with plausible prose. It scans the newest commit for tracked text
+  files that lost more than half their lines with no rename and no matching
+  rewrite, reporting already-triaged history from
+  `scripts/content-shrink-allowlist.txt` as `known`. A finding from either guard is
+  a **P0**: repair by reading the good bytes from the revision that predates the
+  corrupting commit and writing the file back — never patch the stub.
 
 The backlog is not bureaucracy; it is the project's memory and its concurrency
 control in one file. When something is deferred, the deferral gets a row *with the
@@ -251,7 +261,8 @@ does not care who (or what) holds the claim — only that one holder owns one ro
 
 *Sources:* `AGENTS.md`, `CONTRIBUTING.md`, `docs/backlog.md`,
 `docs/guides/dev-cycle.md`,
-`scripts/check_backlog.py`, `scripts/check_example_coverage.py`,
+`scripts/check_backlog.py`, `scripts/check_corruption.py`,
+`scripts/check_content_shrink.py`, `scripts/check_example_coverage.py`,
 `scripts/check_dx_metrics.py`, `.github/skills/*`, `.github/workflows/ci.yml`.
 
 **Next:** [Chapter 35 — The Road Ahead](ch-35-road-ahead.md) →
