@@ -15,7 +15,7 @@ three, and states exactly where native support stands today.
 - Applying themes and overrides: `set_theme`, `set_theme_mode`, `set_theme_override`.
 - Capability reporting: `ThemeCapabilities` and the `ThemeChanged` event.
 - Per-widget styling that exists today: background colors and platform notes.
-- Stock art: 26 roles, DPI and scale variants, portable vs native tiers.
+- Stock art: 40 roles, DPI and scale variants, portable vs native tiers.
 - The localization model (`crates/nrg-core/src/i18n.rs`): locales, message catalogs, and fallback chains.
 - Deterministic CLDR plural selection: cardinal and ordinal rules across 6 language families.
 - Bidirectional text (BiDi), RTL directionality, and Unicode directional isolation (`isolate_text`).
@@ -167,11 +167,14 @@ with a two-tier provider.
 
 ### The portable tier
 
-**Twenty-six roles** (`IconRole::New`, `Open`, `Save`, `Close`, `Delete`, `Copy`,
+**Forty roles** resolve to **library-owned, deterministic art** on every backend.
+The original action set is `IconRole::New`, `Open`, `Save`, `Close`, `Delete`, `Copy`,
 `Paste`, `Undo`, `Redo`, `Refresh`, `Search`, `Preferences`, `Home`, `Folder`,
 `File`, `Information`, `Warning`, `Error`, `Question`, `Help`, `Play`, `Stop`,
-`NavigateBack`, `NavigateForward`, `NavigateUp`, `Application`) resolve to
-**library-owned, deterministic art** on every backend:
+`NavigateBack`, `NavigateForward`, `NavigateUp`, `Application`; the formatting set
+added for the MarkPad editor is `FormatBold`, `FormatItalic`, `FormatStrikethrough`,
+`FormatCode`, `FormatHeading`, `ListBulleted`, `ListNumbered`, `ListTask`, `Quote`,
+`InsertLink`, `InsertImage`, `InsertTable`, `InsertRule`, and `ThemeToggle`:
 
 ```rust
 let icon = ui.stock_icon(IconRole::Save, IconSize::Small);        // 16 logical px
@@ -247,6 +250,18 @@ being limited to the smaller legacy named-image set.
 ui.set_icon(open_btn, Some(IconRole::Open)).expect("open icon");
 ui.set_icon(save_btn, Some(IconRole::Save)).expect("save icon");
 ```
+
+The CSV workbench (`examples/common/csv_editor/shell.rs`) is the app-scale
+reference for this path: one `button_icons` table binds a role to all fourteen
+art-capable commands in its toolbar rows — `Open` for the file chooser, `Save` for
+the filtered export, `NavigateBack`/`NavigateForward` for paging, `Search` for the
+filter, `Refresh` for the view reset, `Undo`/`Redo`/`Copy`/`Paste` for the edit
+row, and `InsertTable`/`Play`/`ListNumbered`/`ListTask` for the import
+confirmation, cell apply, column sort, and validation buttons. The shell applies
+the table after `render`, tolerates a lane that reports `UnsupportedCapability`
+with a single note in its status line rather than a failed build, and the headless
+`mock_csv_editor` walkthrough asserts every role against both the shared `WidgetSpec`
+and the backend's own record.
 
 ## Localization and internationalization
 
@@ -630,10 +645,12 @@ pub fn render_status_message(l10n: &Localizer, count: i64, bytes: i64, filename:
 - Background colors are the one fully shared per-widget styling primitive; Win32
   paints via `WM_CTLCOLOR*` brushes, GTK via CSS — expect platform-owned details to
   differ.
-- Stock art: 26 roles, two sizes, integer scales, theme-aware palettes, deterministic
+- Stock art: 40 roles, two sizes, integer scales, theme-aware palettes, deterministic
   bytes on every backend; native OS icons are an optional, capability-reported,
   refusal-on-absence tier (Win32 shell stock icons, GTK theme lookup with symbolic
-  fallbacks, Cocoa SF Symbols with named-asset fallbacks).
+  fallbacks, Cocoa SF Symbols with named-asset fallbacks). Buttons and file-chooser
+  dialogs compose the art beside their label through `set_icon`; the CSV workbench
+  applies one role table to its whole command surface.
 - "Supported" always means what the capability report says — read it, don't assume
   it.
 
