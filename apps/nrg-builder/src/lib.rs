@@ -16,7 +16,10 @@ pub mod wysiwyg;
 
 pub use wysiwyg::{
     commands::{EditorCommand, History, PropField, PropValue},
-    document::{DesignDocument, DesignNode, Direction, LayoutProps, NodeId, Rgb, ValidationError},
+    document::{
+        validate_node, validate_structure, DesignDocument, DesignNode, Direction, LayoutProps,
+        NodeId, Rgb, ValidationError,
+    },
     interaction::Interaction,
     journal::{Autosave, Recovery, Snapshot},
     json,
@@ -34,9 +37,18 @@ pub use taffy::prelude::Size;  // used by LayoutProps
 
 #[cfg(test)]
 mod tests {
-    // Placeholder for library-level unit tests (B-886 follow-on).
+    use super::*;
+
     #[test]
     fn library_smoke() {
-        assert!(true);
+        let shell = EditorShell::new();
+        assert!(!shell.is_dirty(), "Newly initialized shell must not be dirty");
+        assert!(shell.selected_id().is_none(), "Newly initialized shell has no selection");
+        assert_eq!(shell.active_document().nodes().count(), 1, "Root document has one node");
+        let root = shell.active_document().root();
+        assert_eq!(root.kind(), WidgetKind::Window);
+
+        let errors = validate_structure(shell.active_document());
+        assert!(errors.is_empty(), "Fresh default document has zero validation errors");
     }
 }

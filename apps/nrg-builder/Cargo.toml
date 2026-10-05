@@ -19,6 +19,10 @@ gtk-backend = ["nrg/gtk-backend"]
 windows-backend = ["nrg/windows-backend"]
 cocoa-backend = ["nrg/cocoa-backend"]
 
+[lib]
+name = "nrg_builder"
+path = "src/lib.rs"
+
 [[bin]]
 name = "nrg-builder"
 path = "src/main.rs"
