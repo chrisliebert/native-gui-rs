@@ -1,6 +1,6 @@
-//! # Deprecated: `nrg` is now `nrg`
+//! # Deprecated: `native-gui-rs` is now `nrg`
 //!
-//! The `nrg` project has been rebranded to **NRG** (Native Rust GUI).
+//! The `native-gui-rs` project has been rebranded to **NRG** (Native Rust GUI).
 //! This crate re-exports the complete `nrg` API so existing projects continue
 //! to compile seamlessly.
 //!
@@ -13,7 +13,7 @@
 
 #![deprecated(
     since = "1.0.0",
-    note = "nrg has been rebranded to nrg v1.0.0. Please update your dependencies to 'nrg = \"1.0\"'."
+    note = "native-gui-rs has been rebranded to nrg v1.0.0. Please update your dependencies to 'nrg = \"1.0\"'."
 )]
 
 pub use nrg::*;

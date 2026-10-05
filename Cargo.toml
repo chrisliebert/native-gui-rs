@@ -11,7 +11,6 @@ members = [
   "apps/nrg-examples",
   "tools/mcp",
   "tools/size-probe",
-  "crates/nrg_shim",
 ]
 default-members = [
   "crates/nrg",

@@ -560,6 +560,29 @@ impl WidgetKind {
     pub fn requires_property(self, property: WidgetProperty) -> bool {
         property.supports(self)
     }
+
+    /// Checks whether this widget kind represents a top-level window or dialog surface (B-948).
+    pub fn is_window_like(self) -> bool {
+        matches!(
+            self,
+            WidgetKind::Window
+                | WidgetKind::AlertDialog
+                | WidgetKind::FileChooserDialog
+                | WidgetKind::ColorDialog
+                | WidgetKind::FontDialog
+        )
+    }
+
+    /// Checks whether this widget kind represents a dialog surface.
+    pub fn is_dialog(self) -> bool {
+        matches!(
+            self,
+            WidgetKind::AlertDialog
+                | WidgetKind::FileChooserDialog
+                | WidgetKind::ColorDialog
+                | WidgetKind::FontDialog
+        )
+    }
 }
 
 /// A Gregorian calendar date with year, month (1..=12), and day (1..=31) (CAP-024).
