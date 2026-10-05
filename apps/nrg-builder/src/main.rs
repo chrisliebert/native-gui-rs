@@ -1,7 +1,3 @@
-use nrg_builder::wysiwyg::shell::EditorShell;
-use nrg_builder::wysiwyg::document::DesignDocument;
-use nrg_builder::wysiwyg::workspace::Workspace;
-use nrg_builder::wysiwyg::strings::LocaleStore;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
