@@ -1,5 +1,4 @@
 #[path = "../examples/common/csv_editor/mod.rs"]
-#[allow(dead_code)]
 mod csv_editor;
 
 use csv_editor::document::{ApplyResult, CellEdit, CsvEditorDocument, DocumentError};

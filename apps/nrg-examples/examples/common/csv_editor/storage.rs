@@ -1050,6 +1050,38 @@ mod tests {
     }
 
     #[test]
+    fn lru_cache_contains_mutate_remove_and_clear() {
+        let mut cache = BoundedLruCache::new(2);
+        assert!(cache.is_empty());
+        assert!(!cache.contains_key(&"a"));
+
+        cache.put("a", 1);
+        assert!(!cache.is_empty());
+        assert!(cache.contains_key(&"a"));
+        assert!(!cache.contains_key(&"b"));
+
+        // get_mut hands back a mutable reference and refreshes recency.
+        if let Some(value) = cache.get_mut(&"a") {
+            *value = 11;
+        }
+        assert_eq!(cache.peek(&"a"), Some(&11));
+
+        // remove returns the stored value and drops the key; a second remove is None.
+        assert_eq!(cache.remove(&"a"), Some(11));
+        assert!(!cache.contains_key(&"a"));
+        assert_eq!(cache.remove(&"a"), None);
+
+        cache.put("b", 2);
+        cache.put("c", 3);
+        assert_eq!(cache.len(), 2);
+
+        // clear empties every internal structure.
+        cache.clear();
+        assert!(cache.is_empty());
+        assert_eq!(cache.len(), 0);
+    }
+
+    #[test]
     fn checked_64_bit_offset_safety_and_large_values() {
         // SourceOffset and RecordId can represent large 64-bit offsets > 4 GiB
         let large_offset = SourceOffset::new(0x2_8000_0000); // 10 GiB
