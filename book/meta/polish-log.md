@@ -381,3 +381,22 @@
   paragraph on the two corruption guards.
 - Verification: `python scripts/check_book.py` (0 issues); `--pages` reproduces
   380.9 pp; `python scripts/check_mojibake.py` 270 files clean.
+
+### Containment for content destruction (2026-10-05 UTC, dev-cycle iteration 3 / B-895)
+
+- Trigger: the 2026-10-05 incidents, in which one live session gutted the
+  WYSIWYG builder, the CSV editor, the paint application and the
+  claim-evidence ledger across six commits and overwrote a manual restore within
+  30 seconds. The cycle's repair recipe was prose, so every restore had to be
+  re-derived from `git log --numstat` under time pressure.
+- Chapter 34's hygiene section now names `scripts/recover_worktree.py` - the
+  tool that performs the repair the guards describe - and states the containment
+  rule the incidents forced: when damage is still being produced by a live
+  session, probe for liveness, never trade blows, record a `P0` with the exact
+  restore command, escalate, and repair once the writer is quiet. The
+  chapter-34 row in `book/meta/SOURCES.md` lists the new script.
+- `book/meta/OUTLINE.md` re-measured: 55 files, **114,334 words ≈ 381.1 pages**
+  (Part VI 15.9 pp, from the expanded chapter 34).
+- Verification: `python scripts/check_book.py` (0 issues); `--pages` reproduces
+  381.1 pp; `python scripts/check_mojibake.py` 272 files clean;
+  `python scripts/check_all.py` 21/21.

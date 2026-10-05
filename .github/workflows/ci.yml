@@ -382,6 +382,10 @@ jobs:
         run: python3 scripts/check_content_shrink.py
       - name: Check content-shrink checker self-tests
         run: python3 scripts/check_content_shrink.py --self-test
+      # B-895: the recovery tool performs the repair the guards describe. Its
+      # fixtures prove the dry run writes nothing and the restore is byte-exact.
+      - name: Check recovery tool self-tests
+        run: python3 scripts/recover_worktree.py --self-test
       - name: Check claim-to-evidence ledger
         run: python3 scripts/check_claims.py
       - name: Check claim ledger self-tests

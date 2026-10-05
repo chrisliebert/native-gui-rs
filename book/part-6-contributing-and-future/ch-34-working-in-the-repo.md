@@ -120,6 +120,12 @@ agent sessions (Chapter 35's workstreams assume it). The protocol, compressed:
   `scripts/content-shrink-allowlist.txt` as `known`. A finding from either guard is
   a **P0**: repair by reading the good bytes from the revision that predates the
   corrupting commit and writing the file back — never patch the stub.
+  `python scripts/recover_worktree.py --auto` performs exactly that repair: it
+  resolves each flagged file's last healthy revision, restores it (including
+  damage that has already been committed), and re-runs both guards. When the
+  damage is still being produced by a live session, the cycle does not trade
+  blows with it — it probes for liveness, records a `P0` with the exact restore
+  command, escalates, and repairs once the writer is quiet.
 
 The backlog is not bureaucracy; it is the project's memory and its concurrency
 control in one file. When something is deferred, the deferral gets a row *with the
