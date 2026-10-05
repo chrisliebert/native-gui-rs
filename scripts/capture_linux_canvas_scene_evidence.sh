@@ -14,7 +14,8 @@ if [[ -z "${NGRS_SCREENSHOT_UNDER_XVFB:-}" ]]; then
     exit 1
   }
   export NGRS_SCREENSHOT_UNDER_XVFB=1
-  exec xvfb-run "${XVFB_ARGS[@]}" "$0" "$OUTPUT_DIR"
+  # `bash "$0"`: the script is not required to carry the exec bit in git.
+  exec xvfb-run "${XVFB_ARGS[@]}" bash "$0" "$OUTPUT_DIR"
 fi
 
 [[ -n "${DISPLAY:-}" ]] || { echo "DISPLAY is required under Xvfb" >&2; exit 1; }
