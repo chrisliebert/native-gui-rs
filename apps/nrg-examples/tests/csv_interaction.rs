@@ -1,12 +1,13 @@
+#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 #[path = "../examples/common/csv_editor/mod.rs"]
 mod csv_editor;
 
-#[cfg(feature = "gtk-backend")]
+#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 mod gtk_shell_tests {
     use super::csv_editor::shell::CsvEditorApp;
-    use native_gui_rs::app::{App, AppFlow};
-    use native_gui_rs::backend::linux_gtk::GtkBackend;
-    use native_gui_rs::{Ui, UiEvent};
+    use nrg::app::{App, AppFlow};
+    use nrg::backend::linux_gtk::GtkBackend;
+    use nrg::{Ui, UiEvent};
     use std::fs;
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -14,6 +15,7 @@ mod gtk_shell_tests {
 
     #[test]
     fn gtk_shell_applies_grid_commits_and_leaves_cancelled_edits_unchanged() {
+        gtk4::init().expect("GTK test display must be available");
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let path =
             std::env::temp_dir().join(format!("nrg-csv-gtk-shell-{}-{id}.csv", std::process::id()));

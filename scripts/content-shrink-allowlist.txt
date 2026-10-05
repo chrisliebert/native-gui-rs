@@ -41,3 +41,4 @@ d49815b  2026-10-05 incident 8 (same live writer): commit "chore: simplify CI an
 d08af437b crates/nrg-win32/src/lib.rs 2026-10-05 incident 10: crates/nrg-win32/src/lib.rs truncated in commit (11629 lines); restored to 23877 lines from 4b00a61be via recover_worktree.py
 d0f393714 docs/backlog.md 2026-10-05 B-896 archive_backlog_done: 45 completed rows archived to docs/archive/backlog-archive.md
 d41f4eacb crates/nrg-gtk/src/lib.rs 2026-10-05 incident 11: crates/nrg-gtk/src/lib.rs truncated in commit (12581 lines); restored to 12961 lines from 77dccf471 via recover_worktree.py
+f7029c09b crates/nrg-gtk/src/lib.rs 2026-10-05 incident 12: crates/nrg-gtk/src/lib.rs truncated in commit (12581 lines); restored to 12964 lines from 9db2e4393 with LinkLabel connect_activate_link fix
