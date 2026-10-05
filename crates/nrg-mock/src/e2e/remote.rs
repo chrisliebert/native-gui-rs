@@ -24,6 +24,10 @@ use nrg_core::widgets::{WidgetId, WidgetKind};
 use crate::e2e::{Driver, E2eBackend, Locator};
 
 #[cfg(feature = "serde")]
+use crate::e2e::{CaptureTarget, dump_widget_tree};
+#[cfg(feature = "serde")]
+use nrg_core::widgets::WidgetSpec;
+#[cfg(feature = "serde")]
 use serde_json::{json, Value};
 
 /// Standard base64 encoding alphabet without external dependencies.
@@ -920,6 +924,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn remote_driver_server_ping_and_tree() {
         let mut ui = Ui::new(MockBackend::default());
         let win = ui.create(WidgetKind::Window, Some("Remote Test")).unwrap();
@@ -948,6 +953,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn remote_driver_server_session_token_security() {
         let mut ui = Ui::new(MockBackend::default());
         let win = ui.create(WidgetKind::Window, Some("Secured Window")).unwrap();
@@ -971,6 +977,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn remote_driver_click_and_fill() {
         let mut ui = Ui::new(MockBackend::default());
         let win = ui.create(WidgetKind::Window, Some("Form Window")).unwrap();
@@ -997,6 +1004,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn remote_driver_screenshot_and_close() {
         let mut ui = Ui::new(MockBackend::default());
         let win = ui.create(WidgetKind::Window, Some("Screenshot Window")).unwrap();
@@ -1015,6 +1023,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn remote_driver_client_round_trip() {
         let mut ui = Ui::new(MockBackend::default());
         let win = ui.create(WidgetKind::Window, Some("Client Window")).unwrap();
@@ -1029,32 +1038,16 @@ mod tests {
         let mut req_buf = Vec::new();
         let resp_buf = Vec::new();
 
-        let mut client = RemoteDriverClient::new(Cursor::new(resp_buf), &mut req_buf)
+        let _client = RemoteDriverClient::new(Cursor::new(resp_buf), &mut req_buf)
             .with_token("token-xyz");
 
         // Format a request from client to string
-        let ping_req = json!({
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "Ping",
-            "params": {},
-            "token": "token-xyz"
-        }).to_string();
+        let ping_req = r#"{"jsonrpc":"2.0","id":1,"method":"Ping","params":{},"token":"token-xyz"}"#;
 
-        let resp_str = server.handle_line(&ping_req);
+        let resp_str = server.handle_line(ping_req);
         assert!(resp_str.contains("\"pong\":true"));
 
-        let find_req = json!({
-            "jsonrpc": "2.0",
-            "id": 2,
-            "method": "FindWidget",
-            "params": {
-                "locator": {
-                    "kind": "Button"
-                }
-            },
-            "token": "token-xyz"
-        }).to_string();
+        let find_req = r#"{"jsonrpc":"2.0","id":2,"method":"FindWidget","params":{"locator":{"kind":"Button"}},"token":"token-xyz"}"#;
 
         let find_resp = server.handle_line(&find_req);
         assert!(find_resp.contains("\"found\":true"));

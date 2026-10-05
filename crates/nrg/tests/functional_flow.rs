@@ -3058,3 +3058,45 @@ Text after image"))
         nrg::error::GuiError::UnsupportedWidget("set_rich_text_images")
     );
 }
+
+#[test]
+fn functional_capture_window_and_widget_rgba_synthetic_oracle() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Capture Test Window")).unwrap();
+    ui.set_size(window, 640, 480).unwrap();
+    let button = ui.create(WidgetKind::Button, Some("Capture Button")).unwrap();
+    ui.set_size(button, 120, 40).unwrap();
+    ui.attach(window, button).unwrap();
+    ui.show(window).unwrap();
+
+    // 1. Client area window capture
+    let (w, h, pixels) = ui.capture_window_rgba(window, false).expect("window client capture");
+    assert_eq!(w, 640);
+    assert_eq!(h, 480);
+    assert_eq!(pixels.len(), (w * h * 4) as usize);
+    // Non-zero pixels
+    assert!(pixels.iter().any(|&b| b > 0));
+
+    // 2. Decorated window capture
+    let (dw, dh, d_pixels) = ui.capture_window_rgba(window, true).expect("window decorated capture");
+    assert_eq!(dw, 640);
+    assert_eq!(dh, 510); // 480 + 30 titlebar decoration
+    assert_eq!(d_pixels.len(), (dw * dh * 4) as usize);
+
+    // 3. Child widget capture
+    let (bw, bh, b_pixels) = ui.capture_widget_rgba(button).expect("button widget capture");
+    assert_eq!(bw, 120);
+    assert_eq!(bh, 40);
+    assert_eq!(b_pixels.len(), (bw * bh * 4) as usize);
+
+    // 4. Reject window capture on non-window widget
+    let err = ui.capture_window_rgba(button, false).unwrap_err();
+    assert_eq!(err, nrg::error::GuiError::UnsupportedWidget("capture_window"));
+
+    // 5. Reject capture on non-existent widget
+    let non_existent = nrg::widgets::WidgetId(999_999);
+    let err_nf = ui.capture_window_rgba(non_existent, false).unwrap_err();
+    assert_eq!(err_nf, nrg::error::GuiError::WidgetNotFound(999_999));
+}

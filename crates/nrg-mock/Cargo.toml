@@ -20,7 +20,7 @@ serde_json = { workspace = true, optional = true }
 
 [features]
 default = []
-e2e = []
+e2e = ["serde"]
 serde = ["dep:serde", "dep:serde_json", "nrg-core/serde"]
 property-grid = ["nrg-core/property-grid"]
 windows-backend = []
