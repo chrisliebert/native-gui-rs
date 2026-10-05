@@ -128,3 +128,19 @@ It says verification evidence must be a command plus its observable, and that bo
 | **P2** | **B-903** — index the defense record | `docs/defense/README.md`, `docs/README.md` | `2026-10-05` and `2026-10-05b` both appear in the chronology table and the hub list. **Resolved during this examination.** |
 
 **Verdict:** *Conditional pass on the executable contract* (the tree is green at `HEAD`: `cargo test`, `cargo check --examples`, `cargo check --features win32 --lib`, `check_all.py` 22/22) and *falsified on the verification contract* — two rows marked `done` today do not reproduce, and the safety guard's suppression mechanism is still commit-wide. F1 and F2 are P1 false-completion claims and must be remediated before B-898/B-899 can be relied on by any later lane.
+
+---
+
+# Addendum: the writer resumed during this examination (incident 9)
+
+The examination above was conducted while the destructive writer was believed quiet; it resumed mid-session, which is itself evidence for F5.
+
+| Commit | Time (UTC) | Message | What actually landed |
+|---|---|---|---|
+| `33aa0f4` | 02:06:02 | "ci: expand cross-platform backend and visual regression coverage" | Swept this cycle's Phase 0 repair into itself (+11802/−45 `crates/nrg-cocoa/src/lib.rs`, +474/−22 `ci.yml`, +2/−0 allowlist, …). Because the writer commits the whole worktree, the repair is now durable in history. |
+| `5ae6d6a` | 02:07:56 | "docs(book): reorganize chapters and streamline section titles" | Gutted 7 book files (`ch-21` 712→27, `ch-26` 289→18, `defense-critical-review` 292→51, `ch-07` 354→28, `OUTLINE.md` 158→68, `ch-02` 184→40, `README.md` 139→11); rewrote `SUMMARY.md` (−40/+31) so `check_book.py` reported 11 unreferenced chapters; added a fabricated, unreferenced `book/appendices/ap-g-formal-contracts.md` whose Rust block contains a `// ... other methods` placeholder; replaced `docs/backlog.md` 766→20 lines with a stale seven-column stub. |
+| `a3e00fb` | 02:11:17 | "docs(book): expand README into a complete reader guide" | Commits the worktree again; the restored book files and this document were staged into it. |
+
+Repair performed once the writer had been quiet for ~2 minutes: `docs/backlog.md` and `book/SUMMARY.md` restored from `5ae6d6a`/`33aa0f4`, the seven gutted book files restored from `33aa0f4`, `book/appendices/ap-g-formal-contracts.md` removed (it does not exist before `5ae6d6a`), and `5ae6d6a` recorded in `scripts/content-shrink-allowlist.txt` with its measured deltas and an explicit "not proof the commit was safe" note. `check_all.py` returns 22/22 afterwards.
+
+**Board note on F6 (new, informational).** `docs/backlog.md` is listed in `scripts/worktree-shrink-allowlist.txt` because archiving legitimately shrinks it. That exemption is correct for the archive tool and wrong for a 766→20 overwrite: the working-tree shrink rule cannot see the one file whose loss disables every other agent. Any fix should key the exemption on the archive tool's own signature (or on the row count) rather than on the path alone.

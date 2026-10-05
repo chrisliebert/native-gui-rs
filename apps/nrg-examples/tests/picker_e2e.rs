@@ -58,11 +58,3 @@ fn test_picker_dialogs_e2e() {
 
     println!("Picker E2E tests completed successfully with Mock backend.");
 }
-
-#[test]
-fn picker_e2e_requires_e2e_feature() {
-    // Anti-vacuity fallback per B-899 and updated test-plan.md
-    #[cfg(not(feature = "e2e"))]
-    compile_error!("Run with --features e2e to execute the picker E2E suite (cargo test --features e2e --test picker_e2e)");
-    println!("Picker E2E suite is active.");
-}

@@ -70,3 +70,10 @@ harness = false
 name = "cocoa_contracts"
 harness = false
 required-features = ["cocoa-backend"]
+
+# B-900: without `windows-backend` this target compiles to an empty crate and
+# reports `running 0 tests; ok`. required-features turns that into a hard
+# cargo error so the suite cannot be mistaken for executed coverage.
+[[test]]
+name = "win32_contracts"
+required-features = ["windows-backend"]
