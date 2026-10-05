@@ -8269,7 +8269,14 @@ impl MacosBackend {
     }
 
     /// In-process click synthesis hook for an arbitrary AppKit control handle.
-    pub fn perform_click_view(view: id) -> GuiResult<()> {
+    ///
+    /// # Safety
+    ///
+    /// `view` must be `nil` or a live AppKit control the caller owns for the
+    /// duration of the call, and the call must run on the main thread: the
+    /// handle is messaged (`performClick:`) without any further validation, so
+    /// a dangling or mistyped pointer is undefined behaviour.
+    pub unsafe fn perform_click_view(view: id) -> GuiResult<()> {
         if view == nil {
             return Err(GuiError::Backend("Cocoa performClick: nil view".into()));
         }
@@ -8353,7 +8360,14 @@ impl MacosBackend {
     }
 
     /// In-process text insertion hook for an arbitrary AppKit view handle.
-    pub fn insert_text_view(view: id, text: &str) -> GuiResult<()> {
+    ///
+    /// # Safety
+    ///
+    /// `view` must be `nil` or a live AppKit view the caller owns for the
+    /// duration of the call, and the call must run on the main thread: the
+    /// handle is messaged (`insertText:`) without any further validation, so
+    /// a dangling or mistyped pointer is undefined behaviour.
+    pub unsafe fn insert_text_view(view: id, text: &str) -> GuiResult<()> {
         if text.contains('\0') {
             return Err(GuiError::Backend(
                 "e2e.invalid_argument: Cocoa text cannot contain NUL".into(),
@@ -8463,7 +8477,18 @@ impl MacosBackend {
     }
 
     /// In-process key down synthesis hook for an arbitrary AppKit view handle.
-    pub fn key_down_view(view: id, key: &str, modifiers: NSEventModifierFlags) -> GuiResult<()> {
+    ///
+    /// # Safety
+    ///
+    /// `view` must be `nil` or a live AppKit view the caller owns for the
+    /// duration of the call, and the call must run on the main thread: the
+    /// handle is messaged (`window`, `keyDown:`) without any further
+    /// validation, so a dangling or mistyped pointer is undefined behaviour.
+    pub unsafe fn key_down_view(
+        view: id,
+        key: &str,
+        modifiers: NSEventModifierFlags,
+    ) -> GuiResult<()> {
         if view == nil {
             return Err(GuiError::Backend("Cocoa keyDown: nil view".into()));
         }
@@ -8534,7 +8559,14 @@ impl MacosBackend {
     }
 
     /// Captures an AppKit panel (e.g. shared color, font, or file panel) in-process.
-    pub fn capture_panel_rgba(
+    ///
+    /// # Safety
+    ///
+    /// `panel` must be `nil` or a live AppKit panel the caller owns for the
+    /// duration of the call, and the call must run on the main thread: the
+    /// handle is messaged for its bounds and bitmap data without any further
+    /// validation, so a dangling or mistyped pointer is undefined behaviour.
+    pub unsafe fn capture_panel_rgba(
         panel: id,
         frame_inclusive: bool,
     ) -> GuiResult<(u32, u32, Vec<u8>)> {
@@ -8543,13 +8575,28 @@ impl MacosBackend {
     }
 
     /// In-process capture hook for an arbitrary AppKit view handle.
-    pub fn capture_view_rgba(view: id) -> GuiResult<(u32, u32, Vec<u8>)> {
+    ///
+    /// # Safety
+    ///
+    /// `view` must be `nil` or a live AppKit view the caller owns for the
+    /// duration of the call, and the call must run on the main thread: the
+    /// handle is messaged for its bounds and bitmap data without any further
+    /// validation, so a dangling or mistyped pointer is undefined behaviour.
+    pub unsafe fn capture_view_rgba(view: id) -> GuiResult<(u32, u32, Vec<u8>)> {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe { capture_view_rgba_internal(view) }
     }
 
     /// In-process capture hook for an AppKit window handle (including panels and sheets).
-    pub fn capture_window_handle_rgba(
+    ///
+    /// # Safety
+    ///
+    /// `window` must be `nil` or a live AppKit window/panel/sheet the caller
+    /// owns for the duration of the call, and the call must run on the main
+    /// thread: the handle is messaged for its frame and bitmap data without any
+    /// further validation, so a dangling or mistyped pointer is undefined
+    /// behaviour.
+    pub unsafe fn capture_window_handle_rgba(
         window: id,
         frame_inclusive: bool,
     ) -> GuiResult<(u32, u32, Vec<u8>)> {
@@ -12800,16 +12847,19 @@ mod tests {
 
     #[test]
     fn cocoa_capture_and_input_synthesis_reject_nil_and_invalid_inputs() {
-        assert!(MacosBackend::capture_view_rgba(nil).is_err());
-        assert!(MacosBackend::capture_window_handle_rgba(nil, false).is_err());
-        assert!(MacosBackend::capture_window_handle_rgba(nil, true).is_err());
-        assert!(MacosBackend::perform_click_view(nil).is_err());
-        assert!(MacosBackend::key_down_view(nil, "a", NSEventModifierFlags::empty()).is_err());
+        // SAFETY: every handle below is `nil` (the documented "no object" value these hooks answer with a typed error), so no pointer is dereferenced.
+        unsafe {
+            assert!(MacosBackend::capture_view_rgba(nil).is_err());
+            assert!(MacosBackend::capture_window_handle_rgba(nil, false).is_err());
+            assert!(MacosBackend::capture_window_handle_rgba(nil, true).is_err());
+            assert!(MacosBackend::perform_click_view(nil).is_err());
+            assert!(MacosBackend::key_down_view(nil, "a", NSEventModifierFlags::empty()).is_err());
 
-        // NUL byte rejection in insert_text_view
-        let err = MacosBackend::insert_text_view(nil, "hello\0world");
-        assert!(err.is_err());
-        assert!(MacosBackend::insert_text_view(nil, "valid").is_err());
+            // NUL byte rejection in insert_text_view
+            let err = MacosBackend::insert_text_view(nil, "hello\0world");
+            assert!(err.is_err());
+            assert!(MacosBackend::insert_text_view(nil, "valid").is_err());
+        }
     }
 
     #[test]
@@ -12862,12 +12912,12 @@ mod tests {
         assert!(!tray_bytes_look_encoded(b"\x00\x00\x00"));
 
         // Raw straight-alpha RGBA (the shared `StockIcon` layout).
-        assert_eq!(tray_rgba_side(&vec![0u8; 16 * 16 * 4]), Some(16));
+        assert_eq!(tray_rgba_side(&[0u8; 16 * 16 * 4]), Some(16));
         assert_eq!(tray_rgba_side(&[0u8; 4]), Some(1));
         assert_eq!(tray_rgba_side(&[]), None);
         // Not a whole pixel, not a square, and beyond the sanity cap.
         assert_eq!(tray_rgba_side(&[0u8; 7]), None);
-        assert_eq!(tray_rgba_side(&vec![0u8; 3 * 4 * 4]), None);
+        assert_eq!(tray_rgba_side(&[0u8; 3 * 4 * 4]), None);
         assert_eq!(
             tray_rgba_side(&vec![
                 0u8;

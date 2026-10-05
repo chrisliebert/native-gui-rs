@@ -2705,6 +2705,23 @@ impl GtkBackend {
         host
     }
 
+    /// The positioned layer of the container that owns `content`, but only
+    /// when that container already pins app-positioned children (B-970).
+    ///
+    /// Unlike [`Self::positioned_layer_for_content`] this never enables
+    /// positioning mode, so a container whose children are all flow children
+    /// keeps its native box layout.
+    fn enabled_positioned_layer_for_content(&self, content: &gtk::Box) -> Option<gtk::Fixed> {
+        self.widgets.values().find_map(|widget| match widget {
+            NativeWidget::Container(container) | NativeWidget::GroupBox(container)
+                if container.content == *content && container.positioning_enabled =>
+            {
+                Some(container.positioned_layer.clone())
+            }
+            _ => None,
+        })
+    }
+
     fn positioned_layer_for_content(&mut self, content: &gtk::Box) -> Option<gtk::Fixed> {
         self.widgets.values_mut().find_map(|widget| match widget {
             NativeWidget::Container(container) | NativeWidget::GroupBox(container)
@@ -7142,11 +7159,33 @@ impl Backend for GtkBackend {
         if self.widget_positions.contains_key(&widget_id) {
             return Ok(());
         }
-        let child_native = widget.widget();
+        let child_native = widget.widget().clone();
         if let Some(parent) = child_native.parent() {
-            if let Ok(fixed) = parent.downcast::<gtk::Fixed>() {
-                fixed.move_(child_native, x as f64, y as f64);
+            if let Ok(fixed) = parent.clone().downcast::<gtk::Fixed>() {
+                fixed.move_(&child_native, x as f64, y as f64);
                 self.refresh_fixed_content_extent(&fixed);
+                return Ok(());
+            }
+            // B-970: a container that pins app-positioned children in its
+            // fixed layer still has to place its *flow* children at the
+            // shared layout's computed position. Left in the flow overlay
+            // box, a stretched flow child (a `TextArea` panel with
+            // `flex_grow`) filled the whole overlay, painted its background
+            // over the positioned layer and swallowed every pointer pick
+            // meant for the controls underneath - `gui_keyboard` rendered
+            // only the top 57 px and could not be typed into. Only
+            // containers that already have a positioned layer are promoted;
+            // a pure flow container keeps its native box layout.
+            if let Ok(content) = parent.downcast::<gtk::Box>() {
+                if let Some(positioned_layer) = self.enabled_positioned_layer_for_content(&content)
+                {
+                    content.remove(&child_native);
+                    sync_overlay_content_targeting(&content);
+                    child_native.set_margin_start(0);
+                    child_native.set_margin_top(0);
+                    positioned_layer.put(&child_native, x as f64, y as f64);
+                    self.refresh_fixed_content_extent(&positioned_layer);
+                }
             }
         }
         Ok(())
