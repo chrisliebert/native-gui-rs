@@ -295,10 +295,9 @@ E2E scenarios adapt automatically to the active backend specified by the `NRG_E2
 In GitHub Actions workflows:
 ```yaml
 # Linux Headless GTK Run
-- name: Run GTK E2E Scenarios
-  run: xvfb-run --auto-servernum cargo test --features "e2e,gtk-backend" --test e2e_reference_suites
-  env:
-    NRG_E2E_BACKEND: gtk
+- name: Run GTK native E2E contract (B-911)
+  if: matrix.backend == 'gtk'
+  run: xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture
 
 # Windows Native Win32 Run
 - name: Run Win32 E2E Scenarios
@@ -306,3 +305,13 @@ In GitHub Actions workflows:
   env:
     NRG_E2E_BACKEND: win32
 ```
+
+  The GTK step above is wired in `.github/workflows/ci.yml` and passed locally on
+  2026-10-05 under WSL Ubuntu-24.04, GTK 4.14.5 and Xvfb after B-909/B-918 repairs.
+  Its single `gtk_native_contracts` test runs native invariants and the
+  `e2e_native_actions_use_signals_and_live_readback` helper on one thread to avoid
+  GTK main-context initialization races. The helper prints its named pass result;
+  do not use its name as a Cargo test filter. This proves semantic native
+  click/type/check and live readback, not hardware input or full native parity.
+  The Win32 reference-suite snippet remains an integration example, not evidence
+  that this GTK contract or the repository CI runs Win32 native reference suites.

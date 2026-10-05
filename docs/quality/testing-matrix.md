@@ -17,20 +17,17 @@ Canonical current platform/backend test matrix for `nrg`. This document is the s
 The opt-in `e2e` feature provides shared-graph locators, session-bound handles,
 per-operation capabilities and exact input-fidelity refusal. Mock actions
 remain `Simulated`. GTK button clicks, committed text insertion and checkbox
-changes were demonstrated pre-split against native controls/signals reporting
-`SemanticNative`; **at HEAD those adapters are unreachable** because `nrg-gtk`
-and `nrg-cocoa` do not declare the `e2e` feature and their gated blocks import a
-non-existent `nrg_core::e2e` module (phd-review 2026-10-05d; B-906/B-909), so
-the Xvfb fixture below cannot pass and `gtk_e2e_contract` is not runnable until
-B-911 closes. Editable observations read live controls, not stale shared
-metadata. Win32 currently
+changes report `SemanticNative` against native controls/signals. The repaired
+adapter and facade feature wiring (B-909/B-918) passed the contract below on
+2026-10-05 under WSL Ubuntu-24.04, GTK 4.14.5 and Xvfb (B-911).
+Editable observations read live controls, not stale shared metadata. Win32 currently
 implements button `BM_CLICK` only (cross-target compilation, runtime pending).
 Cocoa and unmapped operations return explicit unsupported errors. Hardware
 input is not supported; readiness failures currently error without auto-wait.
 
 ```bash
 cargo test --features e2e e2e::tests
-xvfb-run -a cargo test --features e2e,gtk-backend --test gtk_contracts e2e_native_actions_use_signals_and_live_readback -- --test-threads=1
+xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture
 ```
 
 The same commands are exposed to agent tooling as allowlisted `ngrs-mcp`
@@ -40,6 +37,12 @@ lanes: `e2e_lib_tests` (`cargo test --features e2e --lib`),
 Linux-only `gtk_e2e_contract` (the Xvfb GTK fixture above). `verification_plan`
 routes `crates/nrg-mock/src/e2e.rs`/`crates/nrg-mock/src/e2e/**` and `crates/nrg/tests/e2e_*.rs` to them, and
 `run_lane` executes one with a pinned cwd, timeout, and capped output.
+
+The GTK CI cell explicitly runs this command. The single `gtk_native_contracts`
+test runs native invariants and `e2e_native_actions_use_signals_and_live_readback`
+on one thread, preventing competing GTK main-context initialization. The latter
+prints its named pass result under `--nocapture`; do not filter by that helper's
+name, which is no longer a standalone Rust test.
 
 Run the selected GTK fixture in its own process. Driver event slices are
 limited to 64 events/5 ms and GTK polls use bounded GLib iterations; continuously
