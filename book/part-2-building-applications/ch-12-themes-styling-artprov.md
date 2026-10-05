@@ -669,6 +669,6 @@ pub fn render_status_message(l10n: &Localizer, count: i64, bytes: i64, filename:
 
 *Sources:* `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/i18n.rs`, `crates/nrg-core/src/ui.rs` (theme/art
 APIs), `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`,
-`examples/mock_artprov.rs`, `examples/mock_i18n.rs`, `docs/business/brand-guidelines.md`.
+`examples/mock_artprov.rs`, `examples/common/csv_editor/shell.rs` (button art), `examples/mock_i18n.rs`, `docs/business/brand-guidelines.md`.
 
 **Next:** [Chapter 13 — Data Widgets: Lists, Trees, and Grids](ch-13-data-widgets.md) →

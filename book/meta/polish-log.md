@@ -2,6 +2,23 @@
 
 ## Maintenance updates
 
+### CSV workbench button art (2026-10-05 UTC)
+
+- Trigger: B-973 (user request that the CSV workbench use more art-provider
+  icons in its buttons). The shell now binds a role to all fourteen
+  art-capable commands and a lane without button art reports one status-line
+  note instead of failing the build.
+- `part-2-building-applications/ch-12-themes-styling-artprov.md`: corrected the
+  portable role set from twenty-six to the current forty (the MarkPad formatting
+  roles had landed without a book update) and added the CSV workbench as the
+  app-scale `set_icon` reference, including the capability-note degradation path.
+- `part-2-building-applications/ch-13-data-widgets.md`: the workbench's command
+  buttons now carry stock-art roles.
+- Ledger: chapters 12/13 refreshed to 15.1/9.7 pages.
+- Verification: `python scripts/check_book.py` 0 issues; `cargo test`,
+  `cargo run --example mock_csv_editor`, and a GTK capture of
+  `gui_csv_editor` showing the themed icons.
+
 ### GTK backend E2E unification and warning cleanup (2026-10-05 UTC)
 
 - Trigger: user request to make `cargo test --features gtk-backend` run the
