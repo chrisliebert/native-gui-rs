@@ -57,3 +57,15 @@ required-features = ["e2e"]
 [[test]]
 name = "e2e_reference_suites"
 required-features = ["e2e"]
+
+[[test]]
+name = "calculator_e2e"
+required-features = ["e2e"]
+
+[[test]]
+name = "wizard_e2e"
+required-features = ["e2e"]
+
+[[test]]
+name = "calendar_planner_e2e"
+required-features = ["e2e"]
