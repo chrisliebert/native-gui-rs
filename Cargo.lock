@@ -1205,6 +1205,7 @@ dependencies = [
  "dirs",
  "image",
  "nrg",
+ "nrg-builder",
  "open",
  "pretty_assertions",
  "pulldown-cmark",
