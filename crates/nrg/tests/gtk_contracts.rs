@@ -7,6 +7,16 @@ use nrg::declarative::{
 };
 use nrg::{AccessibleNotification, Backend, GuiError, Ui, WidgetId, WidgetKind};
 
+#[test]
+fn gtk_native_contracts() {
+    #[cfg(feature = "e2e")]
+    {
+        e2e_native_actions_use_signals_and_live_readback();
+        println!("e2e_native_actions_use_signals_and_live_readback: passed");
+    }
+    gtk_native_contract_invariants();
+}
+
 fn flush_gtk_accessibility() {
     let main_loop = gtk::glib::MainLoop::new(None, false);
     let finish = main_loop.clone();
@@ -17,7 +27,6 @@ fn flush_gtk_accessibility() {
 }
 
 #[cfg(feature = "e2e")]
-#[test]
 fn e2e_native_actions_use_signals_and_live_readback() {
     use nrg::e2e::{Capability, Driver, InputMode, Locator, Operation, WaitOptions};
     use nrg::LoopFlow;
@@ -140,7 +149,6 @@ fn e2e_native_actions_use_signals_and_live_readback() {
 /// without crashing or corrupting the OS native record. Shared logic is exhaustively
 /// tested via MockBackend in `tests/functional_flow.rs`; this suite targets the
 /// native surface only.
-#[test]
 fn gtk_native_contract_invariants() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_contracts"));

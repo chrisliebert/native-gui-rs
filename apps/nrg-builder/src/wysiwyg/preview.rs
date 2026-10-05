@@ -138,13 +138,43 @@ pub fn apply_preview<B: Backend>(
         }
     }
 
+    apply_preview_layout(ui, doc, &ids)?;
     if let Some(window) = doc.window_node() {
         if let Some(widget) = ids.get(&window.id).copied() {
-            let _ = ui.compute_layout(widget, doc.window.width as f32, doc.window.height as f32);
             ui.show(widget)?;
         }
     }
     Ok(ids)
+}
+
+/// Measures flow nodes, then restores document-owned absolute rectangles:
+/// `Ui::set_position` alone does not opt a node out of the flow layout pass.
+fn apply_preview_layout<B: Backend>(
+    ui: &mut Ui<B>,
+    doc: &DesignDocument,
+    ids: &HashMap<NodeId, WidgetId>,
+) -> GuiResult<()> {
+    if let Some(window) = doc.window_node() {
+        if let Some(widget) = ids.get(&window.id).copied() {
+            ui.compute_layout(widget, doc.window.width as f32, doc.window.height as f32)?;
+        }
+    }
+    for node in &doc.nodes {
+        if node.kind == WidgetKind::Window {
+            continue;
+        }
+        if let LayoutProps::Absolute { x, y, width, height } = node.layout {
+            if let Some(widget) = ids.get(&node.id).copied() {
+                if ui.widget(widget).is_some_and(|spec| spec.position != Some((x, y))) {
+                    ui.set_position(widget, x, y)?;
+                }
+                if ui.widget(widget).is_some_and(|spec| spec.size != Some((width, height))) {
+                    ui.set_size(widget, width, height)?;
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Projects the document root's [`WindowProps`](super::document::WindowProps)
@@ -606,6 +636,9 @@ pub fn apply_patch<B: Backend>(
                 apply_prop_op(ui, doc, ids, node, widget, *op)?;
             }
         }
+    }
+    if !ops.is_empty() {
+        apply_preview_layout(ui, doc, ids)?;
     }
     Ok(())
 }
@@ -1379,6 +1412,21 @@ mod tests {
             command.apply(&mut doc);
         }
         session.refresh(&mut ui, &doc, &commands).expect("edits");
+
+        let mut placed_oracle_ui = Ui::new(MockBackend::default());
+        let placed_oracle_ids = apply_preview(&mut placed_oracle_ui, &doc).expect("placed oracle");
+        for node in &doc.nodes {
+            let live_spec = ui.widget(session.widget_id(node.id).unwrap()).unwrap();
+            let oracle_spec = placed_oracle_ui.widget(placed_oracle_ids[&node.id]).unwrap();
+            assert_eq!(live_spec.position, oracle_spec.position);
+            assert_eq!(live_spec.size, oracle_spec.size);
+            if node.kind != WidgetKind::Window {
+                if let LayoutProps::Absolute { x, y, width, height } = node.layout {
+                    assert_eq!(live_spec.position, Some((x, y)));
+                    assert_eq!(live_spec.size, Some((width, height)));
+                }
+            }
+        }
 
         // Batch 3: delete the button subtree again.
         let removed = doc.remove_subtree(button);
