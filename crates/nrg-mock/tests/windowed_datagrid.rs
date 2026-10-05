@@ -5,7 +5,7 @@
 //! invariants the windowed path must preserve.
 
 use nrg_core::widgets::{
-    WindowedDataGridConfig, WindowedDataGridModel, WindowedDelivery,
+    WindowedDataGridConfig, WindowedDataGridModel, WindowedDelivery, WindowedDeliveryRejection,
 };
 use nrg_core::{Ui, WidgetKind};
 use nrg_mock::windowed_fixture::{MockRowProducer, RepaintCounter};
@@ -198,4 +198,60 @@ fn replacing_the_model_closes_the_old_request_channel_fail_closed() {
         Some(true)
     );
     assert!(!second_handle.is_row_in_flight(2));
+}
+
+/// B-917 Mock evidence: a band pinned through the retained trait object (the
+/// exact surface a backend paint pass brackets its reads with) refuses to
+/// evict a row mid-pass, and releasing it through the same trait restores
+/// normal LRU eviction.
+#[test]
+fn band_pinned_through_the_retained_trait_object_refuses_mid_pass_eviction() {
+    let mut ui = Ui::new(MockBackend::default());
+    let grid = ui.create(WidgetKind::DataGrid, None).unwrap();
+
+    let (mut producer, hook) = MockRowProducer::new();
+    let repaints = RepaintCounter::new();
+    let model = WindowedDataGridModel::new(
+        8,
+        1,
+        WindowedDataGridConfig::new(2, 4096),
+        hook,
+        repaints.hook(),
+    );
+    let handle = model.handle();
+    ui.set_data_grid_model(grid, Box::new(model))
+        .expect("windowed model accepted");
+
+    let retained = ui.backend().data_grid_model(grid).expect("retained model");
+
+    // Fill the two-row window through the backend-retained model.
+    for row in 0..2 {
+        assert_eq!(retained.value_at(row, 0), "…");
+    }
+    producer.set_default_cells(|row| vec![format!("r{row}")]);
+    assert_eq!(producer.serve_pending(&handle).len(), 2);
+    assert_eq!(handle.resident_row_count(), 2);
+
+    // A backend paint pass pins its visible band on this same trait object;
+    // a delivery that needs room is refused instead of evicting a row the
+    // pass is about to read.
+    retained.pin_visible_band(0, 2);
+    assert_eq!(retained.value_at(2, 0), "…");
+    assert_eq!(
+        handle.deliver_row(2, vec!["r2".to_owned()]),
+        WindowedDelivery::Rejected(WindowedDeliveryRejection::NoEvictableVictim)
+    );
+    assert_eq!(handle.resident_row_count(), 2, "the bound held");
+    assert_eq!(handle.evictions(), 0);
+
+    // Releasing the band through the trait ends the pass scope: the refused
+    // row re-requests and then lands by evicting the LRU row normally.
+    retained.clear_pinned_band();
+    assert_eq!(retained.value_at(2, 0), "…");
+    assert_eq!(
+        handle.deliver_row(2, vec!["r2".to_owned()]),
+        WindowedDelivery::Applied { evicted: vec![0] }
+    );
+    assert!(!handle.is_row_resident(0));
+    assert!(handle.is_row_resident(2));
 }
