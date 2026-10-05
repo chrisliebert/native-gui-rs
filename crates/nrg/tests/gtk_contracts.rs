@@ -5,7 +5,7 @@ use nrg::backend::linux_gtk::GtkBackend;
 use nrg::declarative::{
     Button, Container, DeclarativeUi, Label, TextArea, Window as DeclarativeWindow,
 };
-use nrg::{AccessibleNotification, Backend, GuiError, Ui, WidgetId, WidgetKind};
+use nrg::{AccessibleNotification, Backend, Color, GuiError, Ui, WidgetId, WidgetKind};
 
 #[test]
 fn gtk_native_contracts() {
@@ -18,6 +18,10 @@ fn gtk_native_contracts() {
     println!("gtk_capture_contracts: passed");
     gtk_native_inspection_primitives_b949();
     println!("gtk_native_inspection_primitives_b949: passed");
+    gtk_css_provider_lifecycle_b962();
+    println!("gtk_css_provider_lifecycle_b962: passed");
+    gtk_clipboard_contracts_b963();
+    println!("gtk_clipboard_contracts_b963: passed");
     gtk_native_contract_invariants();
 }
 
@@ -697,3 +701,77 @@ fn gtk_native_inspection_primitives_b949() {
     assert!(dh > 0);
     assert_eq!(d_pixels.len(), (dw * dh * 4) as usize);
 }
+
+fn gtk_css_provider_lifecycle_b962() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_css_b962"));
+
+    let window = ui.create(WidgetKind::Window, Some("CSS Test Window")).expect("window");
+    let container = ui.create(WidgetKind::Container, None).expect("container");
+    let button = ui.create(WidgetKind::Button, Some("Color Button")).expect("button");
+
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, button).expect("attach button");
+    ui.show(window).expect("show window");
+
+    assert_eq!(ui.backend().active_css_provider_count(), 0);
+
+    // 1. Repeated set_background_color on button reuses single provider
+    for i in 0..20 {
+        ui.set_background_color(button, Color::rgb(i * 10, 50, 100))
+            .expect("set bg color");
+    }
+    assert_eq!(
+        ui.backend().active_css_provider_count(),
+        1,
+        "Repeated set_background_color must reuse existing provider rather than stacking"
+    );
+
+    // 2. Repeated set_container_padding reuses single provider
+    for pad in [4, 8, 12, 16, 20] {
+        ui.set_container_padding(container, pad)
+            .expect("set container padding");
+    }
+    assert_eq!(
+        ui.backend().active_css_provider_count(),
+        2,
+        "Background color and padding have 1 provider each (total 2)"
+    );
+
+    // 3. Removing button unregisters its background provider
+    ui.remove(button).expect("remove button");
+    assert_eq!(
+        ui.backend().active_css_provider_count(),
+        1,
+        "Removing button cleans up its CSS provider"
+    );
+
+    // 4. Removing container unregisters its padding provider
+    ui.remove(container).expect("remove container");
+    assert_eq!(
+        ui.backend().active_css_provider_count(),
+        0,
+        "Removing container cleans up its CSS provider, leaving 0 providers"
+    );
+}
+
+fn gtk_clipboard_contracts_b963() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_clipboard_b963"));
+
+    // 1. Set clipboard text and read it back
+    ui.backend_mut().set_clipboard_text("test_payload_b963").expect("set clipboard text");
+    let text = ui.backend_mut().clipboard_text().expect("read clipboard text");
+    assert_eq!(
+        text.as_deref(),
+        Some("test_payload_b963"),
+        "clipboard_text must return text set by set_clipboard_text"
+    );
+
+    // 2. Overwrite and read back
+    ui.backend_mut().set_clipboard_text("updated_payload_b963").expect("overwrite clipboard");
+    let text2 = ui.backend_mut().clipboard_text().expect("read updated clipboard");
+    assert_eq!(text2.as_deref(), Some("updated_payload_b963"));
+}
+
+
