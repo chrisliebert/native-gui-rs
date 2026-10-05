@@ -14,7 +14,67 @@ fn gtk_native_contracts() {
         e2e_native_actions_use_signals_and_live_readback();
         println!("e2e_native_actions_use_signals_and_live_readback: passed");
     }
+    gtk_capture_contracts();
+    println!("gtk_capture_contracts: passed");
     gtk_native_contract_invariants();
+}
+
+fn gtk_capture_contracts() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_capture"));
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Capture Window"))
+        .expect("create window");
+    let button = ui
+        .create(WidgetKind::Button, Some("Capture Target"))
+        .expect("button");
+    ui.attach(window, button).expect("attach");
+    ui.set_size(window, 640, 480).expect("set window size");
+    ui.compute_layout(window, 640.0, 480.0).expect("layout");
+    ui.show(window).expect("show");
+    flush_gtk_accessibility();
+
+    // 1. Capture widget (button)
+    let (btn_w, btn_h, btn_pixels) = ui
+        .backend()
+        .capture_widget_rgba(button)
+        .expect("capture button widget");
+    assert!(btn_w > 0, "button capture width must be > 0");
+    assert!(btn_h > 0, "button capture height must be > 0");
+    assert_eq!(btn_pixels.len(), (btn_w * btn_h * 4) as usize);
+    assert!(btn_pixels.iter().any(|&b| b > 0), "button capture must contain rendered pixel data");
+
+    // 2. Capture window client area (matching 640x480 gui_widget_button capture spec)
+    let (win_w, win_h, win_pixels) = ui
+        .backend()
+        .capture_window_rgba(window, false)
+        .expect("capture window client");
+    assert_eq!(win_w, 640, "window client capture width must match configured 640");
+    assert_eq!(win_h, 480, "window client capture height must match configured 480");
+    assert_eq!(win_pixels.len(), (win_w * win_h * 4) as usize);
+    assert!(win_pixels.iter().any(|&b| b > 0), "window capture must contain rendered pixel data");
+
+    // 3. Capture window frame-inclusive
+    let (frame_w, frame_h, frame_pixels) = ui
+        .backend()
+        .capture_window_rgba(window, true)
+        .expect("capture window frame");
+    assert!(frame_w >= win_w, "frame width must be >= client width");
+    assert!(frame_h >= win_h, "frame height must be >= client height");
+    assert_eq!(frame_pixels.len(), (frame_w * frame_h * 4) as usize);
+    assert!(frame_pixels.iter().any(|&b| b > 0), "frame capture must contain rendered pixel data");
+
+    // 4. UnsupportedWidget check for non-window on capture_window_rgba
+    let err = ui.backend().capture_window_rgba(button, false).unwrap_err();
+    assert_eq!(err, GuiError::UnsupportedWidget("capture_window"));
+
+    // 5. WidgetNotFound check
+    let not_found_err = ui.backend().capture_widget_rgba(WidgetId(999999)).unwrap_err();
+    assert_eq!(not_found_err, GuiError::WidgetNotFound(999999));
+
+    ui.remove(button).ok();
+    ui.remove(window).ok();
 }
 
 fn flush_gtk_accessibility() {
