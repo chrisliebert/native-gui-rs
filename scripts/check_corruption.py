@@ -173,6 +173,24 @@ SIGNATURES: tuple[tuple[str, str, re.Pattern[str], tuple[str, ...] | None], ...]
         None,
     ),
     (
+        "full-updated-file",
+        "promises a complete 'full updated file' instead of writing it",
+        re.compile(r"full updated file", re.IGNORECASE),
+        None,
+    ),
+    (
+        "complete-implementation-claim",
+        "claims a 'complete compilable implementation' covers what was removed",
+        re.compile(r"complete compilable implementation", re.IGNORECASE),
+        None,
+    ),
+    (
+        "approved-plan-rewrite",
+        "narrates an 'approved plan' rewrite in place of the code itself",
+        re.compile(r"implemented per (?:the )?approved plan|with additions for plan", re.IGNORECASE),
+        None,
+    ),
+    (
         "code-ellipsis",
         "ellipsis placeholder comment left in source code",
         re.compile(

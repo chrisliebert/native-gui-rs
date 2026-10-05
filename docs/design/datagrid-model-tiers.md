@@ -1,0 +1,388 @@
+# DataGrid Model Storage Tiers and Lazy Loading
+
+Status: **design record, 2026-10-05** (backlog B-875, B-866 child 6). This
+document describes *how* a lazy and file-backed `DataGridModel` could be built
+and *what each backend would have to guarantee*. It is deliberately **not**
+an implementation and states **no performance result**. Every capacity number
+below is a target to be measured, never a claim. The implementation is filed
+separately (see §12) and must not be started before this contract is frozen.
+
+Derived from the source-read audit in `docs/prds/competitive-task-benchmarks/contract-v1.md`
+§7.3, which established that "no lazy/file-backed `DataGridModel`
+implementation or I/O hooks" exist and that "a reported or lazy `row_count`
+alone is never proof of large-grid support". This document exists so that a
+lazy profile is designed **before** any lazy-profile or million-row claim is
+made.
+
+## 1. Scope
+
+In scope:
+
+- The storage tiers a `DataGridModel` may sit on: in-memory (shipped),
+  windowed, and file-backed.
+- Eviction and lifetime rules for a windowed or file-backed model.
+- How the `!Send` main-thread contract interacts with background loading.
+- Per-backend feasibility for Mock, GTK, Win32, and Cocoa, and the exact
+  guarantee `DataGridModel` must provide on each lane.
+- What can be verified on a Windows host versus what needs a Linux or macOS
+  host.
+
+Out of scope (explicit non-goals):
+
+- No laziness for row-list widgets. Only `DataGridModel` is virtual today
+  (`docs/roadmaps/widget-expansion-roadmap.md:1416`); `DataList`/`ListView`/
+  `TreeView` keep eager rows.
+- No `TreeGrid`, hierarchy, sorting, or filtering model — the CAP-013
+  composition contract owns those and its revisit gate is unchanged
+  (`docs/roadmaps/widget-expansion-roadmap.md:1450`+).
+- No change to the per-cell formatting/editing hooks beyond what laziness
+  forces.
+- No async runtime dependency. Background loading rides the existing
+  `UiProxy`/`TaskCommand` substrate (`crates/nrg-core/src/async_ui.rs`).
+
+## 2. What exists today (grounded source audit)
+
+Every line below was read for this record. Line numbers are current as of the
+2026-10-05 tree.
+
+| Layer | Evidence | What it does |
+|---|---|---|
+| Model trait | `crates/nrg-core/src/widgets.rs:1422` | `DataGridModel` with `row_count`, `col_count`, `value_at`, plus optional `get_attr`/`set_value_at`/`get_editor`/`get_renderer`/`cell_span`. Object-safe, **no `Send`/`Sync` bound, no I/O hooks**. |
+| In-memory model | `crates/nrg-core/src/widgets.rs:1453` | `SimpleDataGridModel { rows: Vec<Vec<String>> }`. `col_count` reads only the first row, so ragged rows under-count (`:1462`). |
+| Spec field | `crates/nrg-core/src/widgets.rs:1529` | `data_grid_rows: Arc<Vec<Vec<String>>>` — one shared eager matrix between the manager and the backend (B-870). |
+| Manager row path | `crates/nrg-core/src/ui.rs:2415` | `Ui::set_data_grid_rows` clones the caller's slice once into the `Arc`, stores it on the spec, and forwards the same `Arc` to the backend. |
+| Manager model path | `crates/nrg-core/src/ui.rs:2428` | `Ui::set_data_grid_model` **moves** the `Box<dyn DataGridModel>` to the backend and stores nothing on the spec; `WidgetSpec` has no model slot. |
+| `Backend` contract | `crates/nrg-core/src/ui.rs:448`, `:454` | `set_data_grid_rows(Arc<…>)` and `set_data_grid_model(Box<dyn …>)`; both are UI-thread methods on a `!Send` manager. |
+| Mock | `crates/nrg-mock/src/lib.rs:43`, `:153`, `:260`, `:1165` | Retains the boxed model in `RetainedDataGridModel`, exposes `data_grid_model` / `data_grid_model_row_count` / `_col_count`, and never materialises it into `data_grid_rows` (B-871). |
+| GTK | `crates/nrg-gtk/src/lib.rs:1926`, `:4260`, `:4293`-`4304`, `:6355`, `:6384` | `NativeDataGrid` is a custom-painted `gtk::DrawingArea`; the draw func is clip-culled (only visible cells call `value_at`), and both setters clone rows into a `SimpleDataGridModel` for the legacy path. |
+| Win32 | `crates/nrg-win32/src/lib.rs:876`, `:904`, `:943`, `:1026`, `:14577`-`14591`, `:14650`, `:8228`, `:8272` | `DataGridState` holds the model in `GWLP_USERDATA`; the `WM_PAINT` loop culls with `partition_point` over `GridMetrics` prefix sums, so only visible cells call `value_at`; `GridMetrics` rebuilds `row_heights`/`row_tops`/`col_tops` as full `Vec<i32>`. |
+| Cocoa | `crates/nrg-cocoa/src/lib.rs:3564`, `:4045`, `:4079`, `:4189`, `:4203`, `:8853` | `NSTableView` is driven by the `NRGTableBridge` data source: `numberOfRowsInTableView:` reads `row_count`, `tableView:objectValueForTableColumn:row:` reads one `value_at` per requested cell. |
+| Thread contract | `crates/nrg-core/src/async_ui.rs:359`+; `docs/roadmaps/product-improvements-roadmap.md:113` | `Ui<B>` is `!Send`/`!Sync`; workers are `Send` and post `TaskCommand`s through the `Send + Sync` `UiProxy`, applied only when the UI thread drains the queue. |
+
+Conclusions that constrain everything below:
+
+1. A model is owned by **one backend, on the UI thread**. There is no shared
+   model slot, no `Arc`, and no `Send` bound.
+2. Both shipped lanes that render a grid already call `value_at` only for
+   visible cells. The rendering *consumer* is effectively virtual already; the
+   gap is that the *provider* (`SimpleDataGridModel`) is an eager
+   `Vec<Vec<String>>`, and the eager setter builds a second resident copy
+   inside the backend (`SimpleDataGridModel` at the GTK/Win32/Cocoa setters).
+3. Nothing in the trait expresses "this cell may not be resident yet", so a
+   lazy model can only block, return a placeholder, or be pre-warmed.
+
+## 3. The `DataGridModel` contract as it stands
+
+A conforming model must satisfy, on every lane:
+
+- `row_count()` and `col_count()` are cheap and constant-time for the lifetime
+  of one installed model. They are called on the UI thread during paint, hit
+  test, scrollbar refresh, and selection pruning, so an `O(rows)` count is a
+  contract violation for a large model.
+- `value_at(row, col)` is total: out-of-range coordinates return an empty
+  string rather than panicking. Backends already rely on this (Win32 clamps
+  and then reads; Mock reads through `DataGridModel::value_at`).
+- The trait object may not be `Send`; it is moved to the backend and never
+  leaves the UI thread.
+- Optional hooks default to "no formatting / not editable / no renderer /
+  1×1 span"; a lazy model that cannot answer them for an unfetched cell must
+  default safely rather than fetch.
+
+## 4. Storage tiers
+
+The tiers differ in *where a cell's bytes live*, not in the rendering
+contract. All three implement the same `DataGridModel` trait.
+
+### 4.1 T0 — In-memory (shipped)
+
+`SimpleDataGridModel` or an app-provided `Vec`-backed model. The whole matrix
+is resident. This is the only tier with real usage today.
+
+- Lookup: `O(1)` index into `Vec<Vec<String>>`.
+- Resident cost: `rows × cols × per-cell-bytes`, plus the eager
+  `Arc<Vec<Vec<String>>>` on the spec **and** a second copy inside the
+  backend's `SimpleDataGridModel`.
+- Contract risk: `col_count` reads the first row only, so a ragged model
+  under-reports columns; callers must pre-rectangularise.
+
+### 4.2 T1 — Windowed (bounded resident window)
+
+The model owns a bounded resident window (a row cache) over an addressable
+source, fetching rows on demand and evicting by policy. The source may be an
+in-memory builder, a decoded column store, or the front end of T2.
+
+- Lookup: `O(1)` in the resident window, `O(fetch)` on a miss.
+- Resident cost: bounded by the window, independent of `row_count`.
+- Contract impact: `value_at` can now miss. The trait has no fallible return,
+  so the design must choose one of: (a) block on the UI thread until the row
+  is resident (simple, but stalls paint); (b) return a placeholder and repaint
+  when the row arrives (needs an invalidation signal); or (c) pre-warm the
+  window off the UI thread and only ever install a model whose visible band is
+  resident. §6 argues for (c) combined with (b).
+
+### 4.3 T2 — File-backed (indexed on disk)
+
+The source is an immutable file plus an index (for example fixed-stride rows,
+or an offset table): the same shape the W2-L benchmark contract assumes
+(`docs/prds/competitive-task-benchmarks/contract-v1.md:111`). T2 is not a new
+trait; it is a T1 source.
+
+- Lookup: decode one row from an offset/stride; `O(row-bytes)`.
+- Resident cost: bounded index + bounded window.
+- Contract impact: identical to T1, plus **all I/O must stay off the UI
+  thread** because `value_at` runs inside `WM_PAINT` / `draw_func` / an
+  AppKit data-source callback. A T2 model that reads the file inside
+  `value_at` is a design error.
+
+## 5. Eviction and lifetime rules
+
+These rules are proposed as the contract (not yet implemented):
+
+1. **Single owner.** A model is owned by exactly one backend for the lifetime
+   of the widget; replacing it via `set_data_grid_model` drops the previous
+   model (and therefore its window and any file handle) synchronously on the
+   UI thread. No `Arc` sharing, matching today's move semantics
+   (`crates/nrg-core/src/ui.rs:2428`).
+2. **Window bound is explicit.** A T1/T2 model declares a maximum resident
+   row count **and** a maximum resident byte budget; the smaller bound wins.
+   Cache capacity is not inferred from `row_count`.
+3. **Deterministic eviction.** Eviction order is LRU over fetched rows, with
+   the *currently visible band pinned* for the duration of a paint/hit-test
+   pass so a working set can never evict the row being asked for. Pinning is
+   scoped to one `value_at` sequence, not a timer.
+4. **No eviction of identity.** Row identity and any per-row metadata stay
+   addressable even when the row's cells are evicted; only decoded payload is
+   dropped.
+5. **Invalidation is explicit.** A miss that resolves asynchronously must
+   trigger a repaint through a library-owned signal — the design must not
+   rely on the app to poll. The existing `UiProxy` drain already drives
+   `UiEvent::TasksPending`, so this is the natural hook.
+6. **Close on drop.** Dropping the model (widget destroyed, model replaced,
+   or `Ui` dropped) closes file handles and stops workers; a cancelled
+   background fetch must not write into a dropped model (the `UiProxy`
+   fail-closed-on-close behaviour already covers the channel side).
+7. **Model dimension stability.** `row_count`/`col_count` must not change
+   under a run without an explicit re-install; a lazy source that grows must
+   be re-installed with `set_data_grid_model`, matching the existing
+   "model swap resets the rows baseline" rule on Win32
+   (`crates/nrg-win32/src/lib.rs:8284`).
+
+## 6. Threading: `!Send` model versus background loading
+
+`Ui<B>` is `!Send`/`!Sync` and a model is moved to the backend on the UI
+thread, so **the model itself may not be shared with a worker**. Two legal
+shapes follow.
+
+**Shape A — worker produces rows, UI thread owns the cache.** A `Send`
+worker decodes rows for a requested window and posts them through `UiProxy`;
+the UI thread applies them to the model (or to a slot the model reads) during
+its existing drain. The model stays UI-thread-only. This is the recommended
+shape: it reuses `TaskCommand`, backpressure, cancellation, and the
+`TasksPending` wake path unchanged.
+
+**Shape B — behind-the-model thread-local fetch.** The model holds a
+`Send` source handle plus a channel of loaded rows, but any actual I/O is
+performed on a worker and delivered asynchronously. The model never touches
+the file directly.
+
+What is **not legal**:
+
+- `value_at` doing blocking file I/O on the UI thread (it runs inside the OS
+  paint callback on all three native lanes).
+- Making the trait `Send` and moving the model to a worker — the model is
+  consumed by main-thread rendering, and no lane's render path can accept a
+  lock from a worker.
+- Hiding a fetch behind `row_count`, which is called on every paint and
+  scrollbar refresh.
+
+The contract therefore gains one requirement: **a lazy model must expose a
+cheap, non-blocking "is the visible band resident?" signal, and a miss must
+schedule a repaint, never block the paint.** The exact spelling of that
+signal (a trait method, a `UiEvent`, or a drain-time callback) is an open
+question (§11) and belongs to the implementation row.
+
+## 7. Per-backend feasibility
+
+The key finding is that **display-side virtualization already exists on every
+native lane**; the work is provider-side plus, on some lanes, bounding the
+resident metric arrays.
+
+### 7.1 Mock
+
+- Today: retains the model and exposes `row_count`/`col_count`/`value_at`
+  (`crates/nrg-mock/src/lib.rs:260`), never materialises it (B-871).
+- Feasibility: **fully testable headlessly.** A Mock fixture can install a
+  T1/T2 model and assert access counts, eviction order, resident-window
+  bounds, and re-entrancy without a display. This is where the lazy contract
+  must be proven first, per the project's Mock-first rule.
+- Required guarantee: Mock must be able to host a model that counts
+  `value_at` calls and evictions, so tests can assert "touching row *r*
+  fetched exactly one row" and "the resident bound was never exceeded". The
+  trait must therefore let the model observe/count without a native lane.
+
+### 7.2 GTK (`GtkColumnView` / `GtkTreeModel`)
+
+- Today: `DataGrid` is **not** a `GtkColumnView`. It is a custom-painted
+  `gtk::DrawingArea` (`crates/nrg-gtk/src/lib.rs:1926`) inside a
+  `ScrolledWindow`; the draw func is clip-culled (`:4293`-`4304`) and the
+  content extent is set as `row_count * 24` and `col_count * 120` `i32`
+  (`:6402`-`6403`).
+- Feasibility: the shipped paint path is already virtual for *reads*; a lazy
+  provider can drop in behind `value_at` with no GTK-side structural change.
+  Migrating to a real `GtkColumnView` + `GtkTreeModel` is **not required** for
+  laziness and would be a separate, larger change; the custom painter is the
+  lower-risk host. `GtkTreeModel`'s own lazy idiom (`GTK_TREE_MODEL_ITERS_PERSIST` +
+  on-demand children) does not fit a flat grid well.
+- The real GTK blocker is the **`i32` extent cast**: `set_content_height`
+  silently wraps above ~89.4M rows at 24 px (the GTK half of B-873, gated on a
+  Linux host). A lazy model narrower than that range is unaffected.
+- Required guarantee: `row_count` is cheap and stable (the extent is computed
+  once per install), and `value_at` is non-blocking.
+
+### 7.3 Win32 (`LVS_OWNERDATA` virtual list)
+
+- Today: `DataGrid` is **not** a `SysListView32` with `LVS_OWNERDATA`; it is a
+  custom window whose `WM_PAINT` draws cells and stores `DataGridState` in
+  `GWLP_USERDATA` (`crates/nrg-win32/src/lib.rs:876`, `:14550`+). `LVS_OWNERDATA`
+  is therefore **not** the mechanism in use, and there is no native item list
+  to virtualize.
+- Feasibility: the paint loop already culls to the visible band with
+  `partition_point` (`:14577`-`:14591`) and only then calls `value_at`
+  (`:14650`, `:14890`), so a lazy provider drops in behind the model with no
+  control swap. This is the strongest lane for laziness because the widget is
+  already owner-drawn.
+- The cost that must be bounded is the **resident metric arrays**: `GridMetrics`
+  (`:943`) rebuilds `row_heights`, `col_tops`, and `row_tops` as full
+  `Vec<i32>` per build (`data_grid_prefix_tops`, `:1026`), an `O(rows)`
+  allocation independent of the model tier (B-872 cached the *rebuild*, not
+  the `O(rows)` memory). Uniform default heights can be represented as a
+  scalar; per-row overrides stay small. **Capacity is a target to be
+  measured, not a result.**
+- Required guarantee: `value_at` is non-blocking and the model tolerates
+  being queried for rows far outside the visible band during hit-test and
+  scrollbar refresh (Win32 clamps to `row_count - 1` before reading, `:1073`).
+
+### 7.4 Cocoa (NSTableView data source)
+
+- Today: cell-based `NSTableView`; the `NRGTableBridge` data source answers
+  `numberOfRowsInTableView:` from `row_count` and
+  `tableView:objectValueForTableColumn:row:` from one `value_at`
+  (`crates/nrg-cocoa/src/lib.rs:4189`, `:4203`). AppKit already asks only for
+  visible rows.
+- Feasibility: **the closest native fit**; AppKit's data-source pull model is
+  intrinsically lazy, so a T1/T2 provider needs no Cocoa-side change. The
+  lane is, however, **runtime-verified only on macOS** and the grid path is
+  currently unverified for formatting/editing (B-874).
+- Required guarantee: `value_at` must be **fast and side-effect-free** because
+  AppKit calls it during its own layout/draw; a miss must be resolved without
+  blocking, and the model must be safe to call from the main thread only
+  (which matches the existing `SAFETY:` contract on every `msg_send!`).
+- Note: the shipped columns are created `setEditable: NO`
+  (`crates/nrg-cocoa/src/lib.rs:4006`), so Cocoa is a read-only lazy host
+  until B-874 lands.
+
+### 7.5 Per-lane guarantee summary
+
+| Lane | Display virtualization today | Provider gap | Structural change needed | Host to verify |
+|---|---|---|---|---|
+| Mock | n/a (no rendering) | none | none | any (headless) |
+| GTK | yes (clip-culled `draw_func`) | `i32` extent wrap | none | Linux + GTK4 |
+| Win32 | yes (`partition_point` cull) | `O(rows)` metric arrays | none | Windows |
+| Cocoa | yes (AppKit data source) | runtime evidence; read-only | none | macOS |
+
+## 8. Contract impact
+
+A lazy tier is adoptable **without breaking the current trait** if and only
+if the following hold. These are the guarantees the implementation row must
+encode and test:
+
+1. `row_count()` / `col_count()` are `O(1)` for the model's lifetime.
+2. `value_at(row, col)` is total and **non-blocking**; a miss returns a
+   safe placeholder and schedules a repaint.
+3. The resident window is bounded by count **and** bytes and is observable in
+   tests (access + eviction counters) through the Mock backend.
+4. Background loading is expressed only through `UiProxy`/`TaskCommand`; the
+   model is never `Send` and never touches I/O on the UI thread.
+5. Replacing or dropping the model closes resources and cancels in-flight
+   fetches; a late result for a dropped model is discarded (fail-closed).
+6. No capacity claim may be published without a measurement on the lane it is
+   claimed for.
+
+Optional, additive (proposed, not implemented): a `DataGridModel::is_row_resident(row) -> bool`
+(or a `DataGridModelEvent::RowsChanged { first, count }`) so a backend can
+repaint precisely on arrival instead of on every drain. This is the one
+trait-surface decision the implementation row owns.
+
+## 9. Verification plan
+
+| Level | What it proves | Where it can run |
+|---|---|---|
+| L1 Mock unit | access counts, eviction order, byte/count bounds, miss→repaint, drop-cancels-fetch | Any host (headless), CI |
+| L2 Mock functional | install a T1/T2 fixture, paint-equivalent read pass touches only the visible band | Any host (headless), CI |
+| L3 GTK contract | `row_count`/extent math, cull behaviour, `i32` guard past the representable range (B-873) | Linux + GTK4 (CI `ubuntu-latest` or WSL) |
+| L3 Win32 contract | cull correctness, hit-test at culled edges, metric-array bound | Windows (CI `windows-latest`) |
+| L3 Cocoa contract | data-source call pattern, main-thread safety, read-only behaviour | macOS (CI `macos-latest`); lib/examples compile off-Mac |
+| L4 benchmark | resident bytes and per-operation budgets versus the resident profile | Each measured OS, per the W2-L contract |
+
+**Verifiable on this Windows host:** Mock L1/L2, Win32 L3, and the off-Mac
+compile of the Cocoa/GTK changes. **Not verifiable here:** GTK runtime (needs
+Linux + GTK4) and Cocoa runtime (needs macOS). Those lanes stay gated, exactly
+as B-873/B-874 are.
+
+## 10. Honesty and limits
+
+- **No performance or row-count result is claimed here.** Any number in this
+  document is a design target. The only admissible proof of large-grid support
+  is the W2-L evidence bundle (`contract-v1.md` §7.2), which requires a
+  measured digest, viewport checkpoints, access counts, and an independent
+  oracle — a `row_count` alone is explicitly rejected.
+- The provider gap is real and unmeasured: today's eager path keeps at least
+  two resident copies (the manager `Arc` and the backend's
+  `SimpleDataGridModel`), and no lane has ever run a lazy model because none
+  exists.
+- Win32's custom paint path is a strength for laziness but a liability for
+  resident metric arrays; both statements must be measured before either
+  becomes a claim.
+- Cocoa can host a lazy model today, but its grid is read-only and
+  runtime-unverified; a Cocoa laziness claim would need both B-874 and a Mac
+  capture.
+
+## 11. Open questions
+
+1. Placeholder on a miss (blank cell vs. skeleton) and the exact repaint
+   signal: `is_row_resident` on the trait, a `UiEvent::RowsChanged`, or a
+   drain-time callback. Owned by the implementation row.
+2. Whether the resident window is library-owned (a `WindowedDataGridModel`
+   adapter shipped in `nrg-core`) or left to adopters. Shipping an adapter is
+   the stronger Mock-testable choice.
+3. Whether the Win32 uniform-metric fast path (scalar height when no per-row
+   override exists) is worth landing before or with laziness; it is
+   independent but on the critical path for large `row_count`.
+4. Interaction with DX-009 keyed updates: a keyed apply against a lazy model
+   has no row identity to diff; the design must state that keyed applies are
+   outside the lazy contract until a `row_key(row)` hook exists.
+
+## 12. Implementation follow-up
+
+The implementation is filed as a separate backlog row (not this record). Its
+scope is: the T1 windowed adapter in `nrg-core` with access/eviction
+counters, the Mock L1/L2 tests above, the Win32/GTK/Cocoa provider
+verification on their lanes, and the `is_row_resident`/repaint-signal
+decision from §11. No lazy-profile or million-row claim may be published
+until that row and the W2-L evidence bundle are complete.
+
+## References
+
+- `crates/nrg-core/src/widgets.rs` — `DataGridModel`, `SimpleDataGridModel`.
+- `crates/nrg-core/src/ui.rs` — `set_data_grid_rows`, `set_data_grid_model`.
+- `crates/nrg-core/src/async_ui.rs` — `UiProxy`, `TaskCommand`.
+- `crates/nrg-mock/src/lib.rs` — retained-model accessors (B-871).
+- `crates/nrg-gtk/src/lib.rs` — custom-painted `DataGrid`, culled draw.
+- `crates/nrg-win32/src/lib.rs` — `DataGridState`, `GridMetrics`, paint cull.
+- `crates/nrg-cocoa/src/lib.rs` — `NRGTableBridge` data source.
+- `docs/prds/competitive-task-benchmarks/contract-v1.md` §7 — W2-L rules and
+  the source audit this record extends.
+- `docs/roadmaps/widget-expansion-roadmap.md` — DataGrid/TreeGrid boundaries.
+- `docs/backlog.md` B-866 (parent), B-870 (shared rows), B-871 (Mock
+  retention), B-872 (Win32 metric cache), B-873 (GTK extent guards),
+  B-874 (Cocoa formatting/editing).
