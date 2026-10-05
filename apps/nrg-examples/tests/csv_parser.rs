@@ -42,7 +42,7 @@ impl TestDir {
 }
 
 fn config(cache: usize, quota: u64) -> StorageConfig {
-    StorageConfig::new(cache.min(3).max(1), cache, 1 << 20, quota).expect("config")
+    StorageConfig::new(cache.clamp(1, 3), cache, 1 << 20, quota).expect("config")
 }
 
 fn limits() -> ParserLimits {
@@ -660,7 +660,7 @@ fn explicit_limits_reject_oversized_fields_records_and_columns() {
         let path = dir.write(name, bytes);
         let source = CsvSource::open(&path, config(5, 1 << 20), l, &cancel).unwrap();
         let mut doc = source.into_document(comma(), &scratch).unwrap();
-        let err = doc.index_all(&cancel).err().expect("limit error");
+        let err = doc.index_all(&cancel).expect_err("limit error");
         assert!(!doc.is_complete());
         err
     };

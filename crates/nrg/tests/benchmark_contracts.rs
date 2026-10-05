@@ -26,9 +26,9 @@ fn cell(row: u64, col: u64) -> Value {
         0 => json!(mix(770, row, col) % 1000),
         1 => json!(format!(
             "r{row}/c{col}/café/雪/{}",
-            "x".repeat(if row % 10 == 0 { 256 } else { 8 })
+            "x".repeat(if row.is_multiple_of(10) { 256 } else { 8 })
         )),
-        2 => json!((row + col) % 2 == 0),
+        2 => json!((row + col).is_multiple_of(2)),
         _ => json!((row / 7) % 100),
     }
 }
@@ -669,11 +669,12 @@ fn w2l_update_row(j: u64, rows: u64) -> u64 {
 /// Canonical W2-L semantic trace (nine reset scenarios), byte-identical to
 /// `common.py::generate_w2l_trace` for the same cell.
 fn w2l_trace_bytes(rows: u64, columns: u64) -> Vec<u8> {
-    let mut trace: Vec<Value> = Vec::new();
-    trace.push(json!(["scenario", "populate"]));
-    trace.push(json!(["checkpoint", 0]));
-    trace.push(json!(["checkpoint", (rows - W2L_VIEWPORT_ROWS) / 2]));
-    trace.push(json!(["checkpoint", rows - W2L_VIEWPORT_ROWS]));
+    let mut trace: Vec<Value> = vec![
+        json!(["scenario", "populate"]),
+        json!(["checkpoint", 0]),
+        json!(["checkpoint", (rows - W2L_VIEWPORT_ROWS) / 2]),
+        json!(["checkpoint", rows - W2L_VIEWPORT_ROWS]),
+    ];
 
     trace.push(json!(["scenario", "sequential_scroll"]));
     for i in 0..W2L_SCROLL_ACTIONS {

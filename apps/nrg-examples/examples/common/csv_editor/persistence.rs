@@ -199,20 +199,11 @@ pub fn preview_spreadsheet_safe_export(
     })
 }
 
+#[derive(Default)]
 pub struct SaveOptions<'a> {
     pub expected_fingerprint: Option<&'a SourceFingerprint>,
     pub allow_external_overwrite: bool,
     pub spreadsheet_safe: bool,
-}
-
-impl<'a> Default for SaveOptions<'a> {
-    fn default() -> Self {
-        Self {
-            expected_fingerprint: None,
-            allow_external_overwrite: false,
-            spreadsheet_safe: false,
-        }
-    }
 }
 
 pub fn save_document_atomic(

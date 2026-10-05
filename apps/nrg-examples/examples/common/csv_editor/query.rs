@@ -435,9 +435,7 @@ impl<'a> SortJob<'a> {
 
         // Phase 1: Generate sorted runs
         if self.next_input_index < self.total_records {
-            let chunk_limit = (max_records as usize)
-                .min(MAX_SORT_CHUNK_RECORDS)
-                .max(1);
+            let chunk_limit = (max_records as usize).clamp(1, MAX_SORT_CHUNK_RECORDS);
             let end = (self.next_input_index + chunk_limit as u64).min(self.total_records);
             let mut chunk: Vec<(String, RecordId)> =
                 Vec::with_capacity((end - self.next_input_index) as usize);
@@ -682,7 +680,7 @@ impl ValidationJob {
             let is_issue = record
                 .fields
                 .get(self.column)
-                .map_or(true, |value| match self.rule {
+                .is_none_or(|value| match self.rule {
                     ValidationRule::Required => value.trim().is_empty(),
                     ValidationRule::Number => {
                         let trimmed = value.trim();

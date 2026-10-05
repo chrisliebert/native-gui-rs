@@ -409,6 +409,9 @@ fn pinned_rect<B: Backend>(ui: &Ui<B>, widget_id: WidgetId) -> Option<(i32, i32,
     Some((x, y, width, height))
 }
 
+/// One pinned control: its id, display name, and authored `(x, y, width, height)` box.
+type PinnedBox = (WidgetId, &'static str, (i32, i32, i32, i32));
+
 /// Reports every violation of the form's fixed-geometry contract (B-877).
 ///
 /// The demo authors every control's box by hand, so a control the form pins
@@ -422,7 +425,7 @@ fn pinned_rect<B: Backend>(ui: &Ui<B>, widget_id: WidgetId) -> Option<(i32, i32,
 /// native lanes render is the authored one.
 pub fn geometry_violations<B: Backend>(ui: &Ui<B>, widgets: &TabOrderWidgets) -> Vec<String> {
     let mut violations = Vec::new();
-    let mut boxes: Vec<(WidgetId, &'static str, (i32, i32, i32, i32))> = Vec::new();
+    let mut boxes: Vec<PinnedBox> = Vec::new();
     for (widget_id, name) in pinned_controls(widgets) {
         match pinned_rect(ui, widget_id) {
             None => violations.push(format!(
