@@ -1603,6 +1603,17 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
     )
 }
 
+/// Applies a shared-layout rect to a child that lives in a `GtkFixed` layer:
+/// the request is the computed size and the expand flags are cleared, because
+/// a fixed parent never distributes space (B-970).
+fn apply_layout_request(native: &gtk::Widget, width: i32, height: i32) {
+    native.set_size_request(width, height);
+    native.set_hexpand(false);
+    native.set_vexpand(false);
+    native.set_halign(gtk::Align::Start);
+    native.set_valign(gtk::Align::Start);
+}
+
 /// B-813: once positioning is enabled, a container's flow `content` box sits
 /// as a full-size `GtkOverlay` overlay above its positioned `GtkFixed` layer.
 /// GTK4 picks an empty box as the event target, so it would swallow every
@@ -2358,6 +2369,13 @@ pub struct GtkBackend {
     window_content_layers: HashMap<WidgetId, gtk::Fixed>,
     /// Explicit positions kept separate from flow layout in `GtkBox` parents.
     widget_positions: HashMap<WidgetId, (i32, i32)>,
+    /// Flow children of a positioning container that the shared layout pinned
+    /// into the fixed layer (B-970). Their computed size is applied as a
+    /// request because a `GtkFixed` parent never stretches a child.
+    layout_placed: HashSet<WidgetId>,
+    /// Latest computed size per widget, recorded in `set_layout_size` so a
+    /// promoted flow child can take it verbatim (B-970).
+    layout_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Radio-group leader per parent (B-339): GTK draws the radio indicator
     /// only for a `CheckButton` that belongs to a group, so every attached
     /// `RadioButton` joins the (never parented) leader of its parent's
@@ -2488,6 +2506,8 @@ impl GtkBackend {
             window_hosts: HashMap::new(),
             window_content_layers: HashMap::new(),
             widget_positions: HashMap::new(),
+            layout_placed: HashSet::new(),
+            layout_sizes: HashMap::new(),
             radio_groups: HashMap::new(),
             display_bridges: HashMap::new(),
             list_columns: HashMap::new(),
@@ -6639,6 +6659,20 @@ impl Backend for GtkBackend {
         expand_height: bool,
     ) -> GuiResult<()> {
         self.enable_data_list_scrolling(widget_id)?;
+        self.layout_sizes.insert(widget_id, (width, height));
+        // B-970: a flow child the shared layout pinned into the fixed layer
+        // keeps the computed rect verbatim - a `GtkFixed` parent never
+        // stretches a child, so leaving the size to a `vexpand` flag (or to
+        // the widget's natural size) would render it 0 px wide and thousands
+        // of pixels tall for a wrapping `TextView`.
+        if self.layout_placed.contains(&widget_id) {
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            apply_layout_request(widget.widget(), width, height);
+            self.refresh_fixed_parent_extent(widget_id);
+            return Ok(());
+        }
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -7179,11 +7213,25 @@ impl Backend for GtkBackend {
             if let Ok(content) = parent.downcast::<gtk::Box>() {
                 if let Some(positioned_layer) = self.enabled_positioned_layer_for_content(&content)
                 {
+                    if std::env::var_os("NRG_DEBUG_TREE").is_some() {
+                        eprintln!(
+                            "DBG promote widget {} to fixed layer at ({},{})",
+                            widget_id.0, x, y
+                        );
+                    }
                     content.remove(&child_native);
                     sync_overlay_content_targeting(&content);
                     child_native.set_margin_start(0);
                     child_native.set_margin_top(0);
                     positioned_layer.put(&child_native, x as f64, y as f64);
+                    self.layout_placed.insert(widget_id);
+                    // A `GtkFixed` parent does not stretch a child, so the
+                    // computed rect has to become the child's request; the
+                    // box's expand flags would leave a wrapping `TextView`
+                    // at its 0 x N natural size.
+                    if let Some(&(width, height)) = self.layout_sizes.get(&widget_id) {
+                        apply_layout_request(&child_native, width, height);
+                    }
                     self.refresh_fixed_content_extent(&positioned_layer);
                 }
             }
@@ -9098,6 +9146,87 @@ mod tests {
         assert!(content.can_target(), "flow children stay clickable");
         backend.remove(flow).expect("remove flow child");
         assert!(!content.can_target());
+    }
+
+    /// B-970: a flow child of a positioning container follows the shared
+    /// layout's computed rect. Left in the flow overlay it stretched to the
+    /// whole container, painted its background over every positioned child
+    /// and swallowed their pointer picks (`gui_keyboard` rendered only the
+    /// top 57 px of an 800x600 window).
+    #[test]
+    fn layout_placed_flow_child_leaves_the_flow_overlay() {
+        let mut backend = backend();
+        let window = create(&mut backend, 1, WidgetKind::Window, Some("layout pinned"));
+        let root = create(&mut backend, 2, WidgetKind::Container, None);
+        let header = create(&mut backend, 3, WidgetKind::Label, Some("Header"));
+        let panel = create(&mut backend, 4, WidgetKind::TextArea, Some("panel"));
+        backend.add_child(window, root).expect("attach root");
+        backend.add_child(root, header).expect("attach header");
+        backend.add_child(root, panel).expect("attach panel");
+        backend.set_position(header, 20, 16).expect("position header");
+        backend.set_size(header, 200, 20).expect("size header");
+        let content = match &backend.widgets[&root] {
+            NativeWidget::Container(container) => container.content.clone(),
+            _ => panic!("root is not a container"),
+        };
+        assert!(content.can_target(), "the flow panel starts in the overlay");
+
+        // The shared layout sizes and pins the flow child (taffy's rect for
+        // `gui_keyboard`'s detail panel: 800x144 at y=376).
+        backend
+            .set_layout_size(panel, 800, 144, true, true)
+            .expect("computed size");
+        backend
+            .set_layout_position(panel, 0, 376)
+            .expect("computed position");
+        let native = backend.widgets[&panel].widget().clone();
+        assert!(
+            !content.can_target(),
+            "a promoted flow child must leave the flow overlay click-through"
+        );
+        assert!(
+            native.parent().is_some_and(|parent| parent.is::<gtk::Fixed>()),
+            "the flow child must be pinned in the container's fixed layer"
+        );
+        assert_eq!(
+            (native.width_request(), native.height_request()),
+            (800, 144),
+            "a fixed parent never stretches, so the computed rect becomes the request"
+        );
+        let fixed = native
+            .parent()
+            .and_then(|parent| parent.downcast::<gtk::Fixed>().ok())
+            .expect("fixed parent");
+        // `child_position` reads the allocation transform, so map the window
+        // before asserting the pinned rect.
+        backend.set_size(window, 800, 600).expect("size window");
+        backend.show(window).expect("present window");
+        let context = gtk::glib::MainContext::default();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while native.width() == 0 && std::time::Instant::now() < deadline {
+            context.iteration(true);
+        }
+        assert_eq!(
+            fixed.child_position(&native),
+            (0.0, 376.0),
+            "the child keeps the computed flow position"
+        );
+        assert_eq!(
+            (native.width(), native.height()),
+            (800, 144),
+            "the fixed layer allocates the computed rect"
+        );
+
+        // An app-positioned sibling with an explicit size is untouched.
+        let native_header = backend.widgets[&header].widget().clone();
+        assert_eq!(
+            backend
+                .widget_positions
+                .get(&header)
+                .copied(),
+            Some((20, 16))
+        );
+        assert!(native_header.parent().is_some_and(|parent| parent.is::<gtk::Fixed>()));
     }
 
     /// B-813: an explicitly sized label wraps/ellipsizes inside its box like
