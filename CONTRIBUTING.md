@@ -207,6 +207,11 @@ Touching the Win32, GTK4, or Cocoa backends? Start with
 boundary rules, per-platform quirks, and the verification lanes — including the
 cross-compile checks you can run without a Mac.
 
+- **Keep the trait inventory current.** Adding, removing, or renaming a
+  `Backend` method updates the inventory doc comment in
+  `crates/nrg-core/src/ui.rs` (item count and method-group table) in the same
+  commit; the maintenance one-liner there prints the expected count.
+
 ## Local validation
 
 Run commands from the repository root. Default features enable only Mock;

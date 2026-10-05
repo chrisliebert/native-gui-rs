@@ -49,85 +49,11 @@ pub enum LoopFlow {
     Exit,
 }
 
-/// Backend contract implemented by platform-specific renderers.
+/// Measures text for the shared layout pass (TEXT-004).
 ///
-/// # Method Groups
-///
-/// The trait's 93 methods fall into thirteen subsystems. The counts are a
-/// snapshot of the tracked version; the groups are stable, and a new method
-/// joins an existing group or argues for a new one (see
-/// `docs/guides/backend-development.md` section 10 for the expansion governance and
-/// Chapter 17 of the book for the narrative walkthrough).
-///
-/// | Group | Methods | Covers |
-/// |---|---|---|
-/// | Lifecycle & composition | 8 | create, attach, show/hide, remove, enable, activate |
-/// | Property setters | 16 | text & selection, label presentation, checked, value/range/step, selection & clearing, completion, tabs, date/link, drag & drop flags |
-/// | Layout & placement | 7 | size, position, natural size, container direction/scroll/gap/padding |
-/// | Collections & models | 13 | list items, columned lists, grid rows/models/metrics, tree items, keyed updates (clear/anchor/scroll) |
-/// | Presentation & styling | 5 | background, tooltip, alert level, image source/fit |
-/// | Tool strips | 2 | toolbar items and orientation |
-/// | Menus | 10 | menu structure, attachment, enablement, dynamic rows |
-/// | Dialogs & close guards | 5 | confirm dialogs, close guards, chooser mode, picker data |
-/// | Clipboard & data directory | 3 | clipboard text and the app data directory |
-/// | Focus & accessibility | 4 | focus application and accessible name/description |
-/// | Theming & stock art | 7 | theme application, capability queries, native icons |
-/// | Canvas, GPU & displays | 9 | scenes, surfaces, demo cube, Vulkan handle, GPU capabilities, display metrics |
-/// | Events, tasks & advanced hosting | 4 | event polling/blocking, wake hook, advanced-control hosting |
-///
-/// # Operational contract (Pre / Post / Inv)
-///
-/// Every method obeys the same operational semantics; the deterministic
-/// contract tests in `tests/functional_flow.rs` (THEOREM-001) and the unit
-/// tests in this module pin them:
-///
-/// - **Pre-conditions.** The widget id names a live widget; a kind-restricted
-///   operation is offered only when the kind is inside the property's
-///   [`WidgetProperty::applicable_kinds`] row; validated values reject before
-///   any mutation (`min <= max`, positive sizes/steps, finite canvas
-///   extents, `start <= end`).
-/// - **Post-conditions.** A successful call mirrors the new value on the
-///   shared [`WidgetSpec`] exactly once and forwards the same value to the
-///   native control; an unrelated widget and unrelated native handles are
-///   never touched. A refused call is transactional: the shared spec and the
-///   backend record are byte-identical to the pre-call state.
-/// - **Invariants.** Parent links form a strict acyclic forest (single
-///   parentage); [`WidgetId`]s are monotonic and never reused, including
-///   after removal; a removed widget takes its whole subtree with it
-///   ([`Ui::remove`]); and the shared spec stays in exact sync with the
-///   native value the backend reports (the Mock lane asserts full spec
-///   equality).
-///
-/// # FFI memory boundary and ownership
-///
-/// Chapter 17's first structural invariant (lossless strings, bounded
-/// closures) is asserted here so every lane implements the same seam; the
-/// digest lives in `docs/reference/architecture.md`:
-///
-/// - **String encodings.** Every `&str`/`String` crossing this trait is Rust
-///   UTF-8, and a lane transcodes it losslessly to its native format at the
-///   call site: Win32 builds UTF-16 (NUL-terminated) buffers through its
-///   `to_wide` helper, GTK consumes UTF-8 through gtk-rs (which owns the
-///   native conversion), and Cocoa builds `NSString`s from UTF-8. Borrowed
-///   text is strictly call-scoped: a lane must copy whatever it retains,
-///   no borrowed pointer outlives the call, and the [`WidgetSpec`] on the
-///   shared side stays the authoritative text.
-/// - **Closure lifetimes.** The trait takes and retains no closures.
-///   Application callbacks are `'static` values registered on [`Ui`]
-///   ([`Ui::on_window_close`], [`Ui::on_window_resize`],
-///   [`Ui::on_menu_item_selected`], the `run_until_closed*` handlers), owned
-///   by the `Ui` and dispatched from its staged event pump - never invoked
-///   directly inside a native signal handler. A lane that reaches a native
-///   event loop bridges through state owned for the widget's lifetime (GTK
-///   `Rc<RefCell<...>>` captures, Win32 window properties plus
-///   `WM_BRIDGED_*` messages), so the native loop can never dispatch into
-///   freed application state and no application closure is stored in a
-///   `WNDPROC` or a native delegate.
-/// - **Ownership and release.** [`Ui`] owns the widget tree and every value
-///   through [`WidgetSpec`]; a lane's per-widget state is an implementation
-///   record keyed by [`WidgetId`] (never a second source of truth, see the
-///   coherence invariant above), and every `remove` path releases the
-///   native handles, models, brushes, and parked properties it allocated.
+/// [`Backend`] inherits this trait so the taffy-backed layout can ask a lane
+/// for a widget's natural text dimensions without widening the backend
+/// contract itself.
 pub trait TextMeasure {
     /// Measures the logical dimensions of a text-bearing widget given the available space (TEXT-004).
     fn measure_text(
@@ -191,6 +117,103 @@ impl Operation {
     }
 }
 
+/// Backend contract implemented by platform-specific renderers.
+///
+/// # Method Groups
+///
+/// The trait carries 130 items: 128 methods declared here, the inherited
+/// [`TextMeasure::measure_text`] supertrait method, and the
+/// [`Self::NativeHandle`] associated type. They fall into sixteen subsystems;
+/// the groups are stable, and a new method joins an existing group or argues
+/// for a new one (see `docs/guides/backend-development.md` section 10 for the
+/// expansion governance and Chapter 17 of the book for the narrative
+/// walkthrough).
+///
+/// | Group | Items | Covers |
+/// |---|---|---|
+/// | Lifecycle & hierarchy | 8 | create, attach child, reparent, show/hide, remove, enable, activate |
+/// | Menus & menu items | 10 | menu structure, attachment, item enablement/labels, dynamic insert/remove |
+/// | Text & input properties | 8 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images |
+/// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
+/// | Layout, containers & flow | 11 | size/min size/layout size, natural size, position, flow padding, container direction/scroll/gap/padding |
+/// | Collections, grids & trees | 15 | list items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, tree items |
+/// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
+/// | Presentation & tool strips | 7 | background, tooltip, alert level, image source/fit, toolbar items/orientation |
+/// | Dialogs & window chrome | 7 | confirm dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable |
+/// | Clipboard, drops & data directory | 6 | clipboard text/image, paste image, app data directory, file/URL/text drop targets |
+/// | Focus & accessibility | 5 | focus/focusable, accessible name/description, post notification |
+/// | Theming & stock art | 9 | theme apply/override/capabilities, system mode/high contrast, stock-art icon set/query, art capabilities |
+/// | Events, tasks & lane introspection | 5 | event polling/blocking, wake hook, advanced-control hosting, backend name |
+/// | Canvas, GPU & displays | 9 | scenes/surfaces, demo cube, GPU fallback/surface capabilities, display capabilities/enumeration/scale |
+/// | Native handles & text measurement | 3 | Vulkan-canvas native handle and its associated type, inherited `measure_text` |
+/// | Screenshot & E2E adapters | 14 | window/widget capture, native readbacks and simulated input, E2E capability/actions/poll |
+///
+/// # Maintenance
+///
+/// The counts are verified mechanically - from the repository root:
+///
+/// ```text
+/// python -c "import re;s=open('crates/nrg-core/src/ui.rs',encoding='utf-8').read();b=s.split('pub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('pub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
+/// ```
+///
+/// It must print `Backend 128 fns + 1 assoc type + 1 supertrait fn = 130
+/// trait items`; adding, removing, or renaming a method updates this
+/// inventory (count and table) in the same commit - see "Backend work" in
+/// `CONTRIBUTING.md`.
+///
+/// # Operational contract (Pre / Post / Inv)
+///
+/// Every method obeys the same operational semantics; the deterministic
+/// contract tests in `tests/functional_flow.rs` (THEOREM-001) and the unit
+/// tests in this module pin them:
+///
+/// - **Pre-conditions.** The widget id names a live widget; a kind-restricted
+///   operation is offered only when the kind is inside the property's
+///   [`WidgetProperty::applicable_kinds`] row; validated values reject before
+///   any mutation (`min <= max`, positive sizes/steps, finite canvas
+///   extents, `start <= end`).
+/// - **Post-conditions.** A successful call mirrors the new value on the
+///   shared [`WidgetSpec`] exactly once and forwards the same value to the
+///   native control; an unrelated widget and unrelated native handles are
+///   never touched. A refused call is transactional: the shared spec and the
+///   backend record are byte-identical to the pre-call state.
+/// - **Invariants.** Parent links form a strict acyclic forest (single
+///   parentage); [`WidgetId`]s are monotonic and never reused, including
+///   after removal; a removed widget takes its whole subtree with it
+///   ([`Ui::remove`]); and the shared spec stays in exact sync with the
+///   native value the backend reports (the Mock lane asserts full spec
+///   equality).
+///
+/// # FFI memory boundary and ownership
+///
+/// Chapter 17's first structural invariant (lossless strings, bounded
+/// closures) is asserted here so every lane implements the same seam; the
+/// digest lives in `docs/reference/architecture.md`:
+///
+/// - **String encodings.** Every `&str`/`String` crossing this trait is Rust
+///   UTF-8, and a lane transcodes it losslessly to its native format at the
+///   call site: Win32 builds UTF-16 (NUL-terminated) buffers through its
+///   `to_wide` helper, GTK consumes UTF-8 through gtk-rs (which owns the
+///   native conversion), and Cocoa builds `NSString`s from UTF-8. Borrowed
+///   text is strictly call-scoped: a lane must copy whatever it retains,
+///   no borrowed pointer outlives the call, and the [`WidgetSpec`] on the
+///   shared side stays the authoritative text.
+/// - **Closure lifetimes.** The trait takes and retains no closures.
+///   Application callbacks are `'static` values registered on [`Ui`]
+///   ([`Ui::on_window_close`], [`Ui::on_window_resize`],
+///   [`Ui::on_menu_item_selected`], the `run_until_closed*` handlers), owned
+///   by the `Ui` and dispatched from its staged event pump - never invoked
+///   directly inside a native signal handler. A lane that reaches a native
+///   event loop bridges through state owned for the widget's lifetime (GTK
+///   `Rc<RefCell<...>>` captures, Win32 window properties plus
+///   `WM_BRIDGED_*` messages), so the native loop can never dispatch into
+///   freed application state and no application closure is stored in a
+///   `WNDPROC` or a native delegate.
+/// - **Ownership and release.** [`Ui`] owns the widget tree and every value
+///   through [`WidgetSpec`]; a lane's per-widget state is an implementation
+///   record keyed by [`WidgetId`] (never a second source of truth, see the
+///   coherence invariant above), and every `remove` path releases the
+///   native handles, models, brushes, and parked properties it allocated.
 pub trait Backend: TextMeasure {
     /// Creates a native widget from a shared specification.
     ///
