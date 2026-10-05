@@ -46,6 +46,12 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
         ("--self-test",),
         "Content-shrink checker fixtures",
     ),
+    (
+        "recover_worktree_self_test",
+        "recover_worktree.py",
+        ("--self-test",),
+        "Content-recovery tool fixtures",
+    ),
     ("skill_parity", "check_skill_parity.py", (), "Skill-tree parity and frontmatter"),
     ("skill_parity_self_test", "check_skill_parity.py", ("--self-test",), "Skill parity fixtures"),
     ("skill_parity_fixtures", "check_skill_parity_test.py", (), "Skill parity fixture suite"),
