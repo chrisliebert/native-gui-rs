@@ -158,6 +158,7 @@ five-lane comparisons live in the
 | [`gui_spin_control`](../apps/nrg-examples/examples/gui_spin_control.rs) | — |
 | [`gui_spreadsheet`](../apps/nrg-examples/examples/gui_spreadsheet.rs) | `mock_spreadsheet` |
 | [`gui_taborder`](../apps/nrg-examples/examples/gui_taborder.rs) | `mock_taborder` |
+| [`gui_tray_icon`](../apps/nrg-examples/examples/gui_tray_icon.rs) | — |
 | [`gui_vulkan_paint`](../apps/nrg-examples/examples/gui_vulkan_paint.rs) | — |
 <!-- END GENERATED:demo-examples -->
 

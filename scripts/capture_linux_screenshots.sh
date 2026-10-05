@@ -16,6 +16,13 @@ set -euo pipefail
 ORIGINAL_ARGS=("$@")
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Examples live in the nrg-examples workspace member; keep the legacy
+# top-level examples/ path as a fallback for older checkouts.
+if [[ -d "${ROOT_DIR}/apps/nrg-examples/examples" ]]; then
+  EXAMPLES_DIR="${ROOT_DIR}/apps/nrg-examples/examples"
+else
+  EXAMPLES_DIR="${ROOT_DIR}/examples"
+fi
 OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/linux"
 LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.0"
@@ -194,8 +201,8 @@ if [[ "${#EXAMPLE_FILTERS[@]}" -gt 0 ]]; then
   # Explicit names override --category. An unknown name fails loudly instead
   # of silently producing a partial or empty batch.
   for example in "${EXAMPLE_FILTERS[@]}"; do
-    if [[ ! -f "${ROOT_DIR}/examples/${example}.rs" ]]; then
-      echo "Unknown example: ${example} (no examples/${example}.rs)" >&2
+    if [[ ! -f "${EXAMPLES_DIR}/${example}.rs" ]]; then
+      echo "Unknown example: ${example} (no ${EXAMPLES_DIR}/${example}.rs)" >&2
       exit 1
     fi
     examples+=("${example}")
@@ -203,18 +210,18 @@ if [[ "${#EXAMPLE_FILTERS[@]}" -gt 0 ]]; then
 else
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "widgets" ]]; then
     # Color and font dialogs are Cocoa-only until GTK picker mappings land.
-    while IFS= read -r f; do examples+=("$f"); done < <(find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' ! -name 'gui_widget_color_dialog.rs' ! -name 'gui_widget_font_dialog.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
+    while IFS= read -r f; do examples+=("$f"); done < <(find "${EXAMPLES_DIR}" -maxdepth 1 -type f -name 'gui_widget_*.rs' ! -name 'gui_widget_color_dialog.rs' ! -name 'gui_widget_font_dialog.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
     for app in gui_todo_board gui_file_manager gui_batch_renamer gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery gui_example_browser; do
-      if [[ -f "${ROOT_DIR}/examples/${app}.rs" ]]; then
+      if [[ -f "${EXAMPLES_DIR}/${app}.rs" ]]; then
         examples+=("${app}")
       fi
     done
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "demos" ]]; then
     for demo in gui_multi_widget gui_spin_control gui_declarative_demo gui_event_dispatch gui_menu_example gui_vulkan_paint gui_background_tasks gui_taborder gui_keyboard gui_access gui_artprov gui_socket_chat; do
-      if [[ -f "${ROOT_DIR}/examples/${demo}.rs" ]]; then
+      if [[ -f "${EXAMPLES_DIR}/${demo}.rs" ]]; then
         examples+=("${demo}")
       fi
     done
