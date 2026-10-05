@@ -1200,6 +1200,11 @@ pub struct Win32Backend {
     widget_parents: HashMap<WidgetId, WidgetId>,
     explicit_sizes: HashMap<WidgetId, (i32, i32)>,
     explicit_positions: HashMap<WidgetId, (i32, i32)>,
+    /// Layout size floors recorded by `set_min_size` (B-883). The automatic
+    /// plan consults them as a lower bound, so a widget sized only with a
+    /// minimum lays out at least that big instead of falling back to its
+    /// natural size. Absent means "no minimum"; `(0, 0)` clears the entry.
+    min_sizes: HashMap<WidgetId, (i32, i32)>,
     widget_background_colors: HashMap<WidgetId, Color>,
     /// Resolved theme applied by `set_theme` (CAP-004b); new widgets inherit
     /// it in `create_widget` and existing widgets are restyled in place.
@@ -1408,6 +1413,7 @@ impl Win32Backend {
                 widget_parents: HashMap::new(),
                 explicit_sizes: HashMap::new(),
                 explicit_positions: HashMap::new(),
+                min_sizes: HashMap::new(),
                 widget_background_colors: HashMap::new(),
                 theme: None,
                 theme_fonts: HashMap::new(),
@@ -2056,6 +2062,9 @@ impl Win32Backend {
             anchored: Option<(i32, i32)>,
             width: i32,
             height: i32,
+            /// `set_min_size` floor per axis (B-883); `0` means unconstrained.
+            min_width: i32,
+            min_height: i32,
         }
 
         let mut planned: Vec<Planned> = Vec::with_capacity(children.len());
@@ -2070,6 +2079,12 @@ impl Win32Backend {
                 continue;
             }
             let (mut width, mut height) = self.preferred_size(child_id)?;
+            let (min_width, min_height) = self
+                .min_sizes
+                .get(&child_id)
+                .copied()
+                .map(|(w, h)| (w.max(0), h.max(0)))
+                .unwrap_or((0, 0));
             let explicit_size = self
                 .explicit_sizes
                 .get(&child_id)
@@ -2124,11 +2139,20 @@ impl Win32Backend {
                 }
             }
 
+            // B-883: `set_min_size` is a floor, not a pin. Raise the
+            // auto/explicit size to the recorded minimum per axis so a
+            // min-size-only widget lays out at least its minimum instead of
+            // falling back to its natural size.
+            width = width.max(min_width);
+            height = height.max(min_height);
+
             planned.push(Planned {
                 id: child_id,
                 anchored,
                 width: width.max(1),
                 height: height.max(1),
+                min_width,
+                min_height,
             });
         }
 
@@ -2206,8 +2230,24 @@ impl Win32Backend {
                     available_height
                 }
                 .max(1);
-                let first_main = split_position(ratio, extent).clamp(1, (extent - gap - 1).max(1));
-                let second_main = (extent - gap - first_main).max(1);
+                let floor_main = |child: &Planned| {
+                    (if horizontal {
+                        child.min_width
+                    } else {
+                        child.min_height
+                    })
+                    .max(1)
+                };
+                // B-883: the ratio is a preference, not an override - a pane
+                // carrying a `set_min_size` floor keeps at least that much.
+                // The main-axis fit below reconciles any overflow using the
+                // same floors.
+                let first_main = split_position(ratio, extent)
+                    .clamp(1, (extent - gap - 1).max(1))
+                    .max(floor_main(&planned[flow[0]]));
+                let second_main = (extent - gap - first_main)
+                    .max(1)
+                    .max(floor_main(&planned[flow[1]]));
                 if horizontal {
                     planned[flow[0]].width = first_main;
                     planned[flow[1]].width = second_main;
@@ -2243,6 +2283,16 @@ impl Win32Backend {
                         child.height
                     }
                 };
+                // B-883: the shrink stage never takes a flow child below its
+                // `set_min_size` floor (at least 1 px).
+                let min_of = |child: &Planned| {
+                    if horizontal {
+                        child.min_width
+                    } else {
+                        child.min_height
+                    }
+                    .max(1)
+                };
                 let total: i32 = planned
                     .iter()
                     .filter(|child| child.anchored.is_none())
@@ -2259,7 +2309,7 @@ impl Win32Backend {
                     for child in planned.iter_mut().filter(|child| child.anchored.is_none()) {
                         let size = main_of(child).max(1);
                         let share = (overflow as i64 * size as i64 / base.max(1)) as i32;
-                        let take = share.min(size - 1).max(0);
+                        let take = share.min((size - min_of(child)).max(0)).max(0);
                         if horizontal {
                             child.width -= take;
                         } else {
@@ -2276,9 +2326,9 @@ impl Win32Backend {
                                 break;
                             }
                             let can_give = if horizontal {
-                                child.width > 1
+                                child.width > min_of(child)
                             } else {
-                                child.height > 1
+                                child.height > min_of(child)
                             };
                             if can_give {
                                 if horizontal {
@@ -7778,6 +7828,36 @@ impl Backend for Win32Backend {
             self.explicit_sizes.insert(widget_id, (width, height));
         } else {
             self.explicit_sizes.remove(&widget_id);
+        }
+        self.reflow_from(widget_id)?;
+        Ok(())
+    }
+
+    /// Records a layout size floor for a widget (B-883).
+    ///
+    /// The automatic [`Self::layout_plan`] honours an explicit `set_size` box
+    /// and a non-zero `set_position` anchor, but a widget sized *only* with a
+    /// minimum used to fall back to its natural size - on a window that is
+    /// not a layout root (so the taffy pass never runs, B-877) that let a
+    /// min-sized list cover its neighbours. The floor stored here is applied
+    /// as `max(natural, minimum)` per axis, including through the cross-axis
+    /// cap, the main-axis fit shrink, and the split-ratio clamp, so a
+    /// min-sized widget never lays out smaller than its minimum.
+    fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        // Pages hosted by a `Tabs` control are placed by `layout_tab_pages`;
+        // a plan floor would be overwritten by that pass (B-862), so ignore
+        // it here exactly like `set_size`.
+        if self.is_tab_page(widget_id) {
+            return Ok(());
+        }
+        if width == 0 && height == 0 {
+            self.min_sizes.remove(&widget_id);
+        } else {
+            self.min_sizes
+                .insert(widget_id, (width.max(0), height.max(0)));
         }
         self.reflow_from(widget_id)?;
         Ok(())
@@ -15547,6 +15627,100 @@ mod tests {
             client_width,
             "column fills the window client width"
         );
+    }
+
+    /// Contract test for B-883: on a window that is not a layout root (so the
+    /// shared taffy pass never runs and the Win32 automatic plan owns all
+    /// geometry), a widget sized *only* with `set_min_size` lays out at least
+    /// its minimum instead of falling back to the control's natural size.
+    ///
+    /// Mirrors the B-877 `gui_taborder` defect: the plan list was min-sized
+    /// (280x86) but the plan ignored the floor, so it stayed at (or grew
+    /// back to) a bigger box and covered the controls anchored below it. The
+    /// floor here is deliberately larger than the natural size, so the
+    /// assertion can only pass when the plan honours it.
+    ///
+    /// The floor is asserted on a `Label`/`Button`, not a `DataList`: a Win32
+    /// `LISTBOX` snaps its height down to whole items (integral height) even
+    /// when asked for a bigger box, so a list's *height* is not a faithful
+    /// probe of the plan. The list's width, and the min-size-only label, are.
+    #[test]
+    fn automatic_layout_honors_min_size_floor() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsMinSizeFloor").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Min size floor"))
+            .expect("window");
+        ui.set_size(window, 900, 700).expect("window size");
+
+        // A min-size-only label anchored high: without the fix it kept its
+        // (small) natural box; with the fix it fills its 520x320 floor.
+        let plan_block = ui
+            .create(WidgetKind::Label, Some("Min-size-only block"))
+            .expect("plan block");
+        ui.attach(window, plan_block).expect("attach plan block");
+        ui.set_position(plan_block, 40, 40).expect("plan position");
+        ui.set_min_size(plan_block, 520, 320).expect("plan minimum");
+
+        // The anchored sibling below it keeps its own pinned box and must
+        // stay uncovered (the B-877 shape: the min-sized control covered the
+        // buttons anchored beneath it).
+        let delete = ui
+            .create(WidgetKind::Button, Some("Delete"))
+            .expect("delete");
+        ui.attach(window, delete).expect("attach delete");
+        ui.set_position(delete, 40, 400).expect("delete position");
+        ui.set_size(delete, 200, 30).expect("delete size");
+
+        // A minimum below the control's natural size is a lower bound, not a
+        // pin: the `DataList` keeps its natural 320 px width.
+        let natural = ui.create(WidgetKind::DataList, None).expect("natural list");
+        ui.attach(window, natural).expect("attach natural");
+        ui.set_position(natural, 40, 480).expect("natural position");
+        ui.set_min_size(natural, 16, 16).expect("natural minimum");
+
+        ui.show(window).expect("show");
+
+        let rect_of = |id: WidgetId| {
+            let hwnd = ui.backend().widgets.get(&id).expect("widget").hwnd;
+            let mut rect = RECT::default();
+            // SAFETY: The HWND is live on the UI thread for this query and
+            // the output rect is a local value.
+            unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
+            rect
+        };
+
+        let plan_rect = rect_of(plan_block);
+        let plan_width = plan_rect.right - plan_rect.left;
+        let plan_height = plan_rect.bottom - plan_rect.top;
+        assert!(
+            plan_width >= 520 && plan_height >= 320,
+            "min-size-only widget must lay out at least its floor: got {plan_width}x{plan_height}"
+        );
+
+        let delete_rect = rect_of(delete);
+        assert_eq!(
+            delete_rect.bottom - delete_rect.top,
+            30,
+            "the anchored sibling keeps its explicit box"
+        );
+        assert!(
+            plan_rect.bottom <= delete_rect.top,
+            "the min-sized widget must not cover the sibling below it: plan_bottom={} delete_top={}",
+            plan_rect.bottom,
+            delete_rect.top
+        );
+
+        let natural_rect = rect_of(natural);
+        let natural_width = natural_rect.right - natural_rect.left;
+        assert!(
+            natural_width >= 320,
+            "a minimum below the natural size must not shrink it: got {natural_width}"
+        );
+
+        ui.remove(window).ok();
     }
 
     /// B-555: `split_ratio` is the portable 0..=100 percentage; the Win32

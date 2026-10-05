@@ -33,7 +33,10 @@ platform_backend::run_event_loop(ui) // Ui-driven loop on every backend (R1)
   parent stretches it across the cross axis unless the widget has an explicit
   `set_size`.
 - `set_min_size` sets a minimum for the layout pass. `(0, 0)` clears it.
-  Unlike `set_size`, it never pins either axis.
+  Unlike `set_size`, it never pins either axis. Win32 honors it as a size
+  floor in its automatic layout as well (B-883); GTK and Cocoa do not, so on
+  a window that is not a layout root there a min-size-only pane falls back to
+  its natural size — pin it with `set_size` when the lane must match.
 - `show`, `hide`, `set_visible`, `set_size`, `set_flex_grow` and `attach`
   each mark the layout of a layout root as out of date. Before it next polls
   or waits for an event, `Ui` re-runs layout at the root's last size, so a

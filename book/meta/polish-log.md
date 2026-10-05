@@ -364,3 +364,20 @@
   `scripts/check_content_shrink.py`.
 - Verification: `python scripts/check_book.py` (0 issues);
   `python scripts/check_all.py` (20/20 checks).
+
+### Chapter 32 restored (2026-10-05 UTC, dev-cycle iteration 2 / B-885)
+
+- Trigger: B-885, the residual half of the `9c14dea` gutting that B-884 repaired
+  for code but had to leave alone because a concurrent session owned uncommitted
+  `book/**` edits. The operator's commit `f6f936e` committed that edit, releasing
+  the blocker, so `part-5-case-studies/ch-32-wysiwyg-builder.md` is restored
+  byte-exact from `842cd91` (= `9c14dea^`): 49 lines back to 385. No content was
+  written to replace it - the stub's claim that the WYSIWYG core had moved into a
+  reusable `nrg_builder` library described a commit that deleted the code rather
+  than moving it (see B-886 for the extraction that was actually intended).
+- `book/meta/OUTLINE.md` re-measured: 55 files, **114,266 words ≈ 380.9 pages**
+  (was recorded as 114,152 / 380.5). Section rows refreshed to the measured
+  figures; the deltas are the restored chapter plus this cycle's chapter-34
+  paragraph on the two corruption guards.
+- Verification: `python scripts/check_book.py` (0 issues); `--pages` reproduces
+  380.9 pp; `python scripts/check_mojibake.py` 270 files clean.

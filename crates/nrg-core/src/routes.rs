@@ -5,10 +5,10 @@
 //! instead of matching every event variant and comparing widget ids:
 //!
 //! ```no_run
-//! use nrg::backend::mock::MockBackend;
-//! use nrg::{LoopFlow, Routes, Ui, UiEvent, WidgetId, WidgetKind};
+//! use nrg_mock::MockBackend;
+//! use nrg_core::{LoopFlow, Routes, Ui, UiEvent, WidgetId, WidgetKind};
 //!
-//! # fn main() -> nrg::GuiResult<()> {
+//! # fn main() -> nrg_core::GuiResult<()> {
 //! #[derive(Clone)]
 //! enum Msg {
 //!     Save,

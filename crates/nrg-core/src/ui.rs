@@ -314,6 +314,18 @@ pub trait Backend: TextMeasure {
     }
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
+    /// Records a layout size floor for a widget (B-883).
+    ///
+    /// Forwarded by [`Ui::set_min_size`]. Backends with a native flow layout
+    /// consult the recorded minimum as a lower bound when they place
+    /// auto-sized children, so a widget the app sized with a minimum never
+    /// lays out smaller than that floor. Lanes that place every child from
+    /// the shared computed layout keep this default no-op, because the taffy
+    /// pass already honours `set_min_size`; `(0, 0)` clears the floor.
+    fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        let _ = (widget_id, width, height);
+        Ok(())
+    }
     /// Applies computed layout dimensions and GTK-style expansion semantics.
     ///
     /// Backends with native flow layouts can use the expansion flags while
@@ -1932,6 +1944,10 @@ impl<B: Backend> Ui<B> {
     /// designed size for a pane while letting it fill a larger window. A `0`
     /// component leaves that axis unconstrained; `(0, 0)` clears the minimum.
     /// Applies on the next [`Self::compute_layout`] or layout-root resize.
+    ///
+    /// The floor is recorded on the shared model and forwarded to the backend
+    /// so lanes that own their automatic layout (Win32) honour it too, not
+    /// just the shared taffy pass (B-883).
     pub fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         if width < 0 || height < 0 {
             return Err(GuiError::Backend(
@@ -1949,7 +1965,7 @@ impl<B: Backend> Ui<B> {
         if previous.unwrap_or((0, 0)) != (width, height) {
             self.invalidate_layout(widget_id);
         }
-        Ok(())
+        self.backend.set_min_size(widget_id, width, height)
     }
 
     /// Returns the minimum recorded by [`Self::set_min_size`], `(0, 0)` when
@@ -9500,6 +9516,9 @@ mod tests {
         }
         fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
             self.inner.set_size(widget_id, width, height)
+        }
+        fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+            self.inner.set_min_size(widget_id, width, height)
         }
         fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
             self.inner.set_data_list_items(widget_id, items)
