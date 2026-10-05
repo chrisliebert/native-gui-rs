@@ -45,16 +45,21 @@ e2e = [
     "nrg-cocoa?/e2e",
 ]
 gtk = ["dep:nrg-gtk", "dep:gtk4"]
-gtk-backend = ["gtk"]
+gtk-backend = ["gtk", "e2e"]
 win32 = ["dep:nrg-win32"]
 windows-backend = ["win32"]
 cocoa = ["dep:nrg-cocoa"]
 cocoa-backend = ["cocoa"]
 vulkan-demo = ["nrg-core/vulkan-demo"]
-property-grid = ["nrg-core/property-grid"]
+property-grid = [
+    "nrg-core/property-grid",
+    "nrg-mock/property-grid",
+    "nrg-gtk?/property-grid",
+    "nrg-win32?/property-grid",
+]
 styled-text = ["nrg-core/styled-text"]
 webview = ["nrg-core/webview"]
-advanced-controls = ["nrg-core/advanced-controls"]
+advanced-controls = ["nrg-core/advanced-controls", "property-grid"]
 bench = ["dep:criterion"]
 
 [[bench]]
