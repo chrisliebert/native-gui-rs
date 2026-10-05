@@ -90,7 +90,7 @@ With this in place, an explicit invocation without the feature fails loudly with
 
 A fallback test *inside* the gated file does **not** work and must not be used: `#![cfg(feature = "e2e")]` at the top of the file removes the whole translation unit — fallback test included — in exactly the configuration the fallback is meant to detect. That was the defect in the original B-899 change (B-900).
 
-**Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`) for it to be enforced; today the e2e lane is not invoked at all (B-904).
+**Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`, and now `cargo test -p nrg-core --all-features` for the 342-test nrg-core suite per B-912) for it to be enforced; the e2e lane (B-910) and nrg-core execution are now covered in CI.
 
 ### 3) Native backend smoke tests (manual)
 
