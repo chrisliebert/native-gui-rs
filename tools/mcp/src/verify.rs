@@ -554,8 +554,8 @@ static PATH_RULES: &[PathRule] = &[
     PathRule {
         prefixes: &["src/backend/linux_gtk.rs", "crates/nrg-gtk/"],
         suffixes: &[],
-        lanes: &["gtk_lib_check", "gtk_examples_check"],
-        reason: "GTK backend changes need the Linux GTK lib and example checks",
+        lanes: &["gtk_lib_check", "gtk_examples_check", "gtk_e2e_contract"],
+        reason: "GTK backend changes need the Linux GTK lib, example checks and native E2E contract",
     },
     PathRule {
         prefixes: &["src/backend/macos_cocoa.rs", "crates/nrg-cocoa/"],
@@ -1779,6 +1779,15 @@ mod tests {
             .expect("gtk contract lane");
         assert_eq!(contract["platforms"], "linux");
         assert_eq!(contract["available_on_this_host"], cfg!(target_os = "linux"));
+    }
+
+    #[test]
+    fn plan_routes_gtk_backend_to_native_e2e_contract() {
+        let payload = plan(&["crates/nrg-gtk/src/lib.rs"]);
+        let lanes = lane_ids_of(&payload);
+        for lane in ["gtk_lib_check", "gtk_examples_check", "gtk_e2e_contract"] {
+            assert!(lanes.contains(&lane.to_owned()), "{lanes:?}");
+        }
     }
 
     #[test]

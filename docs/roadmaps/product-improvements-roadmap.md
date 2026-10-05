@@ -280,7 +280,11 @@ Acceptance criteria:
 **In progress (2026-10-03; B-754/B-755/B-756).** The `e2e` feature provides
 driver ownership, shared-graph locators, session-bound elements, capability
 queries, and explicit simulated/semantic/hardware fidelity boundaries.
-GTK click/type/check and live readback have native Xvfb evidence; Win32 button
+GTK click/type/check and live readback passed the repaired `gtk_native_contracts`
+fixture on 2026-10-05 under WSL Ubuntu-24.04, GTK 4.14.5 and Xvfb
+(B-909/B-918/B-911). The GTK CI cell now explicitly runs the
+`gtk-backend,e2e` contract, also exposed as the MCP `gtk_e2e_contract` lane.
+Win32 button
 activation is compile-checked but not runtime-verified here. Cocoa, additional
 actions/readiness auto-wait (B-822), captures, dialogs, harness isolation,
 and cross-backend parity remain open; this is not a complete E2E framework.
