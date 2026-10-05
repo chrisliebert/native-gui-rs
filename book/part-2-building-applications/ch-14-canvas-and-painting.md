@@ -130,7 +130,7 @@ would write:
 
 All the interesting parts — hit-testing, thresholds, snapping — are core logic with
 unit tests (the editor's `hit_test` and 3 px drag threshold live in
-`examples/common/wysiwyg_editor/`); the canvas is presentation.
+`apps/nrg-builder/src/wysiwyg/`); the canvas is presentation.
 
 ## The GPU boundary: `VulkanCanvas`
 

@@ -1,25 +1,22 @@
 //! Headless walkthrough for the WYSIWYG visual designer (backlog B-055).
 //!
-//! Exercises the backend-agnostic core (`examples/common/wysiwyg_editor`)
+//! Exercises the backend-agnostic core (`nrg_builder::wysiwyg`)
 //! without a display: builds a design document, round-trips it through the
 //! versioned JSON format, and asserts the validation story. The full editing
 //! scenario lands with B-059.
 
-#[path = "common/wysiwyg_editor/mod.rs"]
-mod wysiwyg_editor;
-
 use nrg::{CanvasPrimitive, CanvasRect, CanvasScene, Color, UiEvent, WidgetKind};
-use wysiwyg_editor::document::{
+use nrg_builder::wysiwyg::document::{
     validate_structure, DesignDocument, DesignNode, LayoutProps, NodeId,
 };
-use wysiwyg_editor::json;
+use nrg_builder::wysiwyg::json;
 
 fn main() {
     // Ledger generator (PLAN-006, B-297): rewrite the checked-in coverage
     // markdown from the table (run from the workspace root).
     if std::env::args().any(|arg| arg == "--coverage") {
         let path = std::path::Path::new("docs/design/wysiwyg-coverage.md");
-        std::fs::write(path, wysiwyg_editor::coverage::markdown()).expect("write coverage ledger");
+        std::fs::write(path, nrg_builder::wysiwyg::coverage::markdown()).expect("write coverage ledger");
         println!("wrote {}", path.display());
         return;
     }
@@ -88,7 +85,7 @@ fn main() {
     // 6. Commands undo/redo exactly (move round-trips through the history).
     let root = doc.window_node().map(|window| window.id).unwrap();
     let button = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Button, Some(root)));
-    use wysiwyg_editor::commands::{EditorCommand, History, PropField, PropValue};
+    use nrg_builder::wysiwyg::commands::{EditorCommand, History, PropField, PropValue};
     let mut history = History::new(200);
     history.push(
         EditorCommand::SetProp {
@@ -109,7 +106,7 @@ fn main() {
 
     // 7. Gesture coalescing + snap: a drag past the threshold emits one
     // merged, grid-snapped move command.
-    use wysiwyg_editor::interaction::Interaction;
+    use nrg_builder::wysiwyg::interaction::Interaction;
     let mut interaction = Interaction::new(3.0, 8);
     interaction.pointer_down(&doc, (60, 16), None, Some((button, None)));
     for step in 1..=4 {
@@ -128,13 +125,13 @@ fn main() {
     // 8. Preview pipeline: the document lowers to an ordered operation list
     // and builds the same widget graph on the Mock backend.
     let mut ui = nrg::Ui::new(nrg::backend::mock::MockBackend::default());
-    let ids = wysiwyg_editor::preview::apply_preview(&mut ui, &doc).expect("preview applies");
+    let ids = nrg_builder::wysiwyg::preview::apply_preview(&mut ui, &doc).expect("preview applies");
     assert_eq!(ids.len(), doc.nodes.len());
     assert_eq!(ui.widget_count(), doc.nodes.len());
-    let ops = wysiwyg_editor::preview::preview_ops(&doc);
+    let ops = nrg_builder::wysiwyg::preview::preview_ops(&doc);
     assert!(ops
         .iter()
-        .any(|op| matches!(op, wysiwyg_editor::preview::PreviewOp::Show { .. })));
+        .any(|op| matches!(op, nrg_builder::wysiwyg::preview::PreviewOp::Show { .. })));
 
     // 9. The editor surface is a real shared Canvas on Mock: scenes and
     // pointer events use the same public API as the native shell.
@@ -172,7 +169,7 @@ fn main() {
     // `AddNode` command, and undo removes it again — exactly like
     // `gui_wysiwyg_editor` does.
     let mut shell_doc = doc.clone();
-    let mut shell_history = wysiwyg_editor::commands::History::new(200);
+    let mut shell_history = nrg_builder::wysiwyg::commands::History::new(200);
     let shell_root = shell_doc.window_node().map(|window| window.id).unwrap();
     let mut placed = DesignNode::new(NodeId(0), WidgetKind::Button, Some(shell_root));
     placed.layout = LayoutProps::Absolute {
@@ -183,7 +180,7 @@ fn main() {
     };
     let placed_id = shell_doc.add_node(placed.clone());
     shell_history.push(
-        wysiwyg_editor::commands::EditorCommand::AddNode {
+        nrg_builder::wysiwyg::commands::EditorCommand::AddNode {
             nodes: vec![shell_doc.find_node(placed_id).unwrap().clone()],
             index: shell_doc.nodes.len() - 1,
         },
@@ -210,7 +207,7 @@ fn main() {
     // 12. Shell-level placement (B-411): the same `EditorShell` the native
     // editor runs places a palette kind at the snapped click point, selects
     // it, and records an undoable command.
-    use wysiwyg_editor::shell::EditorShell;
+    use nrg_builder::wysiwyg::shell::EditorShell;
     let mut editor = EditorShell::new("Shell walkthrough");
     let editor_root = editor.doc.window_node().map(|window| window.id).unwrap();
     editor.arm(WidgetKind::Button);
@@ -332,7 +329,7 @@ fn main() {
     // 17. Autosave journal kill-test (PLAN-003 / B-294): a session commits
     // edits, flushes at rest, and "crashes" without saving; recovery returns
     // the exact committed document with zero loss.
-    use wysiwyg_editor::journal;
+    use nrg_builder::wysiwyg::journal;
     let kill_dir = std::env::temp_dir().join(format!("ngrs-wysiwyg-kill-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&kill_dir);
     let kill_journal = journal::journal_path(&kill_dir);
@@ -386,7 +383,7 @@ fn main() {
     );
     assert!(matches!(
         reborn.notice(),
-        Some(wysiwyg_editor::shell::ShellNotice::Recovered)
+        Some(nrg_builder::wysiwyg::shell::ShellNotice::Recovered)
     ));
 
     // 18. Debounced writes coalesce rapid commits; the window elapses before
@@ -521,7 +518,7 @@ fn main() {
     // 22. Preview auto-refresh (PLAN-004 / B-295): the shell records the
     // applied-command batch, the preview derives coalesced diffed operations
     // from it, and widgets keep their identity — no per-edit rebuild.
-    use wysiwyg_editor::preview::{PatchOp, PreviewSession};
+    use nrg_builder::wysiwyg::preview::{PatchOp, PreviewSession};
     let mut live_ui = nrg::Ui::new(nrg::backend::mock::MockBackend::default());
     let mut live = EditorShell::new("Preview live");
     let live_root = live.doc.window_node().map(|window| window.id).unwrap();
@@ -680,7 +677,7 @@ fn main() {
         let mut oracle_ui =
             nrg::Ui::new(nrg::backend::mock::MockBackend::default());
         let oracle_ids =
-            wysiwyg_editor::preview::apply_preview(&mut oracle_ui, &conv.doc).expect("oracle");
+            nrg_builder::wysiwyg::preview::apply_preview(&mut oracle_ui, &conv.doc).expect("oracle");
         assert_eq!(conv_session.node_count(), conv.doc.nodes.len());
         for node in &conv.doc.nodes {
             let live_widget = conv_session.widget_id(node.id).expect("projected");
@@ -703,7 +700,7 @@ fn main() {
     // 25. Multi-document workspace (PLAN-005 / B-296): each tab keeps its own
     // undo history, selection, and dirty state, and switching tabs restores
     // them instead of sharing one document.
-    use wysiwyg_editor::workspace::{RecentDesigns, Workspace};
+    use nrg_builder::wysiwyg::workspace::{RecentDesigns, Workspace};
     let workspace_dir =
         std::env::temp_dir().join(format!("ngrs-wysiwyg-workspace-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&workspace_dir);
@@ -848,7 +845,7 @@ fn main() {
     // 28. First-run templates (PLAN-008 / B-299): the gallery exposes six
     // designs; each loads into its own workspace tab as unsaved work, passes
     // the versioned schema, and previews on Mock within covered capabilities.
-    use wysiwyg_editor::templates;
+    use nrg_builder::wysiwyg::templates;
     assert_eq!(templates::templates().len(), 6, "six first-party templates");
     let template_home =
         std::env::temp_dir().join(format!("ngrs-wysiwyg-templates-{}", std::process::id()));
@@ -877,7 +874,7 @@ fn main() {
         assert_eq!(json::load(&saved).expect("template reloads"), document);
         let mut template_ui =
             nrg::Ui::new(nrg::backend::mock::MockBackend::default());
-        let ids = wysiwyg_editor::preview::apply_preview(&mut template_ui, &document)
+        let ids = nrg_builder::wysiwyg::preview::apply_preview(&mut template_ui, &document)
             .expect("template previews on Mock");
         assert_eq!(ids.len(), document.nodes.len());
     }
@@ -893,7 +890,7 @@ fn main() {
     // widget text, the choice persists under app-data, RTL locales isolate
     // dynamic values, and unknown locales fall back instead of failing.
     use nrg::i18n::Locale;
-    use wysiwyg_editor::strings::{self, keys, LocaleStore};
+    use nrg_builder::wysiwyg::strings::{self, keys, LocaleStore};
     let locale_home =
         std::env::temp_dir().join(format!("ngrs-wysiwyg-locale-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&locale_home);

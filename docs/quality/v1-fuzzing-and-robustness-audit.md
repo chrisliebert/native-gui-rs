@@ -17,7 +17,7 @@ Desktop GUI frameworks face distinct security and reliability challenges. While 
 This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `nrg` (`nrg`). It systematically audits the resilience of the library across four critical attack vectors:
 
 1. **Layout Hierarchy Generation & Taffy Solver**: Robustness against non-finite floating point numbers (`NaN`, `+Inf`, `-Inf`), cyclical container hierarchies, negative margins, and pathological flexbox/grid layout trees designed to trigger unbounded recursion or numerical divergence.
-2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`apps/nrg-examples/examples/common/wysiwyg_editor/json.rs`, `crates/nrg-core/src/window_state.rs`, `crates/nrg-core/src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.
+2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`apps/nrg-builder/src/wysiwyg/json.rs`, `crates/nrg-core/src/window_state.rs`, `crates/nrg-core/src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.
 3. **Untrusted Image Headers, EXIF Metadata & Decompression Bombs**: Zero-panic header parsing, EXIF tag traversal (`0x0112`), dimension probing without raster decompression, and decompression bomb detection heuristics in `apps/nrg-examples/examples/common/photo_gallery/thumbs.rs` and `apps/nrg-examples/examples/common/paint_core.rs`.
 4. **Event Flooding, Synthetic Inputs & Asynchronous Channel Backpressure**: Saturation defenses against rapid mouse/keyboard synthetic event injection, echo loop suppression during programmatic mutations, and bounded channel backpressure in the multi-threaded `UiProxy` command pipeline (`crates/nrg-core/src/async_ui.rs`).
 
@@ -72,7 +72,7 @@ Desktop graphical applications operate across trust boundaries that are frequent
 | **THREAT-LAY-03** | Deeply nested container bombs | `Ui::attach` hierarchy chain | Thread stack exhaustion during recursive layout or destruction | Linearized iterative traversal or bounded recursion depth check ($N \le 10,000$) |
 | **THREAT-JSON-01** | Malformed JSON syntax / recursion bomb | `serde_json` deserialization in WYSIWYG / settings | CPU exhaustion, parser stack overflow | Streaming validation, recursion limits, path-addressed syntax error isolation |
 | **THREAT-JSON-02** | Duplicate or zero `NodeId`s | `DesignDocument` / `PropertyModel` | Undefined widget lookups, state aliasing, orphaned native controls | Strict hash-set uniqueness verification, non-zero ID enforcement |
-| **THREAT-JSON-03** | Parent reference cycles in JSON | `apps/nrg-examples/examples/common/wysiwyg_editor/document.rs` | Infinite loop during layout preview rendering or serialization | Bounded-hop cycle traversal oracle ($hops \le |nodes|$) |
+| **THREAT-JSON-03** | Parent reference cycles in JSON | `apps/nrg-builder/src/wysiwyg/document.rs` | Infinite loop during layout preview rendering or serialization | Bounded-hop cycle traversal oracle ($hops \le |nodes|$) |
 | **THREAT-IMG-01** | Truncated / corrupt image headers | `probe_image_dimensions_from_bytes` | Panic on out-of-bounds byte slicing | Safe slice bounds checking, fail-closed `ThumbnailError::InvalidHeader` |
 | **THREAT-IMG-02** | Decompression bomb (billion-pixel image) | `validate_dimensions` in photo gallery | Out-of-memory crash (OOM panic) during allocation of decode buffer | Ratio heuristics: total pixels vs. file size check, `HARD_DIMENSION_CEILING = 16,384` |
 | **THREAT-IMG-03** | Malformed EXIF orientation tags | `extract_exif_orientation_from_bytes` | Out-of-bounds pointer reads in TIFF IFD offset tables | Zero-panic TIFF parser, bounded directory offsets, fallback to `ExifOrientation::Normal` |
@@ -229,7 +229,7 @@ fuzz_target!(|ops: Vec<LayoutOp>| {
 
 ### 4.1 Schema Definition & Strict Parsing
 
-The declarative JSON format for the WYSIWYG editor (`apps/nrg-examples/examples/common/wysiwyg_editor/json.rs`) and persistence subsystems defines a rigorous schema with explicit limits:
+The declarative JSON format for the WYSIWYG editor (`apps/nrg-builder/src/wysiwyg/json.rs`) and persistence subsystems defines a rigorous schema with explicit limits:
 - `SCHEMA_NAME = "ngrs-design"`
 - `SCHEMA_VERSION = 1`
 - `MAX_NODES = 10,000`
@@ -295,7 +295,7 @@ An adversary crafts a JSON file where node A's parent is B, and B's parent is A:
 ```
 - **Defense Implementation**:
   ```rust
-  // apps/nrg-examples/examples/common/wysiwyg_editor/document.rs
+  // apps/nrg-builder/src/wysiwyg/document.rs
   for node in &doc.nodes {
       let mut hops = 0usize;
       let mut cursor = Some(node.id);
