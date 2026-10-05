@@ -126,8 +126,9 @@ impl Autoclose {
     ///
     /// The example-specific variable wins over [`AUTOCLOSE_FALLBACK_VAR`],
     /// so a runner can set one bound for a whole batch and still give a
-    /// single app more (or less) time. A set-but-invalid value counts as
-    /// "no autoclose" so a typo can never silently shorten a capture.
+    /// single app more (or less) time. A set-but-invalid value is ignored
+    /// (with a warning) instead of being parsed as zero, so a typo can never
+    /// silently shorten a capture.
     pub fn from_env() -> Self {
         let key = autoclose_var();
         let (budget, source) = match read_ms(&key) {

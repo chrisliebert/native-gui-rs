@@ -387,6 +387,18 @@ python scripts/update_screenshot_gallery.py --verify
 If window discovery fails, let the capture script report the failure instead of
 retrying blindly.
 
+Each launch is also bounded by the example's own autoclose hook (B-442): the
+script exports `NGRS_<APP>_AUTOCLOSE_MS` plus the shared
+`NGRS_EXAMPLE_AUTOCLOSE_MS` fallback (default 45000 ms, `--autoclose-ms` or
+`NGRS_MACOS_AUTOCLOSE_MS` to change it), so an example that owns its event loop
+ends by itself once the budget elapses instead of depending on the script's
+`kill`. The budget must stay above the capture window (window discovery +
+`--delay` + the gallery delay), and the script prints whether each example
+exited on its own or had to be stopped. Examples that still run on the library
+`app::run` bootstrap ignore the variable and are stopped by the script; the
+same variable drives `scripts/run_widget_examples_headless.sh` on the GTK
+lane, where the hooks are verified.
+
 For the legacy full-desktop assets (pre-hardening),
 `scripts/crop_macos_screenshots.py` detects the window rectangle and re-crops
 them; run it as a dry-run audit first (`python scripts/crop_macos_screenshots.py`),
