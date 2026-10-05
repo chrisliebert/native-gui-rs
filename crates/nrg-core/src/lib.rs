@@ -67,6 +67,7 @@ pub mod routes;
 pub mod state;
 pub mod theme;
 pub mod toolbar;
+pub mod tray;
 pub mod ui;
 pub mod widgets;
 pub mod window_state;
@@ -108,6 +109,7 @@ pub use toolbar::{
     ToolDisplay, ToolId, ToolInteraction, ToolSpec, ToolUpdate, ToolbarError, ToolbarItem,
     ToolbarOrientation,
 };
+pub use tray::{TrayEvent, TrayIconId, TrayIconSpec};
 pub use ui::{Backend, Capability, InputMode, LoopFlow, Operation, Ui, VulkanCanvasHandle};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,

@@ -218,9 +218,11 @@ class RenderTests(unittest.TestCase):
             '[features]\ndefault = []\n'
         )
         self.assertEqual(check_dx_metrics.scan_manifest(manifest), [])
-        rendered = check_dx_metrics.render_manifest(manifest, Path("/tmp/repo"))
+        repo = Path("/tmp/repo")
+        rendered = check_dx_metrics.render_manifest(manifest, repo)
         parsed = check_dx_metrics.tomllib.loads(rendered)
-        self.assertIn("path", parsed["dependencies"]["nrg"])
+        expected_path = (repo / "crates" / "nrg").resolve().as_posix()
+        self.assertEqual(parsed["dependencies"]["nrg"]["path"], expected_path)
         self.assertEqual(parsed["dependencies"]["nrg"]["features"], ["property-grid"])
         self.assertEqual(parsed["features"]["default"], [])
 
