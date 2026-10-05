@@ -2,6 +2,27 @@
 
 ## Maintenance updates
 
+### Dev-cycle Phase 10: final blocker-resolution pass (2026-10-05 UTC)
+
+- Trigger: the composite `dev-cycle` ended each run by *listing* blockers it could
+  have resolved itself. A real run exposed three distinct classes being missed: a
+  row blocked on an undocumented VS Code hook contract (resolvable from the
+  official reference), a row whose cited dependency (`B-757`) had long been
+  closed and archived (stale), and a verification gate requiring `cargo-hack`,
+  which was simply not installed (missing tooling).
+- Added **Phase 10 — Fix blockers** to `.agents/skills/dev-cycle/SKILL.md`
+  (mirrored to `.github/skills/`, both trees byte-identical): enumerate every
+  recorded blocker, classify it as resolvable / stale / host-gated / external,
+  fix the fixable ones one at a time under the normal claim protocol, never edit a
+  row another live session holds, and report the residue with its closing host or
+  CI lane. Phase 9 is now re-examination only; the final report follows Phase 10
+  and gains a **Blockers** entry. Two quality gates cover the pass.
+- Synchronized the front matter, flow diagram, phase-control list (`skip
+  blockers`), the maintainer guide phase table (`docs/guides/dev-cycle.md`) and
+  `AGENTS.md`.
+- Verification: `python scripts/check_skill_parity.py` 0 issues and the two trees
+  hash-identical, `python scripts/check_all.py` 22/22, `check_book.py` clean.
+
 ### Workspace-split path migration (2026-10-04 UTC)
 
 - Trigger: B-829 split the former flat single-crate layout into a Cargo multi-crate workspace

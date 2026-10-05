@@ -1,6 +1,6 @@
 ---
 name: dev-cycle
-description: 'Run the full composite development cycle for nrg end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review`, backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, then re-capture, docs/book/changelog closeout, and optional re-examination. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
+description: 'Run the full composite development cycle for nrg end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review`, backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, then re-capture, docs/book/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
 argument-hint: 'Optional: iteration count, review scope, lane count, wave cap, phase controls — e.g. "iterations: 10", "scope: Cocoa layout; 4 lanes; max 6 waves; skip review", or "resume"'
 ---
 
@@ -20,10 +20,11 @@ flowchart TD
     G --> P5
     P5 -- "no / stalled / cap" --> B["7. Post-wave bug hunt & fixes"]
     B --> C["8. Re-capture & closeout"]
-    C --> R["9. Re-examination (optional) & report"]
-    R --> Q{"Iterations left?"}
+    C --> R["9. Re-examination (optional)"]
+    R --> FB["10. Fix blockers"]
+    FB --> Q{"Iterations left?"}
     Q -- yes --> P0
-    Q -- "no / blocker" --> Z["Report"]
+    Q -- "no / nothing fixable" --> Z["Report"]
 ```
 
 ## Git discipline (non-negotiable)
@@ -47,7 +48,7 @@ When a phase seems to need a git write, stop and report it as a blocker.
 | Lanes per wave | `dispatch-wave` default (~5; fewer when scopes overlap) | Never fabricate lanes to hit a count |
 | Wave cap | 8 waves | Hard stop against runaway loops; the user may raise it |
 | Stall limit | 2 consecutive waves that close zero rows | Stop and report blockers |
-| Phase controls | all phases on | `skip review`, `skip captures`, `skip gallery`, `skip bug hunt`, `waves only`, `resume` |
+| Phase controls | all phases on | `skip review`, `skip captures`, `skip gallery`, `skip bug hunt`, `skip blockers`, `waves only`, `resume` |
 
 Do not ask the user for these — use defaults, record them in the cycle section (Phase 0), and proceed. Ask only when a stop condition needs a human decision (see Termination).
 
@@ -237,17 +238,37 @@ actually touched, not another architecture defense or screenshot review.
 7. **No commits.** The cycle never commits or runs any destructive git command (see *Git discipline*). Leave the work as a reviewable diff and hand off to the operator, who commits.
 8. **Clean handoff.** `git status` shows only the cycle's intended changes — no broken fragments, scratch files, or dirty editor buffers. Do not commit, reset, or clean to tidy up; report anything that would need it.
 
-## Phase 9 — Re-examination (optional) and report
+## Phase 9 — Re-examination (optional)
 
 If the cycle closed P0/P1 review findings, run a short `phd-review` re-examination scoped to those rows (precedent: `docs/defense/phd-defense-reexamination-2026-09-16.md`) to confirm each finding is resolved with evidence; any unresolved finding re-opens as a row for the next cycle.
 
-Final report:
+## Phase 10 — Fix blockers
+
+The last working phase. A cycle that ends by *listing* blockers it could have resolved has under-delivered: spend this pass on the blockers themselves, then report the residue. This phase never overrides *Git discipline* and never edits a row another live session holds.
+
+1. **Enumerate.** Sweep `docs/backlog.md` for every row whose `Plan` or `Notes` cell records a blocker — "Blocked", "Depends on B-nnn", "pending verification", "needs <tool>" — plus every row this run marked gated, and every blocker named in the cycle record. Capture the asserted cause **verbatim**: blockers are frequently stale.
+2. **Classify each one** into exactly one of four buckets:
+   - **Resolvable now** — the cause is a missing fact, a missing tool, or a missing check. Fixing it is this phase's job.
+   - **Stale** — the cited dependency no longer exists (closed, archived, renumbered, or superseded). Clear the reference and record what actually remains.
+   - **Host/CI-gated** — needs another OS, real hardware, a display, or a human sign-off. Name the exact closing host or CI lane.
+   - **External** — a live concurrent writer, a missing credential, or a blocked upstream. Not fixable from the cycle; record evidence and escalate.
+3. **Fix what is fixable**, one blocker at a time, claiming the row first per the backlog protocol:
+   - **Open contract question** ("the documented contract does not specify X") — answer it from the authoritative source: the official documentation, the crate's own source, or a targeted experiment. Then implement, or re-file the row carrying the answer.
+   - **Missing tooling** — install it, then *prove the recorded gate command actually runs*. A tool that is present but never invoked is not an unblock.
+   - **Missing verification** — write the check and run it; a claim with no reproducible command is itself the blocker.
+   - **Stale reference** — correct the row's `Plan` and add a dated blocker-audit note explaining the reclassification.
+4. **Leave other agents' rows alone.** A blocker held by a claimed row is reported, never edited — the same rule that governs Phase 5.
+5. **Verify each fix** with its own gate: a targeted test where one exists, the applicable `test-matrix` lane, `git diff --check`, and `python scripts/check_backlog.py` clean.
+6. **Report the residue** with its class, the evidence that it is not fixable here, and the host/CI lane that can close it. "Nothing is blocked" is a valid and useful result — state it explicitly rather than leaving the reader to infer it.
+
+## Final report
 
 - **Inputs and stop reason** (with iteration count and total wave count)
 - **Iterations**: per iteration — stop reason and headline (waves, rows closed, findings filed)
 - **Phase results**: review document path + IDs filed; lanes captured; gallery IDs filed
 - **Waves**: per wave — lanes, rows closed/released/split, gate result
 - **Post-wave bug hunt**: inspected scope, bugs fixed/filed/gated, regression tests and verification
+- **Blockers**: what Phase 10 classified, what it fixed (with the verification command), and the residue with its closing host/CI lane — or an explicit statement that nothing is blocked
 - **Remaining**: gated rows (with closing host/CI lane), open rows if stopped early
 - **Verification**: final matrix cells and checker results
 - **Suggested next cycle**: highest-value follow-ups and any library-level API gaps noticed along the way
@@ -262,6 +283,8 @@ Final report:
 - [ ] Between-wave gate green after every wave.
 - [ ] Post-wave bug hunt completed or explicitly skipped; findings fixed with regression coverage or left gated/open with evidence.
 - [ ] Stop reason recorded; gated rows listed with their closing lane.
+- [ ] Phase 10 ran: every recorded blocker was classified, the resolvable and stale ones were fixed with dated evidence, and each remaining blocker names its class and closing host/CI lane (or the report states explicitly that nothing is blocked).
+- [ ] No row claimed by another live session was edited while fixing blockers.
 - [ ] Book, claims ledger, changelog, and status docs synchronized; all checkers green.
 - [ ] Every requested iteration ran its own Phase 0 preflight (including the corruption guard), and the run advanced only after a normal single-iteration stop — or stopped early with a recorded blocker / "no further work".
 - [ ] The cycle committed nothing and ran no destructive git command; `git status` shows only the cycle's intended changes, with no dirty editor buffers or debris (see *Git discipline*).
