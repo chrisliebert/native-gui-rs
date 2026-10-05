@@ -135,6 +135,10 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo test -p nrg --features e2e
 
+      - name: Run GTK native E2E contract (B-911)
+        if: matrix.backend == 'gtk'
+        run: xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture
+
       # Backlog B-432 / IRB-006: the app walkthroughs under `examples/mock_*.rs`
       # are `main()` PASS/FAIL flows, so `cargo test --examples` never executes
       # them. Run the full Mock walkthrough suite on the Linux Mock cell so a

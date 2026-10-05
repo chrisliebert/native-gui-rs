@@ -222,13 +222,14 @@ static STATIC_LANES: &[LaneSpec] = &[
             "-a",
             "cargo",
             "test",
+            "-p",
+            "nrg",
             "--features",
-            "e2e,gtk-backend",
+            "gtk-backend,e2e",
             "--test",
             "gtk_contracts",
-            "e2e_native_actions_use_signals_and_live_readback",
             "--",
-            "--test-threads=1",
+            "--nocapture",
         ],
         platforms: &[Platform::Linux],
         default_timeout_secs: 1800,
@@ -1806,7 +1807,10 @@ mod tests {
         );
         let contract = resolve_lane(&repo(), "gtk_e2e_contract").expect("lane resolves");
         assert_eq!(contract.program, "xvfb-run");
-        assert!(contract.command_line().contains("gtk_contracts"));
+        assert_eq!(
+            contract.command_line(),
+            "xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture"
+        );
         assert!(!contract.command_line().contains(';'));
     }
 
