@@ -15,6 +15,7 @@ use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
 use crate::routes::Routes;
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
+use crate::tray::{TrayIconId, TrayIconSpec};
 use crate::widgets::{
     diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, ClipboardImage, Color,
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
@@ -121,9 +122,9 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 130 items: 128 methods declared here, the inherited
+/// The trait carries 135 items: 133 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
-/// [`Self::NativeHandle`] associated type. They fall into sixteen subsystems;
+/// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
 /// for a new one (see `docs/guides/backend-development.md` section 10 for the
 /// expansion governance and Chapter 17 of the book for the narrative
@@ -139,6 +140,7 @@ impl Operation {
 /// | Collections, grids & trees | 15 | list items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
 /// | Presentation & tool strips | 7 | background, tooltip, alert level, image source/fit, toolbar items/orientation |
+/// | System tray & status icons | 5 | tray icon lifecycle, tooltip, context menu, visibility |
 /// | Dialogs & window chrome | 7 | confirm dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable |
 /// | Clipboard, drops & data directory | 6 | clipboard text/image, paste image, app data directory, file/URL/text drop targets |
 /// | Focus & accessibility | 5 | focus/focusable, accessible name/description, post notification |
@@ -156,7 +158,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/nrg-core/src/ui.rs',encoding='utf-8').read();b=s.split('pub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('pub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 128 fns + 1 assoc type + 1 supertrait fn = 130
+/// It must print `Backend 133 fns + 1 assoc type + 1 supertrait fn = 135
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -1105,6 +1107,33 @@ pub trait Backend: TextMeasure {
     ) -> GuiResult<()> {
         Ok(())
     }
+
+    /// Creates a native system tray icon from a specification (CAP-006, B-957).
+    ///
+    /// Backends without system tray support return [`GuiError::UnsupportedCapability`].
+    fn create_tray_icon(&mut self, _spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
+        Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
+    }
+
+    /// Destroys a native system tray icon by id (CAP-006, B-957).
+    fn destroy_tray_icon(&mut self, _id: TrayIconId) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
+    }
+
+    /// Sets or updates the tooltip text for a system tray icon (CAP-006, B-957).
+    fn set_tray_icon_tooltip(&mut self, _id: TrayIconId, _tooltip: &str) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
+    }
+
+    /// Attaches or detaches a context menu for a system tray icon (CAP-006, B-957).
+    fn set_tray_icon_menu(&mut self, _id: TrayIconId, _menu: Option<MenuId>) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
+    }
+
+    /// Shows or hides a system tray icon (CAP-006, B-957).
+    fn set_tray_icon_visible(&mut self, _id: TrayIconId, _visible: bool) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
+    }
 }
 
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
@@ -1152,6 +1181,8 @@ pub struct Ui<B: Backend> {
     next_menu_id: u64,
     next_menu_item_id: u64,
     next_dialog_token: u64,
+    next_tray_icon_id: u64,
+    tray_icons: HashMap<TrayIconId, TrayIconSpec>,
     on_window_close: HashMap<WidgetId, Vec<Box<dyn FnMut()>>>,
     on_window_resize: HashMap<WidgetId, Vec<WindowResizeCallback>>,
     on_menu_item_selected: HashMap<MenuItemId, Vec<Box<dyn FnMut()>>>,
@@ -1216,6 +1247,8 @@ impl<B: Backend> Ui<B> {
             next_menu_id: 1,
             next_menu_item_id: 1,
             next_dialog_token: 1,
+            next_tray_icon_id: 1,
+            tray_icons: HashMap::new(),
             on_window_close: HashMap::new(),
             on_window_resize: HashMap::new(),
             layout_roots: HashSet::new(),
@@ -1570,6 +1603,73 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         }
         self.backend.attach_context_menu(widget_id, menu_id)
+    }
+
+    // System tray & status icons (CAP-006, CAP-007, B-957)
+
+    /// Creates a system tray icon with the given tooltip.
+    pub fn create_tray_icon(&mut self, tooltip: &str) -> GuiResult<TrayIconId> {
+        let id = TrayIconId(self.next_tray_icon_id);
+        self.next_tray_icon_id += 1;
+        let spec = TrayIconSpec {
+            id,
+            tooltip: tooltip.to_owned(),
+            menu: None,
+            visible: true,
+            icon_bytes: None,
+        };
+        self.backend.create_tray_icon(&spec)?;
+        self.tray_icons.insert(id, spec);
+        Ok(id)
+    }
+
+    /// Destroys a system tray icon by id.
+    pub fn destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()> {
+        self.backend.destroy_tray_icon(id)?;
+        self.tray_icons.remove(&id);
+        Ok(())
+    }
+
+    /// Updates the hover tooltip for a system tray icon.
+    pub fn set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()> {
+        self.backend.set_tray_icon_tooltip(id, tooltip)?;
+        if let Some(spec) = self.tray_icons.get_mut(&id) {
+            spec.tooltip = tooltip.to_owned();
+        }
+        Ok(())
+    }
+
+    /// Attaches or detaches a context menu for a system tray icon.
+    pub fn set_tray_icon_menu(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()> {
+        if let Some(menu_id) = menu {
+            if !self.menus.contains_key(&menu_id) {
+                return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+            }
+        }
+        self.backend.set_tray_icon_menu(id, menu)?;
+        if let Some(spec) = self.tray_icons.get_mut(&id) {
+            spec.menu = menu;
+        }
+        Ok(())
+    }
+
+    /// Shows or hides a system tray icon.
+    pub fn set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
+        self.backend.set_tray_icon_visible(id, visible)?;
+        if let Some(spec) = self.tray_icons.get_mut(&id) {
+            spec.visible = visible;
+        }
+        Ok(())
+    }
+
+    /// Returns the specification of a registered system tray icon, if present.
+    pub fn tray_icon(&self, id: TrayIconId) -> Option<&TrayIconSpec> {
+        self.tray_icons.get(&id)
+    }
+
+    /// Returns a map of all currently registered system tray icons.
+    pub fn tray_icons(&self) -> &HashMap<TrayIconId, TrayIconSpec> {
+        &self.tray_icons
     }
 
     /// Shows a modal Yes/No confirm dialog and returns a token identifying

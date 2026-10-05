@@ -163,7 +163,11 @@ def scan_manifest(text: str) -> list[str]:
 
 def render_manifest(text: str, repo_root: Path) -> str:
     """Substitute the project placeholder and point the Git source at this checkout."""
-    if "nrg" in tomllib.loads(text).get("dependencies", {}):
+    try:
+        parsed_toml = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        parsed_toml = {}
+    if "native-gui-rs" not in parsed_toml.get("dependencies", {}):
         issues = scan_manifest(text)
         if issues:
             raise ValueError(" / ".join(issues))
@@ -171,10 +175,10 @@ def render_manifest(text: str, repo_root: Path) -> str:
 
     def local_dependency(pkg: str, dep: dict) -> dict:
         if pkg == "nrg":
-            target_path = Path(repo_root)
+            target_path = Path(repo_root) / "crates" / "nrg"
         else:
-            shim_dir = Path(repo_root) / "crates" / "nrg_shim"
-            target_path = shim_dir if shim_dir.is_dir() else Path(repo_root)
+            facade_dir = Path(repo_root) / "crates" / "nrg"
+            target_path = facade_dir if facade_dir.is_dir() else Path(repo_root) / "crates" / "nrg"
         return {
             "path": target_path.resolve().as_posix(),
             **{
