@@ -63,7 +63,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 16.6 | polished* |
+| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 16.8 | polished* |
 | 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 8.9 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 7.6 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
@@ -86,7 +86,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 7.1 | current |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.5 | current |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.6 | current |
 
 ## Appendices
 

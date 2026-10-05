@@ -498,7 +498,7 @@ When introducing a new operating system target, containerized runtime, or distin
 3. **Script Deterministic Execution**: Author a standalone shell or PowerShell script with deterministic exit codes. The script must never prompt for user input and must clean up all background processes on exit.
 4. **Specify Environmental Prerequisites**: Explicitly declare all host dependencies (e.g. `Xvfb`, `libgtk-4-dev`, `ImageMagick`, `xdotool`, GPU drivers). A cell that skips due to missing dependencies must emit an explicit `not-run` notice rather than silently succeeding.
 5. **Attach CI Artifacts**: Configure the CI workflow to save all output logs, JUnit test reports, and visual artifacts with standard retention policies.
-6. **Update Canonical Documentation**: In the same pull request, register the new cell in `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, and this chapter.
+6. **Update Canonical Documentation**: In the same pull request, register the new cell in `docs/quality/testing-matrix.md` and this chapter.
 
 ---
 
@@ -530,6 +530,6 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, `docs/quality/test-plan.md`, `crates/nrg/tests/gtk_contracts.rs`, `crates/nrg/tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
+*Sources:* `docs/quality/testing-matrix.md`, `docs/quality/test-plan.md`, `crates/nrg/tests/gtk_contracts.rs`, `crates/nrg/tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

@@ -97,7 +97,7 @@ its sources do. When a code appears without surrounding context, look it up here
 |---|---|---|
 | `B-nnn` | A backlog row (one work item) | `docs/backlog.md` |
 | `GH-nnn` | A user story in the product requirements | `prd.md` |
-| `MATRIX-nnn` | A test-matrix cell (lane × activity) | `plan/infrastructure-testing-matrix-1.md`, `docs/quality/testing-matrix.md` |
+| `MATRIX-nnn` | A test-matrix cell (lane × activity) | `docs/quality/testing-matrix.md` |
 | `L0–L4` | Evidence tiers, compile-check to screenshots | [Chapter 24](../part-4-quality/ch-24-test-matrix.md) |
 | `CAP-nnn` | A capability family (accessibility, focus, theming, displays, …) | [Chapter 22](../part-3-backends/ch-22-parity-and-capabilities.md), `docs/` |
 | `DX-nnn` | A developer-experience workstream | `docs/spikes/app-authoring-dx-research.md` |

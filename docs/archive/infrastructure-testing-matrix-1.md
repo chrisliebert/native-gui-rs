@@ -4,9 +4,11 @@ version: 1.1
 date_created: 2026-09-07
 last_updated: 2026-09-07
 owner: nrg maintainers
-status: 'Planned'
+status: 'Archived'
 tags: [infrastructure, testing, ci, feature]
 ---
+
+> Archived implementation plan. The live matrix, status, and test-level taxonomy are maintained in [`docs/quality/testing-matrix.md`](../quality/testing-matrix.md); this file is retained as historical design provenance.
 
 # Introduction
 

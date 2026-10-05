@@ -261,7 +261,7 @@ The drawing API must provide a standalone reference example pair in `apps/nrg-ex
 
 ## 8. Release Evidence & Verification Matrix
 
-In accordance with `plan/infrastructure-testing-matrix-1.md` and `docs/quality/test-plan.md`, the Canvas release must establish verifiable artifacts across all five testing levels:
+In accordance with `docs/quality/testing-matrix.md` and `docs/quality/test-plan.md`, the Canvas release must establish verifiable artifacts across all five testing levels:
 
 ```mermaid
 flowchart TD

@@ -7,7 +7,7 @@ A thesis-defense style review of `prd.md` (version 1.1, as amended through 2026-
 
 ## Method
 
-- Claims in `prd.md` were cross-checked against the codebase (`src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `Cargo.toml`), the docs set (`docs/roadmaps/product-improvements-roadmap.md`, `docs/design/wysiwyg-editor-design.md`, `docs/prds/prd-file-manager.md`, `docs/quality/testing-matrix.md`), and the plan set (`plan/infrastructure-testing-matrix-1.md`).
+- Claims in `prd.md` were cross-checked against the codebase (`src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `Cargo.toml`), the docs set (`docs/roadmaps/product-improvements-roadmap.md`, `docs/design/wysiwyg-editor-design.md`, `docs/prds/prd-file-manager.md`, `docs/quality/testing-matrix.md`), and the plan set (`docs/archive/infrastructure-testing-matrix-1.md`).
 - Each finding must have a citation, a severity, and a remediation that changes the document or the plan.
 - The review was rerun after remediation; the applied fixes are recorded in the remediation table.
 
@@ -100,7 +100,7 @@ The narrative claims "roughly fifty lines of code" with no linked example, and m
 - Threshold derivations: 10 examples (`docs/platforms/macos.md`), 15 snapshot widgets (`docs/roadmaps/product-improvements-roadmap.md`), 200 history entries (`docs/design/wysiwyg-editor-design.md` 4.5).
 - Capacity decision: `prd.md` 9.2 now sequences the primary engineer's epics — the macOS backend first, then the WYSIWYG editor — while the already-active file-manager workstreams continue in parallel via contributors; shared library gaps (canvas and drag-and-drop events) are designed once and consumed by both.
 - `ADOPTERS.md` created and added to `docs/quality/release-checklist.md`.
-- Backlog ID hygiene: duplicated `B-xxx` IDs renumbered (mapping in `docs/backlog.md` B-030); cross-references updated in `plan/file-manager-sprint-1.md` and `docs/design/wysiwyg-editor-design.md`.
+- Backlog ID hygiene: duplicated `B-xxx` IDs renumbered (mapping in `docs/backlog.md` B-030); cross-references updated in `docs/archive/file-manager-sprint-1.md` and `docs/design/wysiwyg-editor-design.md`.
 
 ## Verification protocol
 

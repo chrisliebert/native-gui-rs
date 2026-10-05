@@ -126,7 +126,7 @@ manuscript stands at any moment.
   development, with a pointer to the tracking item in `docs/backlog.md`.
 - Backlog references appear as `B-nnn`, the ID scheme used by the repository's shared
   backlog; `MATRIX-nnn` refers to the platform matrix rows in
-  `plan/infrastructure-testing-matrix-1.md`. The full code lookup lives in
+  `docs/quality/testing-matrix.md`. The full code lookup lives in
   [How to Read This Book](02-reading-paths.md).
 
 ## Getting the code
