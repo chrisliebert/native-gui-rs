@@ -142,7 +142,7 @@ impl MenuItemSpec {
         self
     }
 
-    /// Sets the visible text (alias for [`with_label`]).
+    /// Sets the visible text (alias for [`Self::with_label`]).
     pub fn with_text(mut self, text: impl Into<String>) -> Self {
         self.label = text.into();
         self
@@ -158,7 +158,7 @@ impl MenuItemSpec {
         &self.label
     }
 
-    /// Returns the item's text (alias for [`label`]).
+    /// Returns the item's text (alias for [`Self::label`]).
     pub fn text(&self) -> &str {
         &self.label
     }
@@ -168,7 +168,7 @@ impl MenuItemSpec {
         self.label = label.into();
     }
 
-    /// Sets the item's visible text (alias for [`set_label`]).
+    /// Sets the item's visible text (alias for [`Self::set_label`]).
     pub fn set_text(&mut self, text: impl Into<String>) {
         self.label = text.into();
     }
