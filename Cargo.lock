@@ -1224,6 +1224,7 @@ dependencies = [
  "gdk4-x11",
  "gtk4",
  "nrg-core",
+ "taffy",
 ]
 
 [[package]]
