@@ -363,8 +363,8 @@ impl Autosave {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::document::{DesignNode, LayoutProps, NodeId};
-    use super::journal;
+    use crate::wysiwyg::document::{DesignNode, LayoutProps, NodeId};
+    use crate::wysiwyg::journal;
     use nrg::WidgetKind;
     use std::sync::atomic::{AtomicU32, Ordering};
 
