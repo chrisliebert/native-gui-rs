@@ -64,9 +64,11 @@ Run the focused suite with:
 
 ```bash
 cargo test --features e2e e2e::tests
-xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture
+xvfb-run -a cargo test --features gtk-backend -- --nocapture
 ```
 
+`gtk-backend` now enables `e2e` for both `nrg` and `nrg-examples`, so this
+single command executes GTK native contracts plus every E2E suite in one run.
 The GTK CI cell runs this contract explicitly. You run both native invariants
 and E2E assertions inside `gtk_native_contracts` on one test thread, so GTK
 initialization does not race for its main context. The E2E helper prints
