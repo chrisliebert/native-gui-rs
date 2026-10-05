@@ -461,8 +461,8 @@ pub fn markdown() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::document::{DesignDocument, DesignNode, LayoutProps, NodeId};
-    use super::{json, preview};
+    use crate::wysiwyg::document::{DesignDocument, DesignNode, LayoutProps, NodeId};
+    use crate::wysiwyg::{json, preview};
 
     #[test]
     fn coverage_has_exactly_one_row_per_kind() {
