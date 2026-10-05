@@ -17,6 +17,11 @@
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
 #[path = "common/sqlite_explorer.rs"]
 mod sqlite_explorer;
 
