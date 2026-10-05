@@ -1,18 +1,289 @@
-# Chapter 26: Performance
+# Chapter 26 — Performance and Benchmarks
 
-You measure nrg apps with the built-in Criterion benches (`benches/event_dispatch.rs`) and platform-specific tools. Native controls give sub-millisecond event latency and low memory (≈16 MiB RSS for a complex form vs 150+ MiB for webview shells).
+Performance claims are the easiest thing in software to fake and the most expensive
+to inherit. This project's countermeasure is a small, careful measurement system:
+Criterion benchmarks for the framework's own costs, memory and binary-size scripts
+with stated protocols, a cross-framework comparison harness that regenerates the
+numbers it quotes, and writing rules that attach a host and a command to every
+number. This chapter reads the system and — more usefully — teaches you to run it on
+your own application.
 
-**Key metrics (updated):**
-- Mock backend: < 2 ms for full UI update + render simulation on CI.
-- Win32/GTK: native redraw only for changed regions.
-- Cocoa: AppKit view updates are batched by the framework.
+**In this chapter:**
 
-See `docs/benchmarks/comparison.md` and the new formal contracts in Appendix G for bounds on event delivery.
+- The four benchmark suites: what each measures and why it exists.
+- What the numbers look like, and the caveats attached to them.
+- Memory and binary-size measurement: protocols and floors.
+- The cross-framework comparison rules (and what it refuses to claim).
+- Budgets and verdicts: how the docs grade results.
+- Running it: commands, hosts, and how to keep honesty.
 
-**Security and accessibility do not cost extra cycles** because they are provided by the OS controls.
+## The four suites
 
-**Gap:** Quantitative cross-platform regression suite is planned (B-907). Current numbers are from manual runs and CI.
+`crates/nrg/benches/` holds Criterion benchmarks over MockBackend — headless, deterministic,
+CI-able:
 
-**Sources:** `tools/size-probe/`, Criterion benches, `apps/nrg-examples/benches/`, claim ledger performance rows.
+| Benchmark | Measures | Why it exists |
+|---|---|---|
+| `widget_creation` | Create/build cost per widget kind, graph construction scaling | Catches regressions in `Ui` bookkeeping and spec handling |
+| `event_dispatch` | Drain/dispatch throughput, callback and routing overhead | Watches the hot path: every input event flows here |
+| `layout_computation` | Taffy resolve time at various tree sizes and viewports | Guards the resize feel of real apps |
+| `memory_footprint` | Rough per-graph allocations across widget counts | Complements the OS-level memory script below |
 
-(Expanded with DX/Cocoa notes, formal tie-in, and PhD review recommendations for modeling.)
+They deliberately measure **the framework's costs**, not a platform's — Mock removes
+toolkit variance, so a regression is yours. The repo's `Cargo.toml` registers all
+four with `harness = false`; the three Criterion suites sit behind the optional
+`bench` feature (which keeps their C-compiling transitive off the example/test
+graphs), so run them with:
+
+```bash
+cargo bench --features bench          # all Criterion suites
+cargo bench --features bench --bench event_dispatch
+cargo bench --bench memory_footprint  # no criterion surface, no feature needed
+```
+
+`docs/benchmarks/benchmark-results.md` records measured runs with their budgets and verdicts —
+the numbers live next to the methodology, and the methodology includes the host.
+That file is the canonical performance evidence (part of the project's benchmark
+workstream).
+
+## System measurements: memory and binary size
+
+Two scripts take the framework-independent measurements users actually feel:
+
+- `scripts/measure_memory.sh` — samples the process working set after the window is
+  up (with a **fixed 3-second delay after show** so runs compare like with like).
+- `scripts/measure_binary_size.sh` — releases-build size, stripping nothing that
+  distorts the comparison.
+
+The headline numbers reported for a bare Win32 window (release, Windows 11 ARM64
+reference host, 2026-09-25): **0.66–0.67 MiB executable, ≈16.3 MiB working set
+(≈2.4 MiB private commit)**. The range reflects two documented runs of the same
+protocol on the same host family: the comparison run in
+`docs/benchmarks/comparison.md` (0.67 MiB / 16.34 MiB) and the adjacent measurement
+recorded in `docs/benchmarks/benchmark-results.md` (0.66 MiB / 16.31 MiB) — both carry their
+hosts and dates, and both regenerate with the scripts below. Chapter 1 puts those
+beside the comparator frameworks;
+this chapter is about how to trust them.
+
+Protocol rules that make such numbers fair game:
+
+1. **Release builds only** for size and memory claims.
+2. **A fixed sample delay** after the window appears (memory curves keep falling for
+   a while; an unscheduled sample measures luck).
+3. **State what is excluded**: Tauri's row excludes the WebView2 runtime (an OS
+   prerequisite, not part of the binary); the GTK lane's libgtk is likewise a system
+   dependency. A size number without its exclusions is marketing.
+4. **Same-host comparators.** Cross-host numbers are anecdotes.
+
+## The cross-framework comparison
+
+`scripts/benchmarks/run_comparison.ps1` builds standalone comparator apps
+(egui/`eframe`, iced, Tauri — kept *outside* the workspace so `cargo test` never
+builds them; plus separate webview comparator cells for Electron) and rewrites
+`docs/benchmarks/comparison.md` with:
+
+- release executable size per framework;
+- **time-to-window**: median of 5 cold launches from process start to first visible
+  window;
+- working set and peak, sampled with the same 3-second protocol;
+- explicit `not-run` cells with reasons where a measurement is impossible on the
+  host;
+- separate webview comparator cells (`docs/benchmarks/comparison.md` B-357) for
+  packaged Electron (216.08 MiB launcher, 245.1 ms cold launch, 105.12 MiB main
+  process, 315.36 MiB process tree floor) alongside Tauri's 1.54 MiB NSIS installer payload.
+
+On the reference host, the measurable time-to-window column reads like this:
+
+```mermaid
+gantt
+    title Time-to-window medians (ms): bare-window cold launch, 2026-09-25 Windows 11 ARM64 host
+    dateFormat X
+    axisFormat %s
+    section Launch median
+    nrg 444 : a1, 0, 444
+    Tauri 687 : a2, 0, 687
+    egui 1739 : a3, 0, 1739
+    iced 2011 : a4, 0, 2011
+```
+
+*Figure 26.1: Bare-window time-to-window medians (nrg 443.5 ms, Tauri 686.9 ms, egui 1738.6 ms, iced 2011.2 ms) from docs/benchmarks/comparison.md, measured 2026-09-25 on the Windows 11 ARM64 reference host — one host, one run; differences under ~200 ms are declared unproven, and Tauri's bar ends when the shell window appears, before WebView2 finishes loading.*
+
+What the document *refuses* to claim is as instructive as what it reports:
+
+- **No cross-framework latency comparison.** Event-dispatch and layout numbers are
+  framework-internal; comparing them across event models is apples-to-oranges, and
+  the doc says so in a dedicated section.
+- **No sub-200 ms ranking.** On a host under concurrent load, time-to-window medians
+  moved by hundreds of milliseconds between runs; differences under ~200 ms are
+  declared unproven until a quiesced runner reproduces them. (While the latest run
+  shows nrg at 443.5 ms versus Tauri at 686.9 ms, both webview shells show
+  windows before embedded content finishes loading, and a busy host still demands
+  caution before claiming rank.)
+- **One host, one run.** "Engineering numbers to keep honest, not a published
+  benchmark scoreboard. Re-run before quoting them publicly."
+
+That last sentence is the culture of this chapter in one line.
+
+```powershell
+# Rebuild everything and rewrite the comparison document:
+powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1
+# Or re-measure without rebuilding:
+powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1 -SkipBuild -Runs 5
+```
+
+## Budgets and verdicts
+
+### Planned task comparisons
+
+The [Competitive Task Benchmark Epic](../../docs/prds/competitive-task-benchmarks/epic.md)
+(B-769/B-779; implementation B-770-B-778, B-780/B-781) adds a planned measurement layer, not new
+results. You compare completed settings-form actions, table filtering/editing,
+and live-log search/append work against egui, iced, Slint, fltk-rs and Tauri. A canvas
+extension follows the core jobs.
+
+Each adapter must pass the same state/output oracle and visible checkpoints
+before a result can rank. You measure process-to-ready startup and input-to-visible
+response rather than substituting first-window appearance or internal dispatch.
+Memory includes the owned process tree; build and shipping costs have separate
+boundaries. A capability gap stays in the report as an explicit non-ranked cell.
+
+For Tauri, you include the production frontend and attributable webview renderer,
+GPU and utility services, not just the Rust host. The controlled adapter shares
+Rust computation with nrg and uses bounded batched transfers of visible rows.
+IPC stage timings explain cost; compare complete worker-to-visible work rather
+than calling nrg's absent webview seam a zero-cost IPC implementation.
+
+Beyond launch, you measure input response during live log ingestion, idle CPU
+and wakeups in focused/unfocused/minimized states, payload-delivery throughput
+and latency, and memory curves across 100 view create/use/close cycles. A growing
+resident set alone is not proof of a leak; CPU use is not battery life.
+Frontend bundling belongs in Tauri build cost, while installer, installed
+payload and system runtime prerequisite sizes stay separate. These are planned
+measurements with the same correctness and repeat-session gates as other jobs.
+
+The large-grid track (B-782-B-785) extends W2 to 10k/100k/1m rows at 8/32
+columns across six frameworks. You keep resident-data and bounded lazy/file-backed
+profiles separate, exercise last-row access, scroll, filter, stable sort, edits
+and live updates, and check full output digests alongside visible checkpoints.
+A model's logical row count is not proof of rendering or memory performance.
+Each published improvement needs a generated proof manifest linking scoped
+claims to original launch samples, calibration, dataset/source hashes, replay
+commands and independent reproduction. Screenshots establish visible correctness,
+not speed. These measurements and proof bundles are planned, not available results.
+
+The planned protocol uses randomized paired launches, two independent sessions,
+and generated signed deltas with confidence intervals and practical-effect
+thresholds. Correlated actions inside one launch are not independent samples.
+Linux native-display measurements come first; Windows and macOS evidence remains
+separate. Mock and Xvfb correctness checks cannot prove display presentation latency.
+
+> **Honesty.** This suite is planned. The existing bare-window comparison and
+> Mock benchmarks do not establish any completed-task advantage over another
+> framework. A successful epic can publish nrg losses or inconclusive results.
+
+The performance documents grade results against **budgets**, not vibes: a bench
+suite has an expected envelope, and a run outside it is a verdict ("within/over
+budget") recorded with the evidence — not silently absorbed. Two budget shapes are
+worth adopting:
+
+- **Absolute envelopes** for framework-floor costs (a bare window's memory, a
+  dispatch pass's time) — these regress slowly and loudly.
+- **Scaling expectations** for graph operations (creation and layout as a function
+  of node count) — these catch algorithmic surprises (accidentally quadratic
+  rebuilds) that absolute numbers hide.
+
+The application-level budgets are the ones users feel, and the book has already
+encountered them twice: idle frames doing zero widget writes (the todo-board
+walkthrough asserts exactly that on Mock) and saves not happening per keystroke
+(Chapter 16's debounce). Framework benchmarks
+do not watch those; your own tests should.
+
+## Benchmarking your own application
+
+The transferable checklist:
+
+1. **Benchmark the framework's costs first** on the reference lane (headless): graph
+   construction, event dispatch, layout — so application regressions have a floor to
+   compare against.
+2. **Measure the floor**: bare window, release build, fixed sample delay,
+   stated exclusions.
+3. **Set two budgets**: an envelope and a scaling slope. Record host and date.
+4. **Know the OS resource ceilings.** Beyond memory, native GUIs are bounded by
+   OS handle quotas — Win32's per-process GDI limit (10,000 objects by default),
+   X11's server resources. The native lanes map the creation and allocation
+   failures they own to typed errors instead of panicking: the Win32 lane
+   classifies the GDI/OS exhaustion codes — including an untouched last-error
+   slot, using the live GDI object count as evidence — on every creation path
+   the backend owns, and GTK4 refuses oversized surfaces and unregistered
+   applications with typed errors. Budget handle use like memory anyway: a
+   typed error during a paint storm is still an error your UI has to surface
+   and recover from, and the shared error shape is a typed `GuiError::ResourceExhausted`
+   variant with an `.is_resource_exhaustion()` helper.
+5. **Gate the cheap ones in CI** (the headless benches run anywhere);
+   leave cross-toolkit comparisons to scheduled, quiesced runs.
+6. **Write the caveats into the file with the numbers** — future readers include
+   future you, and "why is this number different" is the first question they will
+   ask.
+
+## Reading a benchmark run
+
+Criterion's output is easy to skim and easy to misread. The reading habits that
+serve this project:
+
+- **Look at the change interval first, not the point estimate.** A run reporting
+  `[x ms y ms z ms]` (lower estimate, estimate, upper estimate) tells you what the
+  noise is; if the interval spans your regression, you need more samples or a
+  quieter host before you can claim anything.
+- **Compare distributions, not runs.** A single before/after pair on a busy
+  developer machine can show double-digit swings from load alone; quiesce the
+  host or accept that the comparison is anecdotal.
+- **Regressions follow a pattern you can describe.** "Creation got 20% slower for
+  every kind" is a shared-model change; "one kind got slower" points at a lane or a
+  spec field; "everything got slower uniformly" is usually environment.
+- **Benchmarks are part of the review, not a nightly curiosity.** The suites run
+  headless, so a PR that touches hot paths can include before/after numbers the way
+  a UI change includes screenshots — evidence in the request.
+- **Budgets turn numbers into verdicts.** The docs' envelope + slope model
+  (above) means a run is not "a number" but pass/fail against a stated
+  expectation; record the verdict, not just the raw output.
+
+One more rule, inherited from Chapter 22's evidence grammar: a benchmark result is
+quoted **with its host and date**, exactly like a screenshot is quoted with its
+lane. A number without provenance is an anecdote, however precise it looks.
+
+## Summary
+
+- Four Criterion suites measure framework costs on Mock: widget creation, event
+  dispatch, layout computation, memory footprint.
+- Memory and binary size use released builds, fixed post-show delays, and stated
+  exclusions; the bare-window floor is ≈0.67 MiB / ≈16.3 MiB working set on the
+  reference Win32 host.
+- The cross-framework harness regenerates its own document, marks impossible cells
+  `not-run`, refuses latency comparisons and sub-200 ms rankings, and calls its
+  numbers engineering figures — not a scoreboard.
+- Budgets come in two shapes (envelopes, scaling slopes) and verdicts are recorded
+  with evidence.
+- The same discipline transfers to your app: floor, budgets, cheap CI gates, caveats
+  attached.
+
+## Try it
+
+1. Run `cargo bench --features bench --bench event_dispatch` and `--bench layout_computation`, then
+   read `docs/benchmarks/benchmark-results.md` and compare your machine's numbers (with a note
+   that the host differs — that is the discipline).
+2. Run the memory and binary-size scripts on your platform for a bare example and
+   record the protocol you used in a file next to the result.
+3. Find one scaling risk in an application you know (a rebuild path, a filter that
+   re-runs per frame) and write the budget you would add for it — envelope or slope
+   — and the test that would enforce it.
+
+*Sources:* `crates/nrg/benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
+`docs/ways-of-work/plan/competitive-task-benchmarks/epic.md`,
+`docs/benchmarks/comparison.md`, `scripts/measure_memory.sh`,
+`scripts/measure_binary_size.sh`, `scripts/benchmarks/run_comparison.ps1`,
+`Cargo.toml` (bench registrations). Tracker rows behind this chapter:
+`B-326` (the benchmark workstream), `B-016` (the idle-frame zero-writes
+assertion), `B-511` (the OS resource-exhaustion error mapping — landed as
+`B-539` on Win32 and `B-540` on GTK4; the error-shape refinement landed as `B-543`).
+
+**Next:** [Chapter 27 — Cross-Platform Pitfalls: A Field Guide](ch-27-pitfalls-field-guide.md) →
