@@ -1,9 +1,9 @@
 [package]
-name = "nrg"
+name = "native-gui-rs"
 version = "1.0.0"
 edition = "2021"
 rust-version = "1.88"
-description = "[DEPRECATED] nrg has been rebranded to nrg v1.0.0. This compatibility shim re-exports nrg."
+description = "[DEPRECATED] native-gui-rs has been rebranded to nrg v1.0.0. This compatibility shim re-exports nrg."
 license = "MIT"
 publish = false
 

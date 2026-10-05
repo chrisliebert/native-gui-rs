@@ -18,7 +18,7 @@
 # Non-publishable workspace members (`publish = false`) are intentionally
 # absent from this list: apps/nrg-builder, apps/nrg-examples, tools/mcp,
 # tools/size-probe, and the deprecated compatibility shim crates/nrg_shim
-# (package `nrg`).
+# (package `native-gui-rs`).
 nrg:benches/common/mod.rs
 nrg:benches/event_dispatch.rs
 nrg:benches/layout_computation.rs

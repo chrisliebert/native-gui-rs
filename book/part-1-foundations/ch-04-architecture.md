@@ -98,7 +98,8 @@ backend. `crates/nrg-core` holds the shared, backend-agnostic model. Each native
 adapter is its own crate: `crates/nrg-mock` (headless, plus the E2E driver),
 `crates/nrg-win32`, `crates/nrg-gtk`, and `crates/nrg-cocoa`. Applications and tools
 live alongside in `apps/nrg-builder`, `apps/nrg-examples`, `tools/mcp`,
-`tools/size-probe`, and the deprecated `crates/nrg_shim` compatibility crate.
+and `tools/size-probe`. Applications depend directly on `nrg`; there is no
+compatibility package.
 
 Everything above the seam lives in the `nrg-core` crate (`crates/nrg-core/src/`), with
 the facade's own modules in `crates/nrg/src/`. The modules you will actually import:

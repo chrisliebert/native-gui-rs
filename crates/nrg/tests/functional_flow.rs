@@ -3100,3 +3100,58 @@ fn functional_capture_window_and_widget_rgba_synthetic_oracle() {
     let err_nf = ui.capture_window_rgba(non_existent, false).unwrap_err();
     assert_eq!(err_nf, nrg::error::GuiError::WidgetNotFound(999_999));
 }
+
+#[test]
+fn functional_dialog_capture_and_ui_native_e2e_accessors_b948_b950() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Main Window")).unwrap();
+    let dialog = ui.create(WidgetKind::AlertDialog, Some("Confirm Action")).unwrap();
+    let button = ui.create(WidgetKind::Button, Some("Click Me")).unwrap();
+    let checkbox = ui.create(WidgetKind::Checkbox, Some("Agree")).unwrap();
+    let text_input = ui.create(WidgetKind::TextInput, Some("Initial Text")).unwrap();
+
+    ui.attach(window, button).unwrap();
+    ui.attach(window, checkbox).unwrap();
+    ui.attach(window, text_input).unwrap();
+    ui.set_checked(checkbox, true).unwrap();
+    ui.show(window).unwrap();
+    ui.show(dialog).unwrap();
+
+    // B-948: capture_window_rgba supports dialog kinds
+    let (dw, dh, d_pixels) = ui.capture_window_rgba(dialog, false).expect("dialog capture");
+    assert_eq!(dw, 420);
+    assert_eq!(dh, 260);
+    assert_eq!(d_pixels.len(), (dw * dh * 4) as usize);
+    assert!(d_pixels.iter().any(|&b| b > 0));
+
+    // B-950: Ui::native_read_text with backend read and spec fallback
+    let btn_text = ui.native_read_text(button).expect("read text").expect("some text");
+    assert_eq!(btn_text, "Click Me");
+    let input_text = ui.native_read_text(text_input).expect("read text").expect("some text");
+    assert_eq!(input_text, "Initial Text");
+
+    // B-950: Ui::native_read_checked
+    let is_checked = ui.native_read_checked(checkbox).expect("read checked").expect("some checked");
+    assert!(is_checked);
+
+    // B-950: Ui::native_click and native_type_text
+    let clicked = ui.native_click(button).expect("click");
+    assert!(clicked);
+    let typed = ui.native_type_text(text_input, "Updated Text").expect("type text");
+    assert!(typed);
+    let updated_text = ui.native_read_text(text_input).expect("read text").expect("some text");
+    assert_eq!(updated_text, "Updated Text");
+
+    // WidgetNotFound on unknown widget id
+    let unknown = nrg::widgets::WidgetId(888_888);
+    assert_eq!(
+        ui.native_read_text(unknown).unwrap_err(),
+        nrg::error::GuiError::WidgetNotFound(888_888)
+    );
+    assert_eq!(
+        ui.native_read_checked(unknown).unwrap_err(),
+        nrg::error::GuiError::WidgetNotFound(888_888)
+    );
+}

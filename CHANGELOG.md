@@ -22,6 +22,9 @@ The format is based on Keep a Changelog.
 - `dev-cycle` gained a final **Phase 10 — Fix blockers** pass. After closeout and the optional re-examination, the cycle now enumerates every recorded blocker — rows citing `Blocked`, `Depends on B-nnn`, `pending verification` or missing tooling, plus any row the run marked gated — classifies each as **resolvable now**, **stale**, **host/CI-gated** or **external**, fixes the fixable ones one at a time under the normal claim protocol (never editing a row another live session holds), and reports the residue with its closing host or CI lane. Phase 9 is now re-examination only; the final report follows Phase 10 and gains a **Blockers** entry, and `skip blockers` disables the pass. The skill's front matter, flow diagram, phase controls and quality gates, the maintainer guide (`docs/guides/dev-cycle.md`) and `AGENTS.md` were synchronized, and both skill trees remain byte-identical.
 
 ### Added
+- Top-level dialog capture support in `Ui::capture_window_rgba` and `MockBackend` (B-948): added `WidgetKind::is_window_like()` and `WidgetKind::is_dialog()` in `crates/nrg-core/src/widgets.rs`, enabling capture of dialog surfaces (`AlertDialog`, `FileChooserDialog`, `ColorDialog`, `FontDialog`) per CAP-026 SCR-001.
+- Live native inspection and automation primitives on `GtkBackend` (B-949): implemented `native_read_text`, `native_read_checked`, `native_click`, and `native_type_text` on `GtkBackend` in `crates/nrg-gtk/src/lib.rs` for `Entry`, `TextView`, `Button`, `Label`, `CheckButton`, and `Window`, bringing Linux GTK4 live E2E readback and drive capabilities into full parity with Win32.
+- Top-level E2E inspection and input accessors on `Ui<B: Backend>` (B-950): added `Ui::native_read_text`, `Ui::native_read_checked`, `Ui::native_click`, and `Ui::native_type_text` to `Ui<B: Backend>` in `crates/nrg-core/src/ui.rs` with `WidgetId` validation and fail-safe shared model spec fallback.
 - Top-level `Ui::capture_window_rgba` and `Ui::capture_widget_rgba` accessors (B-946): added convenience capture methods to `Ui<B: Backend>` in `crates/nrg-core/src/ui.rs` that validate widget existence and `WidgetKind::Window` before delegating to the backend, aligning screen capture with the standard `Ui` facade pattern.
 - Deterministic synthetic test pattern capture oracle on `MockBackend` (B-947): implemented `capture_window_rgba` and `capture_widget_rgba` on `MockBackend` in `crates/nrg-mock/src/lib.rs` conforming to CAP-026 (`SCR-001` through `SCR-003`), generating deterministic RGBA8 test patterns from widget dimensions and colors for headless testing, accompanied by `native_read_text` and `native_read_checked` readbacks. Added functional test `functional_capture_window_and_widget_rgba_synthetic_oracle` in `crates/nrg/tests/functional_flow.rs`.
 
@@ -166,7 +169,7 @@ The format is based on Keep a Changelog.
   `WidgetKind` dispatch otherwise keeps linked. The plan records these
   decisions:
   - `UiEvent`, `WidgetKind`, and `GuiError` become `#[non_exhaustive]`.
-  - The `nrg` shim is retired.
+  - The `native-gui-rs` shim is retired.
   - The visual builder becomes the `nrg-builder` crate.
 
   The work is filed as B-823–B-827 and B-829–B-831.
