@@ -1152,6 +1152,7 @@ name = "nrg"
 version = "1.0.0"
 dependencies = [
  "criterion",
+ "gtk4",
  "native-gui-rs",
  "nrg-cocoa",
  "nrg-core",

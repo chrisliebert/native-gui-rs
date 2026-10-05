@@ -4425,6 +4425,21 @@ impl Backend for GtkBackend {
                                 );
                             };
 
+                        // B-917: pin the visible band for the cell-read pass
+                        // below so a synchronous delivery from a fetch hook
+                        // cannot evict a row that is about to be drawn; the
+                        // pin is released after the frozen-corner loop. Frozen
+                        // rows read outside the scrolling band are folded in
+                        // while the intervals touch; the single band cannot
+                        // express a disjoint frozen prefix once the grid is
+                        // scrolled away from the top.
+                        let (pin_start, pin_end) = if f_rows > 0 && r_start <= f_rows {
+                            (0, r_end.max(f_rows))
+                        } else {
+                            (r_start, r_end)
+                        };
+                        model.pin_visible_band(pin_start, pin_end.saturating_sub(pin_start));
+
                         for r in r_start..r_end {
                             for c in c_start..c_end {
                                 draw_cell(r, c, false, false);
@@ -4451,6 +4466,10 @@ impl Backend for GtkBackend {
                                 }
                             }
                         }
+
+                        // B-917: release the visible-band pin opened for this
+                        // pass.
+                        model.clear_pinned_band();
                     }
                 });
 

@@ -18964,6 +18964,144 @@ mod tests {
         ui.remove(window).ok();
     }
 
+    /// B-917 runtime evidence: the `WM_PAINT` cell pass brackets its reads
+    /// with `pin_visible_band`/`clear_pinned_band` through the trait object
+    /// the backend holds, reads only the visible rows (an off-screen row is
+    /// never requested), and stays non-blocking while nothing is resident.
+    #[test]
+    fn data_grid_paint_pins_visible_band_and_reads_only_visible_rows() {
+        use nrg_core::widgets::{DataGridModel, WindowedDataGridConfig, WindowedDataGridModel};
+        use std::cell::{Cell as StdCell, RefCell};
+        use std::rc::Rc;
+        use windows::Win32::Graphics::Gdi::{InvalidateRect, UpdateWindow};
+
+        /// A windowed model wrapped so the test can observe the band calls a
+        /// backend makes through the `dyn DataGridModel` it holds.
+        struct SpyModel {
+            inner: WindowedDataGridModel,
+            pins: Rc<RefCell<Vec<(usize, usize)>>>,
+            clears: Rc<StdCell<usize>>,
+        }
+        impl DataGridModel for SpyModel {
+            fn row_count(&self) -> usize {
+                self.inner.row_count()
+            }
+            fn col_count(&self) -> usize {
+                self.inner.col_count()
+            }
+            fn value_at(&self, row: usize, col: usize) -> String {
+                self.inner.value_at(row, col)
+            }
+            fn is_row_resident(&self, row: usize) -> bool {
+                self.inner.is_row_resident(row)
+            }
+            fn pin_visible_band(&self, first_row: usize, count: usize) {
+                self.pins.borrow_mut().push((first_row, count));
+                self.inner.pin_visible_band(first_row, count);
+            }
+            fn clear_pinned_band(&self) {
+                self.clears.set(self.clears.get() + 1);
+                self.inner.clear_pinned_band();
+            }
+        }
+
+        let _guard = native_test_guard();
+
+        let backend = Win32Backend::new("NgrsGridBandPaint").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Grid band paint"))
+            .expect("window");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        ui.attach(window, grid).expect("attach");
+        ui.set_position(grid, 0, 0).expect("position");
+        ui.set_size(grid, 360, 120).expect("size");
+        ui.show(window).expect("show");
+
+        // Install the windowed provider after the window is shown so the
+        // forced paint below is its first read pass (no earlier request log
+        // from a different pass to disentangle).
+        let requested: Rc<RefCell<Vec<usize>>> = Rc::new(RefCell::new(Vec::new()));
+        let requests_log = Rc::clone(&requested);
+        let model = WindowedDataGridModel::new(
+            1_000,
+            2,
+            WindowedDataGridConfig::new(4, 16 * 1024),
+            move |row| requests_log.borrow_mut().push(row),
+            || {},
+        );
+        let handle = model.handle();
+        let pins: Rc<RefCell<Vec<(usize, usize)>>> = Rc::new(RefCell::new(Vec::new()));
+        let clears = Rc::new(StdCell::new(0));
+        ui.set_data_grid_model(
+            grid,
+            Box::new(SpyModel {
+                inner: model,
+                pins: Rc::clone(&pins),
+                clears: Rc::clone(&clears),
+            }),
+        )
+        .expect("windowed model accepted");
+
+        // Force a real synchronous paint of the grid client area.
+        let hwnd = ui.backend().widgets.get(&grid).expect("widget").hwnd;
+        // SAFETY: The grid HWND was created by this test and stays alive for
+        // the synchronous paint; no raw pointers or ABI outputs are involved.
+        unsafe {
+            let _ = InvalidateRect(Some(hwnd), None, true);
+            let _ = UpdateWindow(hwnd);
+        }
+
+        let pins = pins.borrow();
+        let (pin_first, pin_count) = pins
+            .iter()
+            .rev()
+            .find(|(_, count)| *count > 0)
+            .copied()
+            .expect("a sized paint pass pins a non-empty band");
+        assert_eq!(
+            clears.get(),
+            pins.len(),
+            "every pin is released by its pass: {pins:?}"
+        );
+        assert_eq!(handle.pinned_band(), None, "the pass cleared its pin");
+        assert_eq!(pin_first, 0, "an unscrolled paint starts at row 0");
+        assert!(pin_count <= 32, "the band is a viewport, not the model");
+
+        // The culled read pass touched only the pinned visible band: every
+        // fetched row lies inside it, and the tail of the 1,000-row model is
+        // never requested.
+        let requested = requested.borrow();
+        assert!(!requested.is_empty(), "a non-resident paint fetches rows");
+        for row in requested.iter() {
+            assert!(
+                *row >= pin_first && *row < pin_first + pin_count,
+                "requested row {row} escapes the pinned band {pin_first}..{}",
+                pin_first + pin_count
+            );
+        }
+        assert_eq!(
+            handle.fetches_requested(),
+            requested.len(),
+            "one request per visible row (deduped while in flight)"
+        );
+        assert!(
+            handle.fetches_requested() <= pin_count,
+            "only rows inside the visible band may be fetched"
+        );
+        assert!(
+            handle.misses() >= 2 * requested.len(),
+            "both columns of each visible row are read"
+        );
+        assert_eq!(
+            handle.resident_row_count(),
+            0,
+            "the paint never blocks for or materialises a row"
+        );
+
+        ui.remove(window).ok();
+    }
+
     /// Drains the thread's queued messages, keeping only the focus
     /// transitions. `poll_event` returns `None` for messages that map to no
     /// UI event, so the queue itself is the loop condition.

@@ -23,6 +23,9 @@ nrg-win32 = { workspace = true, optional = true }
 nrg-cocoa = { workspace = true, optional = true }
 criterion = { workspace = true, optional = true }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk4 = { workspace = true, optional = true }
+
 [dev-dependencies]
 pretty_assertions = "1.4"
 serde = { workspace = true, features = ["derive"] }
@@ -42,7 +45,7 @@ e2e = [
     "nrg-win32?/e2e",
     "nrg-cocoa?/e2e",
 ]
-gtk = ["dep:nrg-gtk"]
+gtk = ["dep:nrg-gtk", "dep:gtk4"]
 gtk-backend = ["gtk"]
 win32 = ["dep:nrg-win32"]
 windows-backend = ["win32"]
