@@ -9875,6 +9875,21 @@ mod tests {
         fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
             self.inner.show_confirm_dialog(token, title, message)
         }
+        fn create_tray_icon(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
+            self.inner.create_tray_icon(spec)
+        }
+        fn destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()> {
+            self.inner.destroy_tray_icon(id)
+        }
+        fn set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()> {
+            self.inner.set_tray_icon_tooltip(id, tooltip)
+        }
+        fn set_tray_icon_menu(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()> {
+            self.inner.set_tray_icon_menu(id, menu)
+        }
+        fn set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
+            self.inner.set_tray_icon_visible(id, visible)
+        }
     }
 
     #[test]
