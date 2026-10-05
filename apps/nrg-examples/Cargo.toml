@@ -47,10 +47,10 @@ styled-text = ["nrg/styled-text"]
 webview = ["nrg/webview"]
 advanced-controls = ["nrg/advanced-controls"]
 
-# B-900: these suites are meaningful only with `e2e`. Declaring the requirement
-# makes cargo fail loudly ("target `picker_e2e` in package `nrg-examples`
-# requires the features: `e2e`", exit 101) instead of reporting a vacuous
-# `running 0 tests; ok` when the feature is absent.
+# B-900 / B-932: these suites are meaningful only with `e2e`. Declaring
+# the requirement makes cargo fail loudly ("target `<name>` in package
+# `nrg-examples` requires the features: `e2e`", exit 101/1) instead of
+# reporting a vacuous `running 0 tests; ok` when the feature is absent.
 [[test]]
 name = "picker_e2e"
 required-features = ["e2e"]
@@ -58,3 +58,16 @@ required-features = ["e2e"]
 [[test]]
 name = "e2e_reference_suites"
 required-features = ["e2e"]
+
+[[test]]
+name = "calculator_e2e"
+required-features = ["e2e"]
+
+[[test]]
+name = "calendar_planner_e2e"
+required-features = ["e2e"]
+
+[[test]]
+name = "wizard_e2e"
+required-features = ["e2e"]
+
