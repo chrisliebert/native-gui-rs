@@ -386,6 +386,10 @@ jobs:
       # fixtures prove the dry run writes nothing and the restore is byte-exact.
       - name: Check recovery tool self-tests
         run: python3 scripts/recover_worktree.py --self-test
+      # B-896: the archive tool keeps the active backlog table small; its
+      # fixtures prove it moves only completed rows and preserves the rest.
+      - name: Check backlog archive tool self-tests
+        run: python3 scripts/archive_backlog_done.py --self-test
       - name: Check claim-to-evidence ledger
         run: python3 scripts/check_claims.py
       - name: Check claim ledger self-tests
