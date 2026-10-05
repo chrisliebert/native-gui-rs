@@ -166,7 +166,7 @@ The format is based on Keep a Changelog.
   `WidgetKind` dispatch otherwise keeps linked. The plan records these
   decisions:
   - `UiEvent`, `WidgetKind`, and `GuiError` become `#[non_exhaustive]`.
-  - The `native-gui-rs` shim is retired.
+  - The `nrg` shim is retired.
   - The visual builder becomes the `nrg-builder` crate.
 
   The work is filed as B-823–B-827 and B-829–B-831.

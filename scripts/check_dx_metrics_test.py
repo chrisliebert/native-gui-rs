@@ -151,7 +151,7 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            f'native-gui-rs = {{ git = "{check_dx_metrics.NRG_GIT_URL}", '
+            f'nrg = {{ git = "{check_dx_metrics.NRG_GIT_URL}", '
             'default-features = false }\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -161,7 +161,7 @@ class RenderTests(unittest.TestCase):
             rendered = check_dx_metrics.render_manifest(manifest, repo)
             expected_path = shim.resolve().as_posix()
             self.assertIn(
-                f'native-gui-rs = {{ path = "{expected_path}", default-features = false }}',
+                f'nrg = {{ path = "{expected_path}", default-features = false }}',
                 rendered,
             )
 
@@ -184,7 +184,7 @@ class RenderTests(unittest.TestCase):
 
     def test_manifest_renders_legacy_shim_dependency_table(self) -> None:
         manifest = (
-            '[dependencies.native-gui-rs]\n'
+            '[dependencies.nrg]\n'
             f'git = "{check_dx_metrics.NRG_GIT_URL}"\n'
             'default-features = false\n'
         )
@@ -196,7 +196,7 @@ class RenderTests(unittest.TestCase):
             parsed = check_dx_metrics.tomllib.loads(rendered)
             expected_path = shim.resolve().as_posix()
             self.assertEqual(
-                parsed["dependencies"]["native-gui-rs"],
+                parsed["dependencies"]["nrg"],
                 {"path": expected_path, "default-features": False},
             )
 
