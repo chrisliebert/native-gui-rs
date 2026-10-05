@@ -1,8 +1,8 @@
 # Widget Reference
 
 Choose a native control, see what it looks like, and find the options and events
-you need. This reference covers all 31 shared `WidgetKind` variants in
-`nrg`, from a push button to a retained drawing surface.
+you need. This reference covers all 32 shared `WidgetKind` variants in
+`nrg` (verified against `ALL_KINDS` in `crates/nrg-core/src/widgets.rs`), from a push button to a retained drawing surface.
 
 **Start here:** [Choose a widget](#category-index) ·
 [Native appearance](#one-api-native-appearance) ·

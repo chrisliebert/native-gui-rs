@@ -41,7 +41,7 @@ No public donation checkout is verified or active yet.
 - **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
 - **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a fraction of the memory footprint of webview shells (~16 MB RSS vs 150+ MB).
 - **Native control behavior:** Win32, GTK4, and Cocoa own control rendering, font rasterization, keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, AT-SPI2, NSAccessibility).
-- **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; Cocoa currently rejects it. The proposed CAP-026 capability-discovery and degradation APIs are not implemented ([decision](docs/decisions/cap-026-gpu-surface-contract.md)).
+- **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; Cocoa currently rejects it. CAP-026 capability-discovery and degradation APIs are implemented (B-719).
 - **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
@@ -56,7 +56,7 @@ native backend feature when you are ready to open a window.
 ## What you get
 
 - **Deterministic headless Mock backend:** Built-in headless backend enabling 100% deterministic UI testing in CI without a display server. Test widgets, layouts, menus, and event flows with zero display dependencies.
-- Shared widget model (`Window`, `Container`, `Label`, `Button`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`)
+- Shared widget model (32 kinds: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`)
 - Shared event model (`UiEvent`) with polling and dispatch
 - Window callbacks (`on_window_close`, `on_window_resize`)
 - Native menu APIs with selection callbacks
@@ -388,8 +388,8 @@ flowchart TB
 | Cross-platform | Windows, Linux, macOS (Shipped); desktop only | ✅ | ✅ | ✅ | ✅ |
 | Control appearance | **Platform controls** (Win32, GTK4, AppKit) | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
 | Headless / CI test backend | ✅ built-in `Mock` (no display server) | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
-| Embedded GPU canvas | Partial: `VulkanCanvas` on Win32/GTK4; proposed CAP-026 degradation APIs are not implemented ([decision](docs/decisions/cap-026-gpu-surface-contract.md)) | ✅ | ✅ | ✅ | ✅ (web) |
-| Footprint | **0.7 MB binary / 16 MB RSS**, no browser ([measured](docs/benchmarks/benchmark-results.md)) | Small | Small | Small | Ships a webview (~150+ MB RSS) |
+| Embedded GPU canvas | Partial: `VulkanCanvas` on Win32/GTK4; CAP-026 degradation APIs implemented (B-719) | ✅ | ✅ | ✅ | ✅ (web) |
+| Footprint | **~0.9 MB** stripped release binary (tools/size-probe, 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small) | Small | Small | Small | Ships a webview (~150+ MB RSS) |
 
 ### Key differentiators
 
@@ -401,7 +401,7 @@ flowchart TB
 
 Embedding a GUI into a systems tool, CLI utility, or background daemon should not require bundling a 150 MB browser runtime. `nrg` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
 
-- **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** with size-optimized release profiles (`opt-level = "z"`, fat LTO, `panic = "abort"`, stripped), fitting comfortably inside the `< 2.0 MB` CI budget.
+- **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2.0 MB` CI budget.
 - **Low runtime overhead:** Operates at **~16 MB RSS** without a multi-process browser engine or heavyweight canvas backing store.
 - **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false`.
 
