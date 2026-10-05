@@ -1,0 +1,18 @@
+# Content-mass shrink guard allowlist (scripts/check_content_shrink.py -- B-888)
+#
+# One incident per line:  <commit-sha>  <reason>
+#
+# Only add a commit here after its damage has been triaged AND repaired (or was
+# a deliberate, reviewed consolidation). The guard reports listed commits as
+# "known" so it keeps failing on NEW gutting instead of on history. Recorded
+# from the 2026-10-04 placeholder-content incident and its repair
+# (see /memories/repo/nrg-corruption-2026-10-04.md and docs/backlog.md B-884).
+
+fd43a67  2026-10-04 placeholder-content write: gutted docs/reference/widget-reference.md (1083 to 11), docs/README.md (318 to 9), docs/guides/cookbook.md (453 to 35), docs/guides/tutorial.md, book/SUMMARY.md (78 to 20), book/appendices/ap-a-widget-quick-reference.md - repaired in e0307d3
+692b977  2026-10-04 placeholder-content write: gutted book/meta/polish-log.md (348 to 12), book/meta/defense-critical-review-2026-09-24.md (292 to 30), docs/quality/claim-evidence-ledger.md - repaired in e0307d3
+f5549d0  2026-10-04 placeholder-content write: gutted book/meta/OUTLINE.md (158 to 10), book/part-1-foundations/ch-05-widget-model.md (469 to 50), ch-14, ch-21, front/01, front/02 - repaired in e0307d3
+d05542d  2026-10-04 placeholder-content write: gutted AGENTS.md - repaired in e0307d3
+b28bf96  2026-10-04 placeholder-content write: gutted AGENTS.md, docs/backlog.md (986 lines), docs/screenshots/manifest.json (1706 lines) - repaired in e0307d3
+4b1832d  2026-10-04 placeholder-content write: gutted crates/nrg-core/src/async_ui.rs (886 to 13), destroying the shipped B-666 wake implementation - repaired in e0307d3
+9c14dea  2026-10-04 stub-style gutting of the WYSIWYG builder: apps/nrg-builder/src/main.rs (615 to 15), gui_wysiwyg_editor.rs (1664 to 13), mock_wysiwyg_editor.rs (973 to 17), book ch-32 (385 to 12) - repaired in the dev-cycle iteration 1 Phase 0 (B-884); book chapter tracked as B-885
+6fa6b3d38  2026-10-04 reviewed and legitimate: removal of debug logging plus an LB_ITEMFROMPOINT message-constant correction in crates/nrg-win32/src/lib.rs (58 deleted / 9 added); the crate compiles and all 79 nrg-win32 unit tests pass at HEAD
