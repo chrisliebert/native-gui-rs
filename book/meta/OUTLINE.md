@@ -118,7 +118,7 @@ and the planned competitive task benchmark epic with required Tauri and
 large-grid proof-point scope
 (B-769/B-779/B-782; B-770-B-778, B-780/B-781, B-783-B-785):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-114,266 words ≈ **380.9 pages** (`python scripts/check_book.py --pages` is
+114,334 words ≈ **381.1 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -133,9 +133,9 @@ above.
 | Part III | 104 | 70.2 |
 | Part IV | 68 | 60.7 |
 | Part V | 74 | 42.1 |
-| Part VI | 26 | 15.7 |
+| Part VI | 26 | 15.9 |
 | Appendices | 35 | 23.2 |
-| **Total** | **523** | **380.9** |
+| **Total** | **523** | **381.1** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
