@@ -24,6 +24,8 @@ fn gtk_native_contracts() {
     println!("gtk_clipboard_contracts_b963: passed");
     gtk_progress_bar_allocation_is_not_degenerate_b969();
     println!("gtk_progress_bar_allocation_is_not_degenerate_b969: passed");
+    gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970();
+    println!("gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970: passed");
     gtk_native_contract_invariants();
 }
 
@@ -841,26 +843,100 @@ fn gtk_progress_bar_allocation_is_not_degenerate_b969() {
     ui.remove(window).ok();
 }
 
-#[path = "../../../apps/nrg-examples/examples/common/keyboard_core.rs"]
-mod keyboard_core_tmp;
+/// B-970: a stretched flow child of a positioning container must stay at the
+/// shared layout's computed position instead of filling the flow overlay over
+/// the positioned layer. Before the fix the flow child painted its background
+/// across the whole container, so `gui_keyboard` rendered only the top 57 px
+/// of an 800x600 window and its controls could not be reached by pointer.
+fn gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_b970"));
 
-#[test]
-fn zz_scratch_keyboard_layout_tmp() {
-    use nrg::backend::mock::MockBackend;
-    let mut ui = Ui::new(MockBackend::default());
-    let demo = keyboard_core_tmp::KeyboardDemo::build(&mut ui).expect("build");
-    ui.compute_layout(demo.widgets.window, 800.0, 600.0).expect("layout");
-    for (name, id) in [
-        ("window", demo.widgets.window),
-        ("input", demo.widgets.input),
-        ("clear_button", demo.widgets.clear_button),
-        ("status", demo.widgets.status),
-        ("preedit", demo.widgets.preedit),
-        ("committed", demo.widgets.committed),
-        ("counters", demo.widgets.counters),
-        ("log_list", demo.widgets.log_list),
-    ] {
-        let spec = ui.widget(id).unwrap();
-        println!("MOCK {name}: size={:?} position={:?}", spec.size, spec.position);
+    let window = ui
+        .create(WidgetKind::Window, Some("Flow child contract"))
+        .expect("create window");
+    ui.set_size(window, 800, 600).expect("size window");
+    let root = ui
+        .create(WidgetKind::Container, None)
+        .expect("create container");
+    ui.attach(window, root).expect("attach container");
+    ui.set_container_direction(root, nrg::ContainerDirection::Vertical)
+        .expect("container direction");
+    ui.set_flex_grow(root, 1.0).expect("grow root");
+
+    // A positioned marker with a distinctive fill: the flow panel must not
+    // paint over it.
+    let marker = ui
+        .create(WidgetKind::Container, None)
+        .expect("create marker");
+    ui.attach(root, marker).expect("attach marker");
+    ui.set_position(marker, 20, 16).expect("position marker");
+    ui.set_size(marker, 200, 60).expect("size marker");
+    ui.set_background_color(marker, Color::rgb(10, 200, 30))
+        .expect("marker background");
+
+    let list = ui
+        .create(WidgetKind::DataList, None)
+        .expect("create list");
+    ui.attach(root, list).expect("attach list");
+    ui.set_position(list, 20, 198).expect("position list");
+    ui.set_min_size(list, 480, 180).expect("list minimum");
+
+    let panel = ui
+        .create(WidgetKind::TextArea, Some("flow panel body"))
+        .expect("create panel");
+    ui.attach(root, panel).expect("attach panel");
+    ui.set_min_size(panel, 480, 120).expect("panel minimum");
+    ui.set_flex_grow(panel, 1.0).expect("grow panel");
+    ui.set_background_color(panel, Color::rgb(245, 248, 252))
+        .expect("panel background");
+    ui.set_layout_root(window).expect("register layout root");
+    ui.show(window).expect("show window");
+
+    for _ in 0..20 {
+        ui.dispatch_events(|_| {})
+            .expect("dispatch GTK allocations");
+        std::thread::sleep(std::time::Duration::from_millis(10));
     }
+
+    let (width, height, pixels) = ui
+        .backend()
+        .capture_window_rgba(window, false)
+        .expect("capture window");
+    let pixel = |x: u32, y: u32| {
+        let index = ((y * width + x) * 4) as usize;
+        [
+            pixels[index],
+            pixels[index + 1],
+            pixels[index + 2],
+            pixels[index + 3],
+        ]
+    };
+    let panel_fill = [245u8, 248u8, 252u8, 255u8];
+    let marker_fill = [10u8, 200u8, 30u8, 255u8];
+    let marker_pixels = (0..height)
+        .map(|y| (0..width).filter(|&x| pixel(x, y) == marker_fill).count())
+        .sum::<usize>();
+    assert!(
+        marker_pixels >= 1000,
+        "the positioned marker is covered by the flow panel ({marker_pixels} px of its fill survive)"
+    );
+    assert_ne!(
+        pixel(width / 2, 2),
+        panel_fill,
+        "the flow panel must not start at the top of the container"
+    );
+    let panel_pixels = (0..height)
+        .map(|y| (0..width).filter(|&x| pixel(x, y) == panel_fill).count())
+        .sum::<usize>();
+    assert!(
+        panel_pixels > 1000,
+        "the flow panel keeps rendering its own background"
+    );
+
+    ui.remove(panel).ok();
+    ui.remove(list).ok();
+    ui.remove(marker).ok();
+    ui.remove(root).ok();
+    ui.remove(window).ok();
 }
