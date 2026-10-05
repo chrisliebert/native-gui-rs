@@ -5,6 +5,15 @@
 # Every capture is window-scoped and size-validated: the saved PNG must match
 # the example window's own rectangle (1x or 2x), so a whole-display grab or a
 # wrong window can never land in docs/screenshots/macos/ again (B-445).
+#
+# Every launch is also bounded by the example's own autoclose hook (B-442):
+# the runner exports NGRS_<APP>_AUTOCLOSE_MS plus the shared
+# NGRS_EXAMPLE_AUTOCLOSE_MS fallback, so an example that runs its event loop
+# unattended ends by itself once the budget elapses instead of depending on
+# the script's kill. The budget must stay above the capture window (window
+# discovery + --delay + the extra gallery delay); --autoclose-ms tunes it.
+# Examples still on the library `app::run` bootstrap have no example-level
+# hook yet, ignore the variable, and are stopped by the script's TERM.
 
 set -euo pipefail
 
@@ -21,6 +30,12 @@ LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.5"
 FEATURE="cocoa-backend"
 CATEGORY="all"
+# B-442: per-example autoclose budget (ms) exported to each launch. Kept well
+# above the capture window (20s discovery + 2.5s delay + 3s gallery delay).
+AUTOCLOSE_MS="${NGRS_MACOS_AUTOCLOSE_MS:-45000}"
+# How long the runner waits for an example to end its own run before
+# stopping it, so the log shows which examples honored the hook.
+SELF_EXIT_WAIT_SECONDS="3"
 declare -a EXAMPLE_FILTERS=()
 
 usage() {
@@ -35,6 +50,9 @@ Options:
                                        may follow one flag and override --category)
   --output-dir <path>                  Output directory (default: docs/screenshots/macos)
   --delay <seconds>                    Startup delay before screenshot (default: 2.5)
+  --autoclose-ms <ms>                  Per-example autoclose budget exported as
+                                       NGRS_<APP>_AUTOCLOSE_MS (default: 45000;
+                                       env NGRS_MACOS_AUTOCLOSE_MS)
   -h, --help                           Show this help message
 EOF
 }
@@ -67,6 +85,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --delay)
       STARTUP_DELAY="$2"
+      shift 2
+      ;;
+    --autoclose-ms)
+      AUTOCLOSE_MS="$2"
       shift 2
       ;;
     -h|--help)
@@ -337,6 +359,20 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     )
   fi
 
+  # B-442: bound the launch with the example's own autoclose hook. The
+  # app-specific name mirrors `platform_backend::autoclose_var()` (crate name
+  # minus the `gui_`/`mock_` prefix, uppercased); the shared fallback covers
+  # any example that reads only the generic variable. `tr` keeps the script
+  # working on macOS bash 3.2, which has no `${var^^}`.
+  autoclose_slug="${example#gui_}"
+  autoclose_slug="${autoclose_slug#mock_}"
+  autoclose_slug="$(printf '%s' "${autoclose_slug}" | tr '[:lower:]' '[:upper:]')"
+  autoclose_var="NGRS_${autoclose_slug}_AUTOCLOSE_MS"
+  autoclose_env=(
+    "${autoclose_var}=${AUTOCLOSE_MS}"
+    "NGRS_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS}"
+  )
+
   echo "[build] cargo build --features ${FEATURE} --example ${example}"
   if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
     echo "[fail] ${example}: build failed (see ${log_file})"
@@ -354,10 +390,10 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   # Launch the binary directly so its PID owns the window we capture. The
   # subshell keeps the working directory at the repo root and 'exec' keeps the
   # PID identical to the example process.
-  echo "[run] ${exe}"
+  echo "[run] ${exe} (${autoclose_var}=${AUTOCLOSE_MS}, NGRS_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS})"
   (
     cd "${ROOT_DIR}"
-    exec env "${gallery_env[@]+"${gallery_env[@]}"}" "${exe}"
+    exec env "${gallery_env[@]+"${gallery_env[@]}"}" "${autoclose_env[@]}" "${exe}"
   ) >"${log_file}" 2>&1 &
   app_pid=$!
 
@@ -371,6 +407,23 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   else
     echo "[fail] ${example}: no validated window capture within ${WINDOW_TIMEOUT}s (see ${log_file})"
     failures=$((failures + 1))
+  fi
+
+  # B-442: let the example end its own run (NGRS_<APP>_AUTOCLOSE_MS) before
+  # the runner steps in, and say which of the two actually stopped it.
+  self_exit=0
+  exit_deadline=$((SECONDS + SELF_EXIT_WAIT_SECONDS))
+  while kill -0 "${app_pid}" >/dev/null 2>&1; do
+    if (( SECONDS >= exit_deadline )); then
+      self_exit=1
+      break
+    fi
+    sleep 0.1
+  done
+  if (( self_exit )); then
+    echo "[exit] ${example}: stopped by the script after ${SELF_EXIT_WAIT_SECONDS}s (no example-level autoclose hook answered)"
+  else
+    echo "[exit] ${example}: exited on its own"
   fi
 
   kill -TERM "${app_pid}" 2>/dev/null || true

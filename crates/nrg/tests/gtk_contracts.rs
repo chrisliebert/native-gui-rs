@@ -22,6 +22,8 @@ fn gtk_native_contracts() {
     println!("gtk_css_provider_lifecycle_b962: passed");
     gtk_clipboard_contracts_b963();
     println!("gtk_clipboard_contracts_b963: passed");
+    gtk_progress_bar_allocation_is_not_degenerate_b969();
+    println!("gtk_progress_bar_allocation_is_not_degenerate_b969: passed");
     gtk_native_contract_invariants();
 }
 
@@ -774,13 +776,11 @@ fn gtk_clipboard_contracts_b963() {
     assert_eq!(text2.as_deref(), Some("updated_payload_b963"));
 }
 
-
-
-/// B-969: a `ProgressBar` created without an authored size must be allocated a
-/// usable control band. Before the fix GTK resolved the bare `GtkProgressBar`
-/// natural height (4 px) and the widget rendered as a degenerate strip pinned
-/// to the window's top edge, while Win32 allocates its 240x24 default.
-#[test]
+/// B-969: a `ProgressBar` created without an authored size must occupy the
+/// shared/Win32 control footprint. Win32 creates every progress bar at its
+/// `default_widget_size` (240x24); GTK previously measured the bare
+/// `GtkProgressBar` natural size (152x4 here) and laid out a degenerate strip
+/// pinned to the window's top edge.
 fn gtk_progress_bar_allocation_is_not_degenerate_b969() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_progress_b969"));
@@ -799,26 +799,44 @@ fn gtk_progress_bar_allocation_is_not_degenerate_b969() {
     ui.show(window).expect("show window");
 
     for _ in 0..20 {
-        ui.dispatch_events(|_| {}).expect("dispatch GTK allocations");
+        ui.dispatch_events(|_| {})
+            .expect("dispatch GTK allocations");
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
 
+    // The unsized bar reports the Win32 default_widget_size floor, so the
+    // shared layout reserves a 240x24 control box instead of the 152x4
+    // natural size the bare GTK widget measured.
+    let natural = ui
+        .backend()
+        .natural_size(progress)
+        .expect("progress bar natural size");
+    assert!(
+        natural.0 >= 240 && natural.1 >= 24,
+        "an unsized GTK ProgressBar must floor at the Win32 240x24 default, got {natural:?}"
+    );
+
+    // The rendered band follows the allocation: before the floor it
+    // shrink-wrapped to the 152 px natural width, so the painted trough now
+    // spans the 240 px control.
     let (width, height, pixels) = ui
         .backend()
         .capture_widget_rgba(progress)
         .expect("capture progress bar");
-    println!("B-969 progress bar allocation: {width}x{height}");
     assert!(
-        height >= 20,
-        "GTK must floor an unsized ProgressBar at its 24 px default height, got {width}x{height}"
+        width >= 200,
+        "the ProgressBar band must span the floored control width, got {width}x{height}"
     );
-    assert!(
-        width >= 100,
-        "GTK must floor an unsized ProgressBar at its 240 px default width, got {width}x{height}"
+    assert_eq!(
+        pixels.len(),
+        (width * height * 4) as usize,
+        "RGBA buffer length"
     );
-    assert_eq!(pixels.len(), (width * height * 4) as usize);
     assert!(
         pixels.iter().any(|&byte| byte > 0),
         "the allocated ProgressBar band must contain rendered pixels"
     );
+
+    ui.remove(container).ok();
+    ui.remove(window).ok();
 }

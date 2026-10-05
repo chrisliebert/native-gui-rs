@@ -451,7 +451,14 @@ fn main() {
     // Latest Open Recent picker selection (item text = path).
     let mut recent_selection: Option<String> = None;
 
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_NOTEPAD_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
+        if autoclose.expired() {
+            autoclose.report();
+            break;
+        }
         let mut load_file = None;
         let mut save_as_path = None;
         let mut save_file = false;

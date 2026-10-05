@@ -1,28 +1,53 @@
 #!/usr/bin/env python3
-"""Require adjacent SAFETY comments for native unsafe blocks and impls."""
+"""Require adjacent SAFETY comments for native unsafe blocks and impls.
+
+Every backend is scanned across its whole crate source tree
+(``crates/<name>/src/**/*.rs``, sorted so the order is deterministic), not just
+its ``lib.rs``: module files such as ``crates/nrg-win32/src/tray.rs`` carry
+``unsafe`` sites of their own, and another ``tray.rs``-style module must not be
+able to land outside the hygiene check (B-991). When a crate's ``src``
+directory is absent the checker falls back to the historical single-file
+location, so the pre-crate in-tree layout keeps working.
+"""
 
 from __future__ import annotations
 
 import argparse
 import re
 import sys
+import tempfile
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-COCOA_PATH = ROOT / "crates" / "nrg-cocoa" / "src" / "lib.rs"
-if not COCOA_PATH.is_file():
-    COCOA_PATH = ROOT / "src" / "backend" / "macos_cocoa.rs"
 
-WIN32_PATH = ROOT / "crates" / "nrg-win32" / "src" / "lib.rs"
-if not WIN32_PATH.is_file():
-    WIN32_PATH = ROOT / "src" / "backend" / "windows_win32.rs"
-
-SOURCE = COCOA_PATH
-SOURCES = {
-    "cocoa": COCOA_PATH,
-    "win32": WIN32_PATH,
+#: backend -> (crate ``src`` directory, legacy single-file fallback)
+SOURCES: dict[str, tuple[Path, Path]] = {
+    "cocoa": (
+        ROOT / "crates" / "nrg-cocoa" / "src",
+        ROOT / "src" / "backend" / "macos_cocoa.rs",
+    ),
+    "win32": (
+        ROOT / "crates" / "nrg-win32" / "src",
+        ROOT / "src" / "backend" / "windows_win32.rs",
+    ),
 }
 UNSAFE_SITE = re.compile(r"\bunsafe\s*(?:\{|impl\b)")
+SAFETY_COMMENT = re.compile(r"\s*//\s*SAFETY:")
+
+CLEAN_FIXTURE = "// SAFETY: fixture comment.\nunsafe { ffi(); }\n"
+
+ADJACENCY_CASES = (
+    ("comment above block", "// SAFETY: valid.\nunsafe { call(); }\n", []),
+    ("missing comment", "unsafe { call(); }\n", [1]),
+    ("comment above unsafe impl", "// SAFETY: valid.\nunsafe impl Trait for Type {}\n", []),
+    (
+        "attribute between comment and impl",
+        "#[allow(dead_code)]\nunsafe impl Trait for Type {}\n",
+        [2],
+    ),
+    ("blank line between comment and block", "// SAFETY: valid.\n\nunsafe { call(); }\n", [3]),
+)
 
 
 def missing_safety_comments(source: str) -> list[int]:
@@ -31,38 +56,165 @@ def missing_safety_comments(source: str) -> list[int]:
         index + 1
         for index, line in enumerate(lines)
         if UNSAFE_SITE.search(line)
-        and (index == 0 or not re.match(r"\s*//\s*SAFETY:", lines[index - 1]))
+        and (index == 0 or not SAFETY_COMMENT.match(lines[index - 1]))
     ]
 
 
-def self_test() -> bool:
-    cases = (
-        ("// SAFETY: valid.\nunsafe { call(); }\n", []),
-        ("unsafe { call(); }\n", [1]),
-        ("// SAFETY: valid.\nunsafe impl Trait for Type {}\n", []),
-        ("#[allow(dead_code)]\nunsafe impl Trait for Type {}\n", [2]),
-        ("// SAFETY: valid.\n\nunsafe { call(); }\n", [3]),
+def discover_sources(crate_src: Path, legacy: Path) -> list[Path]:
+    """Every Rust source of one backend, in deterministic order.
+
+    The crate tree wins when it exists; the pre-crate single file is the legacy
+    fallback. An empty list means the backend has no sources at all, which
+    callers treat as a failure rather than a vacuous pass.
+    """
+    if crate_src.is_dir():
+        return sorted(path for path in crate_src.rglob("*.rs") if path.is_file())
+    if legacy.is_file():
+        return [legacy]
+    return []
+
+
+def sources_for(backend: str) -> list[Path]:
+    """The sources a backend resolves to under the current tree layout."""
+    crate_src, legacy = SOURCES[backend]
+    return discover_sources(crate_src, legacy)
+
+
+def scan_sources(sources: Sequence[Path]) -> list[tuple[Path, list[int]]]:
+    """Offending sources with their missing comment lines, one entry per file."""
+    offenders: list[tuple[Path, list[int]]] = []
+    for source in sources:
+        missing = missing_safety_comments(source.read_text(encoding="utf-8"))
+        if missing:
+            offenders.append((source, missing))
+    return offenders
+
+
+def evaluate(sources: Sequence[Path]) -> tuple[bool, list[tuple[Path, list[int]]]]:
+    """Whether the scan passes, with its offenders. Discovering nothing fails."""
+    offenders = scan_sources(sources)
+    return bool(sources) and not offenders, offenders
+
+
+def display(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def _write_fixture(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _fixture_cases(record: Callable[[str, object, object], None], tmp: Path) -> None:
+    """Widened-scan fixtures: multi-file trees, nesting, fallback, fail-closed."""
+    src = tmp / "tree" / "src"
+    nested = src / "backend" / "tray.rs"
+    _write_fixture(src / "lib.rs", CLEAN_FIXTURE)
+    _write_fixture(src / "backend" / "mod.rs", CLEAN_FIXTURE)
+    _write_fixture(nested, "#[allow(dead_code)]\nunsafe { ffi(); }\n" + CLEAN_FIXTURE)
+    legacy = tmp / "tree" / "legacy" / "windows_win32.rs"
+    _write_fixture(legacy, CLEAN_FIXTURE)
+
+    discovered = discover_sources(src, legacy)
+    record(
+        "multi-file discovery",
+        discovered,
+        sorted([src / "lib.rs", src / "backend" / "mod.rs", nested]),
     )
-    for source, expected in cases:
-        actual = missing_safety_comments(source)
+    record("nested module file is scanned", nested in discovered, True)
+    record("crate tree wins over legacy fallback", legacy in discovered, False)
+    record("only the offending file is reported", scan_sources(discovered), [(nested, [2])])
+    record("multi-file scan fails", evaluate(discovered)[0], False)
+
+    clean = tmp / "clean" / "src"
+    _write_fixture(clean / "lib.rs", CLEAN_FIXTURE)
+    _write_fixture(clean / "backend" / "tray.rs", CLEAN_FIXTURE)
+    record("clean tree passes", evaluate(discover_sources(clean, legacy)), (True, []))
+
+    legacy_offender = tmp / "legacy" / "windows_win32.rs"
+    _write_fixture(legacy_offender, "unsafe { ffi(); }\n")
+    legacy_sources = discover_sources(tmp / "absent" / "src", legacy_offender)
+    record("legacy single-file fallback", legacy_sources, [legacy_offender])
+    record(
+        "legacy fallback still enforced",
+        scan_sources(legacy_sources),
+        [(legacy_offender, [1])],
+    )
+    record(
+        "no sources discovered",
+        discover_sources(tmp / "absent2" / "src", tmp / "absent2" / "legacy.rs"),
+        [],
+    )
+    record("empty scan is not a pass", evaluate([]), (False, []))
+
+
+def _repo_cases(record: Callable[[str, object, object], None]) -> None:
+    """Regression guard for B-991: whole backend trees, not just lib.rs."""
+    for backend in sorted(SOURCES):
+        record(f"{backend}: sources discovered", bool(sources_for(backend)), True)
+    tray = ROOT / "crates" / "nrg-win32" / "src" / "tray.rs"
+    if tray.is_file():
+        record(
+            "win32: crates/nrg-win32/src/tray.rs is scanned",
+            tray in sources_for("win32"),
+            True,
+        )
+
+
+def self_test() -> bool:
+    names: list[str] = []
+    failures: list[str] = []
+
+    def record(name: str, actual: object, expected: object) -> None:
+        names.append(name)
         if actual != expected:
-            print(
-                f"self-test failed: expected {expected}, got {actual}",
-                file=sys.stderr,
-            )
-            return False
-    print(f"SAFETY checker self-test passed ({len(cases)} cases)")
-    return True
+            failures.append(f"{name}: expected {expected!r}, got {actual!r}")
 
+    for name, source, expected in ADJACENCY_CASES:
+        record(f"adjacency: {name}", missing_safety_comments(source), expected)
 
-def check_source(source: Path = SOURCE) -> bool:
-    missing = missing_safety_comments(source.read_text(encoding="utf-8"))
-    if missing:
-        joined = ", ".join(map(str, missing))
-        print(f"{source.relative_to(ROOT)}: missing // SAFETY: above lines {joined}")
+    with tempfile.TemporaryDirectory() as tmp:
+        _fixture_cases(record, Path(tmp))
+    _repo_cases(record)
+
+    if failures:
+        for failure in failures:
+            print(f"self-test failed: {failure}", file=sys.stderr)
         return False
-    print(f"{source.relative_to(ROOT)}: all unsafe blocks and impls have SAFETY comments")
+    print(f"SAFETY checker self-test passed ({len(names)} cases)")
     return True
+
+
+def check_sources(backend: str, sources: Sequence[Path]) -> bool:
+    """Report one backend file by file; any offender makes the check fail."""
+    if not sources:
+        print(f"{backend}: no Rust sources found to scan", file=sys.stderr)
+        return False
+    ok, offenders = evaluate(sources)
+    offending = dict(offenders)
+    for source in sources:
+        label = display(source)
+        missing = offending.get(source)
+        if missing:
+            joined = ", ".join(map(str, missing))
+            print(f"{label}: missing // SAFETY: above lines {joined}")
+        else:
+            print(f"{label}: all unsafe blocks and impls have SAFETY comments")
+    if ok:
+        print(f"{backend}: {len(sources)} file(s) scanned, no missing SAFETY comments")
+    else:
+        print(
+            f"{backend}: {len(offenders)} of {len(sources)} file(s) missing SAFETY comments",
+            file=sys.stderr,
+        )
+    return ok
+
+
+def check_backend(backend: str) -> bool:
+    return check_sources(backend, sources_for(backend))
 
 
 def main() -> int:
@@ -72,7 +224,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.self_test:
         return 0 if self_test() else 1
-    return 0 if check_source(SOURCES[args.backend]) else 1
+    return 0 if check_backend(args.backend) else 1
 
 
 if __name__ == "__main__":

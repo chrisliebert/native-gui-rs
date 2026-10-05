@@ -120,7 +120,10 @@ fn main() {
     ui.show(window).expect("show window");
 
     let mut mode = ThemeMode::Dark;
-    while let Ok(event) = ui.wait_event() {
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_WIDGET_THEME_AUTOCLOSE_MS (or the shared NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
+    while let Ok(Some(event)) = platform_backend::wait_event_bounded(&mut ui, &autoclose) {
         match event {
             UiEvent::Clicked { widget_id } if widget_id == toggle => {
                 mode = match mode {

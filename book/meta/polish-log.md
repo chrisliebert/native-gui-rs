@@ -2,6 +2,21 @@
 
 ## Maintenance updates
 
+### GTK progress-bar size floor (2026-10-05 UTC)
+
+- Trigger: B-969 (gallery review: the GTK `gui_widget_progress_bar` cell showed
+  a 4 px strip pinned to the window edge while Win32 painted a 239x17 band).
+- `part-3-backends/ch-20-gtk-backend.md`: the allocation-boundary paragraph now
+  records the unsized progress-bar floor at the Win32 240x24 default, the
+  contract test that asserts it, and the honest split between control footprint
+  (parity) and Adwaita's native 4 px painted trough (not parity).
+- Ledger: chapter 20 status unchanged at 11.1 pages; the added clause is inside
+  the existing paragraph.
+- Verification: `python scripts/check_book.py` 0 issues; `cargo check
+  --features gtk --lib` exit 0; `xvfb-run cargo test --no-default-features
+  --features gtk-backend --test gtk_contracts` 1 passed / 0 failed; re-captured
+  Linux cell `gui_widget_progress_bar` (band now spans the 240 px control).
+
 ### CSV workbench button art (2026-10-05 UTC)
 
 - Trigger: B-973 (user request that the CSV workbench use more art-provider

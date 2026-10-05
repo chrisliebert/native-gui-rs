@@ -1183,7 +1183,14 @@ fn main() {
     let _ = ui.compute_layout(window, window_size.0 as f32, window_size.1 as f32);
     ui.show(window).expect("show window");
 
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_PHOTO_GALLERY_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
+        if autoclose.expired() {
+            autoclose.report();
+            break;
+        }
         let pending_loop = Rc::clone(&pending);
         let places_snapshot = places.clone();
         let tiles_snapshot = tile_grid.active.clone();

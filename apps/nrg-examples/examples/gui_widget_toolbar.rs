@@ -157,7 +157,11 @@ fn main() {
     let mut bold_checked = false;
     let mut new_enabled = true;
     let mut vertical_shown = false;
-    ui.run_until_closed_with(|ui, event| -> GuiResult<LoopFlow> {
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_WIDGET_TOOLBAR_AUTOCLOSE_MS (or the shared
+    // NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
+    platform_backend::run_until_closed_with(&mut ui, &autoclose, |ui, event| -> GuiResult<LoopFlow> {
         let message = match event {
             UiEvent::ToolActivated { tool_id, .. } => format!("activated {tool_id}"),
             UiEvent::ToolToggled {

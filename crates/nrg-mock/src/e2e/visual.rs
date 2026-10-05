@@ -273,10 +273,10 @@ pub fn compare_images(
             let exp_b = expected.data[pixel_idx + 2];
             let exp_a = expected.data[pixel_idx + 3];
 
-            let dr = (act_r as i16 - exp_r as i16).abs() as u8;
-            let dg = (act_g as i16 - exp_g as i16).abs() as u8;
-            let db = (act_b as i16 - exp_b as i16).abs() as u8;
-            let da = (act_a as i16 - exp_a as i16).abs() as u8;
+            let dr = act_r.abs_diff(exp_r);
+            let dg = act_g.abs_diff(exp_g);
+            let db = act_b.abs_diff(exp_b);
+            let da = act_a.abs_diff(exp_a);
 
             let is_mismatch = dr > options.tolerance
                 || dg > options.tolerance
@@ -502,7 +502,7 @@ fn inflate_zlib(data: &[u8]) -> GuiResult<Vec<u8>> {
     let cmf = data[0];
     let flg = data[1];
     let check = ((cmf as u16) << 8) | (flg as u16);
-    if check % 31 != 0 {
+    if !check.is_multiple_of(31) {
         return Err(GuiError::Backend("e2e.deflate: zlib header checksum failed".into()));
     }
     let cm = cmf & 0x0F;
@@ -662,7 +662,7 @@ fn decode_fixed_lit_len(reader: &mut BitReader) -> u16 {
         reader.read_bits(8);
         return bits8 - 0x30;
     }
-    if bits8 >= 0xC0 && bits8 <= 0xC7 {
+    if (0xC0..=0xC7).contains(&bits8) {
         reader.read_bits(8);
         return 280 + (bits8 - 0xC0);
     }
@@ -758,15 +758,11 @@ fn inflate_dynamic_huffman(reader: &mut BitReader, out: &mut Vec<u8>) -> GuiResu
             }
             17 => {
                 let repeat = (reader.read_bits(3) + 3) as usize;
-                for _ in 0..repeat {
-                    lengths.push(0);
-                }
+                lengths.extend(std::iter::repeat_n(0, repeat));
             }
             18 => {
                 let repeat = (reader.read_bits(7) + 11) as usize;
-                for _ in 0..repeat {
-                    lengths.push(0);
-                }
+                lengths.extend(std::iter::repeat_n(0, repeat));
             }
             _ => return Err(GuiError::Backend("e2e.deflate: invalid code length symbol".into())),
         }
