@@ -1517,37 +1517,6 @@ fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
 /// receives input (`gui_event_dispatch`'s button/checkbox/combo row). Queueing
 /// a resize on the hosts re-measures the subtree against the size the window
 /// actually got.
-fn debug_dump_tree(widget: &gtk::Widget, depth: usize) {
-    let pad = "  ".repeat(depth);
-    let allocation = widget.allocation();
-    eprintln!(
-        "{pad}{} alloc=({},{}) {}x{} req=({},{}) visible={} mapped={}",
-        widget.type_().name(),
-        allocation.x(),
-        allocation.y(),
-        allocation.width(),
-        allocation.height(),
-        widget.width_request(),
-        widget.height_request(),
-        widget.is_visible(),
-        widget.is_mapped(),
-    );
-    let classes = widget
-        .css_classes()
-        .iter()
-        .map(|c| c.to_string())
-        .collect::<Vec<_>>()
-        .join(",");
-    if !classes.is_empty() {
-        eprintln!("{pad}  classes: {classes}");
-    }
-    let mut child = widget.first_child();
-    while let Some(current) = child {
-        child = current.next_sibling();
-        debug_dump_tree(&current, depth + 1);
-    }
-}
-
 fn refresh_container_hosts(widget: &gtk::Widget) {
     if widget.is::<gtk::ScrolledWindow>() {
         widget.queue_resize();
@@ -4077,18 +4046,6 @@ impl Backend for GtkBackend {
                         // B-975: re-resolve container allocations that were
                         // measured before the window had this size.
                         if let Some(host) = window.child() {
-                            if std::env::var_os("NRG_DEBUG_TREE").is_some() {
-                                eprintln!("DBG tree after window size {:?}", size);
-                                debug_dump_tree(&host, 0);
-                                let delayed = host.clone();
-                                gtk::glib::timeout_add_local_once(
-                                    std::time::Duration::from_millis(1500),
-                                    move || {
-                                        eprintln!("DBG tree after 1.5s settle");
-                                        debug_dump_tree(&delayed, 0);
-                                    },
-                                );
-                            }
                             refresh_container_hosts(&host);
                         }
                         resize_events
@@ -7213,12 +7170,6 @@ impl Backend for GtkBackend {
             if let Ok(content) = parent.downcast::<gtk::Box>() {
                 if let Some(positioned_layer) = self.enabled_positioned_layer_for_content(&content)
                 {
-                    if std::env::var_os("NRG_DEBUG_TREE").is_some() {
-                        eprintln!(
-                            "DBG promote widget {} to fixed layer at ({},{})",
-                            widget_id.0, x, y
-                        );
-                    }
                     content.remove(&child_native);
                     sync_overlay_content_targeting(&content);
                     child_native.set_margin_start(0);
