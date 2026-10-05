@@ -25,3 +25,5 @@ b28bf96  2026-10-04 placeholder-content write: gutted AGENTS.md, docs/backlog.md
 # working tree from d8e9baf~1 (ac9a80d) plus the re-added CL-035 row, and
 # `check_claims.py` is clean again. Do not treat this entry as proof the commit was safe.
 d8e9baf  2026-10-05 reviewed: nrg-mock test move (legitimate, see above) plus a claim-ledger gutting that was repaired from d8e9baf~1; recorded so the guard fails only on NEW damage
+525b037  2026-10-05 incident 4 (same live writer): deleted 3915 lines from apps/nrg-examples/examples/common/paint_core.rs, 611 from paint_shell_core.rs and 866 from gui_paint.rs, and rewrote the claim ledger. All four files were repaired from 525b037~1 (d8e9baf) - see B-894.
+79167be  2026-10-05 incident 5 (same live writer): deleted 541 lines from mock_paint.rs, 707 from apps/nrg-examples/tests/design_export.rs, 503 from docs/prds/prd-paint-app.md (left as a 14-line stub with a placeholder signature) and rewrote the claim ledger again. Repaired from 79167be~1 (525b037) and from d8e9baf~1 for the ledger - see B-894.
