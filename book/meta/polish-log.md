@@ -2,6 +2,15 @@
 
 ## Maintenance updates
 
+### Audiobook narrator rotation (2026-10-05 UTC)
+
+- Trigger: user request to rotate among auditioned audiobook voices. Kokoro now
+  keeps a narrator consistent within each book part and cycles the four selected
+  voices across parts; `--voice` remains the fixed-voice option. The book's
+  listening instructions now explain the rotation and override.
+- Verification: `scripts/generate_audiobook_test.py`, audiobook CLI voice listing,
+  dry-run manifest checks, and `scripts/check_book.py`.
+
 ### Go-live runbook and strategy reconciliation (2026-10-05 UTC)
 
 - Trigger: user request to make the `/go-live` skill use the new Go-Live Package

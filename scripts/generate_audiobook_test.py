@@ -105,6 +105,30 @@ class SummaryTests(unittest.TestCase):
         with self.assertRaises(generate_audiobook.AudiobookError):
             parse("nope", 5)
 
+    def test_voice_rotation_changes_at_book_part_boundaries(self) -> None:
+        chapters = [
+            generate_audiobook.Chapter(1, "Title", "front/title.md", Path("title.md"), ""),
+            generate_audiobook.Chapter(2, "Preface", "front/preface.md", Path("preface.md"), ""),
+            generate_audiobook.Chapter(3, "Part I", "part-1/intro.md", Path("intro.md"), "Part I"),
+            generate_audiobook.Chapter(4, "Chapter 1", "part-1/one.md", Path("one.md"), "Part I"),
+            generate_audiobook.Chapter(5, "Part II", "part-2/intro.md", Path("intro.md"), "Part II"),
+            generate_audiobook.Chapter(6, "Appendix", "appendices/a.md", Path("a.md"), "Appendices"),
+        ]
+        plan = generate_audiobook.chapter_voice_plan(chapters, "kokoro-onnx", None, "")
+        self.assertEqual(
+            list(plan.values()),
+            ["af_bella", "af_bella", "am_fenrir", "am_fenrir", "bf_emma", "bm_george"],
+        )
+
+    def test_explicit_kokoro_voice_disables_rotation(self) -> None:
+        chapter = generate_audiobook.Chapter(
+            1, "Title", "front/title.md", Path("title.md"), ""
+        )
+        plan = generate_audiobook.chapter_voice_plan(
+            [chapter], "kokoro-onnx", "am_fenrir", ""
+        )
+        self.assertEqual(plan, {chapter.rel: "am_fenrir"})
+
 
 class MarkdownTests(unittest.TestCase):
     def convert(self, text: str, **kwargs):
@@ -335,6 +359,7 @@ class EncoderAndResumeTests(unittest.TestCase):
         args = generate_audiobook.build_parser().parse_args([])
         self.assertEqual(args.format, "mp3")
         self.assertEqual(args.jobs, 1)
+        self.assertIsNone(args.voice)
 
     def test_wav_duration_reads_frame_count(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -396,6 +421,36 @@ class EncoderAndResumeTests(unittest.TestCase):
             self.assertFalse(
                 generate_audiobook._chapter_needs_render(
                     chapter, args, out, current_manifest, narration_hash
+                )
+            )
+
+    def test_chapter_needs_render_requires_matching_voice(self) -> None:
+        chapter = generate_audiobook.Chapter(
+            index=3, title="Test Chapter", rel="part-1/t.md", path=Path("t.md"), part="Part I"
+        )
+        args = argparse.Namespace(force=False, format="mp3")
+        narration_hash = generate_audiobook.narration_sha256(
+            [generate_audiobook.NarrationBlock("Test narration.")]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "03-test-chapter.mp3").write_bytes(b"ID3")
+            manifest = {
+                "chapters": {
+                    chapter.rel: {
+                        "narration_sha256": narration_hash,
+                        "voice": "af_bella",
+                    }
+                }
+            }
+            self.assertTrue(
+                generate_audiobook._chapter_needs_render(
+                    chapter, args, out, manifest, narration_hash, "am_fenrir"
+                )
+            )
+            self.assertFalse(
+                generate_audiobook._chapter_needs_render(
+                    chapter, args, out, manifest, narration_hash, "af_bella"
                 )
             )
 
@@ -596,6 +651,69 @@ class SequentialEncoderGuardTests(unittest.TestCase):
         self.assertFalse(wav_path.exists())
 
 
+class VoiceRotationIntegrationTests(unittest.TestCase):
+    def test_generation_applies_one_voice_per_part(self) -> None:
+        class RecordingKokoroEngine(generate_audiobook.KokoroOnnxEngine):
+            def __init__(self) -> None:
+                self.voice = "af_heart"
+                self.speed = 1.0
+                self.lang = "en-us"
+                self.sample_rate = 8000
+                self.calls: list[str] = []
+
+            def describe(self) -> str:
+                return f"kokoro-onnx voice={self.voice} speed={self.speed}"
+
+            def synthesize(self, text: str) -> bytes:
+                self.calls.append(self.voice)
+                return int(1000).to_bytes(2, "little", signed=True) * 800
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "book"
+            out = Path(tmp) / "out"
+            files = {
+                "front/title.md": "# Title\n\nOpening narration.\n",
+                "part-1/intro.md": "# Part I\n\nFirst section narration.\n",
+                "part-2/intro.md": "# Part II\n\nSecond section narration.\n",
+            }
+            for rel, text in files.items():
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            (root / "SUMMARY.md").write_text(
+                "# Summary\n\n[Title](front/title.md)\n\n"
+                "# Part I — Foundations\n\n- [Part I](part-1/intro.md)\n\n"
+                "# Part II — Applications\n\n- [Part II](part-2/intro.md)\n",
+                encoding="utf-8",
+            )
+            engine = RecordingKokoroEngine()
+            original = generate_audiobook.build_engine
+            generate_audiobook.build_engine = lambda args, cache: engine
+            self.addCleanup(setattr, generate_audiobook, "build_engine", original)
+
+            code = generate_audiobook.main([
+                "--book-dir", str(root),
+                "--out-dir", str(out),
+                "--format", "wav",
+            ])
+
+            self.assertEqual(code, 0)
+            voice_runs = [
+                voice
+                for index, voice in enumerate(engine.calls)
+                if index == 0 or voice != engine.calls[index - 1]
+            ]
+            self.assertEqual(voice_runs, ["af_bella", "am_fenrir", "bf_emma"])
+            manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                [
+                    manifest["chapters"][rel]["voice"]
+                    for rel in files
+                ],
+                ["af_bella", "am_fenrir", "bf_emma"],
+            )
+
+
 @unittest.skipUnless(_HAS_LAMEENC, "lameenc not installed")
 class LameencEncoderTests(unittest.TestCase):
     def test_encode_writes_mp3_frames(self) -> None:
@@ -650,6 +768,13 @@ class BookIntegrationTests(unittest.TestCase):
             manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
             self.assertTrue(manifest["dry_run"])
             self.assertEqual(len(manifest["chapters"]), 2)
+            self.assertEqual(manifest["voice_mode"], "part-cycle")
+            self.assertEqual(
+                manifest["chapters"]["front/00-title.md"]["voice"], "af_bella"
+            )
+            self.assertEqual(
+                manifest["chapters"]["front/01-preface.md"]["voice"], "af_bella"
+            )
             text_files = sorted((out / "text").glob("*.txt"))
             self.assertEqual(len(text_files), 2)
             first = text_files[0].read_text(encoding="utf-8")

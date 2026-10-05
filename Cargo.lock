@@ -1132,17 +1132,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "native-gui-rs"
-version = "1.0.0"
-dependencies = [
- "nrg",
-]
-
-[[package]]
 name = "ngrs-mcp"
 version = "1.0.0"
 dependencies = [
- "native-gui-rs",
  "nrg",
  "serde_json",
 ]
@@ -1153,7 +1145,6 @@ version = "1.0.0"
 dependencies = [
  "criterion",
  "gtk4",
- "native-gui-rs",
  "nrg-cocoa",
  "nrg-core",
  "nrg-gtk",

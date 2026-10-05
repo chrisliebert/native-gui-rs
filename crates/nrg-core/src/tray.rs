@@ -13,7 +13,6 @@ use crate::menus::MenuId;
 
 /// Stable identifier for a system tray / status bar icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TrayIconId(pub u64);
 
 impl TrayIconId {
@@ -31,7 +30,6 @@ impl fmt::Display for TrayIconId {
 
 /// Specification for a system tray icon.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TrayIconSpec {
     /// Stable identifier for the tray icon.
     pub id: TrayIconId,
@@ -78,7 +76,6 @@ impl TrayIconSpec {
 
 /// Interaction events occurring on a system tray icon.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum TrayEvent {
     /// Primary or single click on the tray icon.
     Clicked { id: TrayIconId },

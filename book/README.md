@@ -94,8 +94,15 @@ pip install kokoro-onnx soundfile lameenc          # engine + MP3 encoder
 python scripts/generate_audiobook.py --list        # inventory + duration estimate
 python scripts/generate_audiobook.py --dry-run     # narration text only, no engine
 python scripts/generate_audiobook.py --jobs 3      # synthesize into dist/audiobook/
+python scripts/generate_audiobook.py --voice am_fenrir  # use one narrator throughout
 python scripts/analyze_audiobook.py                # QA report over the result
 ```
+
+By default, Kokoro rotates `af_bella`, `am_fenrir`, `bf_emma`, and `bm_george`
+between book parts, keeping one narrator within each part. Use `--voice <name>`
+to choose one Kokoro voice for the whole book; `--list-voices` shows the choices
+and `--voice-sample` auditions one. Piper uses its configured model voice instead
+of rotating.
 
 MP3 encoding uses ffmpeg when it is on PATH, otherwise the in-process `lameenc`
 package; `--format wav` keeps lossless intermediates, and `--single-file m4b`
