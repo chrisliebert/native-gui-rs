@@ -448,3 +448,19 @@
   historical path on purpose.
 - Verification: `python scripts/check_book.py` (0 issues); `python scripts/check_mojibake.py`
   (278 files clean); `python scripts/check_all.py` 22/22.
+
+### Root image cleanup (2026-10-05 UTC)
+
+- Trigger: repository-root tidy-up. Seventeen orphaned Win32 capture-debugging
+  PNGs (`test_*.png`, produced 2026-10-03 around the B-577 capture work and the
+  B-704 CSV-editor commits and referenced by nothing) and two byte-identical
+  copies of the brand artwork (`logo.svg`, `mark.svg`) were relocated from the
+  repository root into `docs/archive/root-cleanup-2026-10/`; the canonical
+  artwork stays in `docs/screenshots/brand/`.
+- The chapter-12 row in `book/meta/SOURCES.md` now lists only the canonical
+  brand paths, and `docs/archive/README.md` indexes the new folder. Meta-only
+  change: book word/page counts are unaffected.
+- Verification: `python scripts/check_book.py` (0 issues);
+  `python scripts/check_mojibake.py` (282 files clean);
+  `python scripts/check_corruption.py` OK; `python scripts/check_content_shrink.py`
+  OK.
