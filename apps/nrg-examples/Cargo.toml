@@ -27,9 +27,6 @@ image = { version = "0.25", default-features = false, features = [
 ] }
 pulldown-cmark = { version = "0.13.4", default-features = false }
 
-[target.'cfg(windows)'.dependencies]
-windows = { workspace = true }
-
 [features]
 default = ["serde"]
 serde = ["nrg/serde"]
