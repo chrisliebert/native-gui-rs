@@ -21,8 +21,8 @@ use nrg_core::VulkanCanvasHandle;
 use nrg_core::{
     AccessibleNotification, AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene,
     CanvasSurface, Color, ColumnSpec, ContainerDirection, FileChooserMode, GpuSurfaceCapabilities,
-    ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, UiEvent, WidgetId, WidgetKind,
-    WidgetProperty, WidgetSpec,
+    ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, TrayIconId, TrayIconSpec, UiEvent,
+    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
@@ -2069,6 +2069,22 @@ struct NativeCalendar {
     last_selected_date: Rc<Cell<nrg_core::widgets::CalendarDate>>,
 }
 
+/// Native state of an active StatusNotifierItem tray icon (CAP-006, B-958).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NativeTrayState {
+    pub id: TrayIconId,
+    pub tooltip: String,
+    pub menu: Option<MenuId>,
+    pub visible: bool,
+    pub icon_bytes: Option<Vec<u8>>,
+}
+
+struct NativeTrayIcon {
+    state: Rc<RefCell<NativeTrayState>>,
+    reg_id: Option<gtk::gio::RegistrationId>,
+    dbus_conn: Option<gtk::gio::DBusConnection>,
+}
+
 impl NativeWidget {
     fn kind(&self) -> WidgetKind {
         match self {
@@ -2251,6 +2267,8 @@ pub struct GtkBackend {
     /// `set_*` call raises synchronously (the widget echoing the write
     /// back), so programmatic setters match the silent Mock/Win32 recorders.
     echo_suppression: Rc<Cell<usize>>,
+    /// Active system tray icons registered with this backend (CAP-006, B-958).
+    tray_icons: HashMap<TrayIconId, NativeTrayIcon>,
 }
 
 impl GtkBackend {
@@ -2357,6 +2375,7 @@ impl GtkBackend {
             button_icons: HashMap::new(),
             wake_flag: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             echo_suppression: Rc::new(Cell::new(0)),
+            tray_icons: HashMap::new(),
         }
     }
 
@@ -2927,6 +2946,263 @@ impl GtkBackend {
             _ => Err(GuiError::UnsupportedWidget("capture_window")),
         }
     }
+
+    /// Returns the number of active system tray icons registered with this backend (CAP-006, B-958).
+    pub fn tray_icon_count(&self) -> usize {
+        self.tray_icons.len()
+    }
+
+    /// Returns whether the given tray icon exists in this backend (CAP-006, B-958).
+    pub fn has_tray_icon(&self, id: TrayIconId) -> bool {
+        self.tray_icons.contains_key(&id)
+    }
+
+    /// Returns the tooltip text of the given tray icon, if present (CAP-006, B-958).
+    pub fn tray_icon_tooltip(&self, id: TrayIconId) -> Option<String> {
+        self.tray_icons.get(&id).map(|icon| icon.state.borrow().tooltip.clone())
+    }
+
+    /// Returns the menu bound to the given tray icon, if present (CAP-006, B-958).
+    pub fn tray_icon_menu(&self, id: TrayIconId) -> Option<Option<MenuId>> {
+        self.tray_icons.get(&id).map(|icon| icon.state.borrow().menu)
+    }
+
+    /// Returns whether the given tray icon is visible (CAP-006, B-958).
+    pub fn tray_icon_visible(&self, id: TrayIconId) -> Option<bool> {
+        self.tray_icons.get(&id).map(|icon| icon.state.borrow().visible)
+    }
+
+    /// Returns whether the tray icon has an active D-Bus SNI registration (CAP-006, B-958).
+    pub fn tray_icon_is_registered(&self, id: TrayIconId) -> bool {
+        self.tray_icons.get(&id).map_or(false, |icon| icon.reg_id.is_some())
+    }
+
+    fn create_tray_icon_impl(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
+        if !is_sni_host_available() {
+            return Err(GuiError::UnsupportedCapability(
+                "status_notifier_item".to_owned(),
+            ));
+        }
+
+        let state = Rc::new(RefCell::new(NativeTrayState {
+            id: spec.id,
+            tooltip: spec.tooltip.clone(),
+            menu: spec.menu,
+            visible: spec.visible,
+            icon_bytes: spec.icon_bytes.clone(),
+        }));
+
+        let mut reg_id = None;
+        let mut dbus_conn = None;
+
+        if let Ok(conn) = gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE) {
+            let object_path = format!("/StatusNotifierItem/nrg_{}", spec.id.0);
+            if let Ok(node_info) = gtk::gio::DBusNodeInfo::for_xml(SNI_INTERFACE_XML) {
+                if let Some(interface_info) = node_info.interfaces().first() {
+                    let prop_state = Rc::clone(&state);
+                    let method_events = Rc::clone(&self.events);
+                    let tray_id = spec.id;
+
+                    let registered = conn
+                        .register_object(&object_path, interface_info)
+                        .method_call(
+                            move |_conn, _sender, _path, _interface, method, _params, invocation| {
+                                if method == "Activate" {
+                                    method_events.borrow_mut().push_back(UiEvent::Clicked {
+                                        widget_id: WidgetId(tray_id.0),
+                                    });
+                                }
+                                invocation.return_value(None);
+                            },
+                        )
+                        .property(move |_conn, _sender, _path, _interface, property| -> gtk::glib::Variant {
+                            let b = prop_state.borrow();
+                            match property {
+                                "Category" => gtk::glib::Variant::from("ApplicationStatus"),
+                                "Id" => gtk::glib::Variant::from(format!("nrg_tray_{}", b.id.0).as_str()),
+                                "Title" => gtk::glib::Variant::from(b.tooltip.as_str()),
+                                "Status" => {
+                                    gtk::glib::Variant::from(if b.visible { "Active" } else { "Passive" })
+                                }
+                                "WindowId" => 0i32.to_variant(),
+                                "ItemIsMenu" => false.to_variant(),
+                                "Menu" => gtk::glib::Variant::from_object_path("/NO_DBUSMENU").unwrap(),
+                                "ToolTip" => {
+                                    let empty_pixmap: Vec<(i32, i32, Vec<u8>)> = Vec::new();
+                                    let tuple = ("", empty_pixmap, b.tooltip.as_str(), "");
+                                    tuple.to_variant()
+                                }
+                                _ => gtk::glib::Variant::from(""),
+                            }
+                        })
+                        .build();
+
+                    if let Ok(rid) = registered {
+                        let _ = conn.call_sync(
+                            Some("org.kde.StatusNotifierWatcher"),
+                            "/StatusNotifierWatcher",
+                            "org.kde.StatusNotifierWatcher",
+                            "RegisterStatusNotifierItem",
+                            Some(&(object_path.as_str(),).to_variant()),
+                            None,
+                            gtk::gio::DBusCallFlags::NONE,
+                            1000,
+                            gtk::gio::Cancellable::NONE,
+                        );
+                        reg_id = Some(rid);
+                        dbus_conn = Some(conn);
+                    }
+                }
+            }
+        }
+
+        self.tray_icons.insert(
+            spec.id,
+            NativeTrayIcon {
+                state,
+                reg_id,
+                dbus_conn,
+            },
+        );
+
+        Ok(spec.id)
+    }
+
+    fn destroy_tray_icon_impl(&mut self, id: TrayIconId) -> GuiResult<()> {
+        let Some(icon) = self.tray_icons.remove(&id) else {
+            return Ok(());
+        };
+        if let (Some(conn), Some(reg_id)) = (icon.dbus_conn, icon.reg_id) {
+            let _ = conn.unregister_object(reg_id);
+        }
+        Ok(())
+    }
+
+    fn set_tray_icon_tooltip_impl(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()> {
+        let Some(icon) = self.tray_icons.get(&id) else {
+            return Err(GuiError::WidgetNotFound(id.0));
+        };
+        icon.state.borrow_mut().tooltip = tooltip.to_owned();
+        if let Some(conn) = &icon.dbus_conn {
+            let path = format!("/StatusNotifierItem/nrg_{}", id.0);
+            let _ = conn.emit_signal(
+                None,
+                &path,
+                "org.kde.StatusNotifierItem",
+                "NewToolTip",
+                None,
+            );
+            let _ = conn.emit_signal(
+                None,
+                &path,
+                "org.kde.StatusNotifierItem",
+                "NewTitle",
+                None,
+            );
+        }
+        Ok(())
+    }
+
+    fn set_tray_icon_menu_impl(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()> {
+        let Some(icon) = self.tray_icons.get(&id) else {
+            return Err(GuiError::WidgetNotFound(id.0));
+        };
+        icon.state.borrow_mut().menu = menu;
+        if let Some(conn) = &icon.dbus_conn {
+            let path = format!("/StatusNotifierItem/nrg_{}", id.0);
+            let _ = conn.emit_signal(
+                None,
+                &path,
+                "org.kde.StatusNotifierItem",
+                "NewMenu",
+                None,
+            );
+        }
+        Ok(())
+    }
+
+    fn set_tray_icon_visible_impl(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
+        let Some(icon) = self.tray_icons.get(&id) else {
+            return Err(GuiError::WidgetNotFound(id.0));
+        };
+        icon.state.borrow_mut().visible = visible;
+        if let Some(conn) = &icon.dbus_conn {
+            let path = format!("/StatusNotifierItem/nrg_{}", id.0);
+            let status = if visible { "Active" } else { "Passive" };
+            let _ = conn.emit_signal(
+                None,
+                &path,
+                "org.kde.StatusNotifierItem",
+                "NewStatus",
+                Some(&(status,).to_variant()),
+            );
+        }
+        Ok(())
+    }
+}
+
+const SNI_INTERFACE_XML: &str = r#"<node>
+  <interface name="org.kde.StatusNotifierItem">
+    <property name="Category" type="s" access="read"/>
+    <property name="Id" type="s" access="read"/>
+    <property name="Title" type="s" access="read"/>
+    <property name="Status" type="s" access="read"/>
+    <property name="WindowId" type="i" access="read"/>
+    <property name="ItemIsMenu" type="b" access="read"/>
+    <property name="Menu" type="o" access="read"/>
+    <property name="ToolTip" type="(sa(iiay)ss)" access="read"/>
+    <method name="ContextMenu">
+      <arg type="i" name="x" direction="in"/>
+      <arg type="i" name="y" direction="in"/>
+    </method>
+    <method name="Activate">
+      <arg type="i" name="x" direction="in"/>
+      <arg type="i" name="y" direction="in"/>
+    </method>
+    <method name="SecondaryActivate">
+      <arg type="i" name="x" direction="in"/>
+      <arg type="i" name="y" direction="in"/>
+    </method>
+    <method name="Scroll">
+      <arg type="i" name="delta" direction="in"/>
+      <arg type="s" name="orientation" direction="in"/>
+    </method>
+    <signal name="NewTitle"/>
+    <signal name="NewIcon"/>
+    <signal name="NewAttentionIcon"/>
+    <signal name="NewOverlayIcon"/>
+    <signal name="NewToolTip"/>
+    <signal name="NewStatus">
+      <arg type="s" name="status"/>
+    </signal>
+    <signal name="NewMenu"/>
+  </interface>
+</node>"#;
+
+fn is_sni_host_available() -> bool {
+    if std::env::var("NRG_DISABLE_SYSTEM_TRAY").is_ok() {
+        return false;
+    }
+    if std::env::var("NRG_FORCE_STATUS_NOTIFIER_HOST").is_ok() {
+        return true;
+    }
+    let Ok(conn) = gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE) else {
+        return false;
+    };
+    let Ok(owner) = conn.call_sync(
+        Some("org.freedesktop.DBus"),
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus",
+        "GetNameOwner",
+        Some(&("org.kde.StatusNotifierWatcher",).to_variant()),
+        gtk::glib::VariantTy::new("(s)").ok(),
+        gtk::gio::DBusCallFlags::NONE,
+        500,
+        gtk::gio::Cancellable::NONE,
+    ) else {
+        return false;
+    };
+    !owner.to_string().is_empty()
 }
 
 /// Locates the input-method context a standard text control uses. `GtkEntry`
@@ -8066,6 +8342,26 @@ impl Backend for GtkBackend {
             }
             _ => Ok(false),
         }
+    }
+
+    fn create_tray_icon(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
+        self.create_tray_icon_impl(spec)
+    }
+
+    fn destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()> {
+        self.destroy_tray_icon_impl(id)
+    }
+
+    fn set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()> {
+        self.set_tray_icon_tooltip_impl(id, tooltip)
+    }
+
+    fn set_tray_icon_menu(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()> {
+        self.set_tray_icon_menu_impl(id, menu)
+    }
+
+    fn set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
+        self.set_tray_icon_visible_impl(id, visible)
     }
 }
 
