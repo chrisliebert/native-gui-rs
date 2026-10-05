@@ -19,8 +19,8 @@ use std::time::Duration;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use nrg::{
-    declarative::{Button, Container, Label, Window},
-    Color, DeclarativeUi, GuiError, TrayIconId, Ui, UiEvent, WidgetId,
+    declarative::{Button, Container, DeclarativeUi, Label, Window},
+    Color, GuiError, TrayIconId, Ui, UiEvent, WidgetId,
 };
 
 #[cfg(any(
@@ -38,7 +38,7 @@ fn main() {
     let mut hide_button = WidgetId(0);
     let mut quit_button = WidgetId(0);
 
-    let window_builder = Window::new("NRG System Tray & Daemon Service (CAP-006)")
+    let mut window_builder = Window::new("NRG System Tray & Daemon Service (CAP-006)")
         .size(560.0, 320.0)
         .child(
             Container::vertical()
