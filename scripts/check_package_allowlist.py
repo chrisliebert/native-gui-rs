@@ -52,8 +52,7 @@ HEADER = """\
 #
 # Non-publishable workspace members (`publish = false`) are intentionally
 # absent from this list: apps/nrg-builder, apps/nrg-examples, tools/mcp,
-# tools/size-probe, and the deprecated compatibility shim crates/nrg_shim
-# (package `native-gui-rs`).
+# and tools/size-probe.
 """
 
 

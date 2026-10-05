@@ -74,13 +74,20 @@ python3 scripts/mcp_stdio_smoke.py
 
 ### Editor wiring and portability (MCP-005, B-285)
 
-The repository's committed `.vscode/mcp.json` is host-portable: no absolute
-paths, and both servers resolve from `PATH` or the workspace checkout.
+The repository's committed `.vscode/mcp.json` is host-portable: it resolves
+`rust-analyzer-mcp` from `${userHome}/.cargo/bin` and starts the workspace
+server from the checkout. The explicit Cargo install path avoids relying on
+the VS Code extension host's `PATH`, which may not include Cargo's bin
+directory.
 
 | Server | Command | Serves |
 | --- | --- | --- |
-| `rustAnalyzer` | `rust-analyzer-mcp` (install once: `cargo install rust-analyzer-mcp`) | The language server's Rust analysis tools. |
+| `rustAnalyzer` | `${userHome}/.cargo/bin/rust-analyzer-mcp` (install once: `cargo install rust-analyzer-mcp`) | The language server's Rust analysis tools. |
 | `nrg` | `cargo run --quiet -p ngrs-mcp` | This server's tools (below). |
+
+The rust-analyzer entry assumes Cargo's default install location. If you set a
+custom `CARGO_HOME`, update its `command` in `.vscode/mcp.json` to point to the
+installed executable.
 
 Any editor that speaks MCP can use the same stanza:
 

@@ -6,7 +6,8 @@ use nrg::{
     ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
     GuiResult, IconRole, ImageFit, LabelAlignment, LabelWrap, LoopFlow, Rgba, RowSet, TaskCommand,
     TaskEvent, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec, ToolUpdate,
-    ToolbarItem, ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
+    ToolbarItem, ToolbarOrientation, TrayEvent, TrayIconId, TrayIconSpec, TreeItem, Ui, UiEvent,
+    WidgetId, WidgetKind, WidgetProperty,
 };
 
 #[test]
@@ -3154,4 +3155,109 @@ fn functional_dialog_capture_and_ui_native_e2e_accessors_b948_b950() {
         ui.native_read_checked(unknown).unwrap_err(),
         nrg::error::GuiError::WidgetNotFound(888_888)
     );
+}
+
+#[test]
+fn functional_tray_icon_lifecycle_and_mock_contract() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    // 1. Initial creation
+    let tray_id = ui
+        .create_tray_icon("NRG Background Service")
+        .expect("create tray icon");
+    assert_eq!(tray_id, TrayIconId(1));
+
+    // Verify Ui model state
+    let spec = ui.tray_icon(tray_id).expect("spec should exist in Ui");
+    assert_eq!(spec.id, tray_id);
+    assert_eq!(spec.tooltip, "NRG Background Service");
+    assert_eq!(spec.menu, None);
+    assert!(spec.visible);
+    assert_eq!(spec.icon_bytes, None);
+
+    // Verify MockBackend state
+    let mock_state = ui
+        .backend()
+        .tray_icons
+        .get(&tray_id)
+        .expect("mock state should exist");
+    assert_eq!(mock_state.id, tray_id);
+    assert_eq!(mock_state.tooltip, "NRG Background Service");
+    assert_eq!(mock_state.menu, None);
+    assert!(mock_state.visible);
+    assert_eq!(mock_state.icon_bytes, None);
+
+    // 2. Tooltip update
+    ui.set_tray_icon_tooltip(tray_id, "Syncing files (42%)...")
+        .expect("update tooltip");
+    assert_eq!(
+        ui.tray_icon(tray_id).unwrap().tooltip,
+        "Syncing files (42%)..."
+    );
+    assert_eq!(
+        ui.backend().tray_icons[&tray_id].tooltip,
+        "Syncing files (42%)..."
+    );
+
+    // 3. Menu assignment
+    let menu = ui.create_menu().expect("create menu");
+    let _menu_item = ui.add_menu_item(menu, "Exit").expect("create item");
+
+    ui.set_tray_icon_menu(tray_id, Some(menu))
+        .expect("attach menu to tray");
+    assert_eq!(ui.tray_icon(tray_id).unwrap().menu, Some(menu));
+    assert_eq!(ui.backend().tray_icons[&tray_id].menu, Some(menu));
+
+    // Clear menu assignment
+    ui.set_tray_icon_menu(tray_id, None)
+        .expect("detach menu from tray");
+    assert_eq!(ui.tray_icon(tray_id).unwrap().menu, None);
+    assert_eq!(ui.backend().tray_icons[&tray_id].menu, None);
+
+    // 4. Visibility toggle
+    ui.set_tray_icon_visible(tray_id, false)
+        .expect("hide tray icon");
+    assert!(!ui.tray_icon(tray_id).unwrap().visible);
+    assert!(!ui.backend().tray_icons[&tray_id].visible);
+
+    ui.set_tray_icon_visible(tray_id, true)
+        .expect("show tray icon");
+    assert!(ui.tray_icon(tray_id).unwrap().visible);
+    assert!(ui.backend().tray_icons[&tray_id].visible);
+
+    // 5. Destruction
+    ui.destroy_tray_icon(tray_id).expect("destroy tray icon");
+    assert!(ui.tray_icon(tray_id).is_none());
+    assert!(!ui.backend().tray_icons.contains_key(&tray_id));
+
+    // 6. Multiple icons allocate monotonic IDs
+    let tray_2 = ui.create_tray_icon("Tray 2").expect("create second tray");
+    let tray_3 = ui.create_tray_icon("Tray 3").expect("create third tray");
+    assert_eq!(tray_2, TrayIconId(2));
+    assert_eq!(tray_3, TrayIconId(3));
+    assert_eq!(ui.tray_icons().len(), 2);
+    assert_eq!(ui.backend().tray_icons.len(), 2);
+
+    ui.destroy_tray_icon(tray_2).expect("destroy tray 2");
+    ui.destroy_tray_icon(tray_3).expect("destroy tray 3");
+    assert_eq!(ui.tray_icons().len(), 0);
+    assert_eq!(ui.backend().tray_icons.len(), 0);
+
+    // 7. Verify TrayEvent and TrayIconSpec helpers
+    let click_ev = TrayEvent::Clicked { id: tray_id };
+    let dbl_ev = TrayEvent::DoubleClicked { id: tray_id };
+    let right_ev = TrayEvent::RightClicked { id: tray_id };
+    assert_eq!(click_ev.id(), tray_id);
+    assert_eq!(dbl_ev.id(), tray_id);
+    assert_eq!(right_ev.id(), tray_id);
+
+    let custom_spec = TrayIconSpec::new(TrayIconId(99), "Custom Tray")
+        .with_menu(menu)
+        .with_visible(true)
+        .with_icon_bytes(vec![255, 0, 0, 255]);
+    assert_eq!(custom_spec.id, TrayIconId(99));
+    assert_eq!(custom_spec.menu, Some(menu));
+    assert!(custom_spec.visible);
+    assert_eq!(custom_spec.icon_bytes, Some(vec![255, 0, 0, 255]));
 }
