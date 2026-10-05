@@ -1442,6 +1442,24 @@ pub trait DataGridModel {
         true
     }
 
+    /// Pins the contiguous visible band `[first_row, first_row + count)` for
+    /// one read sequence (a paint or hit-test pass), so a lazy model cannot
+    /// evict a row that the pass is about to read (B-917; design
+    /// `docs/design/datagrid-model-tiers.md` §5.3).
+    ///
+    /// A backend brackets its read pass with this and
+    /// [`DataGridModel::clear_pinned_band`]; `count == 0` clears the band.
+    /// A later pin replaces the previous band, so a pass never inherits
+    /// stale protection. The default is a no-op: an eager model keeps every
+    /// row resident, so nothing can be evicted and the call is free to be
+    /// ignored. Only a lazy model such as [`WindowedDataGridModel`] carries
+    /// pin state.
+    fn pin_visible_band(&self, _first_row: usize, _count: usize) {}
+
+    /// Ends the pin scope opened by [`DataGridModel::pin_visible_band`].
+    /// The default is a no-op (see there).
+    fn clear_pinned_band(&self) {}
+
     // Phase 2: Formatting
     fn get_attr(&self, _row: usize, _col: usize) -> Option<GridCellAttr> {
         None
@@ -1715,6 +1733,19 @@ impl DataGridModel for WindowedDataGridModel {
     /// outside `0..row_count` are not resident.
     fn is_row_resident(&self, row: usize) -> bool {
         row < self.handle.row_count && self.handle.state.borrow().resident.contains_key(&row)
+    }
+
+    /// Forwards the band a backend paint pass opens on the trait object it
+    /// holds to this model's window (B-917): rows in
+    /// `[first_row, first_row + count)` are refused as eviction victims
+    /// until [`DataGridModel::clear_pinned_band`].
+    fn pin_visible_band(&self, first_row: usize, count: usize) {
+        self.handle.pin_visible_band(first_row, count);
+    }
+
+    /// Forwards [`DataGridModel::pin_visible_band`]'s release (B-917).
+    fn clear_pinned_band(&self) {
+        self.handle.clear_pinned_band();
     }
 }
 
@@ -3437,6 +3468,44 @@ mod tests {
             WindowedDelivery::Applied { evicted: vec![0] }
         );
         assert!(probe.handle.is_row_resident(2));
+    }
+
+    #[test]
+    fn data_grid_model_trait_forwards_band_pins_to_the_windowed_handle() {
+        let probe = probe(8, 1, WindowedDataGridConfig::new(2, 1024));
+        let model: &dyn DataGridModel = &probe.model;
+
+        // The trait default is a no-op: an eager model keeps every row
+        // resident, so a paint bracket is free to be ignored.
+        let eager: &dyn DataGridModel = &SimpleDataGridModel {
+            rows: vec![vec!["a".to_owned()]],
+        };
+        eager.pin_visible_band(0, 8);
+        eager.clear_pinned_band();
+
+        // The windowed model carries the band through the same trait object a
+        // backend holds, with the pinned rows refused as eviction victims -
+        // the bracket a backend paint pass opens (B-917).
+        model.pin_visible_band(0, 2);
+        assert_eq!(probe.handle.pinned_band(), Some((0, 2)));
+        for row in 0..2 {
+            assert_eq!(model.value_at(row, 0), "…");
+            assert_eq!(
+                probe.handle.deliver_row(row, vec![format!("r{row}")]),
+                WindowedDelivery::Applied {
+                    evicted: Vec::new()
+                }
+            );
+        }
+        assert_eq!(model.value_at(2, 0), "…");
+        assert_eq!(
+            probe.handle.deliver_row(2, vec!["r2".to_owned()]),
+            WindowedDelivery::Rejected(WindowedDeliveryRejection::NoEvictableVictim)
+        );
+
+        // Releasing through the trait ends the scope.
+        model.clear_pinned_band();
+        assert_eq!(probe.handle.pinned_band(), None);
     }
 
     #[test]
