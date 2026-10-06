@@ -191,6 +191,22 @@ def _repo_cases(record: Callable[[str, object, object], None]) -> None:
             True,
         )
     record("gtk: legacy fallback registered", SOURCES["gtk"][1].name, "linux_gtk.rs")
+    record("gtk is in the default scan", "gtk" in DEFAULT_BACKENDS, True)
+    record("default scan covers every backend", DEFAULT_BACKENDS, tuple(sorted(SOURCES)))
+
+
+def _aggregate_cases(record: Callable[[str, object, object], None]) -> None:
+    """The unnamed invocation aggregates backends: fail closed, no short-circuit."""
+    checked: list[str] = []
+
+    def stub(backend: str) -> bool:
+        checked.append(backend)
+        return backend != "b"
+
+    record("one failing backend fails the run", check_all_backends(("a", "b"), stub), False)
+    record("a failing first backend fails the run", check_all_backends(("b", "a"), stub), False)
+    record("all-passing backends pass the run", check_all_backends(("a", "c"), stub), True)
+    record("no short-circuit over backends", checked, ["a", "b", "b", "a", "a", "c"])
 
 
 def self_test() -> bool:
@@ -208,6 +224,7 @@ def self_test() -> bool:
     with tempfile.TemporaryDirectory() as tmp:
         _fixture_cases(record, Path(tmp))
     _repo_cases(record)
+    _aggregate_cases(record)
 
     if failures:
         for failure in failures:
@@ -246,15 +263,18 @@ def check_backend(backend: str) -> bool:
     return check_sources(backend, sources_for(backend))
 
 
-def check_all_backends() -> bool:
+def check_all_backends(
+    backends: Sequence[str] | None = None,
+    check: Callable[[str], bool] = check_backend,
+) -> bool:
     """Report every backend; the check passes only when all of them pass.
 
     No short-circuit: an offender in one backend must not hide offenders in the
     backends that follow it.
     """
     passed = True
-    for backend in DEFAULT_BACKENDS:
-        passed = check_backend(backend) and passed
+    for backend in backends if backends is not None else DEFAULT_BACKENDS:
+        passed = check(backend) and passed
     return passed
 
 

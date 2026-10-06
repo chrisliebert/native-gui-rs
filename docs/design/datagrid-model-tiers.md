@@ -265,21 +265,24 @@ resident metric arrays.
 ### 7.4 Cocoa (NSTableView data source)
 
 - Today: cell-based `NSTableView`; the `NRGTableBridge` data source answers
-  `numberOfRowsInTableView:` from `row_count` and
+  `numberOfRowsInTableView:` from `row_count`
+  (`crates/nrg-cocoa/src/lib.rs:4308`) and
   `tableView:objectValueForTableColumn:row:` from one `value_at`
-  (`crates/nrg-cocoa/src/lib.rs:4189`, `:4203`). AppKit already asks only for
-  visible rows.
+  (`:4301`). AppKit already asks only for visible rows.
 - Feasibility: **the closest native fit**; AppKit's data-source pull model is
   intrinsically lazy, so a T1/T2 provider needs no Cocoa-side change. The
-  lane is, however, **runtime-verified only on macOS** and the grid path is
-  currently unverified for formatting/editing (B-874).
+  lane is, however, **runtime-verified only on macOS**.
 - Required guarantee: `value_at` must be **fast and side-effect-free** because
   AppKit calls it during its own layout/draw; a miss must be resolved without
   blocking, and the model must be safe to call from the main thread only
   (which matches the existing `SAFETY:` contract on every `msg_send!`).
-- Note: the shipped columns are created `setEditable: NO`
-  (`crates/nrg-cocoa/src/lib.rs:4006`), so Cocoa is a read-only lazy host
-  until B-874 lands.
+- Note: B-874 lifted the read-only limit. A grid's cells are created
+  `setEditable: is_grid` (`crates/nrg-cocoa/src/lib.rs:4104`);
+  `tableView:willDisplayCell:forTableColumn:row:` applies the model's
+  `GridCellAttr` (`:4567`); and `tableView:shouldEditTableColumn:row:` opens
+  AppKit's in-place editor only for a model `GridCellEditor::Text` cell
+  (`:4655`), whose commit routes into `DataGridModel::set_value_at` (`:4686`).
+  Both paths still await macOS runtime evidence.
 
 ### 7.5 Per-lane guarantee summary
 
@@ -288,7 +291,7 @@ resident metric arrays.
 | Mock | n/a (no rendering) | none | none | any (headless) |
 | GTK | yes (clip-culled `draw_func`) | `i32` extent wrap | none | Linux + GTK4 |
 | Win32 | yes (`partition_point` cull) | `O(rows)` metric arrays | none | Windows |
-| Cocoa | yes (AppKit data source) | runtime evidence; read-only | none | macOS |
+| Cocoa | yes (AppKit data source) | runtime evidence | none | macOS |
 
 ## 8. Contract impact
 
@@ -321,7 +324,7 @@ trait-surface decision the implementation row owns.
 | L2 Mock functional | install a T1/T2 fixture, paint-equivalent read pass touches only the visible band | Any host (headless), CI |
 | L3 GTK contract | `row_count`/extent math, cull behaviour, `i32` guard past the representable range (B-873) | Linux + GTK4 (CI `ubuntu-latest` or WSL) |
 | L3 Win32 contract | cull correctness, hit-test at culled edges, metric-array bound | Windows (CI `windows-latest`) |
-| L3 Cocoa contract | data-source call pattern, main-thread safety, read-only behaviour | macOS (CI `macos-latest`); lib/examples compile off-Mac |
+| L3 Cocoa contract | data-source call pattern, main-thread safety, cell formatting and the edit gate (B-874) | macOS (CI `macos-latest`); lib/examples compile off-Mac |
 | L4 benchmark | resident bytes and per-operation budgets versus the resident profile | Each measured OS, per the W2-L contract |
 
 **Verifiable on this Windows host:** Mock L1/L2, Win32 L3, and the off-Mac
@@ -343,9 +346,9 @@ as B-873/B-874 are.
 - Win32's custom paint path is a strength for laziness but a liability for
   resident metric arrays; both statements must be measured before either
   becomes a claim.
-- Cocoa can host a lazy model today, but its grid is read-only and
-  runtime-unverified; a Cocoa laziness claim would need both B-874 and a Mac
-  capture.
+- Cocoa can host a lazy model today, and B-874 gave its grid per-cell
+  formatting and model-backed editing; both paths are still
+  runtime-unverified, so a Cocoa laziness claim would need a Mac capture.
 
 ## 11. Open questions
 

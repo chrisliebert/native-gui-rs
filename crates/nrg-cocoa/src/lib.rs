@@ -495,6 +495,9 @@ struct FlowChild {
     grows: bool,
     width: i32,
     height: i32,
+    /// `set_min_size` floor per axis (B-971); `0` means unconstrained.
+    min_width: i32,
+    min_height: i32,
 }
 
 /// Flow settings of one parent.
@@ -508,6 +511,16 @@ struct FlowParams {
     /// Whether flow children shrink to fit the main axis (false for a
     /// container that scrolls along it).
     shrink: bool,
+}
+
+/// Raises each flow child's auto size to its `set_min_size` floor per axis
+/// (B-971). Called before and after the cross-axis cap, so a floor survives
+/// both the natural-size fallback and a cap to a smaller parent box.
+fn apply_min_floors(flow: &mut [FlowChild]) {
+    for child in flow {
+        child.width = child.width.max(child.min_width).max(1);
+        child.height = child.height.max(child.min_height).max(1);
+    }
 }
 
 /// Plans the automatic layout of a parent's children inside `available`
@@ -540,6 +553,7 @@ fn plan_flow(
         .filter(|child| child.anchored.is_none())
         .copied()
         .collect();
+    apply_min_floors(&mut flow);
 
     if let Some((inner_width, inner_height)) = inner {
         for child in &mut flow {
@@ -559,6 +573,8 @@ fn plan_flow(
             child.width = child.width.max(1);
             child.height = child.height.max(1);
         }
+        // The cross-axis cap may have cut below a recorded floor: the floor wins.
+        apply_min_floors(&mut flow);
 
         let main_available = main(inner_width, inner_height);
         let gaps = gap * (flow.len() as i32 - 1).max(0);
@@ -572,7 +588,9 @@ fn plan_flow(
             for child in &mut flow {
                 let size = main(child.width, child.height).max(1);
                 let share = (i64::from(overflow) * i64::from(size) / base.max(1)) as i32;
-                let take = share.min(size - 1).max(0);
+                // B-971: the shrink stage never takes a flow child below its
+                // `set_min_size` floor (at least 1 px).
+                let take = share.min(size - main(child.min_width, child.min_height).max(1)).max(0);
                 if horizontal {
                     child.width -= take;
                 } else {
@@ -586,16 +604,22 @@ fn plan_flow(
                     if overflow <= 0 {
                         break;
                     }
-                    let slot = if horizontal {
-                        &mut child.width
+                    let floor = main(child.min_width, child.min_height).max(1);
+                    let over_floor = if horizontal {
+                        child.width > floor
                     } else {
-                        &mut child.height
+                        child.height > floor
                     };
-                    if *slot > 1 {
-                        *slot -= 1;
-                        overflow -= 1;
-                        reduced = true;
+                    if !over_floor {
+                        continue;
                     }
+                    if horizontal {
+                        child.width -= 1;
+                    } else {
+                        child.height -= 1;
+                    }
+                    overflow -= 1;
+                    reduced = true;
                 }
                 if !reduced {
                     break;
@@ -5896,6 +5920,10 @@ pub struct MacosBackend {
     explicit_positions: HashSet<WidgetId>,
     /// Widgets with an explicit positive `set_size` (or creation-time size).
     explicit_sizes: HashSet<WidgetId>,
+    /// Layout size floors recorded by `set_min_size` (B-971). The automatic
+    /// flow raises an auto-sized child to this floor per axis and never
+    /// shrinks a flow child below it, mirroring the Win32 plan (B-883).
+    min_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Hidden non-window widgets; they leave the flow (Win32/GTK parity).
     hidden_widgets: HashSet<WidgetId>,
     /// Flow direction/gap/padding of `Container`/`GroupBox` widgets.
@@ -6322,6 +6350,7 @@ impl MacosBackend {
                 child_order: HashMap::new(),
                 explicit_positions: HashSet::new(),
                 explicit_sizes: HashSet::new(),
+                min_sizes: HashMap::new(),
                 hidden_widgets: HashSet::new(),
                 container_directions: HashMap::new(),
                 container_gaps: HashMap::new(),
@@ -6753,6 +6782,12 @@ impl MacosBackend {
                 } else {
                     self.preferred_size(child)
                 };
+                let floor = self
+                    .min_sizes
+                    .get(&child)
+                    .copied()
+                    .map(|(width, height)| (width.max(0), height.max(0)))
+                    .unwrap_or((0, 0));
                 Some(FlowChild {
                     id: child,
                     anchored,
@@ -6767,6 +6802,8 @@ impl MacosBackend {
                     ),
                     width,
                     height,
+                    min_width: floor.0,
+                    min_height: floor.1,
                 })
             })
             .collect()
@@ -9626,6 +9663,26 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    /// Records a layout size floor for a widget (B-971).
+    ///
+    /// [`Self::preferred_size`] sizes an auto-sized flow child from its
+    /// natural/extent size, so a widget the app sized *only* with a minimum
+    /// fell back to that natural size on this lane. The floor stored here is
+    /// applied by [`plan_flow`] as `max(preferred, minimum)` per axis and is
+    /// never undercut by the cross-axis cap or the main-axis shrink,
+    /// mirroring the Win32 plan (B-883). `(0, 0)` clears the floor.
+    fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        self.native(widget_id)?;
+        if width == 0 && height == 0 {
+            self.min_sizes.remove(&widget_id);
+        } else {
+            self.min_sizes
+                .insert(widget_id, (width.max(0), height.max(0)));
+        }
+        self.reflow_from(widget_id);
+        Ok(())
+    }
+
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let entry = self.widgets.get(&widget_id)?;
         if matches!(
@@ -10666,6 +10723,7 @@ impl Backend for MacosBackend {
         self.child_order.remove(&widget_id);
         self.explicit_positions.remove(&widget_id);
         self.explicit_sizes.remove(&widget_id);
+        self.min_sizes.remove(&widget_id);
         self.hidden_widgets.remove(&widget_id);
         self.container_directions.remove(&widget_id);
         self.container_gaps.remove(&widget_id);
@@ -11706,6 +11764,8 @@ mod tests {
             grows: false,
             width,
             height,
+            min_width: 0,
+            min_height: 0,
         }
     }
 
@@ -11863,6 +11923,65 @@ mod tests {
             )]
         );
         assert_eq!(content, (350, 250));
+    }
+
+    /// B-971: `set_min_size` is a floor, not a pin - the plan raises an
+    /// auto-sized child to it, the cross-axis cap cannot cut below it, and
+    /// the main-axis shrink stops at it instead of collapsing the child.
+    #[test]
+    fn plan_flow_never_undercuts_a_min_size_floor() {
+        // A min-size-only child lays out at its floor, not its natural size.
+        let mut block = flow_leaf(1, 40, 40);
+        block.min_width = 900;
+        block.min_height = 500;
+        let (placements, content) = plan_flow(&[block], VERTICAL, Some((960, 640)));
+        assert_eq!(
+            placements[0].1,
+            Frame {
+                x: 0,
+                y: 0,
+                width: 900,
+                height: 500
+            }
+        );
+        assert_eq!(content, (900, 500));
+
+        // Overflow shrinks toward the floors (never below) rather than
+        // collapsing both children: 508 px of content in a 300 px box.
+        let mut first = flow_leaf(2, 300, 100);
+        first.min_height = 250;
+        let mut second = flow_leaf(3, 300, 100);
+        second.min_height = 250;
+        let (placements, _) = plan_flow(&[first, second], VERTICAL, Some((400, 300)));
+        assert!(
+            placements.iter().all(|(_, frame)| frame.height >= 250),
+            "the shrink stage must stop at the floors: {placements:?}"
+        );
+
+        // A floor below the natural size stays a lower bound, not a pin.
+        let mut small = flow_leaf(4, 120, 60);
+        small.min_width = 16;
+        small.min_height = 16;
+        let (placements, _) = plan_flow(&[small], VERTICAL, Some((400, 300)));
+        assert_eq!(
+            placements[0].1,
+            Frame {
+                x: 0,
+                y: 0,
+                width: 120,
+                height: 60
+            }
+        );
+
+        // A horizontal parent applies the floor on the main axis too.
+        let mut wide = flow_leaf(5, 80, 40);
+        wide.min_width = 240;
+        let horizontal = FlowParams {
+            horizontal: true,
+            ..VERTICAL
+        };
+        let (placements, _) = plan_flow(&[wide], horizontal, Some((600, 200)));
+        assert_eq!(placements[0].1.width, 240);
     }
 
     /// B-650: indented TreeView text becomes a real hierarchy.
@@ -13020,40 +13139,82 @@ mod tests {
         ui.destroy_tray_icon(tray).expect("destroy is idempotent");
     }
 
+    /// B-971 contract: the automatic flow (B-650) honours a `set_min_size`
+    /// floor on a widget the app never sized explicitly, the way the Win32
+    /// plan does (B-883). Before the fix the floor was dropped by the trait
+    /// default and the widget fell back to its natural size.
+    ///
+    /// A live `NSWindow` cannot be created off the main thread, which libtest
+    /// threads are on, so the flow parent here is a top-level `Container`:
+    /// the flow rules the defect lives in are identical.
+    fn frame_of(ui: &nrg_core::Ui<MacosBackend>, id: WidgetId) -> (i32, i32, i32, i32) {
+        ui.backend().native_frame(id).expect("native frame")
+    }
+
     #[test]
-    fn scratch_min_size_probe() {
+    fn automatic_layout_honors_min_size_floor() {
         let _guard = class_registration_guard();
         let backend = MacosBackend::new().expect("backend should initialize");
         let mut ui = nrg_core::Ui::new(backend);
 
-        let window = ui
-            .create(WidgetKind::Window, Some("Min size probe"))
-            .expect("window");
-        ui.set_size(window, 960, 640).expect("window size");
-        let container = ui
-            .create(WidgetKind::Container, None)
-            .expect("container");
-        ui.set_container_direction(container, ContainerDirection::Vertical)
+        let root = ui.create(WidgetKind::Container, None).expect("root");
+        ui.set_size(root, 960, 640).expect("root size");
+        ui.set_container_direction(root, ContainerDirection::Vertical)
             .expect("direction");
-        ui.attach(window, container).expect("attach container");
-        let canvas = ui.create(WidgetKind::Canvas, None).expect("canvas");
-        ui.attach(container, canvas).expect("attach canvas");
-        ui.set_min_size(canvas, 900, 500).expect("min size");
-        ui.set_flex_grow(canvas, 1.0).expect("flex grow");
-        ui.set_layout_root(window).expect("layout root");
-        ui.show(window).expect("show");
 
-        for (name, id) in [("window", window), ("container", container), ("canvas", canvas)] {
-            let entry = ui.backend().widgets.get(&id).expect("widget");
-            println!(
-                "{name}: {:?} anchored={} explicit={}",
-                entry.frame,
-                ui.backend().explicit_positions.contains(&id),
-                ui.backend().explicit_sizes.contains(&id)
-            );
-        }
-        let min = ui.min_size(canvas).expect("min recorded");
-        println!("recorded min = {min:?}");
+        // Sized *only* with a minimum, larger than its 320x240 natural box.
+        let block = ui.create(WidgetKind::Canvas, None).expect("block");
+        ui.attach(root, block).expect("attach block");
+        ui.set_min_size(block, 900, 500).expect("floor");
+
+        assert_eq!(
+            frame_of(&ui, block),
+            (0, 0, 900, 500),
+            "a min-size-only widget must lay out at its floor"
+        );
+
+        // A floor below the natural size is a lower bound, not a pin.
+        let natural = ui.create(WidgetKind::DataList, None).expect("natural");
+        ui.attach(root, natural).expect("attach natural");
+        ui.set_min_size(natural, 16, 16).expect("small floor");
+        let (_, _, natural_width, natural_height) = frame_of(&ui, natural);
+        assert!(
+            natural_width > 16 && natural_height > 16,
+            "a floor under the natural size must not shrink the widget: \
+             got {natural_width}x{natural_height}"
+        );
+
+        // `(0, 0)` clears the floor and the plan sizes the widget again.
+        ui.set_min_size(block, 0, 0).expect("clear floor");
+        assert_eq!(
+            frame_of(&ui, block),
+            (0, 0, 320, 240),
+            "clearing the floor returns the widget to its natural size"
+        );
+    }
+
+    /// B-971: an unknown widget id is refused, and the refusal leaves the
+    /// recorded floors untouched (transactional, Mock/Win32 parity).
+    #[test]
+    fn set_min_size_refuses_unknown_widgets() {
+        let _guard = class_registration_guard();
+        let backend = MacosBackend::new().expect("backend should initialize");
+        let mut ui = nrg_core::Ui::new(backend);
+
+        let root = ui.create(WidgetKind::Container, None).expect("root");
+        let child = ui.create(WidgetKind::Canvas, None).expect("child");
+        ui.attach(root, child).expect("attach child");
+        ui.set_min_size(child, 600, 400).expect("floor");
+
+        assert!(matches!(
+            ui.set_min_size(WidgetId(9_999), 10, 10),
+            Err(GuiError::WidgetNotFound(_))
+        ));
+        assert_eq!(
+            ui.backend().native_frame(child).expect("native frame"),
+            (0, 0, 600, 400),
+            "a refused call must not disturb the recorded layout"
+        );
     }
 
     /// Raw icon data takes the bitmap route, and bytes that fit no documented
