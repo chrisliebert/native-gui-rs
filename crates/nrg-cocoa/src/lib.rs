@@ -590,7 +590,8 @@ fn plan_flow(
                 let share = (i64::from(overflow) * i64::from(size) / base.max(1)) as i32;
                 // B-971: the shrink stage never takes a flow child below its
                 // `set_min_size` floor (at least 1 px).
-                let take = share.min(size - main(child.min_width, child.min_height).max(1)).max(0);
+                let floor = main(child.min_width, child.min_height).max(1);
+                let take = share.min(size - floor).max(0);
                 if horizontal {
                     child.width -= take;
                 } else {
