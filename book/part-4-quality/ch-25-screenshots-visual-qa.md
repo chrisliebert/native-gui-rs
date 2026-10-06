@@ -293,7 +293,7 @@ The capture script also invokes the gallery generator. Preserve any concurrent
 asset or metadata changes; remove only verified timestamp-only churn that your
 review introduced, not another session's work.
 
-## Honesty in visual claims
+## Accuracy in visual claims
 
 The screenshot system is where marketing temptation is strongest, so the project's
 rules are strictest:

@@ -171,7 +171,7 @@ they are deliberate:
   mirror so paste still works.
 - **Capability-query defaults.** `theme_capabilities()` returns
   `ThemeCapabilities::none()`, `art_capabilities()` returns `ArtCapabilities::none()`
-  — honest "I can't" answers for questions, not errors.
+  — explicit "I can't" answers for questions, not errors.
 - **Refusing defaults.** Anything that would change user-visible behavior if silently
   dropped — `set_focus`, `set_theme`, `set_close_guard`, `set_accessible_name`,
   `set_image_fit`, `set_file_chooser_mode`, advanced-control hosting — defaults to

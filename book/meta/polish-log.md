@@ -2,6 +2,48 @@
 
 ## Maintenance updates
 
+### B-595 rhetorical-crutch sweep, book-wide (2026-10-06 UTC)
+
+- Trigger: B-595 (BOOK-VOICE-001), restored to the live backlog after the
+  2026-09-27 partial pass (`d15a17d`) covered only Parts IV–VI, the preface
+  conventions and `STYLE.md`.
+- Files touched (rhetorical uses rewritten as direct statements):
+  `README.md`, `part-1-foundations/ch-01-why-native.md`,
+  `part-1-foundations/ch-04-architecture.md`,
+  `part-3-backends/ch-22-parity-and-capabilities.md`,
+  `part-3-backends/ch-23-porting-a-widget.md` (four sites, incl. the porting
+  artifact table's `Honesty artifact` row → `Status artifact`),
+  `part-3-backends/ch-39-error-handling.md` (the chapter's tenet is now
+  "unsupported work refuses by name rather than failing silently"),
+  `part-4-quality/ch-25-screenshots-visual-qa.md` (section heading
+  `Honesty in visual claims` → `Accuracy in visual claims`),
+  `part-4-quality/ch-26-performance.md`,
+  `part-4-quality/ch-28-advanced-controls.md`,
+  `part-5-case-studies/ch-32-wysiwyg-builder.md` (prose site plus the bare
+  `**Honesty.**` paragraph normalized to the defined `> **Honesty.**` callout
+  form), `part-5-case-studies/ch-33-migrating-from-webviews.md`,
+  `part-6-contributing-and-future/ch-34-working-in-the-repo.md`,
+  `part-6-contributing-and-future/ch-35-road-ahead.md`.
+- Kept deliberately: the 20 `> **Honesty.**` callouts (the defined convention
+  for marking partial or Mock-only capabilities), the convention definitions
+  (`meta/STYLE.md` "Honest" voice rule and "No self-congratulation" guard rule,
+  `README.md` "Honesty rule", `front/01-preface.md`,
+  `front/02-reading-paths.md`, `part-2-building-applications/00-part-intro.md`,
+  `appendices/ap-f-book-maintenance.md`, the two `… and Honesty Callouts`
+  section headings, and `part-3-backends/ch-21-cocoa-backend.md`'s overview
+  bullet), and historical records (`meta/polish-log.md` and
+  `meta/defense-*.md`).
+- The `meta/STYLE.md` guard rule against the crutch already exists (added by
+  `d15a17d`); it needed no change, so this pass adds none.
+- Ledger: sentence- and heading-level edits only; no chapter added, renamed or
+  moved, so `meta/OUTLINE.md` page counts, `meta/SOURCES.md` and `SUMMARY.md`
+  are unaffected.
+- Verification: `python scripts/check_book.py` 0 issues;
+  `python scripts/check_mojibake.py` clean; `python scripts/check_claims.py` OK;
+  `python scripts/check_backlog.py` OK; repo-wide grep confirms every remaining
+  `honest*` match under `book/` is a kept callout, definition, or historical
+  record.
+
 ### GTK progress-bar size floor (2026-10-05 UTC)
 
 - Trigger: B-969 (gallery review: the GTK `gui_widget_progress_bar` cell showed

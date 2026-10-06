@@ -13,7 +13,7 @@ each step's artifacts, not just its instructions.
 - Steps 1–3: shared model, `Ui` accessor, trait method.
 - Steps 4–6: Mock, GTK4, and Win32 implementations.
 - Steps 7–8: examples, coverage wiring, and the canary test.
-- Step 9: docs sync and status honesty.
+- Step 9: docs sync and status accuracy.
 - The verification ladder, and what "done" means.
 - Two port archetypes: full native widget vs capability-guarded addition.
 
@@ -116,8 +116,8 @@ Err(GuiError::UnsupportedCapability("file_chooser_pick_folder".to_owned()))
 so a lane without the ability refuses by name instead of pretending. Choose the
 default flavor deliberately, and write the doc comment to say why.
 
-**Artifact:** trait method (+ default where honest), documented in the trait's doc
-comment block, which is itself a maintained document.
+**Artifact:** trait method (+ default where the trait allows it), documented in the
+trait's doc comment block, which is itself a maintained document.
 
 ## Step 4 — Mock
 
@@ -207,7 +207,7 @@ The definition of done includes the paper trail:
 - `docs/reference/widget-reference.md` — the widget's section: creation, configuration, events.
 - README widget table — the shared vocabulary list.
 - `docs/roadmaps/widget-expansion-roadmap.md` — mark the design as delivered (or "first cut,
-  as designed" — the honest phrasing the tree port used).
+  as designed" — the wording the tree port used).
 - The testing matrix row and screenshot status (Chapters 24–25 own the mechanics).
 
 And — since this book tracks the library — the chapters that own the touched files
@@ -229,7 +229,7 @@ cargo nextest run --profile ci               # the CI-shaped headless run
 ```
 
 Your PR states which rungs you ran. "Compile-verified on Windows CI only" is a valid
-rung and an honest sentence; "verified on Windows" without a run is neither.
+rung; "verified on Windows" without a run is not.
 
 ## The two archetypes, in one table
 
@@ -239,7 +239,7 @@ rung and an honest sentence; "verified on Windows" without a run is neither.
 | Trait method | Required | Default → `UnsupportedCapability("<name>")` |
 | Examples | `TreeItem`/`set_tree_items` port | `set_image_fit`, `set_file_chooser_mode`, GTK Calendar's single-date slice |
 | App responsibility | Use it normally | Query/expect refusal; provide fallback |
-| Honesty artifact | Roadmap scope cut | Named capability in the error |
+| Status artifact | Roadmap scope cut | Named capability in the error |
 
 Both archetypes go through the same nine steps; only the trait default and the
 documentation language differ.

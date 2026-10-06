@@ -167,7 +167,7 @@ behalf. That is what the Backend contract and the parity system (Part III) are f
 
 ## Where the alternatives win
 
-An honest comparison needs the other column.
+A fair comparison needs the other column.
 
 | Situation | Better choice than nrg |
 |---|---|

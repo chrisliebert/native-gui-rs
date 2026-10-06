@@ -99,8 +99,16 @@ impl ToolbarOrientation {
 pub struct ToolSpec {
     /// Stable application-facing id.
     pub id: ToolId,
-    /// Visible label (also the accessible name unless overridden later).
+    /// Visible label (also the accessible name unless overridden by
+    /// [`ToolSpec::accessible_label`]).
     pub label: String,
+    /// Optional accessible name for assistive technology (DEFENSE2-003,
+    /// B-412), for tools whose visible label is absent or not meaningful —
+    /// most importantly icon-only tools. [`ToolSpec::accessible_name`]
+    /// resolves the announcement as this value, else [`ToolSpec::label`],
+    /// else a documented `tool <id>` default, so a tool never announces
+    /// nothing.
+    pub accessible_label: Option<String>,
     /// Optional tooltip/short help text.
     pub tooltip: Option<String>,
     /// Optional stock-art role; the artprov lane (B-232) resolves it per DPI.
@@ -130,6 +138,7 @@ impl ToolSpec {
         Self {
             id,
             label: label.into(),
+            accessible_label: None,
             tooltip: None,
             icon: None,
             display: ToolDisplay::default(),
@@ -146,6 +155,39 @@ impl ToolSpec {
     pub fn with_tooltip(mut self, tooltip: impl Into<String>) -> Self {
         self.tooltip = Some(tooltip.into());
         self
+    }
+
+    /// Sets the assistive-technology name, overriding [`ToolSpec::label`] for
+    /// icon-only or abbreviated tools (DEFENSE2-003, B-412).
+    pub fn with_accessible_label(mut self, label: impl Into<String>) -> Self {
+        self.accessible_label = Some(label.into());
+        self
+    }
+
+    /// Resolves the name assistive technology should announce for this tool.
+    ///
+    /// The fallback order is fixed so every lane announces the same string
+    /// (DEFENSE2-003, B-412):
+    ///
+    /// 1. [`ToolSpec::accessible_label`] when it is set and not blank;
+    /// 2. otherwise [`ToolSpec::label`] when it is not blank — the visible
+    ///    text doubles as the accessible name;
+    /// 3. otherwise `tool <id>` (for example `tool 7`), so an icon-only tool
+    ///    with no label still announces something stable and identifiable
+    ///    instead of reaching a screen reader as an unlabelled control.
+    ///
+    /// The result is never empty.
+    pub fn accessible_name(&self) -> String {
+        if let Some(label) = self.accessible_label.as_deref().map(str::trim) {
+            if !label.is_empty() {
+                return label.to_owned();
+            }
+        }
+        let text = self.label.trim();
+        if !text.is_empty() {
+            return text.to_owned();
+        }
+        format!("tool {}", self.id.get())
     }
 
     /// Sets the stock-art role.
@@ -242,12 +284,15 @@ impl ToolbarItem {
 
 /// Partial in-place update applied by [`crate::Ui::update_tool`].
 ///
-/// `None` leaves a field untouched; clearing a tooltip or icon means sending a
-/// fresh [`ToolbarItem`] list instead (the model is a full-list replacement).
+/// `None` leaves a field untouched; clearing a tooltip, icon, or accessible
+/// label means sending a fresh [`ToolbarItem`] list instead (the model is a
+/// full-list replacement).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ToolUpdate {
     /// New label.
     pub label: Option<String>,
+    /// New assistive-technology name (DEFENSE2-003, B-412).
+    pub accessible_label: Option<String>,
     /// New tooltip.
     pub tooltip: Option<String>,
     /// New stock-art role.
@@ -271,6 +316,12 @@ impl ToolUpdate {
     /// Replaces the label.
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// Replaces the assistive-technology name (DEFENSE2-003, B-412).
+    pub fn with_accessible_label(mut self, label: impl Into<String>) -> Self {
+        self.accessible_label = Some(label.into());
         self
     }
 
@@ -487,6 +538,9 @@ pub fn apply_tool_update(
     let tool = find_tool_mut(items, id).ok_or(ToolbarError::UnknownTool(id))?;
     if let Some(label) = &update.label {
         tool.label = label.clone();
+    }
+    if let Some(accessible_label) = &update.accessible_label {
+        tool.accessible_label = Some(accessible_label.clone());
     }
     if let Some(tooltip) = &update.tooltip {
         tool.tooltip = Some(tooltip.clone());

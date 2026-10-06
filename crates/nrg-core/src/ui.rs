@@ -1134,6 +1134,21 @@ pub trait Backend: TextMeasure {
     fn set_tray_icon_visible(&mut self, _id: TrayIconId, _visible: bool) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
+
+    /// Replaces the icon pixels of a system tray icon (CAP-006, B-988).
+    ///
+    /// `None` restores the platform default image. The payload uses the same
+    /// portable encoding as [`TrayIconSpec::icon_bytes`]; a backend that can
+    /// create icons but cannot swap their pixels keeps this default and
+    /// returns [`GuiError::UnsupportedCapability`] instead of reporting
+    /// success for an icon it did not change.
+    fn set_tray_icon_icon(
+        &mut self,
+        _id: TrayIconId,
+        _icon_bytes: Option<Vec<u8>>,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
+    }
 }
 
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
@@ -1608,16 +1623,41 @@ impl<B: Backend> Ui<B> {
     // System tray & status icons (CAP-006, CAP-007, B-957)
 
     /// Creates a system tray icon with the given tooltip.
+    ///
+    /// The icon starts on the platform default image; pass pixels with
+    /// [`Ui::create_tray_icon_with_icon`] or update them later with
+    /// [`Ui::set_tray_icon_icon`].
     pub fn create_tray_icon(&mut self, tooltip: &str) -> GuiResult<TrayIconId> {
+        self.create_tray_icon_with_icon_bytes(tooltip, None)
+    }
+
+    /// Creates a system tray icon with the given tooltip and icon pixels
+    /// (CAP-006, B-988).
+    ///
+    /// `icon_bytes` travels to the backend through
+    /// [`TrayIconSpec::icon_bytes`], so the payload uses the shared encoding
+    /// contract documented there: a square straight-alpha RGBA raster, or an
+    /// encoded container the lane recognises. Cocoa decodes either; Win32
+    /// consumes the RGBA raster. A lane that cannot decode the payload fails
+    /// this call rather than silently showing an image the application never
+    /// asked for.
+    pub fn create_tray_icon_with_icon(
+        &mut self,
+        tooltip: &str,
+        icon_bytes: Vec<u8>,
+    ) -> GuiResult<TrayIconId> {
+        self.create_tray_icon_with_icon_bytes(tooltip, Some(icon_bytes))
+    }
+
+    fn create_tray_icon_with_icon_bytes(
+        &mut self,
+        tooltip: &str,
+        icon_bytes: Option<Vec<u8>>,
+    ) -> GuiResult<TrayIconId> {
         let id = TrayIconId(self.next_tray_icon_id);
         self.next_tray_icon_id += 1;
-        let spec = TrayIconSpec {
-            id,
-            tooltip: tooltip.to_owned(),
-            menu: None,
-            visible: true,
-            icon_bytes: None,
-        };
+        let mut spec = TrayIconSpec::new(id, tooltip);
+        spec.icon_bytes = icon_bytes;
         self.backend.create_tray_icon(&spec)?;
         self.tray_icons.insert(id, spec);
         Ok(id)
@@ -1658,6 +1698,24 @@ impl<B: Backend> Ui<B> {
         self.backend.set_tray_icon_visible(id, visible)?;
         if let Some(spec) = self.tray_icons.get_mut(&id) {
             spec.visible = visible;
+        }
+        Ok(())
+    }
+
+    /// Replaces the icon pixels of a system tray icon (CAP-006, B-988).
+    ///
+    /// `None` restores the platform default image. The stored specification is
+    /// only updated once the backend accepted the new payload, so a lane that
+    /// cannot swap icon pixels reports
+    /// [`GuiError::UnsupportedCapability`] and leaves the icon unchanged.
+    pub fn set_tray_icon_icon(
+        &mut self,
+        id: TrayIconId,
+        icon_bytes: Option<Vec<u8>>,
+    ) -> GuiResult<()> {
+        self.backend.set_tray_icon_icon(id, icon_bytes.clone())?;
+        if let Some(spec) = self.tray_icons.get_mut(&id) {
+            spec.icon_bytes = icon_bytes;
         }
         Ok(())
     }
@@ -9898,6 +9956,14 @@ mod tests {
         );
         assert_eq!(
             ui.set_tray_icon_visible(TrayIconId(1), true),
+            Err(GuiError::UnsupportedCapability("tray_icon".to_string()))
+        );
+        assert_eq!(
+            ui.create_tray_icon_with_icon("Test", vec![1, 2, 3, 4]),
+            Err(GuiError::UnsupportedCapability("tray_icon".to_string()))
+        );
+        assert_eq!(
+            ui.set_tray_icon_icon(TrayIconId(1), Some(vec![1, 2, 3, 4])),
             Err(GuiError::UnsupportedCapability("tray_icon".to_string()))
         );
     }

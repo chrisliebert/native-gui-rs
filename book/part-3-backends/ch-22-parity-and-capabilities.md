@@ -94,7 +94,7 @@ lane *actually* does — version numbers, flags, supported sub-features. A "none
 beats aspirational "yes."
 
 **Setters refuse loudly.** `GuiError::UnsupportedCapability("<name>")` is the
-one-line honesty mechanism. It is *typed* (you can match on it), *named* (the
+one-line refusal mechanism. It is *typed* (you can match on it), *named* (the
 payload says what was refused), and *consistent* (every lane uses the same channel).
 
 ## The taxonomy of "not supported"
