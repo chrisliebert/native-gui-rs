@@ -1811,8 +1811,7 @@ fn move_resize_x11_child_window(
 ) -> GuiResult<()> {
     let (x, y, width, height) = x11_canvas_geometry(area, root_window)?;
 
-    // SAFETY: x11_child.display is a valid X11 Display pointer and x11_child.window
-    // is a valid child window handle created via XCreateSimpleWindow.
+    // SAFETY: x11_child is a handle pair the X11 path validated before storing it: a live X11 Display* owned by GDK, and a non-zero child window created with XCreateSimpleWindow on that same display; XMoveResizeWindow and XFlush consume only handles that belong to this connection.
     unsafe {
         XMoveResizeWindow(
             x11_child.display as *mut c_void,
@@ -1829,8 +1828,7 @@ fn move_resize_x11_child_window(
 
 /// B-964: Destroys the X11 child window created for Vulkan rendering and flushes the X display.
 fn destroy_x11_child_window(x11_child: X11ChildWindow) {
-    // SAFETY: x11_child.display is a valid X11 Display pointer and x11_child.window
-    // is a valid child window handle created via XCreateSimpleWindow.
+    // SAFETY: x11_child is a handle pair the X11 path validated before storing it (live GDK-owned X11 Display*, non-zero child window from XCreateSimpleWindow), and the caller removes it from canvas.x11_child before this teardown, so XDestroyWindow runs exactly once for that window.
     unsafe {
         XDestroyWindow(
             x11_child.display as *mut c_void,
@@ -7778,9 +7776,7 @@ impl Backend for GtkBackend {
         // fallback owns the canvas.
         canvas.demo_cube.set(true);
         if let Some(child) = *canvas.x11_child.borrow() {
-            // SAFETY: child.display is a valid X11 Display pointer and child.window is a valid
-            // X11 child window created by XCreateSimpleWindow. XUnmapWindow unmaps the window
-            // and XFlush synchronizes with the X server.
+            // SAFETY: child is a handle pair the X11 path validated before storing it (live GDK-owned X11 Display*, non-zero child window from XCreateSimpleWindow); XUnmapWindow only unmaps that window and XFlush drains that connection.
             unsafe {
                 XUnmapWindow(child.display as *mut c_void, child.window as c_ulong);
                 XFlush(child.display as *mut c_void);
@@ -7823,15 +7819,13 @@ impl Backend for GtkBackend {
                     ));
                 };
 
-                // SAFETY: wayland_surface is a verified WaylandSurface GObject.
-                // gdk_wayland_surface_get_wl_surface returns the underlying wl_surface pointer.
+                // SAFETY: wayland_surface is a WaylandSurface GObject derived from the live GTK surface, so gdk_wayland_surface_get_wl_surface returns that surface's wl_surface pointer; the pointer is null-checked below before any handle is published.
                 let wl_surface = unsafe {
                     gdk4_wayland::ffi::gdk_wayland_surface_get_wl_surface(
                         wayland_surface.to_glib_none().0,
                     )
                 };
-                // SAFETY: wayland_display is a verified WaylandDisplay GObject.
-                // gdk_wayland_display_get_wl_display returns the underlying wl_display pointer.
+                // SAFETY: wayland_display is a WaylandDisplay GObject downcast from that live surface's display, so gdk_wayland_display_get_wl_display returns that display's wl_display pointer; the pointer is null-checked below before any handle is published.
                 let wl_display = unsafe {
                     gdk4_wayland::ffi::gdk_wayland_display_get_wl_display(
                         wayland_display.to_glib_none().0,
@@ -7855,8 +7849,7 @@ impl Backend for GtkBackend {
                     return Err(GuiError::Backend("Failed to access X11 display".to_owned()));
                 };
 
-                // SAFETY: x11_display is a verified X11Display GObject.
-                // gdk_x11_display_get_xdisplay returns the underlying X11 Display pointer.
+                // SAFETY: x11_display is an X11Display GObject downcast from the live surface's display, so gdk_x11_display_get_xdisplay returns the Xlib Display* GDK holds for it; the pointer is null-checked below and lives as long as GDK.
                 let xdisplay = unsafe {
                     gdk4_x11::ffi::gdk_x11_display_get_xdisplay(x11_display.to_glib_none().0)
                 };
@@ -7870,8 +7863,7 @@ impl Backend for GtkBackend {
                     // Re-show the host window in case the software fallback
                     // cube (draw_demo_cube) hid it, then keep it aligned with
                     // the canvas allocation.
-                    // SAFETY: xdisplay and existing_child.window are valid X11 display and window
-                    // handles previously allocated and checked.
+                    // SAFETY: xdisplay is the null-checked live Display* of this X11Display and existing_child.window is the non-zero child window XCreateSimpleWindow created on that same display, so XMapWindow re-maps an existing child and XFlush drains that connection.
                     unsafe {
                         XMapWindow(xdisplay as *mut c_void, existing_child.window as c_ulong);
                         XFlush(xdisplay as *mut c_void);
@@ -7885,9 +7877,7 @@ impl Backend for GtkBackend {
 
                 let (x, y, width, height) = x11_canvas_geometry(&canvas.area, &root_window)?;
 
-                // SAFETY: xdisplay is a valid non-null X11 Display pointer and x11_surface.xid()
-                // is the valid root X11 window. XCreateSimpleWindow allocates a child window with
-                // the specified geometry.
+                // SAFETY: xdisplay is the null-checked live Display* of this X11Display and x11_surface.xid() is the XID of the X11 window backing that surface, so XCreateSimpleWindow creates a child of a valid parent; its returned XID is checked for zero below.
                 let child_window = unsafe {
                     XCreateSimpleWindow(
                         xdisplay as *mut c_void,
@@ -7908,8 +7898,7 @@ impl Backend for GtkBackend {
                     ));
                 }
 
-                // SAFETY: xdisplay is a valid Display pointer and child_window was successfully
-                // allocated above. XMapWindow maps the child window and XFlush synchronizes.
+                // SAFETY: xdisplay is the same null-checked live Display* and child_window is the non-zero XID XCreateSimpleWindow just returned for it, so XMapWindow maps that existing child and XFlush drains that connection.
                 unsafe {
                     XMapWindow(xdisplay as *mut c_void, child_window);
                     XFlush(xdisplay as *mut c_void);
@@ -11703,9 +11692,7 @@ mod tests {
         /// `CurrentTime`.
         const NOW: u64 = 0;
 
-        // SAFETY: XOpenDisplay connects to the default X display (passing null uses $DISPLAY).
-        // If display is non-null, XSetInputFocus sets input focus to the target window,
-        // XFlush pushes the request buffer, and XCloseDisplay cleanly disconnects.
+        // SAFETY: XOpenDisplay(null) only reads $DISPLAY and returns a Display* or null, which is checked before use; XSetInputFocus then targets the XID read from the mapped GTK surface, and XFlush/XCloseDisplay close exactly the connection opened here.
         unsafe {
             let display = xtest::XOpenDisplay(std::ptr::null());
             if display.is_null() {
@@ -11730,10 +11717,7 @@ mod tests {
         /// `CurrentTime`.
         const NOW: u64 = 0;
 
-        // SAFETY: XOpenDisplay connects to the default X display. If valid,
-        // XKeysymToKeycode converts valid keysyms to keycodes on that display,
-        // XTestFakeKeyEvent sends synthetic key press/release events via the Xtst
-        // extension, XFlush pushes the requests, and XCloseDisplay closes the connection.
+        // SAFETY: XOpenDisplay(null) returns a Display* or null, which is checked before use; every later Xlib/XTest call (XSetInputFocus, XKeysymToKeycode, XTestFakeKeyEvent, XFlush) uses that same connection and XCloseDisplay releases exactly the one opened here.
         unsafe {
             let display = xtest::XOpenDisplay(std::ptr::null());
             if display.is_null() {

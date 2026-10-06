@@ -1055,8 +1055,11 @@ fn w2_large_grid_nrg_audit_records_limits_without_a_support_claim() {
     assert_eq!(audit["lazy_profile_supported"], false);
     assert_eq!(audit["resident_1m_supported"], false);
     assert_eq!(audit["million_row_claim_permitted"], false);
-    assert_eq!(audit["model_edit_backends"], json!(["gtk", "win32"]));
-    assert_eq!(audit["per_cell_formatting_backends"], json!(["gtk", "win32"]));
+    assert_eq!(audit["model_edit_backends"], json!(["gtk", "win32", "cocoa"]));
+    assert_eq!(
+        audit["per_cell_formatting_backends"],
+        json!(["gtk", "win32", "cocoa"])
+    );
     assert_eq!(audit["resident_only_backend"], "mock");
     assert!(audit["virtual_model_backends"]
         .as_array()
@@ -1071,7 +1074,8 @@ fn w2_large_grid_nrg_audit_records_limits_without_a_support_claim() {
         "gtk_eager_copy_and_extent",
         "win32_per_event_full_alloc",
         "cocoa_virtual_table_cell",
-        "cocoa_grid_cells_not_editable",
+        "cocoa_cell_formatting_hook",
+        "cocoa_model_edit_wired",
     ] {
         let evidence = audit[key].as_str().unwrap();
         assert!(

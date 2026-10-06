@@ -80,7 +80,13 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
         (),
         "Customization fixture suite",
     ),
-    ("safety_comments", "check_safety_comments.py", (), "Backend SAFETY comments"),
+    ("safety_comments", "check_safety_comments.py", (), "Backend SAFETY comments (all backends)"),
+    (
+        "safety_comments_gtk",
+        "check_safety_comments.py",
+        ("--backend", "gtk"),
+        "Gtk SAFETY comments",
+    ),
     (
         "safety_comments_win32",
         "check_safety_comments.py",
