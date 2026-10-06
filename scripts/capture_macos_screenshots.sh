@@ -6,6 +6,11 @@
 # the example window's own rectangle (1x or 2x), so a whole-display grab or a
 # wrong window can never land in docs/screenshots/macos/ again (B-445).
 #
+# Captures are also chrome-validated (B-1006): the example is brought to the
+# front and confirmed to own the key window before the grab, and a capture
+# whose caption buttons came out neutral grey (the inactive-window look) is
+# retried instead of being kept, so committed assets always show active chrome.
+#
 # Every launch is also bounded by the example's own autoclose hook (B-442):
 # the runner exports NGRS_<APP>_AUTOCLOSE_MS plus the shared
 # NGRS_EXAMPLE_AUTOCLOSE_MS fallback, so an example that runs its event loop
@@ -30,12 +35,19 @@ LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.5"
 FEATURE="cocoa-backend"
 CATEGORY="all"
+LIST_ONLY="0"
 # B-442: per-example autoclose budget (ms) exported to each launch. Kept well
 # above the capture window (20s discovery + 2.5s delay + 3s gallery delay).
 AUTOCLOSE_MS="${NGRS_MACOS_AUTOCLOSE_MS:-45000}"
 # How long the runner waits for an example to end its own run before
 # stopping it, so the log shows which examples honored the hook.
 SELF_EXIT_WAIT_SECONDS="3"
+# B-1006: how long to keep re-asserting key-window ownership before a capture,
+# and how many attempts a capture gets when the window came out inactive.
+KEY_WINDOW_TIMEOUT="5"
+CHROME_RETRIES="3"
+# Where the lane stages its own copy of each freshly built example binary.
+CAPTURE_BIN_DIR="${ROOT_DIR}/target/capture-macos/bin"
 declare -a EXAMPLE_FILTERS=()
 
 usage() {
@@ -53,6 +65,8 @@ Options:
   --autoclose-ms <ms>                  Per-example autoclose budget exported as
                                        NGRS_<APP>_AUTOCLOSE_MS (default: 45000;
                                        env NGRS_MACOS_AUTOCLOSE_MS)
+  --list                               Print the examples this run would capture
+                                       (one per line) and exit
   -h, --help                           Show this help message
 EOF
 }
@@ -91,6 +105,10 @@ while [[ $# -gt 0 ]]; do
       AUTOCLOSE_MS="$2"
       shift 2
       ;;
+    --list)
+      LIST_ONLY="1"
+      shift
+      ;;
     -h|--help)
       usage
       exit 0
@@ -112,8 +130,51 @@ fi
 mkdir -p "${OUTPUT_DIR}/widgets"
 mkdir -p "${OUTPUT_DIR}/apps"
 mkdir -p "${LOG_DIR}"
+mkdir -p "${CAPTURE_BIN_DIR}"
 
 declare -a examples=()
+
+# Category rosters mirror the `EXAMPLE_METADATA` categories in
+# `scripts/update_screenshot_gallery.py`: "application" entries are stored under
+# `apps/`, widgets and demos under `widgets/`. Keeping the rosters complete is
+# what lets `--category all` cover every example (B-976).
+APP_EXAMPLES=(
+  gui_batch_renamer gui_calculator gui_controls_lab gui_csv_editor gui_example_browser
+  gui_file_manager gui_http_inspector gui_job_runner gui_log_viewer gui_markpad
+  gui_notepad gui_paint gui_photo_gallery gui_preferences gui_sqlite_explorer
+  gui_todo_board gui_wizard gui_wysiwyg_editor
+)
+DEMO_EXAMPLES=(
+  gui_access gui_artprov gui_background_tasks gui_calendar_planner gui_declarative_demo
+  gui_download_manager gui_event_dispatch gui_folder_watcher gui_form_validation
+  gui_keyboard gui_menu_example gui_multi_state_tabs gui_multi_widget gui_process_monitor
+  gui_socket_chat gui_spin_control gui_spreadsheet gui_taborder gui_tray_icon
+)
+# Widget-category examples that the `gui_widget_*` glob does not reach.
+EXTRA_WIDGET_EXAMPLES=(gui_dialog_confirm)
+# `gui_vulkan_paint` / `gui_widget_vulkan_canvas` need the separate
+# `vulkan-demo` feature and have no Cocoa surface, so
+# `update_screenshot_gallery.py` records them as `unsupported` on macOS; the
+# lane skips them rather than reporting a permanent failure.
+MACOS_UNSUPPORTED_EXAMPLES=(gui_vulkan_paint gui_widget_vulkan_canvas)
+
+# True when the argument is one of the macOS-unsupported examples.
+is_unsupported_example() {
+  local candidate="$1" skipped
+  for skipped in "${MACOS_UNSUPPORTED_EXAMPLES[@]}"; do
+    [[ "${candidate}" == "${skipped}" ]] && return 0
+  done
+  return 1
+}
+
+# True when the argument is an "application"-category example (stored in apps/).
+is_application_example() {
+  local candidate="$1" app
+  for app in "${APP_EXAMPLES[@]}"; do
+    [[ "${candidate}" == "${app}" ]] && return 0
+  done
+  return 1
+}
 
 if [[ "${#EXAMPLE_FILTERS[@]}" -gt 0 ]]; then
   # Explicit names override --category. An unknown name fails loudly instead
@@ -130,23 +191,31 @@ else
     for path in "${EXAMPLES_DIR}"/gui_widget_*.rs; do
       [[ -e "$path" ]] || continue
       base="$(basename "$path" .rs)"
-      examples+=("$base")
+      is_unsupported_example "${base}" && continue
+      examples+=("${base}")
+    done
+    for base in "${EXTRA_WIDGET_EXAMPLES[@]}"; do
+      [[ -f "${EXAMPLES_DIR}/${base}.rs" ]] || continue
+      examples+=("${base}")
     done
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
-    for app in gui_todo_board gui_file_manager gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery gui_example_browser; do
-      if [[ -f "${EXAMPLES_DIR}/${app}.rs" ]]; then
-        examples+=("${app}")
-      fi
+    for app in "${APP_EXAMPLES[@]}"; do
+      [[ -f "${EXAMPLES_DIR}/${app}.rs" ]] || continue
+      examples+=("${app}")
     done
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "demos" ]]; then
-    for demo in gui_multi_widget gui_spin_control gui_declarative_demo gui_event_dispatch gui_menu_example gui_background_tasks gui_taborder gui_keyboard gui_access gui_artprov gui_calendar_planner gui_download_manager gui_folder_watcher gui_process_monitor gui_socket_chat gui_spreadsheet; do
-      if [[ -f "${EXAMPLES_DIR}/${demo}.rs" ]]; then
-        examples+=("${demo}")
-      fi
+    for demo in "${DEMO_EXAMPLES[@]}"; do
+      [[ -f "${EXAMPLES_DIR}/${demo}.rs" ]] || continue
+      examples+=("${demo}")
     done
   fi
+fi
+
+if [[ "${LIST_ONLY}" == "1" ]]; then
+  printf '%s\n' "${examples[@]+"${examples[@]}"}"
+  exit 0
 fi
 
 # Window discovery: the example's own window is located by PID and screencapture
@@ -298,18 +367,202 @@ capture_matches_window() {
     }'
 }
 
+# B-1006: a window only draws active (coloured) chrome while it is key, and a
+# freshly launched example can lose activation to any other app within
+# milliseconds of showing its window. `activate_app` therefore re-asserts
+# frontmost status (System Events first -- the same trust path as the AX window
+# fallback -- then NSRunningApplication), and `wait_for_key_window` confirms the
+# example really owns the key window before the pixels are grabbed.
+activate_app() {
+  local pid="$1" out
+  out="$(osascript 2>&1 <<APPLESCRIPT
+tell application "System Events"
+  set targetProcess to first process whose unix id is ${pid}
+  set frontmost of targetProcess to true
+end tell
+return "ok"
+APPLESCRIPT
+)" || true
+  if [[ "${out}" == "ok" ]]; then
+    return 0
+  fi
+  # Best effort only: macOS may decline an activation request that does not come
+  # from the frontmost process, in which case the confirmation loop decides.
+  osascript -l JavaScript -e '
+ObjC.import("AppKit");
+function run(argv) {
+  var app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(parseInt(argv[0], 10));
+  if (!app || app.isNil()) return "no-app";
+  try { app.activate(); } catch (e) {}
+  return "sent";
+}' "${pid}" >/dev/null 2>&1 || true
+  return 0
+}
+
+# True when System Events reports the example as frontmost with a main (key)
+# window focused.
+key_window_confirmed() {
+  local pid="$1" out
+  out="$(osascript 2>&1 <<APPLESCRIPT
+tell application "System Events"
+  tell first process whose unix id is ${pid}
+    if not frontmost then return "no-frontmost"
+    set focusedWindow to value of attribute "AXFocusedWindow"
+    if focusedWindow is missing value then return "no-focused-window"
+    if not (value of attribute "AXMain" of focusedWindow) then return "not-main"
+    return "ok"
+  end tell
+end tell
+APPLESCRIPT
+)" || true
+  [[ "${out}" == "ok" ]]
+}
+
+# Re-assert activation until the example owns the key window, or the timeout
+# elapses. Returns non-zero on timeout (the caller decides how loud that is).
+wait_for_key_window() {
+  local pid="$1" timeout="${2:-${KEY_WINDOW_TIMEOUT}}"
+  local deadline=$((SECONDS + timeout))
+  while (( SECONDS < deadline )); do
+    activate_app "${pid}"
+    if key_window_confirmed "${pid}"; then
+      return 0
+    fi
+    sleep 0.25
+  done
+  return 1
+}
+
+# Classify the caption-button strip of a capture as "active" (coloured traffic
+# lights), "inactive" (the neutral-grey traffic lights and pale title bar of a
+# non-key window) or "unknown" (no title bar to judge, or an unreadable PNG).
+# Prints "<classification> <detail>".
+probe_window_chrome() {
+  local file="$1"
+  if ! command -v python3 >/dev/null 2>&1; then
+    printf 'unknown python3-missing'
+    return 0
+  fi
+  python3 - "${file}" <<'PY'
+import struct
+import sys
+import zlib
+
+# The strip that holds the caption buttons, in pixels: 240x60 covers the
+# traffic lights at 1x and 2x window scales.
+STRIP_W, STRIP_H = 240, 60
+ACTIVE_MIN_SAT = 60
+INACTIVE_MAX_SAT = 20
+
+
+def top_rows(path, count):
+    """Return (width, channels, [row bytes]) for the first `count` scanlines."""
+    data = open(path, "rb").read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    pos, idat, header = 8, bytearray(), None
+    while pos + 8 <= len(data):
+        length, = struct.unpack(">I", data[pos:pos + 4])
+        ctype = data[pos + 4:pos + 8]
+        chunk = data[pos + 8:pos + 8 + length]
+        if ctype == b"IHDR":
+            header = struct.unpack(">IIBBBBB", chunk)
+        elif ctype == b"IDAT":
+            idat += chunk
+        elif ctype == b"IEND":
+            break
+        pos += 12 + length
+    if header is None:
+        return None
+    width, height, depth, color, _, _, interlace = header
+    # 2 = truecolour RGB (no alpha), 6 = truecolour RGBA.
+    channels = {2: 3, 6: 4}.get(color)
+    if depth != 8 or channels is None or interlace != 0:
+        return None
+    raw = zlib.decompress(bytes(idat))
+    stride = width * channels
+    rows, prev, offset = [], bytearray(stride), 0
+    for y in range(min(count, height)):
+        ftype = raw[offset]
+        offset += 1
+        line = bytearray(raw[offset:offset + stride])
+        offset += stride
+        if ftype == 1:
+            for i in range(channels, stride):
+                line[i] = (line[i] + line[i - channels]) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(stride):
+                left = line[i - channels] if i >= channels else 0
+                line[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                a = line[i - channels] if i >= channels else 0
+                b = prev[i]
+                c = prev[i - channels] if i >= channels else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pred = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[i] = (line[i] + pred) & 0xFF
+        elif ftype != 0:
+            return None
+        rows.append(bytes(line))
+        prev = line
+    return width, channels, rows
+
+
+loaded = top_rows(sys.argv[1], STRIP_H)
+if loaded is None:
+    print("unknown no-probe")
+    sys.exit(0)
+width, channels, rows = loaded
+max_sat, opaque, total_luma = -1, 0, 0
+for row in rows:
+    for x in range(min(STRIP_W, width)):
+        o = x * channels
+        r, g, b = row[o], row[o + 1], row[o + 2]
+        a = row[o + 3] if channels == 4 else 255
+        if a < 200:
+            continue
+        opaque += 1
+        total_luma += (r + g + b) / 3.0
+        sat = max(r, g, b) - min(r, g, b)
+        if sat > max_sat:
+            max_sat = sat
+if max_sat < 0:
+    print("unknown no-opaque-titlebar")
+elif max_sat >= ACTIVE_MIN_SAT:
+    print(f"active sat={max_sat}")
+elif max_sat <= INACTIVE_MAX_SAT and total_luma / opaque >= 150:
+    print(f"inactive sat={max_sat}")
+else:
+    print(f"unknown sat={max_sat}")
+PY
+}
+
 # Capture the example's window into $2. Sets METHOD for logging. Preferred
 # path is `screencapture -l<cgid>` (the window itself, immune to anything
 # overlapping it); the fallback captures the window's screen region. Both are
 # validated; a failed validation deletes the file and retries the other path.
-capture_window() {
+capture_window_once() {
   local pid="$1" dest="$2" extra_delay="${3:-0}" info kind win_id bx by bw bh rx ry rw rh
   info="$(wait_for_window "${pid}")" || return 1
   read -r kind win_id bx by bw bh <<<"${info}" || return 1
-  # Let the just-shown window finish rendering before capturing its pixels.
+  # Bring the example forward while the just-shown window finishes rendering,
+  # then re-assert it immediately before the grab: the second call matters,
+  # because activation can be stolen during the settle delay.
+  wait_for_key_window "${pid}" >/dev/null 2>&1 || true
   sleep "${STARTUP_DELAY}"
   if [[ "${extra_delay}" != "0" ]]; then
     sleep "${extra_delay}"
+  fi
+  if ! wait_for_key_window "${pid}" >/dev/null 2>&1; then
+    KEY_WINDOW_CONFIRMED=0
+    echo "[warn] ${dest##*/}: example never confirmed as the key window; capturing anyway"
+  else
+    KEY_WINDOW_CONFIRMED=1
   fi
   rx=$(printf '%.0f' "${bx}")
   ry=$(printf '%.0f' "${by}")
@@ -330,6 +583,30 @@ capture_window() {
   return 1
 }
 
+# Capture with chrome validation: a window-scoped, size-validated grab whose
+# caption buttons are coloured. Sets METHOD and CHROME for logging; an
+# inactive-window capture is re-taken (up to CHROME_RETRIES) and never kept.
+capture_window() {
+  local pid="$1" dest="$2" extra_delay="${3:-0}" attempt=1 chrome=""
+  METHOD=""
+  CHROME=""
+  KEY_WINDOW_CONFIRMED=0
+  while (( attempt <= CHROME_RETRIES )); do
+    if capture_window_once "${pid}" "${dest}" "${extra_delay}"; then
+      chrome="$(probe_window_chrome "${dest}")"
+      if [[ "${chrome}" == inactive* ]]; then
+        echo "[retry] ${dest##*/}: inactive window chrome (${chrome}); re-activating (attempt ${attempt}/${CHROME_RETRIES})"
+      else
+        CHROME="${chrome}"
+        return 0
+      fi
+    fi
+    attempt=$((attempt + 1))
+  done
+  rm -f "${dest}"
+  return 1
+}
+
 failures=0
 
 GALLERY_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/b243-samples"
@@ -342,7 +619,7 @@ prepare_gallery_fixture() {
 
 for example in "${examples[@]+"${examples[@]}"}"; do
   subfolder="widgets"
-  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery|gui_example_browser)$ ]]; then
+  if is_application_example "${example}"; then
     subfolder="apps"
   fi
   dest_file="${OUTPUT_DIR}/${subfolder}/${example}.png"
@@ -387,23 +664,55 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     continue
   fi
 
-  # Launch the binary directly so its PID owns the window we capture. The
-  # subshell keeps the working directory at the repo root and 'exec' keeps the
-  # PID identical to the example process.
+  # Stage the freshly built example before launching it: while this lane runs,
+  # other lanes' `cargo test` / default-feature builds rewrite
+  # target/debug/examples/* in this shared working tree. The capture runs its
+  # own copy so a concurrently rebuilt binary cannot silently replace the Cocoa
+  # one mid-run (a default-feature binary exits at once with the
+  # native-backend hint, which the retry below detects).
+  staged_exe="${CAPTURE_BIN_DIR}/${example}"
+
+  launch_example() {
+    (
+      cd "${ROOT_DIR}"
+      exec env "${gallery_env[@]+"${gallery_env[@]}"}" "${autoclose_env[@]}" "${staged_exe}"
+    ) >"${log_file}" 2>&1 &
+    app_pid=$!
+  }
+
+  # Launch the staged binary directly so its PID owns the window we capture.
+  # The subshell keeps the working directory at the repo root and 'exec' keeps
+  # the PID identical to the example process.
   echo "[run] ${exe} (${autoclose_var}=${AUTOCLOSE_MS}, NGRS_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS})"
-  (
-    cd "${ROOT_DIR}"
-    exec env "${gallery_env[@]+"${gallery_env[@]}"}" "${autoclose_env[@]}" "${exe}"
-  ) >"${log_file}" 2>&1 &
-  app_pid=$!
+  cp -f "${exe}" "${staged_exe}"
+  launch_example
 
   # Capture exactly the located window (after it appears and settles), then
-  # validate the saved pixels against the window's own size. There is
-  # deliberately no whole-display fallback: a missing window or a mismatched
-  # capture is a loud failure, never a saved desktop grab.
-  METHOD=""
-  if capture_window "${app_pid}" "${dest_file}" "${extra_capture_delay}"; then
-    echo "[ok] ${dest_file} (${METHOD})"
+  # validate the saved pixels against the window's own size and its chrome.
+  # There is deliberately no whole-display fallback: a missing window or a
+  # mismatched capture is a loud failure, never a saved desktop grab.
+  captured=0
+  launch_attempt=1
+  while (( launch_attempt <= 2 )); do
+    if capture_window "${app_pid}" "${dest_file}" "${extra_capture_delay}"; then
+      captured=1
+      break
+    fi
+    kill -TERM "${app_pid}" 2>/dev/null || true
+    wait "${app_pid}" 2>/dev/null || true
+    if (( launch_attempt == 1 )) && grep -q "requires a native backend" "${log_file}" 2>/dev/null; then
+      echo "[retry] ${example}: staged binary was rebuilt with default features; rebuilding"
+      if (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
+        cp -f "${exe}" "${staged_exe}"
+        launch_example
+        launch_attempt=$((launch_attempt + 1))
+        continue
+      fi
+    fi
+    break
+  done
+  if (( captured )); then
+    echo "[ok] ${dest_file} (${METHOD}; chrome ${CHROME}; key window ${KEY_WINDOW_CONFIRMED})"
   else
     echo "[fail] ${example}: no validated window capture within ${WINDOW_TIMEOUT}s (see ${log_file})"
     failures=$((failures + 1))

@@ -6870,6 +6870,16 @@ impl MacosBackend {
                 entry.frame = frame;
             }
         }
+        // B-971: an anchored child keeps its pinned origin but still lays out
+        // at least its `set_min_size` floor, like the Win32 plan. A zero floor
+        // leaves the recorded frame untouched, so the previous behavior is
+        // preserved bit-for-bit when no minimum is set.
+        for child in children.iter().filter(|child| child.anchored.is_some()) {
+            if let Some(entry) = self.widgets.get_mut(&child.id) {
+                entry.frame.width = entry.frame.width.max(child.min_width).max(1);
+                entry.frame.height = entry.frame.height.max(child.min_height).max(1);
+            }
+        }
         for child in children {
             self.apply_frame_inner(child.id, false);
         }
@@ -13140,6 +13150,11 @@ mod tests {
         ui.destroy_tray_icon(tray).expect("destroy is idempotent");
     }
 
+    /// Reads the live AppKit frame of a widget as `(x, y, width, height)`.
+    fn frame_of(ui: &nrg_core::Ui<MacosBackend>, id: WidgetId) -> (i32, i32, i32, i32) {
+        ui.backend().native_frame(id).expect("native frame")
+    }
+
     /// B-971 contract: the automatic flow (B-650) honours a `set_min_size`
     /// floor on a widget the app never sized explicitly, the way the Win32
     /// plan does (B-883). Before the fix the floor was dropped by the trait
@@ -13148,10 +13163,6 @@ mod tests {
     /// A live `NSWindow` cannot be created off the main thread, which libtest
     /// threads are on, so the flow parent here is a top-level `Container`:
     /// the flow rules the defect lives in are identical.
-    fn frame_of(ui: &nrg_core::Ui<MacosBackend>, id: WidgetId) -> (i32, i32, i32, i32) {
-        ui.backend().native_frame(id).expect("native frame")
-    }
-
     #[test]
     fn automatic_layout_honors_min_size_floor() {
         let _guard = class_registration_guard();
@@ -13192,6 +13203,25 @@ mod tests {
             (0, 0, 320, 240),
             "clearing the floor returns the widget to its natural size"
         );
+
+        // An anchored sibling keeps its pinned origin but is still sized up
+        // to its floor (Win32 applies the same at an anchor). The position
+        // must be recorded before `attach`, because attaching an unanchored
+        // label asks AppKit to measure it, which is main-thread-only.
+        let pinned = ui.create(WidgetKind::Label, Some("Pinned")).expect("pinned");
+        ui.set_position(pinned, 24, 8).expect("pinned position");
+        ui.set_min_size(pinned, 620, 48).expect("pinned floor");
+        ui.attach(root, pinned).expect("attach pinned");
+        assert_eq!(
+            frame_of(&ui, pinned),
+            (24, 8, 620, 48),
+            "an anchored widget keeps its origin and honours its floor"
+        );
+
+        // Clearing the floor does not shrink an anchored widget back: the
+        // frame is the anchor's own geometry, so the last applied box stands.
+        ui.set_min_size(pinned, 0, 0).expect("clear pinned floor");
+        assert_eq!(frame_of(&ui, pinned), (24, 8, 620, 48));
     }
 
     /// B-971: an unknown widget id is refused, and the refusal leaves the
