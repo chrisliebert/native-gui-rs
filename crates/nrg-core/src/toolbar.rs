@@ -607,6 +607,8 @@ mod tests {
         assert!(!tool.dropdown);
         assert_eq!(tool.radio_group, None);
         assert_eq!(tool.display, ToolDisplay::IconAndText);
+        assert_eq!(tool.accessible_label, None);
+        assert_eq!(tool.accessible_name(), "Save");
         assert_eq!(
             ToolbarOrientation::default(),
             ToolbarOrientation::Horizontal
@@ -755,5 +757,58 @@ mod tests {
         let separators = items.iter().filter(|item| item.is_separator()).count();
         assert_eq!(separators, 1);
         assert_eq!(ToolbarItem::separator().tool_spec(), None);
+    }
+
+    #[test]
+    fn accessible_names_fall_back_from_explicit_label_to_text_to_a_stable_default() {
+        // 1. An explicit accessible label wins: the icon-only case.
+        let icon_only = ToolSpec::new(ToolId(7), "").with_accessible_label("Bold");
+        assert_eq!(icon_only.accessible_name(), "Bold");
+
+        // 2. Without one, the visible text doubles as the accessible name.
+        let plain = ToolSpec::new(ToolId(8), "Open");
+        assert_eq!(plain.label, "Open");
+        assert_eq!(plain.accessible_label, None);
+        assert_eq!(plain.accessible_name(), "Open");
+
+        // 3. An icon-only tool with neither still announces an identifiable,
+        //    documented default instead of reaching AT unlabelled.
+        let unlabelled = ToolSpec::new(ToolId(9), "");
+        assert_eq!(unlabelled.accessible_name(), "tool 9");
+
+        // 4. Blank strings count as absent and are never announced verbatim.
+        let blank = ToolSpec::new(ToolId(10), "  ").with_accessible_label("   ");
+        assert_eq!(blank.accessible_name(), "tool 10");
+
+        // 5. Surrounding whitespace is trimmed from whatever is announced.
+        let padded = ToolSpec::new(ToolId(11), "  Save  ");
+        assert_eq!(padded.accessible_name(), "Save");
+    }
+
+    #[test]
+    fn accessible_label_round_trips_through_the_update_path() {
+        let mut items = sample();
+        assert_eq!(find_tool(&items, ToolId(1)).unwrap().accessible_name(), "New");
+
+        let update = ToolUpdate::new().with_accessible_label("New document");
+        apply_tool_update(&mut items, ToolId(1), &update).unwrap();
+
+        let tool = find_tool(&items, ToolId(1)).unwrap();
+        assert_eq!(tool.accessible_label.as_deref(), Some("New document"));
+        assert_eq!(tool.accessible_name(), "New document");
+        assert_eq!(tool.label, "New", "the override is announce-only");
+
+        // Re-labelling leaves the explicit accessible name authoritative.
+        apply_tool_update(&mut items, ToolId(1), &ToolUpdate::new().with_label("New file")).unwrap();
+        let tool = find_tool(&items, ToolId(1)).unwrap();
+        assert_eq!(tool.label, "New file");
+        assert_eq!(tool.accessible_name(), "New document");
+
+        // An unrelated update never clobbers the accessible name.
+        apply_tool_update(&mut items, ToolId(1), &ToolUpdate::new().with_enabled(false)).unwrap();
+        let tool = find_tool(&items, ToolId(1)).unwrap();
+        assert_eq!(tool.accessible_label.as_deref(), Some("New document"));
+        assert_eq!(tool.accessible_name(), "New document");
+        assert!(!tool.enabled);
     }
 }
