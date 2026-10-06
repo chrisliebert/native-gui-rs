@@ -5,9 +5,9 @@ use nrg::{
     CalendarSelectionMode, CanvasScene, CanvasSurface, ColorDialogData, ColumnSpec,
     ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
     GuiResult, IconRole, ImageFit, LabelAlignment, LabelWrap, LoopFlow, Rgba, RowSet, TaskCommand,
-    TaskEvent, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec, ToolUpdate,
-    ToolbarItem, ToolbarOrientation, TrayEvent, TrayIconId, TrayIconSpec, TreeItem, Ui, UiEvent,
-    WidgetId, WidgetKind, WidgetProperty,
+    TaskEvent, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolDisplay, ToolId, ToolSpec,
+    ToolUpdate, ToolbarItem, ToolbarOrientation, TrayEvent, TrayIconId, TrayIconSpec, TreeItem, Ui,
+    UiEvent, WidgetId, WidgetKind, WidgetProperty,
 };
 
 #[test]
@@ -3260,6 +3260,67 @@ fn functional_tray_icon_lifecycle_and_mock_contract() {
     assert_eq!(custom_spec.menu, Some(menu));
     assert!(custom_spec.visible);
     assert_eq!(custom_spec.icon_bytes, Some(vec![255, 0, 0, 255]));
+}
+
+#[test]
+fn functional_toolbar_accessible_names_round_trip_to_the_backend() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let window = ui.create(WidgetKind::Window, Some("Tools")).unwrap();
+    let toolbar = ui.create(WidgetKind::Toolbar, Some("Main")).unwrap();
+    ui.attach(window, toolbar).unwrap();
+
+    let tools = vec![
+        // Icon-only tool: the visible text is empty, so the accessible name
+        // comes from the explicit label (DEFENSE2-003, B-412).
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(1), "")
+                .with_icon(IconRole::Save)
+                .with_display(ToolDisplay::IconOnly)
+                .with_accessible_label("Save document"),
+        ),
+        // A labelled tool needs no override: text is the accessible name.
+        ToolbarItem::tool(ToolId(2), "Open"),
+        // Icon-only with neither is still announced as `tool <id>`.
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(3), "").with_display(ToolDisplay::IconOnly),
+        ),
+    ];
+    ui.set_toolbar_items(toolbar, tools).unwrap();
+
+    let first = ui.widget(toolbar).unwrap().toolbar_items[0]
+        .tool_spec()
+        .unwrap();
+    assert_eq!(first.accessible_label.as_deref(), Some("Save document"));
+    assert_eq!(first.accessible_name(), "Save document");
+
+    let recorded = ui.backend().created.get(&toolbar).unwrap();
+    let recorded_labels: Vec<String> = recorded
+        .toolbar_items
+        .iter()
+        .filter_map(|item| item.tool_spec())
+        .map(ToolSpec::accessible_name)
+        .collect();
+    assert_eq!(
+        recorded_labels,
+        vec!["Save document".to_owned(), "Open".to_owned(), "tool 3".to_owned()],
+        "every tool reaches the mock backend with a resolvable accessible name"
+    );
+
+    // The update path forwards the override too, keeping the model and the
+    // backend in step.
+    ui.update_tool(toolbar, ToolId(2), ToolUpdate::new().with_accessible_label("Open file"))
+        .unwrap();
+    let second = ui.widget(toolbar).unwrap().toolbar_items[1]
+        .tool_spec()
+        .unwrap();
+    assert_eq!(second.accessible_label.as_deref(), Some("Open file"));
+    assert_eq!(second.label, "Open", "the visible text is unchanged");
+    let recorded_second = ui.backend().created[&toolbar].toolbar_items[1]
+        .tool_spec()
+        .unwrap();
+    assert_eq!(recorded_second.accessible_label.as_deref(), Some("Open file"));
+    assert_eq!(recorded_second.accessible_name(), "Open file");
 }
 
 #[test]

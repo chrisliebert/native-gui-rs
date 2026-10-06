@@ -13020,6 +13020,42 @@ mod tests {
         ui.destroy_tray_icon(tray).expect("destroy is idempotent");
     }
 
+    #[test]
+    fn scratch_min_size_probe() {
+        let _guard = class_registration_guard();
+        let backend = MacosBackend::new().expect("backend should initialize");
+        let mut ui = nrg_core::Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Min size probe"))
+            .expect("window");
+        ui.set_size(window, 960, 640).expect("window size");
+        let container = ui
+            .create(WidgetKind::Container, None)
+            .expect("container");
+        ui.set_container_direction(container, ContainerDirection::Vertical)
+            .expect("direction");
+        ui.attach(window, container).expect("attach container");
+        let canvas = ui.create(WidgetKind::Canvas, None).expect("canvas");
+        ui.attach(container, canvas).expect("attach canvas");
+        ui.set_min_size(canvas, 900, 500).expect("min size");
+        ui.set_flex_grow(canvas, 1.0).expect("flex grow");
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+
+        for (name, id) in [("window", window), ("container", container), ("canvas", canvas)] {
+            let entry = ui.backend().widgets.get(&id).expect("widget");
+            println!(
+                "{name}: {:?} anchored={} explicit={}",
+                entry.frame,
+                ui.backend().explicit_positions.contains(&id),
+                ui.backend().explicit_sizes.contains(&id)
+            );
+        }
+        let min = ui.min_size(canvas).expect("min recorded");
+        println!("recorded min = {min:?}");
+    }
+
     /// Raw icon data takes the bitmap route, and bytes that fit no documented
     /// shape are refused transactionally (CAP-006, B-980). The shared `Ui`
     /// surface carries only a tooltip today, so this drives the spec directly.
