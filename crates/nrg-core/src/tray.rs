@@ -39,7 +39,15 @@ pub struct TrayIconSpec {
     pub menu: Option<MenuId>,
     /// Whether the tray icon is visible in the status area.
     pub visible: bool,
-    /// Optional raw icon bytes (e.g., RGBA or platform-encoded image data).
+    /// Optional raw icon pixels (CAP-006, B-988).
+    ///
+    /// The shared encoding contract is a **square straight-alpha RGBA
+    /// raster**: `side * side * 4` bytes in row-major order. A lane whose
+    /// native image loader recognises container formats may additionally
+    /// accept an encoded image (Cocoa decodes PNG/TIFF/ICNS/JPEG/GIF/BMP and
+    /// the ISO base media family); a payload that fits neither shape is
+    /// refused with a typed error. `None` leaves the icon on the platform
+    /// default image.
     pub icon_bytes: Option<Vec<u8>>,
 }
 
@@ -67,7 +75,11 @@ impl TrayIconSpec {
         self
     }
 
-    /// Sets the raw icon bytes for the tray icon.
+    /// Sets the raw icon pixels for the tray icon.
+    ///
+    /// See [`TrayIconSpec::icon_bytes`] for the shared encoding contract
+    /// (square straight-alpha RGBA, or an encoded container the lane's loader
+    /// recognises).
     pub fn with_icon_bytes(mut self, icon_bytes: Vec<u8>) -> Self {
         self.icon_bytes = Some(icon_bytes);
         self

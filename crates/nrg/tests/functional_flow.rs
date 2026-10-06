@@ -3261,3 +3261,54 @@ fn functional_tray_icon_lifecycle_and_mock_contract() {
     assert!(custom_spec.visible);
     assert_eq!(custom_spec.icon_bytes, Some(vec![255, 0, 0, 255]));
 }
+
+#[test]
+fn functional_tray_icon_bytes_reach_the_backend() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    // 1. A plain create leaves the icon on the platform default image.
+    let plain = ui.create_tray_icon("Plain").expect("create plain tray");
+    assert_eq!(ui.tray_icon(plain).unwrap().icon_bytes, None);
+    assert_eq!(ui.backend().tray_icons[&plain].icon_bytes, None);
+
+    // 2. Portable creation carries the RGBA raster through to the backend.
+    let pixels: Vec<u8> = vec![0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255, 255, 0, 255, 128];
+    let icon = ui
+        .create_tray_icon_with_icon("With icon", pixels.clone())
+        .expect("create tray with icon pixels");
+    assert_eq!(icon, TrayIconId(2));
+    assert_eq!(
+        ui.tray_icon(icon).unwrap().icon_bytes,
+        Some(pixels.clone()),
+        "the shared spec must retain the pixels"
+    );
+    assert_eq!(
+        ui.backend().tray_icons[&icon].icon_bytes,
+        Some(pixels.clone()),
+        "the pixels must reach the mock backend on create"
+    );
+
+    // 3. Update path swaps the pixels in both the spec and the backend.
+    let replacement = vec![9u8; 4 * 16];
+    ui.set_tray_icon_icon(icon, Some(replacement.clone()))
+        .expect("replace tray icon pixels");
+    assert_eq!(ui.tray_icon(icon).unwrap().icon_bytes, Some(replacement.clone()));
+    assert_eq!(
+        ui.backend().tray_icons[&icon].icon_bytes,
+        Some(replacement.clone())
+    );
+
+    // 4. `None` restores the default image everywhere.
+    ui.set_tray_icon_icon(icon, None)
+        .expect("clear tray icon pixels");
+    assert_eq!(ui.tray_icon(icon).unwrap().icon_bytes, None);
+    assert_eq!(ui.backend().tray_icons[&icon].icon_bytes, None);
+
+    // 5. Creating again with the same content stays independent per icon.
+    let second = ui
+        .create_tray_icon_with_icon("Second", pixels.clone())
+        .expect("create second icon");
+    assert_eq!(ui.backend().tray_icons[&second].icon_bytes, Some(pixels.clone()));
+    assert_eq!(ui.backend().tray_icons[&icon].icon_bytes, None);
+}
