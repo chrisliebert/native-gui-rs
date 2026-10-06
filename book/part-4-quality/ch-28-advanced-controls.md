@@ -16,7 +16,7 @@ a family is optional.
 - `OperationId`, `DecisionToken`, and the default-deny policy model.
 - The landed pieces: property model, its mutation/validation contract, and the
   Mock+Win32 hosting spike.
-- Reading the honesty labels: gated features, engine versions, kill criteria.
+- Reading the capability labels: gated features, engine versions, kill criteria.
 
 ## The three families
 
@@ -78,7 +78,7 @@ Two record families make "supported" precise:
 - **Family-specific capability types** (for the landed property grid:
   `PropertyGridCapabilities`) — typed flags for the family's optional behaviors.
 
-The design pattern from Part II generalizes here: **queries answer honestly,
+The design pattern from Part II generalizes here: **queries return facts,
 setters refuse loudly, and versions travel in the record.** When an adopter asks
 "can I ship a code editor on this lane, and what engine will run it?", the answer is
 a struct, not a promise.
@@ -304,7 +304,7 @@ release notes.
 
 ## What has actually landed
 
-The honesty ledger at the tracked version:
+The ledger at the tracked version:
 
 - **Property model (`crates/nrg-core/src/properties.rs`, PG-001/P1–P2).** Stable never-reused
   `PropertyId`s; `PropertyValue` kinds (Text, Bool, Int, Uint, Float, Enum, Flags,

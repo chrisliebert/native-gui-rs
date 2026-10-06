@@ -93,7 +93,7 @@ profiles, real interaction and update traces, and generated independently
 reproduced proof bundles before a large-grid improvement claim. The base
 pilot can finish first, without establishing million-row grid performance.
 
-An honest three-tier ledger at the tracked version:
+A three-tier ledger at the tracked version:
 
 **Shipped and evidenced (desktop core).** The shared model; Mock, GTK4, Win32, and
 Cocoa desktop lanes with the test matrix and screenshots (M1 Cocoa core runtime
@@ -228,7 +228,7 @@ Grounded in everything this book has shown, the pre-commitment list:
 2. **Read the matrix rows for the widgets and capabilities you need.** Note the
    evidence tier per lane; anything `L0` is a compile-check, not a behavior.
 3. **Prototype the hardest screen first** (the one with the most exotic controls),
-   using the core + twin pattern. Its cost is the honest measure of migration.
+   using the core + twin pattern. Its cost is the true measure of migration.
 4. **Budget for the platform differences you are choosing.** Native fidelity is the
    product; per-lane visual review (Chapter 25) is the price.
 5. **Pin to the tracked version and re-read the matrix at upgrade time** — this

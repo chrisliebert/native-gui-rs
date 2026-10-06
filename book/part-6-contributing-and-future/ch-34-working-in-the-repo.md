@@ -72,7 +72,7 @@ reason it exists.
    study).
 6. **App examples share a backend-agnostic core** in `examples/common/`, with thin
    `gui_*` and `mock_*` entry points. *Why:* it is the only structure that keeps
-   app logic testable and examples honest (Part V).
+   app logic testable and the examples representative of real library usage (Part V).
 7. **Examples must compile with default features.** CI runs `cargo check
    --examples` with no features; native code is feature-gated behind fallback
    `main`s. *Why:* the default-features build is the cheapest universal gate.

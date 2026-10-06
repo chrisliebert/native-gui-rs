@@ -2273,6 +2273,13 @@ impl Backend for MockBackend {
         }
         Ok(())
     }
+
+    fn set_tray_icon_icon(&mut self, id: TrayIconId, icon_bytes: Option<Vec<u8>>) -> GuiResult<()> {
+        if let Some(state) = self.tray_icons.get_mut(&id) {
+            state.icon_bytes = icon_bytes;
+        }
+        Ok(())
+    }
 }
 
 /// Outcome of [`Ui::run_modal_loop`] (TEST-006, B-520).

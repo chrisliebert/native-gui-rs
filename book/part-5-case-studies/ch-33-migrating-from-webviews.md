@@ -100,8 +100,8 @@ This method is the migration deliverable you should demand (and, for your own
 toolkit, produce): it converts "we use a grid with frozen panes and cell editors"
 into "`DataGrid` + frozen panes (covered) + cell editors (covered) + X (row B-nnn)."
 Run your own inventory through the same four labels; the audit documents are the
-worked examples, including their honest *Composable* judgments (more code, same
-result) and *Blocked* rows.
+worked examples, including *Composable* verdicts that accept more code for the same
+result, and *Blocked* rows.
 
 ## Translation tables
 
@@ -182,8 +182,8 @@ growth history demonstrates in reverse (capabilities arriving one row at a time)
   engineered (canvas/GPU/gated webview), web affordances get redesigned.
 - The structural wins are real: no IPC boundary (delete code), typed routing, token
   theming, headless twin testing.
-- The wx/Qt/GTK sample audits are migration maps with four honest labels; produce
-  equivalents for your toolkit inventory.
+- The wx/Qt/GTK sample audits are migration maps that label every screen with one
+  of four verdicts; produce equivalents for your toolkit inventory.
 - Translation tables cover the common idioms; the recurring rule is translate intent,
   not syntax.
 - Stage the migration: core → twin → shell → edges → retire; keep the old app

@@ -117,7 +117,7 @@ them by name; fixing them was part of the row).
 
 - **Palette** — a grouped `DataList`; choosing an entry *arms* a widget kind
   (visual affordance included). The palette's groupings come from the same widget
-  vocabulary the library exports — the editor is honest about what it can design.
+  vocabulary the library exports — the palette offers exactly what it can design.
 - **Canvas** — the retained scene from the design document: a grid of dots, node
   frames and labels, the selection highlight, and eight resize handles, re-rendered
   on every document change (dirty-guarded). The canvas code is thick with policy
@@ -305,12 +305,12 @@ generated tree on Mock; native commands select the host's backend feature.
 `apps/nrg-examples/tests/design_export.rs` validates save/reopen, tree/property projection,
 undo/redo and errors, and compiles and runs an actual generated project.
 
-**Honesty.** A runnable export is not full-fidelity projection of every JSON
-field. The confirmation diagnostics identify unsupported radio grouping,
-split ratios, flex/gap/padding/margins, explicit flow geometry and non-document
-sibling stacking order. These remain in the saved JSON instead of becoming
-silent native-parity claims. The [export guide](../../docs/guides/designer-export.md)
-owns the current omissions and checkout-local workflow.
+> **Honesty.** A runnable export is not full-fidelity projection of every JSON
+> field. The confirmation diagnostics identify unsupported radio grouping,
+> split ratios, flex/gap/padding/margins, explicit flow geometry and non-document
+> sibling stacking order. These remain in the saved JSON instead of becoming
+> silent native-parity claims. The [export guide](../../docs/guides/designer-export.md)
+> owns the current omissions and checkout-local workflow.
 
 ## Coverage as a generated artifact
 

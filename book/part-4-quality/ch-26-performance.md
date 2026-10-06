@@ -15,7 +15,7 @@ your own application.
 - Memory and binary-size measurement: protocols and floors.
 - The cross-framework comparison rules (and what it refuses to claim).
 - Budgets and verdicts: how the docs grade results.
-- Running it: commands, hosts, and how to keep honesty.
+- Running it: commands, hosts, and how to keep the numbers comparable.
 
 ## The four suites
 
@@ -119,7 +119,7 @@ What the document *refuses* to claim is as instructive as what it reports:
   shows nrg at 443.5 ms versus Tauri at 686.9 ms, both webview shells show
   windows before embedded content finishes loading, and a busy host still demands
   caution before claiming rank.)
-- **One host, one run.** "Engineering numbers to keep honest, not a published
+- **One host, one run.** "Engineering numbers meant to be compared, not a published
   benchmark scoreboard. Re-run before quoting them publicly."
 
 That last sentence is the culture of this chapter in one line.

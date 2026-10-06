@@ -23,7 +23,7 @@ The book's name comes from its subject. Every widget in this library is a **cont
 a promise that the same application code, written once against the shared model, is
 carried by each backend onto native controls that behave the way users of that platform
 expect. The book explains the shared model, walks each backend through its mapping, and
-shows how the contract is kept honest by the test matrix, the Mock lane, and the
+shows how the contract is kept in sync by the test matrix, the Mock lane, and the
 capability system.
 
 ## Who it is for

@@ -75,7 +75,7 @@ These errors should be caught during development and automated tests (such as he
 
 ### Category 2: Typed Capability Refusals (`UnsupportedCapability`)
 
-A core tenet of *nrg* is **honesty over silent failure**. In many multi-platform toolkits, calling a feature unsupported on the current OS (such as setting an accessible description or attaching a stock icon) silently does nothing. 
+A core tenet of *nrg* is that **unsupported work refuses by name rather than failing silently**. In many multi-platform toolkits, calling a feature unsupported on the current OS (such as setting an accessible description or attaching a stock icon) silently does nothing.
 
 In *nrg*, if a backend does not implement a capability, it explicitly returns `GuiError::UnsupportedCapability(String)`:
 
