@@ -11,7 +11,7 @@
 //!   `DataGrid`, buttons, and status bar.
 
 use nrg::{
-    Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiResult, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use std::collections::HashMap;
 use std::fs;
@@ -1332,6 +1332,25 @@ impl PaginationState {
         self.page = 0;
     }
 
+    /// Result rows in display order (the active sort applied), independent of
+    /// the current page. Shared by the grid and the CSV export.
+    pub fn ordered_row_indices(&self, query_result: &QueryResult) -> Vec<usize> {
+        let mut indices: Vec<usize> = (0..query_result.rows.len()).collect();
+        if let Some(sort_col) = self.sort_column {
+            if sort_col < query_result.columns.len() {
+                indices.sort_by(|&a, &b| {
+                    let ord = query_result.rows[a][sort_col].cmp(&query_result.rows[b][sort_col]);
+                    if self.sort_ascending {
+                        ord
+                    } else {
+                        ord.reverse()
+                    }
+                });
+            }
+        }
+        indices
+    }
+
     /// Prepares tabular data formatted as `&[Vec<String>]` for `Ui::set_data_grid_rows`.
     pub fn format_grid_rows(&self, query_result: &QueryResult) -> Vec<Vec<String>> {
         if query_result.columns.is_empty() {
@@ -1349,20 +1368,7 @@ impl PaginationState {
             }
         }
 
-        // Apply sorting to a temporary index list
-        let mut indices: Vec<usize> = (0..query_result.rows.len()).collect();
-        if let Some(sort_col) = self.sort_column {
-            if sort_col < query_result.columns.len() {
-                indices.sort_by(|&a, &b| {
-                    let ord = query_result.rows[a][sort_col].cmp(&query_result.rows[b][sort_col]);
-                    if self.sort_ascending {
-                        ord
-                    } else {
-                        ord.reverse()
-                    }
-                });
-            }
-        }
+        let indices = self.ordered_row_indices(query_result);
 
         // Paginate rows
         let start = self.page * self.page_size;
@@ -1392,6 +1398,8 @@ pub struct ExplorerWidgetIds {
     pub window: WidgetId,
     #[allow(dead_code)]
     pub split_pane: WidgetId,
+    /// Database name/table/row summary in the top header.
+    pub db_info: WidgetId,
     pub table_list: WidgetId,
     pub schema_info: WidgetId,
     pub btn_mode_details: WidgetId,
@@ -1421,6 +1429,104 @@ pub enum SchemaViewMode {
     Diagram,
 }
 
+/// Menu bar identifiers for the explorer shell (B-990).
+///
+/// The menu is built by the shared app, so every backend inherits the same
+/// bar, and the headless `mock_sqlite_explorer` path gets it too.
+#[derive(Debug, Clone, Copy)]
+pub struct ExplorerMenuIds {
+    #[allow(dead_code)]
+    pub bar: MenuId,
+    #[allow(dead_code)]
+    pub file: MenuId,
+    #[allow(dead_code)]
+    pub view: MenuId,
+    #[allow(dead_code)]
+    pub query: MenuId,
+    #[allow(dead_code)]
+    pub navigate: MenuId,
+    #[allow(dead_code)]
+    pub help: MenuId,
+    pub item_open_sample: MenuItemId,
+    pub item_refresh: MenuItemId,
+    pub item_export: MenuItemId,
+    pub item_schema_details: MenuItemId,
+    pub item_er_diagram: MenuItemId,
+    pub item_select_all: MenuItemId,
+    pub item_pragma_info: MenuItemId,
+    pub item_run: MenuItemId,
+    pub item_clear: MenuItemId,
+    pub item_cancel: MenuItemId,
+    pub item_sample_join: MenuItemId,
+    pub item_sample_tricky: MenuItemId,
+    pub item_first_page: MenuItemId,
+    pub item_prev_page: MenuItemId,
+    pub item_next_page: MenuItemId,
+    pub item_last_page: MenuItemId,
+    pub item_page_size: MenuItemId,
+    pub item_about: MenuItemId,
+}
+
+/// One explorer command, reachable from a toolbar button and a menu item
+/// alike. Both entry points dispatch through `run_action`, so the two
+/// surfaces can never drift apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum ExplorerAction {
+    OpenSampleDatabase,
+    RefreshData,
+    ExportResults,
+    SchemaDetails,
+    ErDiagram,
+    SelectAll,
+    PragmaInfo,
+    RunQuery,
+    ClearQuery,
+    CancelQuery,
+    SampleJoin,
+    SampleTricky,
+    FirstPage,
+    PreviousPage,
+    NextPage,
+    LastPage,
+    CyclePageSize,
+    About,
+}
+
+/// Maps a toolbar widget to its command.
+fn widget_action(ids: ExplorerWidgetIds, widget_id: WidgetId) -> Option<ExplorerAction> {
+    Some(if widget_id == ids.btn_run {
+        ExplorerAction::RunQuery
+    } else if widget_id == ids.btn_cancel {
+        ExplorerAction::CancelQuery
+    } else if widget_id == ids.btn_clear {
+        ExplorerAction::ClearQuery
+    } else if widget_id == ids.btn_quick_select {
+        ExplorerAction::SelectAll
+    } else if widget_id == ids.btn_quick_pragma {
+        ExplorerAction::PragmaInfo
+    } else if widget_id == ids.btn_mode_details {
+        ExplorerAction::SchemaDetails
+    } else if widget_id == ids.btn_mode_diagram {
+        ExplorerAction::ErDiagram
+    } else if widget_id == ids.btn_sample_join {
+        ExplorerAction::SampleJoin
+    } else if widget_id == ids.btn_sample_tricky {
+        ExplorerAction::SampleTricky
+    } else if widget_id == ids.btn_first_page {
+        ExplorerAction::FirstPage
+    } else if widget_id == ids.btn_prev_page {
+        ExplorerAction::PreviousPage
+    } else if widget_id == ids.btn_next_page {
+        ExplorerAction::NextPage
+    } else if widget_id == ids.btn_last_page {
+        ExplorerAction::LastPage
+    } else if widget_id == ids.btn_page_size {
+        ExplorerAction::CyclePageSize
+    } else {
+        return None;
+    })
+}
+
 /// The complete interactive SQLite explorer application state.
 pub struct SqliteExplorerApp {
     pub db: Database,
@@ -1431,6 +1537,7 @@ pub struct SqliteExplorerApp {
     pub schema_mode: SchemaViewMode,
     pub cancel_token: Arc<AtomicBool>,
     pub ids: Option<ExplorerWidgetIds>,
+    pub menu_ids: Option<ExplorerMenuIds>,
     pub status_message: String,
 }
 
@@ -1447,6 +1554,7 @@ impl SqliteExplorerApp {
             schema_mode: SchemaViewMode::Details,
             cancel_token: Arc::new(AtomicBool::new(false)),
             ids: None,
+            menu_ids: None,
             status_message: "Ready · Read-only database browser".to_string(),
         }
     }
@@ -1467,6 +1575,7 @@ impl SqliteExplorerApp {
             schema_mode: SchemaViewMode::Details,
             cancel_token: Arc::new(AtomicBool::new(false)),
             ids: None,
+            menu_ids: None,
             status_message: "Ready · Read-only database browser".to_string(),
         }
     }
@@ -1474,6 +1583,11 @@ impl SqliteExplorerApp {
     #[allow(dead_code)]
     pub fn widget_ids(&self) -> Option<ExplorerWidgetIds> {
         self.ids
+    }
+
+    #[allow(dead_code)]
+    pub fn menu_ids(&self) -> Option<ExplorerMenuIds> {
+        self.menu_ids
     }
 
     /// Builds the UI layout using `Ui<B>`.
@@ -1498,14 +1612,13 @@ impl SqliteExplorerApp {
         )?;
         ui.attach(header, title_lbl)?;
 
-        let db_stats = format!(
-            "DB: '{}' ({} tables, {} total rows)",
-            self.db.name,
-            self.db.table_order.len(),
-            self.db.total_row_count()
-        );
+        let db_stats = self.db_stats_text();
         let db_info = ui.create(WidgetKind::Label, Some(&db_stats))?;
         ui.attach(header, db_info)?;
+
+        // Application menu bar: the same commands as the toolbar, so every
+        // backend shows a menu (B-990).
+        self.build_menu(ui, window)?;
 
         // Split Pane (Horizontal split: Left schema, Right query & results)
         let split_pane = ui.create(WidgetKind::SplitPane, None)?;
@@ -1643,6 +1756,7 @@ impl SqliteExplorerApp {
         let ids = ExplorerWidgetIds {
             window,
             split_pane,
+            db_info,
             table_list,
             schema_info,
             btn_mode_details,
@@ -1668,10 +1782,79 @@ impl SqliteExplorerApp {
 
         // Run initial query to populate results
         self.run_query_internal(ui)?;
+        self.sync_menu_state(ui)?;
 
         ui.show(window)?;
 
         Ok(window)
+    }
+
+    /// Builds the application menu bar and attaches it to the window.
+    fn build_menu<B: Backend>(&mut self, ui: &mut Ui<B>, window: WidgetId) -> GuiResult<()> {
+        let bar = ui.create_menu()?;
+
+        let file_menu = ui.add_submenu(bar, "File")?;
+        let item_open_sample = ui.add_menu_item(file_menu, "Open Sample Database")?;
+        let item_refresh =
+            ui.add_menu_item_with_shortcut(file_menu, "Refresh Data", Some("Ctrl+R"))?;
+        let item_export = ui
+            .add_menu_item_with_shortcut(file_menu, "Export Results as CSV…", Some("Ctrl+E"))?;
+
+        let view_menu = ui.add_submenu(bar, "View")?;
+        let item_schema_details = ui.add_menu_item(view_menu, "Schema Details")?;
+        let item_er_diagram = ui.add_menu_item(view_menu, "ER Diagram")?;
+        let item_select_all = ui.add_menu_item(view_menu, "SELECT *")?;
+        let item_pragma_info = ui.add_menu_item(view_menu, "PRAGMA info")?;
+
+        let query_menu = ui.add_submenu(bar, "Query")?;
+        let item_run = ui.add_menu_item_with_shortcut(query_menu, "Run Query", Some("F5"))?;
+        let item_clear =
+            ui.add_menu_item_with_shortcut(query_menu, "Clear", Some("Ctrl+L"))?;
+        let item_cancel =
+            ui.add_menu_item_with_shortcut(query_menu, "Cancel", Some("Esc"))?;
+        let item_sample_join = ui.add_menu_item(query_menu, "Sample: Join")?;
+        let item_sample_tricky = ui.add_menu_item(query_menu, "Sample: Tricky IDs")?;
+
+        let navigate_menu = ui.add_submenu(bar, "Navigate")?;
+        let item_first_page = ui.add_menu_item(navigate_menu, "First Page")?;
+        let item_prev_page = ui.add_menu_item(navigate_menu, "Previous Page")?;
+        let item_next_page = ui.add_menu_item(navigate_menu, "Next Page")?;
+        let item_last_page = ui.add_menu_item(navigate_menu, "Last Page")?;
+        let item_page_size = ui.add_menu_item(navigate_menu, "Cycle Page Size")?;
+
+        let help_menu = ui.add_submenu(bar, "Help")?;
+        let item_about = ui.add_menu_item(help_menu, "About SQLite Explorer")?;
+
+        ui.attach_menu_to_window(window, bar)?;
+
+        self.menu_ids = Some(ExplorerMenuIds {
+            bar,
+            file: file_menu,
+            view: view_menu,
+            query: query_menu,
+            navigate: navigate_menu,
+            help: help_menu,
+            item_open_sample,
+            item_refresh,
+            item_export,
+            item_schema_details,
+            item_er_diagram,
+            item_select_all,
+            item_pragma_info,
+            item_run,
+            item_clear,
+            item_cancel,
+            item_sample_join,
+            item_sample_tricky,
+            item_first_page,
+            item_prev_page,
+            item_next_page,
+            item_last_page,
+            item_page_size,
+            item_about,
+        });
+
+        Ok(())
     }
 
     /// Handles a UI event and updates the explorer accordingly.
@@ -1700,67 +1883,17 @@ impl SqliteExplorerApp {
                 }
             }
 
-            // Clicked buttons
+            // Toolbar buttons and menu items share one command table.
             UiEvent::Clicked { widget_id } => {
-                if widget_id == ids.btn_run {
-                    self.pagination.first_page();
-                    self.run_query_internal(ui)?;
-                } else if widget_id == ids.btn_cancel {
-                    self.cancel_token.store(true, Ordering::Relaxed);
-                    self.status_message = "Query cancelled by user".to_string();
-                    ui.set_text(ids.status_label, &self.status_message)?;
-                } else if widget_id == ids.btn_clear {
-                    self.current_query.clear();
-                    ui.set_text(ids.query_input, "")?;
-                } else if widget_id == ids.btn_quick_select {
-                    if let Some(t) = &self.selected_table {
-                        self.current_query = format!("SELECT * FROM {t};");
-                        ui.set_text(ids.query_input, &self.current_query)?;
-                        self.pagination.first_page();
-                        self.run_query_internal(ui)?;
-                    }
-                } else if widget_id == ids.btn_quick_pragma {
-                    if let Some(t) = &self.selected_table {
-                        self.current_query = format!("PRAGMA table_info({t});");
-                        ui.set_text(ids.query_input, &self.current_query)?;
-                        self.pagination.first_page();
-                        self.run_query_internal(ui)?;
-                    }
-                } else if widget_id == ids.btn_mode_details {
-                    self.schema_mode = SchemaViewMode::Details;
-                    self.update_schema_view(ui)?;
-                } else if widget_id == ids.btn_mode_diagram {
-                    self.schema_mode = SchemaViewMode::Diagram;
-                    self.update_schema_view(ui)?;
-                } else if widget_id == ids.btn_sample_join {
-                    self.current_query = "SELECT orders.id, users.username, orders.total_amount, orders.status FROM orders JOIN users ON orders.user_id = users.id;".to_string();
-                    ui.set_text(ids.query_input, &self.current_query)?;
-                    self.pagination.first_page();
-                    self.run_query_internal(ui)?;
-                } else if widget_id == ids.btn_sample_tricky {
-                    self.current_query = "SELECT id, [order tag], \"log message\", `price (€)` FROM [tricky identifiers & logs];".to_string();
-                    ui.set_text(ids.query_input, &self.current_query)?;
-                    self.pagination.first_page();
-                    self.run_query_internal(ui)?;
-                } else if widget_id == ids.btn_first_page {
-                    self.pagination.first_page();
-                    self.refresh_grid_view(ui)?;
-                } else if widget_id == ids.btn_prev_page {
-                    self.pagination.prev_page();
-                    self.refresh_grid_view(ui)?;
-                } else if widget_id == ids.btn_next_page {
-                    self.pagination.next_page(self.query_result.rows.len());
-                    self.refresh_grid_view(ui)?;
-                } else if widget_id == ids.btn_last_page {
-                    self.pagination.last_page(self.query_result.rows.len());
-                    self.refresh_grid_view(ui)?;
-                } else if widget_id == ids.btn_page_size {
-                    self.pagination.cycle_page_size();
-                    ui.set_text(
-                        ids.btn_page_size,
-                        &format!("Size: {}", self.pagination.page_size),
-                    )?;
-                    self.refresh_grid_view(ui)?;
+                if let Some(action) = widget_action(ids, widget_id) {
+                    self.run_action(ui, action)?;
+                }
+            }
+
+            // Menu commands run through the same handlers as the toolbar.
+            UiEvent::MenuItemSelected { item_id, .. } => {
+                if let Some(action) = self.menu_action(item_id) {
+                    self.run_action(ui, action)?;
                 }
             }
 
@@ -1784,7 +1917,246 @@ impl SqliteExplorerApp {
             _ => {}
         }
 
+        self.sync_menu_state(ui)?;
+
         Ok(())
+    }
+
+    /// Maps a menu item to its command, using the ids recorded by `build_menu`.
+    fn menu_action(&self, item_id: MenuItemId) -> Option<ExplorerAction> {
+        let menu = self.menu_ids?;
+        Some(if item_id == menu.item_open_sample {
+            ExplorerAction::OpenSampleDatabase
+        } else if item_id == menu.item_refresh {
+            ExplorerAction::RefreshData
+        } else if item_id == menu.item_export {
+            ExplorerAction::ExportResults
+        } else if item_id == menu.item_schema_details {
+            ExplorerAction::SchemaDetails
+        } else if item_id == menu.item_er_diagram {
+            ExplorerAction::ErDiagram
+        } else if item_id == menu.item_select_all {
+            ExplorerAction::SelectAll
+        } else if item_id == menu.item_pragma_info {
+            ExplorerAction::PragmaInfo
+        } else if item_id == menu.item_run {
+            ExplorerAction::RunQuery
+        } else if item_id == menu.item_clear {
+            ExplorerAction::ClearQuery
+        } else if item_id == menu.item_cancel {
+            ExplorerAction::CancelQuery
+        } else if item_id == menu.item_sample_join {
+            ExplorerAction::SampleJoin
+        } else if item_id == menu.item_sample_tricky {
+            ExplorerAction::SampleTricky
+        } else if item_id == menu.item_first_page {
+            ExplorerAction::FirstPage
+        } else if item_id == menu.item_prev_page {
+            ExplorerAction::PreviousPage
+        } else if item_id == menu.item_next_page {
+            ExplorerAction::NextPage
+        } else if item_id == menu.item_last_page {
+            ExplorerAction::LastPage
+        } else if item_id == menu.item_page_size {
+            ExplorerAction::CyclePageSize
+        } else if item_id == menu.item_about {
+            ExplorerAction::About
+        } else {
+            return None;
+        })
+    }
+
+    /// Executes one explorer command, whether it came from a button or a menu.
+    fn run_action<B: Backend>(&mut self, ui: &mut Ui<B>, action: ExplorerAction) -> GuiResult<()> {
+        let Some(ids) = self.ids else {
+            return Ok(());
+        };
+
+        match action {
+            ExplorerAction::OpenSampleDatabase => {
+                self.db = create_sample_database();
+                self.selected_table = self.db.table_order.first().cloned();
+                ui.set_data_list_items(ids.table_list, &self.db.table_order)?;
+                ui.set_text(ids.db_info, &self.db_stats_text())?;
+                self.current_query = match &self.selected_table {
+                    Some(t) => format!("SELECT * FROM {t};"),
+                    None => String::new(),
+                };
+                ui.set_text(ids.query_input, &self.current_query)?;
+                self.pagination = PaginationState::default();
+                self.schema_mode = SchemaViewMode::Details;
+                self.update_schema_view(ui)?;
+                self.run_query_internal(ui)?;
+                self.status_message = format!(
+                    "Opened sample database '{}' ({} tables)",
+                    self.db.name,
+                    self.db.table_order.len()
+                );
+                ui.set_text(ids.status_label, &self.status_message)?;
+            }
+            ExplorerAction::RefreshData => {
+                self.update_schema_view(ui)?;
+                self.pagination.first_page();
+                self.run_query_internal(ui)?;
+            }
+            ExplorerAction::ExportResults => {
+                self.status_message = match self.export_results_csv() {
+                    Ok((path, rows)) => {
+                        format!("Exported {rows} rows to {}", path.display())
+                    }
+                    Err(err) => format!("Export failed: {err}"),
+                };
+                ui.set_text(ids.status_label, &self.status_message)?;
+            }
+            ExplorerAction::SchemaDetails => {
+                self.schema_mode = SchemaViewMode::Details;
+                self.update_schema_view(ui)?;
+            }
+            ExplorerAction::ErDiagram => {
+                self.schema_mode = SchemaViewMode::Diagram;
+                self.update_schema_view(ui)?;
+            }
+            ExplorerAction::SelectAll => {
+                if let Some(t) = &self.selected_table {
+                    self.current_query = format!("SELECT * FROM {t};");
+                    ui.set_text(ids.query_input, &self.current_query)?;
+                    self.pagination.first_page();
+                    self.run_query_internal(ui)?;
+                }
+            }
+            ExplorerAction::PragmaInfo => {
+                if let Some(t) = &self.selected_table {
+                    self.current_query = format!("PRAGMA table_info({t});");
+                    ui.set_text(ids.query_input, &self.current_query)?;
+                    self.pagination.first_page();
+                    self.run_query_internal(ui)?;
+                }
+            }
+            ExplorerAction::RunQuery => {
+                self.pagination.first_page();
+                self.run_query_internal(ui)?;
+            }
+            ExplorerAction::ClearQuery => {
+                self.current_query.clear();
+                ui.set_text(ids.query_input, "")?;
+            }
+            ExplorerAction::CancelQuery => {
+                self.cancel_token.store(true, Ordering::Relaxed);
+                self.status_message = "Query cancelled by user".to_string();
+                ui.set_text(ids.status_label, &self.status_message)?;
+            }
+            ExplorerAction::SampleJoin => {
+                self.current_query = "SELECT orders.id, users.username, orders.total_amount, orders.status FROM orders JOIN users ON orders.user_id = users.id;".to_string();
+                ui.set_text(ids.query_input, &self.current_query)?;
+                self.pagination.first_page();
+                self.run_query_internal(ui)?;
+            }
+            ExplorerAction::SampleTricky => {
+                self.current_query = "SELECT id, [order tag], \"log message\", `price (€)` FROM [tricky identifiers & logs];".to_string();
+                ui.set_text(ids.query_input, &self.current_query)?;
+                self.pagination.first_page();
+                self.run_query_internal(ui)?;
+            }
+            ExplorerAction::FirstPage => {
+                self.pagination.first_page();
+                self.refresh_grid_view(ui)?;
+            }
+            ExplorerAction::PreviousPage => {
+                self.pagination.prev_page();
+                self.refresh_grid_view(ui)?;
+            }
+            ExplorerAction::NextPage => {
+                self.pagination.next_page(self.query_result.rows.len());
+                self.refresh_grid_view(ui)?;
+            }
+            ExplorerAction::LastPage => {
+                self.pagination.last_page(self.query_result.rows.len());
+                self.refresh_grid_view(ui)?;
+            }
+            ExplorerAction::CyclePageSize => {
+                self.pagination.cycle_page_size();
+                ui.set_text(
+                    ids.btn_page_size,
+                    &format!("Size: {}", self.pagination.page_size),
+                )?;
+                self.refresh_grid_view(ui)?;
+            }
+            ExplorerAction::About => {
+                self.status_message = format!(
+                    "SQLite Explorer — read-only SQLite browser on nrg · {} ({} tables, {} rows)",
+                    self.db.name,
+                    self.db.table_order.len(),
+                    self.db.total_row_count()
+                );
+                ui.set_text(ids.status_label, &self.status_message)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn db_stats_text(&self) -> String {
+        format!(
+            "DB: '{}' ({} tables, {} total rows)",
+            self.db.name,
+            self.db.table_order.len(),
+            self.db.total_row_count()
+        )
+    }
+
+    /// Greys out menu commands whose action is currently impossible, the same
+    /// way the toolbar's affordances follow app state (B-990).
+    fn sync_menu_state<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        let Some(menu) = self.menu_ids else {
+            return Ok(());
+        };
+
+        let has_table = self.selected_table.is_some();
+        let has_rows = !self.query_result.rows.is_empty();
+        let page = self.pagination.page;
+        let total_pages = self
+            .pagination
+            .total_pages(self.query_result.rows.len());
+
+        // Lanes without a native mapping answer UnsupportedCapability; a
+        // missing grey-out must never block the command itself.
+        let _ = ui.set_menu_item_enabled(menu.item_export, has_rows);
+        let _ = ui.set_menu_item_enabled(menu.item_schema_details, has_table);
+        let _ = ui.set_menu_item_enabled(menu.item_er_diagram, has_table);
+        let _ = ui.set_menu_item_enabled(menu.item_select_all, has_table);
+        let _ = ui.set_menu_item_enabled(menu.item_pragma_info, has_table);
+        let _ = ui.set_menu_item_enabled(menu.item_first_page, page > 0);
+        let _ = ui.set_menu_item_enabled(menu.item_prev_page, page > 0);
+        let _ = ui.set_menu_item_enabled(menu.item_next_page, page + 1 < total_pages);
+        let _ = ui.set_menu_item_enabled(menu.item_last_page, page + 1 < total_pages);
+
+        Ok(())
+    }
+
+    /// Writes the current result set — every matched row, in display order —
+    /// to a CSV file in the temporary directory and returns its path.
+    fn export_results_csv(&self) -> Result<(PathBuf, usize), String> {
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer
+            .write_record(&self.query_result.columns)
+            .map_err(|err| err.to_string())?;
+
+        let order = self.pagination.ordered_row_indices(&self.query_result);
+        for &index in &order {
+            let cells: Vec<String> = self.query_result.rows[index]
+                .iter()
+                .map(SqlValue::display_string)
+                .collect();
+            writer.write_record(&cells).map_err(|err| err.to_string())?;
+        }
+
+        let bytes = writer.into_inner().map_err(|err| err.to_string())?;
+        let path = std::env::temp_dir().join(format!(
+            "nrg-sqlite-explorer-{}.csv",
+            std::process::id()
+        ));
+        fs::write(&path, &bytes).map_err(|err| err.to_string())?;
+        Ok((path, order.len()))
     }
 
     fn update_schema_view<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
@@ -2076,4 +2448,368 @@ pub fn create_sample_database() -> Database {
     db.add_table(tricky);
 
     db
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nrg::backend::mock::MockBackend;
+    use std::collections::HashSet;
+
+    fn build_on_mock() -> (
+        Ui<MockBackend>,
+        SqliteExplorerApp,
+        ExplorerWidgetIds,
+        ExplorerMenuIds,
+    ) {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = SqliteExplorerApp::new();
+        let window = app.build(&mut ui).expect("build explorer shell");
+        ui.set_layout_root(window).expect("layout root");
+        ui.compute_layout(window, 1024.0, 700.0).expect("layout pass");
+        let ids = app.widget_ids().expect("widget ids recorded");
+        let menu = app.menu_ids().expect("menu ids recorded");
+        (ui, app, ids, menu)
+    }
+
+    fn label_text(ui: &Ui<MockBackend>, id: WidgetId) -> String {
+        ui.widget(id)
+            .and_then(|spec| spec.text.clone())
+            .unwrap_or_default()
+    }
+
+    fn item_text(ui: &Ui<MockBackend>, item: MenuItemId) -> String {
+        ui.backend()
+            .menu_item_text
+            .get(&item)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    fn item_shortcut(ui: &Ui<MockBackend>, item: MenuItemId) -> Option<String> {
+        ui.backend().menu_shortcuts.get(&item).cloned()
+    }
+
+    fn enabled(ui: &Ui<MockBackend>, item: MenuItemId) -> Option<bool> {
+        ui.backend().menu_item_enabled.get(&item).copied()
+    }
+
+    fn menu_items(menu: ExplorerMenuIds) -> [MenuItemId; 18] {
+        [
+            menu.item_open_sample,
+            menu.item_refresh,
+            menu.item_export,
+            menu.item_schema_details,
+            menu.item_er_diagram,
+            menu.item_select_all,
+            menu.item_pragma_info,
+            menu.item_run,
+            menu.item_clear,
+            menu.item_cancel,
+            menu.item_sample_join,
+            menu.item_sample_tricky,
+            menu.item_first_page,
+            menu.item_prev_page,
+            menu.item_next_page,
+            menu.item_last_page,
+            menu.item_page_size,
+            menu.item_about,
+        ]
+    }
+
+    #[test]
+    fn menu_bar_has_the_intended_structure() {
+        let (ui, _app, _ids, menu) = build_on_mock();
+
+        assert_eq!(
+            ui.backend().menus.get(&menu.bar).map(Vec::len),
+            Some(5),
+            "five submenus hang off the bar"
+        );
+        assert_eq!(ui.backend().menus.get(&menu.file).map(Vec::len), Some(3));
+        assert_eq!(ui.backend().menus.get(&menu.view).map(Vec::len), Some(4));
+        assert_eq!(ui.backend().menus.get(&menu.query).map(Vec::len), Some(5));
+        assert_eq!(ui.backend().menus.get(&menu.navigate).map(Vec::len), Some(5));
+        assert_eq!(ui.backend().menus.get(&menu.help).map(Vec::len), Some(1));
+
+        assert_eq!(item_text(&ui, menu.item_refresh), "Refresh Data");
+        assert_eq!(item_text(&ui, menu.item_export), "Export Results as CSV…");
+        assert_eq!(item_text(&ui, menu.item_er_diagram), "ER Diagram");
+        assert_eq!(item_text(&ui, menu.item_sample_join), "Sample: Join");
+        assert_eq!(item_text(&ui, menu.item_prev_page), "Previous Page");
+        assert_eq!(item_text(&ui, menu.item_about), "About SQLite Explorer");
+
+        assert_eq!(item_shortcut(&ui, menu.item_run).as_deref(), Some("F5"));
+        assert_eq!(item_shortcut(&ui, menu.item_refresh).as_deref(), Some("Ctrl+R"));
+        assert_eq!(item_shortcut(&ui, menu.item_export).as_deref(), Some("Ctrl+E"));
+        assert_eq!(item_shortcut(&ui, menu.item_clear).as_deref(), Some("Ctrl+L"));
+        assert_eq!(item_shortcut(&ui, menu.item_cancel).as_deref(), Some("Esc"));
+        assert!(item_shortcut(&ui, menu.item_about).is_none());
+    }
+
+    #[test]
+    fn menu_items_are_wired_to_distinct_commands() {
+        let (_ui, app, _ids, menu) = build_on_mock();
+
+        let mut actions = HashSet::new();
+        for item in menu_items(menu) {
+            let action = app.menu_action(item).expect("menu item is wired");
+            assert!(actions.insert(action), "two menu items share one command");
+        }
+        assert_eq!(actions.len(), 18);
+        assert!(app.menu_action(MenuItemId(9_999)).is_none());
+    }
+
+    #[test]
+    fn menu_commands_drive_the_toolbar_handlers() {
+        let (mut ui, mut app, ids, menu) = build_on_mock();
+
+        // View → ER Diagram reaches the same pane the toolbar button does.
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_er_diagram,
+            },
+        )
+        .unwrap();
+        assert_eq!(app.schema_mode, SchemaViewMode::Diagram);
+        let via_menu = label_text(&ui, ids.schema_info);
+        assert!(via_menu.contains("DATABASE SCHEMA ER DIAGRAM"));
+
+        app.handle_event(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.btn_mode_details,
+            },
+        )
+        .unwrap();
+        app.handle_event(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.btn_mode_diagram,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            label_text(&ui, ids.schema_info),
+            via_menu,
+            "menu and toolbar render the same schema view"
+        );
+
+        // Query → Sample: Join loads the same query as the toolbar button.
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_sample_join,
+            },
+        )
+        .unwrap();
+        let menu_query = app.current_query.clone();
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_clear,
+            },
+        )
+        .unwrap();
+        assert!(app.current_query.is_empty());
+        assert_eq!(label_text(&ui, ids.query_input), "");
+
+        app.handle_event(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.btn_sample_join,
+            },
+        )
+        .unwrap();
+        assert_eq!(app.current_query, menu_query);
+
+        // Query → Run keeps the read-only guard.
+        ui.set_text(ids.query_input, "DROP TABLE users;").unwrap();
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_run,
+            },
+        )
+        .unwrap();
+        assert!(label_text(&ui, ids.status_label).contains("Read-only violation"));
+
+        // File → Open Sample Database restores the shipped sample.
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_open_sample,
+            },
+        )
+        .unwrap();
+        assert_eq!(app.selected_table.as_deref(), Some("users"));
+        assert!(label_text(&ui, ids.status_label).contains("Opened sample database"));
+        assert!(label_text(&ui, ids.db_info).contains("eCommerce Sample DB"));
+
+        // Help → About reports the live database.
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_about,
+            },
+        )
+        .unwrap();
+        assert!(label_text(&ui, ids.status_label).contains("SQLite Explorer — read-only"));
+    }
+
+    #[test]
+    fn menu_item_state_follows_app_state() {
+        let (mut ui, mut app, ids, menu) = build_on_mock();
+
+        // users: five rows, one page — nothing to navigate to.
+        assert_eq!(enabled(&ui, menu.item_first_page), Some(false));
+        assert_eq!(enabled(&ui, menu.item_prev_page), Some(false));
+        assert_eq!(enabled(&ui, menu.item_next_page), Some(false));
+        assert_eq!(enabled(&ui, menu.item_last_page), Some(false));
+        assert_eq!(enabled(&ui, menu.item_export), Some(true));
+        assert_eq!(enabled(&ui, menu.item_schema_details), Some(true));
+
+        // order_items: three pages of ten.
+        app.handle_event(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.table_list,
+                selected: Some("order_items".into()),
+                index: Some(3),
+            },
+        )
+        .unwrap();
+        assert_eq!(enabled(&ui, menu.item_next_page), Some(true));
+        assert_eq!(enabled(&ui, menu.item_last_page), Some(true));
+
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_next_page,
+            },
+        )
+        .unwrap();
+        assert_eq!(app.pagination.page, 1);
+        assert_eq!(enabled(&ui, menu.item_first_page), Some(true));
+        assert_eq!(enabled(&ui, menu.item_prev_page), Some(true));
+
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_last_page,
+            },
+        )
+        .unwrap();
+        assert_eq!(app.pagination.page, 2);
+        assert_eq!(enabled(&ui, menu.item_next_page), Some(false));
+        assert_eq!(enabled(&ui, menu.item_last_page), Some(false));
+        assert_eq!(enabled(&ui, menu.item_first_page), Some(true));
+
+        // A query that matches nothing greys out the export.
+        ui.set_text(
+            ids.query_input,
+            "SELECT id FROM users WHERE id > 999;",
+        )
+        .unwrap();
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_run,
+            },
+        )
+        .unwrap();
+        assert!(app.query_result.rows.is_empty());
+        assert_eq!(enabled(&ui, menu.item_export), Some(false));
+    }
+
+    #[test]
+    fn table_commands_grey_out_without_a_table() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = SqliteExplorerApp::with_database(Database::new("Empty Database"));
+        let window = app.build(&mut ui).expect("build empty explorer");
+        ui.compute_layout(window, 1024.0, 700.0).unwrap();
+        let menu = app.menu_ids().expect("menu ids recorded");
+
+        assert!(app.selected_table.is_none());
+        assert_eq!(enabled(&ui, menu.item_schema_details), Some(false));
+        assert_eq!(enabled(&ui, menu.item_er_diagram), Some(false));
+        assert_eq!(enabled(&ui, menu.item_select_all), Some(false));
+        assert_eq!(enabled(&ui, menu.item_pragma_info), Some(false));
+        assert_eq!(enabled(&ui, menu.item_export), Some(false));
+        assert_ne!(enabled(&ui, menu.item_run), Some(false));
+        assert_ne!(enabled(&ui, menu.item_open_sample), Some(false));
+
+        // File → Open Sample Database brings the shipped sample back.
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_open_sample,
+            },
+        )
+        .unwrap();
+        assert_eq!(app.selected_table.as_deref(), Some("users"));
+        assert_eq!(enabled(&ui, menu.item_schema_details), Some(true));
+        assert_eq!(enabled(&ui, menu.item_export), Some(true));
+    }
+
+    #[test]
+    fn export_writes_the_result_set_in_display_order() {
+        let (mut ui, mut app, ids, menu) = build_on_mock();
+
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_export,
+            },
+        )
+        .unwrap();
+        let status = label_text(&ui, ids.status_label);
+        let path = status
+            .strip_prefix("Exported 5 rows to ")
+            .expect("status reports the export path")
+            .to_string();
+
+        let ascending = fs::read_to_string(&path).expect("export file exists");
+        let lines: Vec<&str> = ascending.lines().collect();
+        assert_eq!(lines.len(), 6, "header plus the five users");
+        assert_eq!(lines[0], "id,username,email,role,avatar,created_at");
+        assert!(lines[1].starts_with("1,alice_wonderland,"));
+        assert!(ascending.contains("X'89504E47'"));
+
+        // Sorting by username reorders the export the same way it reorders the grid.
+        app.handle_event(
+            &mut ui,
+            UiEvent::GridCellClicked {
+                widget_id: ids.results_grid,
+                row: 0,
+                col: 1,
+            },
+        )
+        .unwrap();
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_export,
+            },
+        )
+        .unwrap();
+        let sorted = fs::read_to_string(&path).expect("re-export exists");
+        assert_ne!(sorted, ascending, "export follows the active sort order");
+        assert_eq!(sorted.lines().count(), 6);
+
+        fs::remove_file(&path).expect("clean up the export");
+    }
 }

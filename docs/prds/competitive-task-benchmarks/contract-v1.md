@@ -503,14 +503,15 @@ Source-read evidence, not speculation. Nothing below is a performance result.
 | Mock backend | `crates/nrg-mock/src/lib.rs:1083-1104` | `set_data_grid_rows` clones again; `set_data_grid_model` **drops** the model (`_model`), so Mock cannot host or verify a virtual model. |
 | GTK backend | `crates/nrg-gtk/src/lib.rs:6355-6376` | Clones rows into `SimpleDataGridModel`; sets content extent `(row_count*24)` and `(col_count*120)` as **i32** (silent wrap above ~89.4M rows). Draw is clip-culled (`:4660-4712`), so only visible cells call `value_at`. |
 | GTK scroll anchor | `crates/nrg-gtk/src/lib.rs:909-924` | `last_row_bottom` uses `f32`; imprecise above ~16.7M rows (visibility predicate only). |
-| Win32 backend | `crates/nrg-win32/src/lib.rs:923-968`, `:982-983`, `:14297-14301` | `data_grid_row_heights`/`col_widths` rebuild full `Vec<i32>` + prefix sums on **every** hit-test and paint; painting then culls with `partition_point`, but the O(rows) allocation stays. i32 prefix sums wrap at ~89.4M rows (1m fine). Model editing is wired (`:14692`). |
-| Cocoa backend | `crates/nrg-cocoa/src/lib.rs:3611-3646`, `:4204-4227` | `NSTableView` is the only truly virtualized consumer: `row_count` from the model, per-visible-cell `value_at`. But grid cells are created `setEditable:NO` (`:4004`) and no Cocoa path calls `get_attr`/`get_editor`/`set_value_at`, so per-cell formatting and model-driven editing are **not** supported. |
+| Win32 backend | `crates/nrg-win32/src/lib.rs:923-968`, `:982-983`, `:14297-14301` | `data_grid_row_heights`/`col_widths` rebuild full `Vec<i32>` + prefix sums on **every** hit-test and paint; painting then culls with `partition_point`, but the O(rows) allocation stays. i32 prefix sums wrap at ~89.4M rows (1m fine). Model editing is wired (`:15054`). |
+| Cocoa backend | `crates/nrg-cocoa/src/lib.rs:3619-3646`, `:4301-4308` | `NSTableView` is the only truly virtualized consumer: `row_count` from the model, per-visible-cell `value_at`. Since B-874 a grid's cells are created `setEditable:is_grid` (`:4104`), `tableView:willDisplayCell:forTableColumn:row:` applies the model's `GridCellAttr` (`:4567-4647`), and `tableView:shouldEditTableColumn:row:` admits the in-place editor only for a model `GridCellEditor::Text` cell (`:4655`), committing through `DataGridModel::set_value_at` (`:4686-4719`). Both paths need a model-backed grid: `set_data_grid_rows` stores `model: None` (`:9884-9887`), so a resident-row Cocoa grid stays read-only, as on Mock. |
 | Lazy/file-backed profile | — | **Not implemented** anywhere; `DataGridModel` exposes no file/I-O hooks. A lazy adapter must implement the trait externally. |
-| Editing | GTK `:4616`, Win32 `:14692` | Model `set_value_at` is wired on GTK and Win32 only; Cocoa has no model edit path. |
+| Editing | GTK `:5172`, Win32 `:15054`, Cocoa `:4686-4719` | Model `set_value_at` is wired on GTK, Win32 and Cocoa; each lane opens its in-place editor only for a model `GridCellEditor::Text` cell. Cocoa reaches it only through a `DataGridModel`: a resident-row grid has no editor. |
 | Selection | `DataGridModel` + backend `set_data_grid_selection` | Shared `GridSelectionGesture` exists; Mock discards selection. |
 
 Explicit non-claims: nrg does **not** today demonstrate bounded-memory
-million-row behavior, a working lazy/file-backed grid, or Cocoa grid editing.
+million-row behavior or a working lazy/file-backed grid. Cocoa's grid formatting
+and editing are implemented (B-874) but carry no macOS runtime evidence yet.
 The 12 `grid_feasibility` cells therefore stay `not-implemented` in 1.0.0 and
 must remain so until B-784 supplies evidence.
 
@@ -531,8 +532,10 @@ gaps are reported for the coordinator to file as normal parity rows:
 4. **Silent 32-bit scroll-extent/precision hazards** (GTK `set_content_height`
    cast; GTK `f32` anchor): add explicit guards/typed errors past the
    representable range.
-5. **Cocoa grid formatting/editing parity** (`nrg-cocoa/src/lib.rs:4004`,
-   `:4204-4227`): consume `get_attr`/`get_editor` and route commit into
-   `set_value_at` so the W2-L edit/formatting scenarios are feasible on macOS.
+5. **Cocoa grid formatting/editing parity** — *resolved by B-874*: a model-backed
+   `DataGrid` cell now consumes `get_attr`/`get_editor` and routes commit into
+   `set_value_at` (`nrg-cocoa/src/lib.rs:4567-4647`, `:4686-4719`), so the W2-L
+   edit/formatting scenarios are feasible on macOS; macOS runtime evidence stays
+   gated on the `cocoa-macos` CI cell.
 6. **No lazy/file-backed `DataGridModel`** implementation or I/O hooks:
    design an optional lazy model trait/adaptor before any lazy-profile claim.
