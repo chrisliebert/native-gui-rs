@@ -8,6 +8,14 @@ its ``lib.rs``: module files such as ``crates/nrg-win32/src/tray.rs`` carry
 able to land outside the hygiene check (B-991). When a crate's ``src``
 directory is absent the checker falls back to the historical single-file
 location, so the pre-crate in-tree layout keeps working.
+
+Invoked without ``--backend`` the checker scans *every* backend (Cocoa, GTK,
+Win32) and fails when any of them fails, so a backend registered in ``SOURCES``
+is enforced by the existing CI step rather than waiting for a step of its own
+(B-997). ``--backend <name>`` narrows the scan to one backend; ``--all`` states
+the default explicitly. The rule is adjacency: the line directly above the
+``unsafe`` keyword must open with ``// SAFETY:``, so a wrapped comment whose
+last line continues the sentence is reported exactly like a missing one.
 """
 
 from __future__ import annotations
@@ -31,7 +39,15 @@ SOURCES: dict[str, tuple[Path, Path]] = {
         ROOT / "crates" / "nrg-win32" / "src",
         ROOT / "src" / "backend" / "windows_win32.rs",
     ),
+    "gtk": (
+        ROOT / "crates" / "nrg-gtk" / "src",
+        ROOT / "src" / "backend" / "linux_gtk.rs",
+    ),
 }
+
+#: Every backend, in the deterministic order the unnamed invocation scans them.
+DEFAULT_BACKENDS: tuple[str, ...] = tuple(sorted(SOURCES))
+
 UNSAFE_SITE = re.compile(r"\bunsafe\s*(?:\{|impl\b)")
 SAFETY_COMMENT = re.compile(r"\s*//\s*SAFETY:")
 
@@ -47,6 +63,11 @@ ADJACENCY_CASES = (
         [2],
     ),
     ("blank line between comment and block", "// SAFETY: valid.\n\nunsafe { call(); }\n", [3]),
+    (
+        "wrapped SAFETY comment above block",
+        "// SAFETY: valid first line.\n// continued sentence.\nunsafe { call(); }\n",
+        [3],
+    ),
 )
 
 
@@ -152,7 +173,7 @@ def _fixture_cases(record: Callable[[str, object, object], None], tmp: Path) -> 
 
 
 def _repo_cases(record: Callable[[str, object, object], None]) -> None:
-    """Regression guard for B-991: whole backend trees, not just lib.rs."""
+    """Regression guard for B-991 (whole trees) and B-997 (GTK coverage)."""
     for backend in sorted(SOURCES):
         record(f"{backend}: sources discovered", bool(sources_for(backend)), True)
     tray = ROOT / "crates" / "nrg-win32" / "src" / "tray.rs"
@@ -162,6 +183,14 @@ def _repo_cases(record: Callable[[str, object, object], None]) -> None:
             tray in sources_for("win32"),
             True,
         )
+    gtk_lib = ROOT / "crates" / "nrg-gtk" / "src" / "lib.rs"
+    if gtk_lib.is_file():
+        record(
+            "gtk: crates/nrg-gtk/src/lib.rs is scanned",
+            gtk_lib in sources_for("gtk"),
+            True,
+        )
+    record("gtk: legacy fallback registered", SOURCES["gtk"][1].name, "linux_gtk.rs")
 
 
 def self_test() -> bool:
@@ -217,13 +246,37 @@ def check_backend(backend: str) -> bool:
     return check_sources(backend, sources_for(backend))
 
 
+def check_all_backends() -> bool:
+    """Report every backend; the check passes only when all of them pass.
+
+    No short-circuit: an offender in one backend must not hide offenders in the
+    backends that follow it.
+    """
+    passed = True
+    for backend in DEFAULT_BACKENDS:
+        passed = check_backend(backend) and passed
+    return passed
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--self-test", action="store_true")
-    parser.add_argument("--backend", choices=tuple(SOURCES), default="cocoa")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--self-test", action="store_true", help="run the checker's fixtures")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument(
+        "--backend",
+        choices=tuple(DEFAULT_BACKENDS),
+        help="scan one backend only",
+    )
+    scope.add_argument(
+        "--all",
+        action="store_true",
+        help="scan every backend (the default when --backend is omitted)",
+    )
     args = parser.parse_args()
     if args.self_test:
         return 0 if self_test() else 1
+    if args.all or args.backend is None:
+        return 0 if check_all_backends() else 1
     return 0 if check_backend(args.backend) else 1
 
 
