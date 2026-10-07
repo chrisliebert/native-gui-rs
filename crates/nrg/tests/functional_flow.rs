@@ -1796,6 +1796,7 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::RichTextRuns => |ui, id| ui.set_rich_text_runs(id, &[]),
         WidgetProperty::RichTextImages => |ui, id| ui.set_rich_text_images(id, &[]),
         WidgetProperty::PlaceholderText => |ui, id| ui.set_placeholder_text(id, "Search..."),
+        WidgetProperty::Monospace => |ui, id| ui.set_monospace(id, true),
     }
 }
 
