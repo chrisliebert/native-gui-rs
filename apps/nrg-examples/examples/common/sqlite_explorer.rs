@@ -1667,6 +1667,7 @@ impl SqliteExplorerApp {
         // --- Left Pane: Schema & Table navigation ---
         let left_pane = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(left_pane, ContainerDirection::Vertical)?;
+        ui.set_container_gap(left_pane, 6)?;
         ui.attach(split_pane, left_pane)?;
         ui.set_min_size(left_pane, 300, 0)?;
         ui.set_flex_grow(left_pane, 0.35)?;
@@ -1677,6 +1678,7 @@ impl SqliteExplorerApp {
         let table_list = ui.create(WidgetKind::ListView, None)?;
         ui.attach(left_pane, table_list)?;
         ui.set_data_list_items(table_list, &self.db.table_order)?;
+        ui.set_size(table_list, 280, 140)?;
         ui.set_min_size(table_list, 280, 140)?;
 
         let mode_buttons_row = ui.create(WidgetKind::Container, None)?;

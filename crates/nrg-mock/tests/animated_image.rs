@@ -319,8 +319,7 @@ fn animated_image_cleanup_on_widget_remove() {
     .unwrap();
 
     let anim_id = backend.load_animation_resource(&anim_data).unwrap();
-    let widget = WidgetId(106);
-    backend.create(widget, WidgetKind::Image, None).unwrap();
+    let widget = create_test_widget(&mut backend, 106, WidgetKind::Image);
     backend.show(widget).unwrap();
     backend.set_image_animation(widget, Some(anim_id)).unwrap();
 
@@ -346,8 +345,7 @@ fn animated_image_release_resource_stops_active_playback() {
     .unwrap();
 
     let anim_id = backend.load_animation_resource(&anim_data).unwrap();
-    let widget = WidgetId(107);
-    backend.create(widget, WidgetKind::Image, None).unwrap();
+    let widget = create_test_widget(&mut backend, 107, WidgetKind::Image);
     backend.show(widget).unwrap();
     backend.set_image_animation(widget, Some(anim_id)).unwrap();
 
@@ -422,8 +420,7 @@ fn animated_image_typed_capability_refusals() {
         Err(GuiError::UnsupportedCapability("image_animation".to_owned()))
     );
 
-    let widget = WidgetId(108);
-    backend.create(widget, WidgetKind::Image, None).unwrap();
+    let widget = create_test_widget(&mut backend, 108, WidgetKind::Image);
     assert_eq!(
         backend.set_image_animation(widget, Some(AnimationResourceId(1))),
         Err(GuiError::UnsupportedCapability("image_animation".to_owned()))
@@ -450,8 +447,7 @@ fn animated_image_rejects_non_image_widgets() {
     .unwrap();
     let anim_id = backend.load_animation_resource(&anim_data).unwrap();
 
-    let btn = WidgetId(200);
-    backend.create(btn, WidgetKind::Button, Some("click")).unwrap();
+    let btn = create_test_widget(&mut backend, 200, WidgetKind::Button);
 
     assert_eq!(
         backend.set_image_animation(btn, Some(anim_id)),
@@ -477,7 +473,7 @@ fn animated_image_rejects_missing_widget_or_animation() {
         Err(GuiError::WidgetNotFound(300))
     );
 
-    backend.create(widget, WidgetKind::Image, None).unwrap();
+    let _ = create_test_widget(&mut backend, 300, WidgetKind::Image);
     assert_eq!(
         backend.set_image_animation(widget, Some(AnimationResourceId(999))),
         Err(GuiError::Backend("Animation resource not found: 999".to_owned()))

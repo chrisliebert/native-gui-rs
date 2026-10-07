@@ -355,6 +355,8 @@ pub struct MockBackend {
     pub theme: Option<nrg_core::Theme>,
     /// Per-widget theme overrides recorded by `set_theme_override`.
     pub theme_overrides: HashMap<WidgetId, Vec<nrg_core::ThemeOverride>>,
+    /// Monospace font rendering flag recorded by `set_monospace` (B-1054).
+    pub monospace: HashMap<WidgetId, bool>,
     /// Colour-dialog outcomes injected by `inject_color_dialog_result`
     /// (NPC-003); an absent entry means "cancelled" so activation stays
     /// deterministic without a fixture.
@@ -2398,6 +2400,16 @@ impl Backend for MockBackend {
         } else {
             Some(text.to_owned())
         };
+        Ok(())
+    }
+
+    fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::Monospace)?;
+        spec.monospace = monospace;
+        self.monospace.insert(widget_id, monospace);
         Ok(())
     }
 
