@@ -1181,10 +1181,6 @@ fn main() {
     // pinned capture folder (and every `NGRS_GALLERY_FOLDER` run) stable.
     let _ = ui.focus(search);
     let _ = ui.compute_layout(window, window_size.0 as f32, window_size.1 as f32);
-    eprintln!("PLACES SPEC SIZE: {:?}", ui.widget(places_list).and_then(|w| w.size));
-    eprintln!("PLACES SPEC POS: {:?}", ui.widget(places_list).and_then(|w| w.position));
-    eprintln!("LEFT SPEC SIZE: {:?}", ui.widget(left).and_then(|w| w.size));
-    eprintln!("COLLECTIONS SPEC SIZE: {:?}", ui.widget(collections).and_then(|w| w.size));
     ui.show(window).expect("show window");
 
     // B-442: a capture/smoke runner can bound this run with
