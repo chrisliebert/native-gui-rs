@@ -60,7 +60,7 @@ pub fn prepare_temp_fixture(subfolder: &str) -> PathBuf {
         .join(subfolder);
     let _ = std::fs::remove_dir_all(&target);
     copy_dir_all(&source, &target).expect("copy fixture directory");
-    target
+    std::fs::canonicalize(&target).unwrap_or(target)
 }
 
 fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -239,7 +239,7 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
                 self.refresh_grid(ui, &ids)?;
             }
             UiEvent::TextChanged { widget_id, text } if widget_id == ids.search_input => {
-                self.model.set_filter(&text);
+                self.model.set_filter(text);
                 self.refresh_grid(ui, &ids)?;
             }
             UiEvent::SelectionChanged {
@@ -265,7 +265,7 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
                 index,
             } if widget_id == ids.file_grid => {
                 if let Some(idx) = index {
-                    self.model.select(idx);
+                    self.model.select(vec![idx]);
                 }
                 if let Some(sel) = selected {
                     let text = format!("Selected: {sel}");
@@ -401,10 +401,6 @@ impl<B: Backend> App<B> for ShowcaseBatchRenamerApp {
     fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
         self.inner.update(ui, event)
     }
-
-    fn finish(&mut self) {
-        self.inner.finish();
-    }
 }
 
 pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
@@ -495,9 +491,9 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
 // 3. Photo Gallery Showcase
 // ============================================================================
 
-use photo_gallery::library::Photo;
-use photo_gallery::ratings::{PhotoId, RatingsStore};
-use photo_gallery::state::{Filter, GalleryModel, SortKey};
+use photo_gallery::library::{Photo, PhotoId};
+use photo_gallery::ratings::RatingsStore;
+use photo_gallery::state::{Filter, GalleryModel, RatingLookup, SortKey};
 
 #[derive(Clone, Debug)]
 pub struct PhotoGalleryIds {
@@ -547,11 +543,11 @@ impl ShowcasePhotoGalleryApp {
         photos.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
 
         if let Some(photo) = photos.first() {
-            ratings.set_rating(&PhotoId(photo.path.display().to_string()), 5);
-            ratings.set_favorite(&PhotoId(photo.path.display().to_string()), true);
+            ratings.set_rating(&photo.id, 5);
+            ratings.set_favorite(&photo.id, true);
         }
         if photos.len() > 1 {
-            ratings.set_rating(&PhotoId(photos[1].path.display().to_string()), 4);
+            ratings.set_rating(&photos[1].id, 4);
         }
         model.apply_scan(photos);
 
@@ -574,17 +570,12 @@ impl ShowcasePhotoGalleryApp {
             .iter()
             .map(|&idx| {
                 let photo = &self.model.photos[idx];
-                let is_fav = self
-                    .ratings
-                    .is_favorite(&PhotoId(photo.path.display().to_string()));
-                let star = self
-                    .ratings
-                    .rating(&PhotoId(photo.path.display().to_string()))
-                    .unwrap_or(0);
+                let is_fav = self.ratings.is_favorite(&photo.id);
+                let star = self.ratings.rating(&photo.id);
                 format!(
                     "{} ({} KB, {}★{})",
                     photo.file_name(),
-                    photo.size_bytes / 1024,
+                    photo.size / 1024,
                     star,
                     if is_fav { " ❤" } else { "" }
                 )
@@ -758,17 +749,12 @@ impl<B: Backend> App<B> for ShowcasePhotoGalleryApp {
                 let visible = self.model.visible(&self.ratings);
                 if let Some(sel_idx) = index.and_then(|i| visible.get(i).copied()) {
                     let photo = &self.model.photos[sel_idx];
-                    let is_fav = self
-                        .ratings
-                        .is_favorite(&PhotoId(photo.path.display().to_string()));
-                    let star = self
-                        .ratings
-                        .rating(&PhotoId(photo.path.display().to_string()))
-                        .unwrap_or(0);
+                    let is_fav = self.ratings.is_favorite(&photo.id);
+                    let star = self.ratings.rating(&photo.id);
                     let info = format!(
                         "File: {}\nSize: {} bytes\nRating: {} stars\nFavorite: {}",
                         photo.file_name(),
-                        photo.size_bytes,
+                        photo.size,
                         star,
                         if is_fav { "Yes" } else { "No" }
                     );
@@ -789,9 +775,9 @@ impl<B: Backend> App<B> for ShowcasePhotoGalleryApp {
             UiEvent::Clicked { widget_id } if widget_id == ids.btn_favorite => {
                 let visible = self.model.visible(&self.ratings);
                 if let Some(&photo_idx) = visible.first() {
-                    let id = PhotoId(self.model.photos[photo_idx].path.display().to_string());
-                    let current = self.ratings.is_favorite(&id);
-                    self.ratings.set_favorite(&id, !current);
+                    let id = &self.model.photos[photo_idx].id;
+                    let current = self.ratings.is_favorite(id);
+                    self.ratings.set_favorite(id, !current);
                     self.refresh_grid(ui, &ids)?;
                 }
             }
@@ -1007,7 +993,7 @@ impl<B: Backend> App<B> for ShowcaseFolderWatcherApp {
                 self.sample_counter += 1;
                 let name = format!("sample_{:03}.txt", self.sample_counter);
                 let _ = std::fs::write(self.folder.join(&name), b"sample change");
-                let current = ui.widget(ids.log).and_then(|w| w.text).unwrap_or_default();
+                let current = ui.widget(ids.log).and_then(|w| w.text.clone()).unwrap_or_default();
                 let updated = if current.is_empty() {
                     format!("[added] {name}")
                 } else {
