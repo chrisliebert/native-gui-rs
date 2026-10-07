@@ -280,21 +280,36 @@ pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     ui.attach(window, container)?;
 
-    // Tabs widget
+    // Tabs widget: pages are its attached children, in attach order (B-349),
+    // mirroring `examples/gui_multi_state_tabs.rs`.
     let tabs = ui.create(WidgetKind::Tabs, None)?;
-    let tab_labels = vec![
-        "General".to_string(),
-        "Network & Proxy".to_string(),
-        "Advanced Diagnostics (Active)".to_string(),
-    ];
-    ui.set_tab_items(tabs, &tab_labels)?;
-    ui.set_selected_index(tabs, 2)?; // Select Advanced tab
     ui.attach(container, tabs)?;
+    ui.set_min_size(tabs, 520, 260)?;
+
+    // General page
+    let general = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(general, ContainerDirection::Vertical)?;
+    ui.attach(tabs, general)?;
+    let general_hint = ui.create(
+        WidgetKind::Label,
+        Some("Profile-wide defaults apply to every network location."),
+    )?;
+    ui.attach(general, general_hint)?;
+
+    // Network page
+    let network = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(network, ContainerDirection::Vertical)?;
+    ui.attach(tabs, network)?;
+    let network_hint = ui.create(
+        WidgetKind::Label,
+        Some("Auto-detect proxy settings (WPAD) for the active interface."),
+    )?;
+    ui.attach(network, network_hint)?;
 
     // Advanced pane controls
     let pane = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(pane, ContainerDirection::Vertical)?;
-    ui.attach(container, pane)?;
+    ui.attach(tabs, pane)?;
 
     let desc = ui.create(
         WidgetKind::Label,
@@ -316,6 +331,14 @@ pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
     ui.attach(pane, chk_logs)?;
     ui.attach(pane, slider_lbl)?;
     ui.attach(pane, slider)?;
+
+    let tab_labels = vec![
+        "General".to_string(),
+        "Network & Proxy".to_string(),
+        "Advanced Diagnostics (Active)".to_string(),
+    ];
+    ui.set_tab_items(tabs, &tab_labels)?;
+    ui.set_selected_index(tabs, 2)?; // Select Advanced tab
 
     ui.set_layout_root(window)?;
     ui.show(window)?;

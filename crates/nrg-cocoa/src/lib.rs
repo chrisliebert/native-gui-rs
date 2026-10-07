@@ -10105,8 +10105,11 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn set_file_drop_target(&mut self, widget_id: WidgetId, _enabled: bool) -> GuiResult<()> {
+    fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
         self.native(widget_id)?;
+        if enabled {
+            return Err(GuiError::UnsupportedCapability("drag_file_drop".into()));
+        }
         Ok(())
     }
 
@@ -13560,11 +13563,10 @@ mod tests {
             ))
         );
 
-        // 3. File drop target: the flag is accepted for known widgets on every
-        // backend (Mock records it, GTK/Win32 apply it; Cocoa has no AppKit
-        // registration yet, so the accepted flag stays inert - filed in this
-        // row's notes), while an unknown widget is still refused.
-        assert!(backend.set_file_drop_target(WidgetId(1), true).is_ok());
+        assert_eq!(
+            backend.set_file_drop_target(WidgetId(1), true),
+            Err(GuiError::UnsupportedCapability("drag_file_drop".into()))
+        );
         assert!(backend.set_file_drop_target(WidgetId(1), false).is_ok());
         assert!(matches!(
             backend.set_file_drop_target(WidgetId(9_999), true),

@@ -30,11 +30,13 @@ In scope:
 Out of scope (explicit non-goals):
 
 - No laziness for row-list widgets. Only `DataGridModel` is virtual today
-  (`docs/roadmaps/widget-expansion-roadmap.md:1416`); `DataList`/`ListView`/
+  (`docs/roadmaps/widget-expansion-roadmap.md`, the "Virtualization" gap
+  bullet: "only `DataGridModel` is virtual"); `DataList`/`ListView`/
   `TreeView` keep eager rows.
 - No `TreeGrid`, hierarchy, sorting, or filtering model — the CAP-013
   composition contract owns those and its revisit gate is unchanged
-  (`docs/roadmaps/widget-expansion-roadmap.md:1450`+).
+  (`docs/roadmaps/widget-expansion-roadmap.md`, "Tree-grid data widget
+  (CAP-013)" and its normative "Composition contract" gate).
 - No change to the per-cell formatting/editing hooks beyond what laziness
   forces.
 - No async runtime dependency. Background loading rides the existing
@@ -42,22 +44,24 @@ Out of scope (explicit non-goals):
 
 ## 2. What exists today (grounded source audit)
 
-Every line below was read for this record. Line numbers are current as of the
-2026-10-05 tree.
+Every line below was read for this record. Anchors name the symbol (or the
+enclosing function) rather than a line number, so an edit above them cannot
+invalidate the evidence; re-verified against the 2026-10-06 tree under B-1012,
+after every line number this table originally carried had drifted.
 
 | Layer | Evidence | What it does |
 |---|---|---|
-| Model trait | `crates/nrg-core/src/widgets.rs:1422` | `DataGridModel` with `row_count`, `col_count`, `value_at`, plus optional `get_attr`/`set_value_at`/`get_editor`/`get_renderer`/`cell_span`. Object-safe, **no `Send`/`Sync` bound, no I/O hooks**. |
-| In-memory model | `crates/nrg-core/src/widgets.rs:1453` | `SimpleDataGridModel { rows: Vec<Vec<String>> }`. `col_count` reads only the first row, so ragged rows under-count (`:1462`). |
-| Spec field | `crates/nrg-core/src/widgets.rs:1529` | `data_grid_rows: Arc<Vec<Vec<String>>>` — one shared eager matrix between the manager and the backend (B-870). |
-| Manager row path | `crates/nrg-core/src/ui.rs:2415` | `Ui::set_data_grid_rows` clones the caller's slice once into the `Arc`, stores it on the spec, and forwards the same `Arc` to the backend. |
-| Manager model path | `crates/nrg-core/src/ui.rs:2428` | `Ui::set_data_grid_model` **moves** the `Box<dyn DataGridModel>` to the backend and stores nothing on the spec; `WidgetSpec` has no model slot. |
-| `Backend` contract | `crates/nrg-core/src/ui.rs:448`, `:454` | `set_data_grid_rows(Arc<…>)` and `set_data_grid_model(Box<dyn …>)`; both are UI-thread methods on a `!Send` manager. |
-| Mock | `crates/nrg-mock/src/lib.rs:43`, `:153`, `:260`, `:1165` | Retains the boxed model in `RetainedDataGridModel`, exposes `data_grid_model` / `data_grid_model_row_count` / `_col_count`, and never materialises it into `data_grid_rows` (B-871). |
-| GTK | `crates/nrg-gtk/src/lib.rs:1926`, `:4260`, `:4293`-`4304`, `:6355`, `:6384` | `NativeDataGrid` is a custom-painted `gtk::DrawingArea`; the draw func is clip-culled (only visible cells call `value_at`), and both setters clone rows into a `SimpleDataGridModel` for the legacy path. |
-| Win32 | `crates/nrg-win32/src/lib.rs:876`, `:904`, `:943`, `:1026`, `:14577`-`14591`, `:14650`, `:8228`, `:8272` | `DataGridState` holds the model in `GWLP_USERDATA`; the `WM_PAINT` loop culls with `partition_point` over `GridMetrics` prefix sums, so only visible cells call `value_at`; `GridMetrics` rebuilds `row_heights`/`row_tops`/`col_tops` as full `Vec<i32>`. |
-| Cocoa | `crates/nrg-cocoa/src/lib.rs:3564`, `:4045`, `:4079`, `:4189`, `:4203`, `:8853` | `NSTableView` is driven by the `NRGTableBridge` data source: `numberOfRowsInTableView:` reads `row_count`, `tableView:objectValueForTableColumn:row:` reads one `value_at` per requested cell. |
-| Thread contract | `crates/nrg-core/src/async_ui.rs:359`+; `docs/roadmaps/product-improvements-roadmap.md:113` | `Ui<B>` is `!Send`/`!Sync`; workers are `Send` and post `TaskCommand`s through the `Send + Sync` `UiProxy`, applied only when the UI thread drains the queue. |
+| Model trait | `crates/nrg-core/src/widgets.rs` — `trait DataGridModel` | `DataGridModel` with `row_count`, `col_count`, `value_at`, plus optional `get_attr`/`set_value_at`/`get_editor`/`get_renderer`/`cell_span`. Object-safe, **no `Send`/`Sync` bound, no I/O hooks**. |
+| In-memory model | `crates/nrg-core/src/widgets.rs` — `SimpleDataGridModel`, and its `col_count` | `SimpleDataGridModel { rows: Vec<Vec<String>> }`. `col_count` reads only the first row (`rows.first()`), so ragged rows under-count. |
+| Spec field | `crates/nrg-core/src/widgets.rs` — `WidgetSpec::data_grid_rows` | `data_grid_rows: Arc<Vec<Vec<String>>>` — one shared eager matrix between the manager and the backend (B-870). |
+| Manager row path | `crates/nrg-core/src/ui.rs` — `Ui::set_data_grid_rows` | `Ui::set_data_grid_rows` clones the caller's slice once into the `Arc`, stores it on the spec, and forwards the same `Arc` to the backend. |
+| Manager model path | `crates/nrg-core/src/ui.rs` — `Ui::set_data_grid_model` | `Ui::set_data_grid_model` **moves** the `Box<dyn DataGridModel>` to the backend and stores nothing on the spec; `WidgetSpec` has no model slot. |
+| `Backend` contract | `crates/nrg-core/src/ui.rs` — `Backend::set_data_grid_rows`, `Backend::set_data_grid_model` | `set_data_grid_rows(Arc<…>)` and `set_data_grid_model(Box<dyn …>)`; both are UI-thread methods on a `!Send` manager. |
+| Mock | `crates/nrg-mock/src/lib.rs` — `RetainedDataGridModel`; `MockBackend::data_grid_model`, `::data_grid_model_row_count`, `::data_grid_model_col_count` | Retains the boxed model in `RetainedDataGridModel`, exposes `data_grid_model` / `data_grid_model_row_count` / `_col_count`, and never materialises it into `data_grid_rows` (B-871). |
+| GTK | `crates/nrg-gtk/src/lib.rs` — `NativeDataGrid`; the `WidgetKind::DataGrid` arm's `DrawingArea::set_draw_func` closure; `data_grid_content_extent`; `Backend::set_data_grid_rows`/`set_data_grid_model` | `NativeDataGrid` is a custom-painted `gtk::DrawingArea`; the draw func is clip-culled (only visible cells call `value_at`), and both setters clone rows into a `SimpleDataGridModel` for the legacy path. |
+| Win32 | `crates/nrg-win32/src/lib.rs` — `DataGridState` (`GWLP_USERDATA`); `data_grid_window_proc`'s `WM_PAINT` cell pass; `partition_point`; `GridMetrics` and `data_grid_prefix_tops` | `DataGridState` holds the model in `GWLP_USERDATA`; the `WM_PAINT` loop culls with `partition_point` over `GridMetrics` prefix sums, so only visible cells call `value_at`; `GridMetrics` rebuilds `row_heights`/`row_tops`/`col_tops` as full `Vec<i32>`. |
+| Cocoa | `crates/nrg-cocoa/src/lib.rs` — `NRGTableBridge`, `table_number_of_rows`, `table_object_value` | `NSTableView` is driven by the `NRGTableBridge` data source: `numberOfRowsInTableView:` reads `row_count`, `tableView:objectValueForTableColumn:row:` reads one `value_at` per requested cell. |
+| Thread contract | `crates/nrg-core/src/async_ui.rs` — `UiProxy`, `TaskCommand`; `docs/roadmaps/product-improvements-roadmap.md` — "M15 — Shipped" | `Ui<B>` is `!Send`/`!Sync`; workers are `Send` and post `TaskCommand`s through the `Send + Sync` `UiProxy`, applied only when the UI thread drains the queue. |
 
 Conclusions that constrain everything below:
 
@@ -123,9 +127,9 @@ in-memory builder, a decoded column store, or the front end of T2.
 ### 4.3 T2 — File-backed (indexed on disk)
 
 The source is an immutable file plus an index (for example fixed-stride rows,
-or an offset table): the same shape the W2-L benchmark contract assumes
-(`docs/prds/competitive-task-benchmarks/contract-v1.md:111`). T2 is not a new
-trait; it is a T1 source.
+or an offset table): the same shape the benchmark contract's "Lazy profile"
+assumes (`docs/prds/competitive-task-benchmarks/contract-v1.md`, section 2).
+T2 is not a new trait; it is a T1 source.
 
 - Lookup: decode one row from an offset/stride; `O(row-bytes)`.
 - Resident cost: bounded index + bounded window.
@@ -142,7 +146,7 @@ These rules are proposed as the contract (not yet implemented):
    of the widget; replacing it via `set_data_grid_model` drops the previous
    model (and therefore its window and any file handle) synchronously on the
    UI thread. No `Arc` sharing, matching today's move semantics
-   (`crates/nrg-core/src/ui.rs:2428`).
+   (`crates/nrg-core/src/ui.rs`, `Ui::set_data_grid_model`).
 2. **Window bound is explicit.** A T1/T2 model declares a maximum resident
    row count **and** a maximum resident byte budget; the smaller bound wins.
    Cache capacity is not inferred from `row_count`.
@@ -165,7 +169,7 @@ These rules are proposed as the contract (not yet implemented):
    under a run without an explicit re-install; a lazy source that grows must
    be re-installed with `set_data_grid_model`, matching the existing
    "model swap resets the rows baseline" rule on Win32
-   (`crates/nrg-win32/src/lib.rs:8284`).
+   (`crates/nrg-win32/src/lib.rs`, `Backend::set_data_grid_model`).
 
 ## 6. Threading: `!Send` model versus background loading
 
@@ -210,7 +214,8 @@ resident metric arrays.
 ### 7.1 Mock
 
 - Today: retains the model and exposes `row_count`/`col_count`/`value_at`
-  (`crates/nrg-mock/src/lib.rs:260`), never materialises it (B-871).
+  (`crates/nrg-mock/src/lib.rs`, `MockBackend::data_grid_model`), never
+  materialises it (B-871).
 - Feasibility: **fully testable headlessly.** A Mock fixture can install a
   T1/T2 model and assert access counts, eviction order, resident-window
   bounds, and re-entrancy without a display. This is where the lazy contract
@@ -223,10 +228,11 @@ resident metric arrays.
 ### 7.2 GTK (`GtkColumnView` / `GtkTreeModel`)
 
 - Today: `DataGrid` is **not** a `GtkColumnView`. It is a custom-painted
-  `gtk::DrawingArea` (`crates/nrg-gtk/src/lib.rs:1926`) inside a
-  `ScrolledWindow`; the draw func is clip-culled (`:4293`-`4304`) and the
-  content extent is set as `row_count * 24` and `col_count * 120` `i32`
-  (`:6402`-`6403`).
+  `gtk::DrawingArea` (`crates/nrg-gtk/src/lib.rs`, `NativeDataGrid`) inside a
+  `ScrolledWindow`; the draw func is clip-culled (the `WidgetKind::DataGrid`
+  arm's `area.set_draw_func` closure) and the
+  content extent is set through `data_grid_content_extent` as
+  `row_count * 24` and `col_count * 120` `i32`.
 - Feasibility: the shipped paint path is already virtual for *reads*; a lazy
   provider can drop in behind `value_at` with no GTK-side structural change.
   Migrating to a real `GtkColumnView` + `GtkTreeModel` is **not required** for
@@ -242,33 +248,33 @@ resident metric arrays.
 ### 7.3 Win32 (`LVS_OWNERDATA` virtual list)
 
 - Today: `DataGrid` is **not** a `SysListView32` with `LVS_OWNERDATA`; it is a
-  custom window whose `WM_PAINT` draws cells and stores `DataGridState` in
-  `GWLP_USERDATA` (`crates/nrg-win32/src/lib.rs:876`, `:14550`+). `LVS_OWNERDATA`
-  is therefore **not** the mechanism in use, and there is no native item list
-  to virtualize.
+  custom window whose `WM_PAINT` (`data_grid_window_proc`) draws cells and
+  stores `DataGridState` in `GWLP_USERDATA` (`crates/nrg-win32/src/lib.rs`).
+  `LVS_OWNERDATA` is therefore **not** the mechanism in use, and there is no
+  native item list to virtualize.
 - Feasibility: the paint loop already culls to the visible band with
-  `partition_point` (`:14577`-`:14591`) and only then calls `value_at`
-  (`:14650`, `:14890`), so a lazy provider drops in behind the model with no
-  control swap. This is the strongest lane for laziness because the widget is
-  already owner-drawn.
+  `partition_point` and only then calls `value_at`, so a lazy provider drops in
+  behind the model with no control swap. This is the strongest lane for
+  laziness because the widget is already owner-drawn.
 - The cost that must be bounded is the **resident metric arrays**: `GridMetrics`
-  (`:943`) rebuilds `row_heights`, `col_tops`, and `row_tops` as full
-  `Vec<i32>` per build (`data_grid_prefix_tops`, `:1026`), an `O(rows)`
+  rebuilds `row_heights`, `col_tops`, and `row_tops` as full
+  `Vec<i32>` per build (`data_grid_prefix_tops`), an `O(rows)`
   allocation independent of the model tier (B-872 cached the *rebuild*, not
   the `O(rows)` memory). Uniform default heights can be represented as a
   scalar; per-row overrides stay small. **Capacity is a target to be
   measured, not a result.**
 - Required guarantee: `value_at` is non-blocking and the model tolerates
   being queried for rows far outside the visible band during hit-test and
-  scrollbar refresh (Win32 clamps to `row_count - 1` before reading, `:1073`).
+  scrollbar refresh (Win32 clamps to `row_count - 1` before reading, in
+  `data_grid_cell_at`).
 
 ### 7.4 Cocoa (NSTableView data source)
 
-- Today: cell-based `NSTableView`; the `NRGTableBridge` data source answers
-  `numberOfRowsInTableView:` from `row_count`
-  (`crates/nrg-cocoa/src/lib.rs:4308`) and
+- Today: cell-based `NSTableView`; the `NRGTableBridge` data source
+  (`crates/nrg-cocoa/src/lib.rs`) answers
+  `numberOfRowsInTableView:` from `row_count` (`table_number_of_rows`) and
   `tableView:objectValueForTableColumn:row:` from one `value_at`
-  (`:4301`). AppKit already asks only for visible rows.
+  (`table_object_value`). AppKit already asks only for visible rows.
 - Feasibility: **the closest native fit**; AppKit's data-source pull model is
   intrinsically lazy, so a T1/T2 provider needs no Cocoa-side change. The
   lane is, however, **runtime-verified only on macOS**.
@@ -276,13 +282,15 @@ resident metric arrays.
   AppKit calls it during its own layout/draw; a miss must be resolved without
   blocking, and the model must be safe to call from the main thread only
   (which matches the existing `SAFETY:` contract on every `msg_send!`).
-- Note: B-874 lifted the read-only limit. A grid's cells are created
-  `setEditable: is_grid` (`crates/nrg-cocoa/src/lib.rs:4104`);
-  `tableView:willDisplayCell:forTableColumn:row:` applies the model's
-  `GridCellAttr` (`:4567`); and `tableView:shouldEditTableColumn:row:` opens
-  AppKit's in-place editor only for a model `GridCellEditor::Text` cell
-  (`:4655`), whose commit routes into `DataGridModel::set_value_at` (`:4686`).
-  Both paths still await macOS runtime evidence.
+- Note: B-874 lifted the read-only limit. A grid's cells get
+  `NSTextFieldCell::setEditable:` set to `is_grid` in `sync_columns`
+  (`crates/nrg-cocoa/src/lib.rs`);
+  `tableView:willDisplayCell:forTableColumn:row:` (`table_will_display_cell`)
+  applies the model's `GridCellAttr`; and `tableView:shouldEditTableColumn:row:`
+  (`table_should_edit_cell`) opens AppKit's in-place editor only for a model
+  `GridCellEditor::Text` cell, whose commit (`table_set_object_value`) routes
+  into `DataGridModel::set_value_at`. Both paths still await macOS runtime
+  evidence.
 
 ### 7.5 Per-lane guarantee summary
 

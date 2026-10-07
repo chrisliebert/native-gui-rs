@@ -1,19 +1,29 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use crate::access::AccessibilitySpec;
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, StockIcon};
+#[cfg(feature = "async")]
 use crate::async_ui::{
     TaskAbortReason, TaskCommand, TaskDrainReport, TaskEvent, UiProxy, DEFAULT_TASK_QUEUE_CAPACITY,
 };
-use crate::displays::{DisplayCapabilities, DisplayInfo};
+use crate::displays::DisplayCapabilities;
+#[cfg(feature = "displays")]
+use crate::displays::DisplayInfo;
 use crate::error::{GuiError, GuiResult};
 use crate::events::{AccessibleNotification, UiEvent};
+use crate::drag::{
+    normalize_kinds, DragCapabilities, DragPayloadKind, DragSourceOptions, DragTargetOptions,
+    DropEffect,
+};
 use crate::menus::{MenuId, MenuItemId};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
+#[cfg(feature = "routes")]
 use crate::routes::Routes;
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use crate::timer::{TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::tray::{TrayIconId, TrayIconSpec};
 use crate::widgets::{
@@ -21,6 +31,10 @@ use crate::widgets::{
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
     ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey, RowSet, TextRun, TreeItem, WidgetId, WidgetKind,
     WidgetProperty, WidgetSpec,
+};
+use crate::windowing::{
+    ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy, WindowOptions, WindowPlacement,
+    WindowRole, WindowShape,
 };
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
@@ -48,6 +62,21 @@ pub enum LoopFlow {
     Continue,
     /// Stop the runner after this event.
     Exit,
+}
+
+/// Why a bounded UI run stopped (MACOS-EX-003b, B-1005).
+///
+/// Returned by [`Ui::run_bounded`] and [`Ui::run_bounded_with`], the
+/// autoclose-aware runners a capture or smoke harness uses to let an app end
+/// its own run instead of being killed by the script.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunStop {
+    /// The runner saw [`UiEvent::WindowClosed`].
+    WindowClosed,
+    /// The handler answered [`LoopFlow::Exit`].
+    Exit,
+    /// The autoclose budget elapsed first; the window is still open.
+    TimedOut,
 }
 
 /// Measures text for the shared layout pass (TEXT-004).
@@ -328,6 +357,47 @@ pub trait Backend: TextMeasure {
     fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()>;
     /// Enables/disables row drag-source and drop-target behavior on a row widget.
     fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()>;
+    /// Reports support for the additive text/custom-MIME drag surface.
+    fn drag_capabilities(&self) -> DragCapabilities {
+        DragCapabilities::none()
+    }
+    /// Configures text/custom-MIME payloads offered by a source.
+    fn set_drag_source_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &DragSourceOptions,
+    ) -> GuiResult<()> {
+        let _ = widget_id;
+        if let Some(kind) = options.kinds.first() {
+            let capability = match kind {
+                DragPayloadKind::Text => "drag_text",
+                DragPayloadKind::Custom { .. } => "drag_custom_mime",
+            };
+            return Err(GuiError::UnsupportedCapability(capability.to_owned()));
+        }
+        Ok(())
+    }
+    /// Configures accepted payloads and the target's requested drop effect.
+    fn set_drag_target_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &DragTargetOptions,
+    ) -> GuiResult<()> {
+        let _ = widget_id;
+        if let Some(kind) = options.kinds.first() {
+            let capability = match kind {
+                DragPayloadKind::Text => "drag_text",
+                DragPayloadKind::Custom { .. } => "drag_custom_mime",
+            };
+            return Err(GuiError::UnsupportedCapability(capability.to_owned()));
+        }
+        if options.effect != DropEffect::None {
+            return Err(GuiError::UnsupportedCapability(
+                "drop_feedback".to_owned(),
+            ));
+        }
+        Ok(())
+    }
     /// Enables/disables accepting external file drops from the OS shell.
     fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
         let _ = (widget_id, enabled);
@@ -944,28 +1014,33 @@ pub trait Backend: TextMeasure {
     /// cannot enumerate must not fabricate monitor geometry. DPI/monitor
     /// transitions arrive as [`UiEvent::DisplayChanged`] when
     /// [`Backend::display_capabilities`] advertises `dpi_change_events`.
+    #[cfg(feature = "displays")]
     fn displays(&self) -> GuiResult<Vec<DisplayInfo>> {
         Err(GuiError::UnsupportedCapability(
             "display_metrics".to_owned(),
         ))
     }
     /// Returns the primary display (CAP-005); derived from [`Backend::displays`].
+    #[cfg(feature = "displays")]
     fn primary_display(&self) -> GuiResult<Option<DisplayInfo>> {
         Ok(self.displays()?.into_iter().find(|display| display.primary))
     }
     /// Reports the display scale factor (relative to 96 DPI) of the display
     /// hosting `widget_id` (EVENT-009, B-526).
     ///
-    /// The value feeds [`Ui::logical_pointer_projection`], which inverts the
-    /// OS scaling matrix so a pointer coordinate in the display's native
-    /// pixel space maps back onto the logical coordinates Taffy lays out
-    /// against. Lanes that emit pointer coordinates in logical pixels
-    /// (GTK4 gestures, the Mock backend) report `1.0`, making the projection
-    /// the identity; lanes that emit physical pixels (Win32 under Per-Monitor
-    /// v2) report the window's effective DPI divided by 96.
+    /// [`Ui`] uses the value to project incoming pointer input: a lane that
+    /// receives physical pixels from the OS (Win32 under Per-Monitor v2)
+    /// reports the window's effective DPI divided by 96, and every
+    /// [`UiEvent::PointerDown`], [`UiEvent::PointerMove`], and
+    /// [`UiEvent::PointerUp`] the app observes has been divided by it, so a
+    /// physical `(125, 250)` on a 125 % display arrives as the logical
+    /// `(100, 200)` Taffy lays the widget out against. Lanes that already
+    /// receive logical coordinates (GTK4 gestures, Cocoa points) report `1.0`,
+    /// making the projection the identity.
     ///
     /// Default: `1.0` — an honest identity for a lane that does not report
-    /// scaling, so the projection is a no-op rather than a guess.
+    /// scaling, so the projection is a no-op rather than a guess. A lane must
+    /// report `1.0` unless its pointer events really are in physical pixels.
     fn widget_scale_factor(&self, _widget_id: WidgetId) -> f64 {
         1.0
     }
@@ -1002,6 +1077,60 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedCapability(
             "set_close_guard".to_owned(),
         ))
+    }
+    /// Reports the window features this backend can apply exactly.
+    ///
+    /// Native backends default to no extended-window support until their
+    /// implementation has runtime evidence.
+    fn window_capabilities(&self) -> WindowCapabilities {
+        WindowCapabilities::none()
+    }
+    /// Applies options to an existing top-level window.
+    ///
+    /// The default permits the portable default options and refuses every
+    /// extended behavior that a backend has not implemented.
+    fn set_window_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &WindowOptions,
+    ) -> GuiResult<()> {
+        let _ = widget_id;
+        if *options == WindowOptions::default() {
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedCapability(
+                "window_options".to_owned(),
+            ))
+        }
+    }
+    /// Hides a popup without synthesizing a user-dismissal event.
+    fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        self.hide(widget_id)
+    }
+    /// Reports timer operations implemented by this backend.
+    fn timer_capabilities(&self) -> TimerCapabilities {
+        TimerCapabilities::none()
+    }
+    /// Starts a one-shot or repeating timer with a `Ui`-allocated id.
+    fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
+        let _ = (timer, spec);
+        Err(GuiError::UnsupportedCapability("ui_timer".to_owned()))
+    }
+    /// Starts a timer whose lifecycle is tied to one widget.
+    fn start_widget_timer(
+        &mut self,
+        timer: TimerId,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<()> {
+        let _ = (timer, widget_id, spec, stop_policy);
+        Err(GuiError::UnsupportedCapability("widget_timer".to_owned()))
+    }
+    /// Cancels a live timer id.
+    fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
+        let _ = timer;
+        Err(GuiError::UnsupportedCapability("ui_timer".to_owned()))
     }
 
     /// Enables or disables a menu item (B-306).
@@ -1197,6 +1326,7 @@ pub struct Ui<B: Backend> {
     next_menu_item_id: u64,
     next_dialog_token: u64,
     next_tray_icon_id: u64,
+    next_timer_id: u64,
     tray_icons: HashMap<TrayIconId, TrayIconSpec>,
     on_window_close: HashMap<WidgetId, Vec<Box<dyn FnMut()>>>,
     on_window_resize: HashMap<WidgetId, Vec<WindowResizeCallback>>,
@@ -1225,6 +1355,11 @@ pub struct Ui<B: Backend> {
     window_min_sizes: HashMap<WidgetId, (u32, u32)>,
     /// Window resizable flags recorded by `set_resizable` (B-820).
     window_resizable: HashMap<WidgetId, bool>,
+    /// Last successfully applied window options.
+    window_options: HashMap<WidgetId, WindowOptions>,
+    /// CAP-009 payload formats registered with each source and target.
+    drag_sources: HashMap<WidgetId, DragSourceOptions>,
+    drag_targets: HashMap<WidgetId, DragTargetOptions>,
     /// Degradation mode selected when a Vulkan canvas was created without a
     /// native surface.
     gpu_degraded: HashMap<WidgetId, GpuDegradationPolicy>,
@@ -1235,6 +1370,7 @@ pub struct Ui<B: Backend> {
     /// functions return them before backend events.
     pending_events: VecDeque<UiEvent>,
     /// Lazily created background-command channel: shared proxy + receiver.
+    #[cfg(feature = "async")]
     task_channel: Option<(UiProxy, std::sync::mpsc::Receiver<TaskCommand>)>,
     /// Next advanced operation id (ADV-002 §7, B-359); allocated by the
     /// feature-gated advanced facades.
@@ -1263,6 +1399,7 @@ impl<B: Backend> Ui<B> {
             next_menu_item_id: 1,
             next_dialog_token: 1,
             next_tray_icon_id: 1,
+            next_timer_id: 1,
             tray_icons: HashMap::new(),
             on_window_close: HashMap::new(),
             on_window_resize: HashMap::new(),
@@ -1272,6 +1409,9 @@ impl<B: Backend> Ui<B> {
             preferred_widths: HashMap::new(),
             window_min_sizes: HashMap::new(),
             window_resizable: HashMap::new(),
+            window_options: HashMap::new(),
+            drag_sources: HashMap::new(),
+            drag_targets: HashMap::new(),
             layout_root_sizes: HashMap::new(),
             gpu_degraded: HashMap::new(),
             gpu_degradation_policy: GpuDegradationPolicy::StrictFail,
@@ -1286,6 +1426,7 @@ impl<B: Backend> Ui<B> {
             #[cfg(feature = "property-grid")]
             next_operation_id: 1,
             pending_operations: std::collections::HashSet::new(),
+            #[cfg(feature = "async")]
             task_channel: None,
         }
     }
@@ -1769,6 +1910,263 @@ impl<B: Backend> Ui<B> {
         self.backend.set_close_guard(widget_id, guarded)
     }
 
+    /// Reports timer operations available on this backend.
+    pub fn timer_capabilities(&self) -> TimerCapabilities {
+        self.backend.timer_capabilities()
+    }
+
+    /// Starts a one-shot or repeating timer on the UI event loop.
+    pub fn start_timer(&mut self, spec: TimerSpec) -> GuiResult<TimerId> {
+        spec.validate()?;
+        if !self.backend.timer_capabilities().timers {
+            return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
+        }
+        let timer = self.allocate_timer_id()?;
+        self.backend.start_timer(timer, spec)?;
+        Ok(timer)
+    }
+
+    /// Starts a timer whose lifecycle follows a widget's removal/hide policy.
+    pub fn start_widget_timer(
+        &mut self,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<TimerId> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        spec.validate()?;
+        let capabilities = self.backend.timer_capabilities();
+        if !capabilities.timers {
+            return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
+        }
+        if !capabilities.widget_timers {
+            return Err(GuiError::UnsupportedCapability(
+                "widget_timer".to_owned(),
+            ));
+        }
+        let timer = self.allocate_timer_id()?;
+        self.backend
+            .start_widget_timer(timer, widget_id, spec, stop_policy)?;
+        Ok(timer)
+    }
+
+    /// Cancels a live timer; unknown, cancelled, or fired ids use the backend's
+    /// `Timer not found: {id}` error convention.
+    pub fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
+        self.backend.cancel_timer(timer)
+    }
+
+    fn allocate_timer_id(&mut self) -> GuiResult<TimerId> {
+        let timer = TimerId(self.next_timer_id);
+        self.next_timer_id = self.next_timer_id.checked_add(1).ok_or(
+            GuiError::ResourceExhausted {
+                operation: "timer id allocation",
+                code: None,
+            },
+        )?;
+        Ok(timer)
+    }
+
+    /// Reports the extended window features available from this backend.
+    pub fn window_capabilities(&self) -> WindowCapabilities {
+        self.backend.window_capabilities()
+    }
+
+    /// Validates and applies portable options to a top-level window.
+    pub fn set_window_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: WindowOptions,
+    ) -> GuiResult<()> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_window_options"));
+        }
+
+        self.validate_window_options(widget_id, &options)?;
+        self.backend.set_window_options(widget_id, &options)?;
+        self.window_options.insert(widget_id, options);
+        Ok(())
+    }
+
+    /// Returns the options last applied to a window, or the portable defaults.
+    pub fn window_options(&self, widget_id: WidgetId) -> GuiResult<WindowOptions> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("window_options"));
+        }
+        Ok(self
+            .window_options
+            .get(&widget_id)
+            .copied()
+            .unwrap_or_default())
+    }
+
+    /// Hides an active popup at the backend without reporting a user-dismissal event.
+    ///
+    /// User- and OS-initiated dismissals arrive separately as
+    /// [`UiEvent::PopupDismissed`].
+    pub fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("dismiss_popup"));
+        }
+        if self
+            .window_options
+            .get(&widget_id)
+            .is_none_or(|options| options.role != WindowRole::Popup)
+        {
+            return Err(GuiError::Backend(format!(
+                "Widget {} is not a popup window",
+                widget_id.0
+            )));
+        }
+        if !self.backend.window_capabilities().anchored_popups {
+            return Err(GuiError::UnsupportedCapability("window_popup".to_owned()));
+        }
+        self.backend.dismiss_popup(widget_id)?;
+        self.hidden_widgets.insert(widget_id);
+        Ok(())
+    }
+
+    fn validate_window_options(
+        &self,
+        widget_id: WidgetId,
+        options: &WindowOptions,
+    ) -> GuiResult<()> {
+        if !options.opacity.is_finite() || !(0.0..=1.0).contains(&options.opacity) {
+            return Err(GuiError::Backend(
+                "Window opacity must be finite and between 0.0 and 1.0".to_owned(),
+            ));
+        }
+        if let WindowShape::Rounded { radius } = options.shape {
+            if radius <= 0 {
+                return Err(GuiError::Backend(
+                    "Rounded window radius must be positive".to_owned(),
+                ));
+            }
+        }
+        if let WindowPlacement::Anchored {
+            widget_id: anchor, ..
+        } = options.placement
+        {
+            if !self.widgets.contains_key(&anchor) {
+                return Err(GuiError::WidgetNotFound(anchor.0));
+            }
+            if anchor == widget_id {
+                return Err(GuiError::Backend(
+                    "A window cannot be anchored to itself".to_owned(),
+                ));
+            }
+        }
+        if let Some(owner) = options.transient_for {
+            let owner_spec = self
+                .widgets
+                .get(&owner)
+                .ok_or(GuiError::WidgetNotFound(owner.0))?;
+            if owner == widget_id || owner_spec.kind != WidgetKind::Window {
+                return Err(GuiError::UnsupportedWidget("window_transient"));
+            }
+            let mut cursor = Some(owner);
+            while let Some(current) = cursor {
+                if current == widget_id {
+                    return Err(GuiError::Backend(
+                        "Transient window ownership cannot form a cycle".to_owned(),
+                    ));
+                }
+                cursor = self
+                    .window_options
+                    .get(&current)
+                    .and_then(|parent| parent.transient_for);
+            }
+        }
+
+        let capabilities = self.backend.window_capabilities();
+        if options.role == WindowRole::Popup && !capabilities.anchored_popups {
+            return Err(GuiError::UnsupportedCapability("window_popup".to_owned()));
+        }
+        if options.role == WindowRole::Splash
+            && (!capabilities.undecorated
+                || !capabilities.always_on_top
+                || options.decorations
+                || options.stacking != Stacking::AlwaysOnTop
+                || options.focus != WindowFocusPolicy::NoTake)
+        {
+            return Err(GuiError::UnsupportedCapability("window_splash".to_owned()));
+        }
+        if options.dismiss_on_focus_loss && !capabilities.popup_focus_dismissal {
+            return Err(GuiError::UnsupportedCapability(
+                "window_popup_focus_dismiss".to_owned(),
+            ));
+        }
+        if options.transient_for.is_some() && !capabilities.transient_ownership {
+            return Err(GuiError::UnsupportedCapability(
+                "window_transient".to_owned(),
+            ));
+        }
+        if !options.decorations && !capabilities.undecorated {
+            return Err(GuiError::UnsupportedCapability(
+                "window_undecorated".to_owned(),
+            ));
+        }
+        if options.stacking == Stacking::AlwaysOnTop && !capabilities.always_on_top {
+            return Err(GuiError::UnsupportedCapability(
+                "window_always_on_top".to_owned(),
+            ));
+        }
+        if options.opacity < 1.0 && !capabilities.uniform_translucency {
+            return Err(GuiError::UnsupportedCapability(
+                "window_translucent".to_owned(),
+            ));
+        }
+        if matches!(options.shape, WindowShape::Rounded { .. }) && !capabilities.shape_rounded {
+            return Err(GuiError::UnsupportedCapability(
+                "window_shape_rounded".to_owned(),
+            ));
+        }
+        for effect in [options.show_effect, options.hide_effect] {
+            match effect {
+                ShowEffect::None => {}
+                ShowEffect::Fade { .. } if !capabilities.show_fade => {
+                    return Err(GuiError::UnsupportedCapability(
+                        "window_show_fade".to_owned(),
+                    ));
+                }
+                ShowEffect::Slide { .. } if !capabilities.show_slide => {
+                    return Err(GuiError::UnsupportedCapability(
+                        "window_show_slide".to_owned(),
+                    ));
+                }
+                _ => {}
+            }
+        }
+        if options.role == WindowRole::Popup
+            && (!matches!(options.placement, WindowPlacement::Anchored { .. })
+                || options.transient_for.is_none())
+        {
+            return Err(GuiError::Backend(
+                "Popup windows require an anchor and a transient owner".to_owned(),
+            ));
+        }
+        if options.dismiss_on_focus_loss && options.role != WindowRole::Popup {
+            return Err(GuiError::Backend(
+                "Focus-loss dismissal is only valid for popup windows".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
     /// Updates text content for a widget.
     pub fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
@@ -2019,6 +2417,75 @@ impl<B: Backend> Ui<B> {
         self.backend.set_row_drag(widget_id, source, target)
     }
 
+    /// Configures an additive text/custom-MIME drag source.
+    ///
+    /// MIME values are normalized to lowercase and duplicate kinds are
+    /// removed while preserving preference order. Existing row drags remain
+    /// configured independently through [`Self::set_row_drag`].
+    pub fn set_drag_source(
+        &mut self,
+        widget_id: WidgetId,
+        mut options: DragSourceOptions,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        options.kinds = normalize_kinds(options.kinds)?;
+        let capabilities = self.backend.drag_capabilities();
+        for kind in &options.kinds {
+            if !capabilities.supports_kind(kind) {
+                let identifier = match kind {
+                    DragPayloadKind::Text => "drag_text",
+                    DragPayloadKind::Custom { .. } => "drag_custom_mime",
+                };
+                return Err(GuiError::UnsupportedCapability(identifier.to_owned()));
+            }
+        }
+        self.backend
+            .set_drag_source_options(widget_id, &options)?;
+        self.drag_sources.insert(widget_id, options);
+        Ok(())
+    }
+
+    /// Configures accepted text/custom-MIME kinds and the requested drop effect.
+    ///
+    /// This is separate from [`Self::set_drop_target`], which retains its
+    /// existing boolean file/URL/text API.
+    pub fn set_drag_target_options(
+        &mut self,
+        widget_id: WidgetId,
+        mut options: DragTargetOptions,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        options.kinds = normalize_kinds(options.kinds)?;
+        let capabilities = self.backend.drag_capabilities();
+        for kind in &options.kinds {
+            if !capabilities.supports_kind(kind) {
+                let identifier = match kind {
+                    DragPayloadKind::Text => "drag_text",
+                    DragPayloadKind::Custom { .. } => "drag_custom_mime",
+                };
+                return Err(GuiError::UnsupportedCapability(identifier.to_owned()));
+            }
+        }
+        if options.effect != DropEffect::None && !capabilities.drop_feedback {
+            return Err(GuiError::UnsupportedCapability(
+                "drop_feedback".to_owned(),
+            ));
+        }
+        self.backend
+            .set_drag_target_options(widget_id, &options)?;
+        self.drag_targets.insert(widget_id, options);
+        Ok(())
+    }
+
+    /// Reports support for text, custom-MIME, feedback, and preview operations.
+    pub fn drag_capabilities(&self) -> DragCapabilities {
+        self.backend.drag_capabilities()
+    }
+
     /// Enables/disables accepting external file drops from the OS shell.
     ///
     /// When enabled, files dragged and dropped from native shell file managers
@@ -2036,12 +2503,17 @@ impl<B: Backend> Ui<B> {
     /// [`WidgetKind::RichText`] or [`WidgetKind::TextArea`]), the drop event
     /// includes the character caret offset where the drop occurred.
     pub fn set_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+        if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
+        }
 
+        self.backend.set_drop_target(widget_id, enabled)?;
+        let spec = self
+            .widgets
+            .get_mut(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         spec.file_drop_target = enabled;
-        self.backend.set_drop_target(widget_id, enabled)
+        Ok(())
     }
 
     /// Sets preferred dimensions for a widget.
@@ -3746,6 +4218,9 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        for popup in self.transient_popups(widget_id) {
+            self.hide(popup)?;
+        }
         self.hidden_widgets.insert(widget_id);
         if let Some(&node) = self.taffy_nodes.get(&widget_id) {
             if let Ok(mut style) = self.taffy.style(node).cloned() {
@@ -3787,6 +4262,18 @@ impl<B: Backend> Ui<B> {
             cursor = self.widgets.get(&id).and_then(|spec| spec.parent);
         }
         false
+    }
+
+    fn transient_popups(&self, owner: WidgetId) -> Vec<WidgetId> {
+        let mut popups: Vec<_> = self
+            .window_options
+            .iter()
+            .filter_map(|(widget_id, options)| {
+                (options.transient_for == Some(owner)).then_some(*widget_id)
+            })
+            .collect();
+        popups.sort_by_key(|widget_id| widget_id.0);
+        popups
     }
 
     /// Captures a screenshot of the specified window as top-down RGBA pixels (B-946).
@@ -3887,11 +4374,16 @@ impl<B: Backend> Ui<B> {
         // Snapshot this node's children from the index: the recursive calls
         // update the index, and the snapshot keeps the walk valid. One
         // snapshot per node sums to one entry per edge over the subtree.
-        let children: Vec<WidgetId> = self
+        let mut children: Vec<WidgetId> = self
             .children_index
             .get(&widget_id)
             .cloned()
             .unwrap_or_default();
+        for popup in self.transient_popups(widget_id) {
+            if !children.contains(&popup) {
+                children.push(popup);
+            }
+        }
         for child_id in children {
             self.remove(child_id)?;
         }
@@ -3916,6 +4408,9 @@ impl<B: Backend> Ui<B> {
         self.preferred_widths.remove(&widget_id);
         self.window_min_sizes.remove(&widget_id);
         self.window_resizable.remove(&widget_id);
+        self.window_options.remove(&widget_id);
+        self.drag_sources.remove(&widget_id);
+        self.drag_targets.remove(&widget_id);
         self.layout_root_sizes.remove(&widget_id);
         if self.focused == Some(widget_id) {
             self.focused = None;
@@ -4036,8 +4531,13 @@ impl<B: Backend> Ui<B> {
         let mut ids: Vec<WidgetId> = self.widgets.keys().copied().collect();
         ids.sort_by_key(|id| id.0);
         ids.retain(|id| {
-            self.widgets.get(id).is_some_and(crate::focus::is_focusable)
-                && self.focus_chain_enabled(*id)
+            let popup_takes_focus = self.window_options.get(id).is_some_and(|options| {
+                options.role == WindowRole::Popup && options.focus == WindowFocusPolicy::Take
+            });
+            self.widgets.get(id).is_some_and(|spec| {
+                (crate::focus::is_focusable(spec) || popup_takes_focus)
+                    && self.focus_chain_enabled(*id)
+            })
         });
         ids
     }
@@ -4156,12 +4656,14 @@ impl<B: Backend> Ui<B> {
     /// [`GuiError::UnsupportedCapability`]; check [`Ui::display_capabilities`]
     /// first when the app has a fallback path. DPI/monitor transitions arrive
     /// as [`UiEvent::DisplayChanged`].
+    #[cfg(feature = "displays")]
     pub fn displays(&self) -> GuiResult<Vec<DisplayInfo>> {
         self.backend.displays()
     }
 
     /// Returns the primary display (CAP-005), or `None` when enumeration
     /// succeeds but reports no primary.
+    #[cfg(feature = "displays")]
     pub fn primary_display(&self) -> GuiResult<Option<DisplayInfo>> {
         self.backend.primary_display()
     }
@@ -4169,18 +4671,20 @@ impl<B: Backend> Ui<B> {
     /// Projects a pointer coordinate from the display's native pixel space
     /// into logical (96-DPI) coordinates for `widget_id` (EVENT-009, B-526).
     ///
-    /// Pointer events carry coordinates in the display's native pixel space:
-    /// Win32 emits physical pixels under Per-Monitor v2, while GTK4 gestures
-    /// and the Mock backend already emit logical pixels. This resolves the
-    /// widget's display scale through [`Backend::widget_scale_factor`] and
-    /// inverts the OS scaling matrix via
-    /// [`crate::logical_pointer_projection`], so the result lines up with the
-    /// logical coordinates Taffy lays out against. Apps hit-test against the
-    /// projected position instead of the raw event coordinate.
+    /// [`Ui`] already applies this to every [`UiEvent::PointerDown`],
+    /// [`UiEvent::PointerMove`], and [`UiEvent::PointerUp`] it dispatches, so
+    /// app code never needs to call it for event coordinates: they arrive in
+    /// the logical space this returns. It stays public for the other sources
+    /// of a raw position — a drag payload, a native handle, a scripted
+    /// physical coordinate — where the scaling still has to be inverted
+    /// explicitly to line the value up with Taffy's targets.
     ///
-    /// On lanes that report a scale of `1.0` (GTK4, Mock) the projection is
-    /// the identity; on a 125 % Win32 display a physical `(125, 250)` maps to
-    /// logical `(100, 200)`.
+    /// It resolves the widget's display scale through
+    /// [`Backend::widget_scale_factor`] and inverts the OS scaling matrix via
+    /// [`crate::logical_pointer_projection`]. On lanes that report a scale of
+    /// `1.0` (GTK4, Cocoa, Mock without a scaled display fixture) the
+    /// projection is the identity; on a 125 % Win32 display a physical
+    /// `(125, 250)` maps to logical `(100, 200)`.
     pub fn logical_pointer_projection(&self, widget_id: WidgetId, x: f32, y: f32) -> (f32, f32) {
         let scale = self.backend.widget_scale_factor(widget_id);
         crate::logical_pointer_projection(x, y, scale)
@@ -4270,6 +4774,7 @@ impl<B: Backend> Ui<B> {
     /// (capacity [`DEFAULT_TASK_QUEUE_CAPACITY`]) wired to the backend's wake
     /// hook; later calls return clones of the same handle. See the
     /// [`crate::async_ui`] module docs for the worker/UI-thread contract.
+    #[cfg(feature = "async")]
     pub fn task_proxy(&mut self) -> UiProxy {
         if self.task_channel.is_none() {
             let (proxy, receiver) =
@@ -4293,10 +4798,12 @@ impl<B: Backend> Ui<B> {
     /// commands still queued are discarded without being applied. Call
     /// `shutdown` after the final [`Ui::drain_task_commands`] when you need
     /// to know whether any worker commit was lost.
+    #[cfg(feature = "async")]
     pub fn shutdown(mut self) -> usize {
         self.discard_pending_tasks()
     }
 
+    #[cfg(feature = "async")]
     fn discard_pending_tasks(&mut self) -> usize {
         let mut discarded = 0;
         if let Some((_, receiver)) = self.task_channel.take() {
@@ -4317,6 +4824,7 @@ impl<B: Backend> Ui<B> {
     /// commands queue `UiEvent::Task` notifications for the next `wait_event`
     /// / `poll_event` call. The event functions call this automatically; call
     /// it directly before screenshots or assertions.
+    #[cfg(feature = "async")]
     pub fn drain_task_commands(&mut self) -> TaskDrainReport {
         let mut report = TaskDrainReport::default();
 
@@ -4387,6 +4895,7 @@ impl<B: Backend> Ui<B> {
     /// Records one command's outcome, emitting the dead-letter event for
     /// widget commands that did not apply (ASYNC-009, B-527): counting them
     /// in `rejected` alone hid teardown races from applications.
+    #[cfg(feature = "async")]
     fn note_task_outcome(
         &mut self,
         command: &TaskCommand,
@@ -4422,10 +4931,11 @@ impl<B: Backend> Ui<B> {
     /// here and never surfaces to application code.
     pub fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
+            #[cfg(feature = "async")]
             self.drain_task_commands();
             self.flush_layout_roots();
             if let Some(event) = self.pending_events.pop_front() {
-                return Ok(event);
+                return Ok(self.project_pointer(event));
             }
 
             let event = self.backend.wait_event()?;
@@ -4436,12 +4946,13 @@ impl<B: Backend> Ui<B> {
             // Commands posted while we were blocked outrank the event we
             // just observed: return their notifications first and keep the
             // backend event queued for the next call.
+            #[cfg(feature = "async")]
             self.drain_task_commands();
             if let Some(task_event) = self.pending_events.pop_front() {
                 self.pending_events.push_back(event);
-                return Ok(task_event);
+                return Ok(self.project_pointer(task_event));
             }
-            return Ok(event);
+            return Ok(self.project_pointer(event));
         }
     }
 
@@ -4451,17 +4962,51 @@ impl<B: Backend> Ui<B> {
     /// pending. The internal `TasksPending` wake marker is consumed here.
     pub fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         loop {
+            #[cfg(feature = "async")]
             self.drain_task_commands();
             self.flush_layout_roots();
             if let Some(event) = self.pending_events.pop_front() {
-                return Ok(Some(event));
+                return Ok(Some(self.project_pointer(event)));
             }
 
             match self.backend.poll_event()? {
                 Some(UiEvent::TasksPending) => continue,
-                other => return Ok(other),
+                Some(event) => return Ok(Some(self.project_pointer(event))),
+                None => return Ok(None),
             }
         }
+    }
+
+    /// Projects a pointer event's coordinates onto the logical (96-DPI) space
+    /// every app hit-tests against (EVENT-009, B-526).
+    ///
+    /// Applied once per event, on the single path out of `Ui` — every
+    /// `wait_event`/`poll_event` return and therefore every dispatch API and
+    /// runner. Non-pointer events pass through untouched. See
+    /// [`UiEvent::PointerDown`] for the contract and
+    /// [`Self::logical_pointer_projection`] for the conversion itself.
+    fn project_pointer(&mut self, mut event: UiEvent) -> UiEvent {
+        if let UiEvent::PopupDismissed { widget_id, .. } = &event {
+            self.hidden_widgets.insert(*widget_id);
+        }
+        match &mut event {
+            UiEvent::PointerDown {
+                widget_id, x, y, ..
+            }
+            | UiEvent::PointerMove { widget_id, x, y }
+            | UiEvent::PointerUp {
+                widget_id, x, y, ..
+            } => self.project_axes(*widget_id, x, y),
+            _ => {}
+        }
+        event
+    }
+
+    /// Projects one pointer position onto the logical space.
+    fn project_axes(&self, widget_id: WidgetId, x: &mut f32, y: &mut f32) {
+        let (logical_x, logical_y) = self.logical_pointer_projection(widget_id, *x, *y);
+        *x = logical_x;
+        *y = logical_y;
     }
 
     /// Drains queued events, running registered callbacks and invoking `handler`.
@@ -4563,6 +5108,90 @@ impl<B: Backend> Ui<B> {
         }
     }
 
+    /// Runs the application event loop until it closes, with an optional
+    /// autoclose budget (MACOS-EX-003b, B-1005).
+    ///
+    /// `budget == None` is exactly [`Self::run_until_closed`]: the loop parks
+    /// in `wait_event` with no polling and returns once a
+    /// [`UiEvent::WindowClosed`] arrives. With `Some(budget)` the loop polls
+    /// ([`Self::poll_event`] plus a [`crate::autoclose::BOUNDED_POLL_INTERVAL`]
+    /// sleep) and returns as soon as one of three things happens: the window
+    /// closed, the handler answered [`LoopFlow::Exit`], or the budget elapsed
+    /// — see [`RunStop`] for which.
+    ///
+    /// This is the library half of the `NGRS_<APP>_AUTOCLOSE_MS` contract the
+    /// example-level hook established (B-442): an unattended capture run must
+    /// end by itself, because the runner's `TERM` can only ever be reported as
+    /// a hang. The budget itself is resolved by
+    /// [`crate::autoclose::from_env`], which the `nrg` facade's `app::run`
+    /// calls for you.
+    ///
+    /// # Ordering
+    ///
+    /// The same pre-handler treatment as [`Self::dispatch_events`] applies
+    /// (layout-root recompute, focus bookkeeping, then the callbacks
+    /// registered through `Ui::on_*`), and events produced by the handler are
+    /// queued rather than dropped — except that a stop leaves anything still
+    /// queued undelivered, exactly like [`Self::run_until_closed`].
+    pub fn run_bounded<F>(&mut self, budget: Option<Duration>, mut handler: F) -> GuiResult<RunStop>
+    where
+        F: FnMut(UiEvent),
+    {
+        self.run_bounded_with(budget, |_ui, event| {
+            handler(event);
+            Ok(LoopFlow::Continue)
+        })
+    }
+
+    /// [`Self::run_until_closed_with`], bounded by an optional autoclose
+    /// budget (MACOS-EX-003b, B-1005).
+    ///
+    /// Drop-in for the `&mut Ui` runner: without a budget it forwards to
+    /// [`Self::run_until_closed_with`] unchanged, so the blocking,
+    /// callback-first semantics stay the library's. With a budget it drives
+    /// the public [`Self::dispatch_events_with`] pump and stops on the first
+    /// of a [`UiEvent::WindowClosed`], a [`LoopFlow::Exit`] from the handler,
+    /// or the elapsed budget, reporting which through [`RunStop`].
+    pub fn run_bounded_with<F>(
+        &mut self,
+        budget: Option<Duration>,
+        mut handler: F,
+    ) -> GuiResult<RunStop>
+    where
+        F: FnMut(&mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        let Some(budget) = budget else {
+            self.run_until_closed_with(handler)?;
+            return Ok(RunStop::WindowClosed);
+        };
+
+        let started = Instant::now();
+        loop {
+            let mut stop = None;
+            self.dispatch_events_with(|ui, event| {
+                let closed = matches!(event, UiEvent::WindowClosed { .. });
+                let flow = handler(ui, event)?;
+                if closed {
+                    stop = Some(RunStop::WindowClosed);
+                } else if flow == LoopFlow::Exit {
+                    stop = Some(RunStop::Exit);
+                }
+                if stop.is_some() {
+                    return Ok(LoopFlow::Exit);
+                }
+                Ok(LoopFlow::Continue)
+            })?;
+
+            if let Some(stop) = stop {
+                return Ok(stop);
+            }
+            if started.elapsed() >= budget {
+                return Ok(RunStop::TimedOut);
+            }
+            std::thread::sleep(crate::autoclose::BOUNDED_POLL_INTERVAL);
+        }
+    }
+
     /// Runs the application event loop with typed message routing.
     ///
     /// Each event is translated through `routes` (ignore-by-default); when a
@@ -4571,6 +5200,7 @@ impl<B: Backend> Ui<B> {
     /// [`Self::run_until_closed_with`]. The loop ends after the handler sees
     /// a `WindowClosed` event, or early when the handler returns
     /// [`LoopFlow::Exit`].
+    #[cfg(feature = "routes")]
     pub fn run_routed<M, F>(&mut self, routes: &Routes<M>, mut handler: F) -> GuiResult<()>
     where
         M: Clone + 'static,
@@ -4587,6 +5217,7 @@ impl<B: Backend> Ui<B> {
     /// Like [`Self::dispatch_events_with`], but each event is translated
     /// through `routes` first. Returns the number of dispatched events
     /// (routed or ignored).
+    #[cfg(feature = "routes")]
     pub fn dispatch_routed<M, F>(&mut self, routes: &Routes<M>, mut handler: F) -> GuiResult<usize>
     where
         M: Clone + 'static,
@@ -4889,10 +5520,14 @@ impl<B: Backend> Ui<B> {
     where
         F: FnMut(&mut Self, UiEvent) -> GuiResult<LoopFlow>,
     {
+        #[cfg(feature = "async")]
         self.drain_task_commands();
         let event = match self.pending_events.pop_front() {
-            Some(event) => Some(event),
-            None => self.backend.e2e_poll_event()?,
+            Some(event) => Some(self.project_pointer(event)),
+            None => self
+                .backend
+                .e2e_poll_event()?
+                .map(|event| self.project_pointer(event)),
         };
         let Some(event) = event else {
             return Ok(None);
@@ -5373,6 +6008,264 @@ mod tests {
     }
 
     #[test]
+    fn run_bounded_without_a_budget_matches_the_unbounded_runner() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Bounded"))
+            .expect("window should be created");
+        ui.show(window).expect("show window");
+        ui.backend_mut()
+            .push_event(UiEvent::WindowClosed { widget_id: window });
+
+        let stop = ui
+            .run_bounded_with(None, |_ui, _event| Ok(LoopFlow::Continue))
+            .expect("runner should stop on the queued close");
+
+        assert_eq!(stop, RunStop::WindowClosed);
+    }
+
+    #[test]
+    fn run_bounded_with_stops_on_exit_and_on_the_budget() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Bounded"))
+            .expect("window should be created");
+        ui.show(window).expect("show window");
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: window });
+
+        let exit = ui
+            .run_bounded_with(Some(Duration::from_secs(5)), |_ui, event| {
+                Ok(if matches!(event, UiEvent::Clicked { .. }) {
+                    LoopFlow::Exit
+                } else {
+                    LoopFlow::Continue
+                })
+            })
+            .expect("runner should stop on Exit");
+        assert_eq!(exit, RunStop::Exit, "an explicit exit beats the budget");
+
+        // Nothing is queued on the Mock backend, so only the budget can end
+        // this run — the capture-host case the bound exists for.
+        let started = Instant::now();
+        let timed_out = ui
+            .run_bounded_with(Some(Duration::from_millis(20)), |_ui, _event| {
+                panic!("no event should arrive")
+            })
+            .expect("runner should return once the budget elapses");
+        assert_eq!(timed_out, RunStop::TimedOut);
+        assert!(
+            started.elapsed() >= Duration::from_millis(20),
+            "the budget, not an event, ended the run"
+        );
+    }
+
+    #[test]
+    fn run_bounded_with_returns_immediately_on_a_zero_budget() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Bounded"))
+            .expect("window should be created");
+        ui.show(window).expect("show window");
+
+        let started = Instant::now();
+        let stop = ui
+            .run_bounded_with(Some(Duration::ZERO), |_ui, _event| {
+                panic!("no event should arrive")
+            })
+            .expect("runner should return at once");
+        assert_eq!(stop, RunStop::TimedOut);
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "a zero budget never sleeps through a poll interval"
+        );
+    }
+
+    #[test]
+    fn run_bounded_dispatches_events_and_reports_the_timeout() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Bounded"))
+            .expect("window should be created");
+        ui.show(window).expect("show window");
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: window });
+
+        let mut seen = 0;
+        let stop = ui
+            .run_bounded(Some(Duration::from_millis(20)), |_event| seen += 1)
+            .expect("runner should return once the budget elapses");
+
+        assert_eq!(stop, RunStop::TimedOut, "the queued click is not a close");
+        assert_eq!(seen, 1, "queued events are still dispatched");
+    }
+
+    #[test]
+    fn pointer_events_are_projected_onto_the_logical_space() {
+        use crate::displays::{DisplayInfo, DisplayRect};
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Pointer"))
+            .expect("window should be created");
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created");
+        ui.attach(window, canvas).expect("attach canvas");
+        ui.show(window).expect("show window");
+
+        // No display fixture: the lane reports the identity, so logical
+        // coordinates arrive untouched.
+        ui.backend_mut().push_event(UiEvent::PointerMove {
+            widget_id: canvas,
+            x: 100.0,
+            y: 200.0,
+        });
+        assert_eq!(
+            ui.poll_event().expect("poll should succeed"),
+            Some(UiEvent::PointerMove {
+                widget_id: canvas,
+                x: 100.0,
+                y: 200.0,
+            })
+        );
+
+        // A 125 % display fixture makes the Mock simulate a physical-pixel
+        // lane: every pointer event is divided before the app sees it, so
+        // hit-testing lines up with Taffy's logical targets (EVENT-009).
+        ui.backend_mut().set_displays(vec![DisplayInfo::new(
+            1,
+            "mock-primary",
+            DisplayRect::new(0, 0, 1920, 1080),
+            DisplayRect::new(0, 0, 1920, 1040),
+            1.25,
+            true,
+        )]);
+        for (physical, logical) in [
+            (
+                UiEvent::PointerDown {
+                    widget_id: canvas,
+                    x: 125.0,
+                    y: 250.0,
+                    button: 0,
+                },
+                (100.0, 200.0),
+            ),
+            (
+                UiEvent::PointerMove {
+                    widget_id: canvas,
+                    x: 250.0,
+                    y: 375.0,
+                },
+                (200.0, 300.0),
+            ),
+            (
+                UiEvent::PointerUp {
+                    widget_id: canvas,
+                    x: 62.5,
+                    y: 0.0,
+                    button: 0,
+                },
+                (50.0, 0.0),
+            ),
+        ] {
+            ui.backend_mut().push_event(physical);
+            let delivered = ui
+                .poll_event()
+                .expect("poll should succeed")
+                .expect("the pushed event should be delivered");
+            let (x, y) = match delivered {
+                UiEvent::PointerDown { x, y, .. }
+                | UiEvent::PointerMove { x, y, .. }
+                | UiEvent::PointerUp { x, y, .. } => (x, y),
+                other => panic!("unexpected event: {other:?}"),
+            };
+            assert_eq!(
+                (x, y),
+                logical,
+                "physical input maps onto the logical space"
+            );
+        }
+
+        // Non-pointer events are never touched, even with a scaled fixture.
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window,
+            width: 800,
+            height: 600,
+        });
+        assert_eq!(
+            ui.poll_event().expect("poll should succeed"),
+            Some(UiEvent::WindowResized {
+                widget_id: window,
+                width: 800,
+                height: 600,
+            })
+        );
+    }
+
+    #[test]
+    fn pointer_projection_applies_once_per_event_on_every_delivery_path() {
+        use crate::displays::{DisplayInfo, DisplayRect};
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Pointer"))
+            .expect("window should be created");
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created");
+        ui.attach(window, canvas).expect("attach canvas");
+        ui.show(window).expect("show window");
+        ui.backend_mut().set_displays(vec![DisplayInfo::new(
+            1,
+            "mock-primary",
+            DisplayRect::new(0, 0, 1920, 1080),
+            DisplayRect::new(0, 0, 1920, 1040),
+            2.0,
+            true,
+        )]);
+
+        ui.backend_mut().push_event(UiEvent::PointerMove {
+            widget_id: canvas,
+            x: 200.0,
+            y: 100.0,
+        });
+
+        let mut seen = Vec::new();
+        let dispatched = ui
+            .dispatch_events(|event| seen.push(event))
+            .expect("dispatch should succeed");
+
+        assert_eq!(dispatched, 1);
+        assert_eq!(
+            seen,
+            vec![UiEvent::PointerMove {
+                widget_id: canvas,
+                x: 100.0,
+                y: 50.0,
+            }],
+            "a 200 % display divides exactly once"
+        );
+        assert_eq!(
+            ui.logical_pointer_projection(canvas, 200.0, 100.0),
+            (100.0, 50.0),
+            "the event path and the explicit projection agree"
+        );
+    }
+
+    #[test]
     fn handler_produced_events_are_delivered_not_dropped() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -5412,6 +6305,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "routes")]
     fn dispatch_routed_translates_messages_and_keeps_callback_order() {
         use std::cell::RefCell;
         use std::rc::Rc;
@@ -5478,6 +6372,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "routes")]
     fn run_routed_hands_typed_messages_and_stops_on_exit() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -6744,6 +7639,7 @@ mod tests {
     /// LAYOUT-005: imperative `set_size`, spec-based `create_with` and
     /// declarative `Node::size` authoring must produce the same result.
     #[test]
+    #[cfg(feature = "declarative")]
     fn size_authoring_paths_lay_out_alike() {
         use crate::declarative::{DeclarativeUi, Image as NodeImage, Window as NodeWindow};
 
@@ -8536,6 +9432,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "async")]
     fn task_proxy_applies_queued_mutations_in_fifo_order() {
         use crate::async_ui::TaskDrainReport;
 
@@ -8624,6 +9521,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "async")]
     fn wait_event_applies_commands_and_wakes_on_a_worker_post() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -8657,6 +9555,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "async")]
     fn wake_marker_never_reaches_dispatch_handlers() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -8686,6 +9585,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "async")]
     fn drain_rejects_commands_for_removed_widgets() {
         use crate::async_ui::{TaskAbortReason, TaskCommandKind, TaskDrainReport};
 
@@ -8736,6 +9636,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "async")]
     fn drain_reports_live_refusals_and_keeps_aborts_in_post_order() {
         use crate::async_ui::{TaskAbortReason, TaskCommandKind, TaskDrainReport};
 
@@ -8792,6 +9693,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "async")]
     fn overflowing_task_queue_is_reported_and_recovers() {
         use crate::async_ui::TaskSendError;
 
@@ -8820,6 +9722,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "async")]
     fn posts_fail_closed_after_the_ui_is_dropped() {
         use crate::async_ui::TaskSendError;
 
@@ -8855,6 +9758,28 @@ mod tests {
 
         let err = ui.set_file_drop_target(WidgetId(9999), true).unwrap_err();
         assert_eq!(err, GuiError::WidgetNotFound(9999));
+    }
+
+    #[test]
+    fn set_file_drop_target_refusal_preserves_spec_and_backend_state() {
+        let backend = CustomMeasuringBackend {
+            reject_file_drop: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("DropWindow")).unwrap();
+
+        assert_eq!(
+            ui.set_file_drop_target(window, true),
+            Err(GuiError::UnsupportedCapability("drag_file_drop".to_owned()))
+        );
+        assert!(!ui.widget(window).unwrap().file_drop_target);
+        assert!(!ui.backend().created.get(&window).unwrap().file_drop_target);
+
+        ui.backend_mut().reject_file_drop = false;
+        ui.set_file_drop_target(window, true).unwrap();
+        assert!(ui.widget(window).unwrap().file_drop_target);
+        assert!(ui.backend().created.get(&window).unwrap().file_drop_target);
     }
 
     #[test]
@@ -9311,6 +10236,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "async")]
     fn concurrent_task_posts_are_applied_exactly_once_and_in_order() {
         use crate::async_ui::TaskSendError;
         use std::sync::atomic::{AtomicUsize, Ordering};
@@ -9376,6 +10302,7 @@ mod tests {
     /// thread drains. Every token must arrive exactly once, in task order,
     /// and telemetry may drop without ever stranding the state machine.
     #[test]
+    #[cfg(feature = "async")]
     fn lifecycle_tokens_survive_a_saturated_task_queue() {
         use crate::async_ui::{TaskId, TaskSendError};
         use std::sync::mpsc::channel;
@@ -9674,6 +10601,7 @@ mod tests {
     struct CustomMeasuringBackend {
         inner: MockBackend,
         tabs_natural_height: Option<i32>,
+        reject_file_drop: bool,
     }
 
     impl std::ops::Deref for CustomMeasuringBackend {
@@ -9779,6 +10707,12 @@ mod tests {
             target: bool,
         ) -> GuiResult<()> {
             self.inner.set_row_drag(widget_id, source, target)
+        }
+        fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+            if self.reject_file_drop && enabled {
+                return Err(GuiError::UnsupportedCapability("drag_file_drop".to_owned()));
+            }
+            self.inner.set_file_drop_target(widget_id, enabled)
         }
         fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
             self.inner.set_size(widget_id, width, height)
@@ -9974,6 +10908,7 @@ mod tests {
         let backend = CustomMeasuringBackend {
             inner: MockBackend::default(),
             tabs_natural_height: Some(44),
+            reject_file_drop: false,
         };
         let mut ui = Ui::new(backend);
 
@@ -10030,6 +10965,7 @@ mod tests {
         let backend36 = CustomMeasuringBackend {
             inner: MockBackend::default(),
             tabs_natural_height: Some(36),
+            reject_file_drop: false,
         };
         let mut ui36 = Ui::new(backend36);
         let window36 = ui36.create(WidgetKind::Window, Some("w")).expect("window");
@@ -10083,6 +11019,7 @@ mod tests {
         let backend_none = CustomMeasuringBackend {
             inner: MockBackend::default(),
             tabs_natural_height: None,
+            reject_file_drop: false,
         };
         let ui_none = Ui::new(backend_none);
         let tabs_none = WidgetId(42);
@@ -10091,6 +11028,7 @@ mod tests {
         let backend_zero = CustomMeasuringBackend {
             inner: MockBackend::default(),
             tabs_natural_height: Some(0),
+            reject_file_drop: false,
         };
         let ui_zero = Ui::new(backend_zero);
         assert_eq!(ui_zero.min_tabs_height(tabs_none), MIN_TABS_HEIGHT);

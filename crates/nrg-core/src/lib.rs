@@ -45,31 +45,50 @@
 //! ```
 //!
 //! For full platform examples, see the `examples/` directory and `docs/guides/tutorial.md`.
+//!
+//! # Module features
+//!
+//! Defaults select `full`, preserving the complete API. A no-default consumer
+//! keeps the widget model, `Ui`, layout, accessibility, focus, and backend
+//! contract while selecting module features explicitly. Display capability
+//! reporting and pointer-scale projection remain part of that contract;
+//! `displays` enables enumeration types/methods and display-change events.
+//! The `mock` feature exposes the embedded test backend and implies `displays`.
 
 pub mod access;
 pub mod advanced;
 pub mod artprov;
+#[cfg(feature = "async")]
 pub mod async_ui;
+pub mod autoclose;
 #[doc(hidden)]
 pub mod backend_support;
+#[cfg(feature = "bindings")]
 pub mod bindings;
+#[cfg(feature = "declarative")]
 pub mod declarative;
+pub mod drag;
 pub mod displays;
 pub mod error;
 pub mod events;
 
 pub mod focus;
+#[cfg(feature = "i18n")]
 pub mod i18n;
 pub mod menus;
 pub mod pickers;
 pub mod properties;
+#[cfg(feature = "routes")]
 pub mod routes;
 pub mod state;
 pub mod theme;
+pub mod timer;
 pub mod toolbar;
 pub mod tray;
 pub mod ui;
 pub mod widgets;
+pub mod windowing;
+#[cfg(feature = "window-state")]
 pub mod window_state;
 
 pub use access::{AccessibilitySpec, AccessibilityState, AccessibleAction, AccessibleRole};
@@ -80,13 +99,22 @@ pub use advanced::{
 #[cfg(feature = "property-grid")]
 pub use advanced::{BatchReport, BatchScope, PropertyGridBackend, PropertyGridCapabilities};
 pub use artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
+#[cfg(feature = "async")]
 pub use async_ui::{
     TaskClass, TaskCommand, TaskDrainReport, TaskEvent, TaskId, TaskSendError, TaskToken, UiProxy,
     DEFAULT_TASK_QUEUE_CAPACITY,
 };
+pub use autoclose::Autoclose;
+#[cfg(feature = "bindings")]
 pub use bindings::Bindings;
-pub use displays::{logical_pointer_projection, DisplayCapabilities, DisplayInfo, DisplayRect};
+pub use displays::{logical_pointer_projection, DisplayCapabilities};
+#[cfg(feature = "displays")]
+pub use displays::{DisplayInfo, DisplayRect};
 pub use error::{GuiError, GuiResult};
+pub use drag::{
+    DragCapabilities, DragPayload, DragPayloadKind, DragSessionId, DragSourceOptions,
+    DragTargetOptions, DropCancelReason, DropEffect, MAX_DRAG_PAYLOAD_BYTES,
+};
 pub use events::{AccessibleNotification, UiEvent};
 pub use focus::{default_focusable, is_focusable};
 pub use menus::{MenuId, MenuItemId};
@@ -99,18 +127,20 @@ pub use properties::{
     PropertyEvent, PropertyId, PropertyModel, PropertyNode, PropertyNodeKind, PropertyResult,
     PropertyRow, PropertyValue,
 };
+#[cfg(feature = "routes")]
 pub use routes::Routes;
 pub use taffy;
 pub use theme::{
     HighContrastPreset, Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing,
     ThemeTypography,
 };
+pub use timer::{TimerCapabilities, TimerFire, TimerId, TimerSpec, TimerStopPolicy};
 pub use toolbar::{
     ToolDisplay, ToolId, ToolInteraction, ToolSpec, ToolUpdate, ToolbarError, ToolbarItem,
     ToolbarOrientation,
 };
 pub use tray::{TrayEvent, TrayIconId, TrayIconSpec};
-pub use ui::{Backend, Capability, InputMode, LoopFlow, Operation, Ui, VulkanCanvasHandle};
+pub use ui::{Backend, Capability, InputMode, LoopFlow, Operation, RunStop, Ui, VulkanCanvasHandle};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
@@ -118,6 +148,11 @@ pub use widgets::{
     ImageFit, LabelAlignment, LabelWrap, LabelWrapMode, RichTextImage, RowDelta, RowKey, RowSet,
     TextRun, TextStyle, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
+pub use windowing::{
+    AnchorEdge, PopupDismissReason, ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy,
+    WindowOptions, WindowPlacement, WindowRole, WindowShape,
+};
+#[cfg(feature = "window-state")]
 pub use window_state::{
     clamp_to_displays, get_window_state_path, load_window_geometry_from_path,
     save_window_geometry_to_path, RectGeometry, WindowGeometry, WindowShowState,
@@ -135,10 +170,10 @@ pub use window_state::{
 //
 // See `crates/nrg-core/Cargo.toml` dev-dependency note and the CI step that
 // runs `cargo check -p nrg-core --all-targets`.
-#[cfg(test)]
+#[cfg(any(test, feature = "mock"))]
 extern crate self as nrg_core;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "mock"))]
 #[doc(hidden)]
 // The included source is `nrg-mock`'s, so its `#[cfg(feature = "e2e")]` gates
 // are never expected in this crate's feature set; they stay disabled here.

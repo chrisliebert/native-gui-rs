@@ -13,7 +13,7 @@ include = [
 ]
 
 [dependencies]
-nrg-core = { workspace = true }
+nrg-core = { workspace = true, default-features = false, features = ["displays"] }
 taffy = { workspace = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

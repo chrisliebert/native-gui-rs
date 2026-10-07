@@ -228,24 +228,45 @@ fn refresh_recent_list<B: Backend>(
 fn refresh_recent_menu<B: Backend>(
     ui: &mut Ui<B>,
     menu: nrg::MenuId,
+    status: WidgetId,
     item_ids: &mut Vec<nrg::MenuItemId>,
     item_paths: &mut std::collections::HashMap<nrg::MenuItemId, String>,
     recent: &notepad_core::RecentFiles,
 ) {
-    for item_id in item_ids.drain(..) {
-        if ui.remove_menu_item(item_id).is_err() {
-            return;
-        }
-    }
-    item_paths.clear();
+    let update: GuiResult<()> = (|| {
+        let paths: Vec<String> = recent
+            .files()
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect();
 
-    for path in recent.files() {
-        let label = path.display().to_string();
-        let Ok(item_id) = ui.insert_menu_item(menu, item_ids.len(), &label) else {
-            return;
-        };
-        item_paths.insert(item_id, label);
-        item_ids.push(item_id);
+        for (index, path) in paths.iter().take(item_ids.len()).enumerate() {
+            let item_id = item_ids[index];
+            ui.set_menu_item_text(item_id, path)?;
+            item_paths.insert(item_id, path.clone());
+        }
+
+        for (index, path) in paths.iter().enumerate().skip(item_ids.len()) {
+            let item_id = ui.insert_menu_item(menu, index, path)?;
+            item_ids.push(item_id);
+            item_paths.insert(item_id, path.clone());
+        }
+
+        while item_ids.len() > paths.len() {
+            let item_id = *item_ids.last().expect("length checked");
+            ui.remove_menu_item(item_id)?;
+            item_ids.pop();
+            item_paths.remove(&item_id);
+        }
+        Ok(())
+    })();
+
+    if let Err(err) = update {
+        let message = format!("Recent menu update failed: {err}");
+        eprintln!("{message}");
+        if let Err(report_err) = ui.set_text(status, &message) {
+            eprintln!("{message}; also failed to update status: {report_err}");
+        }
     }
 }
 
@@ -442,6 +463,7 @@ fn main() {
     refresh_recent_menu(
         &mut ui,
         recent_menu,
+        status_label,
         &mut recent_menu_items,
         &mut recent_menu_paths,
         &recent,
@@ -748,6 +770,7 @@ fn main() {
             refresh_recent_menu(
                 &mut ui,
                 recent_menu,
+                status_label,
                 &mut recent_menu_items,
                 &mut recent_menu_paths,
                 &recent,
@@ -767,6 +790,7 @@ fn main() {
                     refresh_recent_menu(
                         &mut ui,
                         recent_menu,
+                        status_label,
                         &mut recent_menu_items,
                         &mut recent_menu_paths,
                         &recent,
@@ -825,6 +849,7 @@ fn main() {
                     refresh_recent_menu(
                         &mut ui,
                         recent_menu,
+                        status_label,
                         &mut recent_menu_items,
                         &mut recent_menu_paths,
                         &recent,
@@ -850,6 +875,7 @@ fn main() {
                     refresh_recent_menu(
                         &mut ui,
                         recent_menu,
+                        status_label,
                         &mut recent_menu_items,
                         &mut recent_menu_paths,
                         &recent,
@@ -875,6 +901,7 @@ fn main() {
                     refresh_recent_menu(
                         &mut ui,
                         recent_menu,
+                        status_label,
                         &mut recent_menu_items,
                         &mut recent_menu_paths,
                         &recent,

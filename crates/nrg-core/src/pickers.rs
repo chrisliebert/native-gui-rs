@@ -516,21 +516,24 @@ mod tests {
         );
         data.validate().unwrap();
 
-        // A crafted document with too many entries fails validation.
-        let mut json = serde_json::to_value(&data).unwrap();
-        json.get_mut("custom")
-            .unwrap()
-            .as_array_mut()
-            .unwrap()
-            .push(serde_json::json!({"r": 0, "g": 0, "b": 0, "a": 255}));
-        let crafted: ColorDialogData = serde_json::from_value(json).unwrap();
-        assert_eq!(
-            crafted.validate(),
-            Err(PickerError::TooManyCustomColors {
-                count: MAX_CUSTOM_COLORS + 1,
-                max: MAX_CUSTOM_COLORS,
-            })
-        );
+        #[cfg(feature = "serde")]
+        {
+            // A crafted document with too many entries fails validation.
+            let mut json = serde_json::to_value(&data).unwrap();
+            json.get_mut("custom")
+                .unwrap()
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({"r": 0, "g": 0, "b": 0, "a": 255}));
+            let crafted: ColorDialogData = serde_json::from_value(json).unwrap();
+            assert_eq!(
+                crafted.validate(),
+                Err(PickerError::TooManyCustomColors {
+                    count: MAX_CUSTOM_COLORS + 1,
+                    max: MAX_CUSTOM_COLORS,
+                })
+            );
+        }
     }
 
     #[test]

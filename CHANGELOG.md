@@ -7,6 +7,16 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Action showcase (B-1038, epic B-1037): example apps now document every
+  user-facing action with its own screenshot on rich sample data. Tours in
+  `apps/nrg-examples/examples/common/showcase_*.rs` replay real `UiEvent`s;
+  `tests/showcase_tours.rs` proves each step on Mock and fails on any menu item
+  or button without a step; `NGRS_SHOWCASE_STEP=<id>` starts a native binary in
+  that action's result state, `scripts/capture_macos_screenshots.sh --showcase`
+  captures each step, and `update_screenshot_gallery.py` generates
+  `docs/showcase/`. Pilots: SQLite Explorer (21 actions on a new six-table
+  Northwind Outfitters database) and CSV Workbench (15 actions on a bundled
+  120-deal `sales_pipeline.csv`).
 - Documentation data visualizations (B-1044): five accessible SVG snapshots
   cover release executable size, all five launch samples per comparator, Mock
   layout ranges, widget-graph heap growth, and configured CI test levels.
@@ -35,6 +45,19 @@ The format is based on Keep a Changelog.
 - Linux gallery coverage (B-968, B-972): re-shot six assets that no longer matched current code (`gui_calendar_planner`, `gui_download_manager`, `gui_folder_watcher`, `gui_process_monitor`, `gui_spreadsheet`, `gui_taborder`), captured ten previously-pending cells including `gui_tray_icon`, and extended `scripts/capture_linux_screenshots.sh`'s app list; Linux coverage is now 71/73.
 
 ### Fixed
+- CSV Workbench: pasting right after an import failed with "paste cannot add
+  rows or columns" because the record total was still provisional; paste now
+  finishes indexing first, as filter/sort/validate/export already did (B-1038).
+- macOS capture lane: a region-grab fallback could save another app's pixels
+  when the example window was covered; it now runs only while the example is
+  confirmed frontmost (B-1038).
+- The rendered starter template explicitly selects `mock` and `routes` with
+  defaults disabled, preserving its cfg-free native/headless entry point after
+  module slicing. Tutorial, installation and book manifests now match the
+  actual dependency graph (B-1045).
+- Cocoa generic file-drop enabling now explicitly refuses with
+  `UnsupportedCapability("drag_file_drop")` instead of accepting an inert flag
+  (B-1036). Native file-delivery support remains pending under CAP-009.
 - Cocoa shared layout precedence (B-1035): computed frames now use the existing
   layout-specific backend methods instead of being overwritten by automatic
   flow or split-divider positioning. Native frame equality is verified across

@@ -4,6 +4,10 @@
 //! bounded query execution with cancellation, paginated tabular results with sortable columns,
 //! and schema diagram preview.
 //!
+//! Opens the Northwind Outfitters showcase database. `NGRS_SHOWCASE_LIST=1`
+//! prints the documented actions; `NGRS_SHOWCASE_STEP=<id>` (for example
+//! `er-diagram`) starts in that action's result state (B-1038).
+//!
 //! Run with:
 //! - Linux: `cargo run --features gtk-backend --example gui_sqlite_explorer`
 //! - Windows: `cargo run --features windows-backend --example gui_sqlite_explorer`
@@ -30,6 +34,23 @@ mod sqlite_explorer;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+#[path = "common/showcase_sqlite.rs"]
+mod showcase_sqlite;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
 use nrg::{GuiResult, Ui, UiEvent};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -44,10 +65,31 @@ use sqlite_explorer::SqliteExplorerApp;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() -> GuiResult<()> {
+    // B-1038: NGRS_SHOWCASE_LIST prints the action catalog; NGRS_SHOWCASE_STEP
+    // replays one documented action before the first frame.
+    let tour = showcase_sqlite::tour();
+    let step = match showcase::mode_from_env() {
+        showcase::Mode::List => {
+            showcase::print_step_ids(&tour);
+            return Ok(());
+        }
+        showcase::Mode::Step(id) => Some(id),
+        showcase::Mode::Normal => None,
+    };
+
     let backend = platform_backend::make_backend("SqliteExplorer")?;
     let mut ui = Ui::new(backend);
-    let mut app = SqliteExplorerApp::new();
+    let mut app = SqliteExplorerApp::with_sample(showcase_sqlite::create_showcase_database);
     let window = app.build(&mut ui)?;
+
+    if let Some(id) = step {
+        let step = tour.step(&id).ok_or_else(|| {
+            nrg::GuiError::Backend(format!("gui_sqlite_explorer: unknown showcase step '{id}'"))
+        })?;
+        showcase::replay(&mut app, &mut ui, step, |app, ui, event| {
+            app.handle_event(ui, event)
+        })?;
+    }
 
     ui.set_size(window, 1024, 700)?;
     ui.set_layout_root(window)?;

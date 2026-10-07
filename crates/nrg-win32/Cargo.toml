@@ -13,13 +13,16 @@ include = [
 ]
 
 [dependencies]
-nrg-core = { workspace = true }
+nrg-core = { workspace = true, default-features = false, features = ["displays"] }
 taffy = { workspace = true }
 windows = { workspace = true }
 windows-core = { workspace = true }
+
+[dev-dependencies]
+# Declarative widget-tree contracts are test-only, not backend requirements.
+nrg-core = { workspace = true, default-features = false, features = ["declarative"] }
 
 [features]
 default = []
 property-grid = ["nrg-core/property-grid"]
 e2e = []
-

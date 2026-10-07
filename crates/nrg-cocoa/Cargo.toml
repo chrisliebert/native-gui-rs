@@ -13,7 +13,7 @@ include = [
 ]
 
 [dependencies]
-nrg-core = { workspace = true }
+nrg-core = { workspace = true, default-features = false, features = ["displays"] }
 objc2 = { workspace = true }
 objc2-foundation = { workspace = true }
 objc2-app-kit = { workspace = true }

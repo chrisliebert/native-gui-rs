@@ -1,11 +1,16 @@
 use crate::WidgetId;
 use crate::{MenuId, MenuItemId};
+use crate::drag::{DragPayload, DragPayloadKind, DragSessionId, DropCancelReason, DropEffect};
 
+#[cfg(feature = "async")]
 use crate::async_ui::TaskEvent;
+#[cfg(feature = "displays")]
 use crate::displays::DisplayInfo;
 use crate::pickers::{FontDescriptor, FontEffects, Rgba};
 use crate::theme::ThemeMode;
+use crate::timer::TimerId;
 use crate::toolbar::ToolId;
+use crate::windowing::PopupDismissReason;
 
 /// Dynamic accessibility updates requested by the shared UI layer.
 ///
@@ -248,6 +253,43 @@ pub enum UiEvent {
         text: String,
         offset: Option<usize>,
     },
+    /// A text/custom-MIME drag session began on a configured source.
+    DragSessionStarted {
+        widget_id: WidgetId,
+        session: DragSessionId,
+        kinds: Vec<DragPayloadKind>,
+    },
+    /// A drag session entered a configured target with compatible MIME kinds.
+    DragEntered {
+        target: WidgetId,
+        session: DragSessionId,
+        position: (i32, i32),
+        offered: Vec<String>,
+    },
+    /// The pointer moved over the current drag target.
+    DragMoved {
+        target: WidgetId,
+        session: DragSessionId,
+        position: (i32, i32),
+    },
+    /// The pointer left a drag target before drop or cancellation.
+    DragExited {
+        target: WidgetId,
+        session: DragSessionId,
+    },
+    /// A payload was delivered to a compatible target and the session ended.
+    DragDropped {
+        target: WidgetId,
+        session: DragSessionId,
+        position: (i32, i32),
+        payload: DragPayload,
+        effect: DropEffect,
+    },
+    /// A drag session ended without a compatible drop.
+    DragCancelled {
+        session: DragSessionId,
+        reason: DropCancelReason,
+    },
     WindowResized {
         widget_id: WidgetId,
         width: i32,
@@ -263,18 +305,45 @@ pub enum UiEvent {
     WindowClosed {
         widget_id: WidgetId,
     },
+    /// A transient popup session ended because of a user or window-system action.
+    PopupDismissed {
+        widget_id: WidgetId,
+        reason: PopupDismissReason,
+    },
+    /// A timer deadline was serviced on the UI event loop; `elapsed` is
+    /// measured from the original start and `missed` counts coalesced ticks.
+    TimerFired {
+        timer: TimerId,
+        elapsed: std::time::Duration,
+        missed: u32,
+    },
     /// Pointer input on a canvas widget.
+    ///
+    /// Coordinate contract (EVENT-009, B-526): `x` and `y` are **logical**
+    /// (96-DPI) coordinates matching the space Taffy lays the widget out in.
+    /// A lane that receives physical pixels from the OS (Win32 under
+    /// Per-Monitor v2) reports its display scale through
+    /// [`crate::Backend::widget_scale_factor`]; [`crate::Ui`] inverts that
+    /// scaling before dispatch, so app code hit-tests against the same
+    /// coordinate space on every backend. Lanes that already receive logical
+    /// coordinates (GTK4 gestures, Cocoa points, the Mock backend unless a
+    /// display fixture installs a scale) report `1.0` and pass through
+    /// untouched.
     PointerDown {
         widget_id: WidgetId,
         x: f32,
         y: f32,
         button: u8,
     },
+    /// Pointer motion on a canvas widget; see [`UiEvent::PointerDown`] for the
+    /// coordinate contract.
     PointerMove {
         widget_id: WidgetId,
         x: f32,
         y: f32,
     },
+    /// Pointer release on a canvas widget; see [`UiEvent::PointerDown`] for
+    /// the coordinate contract.
     PointerUp {
         widget_id: WidgetId,
         x: f32,
@@ -373,6 +442,7 @@ pub enum UiEvent {
     /// `dpi_change_events` true. The payload is a fresh [`DisplayInfo`] for
     /// the display the window is now on. Informational: apps decide whether
     /// to re-layout or re-query `Ui::displays()`.
+    #[cfg(feature = "displays")]
     DisplayChanged {
         display: DisplayInfo,
     },
@@ -382,6 +452,7 @@ pub enum UiEvent {
     TasksPending,
     /// Background-task lifecycle notification posted through a `UiProxy`.
     /// See `TaskEvent` for the per-task payloads.
+    #[cfg(feature = "async")]
     Task(TaskEvent),
     /// A date was selected in a calendar widget (CAP-024).
     CalendarDateSelected {

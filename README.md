@@ -45,13 +45,18 @@ No public donation checkout is verified or active yet.
 - **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
-cargo add nrg --git https://github.com/chrisliebert/nrg --no-default-features
+cargo add nrg --git https://github.com/chrisliebert/nrg
 ```
 
 `nrg` is the canonical package name (formerly `nrg`), but it is
 not yet published on crates.io. Install from GitHub as shown above; Cargo.lock
 records the resolved Git revision for reproducible builds. Enable the matching
 native backend feature when you are ready to open a window.
+
+Defaults select `full`, including Mock and the optional core modules. For a lean
+consumer, use `--no-default-features` and select a backend explicitly (`mock`,
+`gtk`, `win32`, or `cocoa`) plus only the modules you use, such as `routes` or
+`bindings`. No native backend is enabled by default.
 
 ## What you get
 
@@ -403,7 +408,7 @@ Embedding a GUI into a systems tool, CLI utility, or background daemon should no
 
 - **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2.0 MB` CI budget.
 - **Low runtime overhead:** Operates at **~16 MB RSS** without a multi-process browser engine or heavyweight canvas backing store.
-- **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false`.
+- **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false, features = ["mock"]`.
 
 See the complete [Embedding Guide](docs/guides/embedding-nrg.md) for target-specific `Cargo.toml` examples, recommended release profiles, and feature cost breakdowns.
 
