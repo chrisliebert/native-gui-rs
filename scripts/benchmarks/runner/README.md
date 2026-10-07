@@ -63,5 +63,11 @@ never become measured results.
 Focused deterministic tests:
 
 ```text
-python3 -m unittest discover -s tests/benchmarks/runner -v
+python3 -m unittest discover -s crates/nrg/tests/benchmarks/runner -v
 ```
+
+The suite resolves imports from the repository root after the workspace split.
+On non-Linux hosts, seven process-instrumentation tests are explicitly skipped;
+portable validation and adapter-state tests still run, including a test proving
+that an unsupported host produces a diagnostic artifact without launching a
+child. The process tests require Linux `/proc` and must run on that lane.
