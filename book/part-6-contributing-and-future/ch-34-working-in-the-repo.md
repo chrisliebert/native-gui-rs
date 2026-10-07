@@ -70,7 +70,8 @@ reason it exists.
    workarounds inside application code. *Why:* every example hacks around a gap
    multiplies the gap; the library absorbs the fix once (Chapter 29 is the case
    study).
-6. **App examples share a backend-agnostic core** in `examples/common/`, with thin
+6. **App examples share a backend-agnostic core** in
+   `apps/nrg-examples/examples/common/`, with thin
    `gui_*` and `mock_*` entry points. *Why:* it is the only structure that keeps
    app logic testable and the examples representative of real library usage (Part V).
 7. **Examples must compile with default features.** CI runs `cargo check
@@ -188,6 +189,36 @@ matrix?). Style debates come last; architecture debates cite the roadmap.
 
 ## Skills: encoded process
 
+### Package-aware MCP verification
+
+The [`ngrs-mcp` server](../../tools/mcp/README.md) exposes backlog coordination,
+verification planning, bounded execution and pure authoring helpers. Its
+workspace-path migration (B-1065) reads examples from
+`apps/nrg-examples/examples/`, discovers the E2E driver in `crates/nrg-mock/`
+and reference suites in `apps/nrg-examples/tests/`, and routes changes by their
+actual crate or app paths. Retired root `src/`, `examples/` and `tests/`
+directories are not fallback resources. A missing source returns an I/O error,
+not an empty success-shaped catalog.
+
+Choose a package explicitly when reproducing a tool's output. The shared Mock
+lane includes `nrg-core`, which is outside the workspace's default members;
+example execution selects `nrg-examples`. These commands mirror the server's
+documented lanes:
+
+```bash
+cargo test -p nrg-core -p nrg-mock -p nrg -p nrg-examples
+cargo run -p nrg-examples --example mock_notepad
+cargo test -p nrg-mock --features e2e --lib
+cargo test -p nrg-examples --features e2e --test e2e_reference_suites
+```
+
+`verification_plan` reports host availability; it does not execute a lane.
+`example_run` accepts only validated `mock_*` examples and never opens an
+interactive native window. Native lanes select the backend package as well
+as the facade. Package-aware dispatch preserves the runner's existing command
+allowlist, timeout, output caps and path guards. A dependency build failure
+still fails the tool; it is not proof that the requested scenario ran.
+
 The repository encodes recurring workflows as skills, each a short document an
 agent or human follows. `.agents/skills/` is the runtime-discovered copy and
 `.github/skills/` is its mirror; the two must stay byte-identical, which
@@ -274,6 +305,8 @@ does not care who (or what) holds the claim — only that one holder owns one ro
 
 *Sources:* `AGENTS.md`, `CONTRIBUTING.md`, `docs/backlog.md`,
 `docs/guides/dev-cycle.md`,
+`tools/mcp/README.md`, `tools/mcp/src/lib.rs`, `tools/mcp/src/verify.rs`,
+`tools/mcp/src/authoring.rs`,
 `scripts/check_backlog.py`, `scripts/check_corruption.py`,
 `scripts/check_content_shrink.py`, `scripts/check_example_coverage.py`,
 `scripts/check_dx_metrics.py`, `.github/skills/*`, `.github/workflows/ci.yml`.

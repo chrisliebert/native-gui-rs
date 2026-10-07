@@ -2,6 +2,20 @@
 
 ## Maintenance updates
 
+### Package-aware MCP dispatch (2026-10-07 UTC, B-1065)
+
+- Chapter 34 and its source map now explain crate/app path routing,
+  package-specific Mock/E2E commands, missing-source errors and the retained
+  allowlist/timeouts/path guards. App-core guidance uses the actual workspace
+  directory rather than the retired root examples directory.
+- The MCP owner explicitly stopped with 82 earlier passing tests and strict
+  Clippy. Independent acceptance is blocked by the live playback lane's
+  incomplete `ImageResourceCapabilities` initializer in Mock (E0063);
+  no coordinator edits were made in that reserved source. These commands are
+  documented dispatch contracts, not a claim that final gates passed.
+- Chapter 34: 2,584 words / 8.6 pages; Part VI: 17.0 pages. Book:
+  118,271 words / 394.2 pages. Book and whitespace checks pass.
+
 ### Mock RGBA resources and motion acceptance (2026-10-07 UTC, B-1048/B-1050)
 
 - Chapters 17/18, Appendix B, the reference, CAP-009/010 and CL-037 now
