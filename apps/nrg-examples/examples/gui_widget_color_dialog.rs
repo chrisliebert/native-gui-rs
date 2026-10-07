@@ -3,7 +3,7 @@
 mod platform_backend;
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-use nrg::{ColorDialogData, GuiResult, LoopFlow, Rgba, Ui, UiEvent, WidgetKind};
+use nrg::{ColorDialogData, ContainerDirection, GuiResult, LoopFlow, Rgba, Ui, UiEvent, WidgetKind};
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn main() {
@@ -13,9 +13,14 @@ fn main() {
     let window = ui
         .create(WidgetKind::Window, Some("ColorDialog widget example"))
         .expect("window should be created");
+    ui.set_size(window, 420, 220).expect("window size");
     let container = ui
         .create(WidgetKind::Container, None)
         .expect("container should be created");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("container direction");
+    ui.set_container_gap(container, 12).expect("container gap");
+    ui.set_container_padding(container, 16).expect("container padding");
     let color_dialog = ui
         .create(WidgetKind::ColorDialog, Some("Choose a color..."))
         .expect("color dialog should be created");

@@ -212,15 +212,35 @@ pub struct Catalog {
     pub entries: Vec<ExampleEntry>,
 }
 
+fn resolve_paths(root: &Path) -> (PathBuf, PathBuf) {
+    let repo = if root.join("docs/screenshots/manifest.json").is_file() {
+        root.to_path_buf()
+    } else if root.join("../../docs/screenshots/manifest.json").is_file() {
+        root.join("../..")
+    } else if root.join("../docs/screenshots/manifest.json").is_file() {
+        root.join("..")
+    } else {
+        root.to_path_buf()
+    };
+    let examples_dir = if repo.join("apps/nrg-examples/examples").is_dir() {
+        repo.join("apps/nrg-examples/examples")
+    } else if root.join("examples").is_dir() {
+        root.join("examples")
+    } else {
+        repo.join("examples")
+    };
+    (repo, examples_dir)
+}
+
 impl Catalog {
     /// Loads the catalog from a repository checkout rooted at `root`.
     pub fn load(root: &Path) -> Self {
-        let examples_dir = root.join("examples");
+        let (repo, examples_dir) = resolve_paths(root);
         let mut entries = Vec::new();
         let mut seen = HashSet::new();
         let available = list_examples(&examples_dir);
 
-        if let Ok(text) = fs::read_to_string(root.join("docs/screenshots/manifest.json")) {
+        if let Ok(text) = fs::read_to_string(repo.join("docs/screenshots/manifest.json")) {
             if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
                 for item in json["entries"].as_array().into_iter().flatten() {
                     let Some(id) = item["id"].as_str() else {
@@ -229,7 +249,7 @@ impl Catalog {
                     if id == SELF_ID || !available.contains(id) || !seen.insert(id.to_owned()) {
                         continue;
                     }
-                    let mut entry = entry_from_source(root, id, &available);
+                    let mut entry = entry_from_source(&examples_dir, id, &available);
                     if let Some(title) = item["title"].as_str() {
                         entry.title = title.to_owned();
                     }
@@ -240,7 +260,7 @@ impl Catalog {
                         entry.summary = description.to_owned();
                     }
                     entry.widget_doc = item["widget_doc"].as_str().map(str::to_owned);
-                    entry.shots = shots_from_manifest(root, &item["platforms"]);
+                    entry.shots = shots_from_manifest(&repo, &item["platforms"]);
                     entries.push(entry);
                 }
             }
@@ -249,7 +269,7 @@ impl Catalog {
         // Examples the manifest does not know yet still get a card.
         for id in &available {
             if id.starts_with("gui_") && id != SELF_ID && !seen.contains(id) {
-                entries.push(entry_from_source(root, id, &available));
+                entries.push(entry_from_source(&examples_dir, id, &available));
             }
         }
 
@@ -327,9 +347,9 @@ fn shots_from_manifest(root: &Path, platforms: &serde_json::Value) -> Vec<Shot> 
         .collect()
 }
 
-fn entry_from_source(root: &Path, id: &str, available: &BTreeSet<String>) -> ExampleEntry {
+fn entry_from_source(examples_dir: &Path, id: &str, available: &BTreeSet<String>) -> ExampleEntry {
     let source =
-        fs::read_to_string(root.join("examples").join(format!("{id}.rs"))).unwrap_or_default();
+        fs::read_to_string(examples_dir.join(format!("{id}.rs"))).unwrap_or_default();
     let about = doc_header(&source);
     let summary = first_sentence(&about)
         .unwrap_or_else(|| format!("Native `{id}` example built on the shared nrg API."));
