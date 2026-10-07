@@ -4204,6 +4204,14 @@ unsafe fn sync_columns(widget_id: WidgetId, table: id) {
                 // model `GridCellEditor::Text` cell. List/tree rows stay
                 // read-only, exactly as before.
                 let _: () = msg_send![cell, setEditable: is_grid];
+                if is_grid {
+                    let _: () = msg_send![cell, setWraps: NO];
+                    let _: () = msg_send![cell, setUsesSingleLineMode: YES];
+                    let _: () = msg_send![
+                        cell,
+                        setLineBreakMode: objc2_app_kit::NSLineBreakMode::ByTruncatingTail
+                    ];
+                }
                 let _: () = msg_send![column, setDataCell: cell];
                 release_object(cell);
                 if let Some(width) = widths.get(&col) {
@@ -6068,6 +6076,11 @@ pub struct NativeGridCellContract {
     pub delegate_allows_edit: bool,
     /// `NSTextFieldCell.isEditable` for the column's data cell.
     pub cell_editable: bool,
+    /// Whether the fixed-height grid cell suppresses multiline wrapping.
+    pub single_line: bool,
+    pub wraps: bool,
+    /// Whether overflow uses AppKit's tail ellipsis mode.
+    pub truncates_tail: bool,
     /// Whether the grid's table can edit: its column data cells are editable
     /// and the delegate registered the per-cell edit gate (B-1014:
     /// `NSTableView` implements no `isEditable` of its own).
@@ -6280,6 +6293,9 @@ impl MacosBackend {
             };
             let delegate_allows_edit = edit_gate_registered && allows == YES;
             let cell_editable: BOOL = msg_send![cell, isEditable];
+            let single_line: BOOL = msg_send![cell, usesSingleLineMode];
+            let wraps: BOOL = msg_send![cell, wraps];
+            let line_break: objc2_app_kit::NSLineBreakMode = msg_send![cell, lineBreakMode];
             // B-1014: `NSTableView` implements no `isEditable`, so the
             // table-level answer is derived from the conditions that actually
             // enable editing - editable column data cells plus a registered
@@ -6314,6 +6330,9 @@ impl MacosBackend {
                 edit_gate_registered,
                 delegate_allows_edit,
                 cell_editable: cell_editable == YES,
+                single_line: single_line == YES,
+                wraps: wraps == YES,
+                truncates_tail: line_break == objc2_app_kit::NSLineBreakMode::ByTruncatingTail,
                 table_editable: table_editable == YES,
                 draws_background: draws_background == YES,
                 background,

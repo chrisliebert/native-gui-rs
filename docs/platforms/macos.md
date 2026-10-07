@@ -401,11 +401,17 @@ item normally. The same variables drive the GTK headless runner.
 
 Main-thread Cocoa regressions are executable examples in the backend crate:
 `cargo run -p nrg-cocoa --example grid_column_refresh_smoke` validates changing
-grid column counts and exact row counts; `dynamic_menu_smoke` validates menu
+grid column counts, exact row counts and fixed-height single-line tail
+truncation; `dynamic_menu_smoke` validates menu
 mutation and subtree removal; `toolbar_accessibility_smoke` reads icon-only
 tool names before and after updates; `tray_live_smoke` checks native image pixels.
 Do not move those AppKit mutations onto libtest worker threads: synchronous
 main-thread notifications can deadlock even with a test mutex (B-1030).
+
+For grid formatting/editing without optional modules, run
+`cargo test -p nrg --test cocoa_contracts --no-default-features --features cocoa-backend`.
+The grid cell contract reads AppKit's single-line, wrapping and tail-ellipsis
+properties after each column rebuild (B-1052); payload text is not rewritten.
 
 `shared_layout_smoke` compares every native frame with its shared Taffy frame
 across resize cycles. Computed geometry owns those nodes; Cocoa's native flow

@@ -1065,6 +1065,10 @@ A captured demo frame is not proof of GPU availability on another host.*
 
 - Kind: `WidgetKind::DataGrid`
 - Purpose: tabular row/column data display.
+- Cocoa fixed-height cells use one line with tail truncation rather than
+  wrapping words into a hidden second line; the stored payload remains intact.
+  Native cell-property readback across column rebuilds is verified by
+  `grid_column_refresh_smoke` (B-1052).
 - Key options: `data_grid_rows`.
 - Common APIs:
   - `Ui::set_data_grid_rows(...)`
