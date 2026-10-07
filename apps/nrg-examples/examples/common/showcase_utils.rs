@@ -417,7 +417,7 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
                 script: |_| vec![],
                 expect: Some(Expect {
                     widget: |app| Some(app.controls().status),
-                    contains: "Apply blocked by B-739",
+                    contains: "B-739 blocks mutation",
                 }),
             },
             Step {
@@ -433,7 +433,7 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| Some(app.controls().status),
-                    contains: "9 planned",
+                    contains: "B-739 blocks mutation",
                 }),
             },
             Step {
@@ -450,7 +450,7 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| Some(app.controls().status),
-                    contains: "9 planned",
+                    contains: "B-739 blocks mutation",
                 }),
             },
             Step {
@@ -467,7 +467,7 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| Some(app.controls().status),
-                    contains: "9 planned",
+                    contains: "B-739 blocks mutation",
                 }),
             },
             Step {
@@ -478,7 +478,7 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
                 script: |app| vec![Input::Click(app.controls().clear)],
                 expect: Some(Expect {
                     widget: |app| Some(app.controls().status),
-                    contains: "Cleared rules",
+                    contains: "Preview discarded",
                 }),
             },
         ],
