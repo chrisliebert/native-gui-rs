@@ -33,6 +33,15 @@ Native follow-ons are B-1046 (windows), B-1047 (MIME drags) and B-1049
 B-1051 own Mock motion and pre-decoded animated-image playback. Those phases
 are still open; completing the foundations did not close their parent epics.
 
+The next bounded portable turn is B-1048 then B-1050. B-1048 reuses one
+`ImageResourceId` identity for CAP-009 preview and CAP-010 frame pixels, owned
+by `Ui` and loaded from validated in-memory RGBA `ImageData`; allocation,
+lookup, release and provider refusals must be deterministic on Mock. No codec,
+filesystem-path substitute or native provider is implied. B-1050 adds only
+`MotionId`/`MotionSpec` and linear progress/finish/cancel behavior on Mock's
+virtual clock, following the CAP-010 decision. Native motion remains typed-
+unsupported, and neither turn ships animated-image playback.
+
 The owning decision records define validation and acceptance. Unsupported
 native phases return named `UnsupportedCapability` errors and do not set
 capability flags until they have lane evidence.
