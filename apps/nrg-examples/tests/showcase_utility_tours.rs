@@ -171,3 +171,4 @@ fn download_manager_tour_replays_with_expected_results() {
         |app, ui, event| app.update(ui, event).map(|_| ()),
     );
 }
+
