@@ -175,6 +175,15 @@ oracle fixture therefore does not complete adapter implementation or support
 a task-performance claim. The remaining native adapters are required before
 the controlled B-775 campaign; Tauri remains B-780.
 
+The [shared Rust W1 core](../../scripts/benchmarks/task-core/README.md)
+(B-1069) now provides typed form computation for the planned native adapters.
+Its diagnostic process matches all 1,065 frozen checkpoints against the
+independent Python oracle: visible invalid values, exact validation errors,
+enabled Save, focus, resize and normalized saved bytes. Invalid records fail
+without mutation. This process emits state snapshots, not measurement markers;
+it creates no window and writes no durable task output. Native controls,
+navigation, persistence and observer evidence remain adapter work.
+
 For Tauri, you include the production frontend and attributable webview renderer,
 GPU and utility services, not just the Rust host. The controlled adapter shares
 Rust computation with nrg and uses bounded batched transfers of visible rows.
