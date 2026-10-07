@@ -8,7 +8,7 @@
 #   cargo run --features gtk-backend     # GTK4 window (Linux)
 #   cargo run --features cocoa-backend   # AppKit window (macOS)
 #
-# No backend is enabled by default, so `cargo run` and `cargo test` work
+# No native backend is enabled by default, so `cargo run` and `cargo test` work
 # everywhere without a display or platform libraries.
 #
 # The empty [workspace] table keeps the template out of any enclosing
@@ -24,8 +24,9 @@ description = "A native GUI application built with nrg"
 
 [dependencies]
 # nrg is not yet published on crates.io; Cargo.lock pins the Git revision.
-# Inside an nrg checkout, use: nrg = { path = "..", default-features = false }
-nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
+# The cfg-free entry point uses both Routes and the headless Mock fallback.
+# Inside a direct child of the checkout, replace git with path = "../crates/nrg".
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["mock", "routes"] }
 
 [features]
 default = []
