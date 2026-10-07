@@ -20,9 +20,9 @@ and the project's single most load-bearing quality instrument.
 ## What Mock is
 
 `crates/nrg-mock/src/lib.rs` implements the same `Backend` trait as Win32 and GTK4 — all of
-it, with no display server, no toolkit, and no unsafe. It is **always compiled**
-(no feature gate), so the default `cargo test` run exercises a real backend, not a
-stub.
+it, with no display server, no toolkit, and no unsafe. The facade's `full`
+default selects `mock`, so default tests exercise a real backend, not a stub.
+A no-default consumer explicitly selects `mock` when it needs this lane.
 
 Its internal model is deliberately simple and inspectable:
 
@@ -50,6 +50,49 @@ diagnostic-placeholder simulation, or 2D-canvas simulation. The fallback policy
 is recorded per widget, `Ui::is_gpu_degraded` reports successful degradation,
 and the 2D path accepts `set_canvas_scene`. This proves shared control flow; it
 does not prove native placeholder pixels or a native GPU driver.
+
+## Window sessions, MIME drags and virtual time
+
+The CAP-008/009/010 foundations use Mock to test behavior before native support
+exists. Window options round-trip through `Ui::set_window_options`; popup
+sessions dismiss once on user/system actions and stay silent for programmatic
+hide/remove/dismiss. Splashes use `WindowRole::Splash` plus `Ui::show`.
+Native window extensions remain B-1046.
+
+Text/custom-MIME drags accept bounded payloads, negotiate target kinds/effects
+and permit one active session. Mock emits ordered phases and exactly one terminal
+drop or cancellation. The old row/file event shapes stay intact. Native
+sessions and typed preview resources remain B-1047/B-1048.
+
+You advance Mock time explicitly, without sleeping. This verified fragment
+mirrors `crates/nrg-core/src/timer.rs`:
+
+```rust
+use std::time::Duration;
+use nrg::{TimerSpec, Ui, UiEvent};
+use nrg::backend::mock::MockBackend;
+
+let mut ui = Ui::new(MockBackend::default());
+let timer = ui.start_timer(TimerSpec {
+    first_delay: Duration::from_millis(10),
+    interval: Some(Duration::from_millis(10)),
+    coalesce: true,
+})?;
+ui.backend_mut().advance_time(Duration::from_millis(35))?;
+assert_eq!(ui.poll_event()?, Some(UiEvent::TimerFired {
+    timer,
+    elapsed: Duration::from_millis(35),
+    missed: 2,
+}));
+ui.cancel_timer(timer)?;
+```
+
+`elapsed` measures time from the start; `missed` excludes the delivered fire.
+Deadlines never fire early. Ordinary queued events take precedence over
+`wait_event` auto-advance, including in scripted nested modal pumps. Widget
+timers follow `Remove` or `RemoveOrHide` cancellation policy and purge pending
+fires on teardown. This proves timing semantics, not native run-loop latency:
+native timers, motion and animated-image playback remain B-1049/B-1050/B-1051.
 
 ## The testing idioms
 

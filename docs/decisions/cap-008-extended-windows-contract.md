@@ -1,11 +1,12 @@
 # CAP-008 contract: extended window capabilities
 
 - **Backlog row:** B-161 (CAP-008), lane L5 (cap-design) of the 2026-09-25 wave-4 dispatch.
-- **Status:** **design contract landed 2026-09-25 - implementation NOT started.** This document is
-  the acceptance contract an implementation row must satisfy. It is filed under `docs/decisions/`
-  per the wave-4 L5 lane scope (the row's hygiene note asked for a doc-first contract; the
-  roadmaps belong to other lanes this wave). No API named here exists in `src/` yet unless
-  section 2 says it does.
+- **Status:** **shared/Mock foundation landed 2026-10-07 (B-1026); native
+  implementation remains B-1046 under B-573.** `windowing.rs` exports the
+  options/capability vocabulary; `Ui` validates options and Mock simulates
+  popup lifecycle and nonblocking splash/effect records. Configure splash
+  through `WindowRole::Splash` and `Ui::show`, not a separate `show_splash`.
+  Native flags remain false. Section 2 is the historical design audit.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`popup`, `splash`, `shaped`; summary rows at
   lines 94-96 and detail rows at lines 167/179/182), `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`,
   `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/async_ui.rs`,

@@ -151,7 +151,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 135 items: 133 methods declared here, the inherited
+/// The trait carries 146 items: 144 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -169,12 +169,12 @@ impl Operation {
 /// | Collections, grids & trees | 15 | list items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
 /// | Presentation & tool strips | 7 | background, tooltip, alert level, image source/fit, toolbar items/orientation |
-/// | System tray & status icons | 5 | tray icon lifecycle, tooltip, context menu, visibility |
-/// | Dialogs & window chrome | 7 | confirm dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable |
-/// | Clipboard, drops & data directory | 6 | clipboard text/image, paste image, app data directory, file/URL/text drop targets |
+/// | System tray & status icons | 6 | tray icon lifecycle, pixels, tooltip, context menu, visibility |
+/// | Dialogs & window chrome | 10 | confirm dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable, extended window capabilities/options, popup dismissal |
+/// | Clipboard, drops & data directory | 9 | clipboard text/image, paste image, app data directory, file/URL/text drop targets, MIME drag capabilities/source/target options |
 /// | Focus & accessibility | 5 | focus/focusable, accessible name/description, post notification |
 /// | Theming & stock art | 9 | theme apply/override/capabilities, system mode/high contrast, stock-art icon set/query, art capabilities |
-/// | Events, tasks & lane introspection | 5 | event polling/blocking, wake hook, advanced-control hosting, backend name |
+/// | Events, tasks & lane introspection | 9 | event polling/blocking, wake hook, advanced-control hosting, backend name, timer capabilities/start/scoped start/cancel |
 /// | Canvas, GPU & displays | 9 | scenes/surfaces, demo cube, GPU fallback/surface capabilities, display capabilities/enumeration/scale |
 /// | Native handles & text measurement | 3 | Vulkan-canvas native handle and its associated type, inherited `measure_text` |
 /// | Screenshot & E2E adapters | 14 | window/widget capture, native readbacks and simulated input, E2E capability/actions/poll |
@@ -184,10 +184,10 @@ impl Operation {
 /// The counts are verified mechanically - from the repository root:
 ///
 /// ```text
-/// python -c "import re;s=open('crates/nrg-core/src/ui.rs',encoding='utf-8').read();b=s.split('pub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('pub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
+/// python -c "import re;s=open('crates/nrg-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 133 fns + 1 assoc type + 1 supertrait fn = 135
+/// It must print `Backend 144 fns + 1 assoc type + 1 supertrait fn = 146
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -5591,6 +5591,48 @@ mod tests {
     use crate::theme::{Theme, ThemeMode, ThemeOverride};
 
     use super::*;
+
+    #[test]
+    fn backend_inventory_matches_declarations_and_group_totals() {
+        let source = include_str!("ui.rs");
+        let body = |declaration| {
+            source
+                .split_once(declaration)
+                .unwrap()
+                .1
+                .split_once("\n}\n")
+                .unwrap()
+                .0
+        };
+        let backend = body("\npub trait Backend: TextMeasure {");
+        let methods = |body: &str| {
+            body.lines()
+                .filter(|line| line.starts_with("    fn ") || line.starts_with("    unsafe fn "))
+                .count()
+        };
+        let declared = methods(backend);
+        let associated = backend.lines().filter(|line| line.starts_with("    type ")).count();
+        let inherited = methods(body("\npub trait TextMeasure {"));
+        let total = declared + associated + inherited;
+        assert!(source.contains(&format!(
+            "/// The trait carries {total} items: {declared} methods declared here"
+        )));
+        assert!(source.contains(&format!(
+            "/// It must print `Backend {declared} fns + {associated} assoc type + {inherited} supertrait fn = {total}"
+        )));
+        let table = source
+            .split_once("/// | Group | Items | Covers |")
+            .unwrap()
+            .1
+            .split_once("/// # Maintenance")
+            .unwrap()
+            .0;
+        let grouped: usize = table
+            .lines()
+            .filter_map(|line| line.split('|').nth(2)?.trim().parse::<usize>().ok())
+            .sum();
+        assert_eq!(grouped, total);
+    }
 
     #[test]
     fn create_attach_show_happy_path() {

@@ -104,6 +104,61 @@ flowchart LR
 *Figure 3: The common create-attach-show path. Hiding preserves identity;
 removing destroys the widget subtree. This is a usage guide, not a formal state machine.*
 
+## Portable window, drag and timer foundations
+
+CAP-008/009/010 now have shared vocabulary and deterministic Mock behavior
+(B-1026/B-1027/B-1028). These APIs are always available, including with defaults
+disabled. Native backends currently report no capabilities for these extensions
+and return typed refusals; this does not remove their existing window, row-drag
+or file-drop behavior.
+
+### Window options and popup sessions (CAP-008)
+
+`Ui::{window_capabilities,set_window_options,window_options,dismiss_popup}`
+operate on `Window` widgets. `WindowOptions` describes role, transient owner,
+screen/anchored placement, decorations, stacking, focus, focus-loss dismissal,
+opacity, rounded shape and show/hide effects. Invalid opacity, radius, missing
+anchors or cyclic ownership fail before changing options.
+
+Mock records options and simulates `PopupDismissed { widget_id, reason }`.
+Configure a splash with `WindowRole::Splash`, no decorations,
+`Stacking::AlwaysOnTop` and `WindowFocusPolicy::NoTake`, then use `Ui::show`;
+there is no separate `show_splash` API. Programmatic hide/remove/dismiss stays
+silent. Native mappings and runtime evidence remain B-1046.
+
+### Text and custom-MIME drag sessions (CAP-009)
+
+`Ui::{drag_capabilities,set_drag_source,set_drag_target_options}` configure
+`DragSourceOptions` and `DragTargetOptions`. Text and custom-MIME payloads are
+bounded to `MAX_DRAG_PAYLOAD_BYTES` (8 MiB); MIME kinds normalize to lowercase.
+Targets declare accepted kinds and a `DropEffect`. Unsupported formats and
+feedback fail explicitly rather than being silently discarded.
+
+Mock supports one active session with ordered `DragSessionStarted`,
+`DragEntered`, `DragMoved`, `DragExited` and exactly one `DragDropped` or
+`DragCancelled`. Existing `DragStarted`, `Dropped` and `FilesDropped` event
+shapes remain unchanged. Native MIME sessions remain B-1047; previews remain
+unavailable pending typed image resources (B-1048), not path substitutes.
+
+### UI timers and virtual time (CAP-010)
+
+`Ui::{timer_capabilities,start_timer,start_widget_timer,cancel_timer}` allocate
+stable `TimerId`s. `TimerSpec` supplies `first_delay`, optional nonzero `interval`
+and `coalesce`. `TimerFired { timer, elapsed, missed }` reports time from start;
+`missed` counts **additional skipped deadlines**, excluding the delivered fire.
+Due notifications order by deadline then id and join the normal FIFO queue.
+
+`TimerStopPolicy::RemoveOrHide` cancels a widget timer on hide or remove;
+`Remove` cancels only on removal. Cancelling an expired one-shot or unknown id
+returns `GuiError::Backend("Timer not found: {id}")`. Mock exposes
+`advance_time(Duration)` and `now()`; `wait_event` advances to the next deadline
+only after ordinary/scripted events drain, including in nested modal loops.
+Native timers return `ui_timer`/`widget_timer` refusals (B-1049).
+Motion callbacks and animated-image playback have not shipped (B-1050/B-1051).
+
+Evidence lives in the tests in `crates/nrg-core/src/{windowing,drag,timer}.rs`
+and the Mock implementation, not in screenshots or native capability flags.
+
 ## Shared option model
 
 Most widgets can use these shared APIs:
