@@ -54,7 +54,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 6.2 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.6 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 11.4 | polished* |
-| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 18.4 | polished* |
+| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 18.7 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.5 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.9 | polished* |
 | 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 5.5 | draft |
@@ -118,7 +118,7 @@ and the planned competitive task benchmark epic with required Tauri and
 large-grid proof-point scope
 (B-769/B-779/B-782; B-770-B-778, B-780/B-781, B-783-B-785):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-117,728 words ≈ **392.4 pages** (`python scripts/check_book.py --pages` is
+117,801 words ≈ **392.7 pages** (`python scripts/check_book.py --pages` is
 authoritative; re-measured 2026-10-07 after the EVENT-009 normalized pointer
 contract sync in Chapters 8/9/14/17 and Appendix B (B-1019), following the
 SAFETY-checker scope resync in Chapters 19/21, the toolbar accessible-name and
@@ -127,7 +127,7 @@ AppKit-exception discipline, shared-layout precedence, and generic file-drop
 refusal sections in Chapter 21 (B-1017/B-1035/B-1036), the foundation/inventory
 sync in Chapters 17/18 and Appendix B (B-1058), and the visualization and CSV
 menu additions (B-1044/B-1056), and declarative Window length-size forwarding
-in Chapter 8 (B-1059)). Per-chapter rows
+in Chapter 8 (B-1059) and native single-line grid cells in Chapter 21 (B-1052)). Per-chapter rows
 and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -147,12 +147,12 @@ Part IV and book totals were re-measured after the additions.
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 38.1 |
 | Part II | 138 | 126.2 |
-| Part III | 104 | 73.8 |
+| Part III | 104 | 74.1 |
 | Part IV | 68 | 64.0 |
 | Part V | 74 | 42.2 |
 | Part VI | 26 | 16.3 |
 | Appendices | 35 | 24.1 |
-| **Total** | **523** | **392.4** |
+| **Total** | **523** | **392.7** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

@@ -662,6 +662,14 @@ afterward would count the same rows twice. `grid_column_refresh_smoke` pins
 shrinking, growing, empty-cell rows and exact native row counts; the actual
 SQLite Explorer Sample: Join action also passed (B-1025).
 
+Fixed-height grid rows must not wrap text into a hidden second line. Cocoa
+sets each grid data cell to single-line mode with wrapping disabled and
+`NSLineBreakMode::ByTruncatingTail`; overflowing values show a tail ellipsis
+without changing the model's text (B-1052). The same column-refresh smoke now
+reads these native properties after every rebuild. Main-thread grid
+formatting/editing contracts and the 52-test Cocoa bridge suite still pass;
+the change is restricted to grid cells, not list/tree row rendering.
+
 Icon-only toolbar tools use `ToolSpec::accessible_name()` for the native
 accessibility label, independently of their empty visible label. The
 `toolbar_accessibility_smoke` example reads the live label on creation and after

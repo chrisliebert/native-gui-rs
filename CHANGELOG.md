@@ -52,6 +52,10 @@ The format is based on Keep a Changelog.
 - Linux gallery coverage (B-968, B-972): re-shot six assets that no longer matched current code (`gui_calendar_planner`, `gui_download_manager`, `gui_folder_watcher`, `gui_process_monitor`, `gui_spreadsheet`, `gui_taborder`), captured ten previously-pending cells including `gui_tray_icon`, and extended `scripts/capture_linux_screenshots.sh`'s app list; Linux coverage is now 71/73.
 
 ### Fixed
+- Cocoa fixed-height DataGrid cells now keep multi-word values on one line
+  and truncate overflow with an ellipsis instead of hiding wrapped text.
+  Native cell-mode readback passes every column-count rebuild; formatting,
+  editing and non-grid row behavior are preserved (B-1052).
 - Declarative Window nodes with two explicit length dimensions now forward
   their requested client size to the backend before show, rather than leaving
   native windows at their default size around a larger layout. Invalid

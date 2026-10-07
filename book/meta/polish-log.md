@@ -2,6 +2,19 @@
 
 ## Maintenance updates
 
+### Cocoa single-line grid cells (2026-10-07 UTC, B-1052)
+
+- Chapter 21, the native runbook, reference and CL-036 now describe tail
+  truncation on fixed-height grid cells, with unchanged model payloads.
+- Native readback failed before the repair, then passed single-line/no-wrap/
+  tail-ellipsis assertions across six column-count rebuilds. Cocoa unit tests
+  pass 52/52, standalone grid smoke exits 0, and the no-default main-thread
+  formatting/editing contract exits 0; backend Clippy and safety checks pass.
+- The full/default contract rebuild encountered the resource/motion lane's
+  in-progress missing event-route arms, not a grid failure. The lane was
+  explicitly given the coupled route scope; final full gates wait for its stop.
+- Chapter 21: 5,599 words / 18.7 pages; book: 117,801 words / 392.7 pages.
+
 ### Declarative native Window sizing (2026-10-07 UTC, B-1059)
 
 - Chapter 8 and the reference now distinguish explicit Window length sizes
