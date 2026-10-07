@@ -20,7 +20,7 @@ use nrg::{WidgetKind, WidgetProperty};
 use serde_json::{json, Value};
 
 use crate::design;
-use crate::{optional_str, to_text, ToolError, ToolResult};
+use crate::{optional_str, to_text, ToolError, ToolResult, EXAMPLES_DIR};
 
 /// Properties with no kind restriction (documented in `WidgetProperty`):
 /// lane mapping limits may still raise `UnsupportedCapability`, but no
@@ -933,7 +933,7 @@ const GUI_TEMPLATE: &str = r#"//! __TITLE__ — native half of the `__NAME__` ex
 //!
 //! The headless walkthrough lives in `mock___NAME__.rs`; keep the two in
 //! sync. State and rules that grow beyond this demo move into
-//! `examples/common/__NAME___core.rs` with the pair consuming it (AGENTS.md).
+//! `apps/nrg-examples/examples/common/__NAME___core.rs` with the pair consuming it (AGENTS.md).
 
 use nrg::app::{self, App, AppFlow};
 use nrg::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
@@ -1060,8 +1060,8 @@ pub(crate) fn new_example_pair(repo_root: &Path, arguments: &Value) -> ToolResul
                 .join(" ")
         });
 
-    let gui_path = format!("examples/gui_{name}.rs");
-    let mock_path = format!("examples/mock_{name}.rs");
+    let gui_path = format!("{EXAMPLES_DIR}/gui_{name}.rs");
+    let mock_path = format!("{EXAMPLES_DIR}/mock_{name}.rs");
     let mut app_struct = pascal_case(name);
     if !app_struct.ends_with("App") {
         app_struct.push_str("App");
@@ -1135,9 +1135,9 @@ pub(crate) fn new_example_pair(repo_root: &Path, arguments: &Value) -> ToolResul
         ],
         "verification": [
             "python scripts/check_example_coverage.py",
-            "cargo check --examples",
-            format!("cargo run --example mock_{name}"),
-            format!("cargo run --features <host-backend> --example gui_{name}")
+            "cargo check -p nrg-examples --examples",
+            format!("cargo run -p nrg-examples --example mock_{name}"),
+            format!("cargo run -p nrg-examples --features <host-backend> --example gui_{name}")
         ],
         "notes": notes,
     }))
@@ -1411,8 +1411,8 @@ mod tests {
         assert_eq!(payload["title"], "Download Manager");
         let files = payload["files"].as_array().unwrap();
         assert_eq!(files.len(), 2);
-        assert_eq!(files[0]["path"], "examples/gui_download_manager.rs");
-        assert_eq!(files[1]["path"], "examples/mock_download_manager.rs");
+        assert_eq!(files[0]["path"], "apps/nrg-examples/examples/gui_download_manager.rs");
+        assert_eq!(files[1]["path"], "apps/nrg-examples/examples/mock_download_manager.rs");
         let gui = files[0]["content"].as_str().unwrap();
         assert!(
             gui.contains("app::run("),
@@ -1453,7 +1453,7 @@ mod tests {
     fn scaffolded_pair_passes_example_parity() {
         let root = std::env::temp_dir().join(format!("ngrs-mcp-pair-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("examples")).expect("examples dir");
+        std::fs::create_dir_all(root.join(EXAMPLES_DIR)).expect("examples dir");
         let server = crate::Server::new(&root);
 
         let (is_error, payload) = {
