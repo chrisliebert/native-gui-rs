@@ -2,6 +2,15 @@
 
 ## Maintenance updates
 
+### Shared-layout ownership on Cocoa (2026-10-07 UTC, B-1035)
+
+- Chapter 21 and the macOS runbook now distinguish computed frame application
+  from imperative native flow. Zero-origin computed nodes and split panes keep
+  their shared geometry; the unregistered native-flow path remains intact.
+- Verification: main-thread shared_layout_smoke passes exact frame equality
+  across three size passes; Cocoa unit suite 52 passed and cocoa_contracts
+  exited 0. SQLite cell re-captured window-scoped after the repair.
+
 ### Cocoa main-thread regressions and capture inventory (2026-10-07 UTC)
 
 - Trigger: B-1025 grid shrink abort and row-cache double count, B-1030 worker

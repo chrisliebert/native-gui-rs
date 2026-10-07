@@ -6007,6 +6007,8 @@ pub struct MacosBackend {
     explicit_positions: HashSet<WidgetId>,
     /// Widgets with an explicit positive `set_size` (or creation-time size).
     explicit_sizes: HashSet<WidgetId>,
+    /// Geometry owned by a shared Taffy layout pass, not the native flow planner.
+    layout_managed: HashSet<WidgetId>,
     /// Layout size floors recorded by `set_min_size` (B-971). The automatic
     /// flow raises an auto-sized child to this floor per axis and never
     /// shrinks a flow child below it, mirroring the Win32 plan (B-883).
@@ -6509,6 +6511,7 @@ impl MacosBackend {
                 child_order: HashMap::new(),
                 explicit_positions: HashSet::new(),
                 explicit_sizes: HashSet::new(),
+                layout_managed: HashSet::new(),
                 min_sizes: HashMap::new(),
                 hidden_widgets: HashSet::new(),
                 container_directions: HashMap::new(),
@@ -6928,7 +6931,8 @@ impl MacosBackend {
                 let anchored = self
                     .explicit_positions
                     .contains(&child)
-                    .then_some(entry.frame);
+                    .then_some(entry.frame)
+                    .or_else(|| self.layout_managed.contains(&child).then_some(entry.frame));
                 let (width, height) = if anchored.is_some() {
                     (entry.frame.width, entry.frame.height)
                 } else if entry.kind == WidgetKind::Separator
@@ -7124,7 +7128,9 @@ impl MacosBackend {
         let Some(kind) = self.widgets.get(&widget_id).map(|entry| entry.kind) else {
             return;
         };
-        if is_flow_parent(kind) {
+        if self.layout_managed.contains(&widget_id) {
+            self.apply_frame_inner(widget_id, false);
+        } else if is_flow_parent(kind) {
             self.reflow_children(widget_id);
         } else if kind == WidgetKind::SplitPane {
             self.reflow_split(widget_id);
@@ -7263,7 +7269,9 @@ impl MacosBackend {
 
                 if let Some(parent_id) = parent {
                     if let Some(parent_entry) = self.widgets.get(&parent_id) {
-                        if parent_entry.kind == WidgetKind::SplitPane {
+                        if parent_entry.kind == WidgetKind::SplitPane
+                            && !self.layout_managed.contains(&parent_id)
+                        {
                             let is_vertical: BOOL = msg_send![parent_entry.view, isVertical];
                             if (is_vertical == YES && frame.x == 0)
                                 || (is_vertical == NO && frame.y == 0)
@@ -10120,6 +10128,23 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_layout_size(
+        &mut self,
+        widget_id: WidgetId,
+        width: i32,
+        height: i32,
+        _expand_width: bool,
+        _expand_height: bool,
+    ) -> GuiResult<()> {
+        let entry = self.widgets.get_mut(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        entry.frame.width = width;
+        entry.frame.height = height;
+        self.layout_managed.insert(widget_id);
+        self.apply_frame(widget_id);
+        Ok(())
+    }
+
     /// Records a layout size floor for a widget (B-971).
     ///
     /// [`Self::preferred_size`] sizes an auto-sized flow child from its
@@ -10523,6 +10548,16 @@ impl Backend for MacosBackend {
         }
         self.apply_frame(widget_id);
         self.reflow_from(widget_id);
+        Ok(())
+    }
+
+    fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let entry = self.widgets.get_mut(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        entry.frame.x = x;
+        entry.frame.y = y;
+        self.layout_managed.insert(widget_id);
+        self.apply_frame(widget_id);
         Ok(())
     }
 
@@ -11188,6 +11223,7 @@ impl Backend for MacosBackend {
         self.container_gaps.remove(&widget_id);
         self.container_paddings.remove(&widget_id);
         self.split_ratios.remove(&widget_id);
+        self.layout_managed.remove(&widget_id);
         LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
         CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().remove(&widget_id.0));
