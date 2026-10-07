@@ -102,7 +102,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nrg_core::backend_support::grid_selection;
 
@@ -267,6 +267,7 @@ use nrg_core::pickers::{
 };
 use nrg_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use nrg_core::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
+use nrg_core::timer::{TimerCapabilities, TimerFire, TimerId, TimerSpec, TimerStopPolicy};
 use nrg_core::tray::{TrayIconId, TrayIconSpec};
 use nrg_core::ui::{Backend, VulkanCanvasHandle};
 use nrg_core::widgets::{
@@ -274,6 +275,7 @@ use nrg_core::widgets::{
     CanvasRect, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, TextRun,
     TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
+use nrg_core::windowing::{Stacking, WindowCapabilities, WindowOptions};
 
 /// `NSButtonType` values used by checkbox/radio buttons.
 const NS_BUTTON_TYPE_SWITCH: u64 = 3;
@@ -6006,6 +6008,15 @@ impl NativeWidget {
     }
 }
 
+/// Active timer registration on the Cocoa backend (CAP-010, B-1049).
+#[derive(Debug, Clone, Copy)]
+struct NativeTimer {
+    spec: TimerSpec,
+    started_at: Instant,
+    deadline: Instant,
+    widget_scope: Option<(WidgetId, TimerStopPolicy)>,
+}
+
 /// Renders the shared widget model with AppKit controls.
 pub struct MacosBackend {
     app: id,
@@ -6042,6 +6053,12 @@ pub struct MacosBackend {
     context_menus: HashMap<WidgetId, MenuId>,
     /// Monospace font configuration per widget (B-1054).
     monospace_widgets: HashMap<WidgetId, bool>,
+    /// Window options applied per top-level window (CAP-008, B-1046).
+    window_options: HashMap<WidgetId, WindowOptions>,
+    /// Transient window ownership mappings: child window -> parent window (CAP-008, B-1046).
+    transient_parents: HashMap<WidgetId, WidgetId>,
+    /// Active timers scheduled on the backend (CAP-010, B-1049).
+    timers: HashMap<TimerId, NativeTimer>,
     /// Attachment order of each parent's children: the automatic flow
     /// layout stacks children in this order (B-650).
     child_order: HashMap<WidgetId, Vec<WidgetId>>,
@@ -6582,6 +6599,9 @@ impl MacosBackend {
                 toolbars: HashMap::new(),
                 context_menus: HashMap::new(),
                 monospace_widgets: HashMap::new(),
+                window_options: HashMap::new(),
+                transient_parents: HashMap::new(),
+                timers: HashMap::new(),
                 child_order: HashMap::new(),
                 explicit_positions: HashSet::new(),
                 explicit_sizes: HashMap::new(),
@@ -7742,7 +7762,12 @@ unsafe fn post_appkit_announcement(element: id, text: &str) {
 
 /// Releases an Objective-C object owned by the backend.
 unsafe fn release_object(object: id) {
-    let _: () = msg_send![object, release];
+    if object != nil {
+        // SAFETY: The object is non-nil and was retained by the backend; caller transfers ownership.
+        unsafe {
+            let _: () = msg_send![object, release];
+        }
+    }
 }
 
 /// Gives a `LinkLabel` button its link presentation (B-651): the system link
@@ -9068,6 +9093,95 @@ impl MacosBackend {
     /// Returns whether monospace font rendering is configured for the widget (B-1054).
     pub fn is_monospace(&self, widget_id: WidgetId) -> bool {
         self.monospace_widgets.get(&widget_id).copied().unwrap_or(false)
+    }
+
+    /// Reports the extended window features supported by Cocoa (CAP-008, B-1046).
+    pub fn window_capabilities(&self) -> WindowCapabilities {
+        WindowCapabilities {
+            anchored_popups: false,
+            popup_focus_dismissal: false,
+            transient_ownership: true,
+            undecorated: true,
+            always_on_top: true,
+            uniform_translucency: true,
+            shape_rounded: false,
+            shape_region: false,
+            show_fade: false,
+            show_slide: false,
+        }
+    }
+
+    /// Applies extended window options to an existing window (CAP-008, B-1046).
+    pub fn set_window_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &WindowOptions,
+    ) -> GuiResult<()> {
+        let (kind, view) = {
+            let entry = self.native(widget_id)?;
+            (entry.kind, entry.view)
+        };
+        if kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_window_options"));
+        }
+
+        // 1. Transient ownership: detach old parent if needed, attach new parent if set
+        if let Some(old_parent) = self.transient_parents.remove(&widget_id) {
+            if let Ok(old_entry) = self.native(old_parent) {
+                if old_entry.view != nil && view != nil {
+                    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                    unsafe {
+                        let _: () = msg_send![old_entry.view, removeChildWindow: view];
+                    }
+                }
+            }
+        }
+        if let Some(new_parent) = options.transient_for {
+            let parent_view = self.native(new_parent)?.view;
+            self.transient_parents.insert(widget_id, new_parent);
+            if parent_view != nil && view != nil {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                unsafe {
+                    let _: () = msg_send![parent_view, addChildWindow: view, ordered: 1i64 /* NSWindowAbove */];
+                }
+            }
+        }
+
+        if view != nil {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                // 2. Decorations / style mask
+                let mask = if options.decorations {
+                    NSWindowStyleMask::Titled
+                        | NSWindowStyleMask::Closable
+                        | NSWindowStyleMask::Miniaturizable
+                        | NSWindowStyleMask::Resizable
+                } else {
+                    NSWindowStyleMask::Borderless
+                };
+                let _: () = msg_send![view, setStyleMask: mask];
+
+                // 3. Stacking (always-on-top)
+                let level: i64 = if options.stacking == Stacking::AlwaysOnTop {
+                    3 // NSFloatingWindowLevel
+                } else {
+                    0 // NSNormalWindowLevel
+                };
+                let _: () = msg_send![view, setLevel: level];
+
+                // 4. Opacity / translucency
+                let alpha = (options.opacity as f64).clamp(0.0, 1.0);
+                let _: () = msg_send![view, setAlphaValue: alpha];
+            }
+        }
+
+        self.window_options.insert(widget_id, *options);
+        Ok(())
+    }
+
+    /// Returns the options last applied to a window, if recorded (CAP-008, B-1046).
+    pub fn window_options(&self, widget_id: WidgetId) -> Option<WindowOptions> {
+        self.window_options.get(&widget_id).copied()
     }
 
     // --- System tray / status items (CAP-006, B-980) ---
@@ -11313,7 +11427,9 @@ impl Backend for MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if kind == WidgetKind::Window {
-                let _: () = msg_send![view, orderOut: nil];
+                if view != nil {
+                    let _: () = msg_send![view, orderOut: nil];
+                }
             } else if kind == WidgetKind::Toolbar {
                 if let Some(entry) = self.toolbars.get(&widget_id) {
                     let _: () = msg_send![entry.toolbar, setVisible: NO];
@@ -11360,6 +11476,7 @@ impl Backend for MacosBackend {
         let toolbar_wiring = TOOLBARS.with(|map| map.borrow_mut().remove(&widget_id.0));
         self.context_menus.remove(&widget_id);
         self.monospace_widgets.remove(&widget_id);
+        self.window_options.remove(&widget_id);
         WINDOW_LAST_SIZES.with(|sizes| sizes.borrow_mut().remove(&widget_id.0));
         COLLECTIONS.with(|collections| {
             if let Some(mut entry) = collections.borrow_mut().remove(&widget_id.0) {
@@ -11386,6 +11503,28 @@ impl Backend for MacosBackend {
                 release_object(toolbar.toolbar);
             }
             if entry.kind == WidgetKind::Window {
+                // Detach transient child windows and parent window ownership (CAP-008, B-1046)
+                if let Some(parent) = self.transient_parents.remove(&widget_id) {
+                    if let Ok(parent_entry) = self.native(parent) {
+                        if parent_entry.view != nil && entry.view != nil {
+                            let _: () = msg_send![parent_entry.view, removeChildWindow: entry.view];
+                        }
+                    }
+                }
+                let children: Vec<WidgetId> = self
+                    .transient_parents
+                    .iter()
+                    .filter(|(_, &p)| p == widget_id)
+                    .map(|(&c, _)| c)
+                    .collect();
+                for child_id in children {
+                    self.transient_parents.remove(&child_id);
+                    if let Ok(child_entry) = self.native(child_id) {
+                        if entry.view != nil && child_entry.view != nil {
+                            let _: () = msg_send![entry.view, removeChildWindow: child_entry.view];
+                        }
+                    }
+                }
                 // Stop watching screen parameters before the window goes away
                 // (CAP-005c), so the observer cannot see a released window.
                 if let Some(observer) = self.screen_observers.remove(&widget_id) {
@@ -11393,7 +11532,9 @@ impl Backend for MacosBackend {
                 }
                 // Detach window-owned toolbars so no entry keeps a pointer to
                 // the window being released (NPC-008c).
-                let _: () = msg_send![entry.view, setToolbar: nil];
+                if entry.view != nil {
+                    let _: () = msg_send![entry.view, setToolbar: nil];
+                }
                 for toolbar in self.toolbars.values_mut() {
                     if toolbar.attached_to == Some(entry.view) {
                         toolbar.attached_to = None;
@@ -11401,8 +11542,10 @@ impl Backend for MacosBackend {
                 }
                 // Detach the delegate first so closing does not deliver a
                 // `WindowClosed` event for a widget the app already removed.
-                let _: () = msg_send![entry.view, setDelegate: nil];
-                let _: () = msg_send![entry.view, close];
+                if entry.view != nil {
+                    let _: () = msg_send![entry.view, setDelegate: nil];
+                    let _: () = msg_send![entry.view, close];
+                }
             } else {
                 let outer_view = entry.outer_view();
                 let _: () = msg_send![outer_view, removeFromSuperview];
@@ -11871,6 +12014,22 @@ impl Backend for MacosBackend {
             });
         }
         Ok(())
+    }
+
+    fn window_capabilities(&self) -> WindowCapabilities {
+        self.window_capabilities()
+    }
+
+    fn set_window_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &WindowOptions,
+    ) -> GuiResult<()> {
+        self.set_window_options(widget_id, options)
+    }
+
+    fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        self.hide(widget_id)
     }
 
     /// Creates one `NSStatusItem` for the spec (CAP-006, B-980): icon,
@@ -14196,6 +14355,104 @@ mod tests {
         // Cleanup removes monospace entry
         backend.remove(text_area_id).expect("remove text area");
         assert!(!backend.is_monospace(text_area_id));
+    }
+
+    #[test]
+    fn test_cocoa_window_options_and_capabilities() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+
+        let caps = backend.window_capabilities();
+        assert!(caps.undecorated, "Cocoa supports borderless windows");
+        assert!(caps.always_on_top, "Cocoa supports floating window levels");
+        assert!(caps.uniform_translucency, "Cocoa supports window alphaValue");
+        assert!(caps.transient_ownership, "Cocoa supports addChildWindow");
+
+        // Rejection on unknown widget
+        let unknown_id = WidgetId(9100);
+        let opts = WindowOptions::default();
+        assert!(matches!(
+            backend.set_window_options(unknown_id, &opts),
+            Err(GuiError::WidgetNotFound(9100))
+        ));
+
+        // Rejection on non-window widget
+        let btn_id = WidgetId(9101);
+        let btn_spec = WidgetSpec::new(btn_id, WidgetKind::Button);
+        backend.create_widget(&btn_spec).expect("create button");
+        assert!(matches!(
+            backend.set_window_options(btn_id, &opts),
+            Err(GuiError::UnsupportedWidget("set_window_options"))
+        ));
+
+        // Dismiss popup on non-window
+        assert!(backend.dismiss_popup(btn_id).is_ok());
+
+        // Live NSWindow creation stays on the macOS hardware/main-thread lane (B-443).
+        // Headless contract testing injects window entries directly to verify state management:
+        let parent_id = WidgetId(9102);
+        let child_id = WidgetId(9103);
+        backend.widgets.insert(
+            parent_id,
+            NativeWidget {
+                view: nil,
+                scroll_view: None,
+                scroll_vertical: false,
+                scroll_horizontal: false,
+                kind: WidgetKind::Window,
+                parent: None,
+                frame: Frame {
+                    x: 0,
+                    y: 0,
+                    width: 100,
+                    height: 100,
+                },
+                event_object: None,
+                wrapper: None,
+                companion: None,
+            },
+        );
+        backend.widgets.insert(
+            child_id,
+            NativeWidget {
+                view: nil,
+                scroll_view: None,
+                scroll_vertical: false,
+                scroll_horizontal: false,
+                kind: WidgetKind::Window,
+                parent: None,
+                frame: Frame {
+                    x: 0,
+                    y: 0,
+                    width: 100,
+                    height: 100,
+                },
+                event_object: None,
+                wrapper: None,
+                companion: None,
+            },
+        );
+
+        let mut child_opts = WindowOptions::default();
+        child_opts.decorations = false;
+        child_opts.stacking = Stacking::AlwaysOnTop;
+        child_opts.opacity = 0.85;
+        child_opts.transient_for = Some(parent_id);
+
+        backend.set_window_options(child_id, &child_opts).expect("apply window options");
+        let recorded = backend.window_options(child_id).expect("window options recorded");
+        assert_eq!(recorded.decorations, false);
+        assert_eq!(recorded.stacking, Stacking::AlwaysOnTop);
+        assert_eq!(recorded.opacity, 0.85);
+        assert_eq!(recorded.transient_for, Some(parent_id));
+
+        // Dismiss popup
+        backend.dismiss_popup(child_id).expect("dismiss popup");
+
+        // Clean teardown removes options and unregisters transient relationship
+        backend.remove(child_id).expect("remove child window");
+        assert!(backend.window_options(child_id).is_none());
+        backend.remove(parent_id).expect("remove parent window");
     }
 }
 
