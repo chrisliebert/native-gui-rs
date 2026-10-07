@@ -18,7 +18,8 @@ use nrg_core::{
     ColumnSpec, ContainerDirection, DragCapabilities, DragPayload, DragPayloadKind, DragSessionId,
     DragSourceOptions, DragTargetOptions, DropCancelReason, FileChooserMode,
     GpuDegradationPolicy, GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, LoopFlow,
-    MenuId, MenuItemId, PopupDismissReason, ShowEffect, TextRun, TrayIconId, TrayIconSpec, Ui,
+    ImageData, ImageResourceCapabilities, ImageResourceId, MenuId, MenuItemId,
+    MotionCapabilities, PopupDismissReason, ShowEffect, TextRun, TrayIconId, TrayIconSpec, Ui,
     TimerCapabilities, TimerFire, TimerId, TimerSpec, TimerStopPolicy, UiEvent, WidgetId,
     WidgetKind, WidgetProperty, WidgetSpec, WindowCapabilities, WindowOptions, WindowRole,
 };
@@ -383,6 +384,10 @@ pub struct MockBackend {
     /// CAP-009 source and target configurations, kept separate from row drags.
     pub drag_source_options: HashMap<WidgetId, DragSourceOptions>,
     pub drag_target_options: HashMap<WidgetId, DragTargetOptions>,
+    /// Loaded typed RGBA8 image resources (CAP-009/CAP-010).
+    pub image_resources: HashMap<ImageResourceId, ImageData>,
+    /// Capability override for typed image-resource refusal fixtures.
+    pub image_resource_capabilities_override: Option<ImageResourceCapabilities>,
     /// Capability override for typed-refusal fixtures.
     pub drag_capabilities_override: Option<DragCapabilities>,
     /// The sole active CAP-009 session, if one has begun.
@@ -394,6 +399,8 @@ pub struct MockBackend {
     pending_timer_events: HashMap<TimerId, (Option<(WidgetId, TimerStopPolicy)>, usize)>,
     /// Capability override for timer refusal fixtures.
     pub timer_capabilities_override: Option<TimerCapabilities>,
+    /// Capability override for typed motion-refusal fixtures.
+    pub motion_capabilities_override: Option<MotionCapabilities>,
     /// Menu-item enable state recorded by `set_menu_item_enabled` (B-306).
     pub menu_item_enabled: HashMap<MenuItemId, bool>,
     /// Live menu-item labels (MENU-002, B-395): set at creation, replaced by
@@ -442,11 +449,37 @@ pub struct MockBackend {
 }
 
 impl MockBackend {
+    fn default_image_resource_capabilities() -> ImageResourceCapabilities {
+        ImageResourceCapabilities { rgba: true }
+    }
+
+    /// Overrides typed image-resource support for refusal tests.
+    pub fn set_image_resource_capabilities(
+        &mut self,
+        capabilities: ImageResourceCapabilities,
+    ) {
+        self.image_resource_capabilities_override = Some(capabilities);
+    }
+
+    /// Looks up the pixels retained for a live image resource.
+    pub fn image_resource(&self, resource: ImageResourceId) -> Option<&ImageData> {
+        self.image_resources.get(&resource)
+    }
+
     fn default_timer_capabilities() -> TimerCapabilities {
         TimerCapabilities {
             timers: true,
             widget_timers: true,
         }
+    }
+
+    fn default_motion_capabilities() -> MotionCapabilities {
+        MotionCapabilities { motions: true }
+    }
+
+    /// Overrides motion support for typed-refusal tests.
+    pub fn set_motion_capabilities(&mut self, capabilities: MotionCapabilities) {
+        self.motion_capabilities_override = Some(capabilities);
     }
 
     fn start_mock_timer(
@@ -1472,9 +1505,52 @@ impl Backend for MockBackend {
         "mock"
     }
 
+    fn image_resource_capabilities(&self) -> ImageResourceCapabilities {
+        self.image_resource_capabilities_override
+            .unwrap_or_else(Self::default_image_resource_capabilities)
+    }
+
+    fn load_image_resource(
+        &mut self,
+        resource: ImageResourceId,
+        data: &ImageData,
+    ) -> GuiResult<()> {
+        if !self.image_resource_capabilities().rgba {
+            return Err(GuiError::UnsupportedCapability(
+                "image_resource_rgba".to_owned(),
+            ));
+        }
+        data.validate()?;
+        if self.image_resources.contains_key(&resource) {
+            return Err(GuiError::Backend(format!(
+                "Image resource already exists: {}",
+                resource.0
+            )));
+        }
+        self.image_resources.insert(resource, data.clone());
+        Ok(())
+    }
+
+    fn release_image_resource(&mut self, resource: ImageResourceId) -> GuiResult<()> {
+        if !self.image_resource_capabilities().rgba {
+            return Err(GuiError::UnsupportedCapability(
+                "image_resource_rgba".to_owned(),
+            ));
+        }
+        self.image_resources
+            .remove(&resource)
+            .map(|_| ())
+            .ok_or_else(|| GuiError::Backend(format!("Image resource not found: {}", resource.0)))
+    }
+
     fn timer_capabilities(&self) -> TimerCapabilities {
         self.timer_capabilities_override
             .unwrap_or_else(Self::default_timer_capabilities)
+    }
+
+    fn motion_capabilities(&self) -> MotionCapabilities {
+        self.motion_capabilities_override
+            .unwrap_or_else(Self::default_motion_capabilities)
     }
 
     fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
