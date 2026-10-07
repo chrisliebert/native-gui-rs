@@ -884,7 +884,7 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 | B-1063 | P2 | Linux (GTK4) widget and application rendering defects: gui_calculator.png keypad buttons render as dark pills with zero text; gui_job_runner.png is missing the log output view; gui_paint.png canvas is clipped to 300x250 instead of 800x600; gui_multi_state_tabs.png missing tab headers; gui_sqlite_explorer.png shows tofu glyphs; gui_tray_icon.png has low-contrast dark banner text. | gallery review 2026-10-07 visual sweep of docs/screenshots/linux/ | open |  | Fix GTK4 button label CSS styling and container packing in crates/nrg-gtk/src/lib.rs; install/configure font fallback for headless Xvfb in scripts/capture_linux_screenshots.sh; re-capture on Linux. | GTK4 runtime/CSS defect; needs Linux host with Xvfb to verify and re-capture. |
 | B-1064 | P2 | Stale and corrupted gallery assets across lanes: windows/widgets/gui_multi_state_tabs.png is a corrupted wireframe/schematic instead of a native window; macos/apps/gui_spreadsheet.png predates dcd62e50 and is missing the Copy cells button; macos/apps/gui_example_browser.png has a stale placeholder pane; orphaned unmanifested preview files exist in windows/apps/ and linux/apps/. | gallery review 2026-10-07 visual and manifest sweep | open |  | Clean up orphaned non-manifested preview PNGs; re-capture gui_multi_state_tabs on Windows; re-capture gui_spreadsheet and gui_example_browser on macOS; run python scripts/update_screenshot_gallery.py --verify. | Asset staleness and cleanup; does not require library code modifications. |
 | B-1065 | P1 | MCP tools still resolve root examples/tests/src paths after workspace split: example_parity and example_run fail with missing repository-root examples, e2e_scenarios returns no reference scenarios, verification_plan misses backend/native lanes for real crate/app paths. Migrate all authoring/verify/library resource paths and change rules to current workspace layout without losing security/path restrictions; retain fixtures proving actual repository examples/scenarios and scoped lane selection. | B-881 host acceptance: cargo test -p ngrs-mcp failed 4/66 after workspace split; same path literals present at HEAD before formatting. | open |  | Read tools/mcp source and README; replace stale roots with canonical crates/nrg-core, crates/nrg backend crates, apps/nrg-examples paths throughout affected helpers. Keep commands package-aware; test every tool regression and cargo test -p ngrs-mcp, then book/adopter guide closeout. | Current failures: example_parity_pairs_gui_and_mock_examples, e2e_scenarios_discovers_reference_suite_names, example_run_refuses_gui_examples_and_loose_arguments, plan_unions_rules_and_marks_unknown_paths. Separately scoped strict Clippy reports7pre-existing errors in tools/mcp; include surgical fixes in the tool verification lane, not in formatting-only commit. |
-| B-1066 | P1 | Showcase tests duplicate #[allow(dead_code)] on the csv_editor module whose source already has #![allow(dead_code)], causing strict workspace Clippy to fail. Remove only the redundant annotation, preserve intentional dead-code coverage suppression and prove showcase tests and strict default/Cocoa example lint gates. | Post-B-881 host lint acceptance: cargo clippy --workspace --exclude nrg-gtk --exclude nrg-win32 --exclude ngrs-mcp --all-targets --features cocoa -- -D warnings fails on unchanged B-1038 showcase annotations. | claimed | coordinator-w29f 2026-10-07 03:57 UTC | Remove only the redundant csv_editor module annotation in showcase_tours, then verify its37tests and strict Cocoa/default host workspace Clippy (excluding separately tracked MCP/foreign backends). Keep app/catalog behavior intact; persist accepted archive/format bookkeeping before source refills. |  |
+| B-1066 | P1 | Showcase tests duplicate #[allow(dead_code)] on the csv_editor module whose source already has #![allow(dead_code)], causing strict workspace Clippy to fail. Remove only the redundant annotation, preserve intentional dead-code coverage suppression and prove showcase tests and strict default/Cocoa example lint gates. | Post-B-881 host lint acceptance: cargo clippy --workspace --exclude nrg-gtk --exclude nrg-win32 --exclude ngrs-mcp --all-targets --features cocoa -- -D warnings fails on unchanged B-1038 showcase annotations. | done | coordinator-w29f 2026-10-07 03:57 UTC | Remove only the redundant csv_editor module annotation in showcase_tours, then verify its37tests and strict Cocoa/default host workspace Clippy (excluding separately tracked MCP/foreign backends). Keep app/catalog behavior intact; persist accepted archive/format bookkeeping before source refills. | DONE2026-10-07: removed only redundant outer #[allow(dead_code)] from csv_editor in showcase_tours; inner source suppression retained. Red strict lint reproduced, then37/37showcase tests, strict host-only workspace Cocoa Clippy(excluding off-hostGTK/Win32 and separately trackedMCP),strict default all-targets Clippy,fmt/diff checks all pass. No catalog or app behavior changed. |
 
 
 
@@ -1391,3 +1391,41 @@ Containment applied:
   `cargo clean -p nrg-examples` is recovering only regenerable build output.
   Native/core verification will resume with incremental compilation disabled
   and bounded build parallelism; no new source lanes launch during recovery.
+- Recovery completed: `cargo clean -p nrg-examples` removed regenerable
+  artifacts only and restored 264 GiB free. Post-format core399/Cocoa52/
+  builder96 unit tests, main-thread native contracts, default/Cocoa examples
+  and formatter checks pass. The sweep was externally persisted at
+  `6ccb99d2`; the coordinator does not attribute that git commit to its lane.
+- B-1066 repaired the pre-existing redundant showcase suppression: 37/37
+  showcase tests and strict default/Cocoa host Clippy pass, excluding the
+  separately tracked MCP defects B-1065 and foreign backend crates. The
+  97-row archive is validated; its matching shrink allowance is reviewed.
+- Next bounded lane `mcp-paths-w29f` owns B-1065, all `tools/mcp/**` source,
+  tests and its README only. No core/backends/apps/manifests, canonical docs,
+  book, captures, git writes or workspace formatting. Claim must be confirmed
+  before development; finish with STOPPED and exact verification evidence.
+  Coordinator owns remaining source/capture reservations and docs closeout.
+
+## Concurrent workstream dispatch (2026-10-07, wave 30)
+
+- **Mode:** rolling drain, ceiling N=8 (operator-requested `/dispatch-wave 8`). **Host:** Darwin arm64 (macOS 15, Apple Silicon, 264 GiB free). **Coordinator:** Antigravity dispatch-wave coordinator.
+- **Preconditions:** `python scripts/check_backlog.py` -> 0 issues; `python scripts/check_all.py` -> 25/25 checks passed; HEAD `6ccb99d2`; working tree clean; B-881 rustfmt sweep verified and closed.
+- **Reserved scopes and initial lanes (N=8):**
+  - **L1 `cocoa-layout`** (batch w30-1, P1): queue **B-1060**. Reserved scope: `crates/nrg-cocoa/src/lib.rs`, `crates/nrg/tests/cocoa_contracts.rs`. Focus: fix AppKit child layout collapse in photo gallery, data grid, and file manager.
+  - **L2 `sqlite-explorer`** (batch w30-2, P2): queue **B-1053 -> B-1054**. Reserved scope: `apps/nrg-examples/examples/common/sqlite_explorer.rs`. Focus: table list focus ring overlap and ER diagram monospace font.
+  - **L3 `csv-workbench`** (batch w30-3, P1): queue **B-1055**. Reserved scope: `apps/nrg-examples/examples/common/csv_editor/shell.rs`, `apps/nrg-examples/examples/gui_csv_editor.rs`. Focus: drop per-app `set_size` workaround following B-1059.
+  - **L4 `mcp-paths`** (batch w30-4, P1): queue **B-1065**. Reserved scope: `tools/mcp/src/**`, `tools/mcp/tests/**`. Focus: update stale repo-root paths in MCP tools after workspace split (`cargo test -p ngrs-mcp`).
+  - **L5 `mock-playback`** (batch w30-5, P2): queue **B-1051**. Reserved scope: `crates/nrg-core/src/image_resource.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-mock/tests/`. Focus: CAP-010 Phase 4 Mock animated-image playback over pre-decoded image resources.
+  - **L6 `asset-hygiene`** (batch w30-6, P2): queue **B-1064**. Reserved scope: `docs/screenshots/**`, `scripts/update_screenshot_gallery.py`. Focus: clean up orphaned non-manifested preview PNGs and refresh stale gallery assets.
+  - **L7 `showcase-data`** (batch w30-7, P1): queue **B-1039**. Reserved scope: `apps/nrg-examples/examples/common/showcase_data_apps.rs`, `apps/nrg-examples/examples/gui_{log_viewer,http_inspector,job_runner,spreadsheet,process_monitor}.rs`, `apps/nrg-examples/tests/showcase_data_tours.rs`. Focus: action tours and sample data for data apps.
+  - **L8 `showcase-editors`** (batch w30-8, P2): queue **B-1040**. Reserved scope: `apps/nrg-examples/examples/common/showcase_editors.rs`, `apps/nrg-examples/examples/gui_{notepad,markpad,wysiwyg_editor,paint,todo_board}.rs`, `apps/nrg-examples/tests/showcase_editor_tours.rs`. Focus: action tours and sample content for editor apps.
+- **Coordinator-owned in this wave (no lane may edit):** `CHANGELOG.md`, `README.md`, `.vscode/**`, and the dispatch sections of `docs/backlog.md`. Lanes edit only their own backlog rows through the backlog claim protocol.
+- **Gated / not dispatched on this macOS host:**
+  - Trackers: B-753, B-920, B-1037.
+  - Hardware/benchmark: B-775..B-778, B-780..B-781, B-784..B-785 (Linux benchmark host + Tauri).
+  - Linux/GTK4 runtime: B-970, B-981, B-982, B-987, B-438, B-585, B-590, B-993, B-1000, B-1013, B-1063.
+  - Windows/Win32 runtime: B-974, B-1029, B-1061, B-1062.
+  - Cross-platform GTK/Win32 runtime evidence: B-998, B-1007, B-1020, B-1034, B-1057.
+  - Broad parents: B-307, B-573, B-575, B-576.
+  - Held Cocoa follow-ons: B-1046, B-1047, B-1049 (refill into L1 scope after B-1060).
+  - Held showcase follow-ons: B-1041, B-1042, B-1043 (refill as showcase slots free).
