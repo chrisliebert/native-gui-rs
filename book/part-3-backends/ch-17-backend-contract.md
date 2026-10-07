@@ -34,7 +34,8 @@ flowchart TB
 *Figure 17.1: The backend contract is the one shared-model boundary to every backend lane.*
 
 The `Backend` trait is long — between its required methods and its provided
-defaults, it carries ninety-three methods across thirteen subsystems (the index lives in
+defaults, it carries 146 items across seventeen subsystems: 144 declared methods,
+one inherited text-measurement method and one associated native-handle type (the index lives in
 the trait's own doc comment, so `cargo doc` shows what this chapter shows). That
 length is a feature: the trait answers, statically
 and completely, the question *what can a platform do in this library?* There is no
@@ -49,6 +50,13 @@ is what lets Win32, GTK4, and AppKit implementations share a single page of
 documentation.
 
 ## The method groups
+
+The contract stays available when you disable default features. Optional
+modules gate their own APIs; native implementations do not automatically gain
+support because vocabulary exists. CAP-008 window options, CAP-009 MIME drag
+sessions and CAP-010 timers currently have shared validation and Mock behavior,
+with native capability flags false (B-1046/B-1047/B-1049). Typed refusals are part
+of the seam, not a substitute for implementing the native phases.
 
 Below, each group with its purpose and the guarantees that matter. Signatures are
 abbreviated; `crates/nrg-core/src/ui.rs` is the reference for the exact list at the tracked version.

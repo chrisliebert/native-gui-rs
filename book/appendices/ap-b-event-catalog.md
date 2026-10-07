@@ -13,6 +13,26 @@ thread proxy are examined in Chapter 15 (*Background Work and Threads*).
 
 ---
 
+## Portable foundation events (Mock-only extensions)
+
+The following events ship in the shared model, including no-default builds.
+Their new window/MIME/timer producers are currently Mock-only; native support
+remains B-1046/B-1047/B-1049. Legacy row and OS-file drags are separate.
+
+| Variant | Payload | Contract |
+|---|---|---|
+| `PopupDismissed` | `widget_id`, `PopupDismissReason` | Once per active popup session on user/system dismissal; programmatic hide/remove is silent |
+| `DragSessionStarted` | `widget_id`, `DragSessionId`, `kinds` | One active text/custom-MIME session |
+| `DragEntered` | `target`, `session`, `position`, `offered` | Compatible target; MIME offers normalized |
+| `DragMoved` | `target`, `session`, `position` | Motion over the current target |
+| `DragExited` | `target`, `session` | Leaves the current target before a terminal outcome |
+| `DragDropped` | `target`, `session`, `position`, `DragPayload`, `DropEffect` | Exactly one terminal payload delivery |
+| `DragCancelled` | `session`, `DropCancelReason` | Exactly one terminal cancellation instead of a drop |
+| `TimerFired` | `TimerId`, `elapsed: Duration`, `missed: u32` | At-least deadline; elapsed from start, missed counts additional skipped deadlines |
+
+Typed preview resources, motion and animated-image events remain proposals,
+not variants you can import yet (B-1048/B-1050/B-1051).
+
 ## 1. The Dispatch and Processing Pipeline
 
 Every event dequeued by the event loop passes through the three-phase pipeline

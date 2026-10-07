@@ -1,9 +1,11 @@
 # CAP-010 contract: motion, timers, and animated images
 
 - **Backlog row:** B-163 (CAP-010), lane L5 (cap-design) of the 2026-09-25 wave-4 dispatch.
-- **Status:** **design contract landed 2026-09-25 - implementation NOT started.** This document
-  is the acceptance contract an implementation row must satisfy. Names introduced in section 3
-  do not exist in `src/` yet unless section 2 lists them as shipped.
+- **Status:** **shared timer API and Mock virtual clock landed 2026-10-07
+  (B-1028).** `timer.rs` exports timer vocabulary and `Ui` allocates ids.
+  Native timers remain B-1049; Mock motion B-1050 and resource-backed playback
+  B-1051 remain open under B-576. Section 2 is the historical audit; motion and
+  animation signatures below are proposals, not shipped APIs.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`animate`; detail row at line 120, summary
   row at line 96), `docs/roadmaps/product-improvements-roadmap.md` (M12, lines 30/73),
   `crates/nrg-core/src/async_ui.rs` (B-149 proxy/wake), `crates/nrg-core/src/ui.rs` (event loop, canvas setters),
@@ -15,7 +17,7 @@
 
 ## 1. Problem statement
 
-There is no timing surface in the library at all: no UI timer/interval, no transition or
+At the design baseline there was no timing surface: no UI timer/interval, no transition or
 animation progress callbacks, no animated-image resource or playback semantics. The wxWidgets
 `animate` sample (an animated-image control with load/play/stop and loop behaviour) and the M12
 product milestone both point at B-163, whose audit conclusion is explicit: *"A Mock clock and
@@ -69,8 +71,8 @@ Normative semantics:
 
 1. **Deadlines are at-least**: a timer never fires before its deadline; `elapsed` is the time
    since the timer's anchor (start), not since the previous fire.
-2. **Coalescing is mandatory** under `coalesce: true`: N missed deadlines produce one fire with
-   `missed = N`; the library never replays a tick storm into a busy queue. `coalesce: false`
+2. **Coalescing is mandatory** under `coalesce: true`: N due deadlines produce one fire with
+   `missed = N - 1` (additional skipped deadlines); the library never replays a tick storm into a busy queue. `coalesce: false`
    exists only for Mock-driven scripted tests and must still deliver in deadline order.
 3. **Ordering**: due timers fire in deadline order, ties broken by `TimerId`; `UiEvent::TimerFired`
    values are enqueued through the normal queue and dispatched in FIFO order relative to other
