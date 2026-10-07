@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[5]
 SPEC = importlib.util.spec_from_file_location(
     "benchmark_report", ROOT / "scripts/benchmarks/reporting/report.py")
 assert SPEC is not None and SPEC.loader is not None

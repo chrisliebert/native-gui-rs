@@ -11,7 +11,9 @@ python -B scripts/benchmarks/reporting/report.py \
   --input /path/to/immutable-bundle/bundle.json \
   --json /path/to/immutable-bundle/report.json \
   --markdown /path/to/immutable-bundle/report.md
-python -B tests/benchmarks/reporting/test_report.py
+# Drift gate: verify the pinned contract digests without running a report.
+python -B scripts/benchmarks/reporting/report.py --check-contract
+python -B crates/nrg/tests/benchmarks/reporting/test_report.py
 ```
 
 Outputs must be new, distinct paths; existing files are never overwritten. Keep
@@ -21,16 +23,48 @@ explicit stderr rejection and exit 2. Semantic admission failures produce a
 diagnostic report with reasons and null statistics, not zero-valued scores.
 Output bytes contain no generation clock, machine path, or nondeterministic IDs.
 
+## Re-pinning the frozen contract
+
+`FROZEN_HASHES` in [report.py](report.py) pins the SHA-256 of both contract
+files, and every run verifies them before it reads a bundle. The contract is a
+read-only input, so a deliberate change to it — including an *additive* section
+such as B-783's `w2_large_grid` (`BENCH-001/1.1.0`, section 7) or a new freeze
+date — changes the file bytes and therefore the digests. Re-pin in the same
+commit as the contract change:
+
+```sh
+python -B scripts/benchmarks/reporting/report.py --print-hashes
+```
+
+Paste the printed `FROZEN_HASHES` block over the existing one in
+[report.py](report.py), then confirm:
+
+```sh
+python -B scripts/benchmarks/reporting/report.py --check-contract
+```
+
+`--check-contract` is the drift gate: it exits 0 when the pins match and exits 2
+with the mismatching file names, both digests, the paste-ready block and the
+re-pin command when they do not, so drift is caught before a campaign instead of
+surfacing as a bare `frozen contract hash mismatch` mid-run. The same actionable
+message is what a report run prints when it refuses a drifted contract. Pinned
+digests prove artifact integrity, not reviewer authenticity.
+
+Both in-tree Python suites resolve the repository root from their workspace
+location at `crates/nrg/tests/benchmarks/<suite>/` using
+`Path(__file__).resolve().parents[5]`. Run them directly from the repository;
+no relocated copy or import-path workaround is needed.
+
 ## Reporting-local input format
 
 `BENCH-005/report-input/1` is a strict, reporting-local interchange format, **not
 a modification of shared schemas or the parallel runner's interface**. A later
 runner export/conversion must provide these fields without inventing evidence.
 The executable synthetic builder in
-[test_report.py](../../../tests/benchmarks/reporting/test_report.py) illustrates
-the full shape. Its numbers, host, admissions and calibration are synthetic, not
-runtime evidence. The immutable
-[fixture specification](../../../tests/benchmarks/reporting/fixture-v1.json)
+[test_report.py](../../../crates/nrg/tests/benchmarks/reporting/test_report.py)
+illustrates the full shape. Its numbers, host, admissions and calibration are
+synthetic, not runtime evidence. The immutable
+[fixture specification](../../../crates/nrg/tests/benchmarks/reporting/fixture-v1.json)
 has a pinned checksum in the tests.
 
 The validator's exact key sets are defined in [report.py](report.py). JSON

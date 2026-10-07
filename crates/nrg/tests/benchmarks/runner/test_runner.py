@@ -12,10 +12,15 @@ from pathlib import Path
 from unittest import mock
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts/benchmarks/runner"))
 import runner  # noqa: E402
+
+linux_process_test = unittest.skipUnless(
+    sys.platform.startswith("linux") and Path("/proc/self/stat").is_file(),
+    "requires the runner's validated Linux /proc process instrumentation",
+)
 
 
 def provenance() -> dict:
@@ -157,6 +162,24 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(over_limits["status"], "invalid")
         self.assertEqual(len(over_limits["reasons"]), 3)
 
+    @unittest.skipIf(sys.platform.startswith("linux"), "non-Linux refusal contract")
+    def test_non_linux_launch_is_explicitly_unsupported(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "unsupported.json"
+            with mock.patch.object(runner.subprocess, "Popen") as launch:
+                raw = runner.run_manifest(
+                    manifest([sys.executable, "-c", "pass"]), output, synthetic=True,
+                )
+            launch.assert_not_called()
+            self.assertEqual(raw["status"], "unsupported")
+            self.assertFalse(raw["complete"])
+            self.assertIn(
+                "this runner currently has no validated non-Linux OS instrumentation",
+                raw["reasons"],
+            )
+            self.assertEqual(json.loads(output.read_text()), raw)
+
+    @linux_process_test
     def test_fixture_launch_protocol_records_markers_but_stays_unscored(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "fixture.json"
@@ -172,6 +195,7 @@ class RunnerTests(unittest.TestCase):
             self.assertTrue(any("attribution" in reason for reason in raw["reasons"]))
             self.assertEqual(json.loads(output.read_text()), raw)
 
+    @linux_process_test
     def test_timeout_records_failure_and_cleans_owned_process_tree(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             pid_file = Path(directory) / "child.pid"
@@ -194,6 +218,7 @@ class RunnerTests(unittest.TestCase):
             child = runner.read_proc_identity(child_pid)
             self.assertTrue(child is None or child.state == "Z")
 
+    @linux_process_test
     def test_early_exit_is_failed_and_not_complete(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             raw = runner.run_manifest(
@@ -206,6 +231,7 @@ class RunnerTests(unittest.TestCase):
             self.assertTrue(any("before its completion marker" in reason
                                 for reason in raw["reasons"]))
 
+    @linux_process_test
     def test_cleanup_signal_failure_is_reported(self) -> None:
         process = subprocess.Popen(
             [sys.executable, "-c", "import time;time.sleep(30)"],
@@ -319,6 +345,7 @@ class RunnerTests(unittest.TestCase):
                 self.assertTrue(result["exact_work"])
                 self.assertEqual(result["counts"]["semantic_actions"], 1065)
 
+    @linux_process_test
     def test_runner_executes_form_adapter_subprocess(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "form_run.json"
@@ -380,6 +407,7 @@ class RunnerTests(unittest.TestCase):
                 self.assertTrue(result["exact_work"])
                 self.assertEqual(result["counts"]["semantic_actions"], 2104)
 
+    @linux_process_test
     def test_runner_executes_table_adapter_subprocess(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "table_run.json"
@@ -434,6 +462,7 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(result["counts"]["rejected"], 0)
                 self.assertEqual(result["counts"]["lost"], 0)
 
+    @linux_process_test
     def test_runner_executes_log_adapter_subprocess(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "log_run.json"
@@ -466,5 +495,3 @@ class RunnerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
