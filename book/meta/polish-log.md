@@ -2,6 +2,19 @@
 
 ## Maintenance updates
 
+### Shared Rust form computation (2026-10-07 UTC, B-1069)
+
+- Chapter 26 and its source map now point to the standalone W1 Rust core.
+  Native framework controls, navigation, durable persistence and observation
+  remain B-1068/B-780 rather than being inferred from headless state tests.
+- All 1,065 frozen checkpoints match the independent Python oracle, including
+  validation, visible invalid values, focus, geometry and normalized Save.
+  Three Rust unit tests and strict standalone Clippy pass; portable runner
+  suite: 27 total / 20 pass / 7 Linux-only skips. Default examples pass.
+- Root `cargo test` still fails with five E0308 errors in the externally owned
+  editor-tour test. No coordinator changes were made in that scope; this
+  independent core acceptance is not a stable-tree drain acceptance.
+
 ### Fixture-only task benchmark admission (2026-10-07 UTC, B-1067)
 
 - Chapter 26, adapter/runner docs and CL-039 now distinguish workload/protocol
