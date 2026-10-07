@@ -473,10 +473,6 @@ impl MockBackend {
         }
     }
 
-    fn default_motion_capabilities() -> MotionCapabilities {
-        MotionCapabilities { motions: true }
-    }
-
     /// Overrides motion support for typed-refusal tests.
     pub fn set_motion_capabilities(&mut self, capabilities: MotionCapabilities) {
         self.motion_capabilities_override = Some(capabilities);
@@ -1549,8 +1545,12 @@ impl Backend for MockBackend {
     }
 
     fn motion_capabilities(&self) -> MotionCapabilities {
-        self.motion_capabilities_override
-            .unwrap_or_else(Self::default_motion_capabilities)
+        self.motion_capabilities_override.unwrap_or_else(|| {
+            let timers = self.timer_capabilities();
+            MotionCapabilities {
+                motions: timers.timers && timers.widget_timers,
+            }
+        })
     }
 
     fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {

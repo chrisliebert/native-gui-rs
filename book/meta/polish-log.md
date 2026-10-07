@@ -2,6 +2,20 @@
 
 ## Maintenance updates
 
+### Mock RGBA resources and motion acceptance (2026-10-07 UTC, B-1048/B-1050)
+
+- Chapters 17/18, Appendix B, the reference, CAP-009/010 and CL-037 now
+  describe bounded RGBA lifecycle and coalesced linear motion. Native
+  providers/motion, previews, codecs and playback remain deferred.
+- The resource/motion owner explicitly stopped. Independent core/facade/Mock
+  tests, root Cocoa tests, scoped Clippy, no-default core/Cocoa checks,
+  Cocoa examples and builder checks pass. Core has 399 passing unit tests;
+  Backend inventory has 148 declared methods / 150 total items.
+- Chapters 17/18: 3,406 / 1,995 words (11.4 / 6.7 pages); Appendix B:
+  3,155 words / 10.5 pages. Book: 118,066 words / 393.6 pages.
+- B-881 holds the next exclusive formatting turn; no new source lanes launch
+  before that sweep is verified and persisted.
+
 ### Cocoa single-line grid cells (2026-10-07 UTC, B-1052)
 
 - Chapter 21, the native runbook, reference and CL-036 now describe tail

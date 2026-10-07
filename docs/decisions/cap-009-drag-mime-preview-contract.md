@@ -4,7 +4,8 @@
 - **Status:** **bounded text/custom-MIME vocabulary and Mock sessions landed
   2026-10-07 (B-1027).** `drag.rs` exports the shared model; `Ui` configures
   sources/targets, and Mock emits ordered, exactly-once session events. Native
-  sessions remain B-1047 under B-575; typed resources/previews remain B-1048.
+  sessions remain B-1047 under B-575. B-1048 adds bounded RGBA resources on
+  Mock; native providers and drag previews remain unavailable.
   Section 2 is the historical design audit; preview APIs there remain proposals.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`dnd` remainder, `dragimag`; summary rows
   at lines 81/95 and detail rows at 136/138), `crates/nrg-core/src/ui.rs` (drag/drop accessors, clipboard),
@@ -146,7 +147,23 @@ Rules (normative):
 | `drag_busy` | a second concurrent session attempt |
 | `drag_file_drop` | OS file drops on a backend without a file-drop bridge (the Cocoa fix below) |
 
-### 3.4 Drag-preview image resource
+### 3.4 Image resources and deferred drag previews
+
+**Implemented foundation (B-1048):** `ImageData::from_rgba(width, height,
+pixels)` validates positive dimensions, checked byte arithmetic and an exact
+row-major RGBA8 buffer. A resource is limited to 64 MiB; one `Ui` retains at
+most 256 MiB of live resource bytes. `Ui::{image_resource_capabilities,
+load_image_resource,image_resource_is_live,release_image_resource}` provides
+monotonic identifiers and explicit release. A failed load consumes neither an
+id nor registry bytes; a failed release leaves the resource live. Unknown or
+released ids return `GuiError::Backend("Image resource not found: {id}")`.
+Mock stores validated pixels; native backends return
+`UnsupportedCapability("image_resource_rgba")`. Paths, codecs, Image-widget
+binding and drag previews are not provided by this foundation.
+
+The remaining preview design below is not a shipped API. `ImageResourceId`
+is distinct from the existing canvas-specific `CanvasImageId`; no implicit
+conversion or shared native lifetime is promised.
 
 The preview is a **typed resource handle**, not a widget path string:
 `ImageResourceId` is an opaque, `Copy`, stable id owned by `Ui`, produced by
