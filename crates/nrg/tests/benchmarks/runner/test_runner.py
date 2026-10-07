@@ -339,7 +339,7 @@ class RunnerTests(unittest.TestCase):
         for fw in ["nrg", "egui", "eframe", "iced", "slint", "fltk-rs"]:
             with tempfile.TemporaryDirectory() as tmpdir:
                 adapter = FormTaskAdapter(fw, output_dir=Path(tmpdir))
-                result = adapter.run({"run_id": f"test-{fw}", "task": "W1", "framework": fw})
+                result = adapter.run({"run_id": f"test-{fw}", "task": "W1", "framework": fw, "synthetic": True})
                 self.assertTrue(result["oracle_pass"])
                 self.assertTrue(result["durable_output"])
                 self.assertTrue(result["exact_work"])
@@ -362,7 +362,7 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(len(raw["markers"]["ready"]), 1)
             self.assertEqual(len(raw["markers"]["input"]), 1)
             self.assertEqual(len(raw["markers"]["ack"]), 1)
-            self.assertEqual(len(raw["markers"]["presentation"]), 1)
+            self.assertEqual(len(raw["markers"]["presentation"]), 0)
             self.assertEqual(len(raw["markers"]["complete"]), 1)
             self.assertIsNotNone(raw["workload_evidence"])
             self.assertEqual(raw["workload_evidence"]["counts"]["semantic_actions"], 1065)
@@ -401,7 +401,7 @@ class RunnerTests(unittest.TestCase):
         for fw in ["nrg", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"]:
             with tempfile.TemporaryDirectory() as tmpdir:
                 adapter = TableTaskAdapter(fw, rows=10000, columns=8, output_dir=Path(tmpdir))
-                result = adapter.run({"run_id": f"test-table-{fw}", "task": "W2", "framework": fw})
+                result = adapter.run({"run_id": f"test-table-{fw}", "task": "W2", "framework": fw, "synthetic": True})
                 self.assertTrue(result["oracle_pass"])
                 self.assertTrue(result["durable_output"])
                 self.assertTrue(result["exact_work"])
@@ -428,7 +428,7 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(len(raw["markers"]["ready"]), 1)
             self.assertEqual(len(raw["markers"]["input"]), 1)
             self.assertEqual(len(raw["markers"]["ack"]), 1)
-            self.assertEqual(len(raw["markers"]["presentation"]), 1)
+            self.assertEqual(len(raw["markers"]["presentation"]), 0)
             self.assertEqual(len(raw["markers"]["complete"]), 1)
             self.assertIsNotNone(raw["workload_evidence"])
             self.assertEqual(raw["workload_evidence"]["counts"]["semantic_actions"], 2104)
@@ -454,7 +454,7 @@ class RunnerTests(unittest.TestCase):
         for fw in ["nrg", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"]:
             with tempfile.TemporaryDirectory() as tmpdir:
                 adapter = LogTaskAdapter(fw, initial_lines=100000, output_dir=Path(tmpdir))
-                result = adapter.run({"run_id": f"test-log-{fw}", "task": "W3", "framework": fw})
+                result = adapter.run({"run_id": f"test-log-{fw}", "task": "W3", "framework": fw, "synthetic": True})
                 self.assertTrue(result["oracle_pass"])
                 self.assertTrue(result["durable_output"])
                 self.assertTrue(result["exact_work"])
@@ -482,7 +482,7 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(len(raw["markers"]["ready"]), 1)
             self.assertEqual(len(raw["markers"]["input"]), 1)
             self.assertEqual(len(raw["markers"]["ack"]), 1)
-            self.assertEqual(len(raw["markers"]["presentation"]), 1)
+            self.assertEqual(len(raw["markers"]["presentation"]), 0)
             self.assertEqual(len(raw["markers"]["complete"]), 1)
             self.assertIsNotNone(raw["workload_evidence"])
             self.assertTrue(raw["workload_evidence"]["oracle_pass"])
@@ -491,6 +491,131 @@ class RunnerTests(unittest.TestCase):
                 raw["workload_evidence"]["counts"]["accepted"],
                 raw["workload_evidence"]["counts"]["applied"],
             )
+
+
+class SyntheticAdapterAdmissionTests(unittest.TestCase):
+    def test_standalone_form_entrypoints_refuse_native_admission(self) -> None:
+        frameworks = ("nrg", "egui", "iced", "slint", "fltk")
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory)
+            manifest_text = (
+                '[package]\nname = "benchmark-admission-tests"\nversion = "0.0.0"\n'
+                'edition = "2021"\n[workspace]\n[dependencies]\nserde_json = "=1.0.151"\n'
+            )
+            for framework in frameworks:
+                source = ROOT / f"scripts/benchmarks/apps/{framework}-form/src/main.rs"
+                manifest_text += (
+                    f'\n[[bin]]\nname = "{framework}-form"\n'
+                    f'path = {json.dumps(str(source))}\n'
+                )
+            (fixture / "Cargo.toml").write_text(manifest_text, encoding="utf-8")
+            target = ROOT / "target/benchmark-admission-tests"
+            env = dict(os.environ, CARGO_INCREMENTAL="0", CARGO_BUILD_JOBS="4")
+            command = [
+                "cargo", "--offline", "--manifest-path", str(fixture / "Cargo.toml"),
+                "--target-dir", str(target),
+            ]
+            for operation in ("test", "build"):
+                result = subprocess.run(
+                    [command[0], operation, *command[1:]],
+                    capture_output=True, text=True, env=env, timeout=120,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+            for framework in frameworks:
+                binary = target / "debug" / f"{framework}-form"
+                if sys.platform == "win32":
+                    binary = binary.with_suffix(".exe")
+                for request in ('{}', '{"synthetic":false}', 'not-json', ''):
+                    with self.subTest(framework=framework, request=request):
+                        result = subprocess.run(
+                            [str(binary)], input=request, capture_output=True,
+                            text=True, timeout=10,
+                        )
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertEqual(result.stdout, "")
+                        self.assertTrue(result.stderr.strip())
+                result = subprocess.run(
+                    [str(binary)], input='{"synthetic":true}', capture_output=True,
+                    text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                markers = [json.loads(line) for line in result.stdout.splitlines()]
+                presentation = next(m for m in markers if m["event"] == "presentation")
+                self.assertEqual(presentation["observer_kind"], "synthetic-fixture")
+
+    def test_fixture_adapters_refuse_native_requests_before_output(self) -> None:
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from scripts.benchmarks.adapters.form_adapter import FormTaskAdapter
+        from scripts.benchmarks.adapters.table_adapter import TableTaskAdapter
+        from scripts.benchmarks.adapters.log_adapter import LogTaskAdapter
+
+        for adapter_type in (FormTaskAdapter, TableTaskAdapter, LogTaskAdapter):
+            for flag in (None, False, "true", 1):
+                with self.subTest(adapter=adapter_type.__name__, synthetic=flag):
+                    with tempfile.TemporaryDirectory() as directory:
+                        output = StringIO()
+                        adapter = adapter_type("nrg", output_dir=Path(directory))
+                        with redirect_stdout(output), self.assertRaisesRegex(
+                            ValueError, "synthetic"
+                        ):
+                            adapter.run({"synthetic": flag})
+                        self.assertEqual(output.getvalue(), "")
+                        self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_cli_rejects_native_and_malformed_requests_without_markers(self) -> None:
+        for module in ("form_adapter", "table_adapter", "log_adapter"):
+            for request in ('{"synthetic":false}', 'not-json', '[]', ''):
+                with self.subTest(module=module, request=request):
+                    result = subprocess.run(
+                        [sys.executable, "-m", f"scripts.benchmarks.adapters.{module}"],
+                        input=request,
+                        capture_output=True,
+                        text=True,
+                        cwd=ROOT,
+                        timeout=10,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    self.assertTrue(result.stderr.strip())
+
+    def test_fixture_cli_opt_in_and_conflicting_request(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            command = [
+                sys.executable, "-m", "scripts.benchmarks.adapters.form_adapter",
+                "--synthetic", "--output-dir", directory,
+            ]
+            result = subprocess.run(
+                command, input="", capture_output=True, text=True, cwd=ROOT, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(result.stdout.strip())
+            result = subprocess.run(
+                command, input='{"synthetic":false}', capture_output=True,
+                text=True, cwd=ROOT, timeout=10,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("conflicts", result.stderr)
+
+    def test_synthetic_markers_never_claim_external_presentation(self) -> None:
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from scripts.benchmarks.adapters.form_adapter import FormTaskAdapter
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = StringIO()
+            with redirect_stdout(output):
+                FormTaskAdapter("nrg", output_dir=Path(directory)).run(
+                    {"synthetic": True, "observer_kind": "external-changed-region"}
+                )
+            markers = [json.loads(line) for line in output.getvalue().splitlines()]
+            presentation = next(m for m in markers if m["event"] == "presentation")
+            self.assertEqual(presentation["observer_kind"], "synthetic-fixture")
+            self.assertNotIn(presentation["observer_kind"], runner.PRESENTATION_SOURCES)
+            group, error = runner._marker_valid(presentation)
+            self.assertIsNone(group)
+            self.assertIn("not compositor", error)
 
 
 if __name__ == "__main__":

@@ -1071,6 +1071,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         stderr_thread.start()
         request = {
             "event": "start",
+            "synthetic": synthetic,
             "run_id": raw["run_id"],
             "contract_id": raw["contract"]["id"],
             "task": manifest["task"],
@@ -1325,6 +1326,8 @@ def main(argv: list[str] | None = None) -> int:
     run_parser = subparsers.add_parser("run")
     run_parser.add_argument("--manifest", required=True, type=Path)
     run_parser.add_argument("--output", required=True, type=Path)
+    run_parser.add_argument("--synthetic", action="store_true",
+                            help="Run protocol fixtures, never scored native measurements")
     args = parser.parse_args(argv)
     try:
         if args.command == "paired-order":
@@ -1333,7 +1336,7 @@ def main(argv: list[str] | None = None) -> int:
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict):
             raise RunnerError("run manifest must be a JSON object")
-        raw = run_manifest(manifest, args.output)
+        raw = run_manifest(manifest, args.output, synthetic=args.synthetic)
         print(json.dumps({
             "status": raw["status"], "complete": raw["complete"],
             "artifact": str(args.output), "reasons": raw["reasons"],

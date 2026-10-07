@@ -1,0 +1,348 @@
+//! Action-showcase tours for data applications (B-1039):
+//! Every documented action of gui_log_viewer, gui_http_inspector, gui_job_runner,
+//! gui_spreadsheet, and gui_process_monitor replays headlessly on Mock, lands in its
+//! expected state, and exercises all toolbar/menu buttons.
+
+#[path = "../examples/common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[path = "../examples/common/showcase_data_apps.rs"]
+mod showcase_data_apps;
+
+use std::collections::{BTreeSet, HashSet};
+
+use nrg::app::App;
+use nrg::backend::mock::MockBackend;
+use nrg::{GuiResult, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind};
+use showcase::{Step, Tour};
+use showcase_data_apps::*;
+
+type MockUi = Ui<MockBackend>;
+
+/// One showcased app: how to build it fresh and how to deliver an event.
+trait Harness: Sized + 'static {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self>;
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()>;
+    fn tour() -> Tour<Self>;
+    fn menu_twin(&self, _item: MenuItemId) -> Option<WidgetId> {
+        None
+    }
+}
+
+impl Harness for ShowcaseLogViewerApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        let mut app = ShowcaseLogViewerApp::new();
+        App::<MockBackend>::build(&mut app, ui)?;
+        Ok(app)
+    }
+
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        App::<MockBackend>::update(self, ui, event).map(|_| ())
+    }
+
+    fn tour() -> Tour<Self> {
+        log_viewer_tour()
+    }
+}
+
+impl Harness for http_inspector::InspectorApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        let mut app = create_showcase_http_inspector();
+        app.build(ui)?;
+        seed_http_inspector(&mut app, ui)?;
+        Ok(app)
+    }
+
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        self.handle_event(ui, &event)
+    }
+
+    fn tour() -> Tour<Self> {
+        http_inspector_tour()
+    }
+}
+
+impl Harness for JobRunnerApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        let proxy = ui.task_proxy();
+        let mut app = create_showcase_job_runner(Some(proxy));
+        app.build(ui)?;
+        Ok(app)
+    }
+
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        self.handle_event(ui, &event)
+    }
+
+    fn tour() -> Tour<Self> {
+        job_runner_tour()
+    }
+}
+
+impl Harness for ShowcaseSpreadsheetApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        let mut app = ShowcaseSpreadsheetApp::new();
+        App::<MockBackend>::build(&mut app, ui)?;
+        Ok(app)
+    }
+
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        App::<MockBackend>::update(self, ui, event).map(|_| ())
+    }
+
+    fn tour() -> Tour<Self> {
+        spreadsheet_tour()
+    }
+}
+
+impl Harness for ProcessMonitorApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        let proxy = ui.task_proxy();
+        let mut app = create_showcase_process_monitor();
+        app.set_proxy(proxy);
+        app.build(ui)?;
+        Ok(app)
+    }
+
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        self.handle_event(ui, &event)
+    }
+
+    fn tour() -> Tour<Self> {
+        process_monitor_tour()
+    }
+}
+
+struct Run<A> {
+    ui: MockUi,
+    app: A,
+    events: Vec<UiEvent>,
+}
+
+fn run_step<A: Harness>(step: &Step<A>) -> Run<A> {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = A::fresh(&mut ui).expect("fresh build");
+    let events = showcase::replay(&mut app, &mut ui, step, A::dispatch)
+        .unwrap_or_else(|error| panic!("step '{}' failed to replay: {error}", step.id));
+    Run { ui, app, events }
+}
+
+fn text_of(ui: &MockUi, id: WidgetId) -> String {
+    ui.widget(id)
+        .and_then(|spec| spec.text.clone())
+        .unwrap_or_default()
+}
+
+fn check_expectations<A: Harness>() {
+    let tour = A::tour();
+    let mut seen = BTreeSet::new();
+    assert!(!tour.steps.is_empty(), "{}: empty tour", tour.app);
+    for step in &tour.steps {
+        assert!(
+            seen.insert(step.id),
+            "{}: duplicate step id '{}'",
+            tour.app,
+            step.id
+        );
+        assert!(
+            step.id
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+            "{}: step id '{}' must be kebab-case (it names a PNG)",
+            tour.app,
+            step.id
+        );
+        let run = run_step(step);
+        // Only the starting-state step may dispatch nothing.
+        assert!(
+            !run.events.is_empty() || step.id == "overview",
+            "{}/{}: dispatched nothing",
+            tour.app,
+            step.id
+        );
+        if let Some(expect) = &step.expect {
+            let widget = (expect.widget)(&run.app).expect("expect widget exists");
+            let text = text_of(&run.ui, widget);
+            assert!(
+                text.contains(expect.contains),
+                "{}/{}: expected '{}' in {:?}",
+                tour.app,
+                step.id,
+                expect.contains,
+                text
+            );
+        }
+    }
+}
+
+/// Every menu item and every Button / FileChooserDialog must be exercised by
+/// some step, be a toolbar twin, or carry a written exclusion.
+fn check_coverage<A: Harness>() {
+    let tour = A::tour();
+    let mut menus = HashSet::<MenuItemId>::new();
+    let mut clicks = HashSet::<WidgetId>::new();
+    for step in &tour.steps {
+        for event in run_step(step).events {
+            match event {
+                UiEvent::MenuItemSelected { item_id, .. } => {
+                    menus.insert(item_id);
+                }
+                UiEvent::Clicked { widget_id } | UiEvent::SelectionChanged { widget_id, .. } => {
+                    clicks.insert(widget_id);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let mut ui = Ui::new(MockBackend::default());
+    let app = A::fresh(&mut ui).expect("fresh build");
+    let excluded = |label: &str| tour.exclusions.iter().any(|e| e.label == label);
+    let twin = |label: &str| tour.twins.iter().any(|(button, _)| *button == label);
+    let slots: HashSet<MenuItemId> = ui.backend().menu_submenu_slots.values().copied().collect();
+
+    let mut missing = Vec::new();
+    for (item, label) in &ui.backend().menu_item_text {
+        let covered_twin = app.menu_twin(*item).is_some_and(|id| clicks.contains(&id));
+        if !slots.contains(item) && !menus.contains(item) && !covered_twin && !excluded(label) {
+            missing.push(format!("menu item '{label}'"));
+        }
+    }
+    for spec in ui.e2e_widget_specs() {
+        if !matches!(
+            spec.kind,
+            WidgetKind::Button | WidgetKind::FileChooserDialog
+        ) {
+            continue;
+        }
+        let label = spec.text.clone().unwrap_or_default();
+        if !clicks.contains(&spec.id) && !twin(&label) && !excluded(&label) {
+            missing.push(format!("{:?} '{label}'", spec.kind));
+        }
+    }
+    missing.sort();
+    assert!(
+        missing.is_empty(),
+        "{}: actions with no showcase step, twin, or exclusion: {missing:#?}",
+        tour.app
+    );
+}
+
+// ----------------------------------------------------------------------------
+// Tests: Log Viewer
+// ----------------------------------------------------------------------------
+
+#[test]
+fn log_viewer_tour_replays_with_expected_results() {
+    check_expectations::<ShowcaseLogViewerApp>();
+}
+
+#[test]
+fn log_viewer_tour_covers_every_action() {
+    check_coverage::<ShowcaseLogViewerApp>();
+}
+
+// ----------------------------------------------------------------------------
+// Tests: HTTP Inspector
+// ----------------------------------------------------------------------------
+
+#[test]
+fn http_inspector_tour_replays_with_expected_results() {
+    check_expectations::<http_inspector::InspectorApp>();
+}
+
+#[test]
+fn http_inspector_tour_covers_every_action() {
+    check_coverage::<http_inspector::InspectorApp>();
+}
+
+// ----------------------------------------------------------------------------
+// Tests: Job Runner
+// ----------------------------------------------------------------------------
+
+#[test]
+fn job_runner_tour_replays_with_expected_results() {
+    check_expectations::<JobRunnerApp>();
+}
+
+#[test]
+fn job_runner_tour_covers_every_action() {
+    check_coverage::<JobRunnerApp>();
+}
+
+// ----------------------------------------------------------------------------
+// Tests: Spreadsheet
+// ----------------------------------------------------------------------------
+
+#[test]
+fn spreadsheet_tour_replays_with_expected_results() {
+    check_expectations::<ShowcaseSpreadsheetApp>();
+}
+
+#[test]
+fn spreadsheet_tour_covers_every_action() {
+    check_coverage::<ShowcaseSpreadsheetApp>();
+}
+
+// ----------------------------------------------------------------------------
+// Tests: Process Monitor
+// ----------------------------------------------------------------------------
+
+#[test]
+fn process_monitor_tour_replays_with_expected_results() {
+    check_expectations::<ProcessMonitorApp>();
+}
+
+#[test]
+fn process_monitor_tour_covers_every_action() {
+    check_coverage::<ProcessMonitorApp>();
+}
+
+// ----------------------------------------------------------------------------
+// Tests: Sample Fixture Richness
+// ----------------------------------------------------------------------------
+
+#[test]
+fn showcase_data_sample_fixtures_are_rich() {
+    let logs = create_showcase_log_envelopes();
+    assert!(
+        logs.len() >= 20,
+        "Log viewer showcase data requires >= 20 entries, found {}",
+        logs.len()
+    );
+
+    let col = create_showcase_request_collection();
+    assert!(
+        col.requests.len() >= 4,
+        "HTTP inspector showcase collection requires >= 4 endpoints, found {}",
+        col.requests.len()
+    );
+
+    let resp = create_showcase_http_response();
+    assert_eq!(resp.status_code, 200);
+    assert!(!resp.headers.is_empty());
+    assert!(!resp.timeline.events.is_empty());
+
+    let jobs = create_showcase_jobs();
+    assert!(
+        jobs.len() >= 5,
+        "Job runner requires >= 5 jobs, found {}",
+        jobs.len()
+    );
+    assert!(jobs.iter().any(|j| j.status == job_runner::JobStatus::Succeeded));
+    assert!(jobs.iter().any(|j| j.status == job_runner::JobStatus::Running));
+    assert!(jobs.iter().any(|j| j.status == job_runner::JobStatus::Failed));
+
+    let tour_ss = spreadsheet_tour();
+    assert!(
+        !tour_ss.steps.is_empty(),
+        "Spreadsheet tour must define actions"
+    );
+
+    let pm = create_showcase_process_monitor();
+    assert!(
+        !pm.command_line.is_empty(),
+        "Process monitor prefill must not be empty"
+    );
+}
