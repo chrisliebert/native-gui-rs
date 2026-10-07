@@ -5418,10 +5418,14 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
             let _: () = msg_send![table, setGridStyleMask: NS_TABLE_GRID_LINES];
             let _: () = msg_send![table, setAllowsColumnSelection: YES];
             let _: () = msg_send![table, setSelectionHighlightStyle: -1i64];
-            // B-874: double-clicking a cell opens AppKit's in-place editor for
-            // the cells the delegate allows (a model `GridCellEditor::Text`);
-            // every other cell keeps the `Activated` double-click path.
-            let _: () = msg_send![table, setEditable: YES];
+            // B-874/B-1014: double-clicking a cell opens AppKit's in-place
+            // editor for the cells the delegate allows (a model
+            // `GridCellEditor::Text`); every other cell keeps the `Activated`
+            // double-click path. Editing is enabled by the column's data cell
+            // (`NSTextFieldCell.setEditable`, set for grid columns above) and
+            // gated per cell by `tableView:shouldEditTableColumn:row:` -
+            // `NSTableView` implements no `setEditable:` of its own, so sending
+            // it aborts the process with an unrecognized-selector exception.
         }
         let _: () = msg_send![scroll, setDocumentView: table];
 
@@ -5980,7 +5984,9 @@ pub struct NativeGridCellContract {
     pub delegate_allows_edit: bool,
     /// `NSTextFieldCell.isEditable` for the column's data cell.
     pub cell_editable: bool,
-    /// `NSTableView.isEditable` for the grid's table.
+    /// Whether the grid's table can edit: its column data cells are editable
+    /// and the delegate registered the per-cell edit gate (B-1014:
+    /// `NSTableView` implements no `isEditable` of its own).
     pub table_editable: bool,
     /// `NSTextFieldCell.drawsBackground` (false = the table background shows).
     pub draws_background: bool,
@@ -6136,7 +6142,15 @@ impl MacosBackend {
             };
             let delegate_allows_edit = edit_gate_registered && allows == YES;
             let cell_editable: BOOL = msg_send![cell, isEditable];
-            let table_editable: BOOL = msg_send![table, isEditable];
+            // B-1014: `NSTableView` implements no `isEditable`, so the
+            // table-level answer is derived from the conditions that actually
+            // enable editing - editable column data cells plus a registered
+            // per-cell edit gate.
+            let table_editable: BOOL = if cell_editable == YES && edit_gate_registered {
+                YES
+            } else {
+                NO
+            };
             let draws_background: BOOL = msg_send![cell, drawsBackground];
             let background = ns_color_to_rgba(msg_send![cell, backgroundColor])
                 .map(|rgba| (rgba.r, rgba.g, rgba.b));
