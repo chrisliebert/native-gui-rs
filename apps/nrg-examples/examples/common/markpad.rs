@@ -727,7 +727,9 @@ impl MarkPad {
 
     pub fn insert_link<B: Backend>(&mut self, ui: &mut Ui<B>, url: &str) -> GuiResult<()> {
         self.doc.insert_link(url);
-        self.sync_editor_and_runs(ui)
+        self.status_message = Some("Inserted link".to_owned());
+        self.sync_editor_and_runs(ui)?;
+        self.sync_chrome(ui)
     }
 
     pub fn insert_image<B: Backend>(
@@ -737,7 +739,9 @@ impl MarkPad {
         path: &str,
     ) -> GuiResult<()> {
         self.doc.insert_image(alt, path);
-        self.sync_editor_and_runs(ui)
+        self.status_message = Some("Inserted image".to_owned());
+        self.sync_editor_and_runs(ui)?;
+        self.sync_chrome(ui)
     }
 
     pub fn insert_table<B: Backend>(
@@ -747,12 +751,16 @@ impl MarkPad {
         rows: usize,
     ) -> GuiResult<()> {
         self.doc.insert_table(cols, rows);
-        self.sync_editor_and_runs(ui)
+        self.status_message = Some(format!("Inserted {cols}x{rows} table"));
+        self.sync_editor_and_runs(ui)?;
+        self.sync_chrome(ui)
     }
 
     pub fn insert_rule<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         self.doc.insert_rule();
-        self.sync_editor_and_runs(ui)
+        self.status_message = Some("Inserted horizontal rule".to_owned());
+        self.sync_editor_and_runs(ui)?;
+        self.sync_chrome(ui)
     }
 
     pub fn undo<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
@@ -775,7 +783,9 @@ impl MarkPad {
             ThemeMode::Light => ThemeMode::Dark,
             ThemeMode::Dark => ThemeMode::Light,
         };
-        self.set_theme_mode(ui, new_mode)
+        self.status_message = Some(format!("Switched theme to {:?}", new_mode));
+        self.set_theme_mode(ui, new_mode)?;
+        self.sync_chrome(ui)
     }
 
     pub fn set_theme_mode<B: Backend>(&mut self, ui: &mut Ui<B>, mode: ThemeMode) -> GuiResult<()> {

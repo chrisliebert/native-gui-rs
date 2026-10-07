@@ -145,3 +145,4 @@ Prof. Alistair Vance, Ph.D. (Chair)
 Prof. Elena Rostova, Ph.D.  
 Dr. Sarah Chen, Ph.D., PE  
 Prof. Marcus Thorne, Ph.D.
+

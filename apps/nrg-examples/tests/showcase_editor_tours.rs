@@ -8,33 +8,17 @@
 #[allow(dead_code)]
 mod showcase;
 
-#[path = "../examples/common/notepad_core.rs"]
-#[allow(dead_code)]
-mod notepad_core;
-
-#[path = "../examples/common/markpad.rs"]
-#[allow(dead_code)]
-mod markpad;
-
-#[path = "../examples/common/paint_core.rs"]
-#[allow(dead_code)]
-mod paint_core;
-
-#[path = "../examples/common/todo_board.rs"]
-#[allow(dead_code)]
-mod todo_board;
-
 #[path = "../examples/common/showcase_editors.rs"]
 #[allow(dead_code)]
 mod showcase_editors;
 
 use std::collections::BTreeSet;
 
-use markpad::MarkPad;
 use nrg::app::App;
 use nrg::backend::mock::MockBackend;
 use nrg::{GuiResult, Ui, UiEvent, WidgetId};
 use showcase::Tour;
+use showcase_editors::markpad::MarkPad;
 use showcase_editors::{
     markpad_tour, notepad_tour, paint_tour, sample_markdown, sample_notepad_text,
     sample_paint_document, sample_todo_state, sample_wysiwyg_document, todo_board_tour,
