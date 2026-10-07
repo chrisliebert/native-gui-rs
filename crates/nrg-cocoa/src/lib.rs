@@ -1742,6 +1742,24 @@ unsafe fn apply_control_font(view: id, point_size: f32) {
     }
 }
 
+/// Applies monospace or proportional font to an AppKit control/text view (B-1054).
+unsafe fn apply_monospace_font(view: id, monospace: bool) {
+    // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
+    unsafe {
+        let target = resolve_text_target(view);
+        let sel = sel!(setFont:);
+        let responds: bool = msg_send![target, respondsToSelector: sel];
+        if responds {
+            let font: id = if monospace {
+                msg_send![class!(NSFont), userFixedPitchFontOfSize: 12.0f64]
+            } else {
+                msg_send![class!(NSFont), systemFontOfSize: 12.0f64]
+            };
+            let _: () = msg_send![target, setFont: font];
+        }
+    }
+}
+
 /// Restores the default control font after `clear_theme_overrides`.
 unsafe fn reset_control_font(view: id) {
     // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
@@ -6022,6 +6040,8 @@ pub struct MacosBackend {
     toolbars: HashMap<WidgetId, ToolbarEntry>,
     /// Menu attached as the right-click context menu per widget (COCOA-005).
     context_menus: HashMap<WidgetId, MenuId>,
+    /// Monospace font configuration per widget (B-1054).
+    monospace_widgets: HashMap<WidgetId, bool>,
     /// Attachment order of each parent's children: the automatic flow
     /// layout stacks children in this order (B-650).
     child_order: HashMap<WidgetId, Vec<WidgetId>>,
@@ -6561,6 +6581,7 @@ impl MacosBackend {
                 completion_delegates: HashMap::new(),
                 toolbars: HashMap::new(),
                 context_menus: HashMap::new(),
+                monospace_widgets: HashMap::new(),
                 child_order: HashMap::new(),
                 explicit_positions: HashSet::new(),
                 explicit_sizes: HashMap::new(),

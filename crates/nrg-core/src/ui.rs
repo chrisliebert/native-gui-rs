@@ -1252,6 +1252,11 @@ pub trait Backend: TextMeasure {
         Ok(())
     }
 
+    /// Sets monospace font rendering for text-bearing widgets (B-1054).
+    fn set_monospace(&mut self, _widget_id: WidgetId, _monospace: bool) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_monospace"))
+    }
+
     /// Creates a native system tray icon from a specification (CAP-006, B-957).
     ///
     /// Backends without system tray support return [`GuiError::UnsupportedCapability`].
@@ -2373,6 +2378,13 @@ impl<B: Backend> Ui<B> {
             Some(text.to_owned())
         };
         self.backend.set_placeholder_text(widget_id, text)
+    }
+
+    /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
+    pub fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::Monospace)?;
+        spec.monospace = monospace;
+        self.backend.set_monospace(widget_id, monospace)
     }
 
     /// Sets styled text runs on a `RichText` widget (MD-003a, B-795).
