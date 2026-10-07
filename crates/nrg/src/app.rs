@@ -1,8 +1,8 @@
 //! Application bootstrap: one `main` for native apps.
 //!
-//! [`run`] selects the compile-time backend behind the existing Cargo
-//! features (`gtk-backend` on Linux, `windows-backend` on Windows,
-//! `cocoa-backend` on macOS) and normalizes the platform startup
+//! `run` selects the compile-time backend behind the Cargo features
+//! (`gtk` on Linux, `win32` on Windows, `cocoa` on macOS; their existing
+//! backend-suffixed aliases also work) and normalizes the platform startup
 //! (`gtk::init`, the Win32 window class name), so an application entry point
 //! stays free of `#[cfg]` plumbing:
 //!
@@ -33,77 +33,102 @@
 //! }
 //!
 //! # fn main() -> GuiResult<()> {
+//! # #[cfg(any(feature = "mock", all(target_os = "linux", feature = "gtk"), all(target_os = "windows", feature = "win32"), all(target_os = "macos", feature = "cocoa")))]
 //! app::run("Counter", Counter { count: 0, status: WidgetId(0) })?;
 //! # Ok(())
 //! # }
 //! ```
 //!
 //! The same `impl` compiles on every platform: it is generic over the
-//! [`Backend`], while [`run`] picks the concrete backend for the current
-//! build. When no backend feature is enabled (the crate default) [`run`]
-//! falls back to the headless `MockBackend` so the bootstrap itself stays
+//! [`Backend`], while `run` picks the concrete backend for the current
+//! build. Defaults enable `mock`, so `run` falls back to the headless
+//! `MockBackend` when no native backend is selected and stays
 //! testable; GUI examples guard that case with [`has_native_backend`] and
 //! print an actionable hint instead of blocking on a window that can never
-//! appear.
+//! appear. A no-default build with no backend omits `run`; [`run_with`]
+//! accepts a consumer-supplied backend without enabling a facade backend.
 //!
-//! [`run`] owns the event loop: it creates nothing but drives the root
+//! `run` owns the event loop: it creates nothing but drives the root
 //! window returned by [`App::build`], dispatches events through
 //! [`UiEvent`] with registered callbacks and layout-root recompute applied
 //! first, and returns `GuiResult<()>` once the window closes or the app
 //! reports [`AppFlow::Exit`].
+//!
+//! # Unattended runs (MACOS-EX-003b, B-1005)
+//!
+//! Screenshot capture and CI smoke runs launch an app, photograph its window,
+//! and need the process to end *by itself* — a script that has to `TERM` the
+//! app can only report a hang, and the kill skips the app's teardown. `run`
+//! therefore honours the same environment convention the examples use
+//! (B-442): `NGRS_<APP>_AUTOCLOSE_MS`, where `<APP>` is the executable's name
+//! with a `gui_`/`mock_` prefix stripped and the rest uppercased
+//! (`gui_todo_board` → `NGRS_TODO_BOARD_AUTOCLOSE_MS`), else the shared
+//! `NGRS_EXAMPLE_AUTOCLOSE_MS` fallback. When one is set, the loop polls
+//! instead of blocking and returns once the budget elapses — still calling
+//! [`App::finish`] — so `scripts/capture_macos_screenshots.sh` reports
+//! `exited on its own` rather than `stopped by the script`. With neither
+//! variable set the behaviour is unchanged: `run` blocks until the window
+//! closes, exactly as it does for a human. See [`crate::autoclose`].
+
+use std::time::Duration;
 
 use crate::error::{GuiError, GuiResult};
-use crate::ui::{Backend, LoopFlow, Ui};
+use crate::ui::{Backend, LoopFlow, RunStop, Ui};
 use crate::widgets::{WidgetId, WidgetKind};
-use crate::UiEvent;
+use crate::{Autoclose, UiEvent};
 
-#[cfg(not(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-    all(target_os = "macos", feature = "cocoa-backend"),
-)))]
+#[cfg(all(
+    feature = "mock",
+    not(any(
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "macos", feature = "cocoa"),
+    ))
+))]
 use crate::backend::mock::MockBackend;
 
-#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
+#[cfg(all(target_os = "linux", feature = "gtk"))]
 use crate::backend::linux_gtk::GtkBackend;
-#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+#[cfg(all(target_os = "macos", feature = "cocoa"))]
 use crate::backend::macos_cocoa::MacosBackend;
-#[cfg(all(target_os = "windows", feature = "windows-backend"))]
+#[cfg(all(target_os = "windows", feature = "win32"))]
 use crate::backend::windows_win32::Win32Backend;
 
 /// Win32 window class used by [`run`].
 ///
 /// Keeps the `NRG` prefix that platform tooling (screenshot capture,
 /// window discovery) recognizes.
-#[cfg(all(target_os = "windows", feature = "windows-backend"))]
+#[cfg(all(target_os = "windows", feature = "win32"))]
 const WIN32_CLASS_NAME: &str = "NRGApp";
 
 /// Whether this build has a native backend compiled in.
 ///
-/// `false` means [`run`] drives the headless Mock backend: GUI examples use
-/// this to print a "enable a backend feature" hint instead of entering an
-/// event loop no window can appear in.
+/// With `mock`, `false` means `run` drives the headless Mock backend.
+/// Without any backend, `run` is not exposed; the generic `App` contract
+/// and `Ui<B>` remain available for a consumer's own backend.
 pub const fn has_native_backend() -> bool {
     cfg!(any(
-        all(target_os = "linux", feature = "gtk-backend"),
-        all(target_os = "windows", feature = "windows-backend"),
-        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "macos", feature = "cocoa"),
     ))
 }
 
 /// Identifier of the backend [`run`] selects for this build.
 ///
-/// One of `"win32"`, `"gtk"`, `"cocoa"`, or `"mock"` (the no-feature
-/// fallback).
+/// One of `"win32"`, `"gtk"`, `"cocoa"`, `"mock"`, or `"none"`.
+/// Defaults retain the Mock fallback; a no-default build can omit all backends.
 pub const fn backend_name() -> &'static str {
-    if cfg!(all(target_os = "windows", feature = "windows-backend")) {
+    if cfg!(all(target_os = "windows", feature = "win32")) {
         "win32"
-    } else if cfg!(all(target_os = "linux", feature = "gtk-backend")) {
+    } else if cfg!(all(target_os = "linux", feature = "gtk")) {
         "gtk"
-    } else if cfg!(all(target_os = "macos", feature = "cocoa-backend")) {
+    } else if cfg!(all(target_os = "macos", feature = "cocoa")) {
         "cocoa"
-    } else {
+    } else if cfg!(feature = "mock") {
         "mock"
+    } else {
+        "none"
     }
 }
 
@@ -153,7 +178,7 @@ pub trait App<B: Backend> {
 /// [`AppFlow::Exit`]. The selected backend is `"win32"`, `"gtk"`, or
 /// `"cocoa"` behind the matching feature; without a backend feature the app
 /// runs headlessly on the Mock backend.
-#[cfg(all(target_os = "windows", feature = "windows-backend"))]
+#[cfg(all(target_os = "windows", feature = "win32"))]
 pub fn run<A>(title: &str, app: A) -> GuiResult<()>
 where
     A: App<Win32Backend>,
@@ -166,7 +191,7 @@ where
 ///
 /// See the Windows documentation for the full contract; the GTK variant also
 /// initializes GTK and derives a normalized application id from `title`.
-#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
+#[cfg(all(target_os = "linux", feature = "gtk"))]
 pub fn run<A>(title: &str, app: A) -> GuiResult<()>
 where
     A: App<GtkBackend>,
@@ -176,7 +201,7 @@ where
     run_with(title, backend, app)
 }
 
-#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+#[cfg(all(target_os = "macos", feature = "cocoa"))]
 pub fn run<A>(title: &str, app: A) -> GuiResult<()>
 where
     A: App<MacosBackend>,
@@ -185,11 +210,14 @@ where
     run_with(title, backend, app)
 }
 
-#[cfg(not(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-    all(target_os = "macos", feature = "cocoa-backend"),
-)))]
+#[cfg(all(
+    feature = "mock",
+    not(any(
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "macos", feature = "cocoa"),
+    ))
+))]
 pub fn run<A>(title: &str, app: A) -> GuiResult<()>
 where
     A: App<MockBackend>,
@@ -197,7 +225,41 @@ where
     run_with(title, MockBackend::default(), app)
 }
 
-fn run_with<B, A>(title: &str, backend: B, mut app: A) -> GuiResult<()>
+/// Runs an application using an explicitly supplied backend.
+///
+/// This backend-generic entry point is available even without the facade's
+/// `mock`, `gtk`, `win32`, or `cocoa` features. It follows the same lifecycle
+/// and automatic-close policy as `run`.
+pub fn run_with<B, A>(title: &str, backend: B, app: A) -> GuiResult<()>
+where
+    B: Backend,
+    A: App<B>,
+{
+    let autoclose = crate::autoclose::from_env();
+    if let Some(autoclose) = &autoclose {
+        println!("[app::run] {}", autoclose.report());
+    }
+    run_with_budget(
+        title,
+        backend,
+        app,
+        autoclose.as_ref().map(Autoclose::budget),
+    )
+}
+
+/// [`run_with`] with an explicit autoclose budget.
+///
+/// Split out so the bootstrap's autoclose path is testable without mutating
+/// the process environment. `budget` is the wall clock this process was
+/// launched with (`NGRS_<APP>_AUTOCLOSE_MS`, else the shared
+/// `NGRS_EXAMPLE_AUTOCLOSE_MS`, else `None` — see [`crate::autoclose`]);
+/// `None` keeps the historical blocking loop.
+fn run_with_budget<B, A>(
+    title: &str,
+    backend: B,
+    mut app: A,
+    budget: Option<Duration>,
+) -> GuiResult<()>
 where
     B: Backend,
     A: App<B>,
@@ -217,19 +279,28 @@ where
     ui.set_text(window, title)?;
     ui.show(window)?;
 
-    ui.run_until_closed_with(|ui, event| {
+    let stop = ui.run_bounded_with(budget, |ui, event| {
         Ok(match app.update(ui, event)? {
             AppFlow::Continue => LoopFlow::Continue,
             AppFlow::Exit => LoopFlow::Exit,
         })
     })?;
 
+    if stop == RunStop::TimedOut {
+        println!(
+            "[app::run] autoclose after {} ms, window still open",
+            budget
+                .expect("a budget is what makes a bounded run time out")
+                .as_millis()
+        );
+    }
+
     app.finish();
     Ok(())
 }
 
 /// Normalizes a display title into a `com.example.*` GTK application id.
-#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
+#[cfg(all(target_os = "linux", feature = "gtk"))]
 fn gtk_app_id(title: &str) -> String {
     let mapped: String = title
         .chars()
@@ -252,7 +323,7 @@ fn gtk_app_id(title: &str) -> String {
     format!("com.example.{segment}")
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "mock"))]
 mod tests {
     use super::*;
     // The backend-specific imports above are cfg-gated to the selected
@@ -451,5 +522,77 @@ mod tests {
 
         run_mock("resize", app).expect("runner should exit cleanly");
         assert_eq!(*seen.borrow(), Some((800, 600)));
+    }
+
+    /// An app that never closes its own window, so only the budget can end it.
+    struct NeverCloses {
+        log: Log,
+    }
+
+    impl App<MockBackend> for NeverCloses {
+        fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
+            let window = ui.create(WidgetKind::Window, Some("autoclose"))?;
+            self.log.push("build");
+            Ok(window)
+        }
+
+        fn update(&mut self, _ui: &mut Ui<MockBackend>, event: UiEvent) -> GuiResult<AppFlow> {
+            self.log.push(format!("update:{event:?}"));
+            Ok(AppFlow::Continue)
+        }
+
+        fn finish(&mut self) {
+            self.log.push("finish");
+        }
+    }
+
+    #[test]
+    fn autoclose_budget_ends_a_run_that_never_closes_and_still_finishes() {
+        let log = Log::default();
+        let app = NeverCloses { log: log.clone() };
+
+        let started = std::time::Instant::now();
+        run_with_budget(
+            "autoclose",
+            MockBackend::default(),
+            app,
+            Some(Duration::from_millis(30)),
+        )
+        .expect("a bounded run returns cleanly when its budget elapses");
+
+        assert!(
+            started.elapsed() >= Duration::from_millis(30),
+            "the budget is what ended the run, not an event"
+        );
+        let entries = log.entries();
+        assert_eq!(entries.first().map(String::as_str), Some("build"));
+        assert_eq!(
+            entries.last().map(String::as_str),
+            Some("finish"),
+            "teardown still runs after an autoclose: {entries:?}"
+        );
+        assert!(
+            !entries.iter().any(|entry| entry.contains("WindowClosed")),
+            "no close event was ever delivered: {entries:?}"
+        );
+    }
+
+    #[test]
+    fn no_budget_keeps_the_blocking_loop_and_stops_on_close() {
+        let log = Log::default();
+        let app = CloseAfterBuild {
+            log: log.clone(),
+            window: Rc::default(),
+        };
+
+        run_with_budget("unbounded", MockBackend::default(), app, None)
+            .expect("an unset budget keeps the historical loop");
+
+        let entries = log.entries();
+        assert!(
+            entries.iter().any(|entry| entry.contains("WindowClosed")),
+            "the queued close still ends the run: {entries:?}"
+        );
+        assert_eq!(entries.last().map(String::as_str), Some("finish"));
     }
 }

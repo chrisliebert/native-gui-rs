@@ -236,6 +236,59 @@ Controls Lab, the interactive widget preview with a live event readout:
 ![Controls Lab with widget list and live preview on Windows](../../docs/screenshots/windows/apps/gui_controls_lab.png)
 *Figure 25.2: The Controls Lab application on Windows Win32 — the interactive widget preview with a live event readout whose captures enter the same gallery and manifest system (gui_controls_lab).*
 
+## Action showcases: one capture per action
+
+A launch screenshot answers "what does this app look like when it opens?" and
+nothing more. A reader deciding whether SQLite Explorer can draw an entity
+relationship diagram needs a picture of *that* result, taken on a database with
+enough tables and relationships for the diagram to mean something. The action
+showcase (`B-1037`, piloted by `B-1038`) makes that the documentation contract:
+every user-facing action of a showcased app gets its own screenshot, on sample
+data rich enough to read.
+
+The design rests on one rule from earlier chapters: no test-only code path.
+Each app declares a *tour* in `examples/common/showcase_<app>.rs`, an ordered
+list of steps. A step has a stable id (it names the PNG), a title, the
+user-facing trigger (`View › ER Diagram`), a one-line description, an input
+script, and optionally the text the result must contain. The runner in
+`examples/common/showcase.rs` turns each input (menu pick, click, typed text,
+file-chooser choice, grid-cell click) into the `UiEvent` a native backend would
+report, and dispatches it through the app's own handler. The tour drives the
+same code a user does.
+
+The same tour is used in three places:
+
+| Consumer | What it does |
+|---|---|
+| `tests/showcase_tours.rs` (Mock, L2) | Replays every step, checks its expected text, fails when a menu item, button, or file chooser has no step, and checks that toolbar buttons duplicating a menu command (*twins*) leave identical visible state |
+| Native binaries (L3) | `NGRS_SHOWCASE_LIST=1` prints the step ids; `NGRS_SHOWCASE_STEP=<id>` starts the app already in that step's result state |
+| `capture_macos_screenshots.sh --showcase` | Launches each step and captures it into `docs/screenshots/macos/showcase/<app>/<step>.png` |
+
+The coverage check is what keeps the documentation complete. Adding a menu item
+without a showcase step fails the suite, so the action list cannot quietly fall
+behind the app. The committed catalog `docs/screenshots/showcase.json` is
+serialized from the tours by the same test, which fails when the catalog is
+stale. `update_screenshot_gallery.py` renders it into `docs/showcase/`: one page
+per app, each action with its per-platform capture or an explicit *pending*
+marker. `--verify` rejects stale pages, captures for steps that do not exist,
+and corrupt PNGs.
+
+Writing the tours also found real defects. CSV Workbench refused a paste made
+right after import ("paste cannot add rows or columns"), because paste was the
+one command that did not finish indexing before checking bounds. The first
+macOS run also exposed a capture bug: when the example window was covered, the
+region-grab fallback saved the other app's pixels at exactly the right size, so
+the size validation passed. The fallback now refuses to run unless the example
+is confirmed frontmost. Both are the kind of defect a single launch screenshot
+can never surface.
+
+The pilots are SQLite Explorer (21 actions on the six-table *Northwind
+Outfitters* sample: customers, categories, products, orders, line items, and a
+table of awkward identifiers) and CSV Workbench (15 actions on a bundled
+120-deal sales pipeline with quoted commas and deliberately invalid amounts for
+the validator). The remaining apps and the GTK and Win32 showcase lanes are
+tracked as `B-1039` through `B-1043`.
+
 ## Cross-platform capture
 
 Each lane has its own capture script because each OS has its own automation reality:
@@ -250,7 +303,8 @@ Each lane has its own capture script because each OS has its own automation real
   the CoreGraphics window list (System Events returns AX ids, which
   `screencapture -l` cannot use and which once made it silently save the whole
   display), grabs that window, and validates every saved PNG against the
-  window's size before keeping it — a mismatch is deleted and reported.
+  window's size before keeping it — a mismatch is deleted and reported. Its
+  `--showcase` mode captures one PNG per tour step (see the previous section).
 
 ## The human review loop
 

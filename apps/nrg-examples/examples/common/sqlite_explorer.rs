@@ -1539,13 +1539,17 @@ pub struct SqliteExplorerApp {
     pub ids: Option<ExplorerWidgetIds>,
     pub menu_ids: Option<ExplorerMenuIds>,
     pub status_message: String,
+    /// Dataset reloaded by File › Open Sample Database.
+    pub sample_loader: fn() -> Database,
 }
 
 impl SqliteExplorerApp {
+    #[allow(dead_code)]
     pub fn new() -> Self {
         let db = create_sample_database();
         let first_table = db.table_order.first().cloned();
         Self {
+            sample_loader: create_sample_database,
             db,
             selected_table: first_table,
             current_query: "SELECT * FROM users;".to_string(),
@@ -1567,6 +1571,7 @@ impl SqliteExplorerApp {
             None => String::new(),
         };
         Self {
+            sample_loader: create_sample_database,
             db,
             selected_table: first_table,
             current_query: query,
@@ -1578,6 +1583,15 @@ impl SqliteExplorerApp {
             menu_ids: None,
             status_message: "Ready · Read-only database browser".to_string(),
         }
+    }
+
+    /// Starts on `loader`'s dataset and reloads it from File › Open Sample
+    /// Database (the native binary uses the richer showcase dataset).
+    #[allow(dead_code)]
+    pub fn with_sample(loader: fn() -> Database) -> Self {
+        let mut app = Self::with_database(loader());
+        app.sample_loader = loader;
+        app
     }
 
     #[allow(dead_code)]
@@ -1974,7 +1988,7 @@ impl SqliteExplorerApp {
 
         match action {
             ExplorerAction::OpenSampleDatabase => {
-                self.db = create_sample_database();
+                self.db = (self.sample_loader)();
                 self.selected_table = self.db.table_order.first().cloned();
                 ui.set_data_list_items(ids.table_list, &self.db.table_order)?;
                 ui.set_text(ids.db_info, &self.db_stats_text())?;
@@ -2118,17 +2132,15 @@ impl SqliteExplorerApp {
             .pagination
             .total_pages(self.query_result.rows.len());
 
-        // Lanes without a native mapping answer UnsupportedCapability; a
-        // missing grey-out must never block the command itself.
-        let _ = ui.set_menu_item_enabled(menu.item_export, has_rows);
-        let _ = ui.set_menu_item_enabled(menu.item_schema_details, has_table);
-        let _ = ui.set_menu_item_enabled(menu.item_er_diagram, has_table);
-        let _ = ui.set_menu_item_enabled(menu.item_select_all, has_table);
-        let _ = ui.set_menu_item_enabled(menu.item_pragma_info, has_table);
-        let _ = ui.set_menu_item_enabled(menu.item_first_page, page > 0);
-        let _ = ui.set_menu_item_enabled(menu.item_prev_page, page > 0);
-        let _ = ui.set_menu_item_enabled(menu.item_next_page, page + 1 < total_pages);
-        let _ = ui.set_menu_item_enabled(menu.item_last_page, page + 1 < total_pages);
+        ui.set_menu_item_enabled(menu.item_export, has_rows)?;
+        ui.set_menu_item_enabled(menu.item_schema_details, has_table)?;
+        ui.set_menu_item_enabled(menu.item_er_diagram, has_table)?;
+        ui.set_menu_item_enabled(menu.item_select_all, has_table)?;
+        ui.set_menu_item_enabled(menu.item_pragma_info, has_table)?;
+        ui.set_menu_item_enabled(menu.item_first_page, page > 0)?;
+        ui.set_menu_item_enabled(menu.item_prev_page, page > 0)?;
+        ui.set_menu_item_enabled(menu.item_next_page, page + 1 < total_pages)?;
+        ui.set_menu_item_enabled(menu.item_last_page, page + 1 < total_pages)?;
 
         Ok(())
     }

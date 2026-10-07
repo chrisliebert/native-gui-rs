@@ -132,7 +132,8 @@ letting the queue drain (Chapter 15).
 
 The Win32 source now requires explicit unsafe scopes inside unsafe functions
 and adjacent operation-specific `// SAFETY:` rationales (B-717). The shared
-checker accepts `--backend win32`, and CI checks both native sources. The
+checker accepts `--backend win32` and, with no `--backend` argument, scans every
+native backend (Cocoa, GTK, Win32) so one CI step covers all three. The
 annotation audit covers 686 blocks; a strict Windows cross-target compile
 reports no unsafe-operation diagnostics. These are review aids, not proof of
 soundness: native lifetime, callback and thread behavior still need Windows

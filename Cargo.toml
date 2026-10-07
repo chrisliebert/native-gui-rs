@@ -26,7 +26,7 @@ license = "MIT"
 
 [workspace.dependencies]
 nrg = { path = "crates/nrg", version = "1.0.0" }
-nrg-core = { path = "crates/nrg-core", version = "1.0.0" }
+nrg-core = { path = "crates/nrg-core", version = "1.0.0", default-features = false }
 nrg-gtk = { path = "crates/nrg-gtk", version = "1.0.0" }
 nrg-win32 = { path = "crates/nrg-win32", version = "1.0.0" }
 nrg-cocoa = { path = "crates/nrg-cocoa", version = "1.0.0" }

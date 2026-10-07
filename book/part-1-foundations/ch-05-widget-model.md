@@ -233,7 +233,7 @@ composition that works, but leaves the application owning every detail of tool s
 `Vec<ToolbarItem>` of `Tool(ToolSpec { .. })` rows and `Separator` gaps, applied with
 `ui.set_toolbar_items(toolbar, items)?`.
 
-Three properties of the model are worth internalising before you use it:
+Five properties of the model are worth internalising before you use it:
 
 - **`ToolId` is yours.** The model never mints or reuses ids, and ids stay valid
   across rebuilds and reorders — so a `ToolActivated` maps back to a command without
@@ -258,6 +258,15 @@ Three properties of the model are worth internalising before you use it:
   role *beside* its label, the `ButtonIcon` applicability row rejects every other
   kind with the typed error, and `None` clears the icon — one more property that
   is data in the shared model and pixels in the lane.
+- **Names are a model property too.** An icon-only tool has no visible text, so the
+  model resolves the announcement instead of leaving it to each lane:
+  `ToolSpec::accessible_name()` returns `accessible_label` when it is set and not
+  blank, otherwise the visible `label`, otherwise a stable `tool <id>` default
+  (DEFENSE2-003, B-412). Set it with `ToolSpec::with_accessible_label(...)` or patch
+  it in place with `ToolUpdate::with_accessible_label(...)`; the result is never
+  empty, so an icon-only command cannot reach assistive technology unlabelled even
+  before a lane maps it. The lanes that still compose their tool buttons from `label`
+  alone are tracked as B-1009.
 
 ## The Extensibility Boundary and Closed-World Soundness
 

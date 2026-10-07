@@ -20,6 +20,13 @@
   hygiene, source-value/geometry and embed checks, five rendered SVG previews,
   and scoped whitespace checks. No Rust behavior changes.
 
+### Explicit Cocoa file-drop refusal (2026-10-07 UTC, B-1036)
+
+- Chapter 21 now distinguishes the typed generic file-drop refusal from native
+  Finder delivery and separate RichText drag paths. Native delivery is not claimed.
+- Measured chapter 21: 5,526 words / 18.4 pages; book: 116,167 words / 387.2
+  pages. Refreshed Part III and total measurements in the outline.
+
 ### Shared-layout ownership on Cocoa (2026-10-07 UTC, B-1035)
 
 - Chapter 21 and the macOS runbook now distinguish computed frame application
@@ -764,3 +771,15 @@
   `python scripts/update_screenshot_gallery.py --verify` (pass);
   `bash scripts/verify_screenshot_manifest.sh` (34 features validated);
   `python scripts/check_all.py` (23/23).
+
+### Action showcase pilot (2026-10-07 UTC, B-1038)
+
+- Chapters touched: `part-4-quality/ch-25-screenshots-visual-qa.md` gains
+  "Action showcases: one capture per action" (tours, the Mock coverage and
+  toolbar-twin checks, `NGRS_SHOWCASE_STEP`, the `--showcase` macOS lane, the
+  generated `docs/showcase/` pages, and the two defects the pilot surfaced), and
+  its macOS capture bullet names `--showcase`.
+- `book/meta/SOURCES.md` maps Chapter 25 to the showcase runner, both tours,
+  `tests/showcase_tours.rs`, `docs/showcase/`, and `docs/screenshots/showcase.json`.
+- Status discipline: only the macOS lane captures showcase steps today; GTK and
+  Win32 showcase lanes are pending under B-1042, and the chapter says so.

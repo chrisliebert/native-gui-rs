@@ -91,6 +91,23 @@ ui.set_accessible_description(delete_btn, "Permanently removes the highlighted i
 // Screen reader announces: "Delete selected file, button. Permanently removes the highlighted item from disk"
 ```
 
+Tools inside a `Toolbar` are not widgets, so `set_accessible_name` cannot reach them:
+an icon-only command names itself on the tool spec, and the shared model resolves the
+announcement. `ToolSpec::accessible_name()` prefers an explicit
+`ToolSpec::accessible_label`, falls back to the visible label, and finally to a stable
+`tool <id>` string, so the tool is never empty-named even on a lane that does not map
+the override yet (B-412, follow-on B-1009):
+
+```rust
+// Accessible: the icon-only tool carries its own name in the shared model
+let items = vec![ToolbarItem::Tool(
+    ToolSpec::new(ToolId(1), "")
+        .with_icon(IconRole::Delete)
+        .with_accessible_label("Delete selected file"),
+)];
+ui.set_toolbar_items(toolbar, items)?;   // ToolUpdate::with_accessible_label patches it later
+```
+
 ### Form Input Labeling
 
 A `TextInput` or `TextArea` rarely carries its own label inside the edit box. Visual users rely on a `Label` placed adjacent to the input. For assistive technology, you should set the accessible name on the input control so that focusing the field announces its purpose:
@@ -263,6 +280,7 @@ The following table documents the verified accessibility status across all suppo
 | **Dynamic change notifications (`post_accessible_notification`, B-690)** | Recorded for assertions | Trait default; native bridge pending (B-721) | AT-SPI text/value and focus/announcement events observed; Orca speech not verified | AppKit value/focus/announcement notifications |
 | **Screen reader announcements** | N/A (headless) | Verified (NVDA / Narrator) | AT-SPI announcement events observed; spoken output not verified | Verified via AppKit contracts (VoiceOver, B-663) |
 | **Virtualized item provider (`DataGrid` B-507)** | Viewport-only | Viewport-only | Viewport-only | Viewport-only |
+| **Per-tool toolbar accessible names (`ToolSpec::accessible_label`)** | Resolved and asserted in the shared model | Not yet mapped (B-1009) | Not yet mapped (B-1009) | Not yet mapped (B-1009) |
 | **Custom canvas scene accessibility** | Primitives tracked | Unsupported (B-129) | Unsupported (B-129) | Supported via `AXImage` element (B-663) |
 
 ---
@@ -308,7 +326,7 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 
 - **Accessibility is a core semantic contract.** *nrg* maps every `WidgetKind` to an `AccessibleRole` and projects dynamic states (`enabled`, `checked`, `selected`) at query time.
 - **Native controls provide baseline semantics.** Operating systems automatically announce standard buttons, checkboxes, and text inputs that carry visible text.
-- **Icon-only controls require explicit names.** When using art-provider icons without caption text, you must explicitly call `Ui::set_accessible_name` and `Ui::set_accessible_description`.
+- **Icon-only controls require explicit names.** When using art-provider icons without caption text, you must explicitly call `Ui::set_accessible_name` and `Ui::set_accessible_description` — except for `Toolbar` tools, which are not widgets and instead carry `ToolSpec::accessible_label`, resolved by `ToolSpec::accessible_name()`.
 - **Backend bridges reflect OS idioms.** Windows bridges through UIA and `WM_GETOBJECT`, Linux bridges through GTK4 and AT-SPI2 with protocol-level dynamic property and announcement evidence (not verified Orca speech), and macOS bridges through `NSAccessibility` with verified live attribute propagation (`NSAccessibilityLabel`, `NSAccessibilityHelp`, `NSAccessibilityTitle`, `NSAccessibilityRole`).
 - **Virtualized collections face viewport boundaries.** Offscreen rows in large `DataGrid` instances are not instantiated as physical native accessibility nodes, leaving assistive inspection bounded by the visible window until B-507 lands.
 - **Mock tests provide automated accessibility auditing.** Because accessibility metadata lives in the shared model, you can assert that all interactive widgets have accessible names in headless CI tests.

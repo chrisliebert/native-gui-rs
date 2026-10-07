@@ -6,6 +6,22 @@
 //! - **Zero Nuclear Waste**: Pure native controls (16 MiB RAM vs 300+ MiB Electron process trees).
 //! - **Instant Ignition**: Cold-starts in under 10 ms with sub-millisecond event dispatch.
 //! - **True Native Voltage**: Direct Win32 `HWND`, GTK4 `GtkWidget`, and macOS `NSView` controls.
+//!
+//! # Consumer features
+//!
+//! Defaults enable `full`: the existing module API, serialization, and Mock
+//! fallback remain available. With `default-features = false`, only the shared
+//! widget/UI/backend contract is selected. Opt into `i18n`, `window-state`,
+//! `bindings`, `routes`, `async`, `displays`, or `declarative` as needed.
+//! `window-state` also enables display enumeration.
+//!
+//! `mock` enables the headless backend and its prelude/extension exports;
+//! `e2e` also enables Mock. `gtk`, `win32`, and `cocoa` select the native backend
+//! on their respective hosts without requiring Mock (the compatibility
+//! `gtk-backend` alias also enables `e2e`). All supplied backends implement
+//! display enumeration and consequently enable the core's `displays` feature.
+//! Without any backend, `NativeBackend` and `app::run` are absent; use the
+//! backend-generic [`app::run_with`] with a consumer-supplied implementation.
 
 pub use nrg_core::*;
 
@@ -14,9 +30,11 @@ pub mod prelude;
 
 pub use app::{App, AppFlow};
 pub use nrg_core::taffy;
+#[cfg(feature = "mock")]
 pub use nrg_mock::MockUiExt;
 
 pub mod backend {
+    #[cfg(feature = "mock")]
     pub use nrg_mock as mock;
 
     #[cfg(all(target_os = "windows", feature = "win32"))]
@@ -38,11 +56,14 @@ pub type NativeBackend = nrg_gtk::GtkBackend;
 #[cfg(all(target_os = "macos", feature = "cocoa"))]
 pub type NativeBackend = nrg_cocoa::MacosBackend;
 
-#[cfg(not(any(
-    all(target_os = "windows", feature = "win32"),
-    all(target_os = "linux", feature = "gtk"),
-    all(target_os = "macos", feature = "cocoa")
-)))]
+#[cfg(all(
+    feature = "mock",
+    not(any(
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "macos", feature = "cocoa")
+    ))
+))]
 pub type NativeBackend = nrg_mock::MockBackend;
 
 #[cfg(feature = "e2e")]

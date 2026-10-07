@@ -472,6 +472,40 @@ retained deliberately by B-337. `update_screenshot_gallery.py --verify`
 neither requires nor lists them; `docs/screenshots/blog/*.png` (book and blog
 illustrations) is out of the gallery for the same reason.
 
+### Action showcase (one screenshot per action, B-1037/B-1038)
+
+A launch screenshot shows an app's first frame only. The action showcase
+documents **every** user-facing action with its own capture, on sample data
+rich enough to make the result legible (for example, *View › ER Diagram* in
+SQLite Explorer gets a screenshot of just the diagram).
+
+- **Tours.** Each showcased app declares a tour in
+  `apps/nrg-examples/examples/common/showcase_<app>.rs`: an ordered list of
+  steps (id, title, trigger, description, an input script, and an optional
+  expected-text check), plus the sample data the app opens. The runner,
+  `common/showcase.rs`, turns inputs into the same `UiEvent`s a user produces
+  and dispatches them through the app's own handler — no test-only code path.
+- **Headless proof (L2).** `cargo test -p nrg-examples --test showcase_tours`
+  replays every step on Mock and asserts its expectation. It also fails when a
+  menu item, button, or file-chooser has no step (toolbar buttons that duplicate
+  a menu command must leave identical visible state, and are checked as
+  *twins*), and keeps the catalog `docs/screenshots/showcase.json` in sync
+  (bless with `NRG_SHOWCASE_BLESS=1`).
+- **Native capture (L3).** `NGRS_SHOWCASE_LIST=1 <binary>` prints the step ids;
+  `NGRS_SHOWCASE_STEP=<id> <binary>` starts in that step's result state.
+  `bash scripts/capture_macos_screenshots.sh --showcase` captures every step of
+  every tour-enabled example into
+  `docs/screenshots/macos/showcase/<app>/<step>.png`. GTK and Win32 lanes are
+  tracked by B-1042.
+- **Docs.** `python scripts/update_screenshot_gallery.py` renders
+  [docs/showcase/](../showcase/README.md), one page per app with every action
+  and its per-platform capture or an explicit pending marker; `--verify`
+  fails on stale pages, orphan captures, and corrupt PNGs.
+
+SQLite Explorer (21 actions, Northwind Outfitters sample database) and CSV
+Workbench (15 actions, bundled `sales_pipeline.csv`) are the pilots; the
+remaining apps are tracked by B-1039–B-1043.
+
 ## Screenshot manifest
 
 `docs/screenshots/widgets/manifest.json` records one entry per feature. Schema:

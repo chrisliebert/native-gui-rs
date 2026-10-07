@@ -4,10 +4,10 @@ use nrg::{
     AccessibilityState, AccessibleRole, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasScene, CanvasSurface, ColorDialogData, ColumnSpec,
     ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
-    GuiResult, IconRole, ImageFit, LabelAlignment, LabelWrap, LoopFlow, Rgba, RowSet, TaskCommand,
-    TaskEvent, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolDisplay, ToolId, ToolSpec,
-    ToolUpdate, ToolbarItem, ToolbarOrientation, TrayEvent, TrayIconId, TrayIconSpec, TreeItem, Ui,
-    UiEvent, WidgetId, WidgetKind, WidgetProperty,
+    GuiResult, IconRole, ImageFit, LabelAlignment, LabelWrap, LoopFlow, Rgba, RowSet, RunStop,
+    TaskCommand, TaskEvent, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolDisplay,
+    ToolId, ToolSpec, ToolUpdate, ToolbarItem, ToolbarOrientation, TrayEvent, TrayIconId,
+    TrayIconSpec, TreeItem, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
 };
 
 #[test]
@@ -1509,9 +1509,9 @@ fn functional_urls_and_text_dropped_round_trips_on_mock() {
 // compiles when no native backend feature is active (mirrors the `app` module
 // cfg); the native lanes exercise the same loop through their own coverage.
 #[cfg(not(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_os = "linux", any(feature = "gtk", feature = "gtk-backend")),
+    all(target_os = "windows", any(feature = "win32", feature = "windows-backend")),
+    all(target_os = "macos", any(feature = "cocoa", feature = "cocoa-backend")),
 )))]
 #[test]
 fn functional_app_runner_drives_to_window_closed() {
@@ -1584,9 +1584,9 @@ fn functional_app_runner_drives_to_window_closed() {
 // runner test above); the Win32 close-guard runtime test lives in the
 // backend module.
 #[cfg(not(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_os = "linux", any(feature = "gtk", feature = "gtk-backend")),
+    all(target_os = "windows", any(feature = "win32", feature = "windows-backend")),
+    all(target_os = "macos", any(feature = "cocoa", feature = "cocoa-backend")),
 )))]
 #[test]
 fn functional_close_guard_confirms_before_closing_on_mock() {
@@ -2348,6 +2348,74 @@ fn functional_logical_pointer_projection_round_trips_on_mock() {
     assert_eq!(
         ui.logical_pointer_projection(canvas, 10.0, 20.0),
         (10.0, 20.0)
+    );
+}
+
+/// EVENT-009 (B-526): pointer input is isomorphic across lanes — the shared
+/// `Ui` inverts the display scale before dispatch, so an app hit-tests against
+/// the same logical space Taffy lays out on every backend. A lane that reports
+/// physical pixels (Win32 under Per-Monitor v2, simulated here by a Mock
+/// display fixture) delivers divided coordinates; a lane that already reports
+/// logical coordinates (`1.0`) delivers them untouched.
+#[test]
+fn functional_pointer_events_arrive_in_the_logical_space() {
+    use nrg::{DisplayInfo, DisplayRect};
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Paint")).unwrap();
+    let canvas = ui.create(WidgetKind::Canvas, None).unwrap();
+    ui.attach(window, canvas).unwrap();
+    ui.show(window).unwrap();
+
+    // No fixture: the Mock reports the identity, so coordinates pass through.
+    ui.backend_mut().push_event(UiEvent::PointerMove {
+        widget_id: canvas,
+        x: 100.0,
+        y: 200.0,
+    });
+    let mut seen = Vec::new();
+    ui.dispatch_events(|event| seen.push(event)).unwrap();
+    assert_eq!(
+        seen,
+        vec![UiEvent::PointerMove {
+            widget_id: canvas,
+            x: 100.0,
+            y: 200.0,
+        }],
+        "a lane that already reports logical coordinates is untouched"
+    );
+
+    // A 125 % primary display: the lane now reports physical pixels, and the
+    // shared dispatcher projects them back onto Taffy's logical targets.
+    ui.backend_mut().set_displays(vec![DisplayInfo::new(
+        1,
+        "mock-primary",
+        DisplayRect::new(0, 0, 1920, 1080),
+        DisplayRect::new(0, 0, 1920, 1040),
+        1.25,
+        true,
+    )]);
+    ui.backend_mut().push_event(UiEvent::PointerDown {
+        widget_id: canvas,
+        x: 250.0,
+        y: 375.0,
+        button: 0,
+    });
+
+    let mut projected = Vec::new();
+    ui.dispatch_events(|event| projected.push(event)).unwrap();
+
+    assert_eq!(
+        projected,
+        vec![UiEvent::PointerDown {
+            widget_id: canvas,
+            x: 200.0,
+            y: 300.0,
+            button: 0,
+        }],
+        "physical input is divided by the display scale exactly once"
     );
 }
 
@@ -3372,4 +3440,69 @@ fn functional_tray_icon_bytes_reach_the_backend() {
         .expect("create second icon");
     assert_eq!(ui.backend().tray_icons[&second].icon_bytes, Some(pixels.clone()));
     assert_eq!(ui.backend().tray_icons[&icon].icon_bytes, None);
+}
+
+#[test]
+fn functional_autoclose_env_contract_bounds_a_mock_run() {
+    // The capture and smoke runners export the app-specific variable plus the
+    // shared fallback for every example they launch (B-442; see
+    // `scripts/capture_macos_screenshots.sh`), so the library bootstrap has to
+    // answer the same names without any script change (MACOS-EX-003b, B-1005).
+    fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let map: std::collections::HashMap<String, String> = pairs
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+            .collect();
+        move |key: &str| map.get(key).cloned()
+    }
+
+    let resolved = nrg::autoclose::resolve(
+        Some("gui_todo_board"),
+        env(&[
+            ("NGRS_TODO_BOARD_AUTOCLOSE_MS", "30"),
+            ("NGRS_EXAMPLE_AUTOCLOSE_MS", "45000"),
+        ]),
+    )
+    .expect("the runner's environment must resolve a budget");
+    assert_eq!(resolved.budget(), std::time::Duration::from_millis(30));
+    assert_eq!(resolved.source(), "NGRS_TODO_BOARD_AUTOCLOSE_MS");
+
+    let fallback_only = nrg::autoclose::resolve(
+        Some("gui_todo_board"),
+        env(&[("NGRS_EXAMPLE_AUTOCLOSE_MS", "45000")]),
+    )
+    .expect("the shared fallback bounds the batch");
+    assert_eq!(
+        fallback_only.budget(),
+        std::time::Duration::from_millis(45000)
+    );
+    assert_eq!(fallback_only.source(), "NGRS_EXAMPLE_AUTOCLOSE_MS");
+
+    assert_eq!(
+        nrg::autoclose::resolve(Some("gui_todo_board"), env(&[])),
+        None,
+        "no variable at all means an unbounded run"
+    );
+
+    // The bounded runner is what actually ends an otherwise unbounded run.
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let window = ui.create(WidgetKind::Window, Some("Autoclose")).unwrap();
+    ui.show(window).unwrap();
+    ui.backend_mut()
+        .push_event(UiEvent::Clicked { widget_id: window });
+
+    let mut seen = 0;
+    let stop = ui
+        .run_bounded_with(Some(resolved.budget()), |_ui, _event| {
+            seen += 1;
+            Ok(LoopFlow::Continue)
+        })
+        .unwrap();
+
+    assert_eq!(
+        seen, 1,
+        "queued events are dispatched before the budget ends the run"
+    );
+    assert_eq!(stop, RunStop::TimedOut);
 }

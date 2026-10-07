@@ -13,11 +13,15 @@ include = [
 ]
 
 [dependencies]
-nrg-core = { workspace = true }
+nrg-core = { workspace = true, default-features = false, features = ["displays"] }
 taffy = { workspace = true }
 gtk4 = { workspace = true }
 gdk4-wayland = { workspace = true }
 gdk4-x11 = { workspace = true }
+
+[dev-dependencies]
+# Declarative widget-tree contracts are test-only, not backend requirements.
+nrg-core = { workspace = true, default-features = false, features = ["declarative"] }
 
 [features]
 # B-906/B-909: opt-in live E2E adapter. Enables the `Backend::e2e_*`

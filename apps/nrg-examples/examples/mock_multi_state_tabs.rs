@@ -14,17 +14,47 @@ fn main() {
         .expect("vertical direction");
 
     let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs created");
-    let tab_items = vec![
-        "General".to_string(),
-        "Network & Proxy".to_string(),
-        "Advanced Diagnostics (Active)".to_string(),
-    ];
-    ui.set_tab_items(tabs, &tab_items).expect("set tab items");
-    ui.set_selected_index(tabs, 2).expect("select advanced tab");
     ui.attach(container, tabs).expect("attach tabs");
+    ui.set_min_size(tabs, 520, 260).expect("tabs minimum size");
 
-    let pane = ui.create(WidgetKind::Container, None).expect("pane created");
-    ui.set_container_direction(pane, ContainerDirection::Vertical).expect("vertical pane");
+    // Pages are the children attached to a `Tabs` widget, and their labels
+    // follow that attach order (B-349).
+    let general = ui
+        .create(WidgetKind::Container, None)
+        .expect("general page created");
+    ui.set_container_direction(general, ContainerDirection::Vertical)
+        .expect("vertical general page");
+    ui.attach(tabs, general).expect("attach general page");
+    let general_hint = ui
+        .create(
+            WidgetKind::Label,
+            Some("Profile-wide defaults apply to every network location."),
+        )
+        .expect("general hint");
+    ui.attach(general, general_hint)
+        .expect("attach general hint");
+
+    let network = ui
+        .create(WidgetKind::Container, None)
+        .expect("network page created");
+    ui.set_container_direction(network, ContainerDirection::Vertical)
+        .expect("vertical network page");
+    ui.attach(tabs, network).expect("attach network page");
+    let network_hint = ui
+        .create(
+            WidgetKind::Label,
+            Some("Auto-detect proxy settings (WPAD) for the active interface."),
+        )
+        .expect("network hint");
+    ui.attach(network, network_hint)
+        .expect("attach network hint");
+
+    let pane = ui
+        .create(WidgetKind::Container, None)
+        .expect("pane created");
+    ui.set_container_direction(pane, ContainerDirection::Vertical)
+        .expect("vertical pane");
+    ui.attach(tabs, pane).expect("attach advanced page");
 
     let desc = ui
         .create(
@@ -55,12 +85,19 @@ fn main() {
     ui.attach(pane, slider_lbl).expect("attach slider_lbl");
     ui.attach(pane, slider).expect("attach slider");
 
-    ui.attach(container, pane).expect("attach pane");
+    let tab_items = vec![
+        "General".to_string(),
+        "Network & Proxy".to_string(),
+        "Advanced Diagnostics (Active)".to_string(),
+    ];
+    ui.set_tab_items(tabs, &tab_items).expect("set tab items");
+    ui.set_selected_index(tabs, 2).expect("select advanced tab");
+
     ui.attach(window, container).expect("attach container");
 
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
 
-    assert!(ui.widget_count() >= 8);
+    assert!(ui.widget_count() >= 10);
     println!("PASS");
 }
