@@ -67,6 +67,15 @@ B-757 through B-767 and B-822; this is not complete native E2E parity.
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; native contract verification in `crates/nrg/tests/cocoa_contracts.rs` covering layout, affordances, stacking, split panes, and surface boundaries, B-650..B-655; 71/73 window-scoped screenshot examples captured as of 2026-10-07, B-976; two Vulkan cells explicitly unsupported; main-thread grid/menu/tray/toolbar smoke examples under `crates/nrg-cocoa/examples/`) |
 
+![Configured CI levels: Linux GTK4 X11 L0–L4, Win32 L0–L3, and the three Mock cells plus Cocoa L0–L2.](../visualizations/ci-test-levels.svg)
+*Figure 1: Test-level configuration from the matrix table, snapshot 2026-10-07. A plus means configured in that cell; a dash means not configured there, not unsupported or failed.*
+
+The heatmap summarizes the **Test Level** column, not all evidence in the
+**Status** column. Manual Cocoa runtime checks and captured screenshots remain
+valid separate evidence, but do not add an automated L3/L4 stage to MATRIX-007.
+MATRIX-003 (Wayland) is omitted because it is out of scope. Keep the table as
+the source of truth; update this static snapshot when configured levels change.
+
 ### Label alignment and wrapping
 
 The shared setters and Mock state are covered by

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="350" viewBox="0 0 840 350" role="img" aria-labelledby="title desc">
+  <title id="title">Live heap memory of flat Mock widget trees</title>
+  <desc id="desc">Counting allocator on Windows 11 ARM64, September 13, 2026. Linear scale from zero to 40 MiB. 102 widgets: 294014 bytes, 0.28 MiB; 1002 widgets: 3370558 bytes, 3.21 MiB; 10002 widgets: 37571318 bytes, 35.83 MiB. Includes the shared graph and Mock backend, excludes native controls and whole-process resident memory. Source: docs/benchmarks/benchmark-results.md, Widget graph.</desc>
+  <rect width="840" height="350" rx="12" fill="#ffffff"/>
+  <g font-family="sans-serif" fill="#172b4d">
+    <text x="28" y="36" font-size="24" font-weight="bold">Live heap memory of flat Mock widget trees</text>
+    <text x="28" y="64" font-size="16">Counting allocator | 2026-09-13 | graph memory, not process RSS</text>
+    <g stroke="#d8e1ec">
+      <path d="M210 90V235 M340 90V235 M470 90V235 M600 90V235 M730 90V235"/>
+    </g>
+    <g fill="#2563a6">
+      <rect x="210" y="100" width="3.645" height="30" rx="2" data-widgets="102" data-bytes="294014"/>
+      <rect x="210" y="150" width="41.787" height="30" rx="2" data-widgets="1002" data-bytes="3370558"/>
+      <rect x="210" y="200" width="465.801" height="30" rx="2" data-widgets="10002" data-bytes="37571318"/>
+    </g>
+    <g font-size="18">
+      <text x="28" y="122">102 widgets</text><text x="225" y="122">0.28 MiB</text>
+      <text x="28" y="172">1,002 widgets</text><text x="263" y="172">3.21 MiB</text>
+      <text x="28" y="222">10,002 widgets</text><text x="688" y="222">35.83 MiB</text>
+    </g>
+    <g font-size="16" text-anchor="middle">
+      <text x="210" y="260">0</text><text x="340" y="260">10</text>
+      <text x="470" y="260">20</text><text x="600" y="260">30</text><text x="730" y="260">40 MiB</text>
+    </g>
+    <text x="28" y="299" font-size="16">Includes shared graph + Mock storage; native toolkit allocations are excluded.</text>
+    <text x="28" y="327" font-size="16">Source: benchmark-results.md | MiB = bytes / 1,048,576; labels rounded.</text>
+  </g>
+</svg>

@@ -7,6 +7,11 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Documentation data visualizations (B-1044): five accessible SVG snapshots
+  cover release executable size, all five launch samples per comparator, Mock
+  layout ranges, widget-graph heap growth, and configured CI test levels.
+  Benchmark docs and book Chapters 24/26 share the assets, retain source tables,
+  and distinguish historical measurements, CI configuration, and manual evidence.
 - Bounded-run support (B-1005): `nrg_core::autoclose` exposes the environment
   parser and `Autoclose` budget, while `Ui::run_bounded` and
   `Ui::run_bounded_with` return `RunStop::{WindowClosed, Exit, TimedOut}` so
