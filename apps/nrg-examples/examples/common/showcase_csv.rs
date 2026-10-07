@@ -5,7 +5,7 @@
 //! invalid amounts), so no capture shows the empty first-launch workbench.
 
 use crate::csv_editor::shell::{CsvEditorApp, WidgetIds};
-use crate::showcase::{Expect, Input, Step, Tour};
+use crate::showcase::{Exclusion, Expect, Input, Step, Tour};
 
 /// Absolute path of the bundled sample CSV.
 pub fn sample_csv_path() -> String {
@@ -243,7 +243,10 @@ amount, close date, and owner. Company names contain quoted commas, and three bl
                 expect: Some(Expect { widget: status, contains: "Exported 13 visible record(s)" }),
             },
         ],
-        exclusions: Vec::new(),
+        exclusions: vec![Exclusion {
+            label: "Close",
+            reason: "Window lifecycle action; clean close and unsaved-edit confirmation are tested on Mock, not captured as an empty window.",
+        }],
         twins: Vec::new(),
     }
 }
