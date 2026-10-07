@@ -8,11 +8,14 @@
   package-specific Mock/E2E commands, missing-source errors and the retained
   allowlist/timeouts/path guards. App-core guidance uses the actual workspace
   directory rather than the retired root examples directory.
-- The MCP owner explicitly stopped with 82 earlier passing tests and strict
-  Clippy. Independent acceptance is blocked by the live playback lane's
-  incomplete `ImageResourceCapabilities` initializer in Mock (E0063);
-  no coordinator edits were made in that reserved source. These commands are
-  documented dispatch contracts, not a claim that final gates passed.
+- The MCP owner explicitly stopped. Independent acceptance now passes 82
+  tests, strict MCP Clippy and scoped formatting after the playback owner
+  repaired its coupled Mock initializer/import errors. Live discovery reports
+  73 GUI / 69 Mock examples, 66 pairs and 45 E2E tests; actual Mock Notepad
+  execution and the reference Notepad E2E suite pass through package-aware
+  dispatch. No coordinator edits were made in reserved playback source.
+- These are MCP acceptance results, not final workspace or native runtime
+  certification; other external source/capture lanes remain active.
 - Chapter 34: 2,584 words / 8.6 pages; Part VI: 17.0 pages. Book:
   118,271 words / 394.2 pages. Book and whitespace checks pass.
 
