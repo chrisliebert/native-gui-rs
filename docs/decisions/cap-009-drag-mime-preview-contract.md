@@ -1,9 +1,11 @@
 # CAP-009 contract: drag-and-drop completion (text, custom MIME, previews)
 
 - **Backlog row:** B-162 (CAP-009), lane L5 (cap-design) of the 2026-09-25 wave-4 dispatch.
-- **Status:** **design contract landed 2026-09-25 - implementation NOT started.** This document
-  is the acceptance contract an implementation row must satisfy. Names introduced in section 3
-  do not exist in `src/` yet unless section 2 lists them as shipped.
+- **Status:** **bounded text/custom-MIME vocabulary and Mock sessions landed
+  2026-10-07 (B-1027).** `drag.rs` exports the shared model; `Ui` configures
+  sources/targets, and Mock emits ordered, exactly-once session events. Native
+  sessions remain B-1047 under B-575; typed resources/previews remain B-1048.
+  Section 2 is the historical design audit; preview APIs there remain proposals.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`dnd` remainder, `dragimag`; summary rows
   at lines 81/95 and detail rows at 136/138), `crates/nrg-core/src/ui.rs` (drag/drop accessors, clipboard),
   `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/widgets.rs` (`RowDrag`, `file_drop_target`), `crates/nrg-core/src/error.rs`,
@@ -21,7 +23,8 @@ The shipped drag-and-drop surface covers two shapes only:
   `Ui::set_row_drag(widget_id, source, target)` (B-047; consumed by the file manager B-048);
 - **OS file payloads** - `UiEvent::FilesDropped { widget_id, paths }`, enabled through
   `Ui::set_file_drop_target` (B-153; Win32 `WM_DROPFILES`/`DragQueryFileW`, GTK URI string
-  parsing, Cocoa currently a no-op stub - see the honesty finding below).
+  parsing; Cocoa now returns the typed `drag_file_drop` refusal on enable,
+  with shared flag preservation on refusal (B-1036)).
 
 CAP-009 extends the contract to **text and custom MIME payloads**, a **typed drag-preview image
 resource**, **drag-session lifecycle events**, and **drop feedback**, while stating exactly what

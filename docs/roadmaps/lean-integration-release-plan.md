@@ -9,6 +9,24 @@ requests `mock` and `routes` (B-1045). Generated native consumers instead omit
 Mock (B-1033). Do not treat the illustrative family feature graph in section 3
 as implemented; B-1023 still owns that cross-backend phase.
 
+**Final isolated module footprint (2026-10-07, B-1022):** identical
+three-widget Mock workload in `crates/nrg/tests/lean-consumer`, Apple Silicon,
+`release-small` (`s`, fat LTO, one codegen unit, abort, stripped):
+
+| Selected modules | Binary bytes |
+|---|---|
+| Full facade + Mock | 352,512 |
+| Same modules without declarative | 352,512 |
+| Mock + serde/i18n/window-state/bindings, without routes/async | 335,920 |
+| Mock only (required display enumeration remains) | 335,920 |
+| Cocoa only, separately linked and not run during captures | 734,528 |
+
+Every Mock variant ran and reported three widgets; isolated dependency tests
+prove bare/Cocoa-only consumers exclude Mock and optional full modules. These
+are binary footprint measurements, not native speed or process-memory evidence.
+Default/Cocoa tests and 40 host-applicable feature combinations pass; real
+GTK/Win32 no-default acceptance remains B-1057.
+
 **Goal:** An application that embeds nrg ships only the code it can actually reach, built with the best available size/speed settings. Contributors keep a single repository with every example, tool, and document.
 
 ## 1. What decides binary size (measured 2026-10-03)

@@ -691,36 +691,45 @@ impl CsvEditorApp {
         }
         let header_issues = validate_headers(document, &cancellation).map_err(|e| e.to_string())?;
         let mut data_issues = 0;
+        let mut detail = String::new();
         let col = self.selection.map(|s| s.focus.column).unwrap_or(0);
         let max_cols = document.width_stats().max;
         if col < max_cols {
-            let mut req_job =
-                ValidationJob::new(document, col, ValidationRule::Required).map_err(|e| e.to_string())?;
-            let (_, req_issues) = req_job
-                .step(document, 512, &cancellation)
-                .map_err(|e| e.to_string())?;
-            data_issues += req_issues.len();
-
-            let mut num_job =
-                ValidationJob::new(document, col, ValidationRule::Number).map_err(|e| e.to_string())?;
-            let (_, num_issues) = num_job
-                .step(document, 512, &cancellation)
-                .map_err(|e| e.to_string())?;
-            data_issues += num_issues.len();
-
-            let mut date_job =
-                ValidationJob::new(document, col, ValidationRule::Date).map_err(|e| e.to_string())?;
-            let (_, date_issues) = date_job
-                .step(document, 512, &cancellation)
-                .map_err(|e| e.to_string())?;
-            data_issues += date_issues.len();
+            let mut run = |rule| -> Result<(u64, usize), String> {
+                let mut job = ValidationJob::new(document, col, rule).map_err(|e| e.to_string())?;
+                let (progress, issues) = job
+                    .step(document, 512, &cancellation)
+                    .map_err(|e| e.to_string())?;
+                Ok((progress.total, issues.len()))
+            };
+            let (records, blanks) = run(ValidationRule::Required)?;
+            // Number and Date also flag blanks; count those once, and only
+            // apply a typed rule the column mostly conforms to, so a numeric
+            // column is not reported as one long list of "invalid dates".
+            let filled = (records as usize).saturating_sub(blanks);
+            let typed = [(ValidationRule::Number, "number"), (ValidationRule::Date, "date")]
+                .into_iter()
+                .map(|(rule, name)| Ok((name, run(rule)?.1.saturating_sub(blanks))))
+                .collect::<Result<Vec<_>, String>>()?
+                .into_iter()
+                .filter(|(_, failures)| failures * 2 <= filled)
+                .min_by_key(|(_, failures)| *failures);
+            data_issues = blanks;
+            detail = match typed {
+                Some((name, failures)) => {
+                    data_issues += failures;
+                    format!(" ({blanks} blank, {failures} not a {name})")
+                }
+                None => format!(" ({blanks} blank; text column)"),
+            };
         }
 
         self.status = format!(
-            "Validation: {} header issue(s), {} data check issue(s) on column {}",
+            "Validation: {} header issue(s), {} data check issue(s) on column {}{}",
             header_issues.len(),
             data_issues,
-            col + 1
+            col + 1,
+            detail
         );
         self.refresh_widgets(ui).map_err(|e| e.to_string())
     }

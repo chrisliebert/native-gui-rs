@@ -14,7 +14,7 @@ Use this as the source of truth before implementing each new widget.
 
 ## Portable capability foundations (CAP-008/009/010, wave 29)
 
-The next bounded phases are additive core/Mock contracts, not new native widget
+The following phases shipped on 2026-10-07 as additive core/Mock contracts, not new native widget
 kinds or a claim of desktop parity:
 
 - B-1026 implements CAP-008 window options and capability vocabulary, validated
@@ -27,6 +27,11 @@ kinds or a claim of desktop parity:
 - B-1028 implements CAP-010 deterministic Mock virtual time, deadline/ID order,
   coalesced timer fires, cancellation and widget hide/remove policy. Native
   timers, motion and animated-image resources remain B-576.
+
+Native follow-ons are B-1046 (windows), B-1047 (MIME drags) and B-1049
+(timers). B-1048 owns the shared typed image-resource prerequisite; B-1050 and
+B-1051 own Mock motion and pre-decoded animated-image playback. Those phases
+are still open; completing the foundations did not close their parent epics.
 
 The owning decision records define validation and acceptance. Unsupported
 native phases return named `UnsupportedCapability` errors and do not set
