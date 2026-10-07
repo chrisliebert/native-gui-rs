@@ -48,6 +48,14 @@ capability flags until they have lane evidence.
 
 ## Goals
 
+**Declarative window dimensions (B-1059, shared slice of B-1055).** A Window
+node with two explicit length dimensions must forward its rounded positive
+logical-pixel size through `Ui::set_size` before presentation, not only set
+Taffy style. Reject non-finite, non-positive or out-of-range length sizes
+before creating widgets. Auto/percentage windows and child flex sizing keep
+their existing behavior. CSV workaround cleanup and native capture acceptance
+remain in the parent after the showcase scope is released.
+
 - Keep the shared API small and portable.
 - Prefer widgets that map cleanly to both GTK4 and Win32 common controls.
 - Define behavior and test expectations before writing backend code.

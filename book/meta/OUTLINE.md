@@ -34,7 +34,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 12.2 | polished* |
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.7 | polished* |
-| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 16.3 | polished* |
+| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 16.6 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 9.7 | polished* |
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 7.4 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 9.0 | polished* |
@@ -118,7 +118,7 @@ and the planned competitive task benchmark epic with required Tauri and
 large-grid proof-point scope
 (B-769/B-779/B-782; B-770-B-778, B-780/B-781, B-783-B-785):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-117,617 words ≈ **392.1 pages** (`python scripts/check_book.py --pages` is
+117,728 words ≈ **392.4 pages** (`python scripts/check_book.py --pages` is
 authoritative; re-measured 2026-10-07 after the EVENT-009 normalized pointer
 contract sync in Chapters 8/9/14/17 and Appendix B (B-1019), following the
 SAFETY-checker scope resync in Chapters 19/21, the toolbar accessible-name and
@@ -126,7 +126,8 @@ tray-icon API sync in Chapters 5/37 and Appendices A/B, and the Cocoa
 AppKit-exception discipline, shared-layout precedence, and generic file-drop
 refusal sections in Chapter 21 (B-1017/B-1035/B-1036), the foundation/inventory
 sync in Chapters 17/18 and Appendix B (B-1058), and the visualization and CSV
-menu additions (B-1044/B-1056)). Per-chapter rows
+menu additions (B-1044/B-1056), and declarative Window length-size forwarding
+in Chapter 8 (B-1059)). Per-chapter rows
 and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -145,13 +146,13 @@ Part IV and book totals were re-measured after the additions.
 |---|---|---|
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 38.1 |
-| Part II | 138 | 125.8 |
+| Part II | 138 | 126.2 |
 | Part III | 104 | 73.8 |
 | Part IV | 68 | 64.0 |
 | Part V | 74 | 42.2 |
 | Part VI | 26 | 16.3 |
 | Appendices | 35 | 24.1 |
-| **Total** | **523** | **392.1** |
+| **Total** | **523** | **392.4** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

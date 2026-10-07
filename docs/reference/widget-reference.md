@@ -294,6 +294,7 @@ The declarative layout API (`nrg::declarative::Node`, rendered via `DeclarativeU
 
 | nrg `Node` Builder / Field | Taffy `Style` Property | wxWidgets Equivalent | Description & Behavior |
 |---|---|---|---|
+| `.size(w, h)` | `style.size` + `Ui::set_size` for Window | `wxWindow::SetSize` / fixed sizer dimensions | A Window with two explicit lengths forwards rounded positive logical pixels to the native backend before show. Invalid/non-finite/out-of-range window lengths fail before creation. Child lengths, auto/percentage windows and mixed relative/length window sizes retain layout-only behavior (B-1059; app cleanup/native capture remains B-1055). |
 | `.align_self(AlignSelf)` / `align_self` | `style.align_self` | `wxALIGN_NOT`, `wxALIGN_CENTER`, `wxALIGN_RIGHT`, `wxALIGN_BOTTOM`, `wxEXPAND` in `wxSizer::Add(..., flags)` | Overrides cross-axis alignment for an individual child within flexbox/grid containers. |
 | `.min_width(px)` / `min_width` | `style.min_size.width` + `Ui::set_min_size` | `wxWindow::SetMinSize(wxSize(w, -1))` / `wxSizer::SetItemMinSize` | Minimum width floor in logical pixels; forwarded to `Ui::set_min_size` so it survives layout resets and window shrinking. |
 | `.max_width(px)` / `max_width` | `style.max_size.width` | `wxWindow::SetMaxSize(wxSize(w, -1))` | Maximum width ceiling in logical pixels; child will not stretch beyond this width. |

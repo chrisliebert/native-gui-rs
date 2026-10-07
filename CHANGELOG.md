@@ -52,6 +52,11 @@ The format is based on Keep a Changelog.
 - Linux gallery coverage (B-968, B-972): re-shot six assets that no longer matched current code (`gui_calendar_planner`, `gui_download_manager`, `gui_folder_watcher`, `gui_process_monitor`, `gui_spreadsheet`, `gui_taborder`), captured ten previously-pending cells including `gui_tray_icon`, and extended `scripts/capture_linux_screenshots.sh`'s app list; Linux coverage is now 71/73.
 
 ### Fixed
+- Declarative Window nodes with two explicit length dimensions now forward
+  their requested client size to the backend before show, rather than leaving
+  native windows at their default size around a larger layout. Invalid
+  window lengths are refused before creation; child/relative sizing is
+  unchanged (B-1059; CSV cleanup and native capture remain B-1055).
 - Backend inventory now includes all 144 declared methods (146 total trait
   items). Its counter anchors actual declarations rather than matching its
   own docstring; a source-backed test pins the count and group-table sum

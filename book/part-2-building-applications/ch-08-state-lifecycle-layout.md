@@ -136,6 +136,18 @@ Three lifecycle details to know beyond the shape:
 Layout spans three layers you meet in this order: the Taffy engine, the
 `Ui::compute_layout` entry point, and the `declarative` builder that hides both.
 
+A declarative `Window::new(...).size(w, h)` now applies its two explicit
+length dimensions through `Ui::set_size` before presentation, as well as
+recording its Taffy style. This keeps the requested native client size aligned
+with the root layout instead of opening a backend-default window around a
+larger layout (B-1059). Lengths round to positive `i32` logical pixels; invalid,
+non-finite or out-of-range window lengths fail before any widget is created.
+Child dimensions and auto/percentage or mixed-relative windows keep their
+existing flex-layout behavior. Mock verifies exact forwarding before show;
+the main-thread Cocoa contract reads an actual 1100 by 760 client area both
+before and after show. CSV workaround removal, app capture and fresh GTK/Win32
+runtime evidence remain B-1055.
+
 ### The engine
 
 The library embeds [Taffy](https://github.com/DioxusLabs/taffy), a flexbox-style

@@ -60,6 +60,8 @@ fn main() {
     );
 
     automatic_flow_layout(&mut ui);
+    #[cfg(feature = "declarative")]
+    cocoa_declarative_window_size_contract(&mut ui);
     link_and_toolbar_affordances(&mut ui);
     separator_and_grid_stacking(&mut ui);
     cocoa_grid_cell_format_and_edit_contract(&mut ui);
@@ -70,6 +72,20 @@ fn main() {
     cocoa_calendar_native_setter_contract(&mut ui);
     cocoa_system_tray_contract(&mut ui);
     cocoa_run_loop_wake_contract(&mut ui);
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend", feature = "declarative"))]
+fn cocoa_declarative_window_size_contract(ui: &mut Ui<MacosBackend>) {
+    use nrg::declarative::{DeclarativeUi, Window};
+
+    let window = ui
+        .render(&mut Window::new("Declarative Size Contract").size(1100.0, 760.0))
+        .expect("render explicitly sized window");
+    assert_eq!(ui.backend().native_window_content_size(window), Some((1100, 760)));
+    ui.show(window).expect("show sized window");
+    assert_eq!(ui.backend().native_window_content_size(window), Some((1100, 760)));
+    ui.remove(window).expect("remove sized window");
+    eprintln!("PASS Cocoa declarative client size 1100x760 before/after show");
 }
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
