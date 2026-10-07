@@ -672,7 +672,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   extra_capture_delay="0"
   if [[ "${example}" == "gui_photo_gallery" ]]; then
     prepare_gallery_fixture
-    extra_capture_delay="3"
+    extra_capture_delay="5"
     gallery_env=(
       "NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}"
       "HOME=${GALLERY_APPDATA_DIR}/macos-home"

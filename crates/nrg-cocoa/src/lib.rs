@@ -310,8 +310,8 @@ const NS_EVENT_MASK_LEFT_MOUSE_UP: u64 = 1 << 2;
 /// mis-detected buffer cannot ask AppKit for an absurd bitmap (B-980).
 const TRAY_ICON_MAX_SIDE: u32 = 1024;
 /// `NSImagePosition`'s `NSImageLeft`: keeps a button's title beside its art
-/// (ARTPROV-UI-005).
-const NS_IMAGE_LEFT: u64 = 1;
+/// (ARTPROV-UI-005). AppKit `NSCellImagePosition::NSImageLeft` is 2 (`NSImageOnly` is 1).
+const NS_IMAGE_LEFT: u64 = 2;
 /// `NSAlertFirstButtonReturn`: `NSAlert::runModal` answer for the first button.
 const NS_ALERT_FIRST_BUTTON_RETURN: i64 = 1000;
 /// `NSModalResponseOK`: `NSSavePanel`/`NSOpenPanel` answer for OK.
@@ -10225,23 +10225,7 @@ impl Backend for MacosBackend {
         if entry.kind == WidgetKind::Toolbar {
             return Some((0, 0));
         }
-        if entry.kind == WidgetKind::SpinBox {
-            return Some(spin_box_natural_size(entry));
-        }
-        let (default_w, default_h) = default_size(entry.kind);
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
-        let width = if fitting.width > 0.0 {
-            fitting.width.ceil() as i32
-        } else {
-            default_w
-        };
-        let height = if fitting.height > 0.0 {
-            fitting.height.ceil() as i32
-        } else {
-            default_h
-        };
-        Some((width, height))
+        Some(self.leaf_size(entry))
     }
 
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
@@ -14036,4 +14020,46 @@ mod tests {
             .expect("destroy tray icon");
         assert_eq!(backend.tray_icon_count(), 0);
     }
+
+    /// B-1060: collection controls return their default frame floor in `natural_size`
+    /// rather than collapsing to a 10px scroll view fittingSize strip.
+    /// Setting a button icon configures `NSImageLeft` (2) so title labels remain visible.
+    #[test]
+    fn collection_natural_size_and_button_icon_position_b1060() {
+        assert_eq!(
+            NS_IMAGE_LEFT, 2,
+            "NS_IMAGE_LEFT must be NSImageLeft (2), not NSImageOnly (1)"
+        );
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("create backend");
+        for kind in [
+            WidgetKind::ListView,
+            WidgetKind::TreeView,
+            WidgetKind::DataList,
+            WidgetKind::DataGrid,
+            WidgetKind::TextArea,
+        ] {
+            let id = WidgetId(kind as u64 + 100);
+            let spec = WidgetSpec::new(id, kind);
+            backend.create_widget(&spec).expect("create collection widget");
+            let natural = backend.natural_size(id);
+            let expected = default_size(kind);
+            assert_eq!(
+                natural,
+                Some(expected),
+                "{kind:?} natural size must equal default size {expected:?}, got {natural:?}"
+            );
+        }
+
+        let btn_id = WidgetId(999);
+        let mut btn_spec = WidgetSpec::new(btn_id, WidgetKind::Button);
+        btn_spec.text = Some("Save".to_owned());
+        backend.create_widget(&btn_spec).expect("create button");
+        backend.set_icon(btn_id, Some(IconRole::Save)).expect("set save icon");
+        let entry = backend.widgets.get(&btn_id).expect("btn entry");
+        // SAFETY: The test runs on the main thread and inspects the live button view.
+        let pos: u64 = unsafe { msg_send![entry.view, imagePosition] };
+        assert_eq!(pos, 2, "button imagePosition must be NSImageLeft (2)");
+    }
 }
+
