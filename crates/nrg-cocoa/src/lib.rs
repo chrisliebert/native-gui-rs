@@ -9050,6 +9050,26 @@ impl MacosBackend {
         Ok(())
     }
 
+    /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
+    pub fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
+        let (kind, view) = {
+            let entry = self.native(widget_id)?;
+            (entry.kind, entry.view)
+        };
+        ensure_property(kind, WidgetProperty::Monospace)?;
+        self.monospace_widgets.insert(widget_id, monospace);
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            apply_monospace_font(view, monospace);
+        }
+        Ok(())
+    }
+
+    /// Returns whether monospace font rendering is configured for the widget (B-1054).
+    pub fn is_monospace(&self, widget_id: WidgetId) -> bool {
+        self.monospace_widgets.get(&widget_id).copied().unwrap_or(false)
+    }
+
     // --- System tray / status items (CAP-006, B-980) ---
     //
     // The inspection hooks below mirror the GTK backend's tray accessors
@@ -9547,6 +9567,9 @@ impl Backend for MacosBackend {
             self.create_toolbar(spec.id)?;
             self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
         }
+        if spec.monospace && WidgetProperty::Monospace.supports(spec.kind) {
+            let _ = self.set_monospace(spec.id, true);
+        }
         Ok(())
     }
 
@@ -10008,6 +10031,10 @@ impl Backend for MacosBackend {
             apply_rich_text_runs(text_view, runs);
         }
         Ok(())
+    }
+
+    fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
+        self.set_monospace(widget_id, monospace)
     }
 
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
@@ -11332,6 +11359,7 @@ impl Backend for MacosBackend {
         COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
         let toolbar_wiring = TOOLBARS.with(|map| map.borrow_mut().remove(&widget_id.0));
         self.context_menus.remove(&widget_id);
+        self.monospace_widgets.remove(&widget_id);
         WINDOW_LAST_SIZES.with(|sizes| sizes.borrow_mut().remove(&widget_id.0));
         COLLECTIONS.with(|collections| {
             if let Some(mut entry) = collections.borrow_mut().remove(&widget_id.0) {
@@ -14138,6 +14166,36 @@ mod tests {
         // SAFETY: The test runs on the main thread and inspects the live table view.
         let rows_after: i64 = unsafe { msg_send![table, numberOfRows] };
         assert_eq!(rows_after, 2, "table must have 2 rows");
+    }
+
+    #[test]
+    fn test_monospace_font_support() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+
+        let text_area_id = WidgetId(8001);
+        let spec = WidgetSpec::new(text_area_id, WidgetKind::TextArea).with_monospace(true);
+        backend.create_widget(&spec).expect("create text area with monospace");
+        assert!(backend.is_monospace(text_area_id));
+
+        backend.set_monospace(text_area_id, false).expect("turn off monospace");
+        assert!(!backend.is_monospace(text_area_id));
+
+        backend.set_monospace(text_area_id, true).expect("turn on monospace");
+        assert!(backend.is_monospace(text_area_id));
+
+        // Unsupported widget kind returns typed error
+        let button_id = WidgetId(8002);
+        let btn_spec = WidgetSpec::new(button_id, WidgetKind::Button);
+        backend.create_widget(&btn_spec).expect("create button");
+        assert!(matches!(
+            backend.set_monospace(button_id, true),
+            Err(GuiError::UnsupportedWidget("set_monospace"))
+        ));
+
+        // Cleanup removes monospace entry
+        backend.remove(text_area_id).expect("remove text area");
+        assert!(!backend.is_monospace(text_area_id));
     }
 }
 
