@@ -3,7 +3,10 @@
 mod platform_backend;
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-use nrg::{FontDescriptor, FontDialogData, GuiResult, LoopFlow, Ui, UiEvent, WidgetKind};
+use nrg::{
+    ContainerDirection, FontDescriptor, FontDialogData, GuiResult, LoopFlow, Ui, UiEvent,
+    WidgetKind,
+};
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn main() {
@@ -13,9 +16,14 @@ fn main() {
     let window = ui
         .create(WidgetKind::Window, Some("FontDialog widget example"))
         .expect("window should be created");
+    ui.set_size(window, 420, 220).expect("window size");
     let container = ui
         .create(WidgetKind::Container, None)
         .expect("container should be created");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("container direction");
+    ui.set_container_gap(container, 12).expect("container gap");
+    ui.set_container_padding(container, 16).expect("container padding");
     let font_dialog = ui
         .create(WidgetKind::FontDialog, Some("Choose a font..."))
         .expect("font dialog should be created");

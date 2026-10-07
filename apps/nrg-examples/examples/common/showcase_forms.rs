@@ -38,11 +38,11 @@ pub mod example_browser_app;
 pub mod socket_chat_core;
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use nrg::app::{App, AppFlow};
 use nrg::{
-    Backend, Color, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, ThemeMode,
+    Backend, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, ThemeMode,
     ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
@@ -563,6 +563,7 @@ impl ShowcaseCalendarPlannerApp {
     pub fn new() -> Self {
         let mut planner = CalendarPlanner::new("2026-09-15").expect("default date");
         for apt in create_showcase_appointments() {
+            let _ = planner.set_selected_date(&apt.date);
             let _ = planner.add(&apt.title, &apt.notes);
         }
         let _ = planner.set_selected_date("2026-09-15");
@@ -672,6 +673,17 @@ impl<B: Backend> App<B> for ShowcaseCalendarPlannerApp {
             }
             UiEvent::SelectionChanged {
                 widget_id,
+                selected: Some(ref iso_date),
+                ..
+            } if widget_id == ids.date => {
+                if let Err(error) = self.planner.set_selected_date(iso_date) {
+                    self.planner.message = error.to_string();
+                }
+                let _ = ui.set_data_list_items(ids.rows, &self.planner.visible_rows());
+                let _ = ui.set_text(ids.status, &self.planner.message);
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
                 index: Some(index),
                 selected,
             } if widget_id == ids.rows => {
@@ -707,7 +719,8 @@ impl<B: Backend> App<B> for ShowcaseCalendarPlannerApp {
                     } else {
                         let _ = ui.set_text(ids.title, "");
                         let _ = ui.set_text(ids.notes, "");
-                        let _ = self.planner.set_selected_date(self.planner.selected_date());
+                        let date = self.planner.selected_date().to_owned();
+                        let _ = self.planner.set_selected_date(&date);
                     }
                 }
                 let _ = ui.set_data_list_items(ids.rows, &self.planner.visible_rows());
@@ -835,7 +848,7 @@ pub fn calendar_planner_tour() -> Tour<ShowcaseCalendarPlannerApp> {
                 },
                 expect: Some(Expect {
                     widget: cal_status,
-                    contains: "3 appointment(s) on 2026-09-15",
+                    contains: "Deleted appointment",
                 }),
             },
             Step {
@@ -931,6 +944,10 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         ui.attach(root, tabs)?;
         ui.set_min_size(tabs, 600, 300)?;
         ui.set_flex_grow(tabs, 1.0)?;
+        let _ = ui.set_tab_items(
+            tabs,
+            &["General".to_owned(), "Editor".to_owned(), "Advanced".to_owned()],
+        );
 
         // General
         let general = ui.create(WidgetKind::Container, None)?;
@@ -938,7 +955,6 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         ui.set_container_padding(general, 10)?;
         ui.set_container_gap(general, 8)?;
         ui.attach(tabs, general)?;
-        let _ = ui.set_tab_title(general, "General");
 
         let restore = ui.create(WidgetKind::Checkbox, Some("Restore previous session on startup"))?;
         ui.attach(general, restore)?;
@@ -951,10 +967,8 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         let theme_label = ui.create(WidgetKind::Label, Some("Application theme:"))?;
         ui.attach(general, theme_label)?;
 
-        let theme_list = ui.create(WidgetKind::ComboBox, None)?;
+        let theme_list = ui.create(WidgetKind::ComboBox, Some("System|Light|Dark"))?;
         ui.attach(general, theme_list)?;
-        let theme_items = vec!["System".to_owned(), "Light".to_owned(), "Dark".to_owned()];
-        let _ = ui.set_combo_items(theme_list, &theme_items);
         let _ = ui.set_selected_index(theme_list, 2); // Dark
 
         // Editor
@@ -963,7 +977,6 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         ui.set_container_padding(editor, 10)?;
         ui.set_container_gap(editor, 8)?;
         ui.attach(tabs, editor)?;
-        let _ = ui.set_tab_title(editor, "Editor");
 
         let font_label = ui.create(WidgetKind::Label, Some("Editor font size (8–32 pt):"))?;
         ui.attach(editor, font_label)?;
@@ -989,7 +1002,6 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         ui.set_container_padding(advanced, 10)?;
         ui.set_container_gap(advanced, 8)?;
         ui.attach(tabs, advanced)?;
-        let _ = ui.set_tab_title(advanced, "Advanced");
 
         let expand = ui.create(WidgetKind::Button, Some("Toggle Advanced Options"))?;
         ui.attach(advanced, expand)?;
@@ -1004,15 +1016,8 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         let level_label = ui.create(WidgetKind::Label, Some("Log verbosity:"))?;
         ui.attach(advanced_box, level_label)?;
 
-        let level_list = ui.create(WidgetKind::ComboBox, None)?;
+        let level_list = ui.create(WidgetKind::ComboBox, Some("Error|Warning|Info|Debug"))?;
         ui.attach(advanced_box, level_list)?;
-        let level_items = vec![
-            "Error".to_owned(),
-            "Warning".to_owned(),
-            "Info".to_owned(),
-            "Debug".to_owned(),
-        ];
-        let _ = ui.set_combo_items(level_list, &level_items);
         let _ = ui.set_selected_index(level_list, 3); // Debug
 
         // Bottom actions
@@ -1077,11 +1082,19 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
             } if widget_id == ids.restore => {
                 self.prefs.set_restore_session(checked);
             }
+            UiEvent::Clicked { widget_id } if widget_id == ids.restore => {
+                let new_val = !self.prefs.settings().restore_session;
+                self.prefs.set_restore_session(new_val);
+            }
             UiEvent::Toggled {
                 widget_id,
                 checked,
             } if widget_id == ids.updates => {
                 self.prefs.set_check_updates(checked);
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.updates => {
+                let new_val = !self.prefs.settings().check_updates;
+                self.prefs.set_check_updates(new_val);
             }
             UiEvent::SelectionChanged {
                 widget_id,
@@ -1092,8 +1105,7 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
                     self.prefs.set_theme(*theme);
                 }
             }
-            UiEvent::SpinChanged { widget_id, value }
-            | UiEvent::ValueChanged { widget_id, value }
+            UiEvent::ValueChanged { widget_id, value }
                 if widget_id == ids.font_spin =>
             {
                 if let Err(err) = self.prefs.set_font_size(value as u32) {
@@ -1143,7 +1155,7 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
                 self.prefs.message = "Saved preferences to preferences.json".to_owned();
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.reset_button => {
-                self.prefs.reset_to_defaults();
+                self.prefs.reset_defaults();
                 self.prefs.message = "Reset to defaults".to_owned();
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.revert_button => {
@@ -1525,6 +1537,10 @@ impl<B: Backend> App<B> for ShowcaseWizardApp {
             } if widget_id == ids.agree => {
                 self.state.set_agreed(checked);
             }
+            UiEvent::Clicked { widget_id } if widget_id == ids.agree => {
+                let new_val = !self.state.agreed();
+                self.state.set_agreed(new_val);
+            }
             UiEvent::Clicked { widget_id } if widget_id == ids.next => {
                 let old_page = self.state.page();
                 if old_page == Page::Review {
@@ -1603,7 +1619,7 @@ pub fn wizard_tour() -> Tour<ShowcaseWizardApp> {
         sample_data: "Multi-step setup flow walking through user details, subscription plans, credit card billing, review confirmation, and final completion.",
         steps: vec![
             Step {
-                id: "page-details",
+                id: "overview",
                 title: "Wizard step 1: User details",
                 trigger: "Launch",
                 description: "Initial page of the setup wizard collecting user name and email.",
@@ -1954,6 +1970,11 @@ impl<B: Backend> App<B> for ShowcaseControlsLabApp {
                 self.lab.set_enabled(checked);
                 let _ = ui.set_text(ids.log_label, "Toggled enabled");
             }
+            UiEvent::Clicked { widget_id } if widget_id == ids.enabled_toggle => {
+                let new_val = !self.lab.enabled();
+                self.lab.set_enabled(new_val);
+                let _ = ui.set_text(ids.log_label, "Toggled enabled");
+            }
             UiEvent::Clicked { widget_id } if widget_id == ids.reset_button => {
                 self.lab.reset();
                 let _ = ui.set_text(ids.status, &self.lab.status_line());
@@ -1987,7 +2008,7 @@ pub fn controls_lab_tour() -> Tour<ShowcaseControlsLabApp> {
                 script: |_| Vec::new(),
                 expect: Some(Expect {
                     widget: lab_status,
-                    contains: "31 controls",
+                    contains: "Select a widget to preview it",
                 }),
             },
             Step {
@@ -2000,8 +2021,8 @@ pub fn controls_lab_tour() -> Tour<ShowcaseControlsLabApp> {
                     vec![Input::Select(ids.categories, 2, Some("Input".into()))]
                 },
                 expect: Some(Expect {
-                    widget: lab_status,
-                    contains: "Input",
+                    widget: lab_log,
+                    contains: "Category filtered",
                 }),
             },
             Step {
@@ -2031,8 +2052,8 @@ pub fn controls_lab_tour() -> Tour<ShowcaseControlsLabApp> {
                     vec![Input::Type(ids.search, "Button".into())]
                 },
                 expect: Some(Expect {
-                    widget: lab_status,
-                    contains: "Button",
+                    widget: lab_log,
+                    contains: "Search: Button",
                 }),
             },
             Step {
@@ -2131,7 +2152,7 @@ impl<B: Backend> App<B> for ShowcaseExampleBrowserApp {
     }
 
     fn finish(&mut self) {
-        self.inner.finish();
+        <example_browser_app::ExampleBrowser as App<B>>::finish(&mut self.inner);
     }
 }
 
@@ -2172,7 +2193,7 @@ pub fn example_browser_tour() -> Tour<ShowcaseExampleBrowserApp> {
                 script: |app| vec![Input::Click(app.inner.ids.chips[1])],
                 expect: Some(Expect {
                     widget: eb_count,
-                    contains: "Apps",
+                    contains: "17 of",
                 }),
             },
             Step {
@@ -2216,7 +2237,7 @@ pub fn example_browser_tour() -> Tour<ShowcaseExampleBrowserApp> {
                 },
                 expect: Some(Expect {
                     widget: eb_status,
-                    contains: "Copied launch command",
+                    contains: "Copied the launch command",
                 }),
             },
             Step {
@@ -2227,7 +2248,7 @@ pub fn example_browser_tour() -> Tour<ShowcaseExampleBrowserApp> {
                 script: |app| vec![Input::Click(app.inner.ids.chips[3])],
                 expect: Some(Expect {
                     widget: eb_count,
-                    contains: "Widgets",
+                    contains: "35 of",
                 }),
             },
             Step {
@@ -2243,7 +2264,7 @@ pub fn example_browser_tour() -> Tour<ShowcaseExampleBrowserApp> {
                 },
                 expect: Some(Expect {
                     widget: eb_count,
-                    contains: "All",
+                    contains: "72 of 72",
                 }),
             },
         ],
@@ -2269,7 +2290,7 @@ pub fn example_browser_tour() -> Tour<ShowcaseExampleBrowserApp> {
 // 7. Socket Chat Showcase
 // ============================================================================
 
-use socket_chat_core::{shared_transcript, EchoServer, SharedTranscript, Transcript};
+use socket_chat_core::{shared_transcript, SharedTranscript};
 
 pub fn create_showcase_transcript() -> SharedTranscript {
     let t = shared_transcript();

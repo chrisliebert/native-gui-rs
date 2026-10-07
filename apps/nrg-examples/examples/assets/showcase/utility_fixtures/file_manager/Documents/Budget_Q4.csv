@@ -1,0 +1,6 @@
+Category,Budget,Actual,Variance,Status
+Engineering Hardware,12000,11450,550,Under Budget
+Cloud Infrastructure,18500,18200,300,Under Budget
+CI Build Nodes,4500,4300,200,Under Budget
+Design & Testing Licenses,3200,3200,0,On Track
+Total,38200,37150,1050,Under Budget
