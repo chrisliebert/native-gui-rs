@@ -29,9 +29,13 @@ remains B-1046/B-1047/B-1049. Legacy row and OS-file drags are separate.
 | `DragDropped` | `target`, `session`, `position`, `DragPayload`, `DropEffect` | Exactly one terminal payload delivery |
 | `DragCancelled` | `session`, `DropCancelReason` | Exactly one terminal cancellation instead of a drop |
 | `TimerFired` | `TimerId`, `elapsed: Duration`, `missed: u32` | At-least deadline; elapsed from start, missed counts additional skipped deadlines |
+| `MotionTicked` | `MotionId`, `widget_id`, `progress: f32` | Coalesced linear progress at 16 ms cadence, capped at 1.0; cancellation/removal purges pending events |
+| `MotionFinished` | `MotionId`, `widget_id` | Exactly once after terminal progress; both motion events route to the widget; hiding preserves motion |
 
-Typed preview resources, motion and animated-image events remain proposals,
-not variants you can import yet (B-1048/B-1050/B-1051).
+Motion events ship with the Mock producer (B-1050); native motion still
+refuses with `ui_motion`. Bounded RGBA resource storage ships on Mock
+(B-1048), but drag previews and animated-image events remain proposals
+(B-1047/B-1051).
 
 ## 1. The Dispatch and Processing Pipeline
 

@@ -3,9 +3,10 @@
 - **Backlog row:** B-163 (CAP-010), lane L5 (cap-design) of the 2026-09-25 wave-4 dispatch.
 - **Status:** **shared timer API and Mock virtual clock landed 2026-10-07
   (B-1028).** `timer.rs` exports timer vocabulary and `Ui` allocates ids.
-  Native timers remain B-1049; Mock motion B-1050 and resource-backed playback
-  B-1051 remain open under B-576. Section 2 is the historical audit; motion and
-  animation signatures below are proposals, not shipped APIs.
+  Mock linear motion landed in B-1050 using those timers; bounded RGBA resource
+  storage landed in B-1048. Native timers remain B-1049 and resource-backed
+  playback B-1051 remains open under B-576. Section 2 is the historical audit;
+  animated-image signatures below remain proposals.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`animate`; detail row at line 120, summary
   row at line 96), `docs/roadmaps/product-improvements-roadmap.md` (M12, lines 30/73),
   `crates/nrg-core/src/async_ui.rs` (B-149 proxy/wake), `crates/nrg-core/src/ui.rs` (event loop, canvas setters),
@@ -85,6 +86,19 @@ Normative semantics:
    complement B-149, they do not replace it.
 
 ### 3.2 Motion (transition/animation timing callbacks)
+
+**Implemented on Mock (B-1050):** `Ui::{motion_capabilities,start_motion,
+cancel_motion}` uses `MotionSpec { duration }` and stable `MotionId`s.
+`MOTION_TICK_CADENCE` is 16 ms; the first deadline is the smaller of duration
+and cadence, with completion on the first tick at or after the duration.
+Zero duration and clock/deadline overflow fail explicitly. Coalesced progress
+is linear and clamped to 1.0, followed by exactly one `MotionFinished`.
+Cancelling or removing the widget purges undelivered progress/completion
+events; hiding preserves motion (`TimerStopPolicy::Remove`). Cancelling an
+unknown or completed id returns `GuiError::Backend("Motion not found: {id}")`.
+Both events route to their `widget_id`. Native backends advertise no motion
+support and return `UnsupportedCapability("ui_motion")`; no native animation,
+easing, styling or playback is implied.
 
 A thin, bounded convenience layer over timers - **no styling, no easing library, no Canvas
 coupling**:

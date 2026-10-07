@@ -62,7 +62,24 @@ Native window extensions remain B-1046.
 Text/custom-MIME drags accept bounded payloads, negotiate target kinds/effects
 and permit one active session. Mock emits ordered phases and exactly one terminal
 drop or cancellation. The old row/file event shapes stay intact. Native
-sessions and typed preview resources remain B-1047/B-1048.
+sessions remain B-1047; bounded RGBA storage landed in B-1048, but drag previews
+remain unavailable.
+
+You construct `ImageData` from exact row-major RGBA8 pixels and load it through
+`Ui::load_image_resource`. Mock retains the pixels for readback under a stable
+`ImageResourceId`. Positive dimensions, checked arithmetic, a 64 MiB per-image
+limit and a 256 MiB per-Ui live-byte limit protect the provider boundary.
+Release removes the resource; refusal preserves it and failed loads consume
+no id. Native providers still refuse with `image_resource_rgba`. These handles
+are not yet accepted by Image widgets or drag previews.
+
+Mock motion uses `Ui::start_motion(widget, MotionSpec { duration })` over
+coalesced widget timers (B-1050). The first deadline is `min(duration,16 ms)`;
+later ticks use a 16 ms cadence, yielding linear `MotionTicked` progress and
+one `MotionFinished` after progress reaches 1.0. You can advance the same
+virtual clock to test completion without sleeping. Cancellation or widget
+removal purges pending events; hiding preserves motion. Native motion remains
+unsupported (`ui_motion`), and animated-image playback remains B-1051.
 
 You advance Mock time explicitly, without sleeping. This verified fragment
 mirrors `crates/nrg-core/src/timer.rs`:

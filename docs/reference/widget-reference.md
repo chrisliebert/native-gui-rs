@@ -138,7 +138,19 @@ Mock supports one active session with ordered `DragSessionStarted`,
 `DragEntered`, `DragMoved`, `DragExited` and exactly one `DragDropped` or
 `DragCancelled`. Existing `DragStarted`, `Dropped` and `FilesDropped` event
 shapes remain unchanged. Native MIME sessions remain B-1047; previews remain
-unavailable pending typed image resources (B-1048), not path substitutes.
+unavailable despite the Mock resource foundation (B-1048), not path substitutes.
+
+### Bounded RGBA image resources
+
+`ImageData::from_rgba(width,height,pixels)` accepts positive dimensions and
+exact row-major RGBA8 bytes, with checked arithmetic. Each resource is bounded
+to 64 MiB and all live resources in one `Ui` to 256 MiB.
+`Ui::{image_resource_capabilities,load_image_resource,image_resource_is_live,
+release_image_resource}` allocates monotonic `ImageResourceId`s. Failed loads
+do not consume ids or bytes; failed releases preserve the live registry.
+Mock retains pixels for readback; native providers return
+`image_resource_rgba`. Encoded formats, paths, Image binding and drag previews
+are separate unimplemented consumers, not implied by resource allocation.
 
 ### UI timers and virtual time (CAP-010)
 
@@ -154,9 +166,14 @@ returns `GuiError::Backend("Timer not found: {id}")`. Mock exposes
 `advance_time(Duration)` and `now()`; `wait_event` advances to the next deadline
 only after ordinary/scripted events drain, including in nested modal loops.
 Native timers return `ui_timer`/`widget_timer` refusals (B-1049).
-Motion callbacks and animated-image playback have not shipped (B-1050/B-1051).
+`Ui::{motion_capabilities,start_motion,cancel_motion}` adds Mock linear motion
+(B-1050): positive `MotionSpec::duration`, 16 ms coalesced cadence, first tick
+at `min(duration,16 ms)`, terminal progress 1.0 then one `MotionFinished`.
+`MotionTicked` and `MotionFinished` route to the widget. Cancellation/removal
+purges pending events; hiding preserves motion. Native backends refuse with
+`ui_motion`; animated-image playback remains B-1051.
 
-Evidence lives in the tests in `crates/nrg-core/src/{windowing,drag,timer}.rs`
+Evidence lives in the tests in `crates/nrg-core/src/{windowing,drag,timer,image_resource,motion}.rs`
 and the Mock implementation, not in screenshots or native capability flags.
 
 ## Shared option model
