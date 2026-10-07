@@ -7,6 +7,12 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Bounded RGBA8 image resources on Mock: validated dimensions and exact buffers,
+  64 MiB per image / 256 MiB per Ui, monotonic handles and transactional release.
+  Native providers, Image binding, codecs and previews remain deferred (B-1048).
+- Mock linear motion over virtual-clock timers, with 16 ms coalesced progress,
+  exactly-once completion, widget routing and cancellation/removal cleanup.
+  Native motion and animated-image playback remain deferred (B-1050).
 - Shared/Mock window options and popup sessions, bounded text/custom-MIME drag
   sessions, and deterministic virtual-clock timers (B-1026/B-1027/B-1028).
   Native flags remain false pending B-1046/B-1047/B-1049; typed preview
