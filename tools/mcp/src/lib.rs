@@ -55,8 +55,7 @@ mod verify;
 
 /// Repository-relative homes shared by discovery, scaffolding, and execution.
 pub(crate) const EXAMPLES_DIR: &str = "apps/nrg-examples/examples";
-pub(crate) const E2E_REFERENCE_SOURCE: &str =
-    "apps/nrg-examples/tests/e2e_reference_suites.rs";
+pub(crate) const E2E_REFERENCE_SOURCE: &str = "apps/nrg-examples/tests/e2e_reference_suites.rs";
 
 /// Pinned MCP protocol revision reported by `initialize`.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -871,6 +870,50 @@ mod tests {
             "pairs: {pair_names:?}"
         );
         assert!(pair_names.contains(&"todo_board"), "pairs: {pair_names:?}");
+        let examples = Server::default_repo_root().join(EXAMPLES_DIR);
+        let mut live_gui = std::collections::BTreeSet::new();
+        let mut live_mock = std::collections::BTreeSet::new();
+        for entry in std::fs::read_dir(examples).unwrap() {
+            let path = entry.unwrap().path();
+            if !path.is_file() || path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
+                continue;
+            }
+            let stem = path.file_stem().unwrap().to_str().unwrap();
+            if let Some(name) = stem.strip_prefix("gui_") {
+                live_gui.insert(name.to_owned());
+            } else if let Some(name) = stem.strip_prefix("mock_") {
+                live_mock.insert(name.to_owned());
+            }
+        }
+        assert_eq!(gui as usize, live_gui.len());
+        assert_eq!(mock as usize, live_mock.len());
+        assert_eq!(
+            parity["pairs"],
+            json!(live_gui.intersection(&live_mock).collect::<Vec<_>>())
+        );
+        assert_eq!(
+            parity["gui_only"],
+            json!(live_gui.difference(&live_mock).collect::<Vec<_>>())
+        );
+        assert_eq!(
+            parity["mock_only"],
+            json!(live_mock.difference(&live_gui).collect::<Vec<_>>())
+        );
+    }
+
+    #[test]
+    fn example_parity_requires_workspace_examples_not_retired_root_fixtures() {
+        let root =
+            std::env::temp_dir().join(format!("ngrs-mcp-missing-parity-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("examples")).unwrap();
+        std::fs::write(root.join("examples/gui_old.rs"), "").unwrap();
+        std::fs::write(root.join("examples/mock_old.rs"), "").unwrap();
+        let err = Server::new(&root)
+            .call_tool("example_parity", &json!({}))
+            .unwrap_err();
+        assert_eq!(err.kind(), "io");
+        assert!(err.message().contains(EXAMPLES_DIR));
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

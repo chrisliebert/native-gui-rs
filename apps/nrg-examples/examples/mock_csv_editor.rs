@@ -37,6 +37,16 @@ fn main() -> GuiResult<()> {
         .ok_or_else(|| nrg::GuiError::Backend("CSV widgets were not built".into()))?;
     assert_eq!(window, ids.window);
     assert_eq!(ui.backend().shown, vec![window]);
+    assert_eq!(
+        ui.widget(window).and_then(|spec| spec.size),
+        Some((1040, 720)),
+        "declarative Window::new(..).size(..) sets the window size via render (B-1055)"
+    );
+    assert_eq!(
+        ui.backend().size_writes.get(&window).copied(),
+        Some(1),
+        "window size should be applied exactly once during declarative render"
+    );
     let icon_table = button_icons(&ids);
     assert_eq!(
         icon_table.len(),
