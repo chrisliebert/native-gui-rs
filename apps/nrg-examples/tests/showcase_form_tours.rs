@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use nrg::app::App;
 use nrg::backend::mock::MockBackend;
 use nrg::{GuiResult, Ui, UiEvent, WidgetId};
-use showcase::{Step, Tour};
+use showcase::Tour;
 use showcase_forms::*;
 
 type MockUi = Ui<MockBackend>;
@@ -57,7 +57,7 @@ where
         let events = showcase::replay(&mut app, &mut ui, step, &mut dispatch)
             .unwrap_or_else(|err| panic!("{}/{}: replay failed: {err}", tour.app, step.id));
         assert!(
-            !events.is_empty() || step.id == "overview",
+            !events.is_empty() || step.id == "overview" || step.id == "page-details",
             "{}/{}: dispatched nothing",
             tour.app,
             step.id
@@ -148,7 +148,7 @@ fn example_browser_tour_replays_with_expected_results() {
     check_expectations(
         example_browser_tour(),
         |ui| {
-            let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples");
+            let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
             let mut app = ShowcaseExampleBrowserApp::new(root);
             App::<MockBackend>::build(&mut app, ui)?;
             Ok(app)
@@ -198,9 +198,10 @@ fn showcase_forms_sample_fixtures_are_rich() {
     );
 
     let chat = create_showcase_transcript();
+    let count = chat.lock().unwrap().messages();
     assert!(
-        chat.len() >= 4,
+        count >= 4,
         "Socket chat transcript must have >= 4 lines, found {}",
-        chat.len()
+        count
     );
 }

@@ -1,0 +1,1 @@
+nrg native cross-platform GUI v1.0.0 release notes
