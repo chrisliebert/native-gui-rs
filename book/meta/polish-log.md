@@ -14,6 +14,8 @@
 - Root `cargo test` still fails with five E0308 errors in the externally owned
   editor-tour test. No coordinator changes were made in that scope; this
   independent core acceptance is not a stable-tree drain acceptance.
+- Chapter 26: 2,709 words / 9.0 pages; Part IV: 64.5 pages; book:
+  118,425 words / 394.8 pages. Book and whitespace checks pass.
 
 ### Fixture-only task benchmark admission (2026-10-07 UTC, B-1067)
 

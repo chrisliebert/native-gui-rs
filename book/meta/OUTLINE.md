@@ -65,7 +65,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 17.3 | polished* |
 | 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 8.9 | polished* |
-| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 8.8 | polished* |
+| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 9.0 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
 | 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 6.5 | draft |
@@ -131,6 +131,8 @@ in Chapter 8 (B-1059), native single-line grid cells in Chapter 21 (B-1052),
 and Mock RGBA resources and motion in Chapters 17/18 and Appendix B
 (B-1048/B-1050)) and package-aware MCP dispatch in Chapter 34 (B-1065).
 Fixture-only task benchmark admission was clarified in Chapter 26 (B-1067).
+The shared Rust W1 form computation and independent checkpoint acceptance
+were added there in B-1069; native adapters remain separate work.
 Per-chapter rows
 and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
@@ -152,11 +154,11 @@ Part IV and book totals were re-measured after the additions.
 | Part I | 68 | 38.1 |
 | Part II | 138 | 126.2 |
 | Part III | 104 | 74.7 |
-| Part IV | 68 | 64.3 |
+| Part IV | 68 | 64.5 |
 | Part V | 74 | 42.2 |
 | Part VI | 26 | 17.0 |
 | Appendices | 35 | 24.3 |
-| **Total** | **523** | **394.5** |
+| **Total** | **523** | **394.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
