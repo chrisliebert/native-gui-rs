@@ -138,8 +138,8 @@ generally feature-complete; unsupported capabilities remain explicit.
   `objc2-foundation` (0.3.2), and `objc2-app-kit` (0.3.2), completely removing the
   deprecated `cocoa 0.26` and `objc 0.2` dependencies.
 - **Screenshot lane**: Eliminated the unisolated whole-desktop captures. The current
-  gallery has 56 of 73 Cocoa screenshot examples captured; the two Vulkan examples are
-  unsupported and fifteen remain pending (B-696/B-968). CoreGraphics window
+  gallery has 71 of 73 Cocoa screenshot examples captured after B-976; the two Vulkan examples are
+  explicitly unsupported. CoreGraphics window
   discovery and bounds validation provide window-scoped Retina captures.
 - **Native runtime verification (B-645 DONE)**: Full test suite passing on macOS Apple
   Silicon; live AppKit window execution, event loops, and control interactions were
@@ -394,10 +394,18 @@ script exports `NGRS_<APP>_AUTOCLOSE_MS` plus the shared
 ends by itself once the budget elapses instead of depending on the script's
 `kill`. The budget must stay above the capture window (window discovery +
 `--delay` + the gallery delay), and the script prints whether each example
-exited on its own or had to be stopped. Examples that still run on the library
-`app::run` bootstrap ignore the variable and are stopped by the script; the
-same variable drives `scripts/run_widget_examples_headless.sh` on the GTK
-lane, where the hooks are verified.
+exited on its own or had to be stopped. The library `app::run` bootstrap now
+honors the generic budget (B-1005), and the hand-written tray loop honors its
+specific budget with the generic fallback (B-1021), then destroys its status
+item normally. The same variables drive the GTK headless runner.
+
+Main-thread Cocoa regressions are executable examples in the backend crate:
+`cargo run -p nrg-cocoa --example grid_column_refresh_smoke` validates changing
+grid column counts and exact row counts; `dynamic_menu_smoke` validates menu
+mutation and subtree removal; `toolbar_accessibility_smoke` reads icon-only
+tool names before and after updates; `tray_live_smoke` checks native image pixels.
+Do not move those AppKit mutations onto libtest worker threads: synchronous
+main-thread notifications can deadlock even with a test mutex (B-1030).
 
 For the legacy full-desktop assets (pre-hardening),
 `scripts/crop_macos_screenshots.py` detects the window rectangle and re-crops
