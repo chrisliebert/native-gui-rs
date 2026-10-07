@@ -7,6 +7,8 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Cocoa window options and capabilities (CAP-008, B-1046): implemented `window_capabilities`, `set_window_options`, `window_options`, and `dismiss_popup` on `MacosBackend` in `crates/nrg-cocoa/src/lib.rs`. Supports borderless windows (`NSWindowStyleMask::Borderless`), floating window levels (`NSFloatingWindowLevel`), window opacity (`setAlphaValue`), and transient ownership tracking (`addChildWindow:ordered:` / `removeChildWindow:`) with safe cleanup on widget removal. Added comprehensive unit tests in `nrg-cocoa` (55/55 passing).
+- Monospace font configuration (B-1054): added `WidgetProperty::Monospace` (variant 56), `WidgetSpec::monospace`, `WidgetSpec::with_monospace`, `Ui::set_monospace`, and `Backend::set_monospace` across `nrg-core`, `nrg-mock`, and `nrg-cocoa` (using AppKit `[NSFont userFixedPitchFontOfSize: 12.0]`). Configured SQLite Explorer ER diagrams and SQL query editor to render in fixed-pitch font.
 - Bounded RGBA8 image resources on Mock: validated dimensions and exact buffers,
   64 MiB per image / 256 MiB per Ui, monotonic handles and transactional release.
   Native providers, Image binding, codecs and previews remain deferred (B-1048).
@@ -58,6 +60,9 @@ The format is based on Keep a Changelog.
 - Linux gallery coverage (B-968, B-972): re-shot six assets that no longer matched current code (`gui_calendar_planner`, `gui_download_manager`, `gui_folder_watcher`, `gui_process_monitor`, `gui_spreadsheet`, `gui_taborder`), captured ten previously-pending cells including `gui_tray_icon`, and extended `scripts/capture_linux_screenshots.sh`'s app list; Linux coverage is now 71/73.
 
 ### Fixed
+- Cocoa AppKit child layout collapse & WindowResized livelock prevention (B-1060): provided `natural_size` calculation for collection widgets and layout sizing floors in `crates/nrg-cocoa/src/lib.rs`.
+- SQLite Explorer focus ring clearance (B-1053): added a 6px container gap and reserved explicit 140px height for the table list, eliminating focus ring overlap on `NSTableView`.
+- Mock animated image test harness (B-1051): corrected test harness creation helper calls in `crates/nrg-mock/tests/animated_image.rs`, verifying virtual clock stepping and playback across all 12 test cases.
 - Restored workspace-wide rustfmt compliance in an isolated formatting sweep;
   the existing CI formatting gate and contributor command now pass (B-881).
 - Cocoa fixed-height DataGrid cells now keep multi-word values on one line
