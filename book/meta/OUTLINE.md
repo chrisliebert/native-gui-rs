@@ -50,8 +50,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 11.1 | polished* |
-| 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.5 | polished* |
+| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 11.2 | polished* |
+| 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 6.2 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.6 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 11.4 | polished* |
 | 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 18.4 | polished* |
@@ -93,7 +93,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Appendix | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 4.5 | polished* |
-| B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 9.7 | polished* |
+| B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 10.3 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 2.8 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.9 | polished* |
@@ -118,13 +118,15 @@ and the planned competitive task benchmark epic with required Tauri and
 large-grid proof-point scope
 (B-769/B-779/B-782; B-770-B-778, B-780/B-781, B-783-B-785):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-116,581 words ≈ **388.6 pages** (`python scripts/check_book.py --pages` is
+117,617 words ≈ **392.1 pages** (`python scripts/check_book.py --pages` is
 authoritative; re-measured 2026-10-07 after the EVENT-009 normalized pointer
 contract sync in Chapters 8/9/14/17 and Appendix B (B-1019), following the
 SAFETY-checker scope resync in Chapters 19/21, the toolbar accessible-name and
 tray-icon API sync in Chapters 5/37 and Appendices A/B, and the Cocoa
 AppKit-exception discipline, shared-layout precedence, and generic file-drop
-refusal sections in Chapter 21 (B-1017/B-1035/B-1036)). Per-chapter rows
+refusal sections in Chapter 21 (B-1017/B-1035/B-1036), the foundation/inventory
+sync in Chapters 17/18 and Appendix B (B-1058), and the visualization and CSV
+menu additions (B-1044/B-1056)). Per-chapter rows
 and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -142,14 +144,14 @@ Part IV and book totals were re-measured after the additions.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.7 |
-| Part I | 68 | 38.0 |
-| Part II | 138 | 125.5 |
-| Part III | 104 | 73.0 |
-| Part IV | 68 | 62.3 |
+| Part I | 68 | 38.1 |
+| Part II | 138 | 125.8 |
+| Part III | 104 | 73.8 |
+| Part IV | 68 | 64.0 |
 | Part V | 74 | 42.2 |
 | Part VI | 26 | 16.3 |
-| Appendices | 35 | 23.5 |
-| **Total** | **523** | **388.6** |
+| Appendices | 35 | 24.1 |
+| **Total** | **523** | **392.1** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
