@@ -259,6 +259,14 @@ a parked UI thread. A lane without a wake hook defaults to `None` — commands t
 apply at the next organic event, which the async chapter documents as a degradation,
 not a lie.
 
+The shared `Ui` normalizes `PointerDown`, `PointerMove`, and `PointerUp` once on
+the event-return path, before either method hands an event to application code.
+The lane's `widget_scale_factor(widget_id)` defaults to `1.0`; if its pointer
+coordinates are physical pixels, the lane reports the applicable scale and `Ui`
+divides by `max(scale, 1.0)` to return logical 96-DPI coordinates. Keep the
+default for logical input. This shared rule does not establish that every native
+lane reports its scale correctly; B-1020 tracks that conformance audit.
+
 ## The three flavors of defaults
 
 Read the trait and every method with a default body fall into exactly one category —

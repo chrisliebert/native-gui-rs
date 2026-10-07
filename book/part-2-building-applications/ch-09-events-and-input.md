@@ -73,10 +73,20 @@ source that produces it, and the chapter that uses it in context.
 
 | Variant | Produced by | Notes |
 |---|---|---|
-| `PointerDown/Move/Up { widget_id, x, y, button }` | Canvas | Button is backend-native code |
+| `PointerDown/Move/Up { widget_id, x, y, button }` | Canvas | `x`/`y` arrive as widget-local logical pixels (96-DPI); button is backend-native code |
 | `KeyDown/KeyUp { widget_id, key, ctrl, shift, alt }` | Focused widgets | Logical key names, not committed text |
 | `Char { widget_id, text }` | Focused widgets | Committed text: keys *and* IME commits; may carry multiple scalars |
 | `CompositionChanged { widget_id, text }` | IME-active widgets | `Some(preedit)` during composition, `None` exactly once at end |
+
+For each pointer event, `Ui` converts the backend-provided coordinates once before
+returning the event: it divides by
+`max(Backend::widget_scale_factor(widget_id), 1.0)`. That method defaults to
+`1.0`, so a lane that does not report physical-pixel input passes through
+unchanged; values below `1.0` are identity as well. Do not apply
+`Ui::logical_pointer_projection` to a returned event. That helper remains for a
+raw position that did not come through `UiEvent`. The shared normalization is
+not proof of native-lane conformance; the audit and host-gated evidence remain
+tracked by B-1020.
 
 ### Focus, theme, tasks
 
