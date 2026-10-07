@@ -40,7 +40,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use crate::{optional_str, to_text, ToolError, ToolResult};
+use crate::{optional_str, to_text, ToolError, ToolResult, E2E_REFERENCE_SOURCE, EXAMPLES_DIR};
 
 /// Hard cap on a caller-supplied timeout.
 pub const MAX_TIMEOUT_SECS: u64 = 1800;
@@ -111,7 +111,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "mock_tests",
         description: "Headless Mock suite (L1-L2) plus integration tests and doctests.",
         program: "cargo",
-        args: &["test"],
+        args: &["test", "-p", "nrg-core", "-p", "nrg-mock", "-p", "nrg", "-p", "nrg-examples"],
         platforms: &[],
         default_timeout_secs: 1200,
         exit_criteria: "exit 0; every suite reports 0 failed",
@@ -120,7 +120,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "nextest_ci",
         description: "The CI profile of the Mock suite (requires cargo-nextest).",
         program: "cargo",
-        args: &["nextest", "run", "--profile", "ci"],
+        args: &["nextest", "run", "-p", "nrg-core", "-p", "nrg-mock", "-p", "nrg", "-p", "nrg-examples", "--profile", "ci"],
         platforms: &[],
         default_timeout_secs: 1200,
         exit_criteria: "exit 0; nextest reports no failing tests",
@@ -129,7 +129,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "check_examples",
         description: "Type-check every example with default features.",
         program: "cargo",
-        args: &["check", "--examples"],
+        args: &["check", "-p", "nrg-examples", "--examples"],
         platforms: &[],
         default_timeout_secs: 900,
         exit_criteria: "exit 0 (no warnings expected)",
@@ -138,7 +138,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "lib_tests_win32",
         description: "Win32 backend unit and runtime tests.",
         program: "cargo",
-        args: &["test", "--features", "windows-backend", "--lib"],
+        args: &["test", "-p", "nrg-win32", "-p", "nrg", "--features", "nrg/windows-backend", "--lib"],
         platforms: &[Platform::Windows],
         default_timeout_secs: 1800,
         exit_criteria: "exit 0; runtime tests need a real desktop session",
@@ -147,7 +147,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "check_examples_win32",
         description: "Type-check every example against the Win32 backend.",
         program: "cargo",
-        args: &["check", "--examples", "--features", "windows-backend"],
+        args: &["check", "-p", "nrg-examples", "--examples", "--features", "windows-backend"],
         platforms: &[Platform::Windows],
         default_timeout_secs: 900,
         exit_criteria: "exit 0",
@@ -158,10 +158,20 @@ static STATIC_LANES: &[LaneSpec] = &[
         program: "cargo",
         args: [
             "check",
+            "-p",
+            "nrg-core",
+            "-p",
+            "nrg-mock",
+            "-p",
+            "nrg-win32",
+            "-p",
+            "nrg",
+            "-p",
+            "nrg-examples",
             "--target",
             "x86_64-pc-windows-msvc",
             "--features",
-            "windows-backend",
+            "nrg/windows-backend,nrg-examples/windows-backend",
             "--tests",
         ]
         .as_slice(),
@@ -173,7 +183,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "e2e_lib_tests",
         description: "Library suite with the opt-in `e2e` feature (driver, harness, dialogs, and visual assertions).",
         program: "cargo",
-        args: &["test", "--features", "e2e", "--lib"],
+        args: &["test", "-p", "nrg-mock", "--features", "e2e", "--lib"],
         platforms: &[],
         default_timeout_secs: 1800,
         exit_criteria: "exit 0; every suite reports 0 failed",
@@ -182,7 +192,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "e2e_reference_suites",
         description: "Reference E2E scenarios (notepad, todo board, dialog flows) under the opt-in `e2e` feature.",
         program: "cargo",
-        args: &["test", "--features", "e2e", "--test", "e2e_reference_suites"],
+        args: &["test", "-p", "nrg-examples", "--features", "e2e", "--test", "e2e_reference_suites"],
         platforms: &[],
         default_timeout_secs: 900,
         exit_criteria: "exit 0; every scenario passes or is explicitly skipped",
@@ -191,7 +201,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "e2e_examples_check",
         description: "Type-check every example with the opt-in `e2e` feature enabled.",
         program: "cargo",
-        args: &["check", "--examples", "--features", "e2e"],
+        args: &["check", "-p", "nrg-examples", "--examples", "--features", "e2e"],
         platforms: &[],
         default_timeout_secs: 900,
         exit_criteria: "exit 0",
@@ -200,7 +210,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "gtk_lib_check",
         description: "Check the GTK4 backend library (Linux lane).",
         program: "cargo",
-        args: &["check", "--features", "gtk-backend", "--lib"],
+        args: &["check", "-p", "nrg-gtk", "-p", "nrg", "--features", "nrg/gtk-backend", "--lib"],
         platforms: &[Platform::Linux],
         default_timeout_secs: 900,
         exit_criteria: "exit 0; needs GTK4 development libraries",
@@ -209,7 +219,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "gtk_examples_check",
         description: "Type-check every example against the GTK4 backend (Linux lane).",
         program: "cargo",
-        args: &["check", "--examples", "--features", "gtk-backend"],
+        args: &["check", "-p", "nrg-examples", "--examples", "--features", "gtk-backend"],
         platforms: &[Platform::Linux],
         default_timeout_secs: 900,
         exit_criteria: "exit 0; needs GTK4 development libraries",
@@ -241,11 +251,15 @@ static STATIC_LANES: &[LaneSpec] = &[
         program: "cargo",
         args: [
             "check",
+            "-p",
+            "nrg-cocoa",
+            "-p",
+            "nrg",
             "--target",
             "aarch64-apple-darwin",
             "--lib",
             "--features",
-            "cocoa-backend",
+            "nrg/cocoa-backend",
         ]
         .as_slice(),
         platforms: &[],
@@ -256,7 +270,7 @@ static STATIC_LANES: &[LaneSpec] = &[
         id: "clippy",
         description: "Clippy over all targets with warnings denied (default features).",
         program: "cargo",
-        args: &["clippy", "--all-targets", "--", "-D", "warnings"],
+        args: &["clippy", "-p", "nrg-core", "-p", "nrg-mock", "-p", "nrg", "-p", "nrg-examples", "--all-targets", "--", "-D", "warnings"],
         platforms: &[],
         default_timeout_secs: 1200,
         exit_criteria: "exit 0",
@@ -446,7 +460,7 @@ pub fn resolve_lane(repo_root: &Path, id: &str) -> Result<ResolvedLane, ToolErro
                 "example_run lane ids take a mock_* example name, got {id}"
             )));
         }
-        let file = repo_root.join("examples").join(format!("{example}.rs"));
+        let file = repo_root.join(EXAMPLES_DIR).join(format!("{example}.rs"));
         if !file.is_file() {
             return Err(ToolError::InvalidArguments(format!(
                 "no example file at {}",
@@ -456,7 +470,7 @@ pub fn resolve_lane(repo_root: &Path, id: &str) -> Result<ResolvedLane, ToolErro
         return Ok(ResolvedLane {
             id: id.to_owned(),
             program: "cargo".to_owned(),
-            args: vec!["run".to_owned(), "--example".to_owned(), example.to_owned()],
+            args: vec!["run".to_owned(), "-p".to_owned(), "nrg-examples".to_owned(), "--example".to_owned(), example.to_owned()],
             default_timeout_secs: 600,
             exit_criteria: "exit 0; the walkthrough prints PASS and no [fail] line".to_owned(),
         });
@@ -546,88 +560,92 @@ struct PathRule {
 /// repository-hygiene checkers for docs, screenshots, and tooling.
 static PATH_RULES: &[PathRule] = &[
     PathRule {
-        prefixes: &["src/backend/windows_win32.rs", "crates/nrg-win32/"],
+        prefixes: &["crates/nrg-win32/"],
         suffixes: &[],
         lanes: &["lib_tests_win32", "check_examples_win32"],
         reason: "Win32 backend changes need the Windows runtime suite and example checks",
     },
     PathRule {
-        prefixes: &["src/backend/linux_gtk.rs", "crates/nrg-gtk/"],
+        prefixes: &["crates/nrg-gtk/"],
         suffixes: &[],
         lanes: &["gtk_lib_check", "gtk_examples_check", "gtk_e2e_contract"],
         reason: "GTK backend changes need the Linux GTK lib, example checks and native E2E contract",
     },
     PathRule {
-        prefixes: &["src/backend/macos_cocoa.rs", "crates/nrg-cocoa/"],
+        prefixes: &["crates/nrg-cocoa/"],
         suffixes: &[],
         lanes: &["cocoa_cross_check"],
         reason: "Cocoa backend changes need the macOS cross-target check",
     },
     PathRule {
-        prefixes: &["src/backend/mock.rs", "crates/nrg-mock/"],
+        prefixes: &["crates/nrg-mock/"],
         suffixes: &[],
         lanes: &["mock_tests", "check_examples"],
         reason: "Mock backend changes need the headless suite and example checks",
     },
     PathRule {
-        prefixes: &["src/e2e.rs", "src/e2e/", "crates/nrg-mock/src/e2e"],
+        prefixes: &["crates/nrg-mock/src/e2e.rs", "crates/nrg-mock/src/e2e/"],
         suffixes: &[],
         lanes: &["e2e_lib_tests", "e2e_examples_check"],
         reason: "E2E driver changes need the opt-in e2e-feature library suite and its example check",
     },
     PathRule {
-        prefixes: &["src/", "crates/nrg-core/", "crates/nrg/"],
+        prefixes: &["crates/nrg-core/", "crates/nrg/", "crates/nrg-mock/", "crates/nrg-gtk/", "crates/nrg-win32/", "crates/nrg-cocoa/"],
         suffixes: &[],
         lanes: &["mock_tests", "check_examples", "clippy"],
         reason: "library source changes need the Mock suite, example checks, and clippy",
     },
     PathRule {
-        prefixes: &["examples/gui_", "apps/nrg-examples/examples/gui_"],
+        prefixes: &["apps/nrg-examples/examples/gui_"],
         suffixes: &[".rs"],
         lanes: &["check_examples", "example_coverage"],
-        reason: "native example changes need both lanes' example checks and coverage wiring",
+        reason: "native example changes need default-feature example checks and coverage wiring",
     },
     PathRule {
-        prefixes: &["examples/mock_", "apps/nrg-examples/examples/mock_"],
+        prefixes: &["apps/nrg-examples/examples/mock_"],
         suffixes: &[".rs"],
         lanes: &["mock_tests", "example_coverage"],
         reason: "mock walkthrough changes need the example's own tests and coverage wiring",
     },
     PathRule {
         prefixes: &[
-            "examples/common/notepad_core.rs",
             "apps/nrg-examples/examples/common/notepad_core.rs",
         ],
         suffixes: &[],
         lanes: &["e2e_lib_tests", "e2e_reference_suites"],
-        reason: "shared core imported by tests/e2e_reference_suites.rs, so the opt-in e2e lanes cover it too (B-847)",
+        reason: "shared core imported by apps/nrg-examples/tests/e2e_reference_suites.rs, so the opt-in e2e lanes cover it too (B-847)",
     },
     PathRule {
-        prefixes: &["examples/common/", "apps/nrg-examples/examples/common/"],
+        prefixes: &["apps/nrg-examples/examples/common/"],
         suffixes: &[],
         lanes: &["mock_tests", "check_examples", "check_tests_win32"],
         reason: "shared example cores are covered by the Mock suite and example checks; cross-target Win32 test-surface check catches a target-gated unstable API pulled into a test target (B-833)",
     },
     PathRule {
         prefixes: &[
-            "tests/e2e_reference_suites.rs",
-            "apps/nrg-examples/tests/e2e_reference_suites.rs",
+            E2E_REFERENCE_SOURCE,
         ],
         suffixes: &[],
         lanes: &["e2e_reference_suites"],
         reason: "the reference E2E suites run under the opt-in e2e feature",
     },
     PathRule {
-        prefixes: &["tests/gtk_contracts.rs", "crates/nrg/tests/gtk_contracts.rs"],
+        prefixes: &["crates/nrg/tests/gtk_contracts.rs"],
         suffixes: &[],
         lanes: &["gtk_e2e_contract"],
         reason: "the GTK contract fixture drives the E2E native-action path under Xvfb",
     },
     PathRule {
-        prefixes: &["tests/", "crates/nrg/tests/", "apps/nrg-examples/tests/"],
+        prefixes: &["crates/nrg/tests/", "apps/nrg-examples/tests/"],
         suffixes: &[],
         lanes: &["check_tests_win32"],
         reason: "test targets must type-check on the Win32 test surface, cross-target (B-833)",
+    },
+    PathRule {
+        prefixes: &["apps/nrg-examples/"],
+        suffixes: &[],
+        lanes: &["mock_tests", "check_examples", "clippy"],
+        reason: "example package sources, tests and manifests need the Mock suite, example checks and clippy",
     },
     PathRule {
         prefixes: &["docs/backlog.md"],
@@ -718,13 +736,12 @@ fn lanes_for_path(repo_root: &Path, path: &str, out: &mut Vec<(String, String)>)
     }
     // Mock walkthroughs get their own runnable lane, and every changed script
     // gets its fixture-test lane when one exists.
-    if path.starts_with("examples/mock_") && path.ends_with(".rs") {
-        if let Some(name) = path
-            .trim_start_matches("examples/")
-            .trim_end_matches(".rs")
-            .to_owned()
-            .into()
-        {
+    if let Some(name) = path
+        .strip_prefix(EXAMPLES_DIR)
+        .and_then(|rest| rest.strip_prefix("/mock_"))
+        .and_then(|rest| rest.strip_suffix(".rs"))
+    {
+            let name = format!("mock_{name}");
             let lane = format!("example_run:{name}");
             if resolve_lane(repo_root, &lane).is_ok() {
                 matched = true;
@@ -732,7 +749,6 @@ fn lanes_for_path(repo_root: &Path, path: &str, out: &mut Vec<(String, String)>)
                     lane,
                     "run this walkthrough headlessly and read its PASS/FAIL summary",
                 );
-            }
         }
     }
     if let Some(script) = path.strip_prefix("scripts/") {
@@ -749,7 +765,7 @@ fn lanes_for_path(repo_root: &Path, path: &str, out: &mut Vec<(String, String)>)
 
 /// The pure lane-plan tool.
 ///
-/// Arguments: `{ "changed_paths": ["src/ui.rs", ...] }` (required, 1..=200
+/// Arguments: `{ "changed_paths": ["crates/nrg-core/src/ui.rs", ...] }` (required, 1..=200
 /// entries).
 pub fn verification_plan(repo_root: &Path, arguments: &Value) -> ToolResult {
     let paths = arguments
@@ -1301,8 +1317,8 @@ pub fn e2e_artifacts_root(repo_root: &Path) -> PathBuf {
 
 /// `e2e_run(scenario, backend, suite, timeout, tail_lines)` - runs E2E scenarios headlessly.
 ///
-/// `suite` selects the lib unit suite (default) or the `tests/e2e_reference_suites.rs`
-/// integration suites.
+/// `suite` selects the nrg-mock lib unit suite (default) or
+/// `apps/nrg-examples/tests/e2e_reference_suites.rs`.
 pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
     let scenario = optional_str(arguments, "scenario")?;
     let backend = optional_str(arguments, "backend")?;
@@ -1310,33 +1326,18 @@ pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
     let timeout_secs = timeout_argument(arguments)?.unwrap_or(300);
     let tail_lines = tail_argument(arguments)?;
 
-    let (suite_label, mut args): (&str, Vec<String>) =
+    let (suite_label, lane_id) =
         match suite.trim().to_ascii_lowercase().as_str() {
-            "lib" => (
-                "lib",
-                vec![
-                    "test".to_owned(),
-                    "--features".to_owned(),
-                    "e2e".to_owned(),
-                    "--lib".to_owned(),
-                ],
-            ),
-            "reference" | "reference_suites" | "integration" => (
-                "reference",
-                vec![
-                    "test".to_owned(),
-                    "--features".to_owned(),
-                    "e2e".to_owned(),
-                    "--test".to_owned(),
-                    "e2e_reference_suites".to_owned(),
-                ],
-            ),
+            "lib" => ("lib", "e2e_lib_tests"),
+            "reference" | "reference_suites" | "integration" => ("reference", "e2e_reference_suites"),
             other => {
                 return Err(ToolError::InvalidArguments(format!(
                     "invalid suite '{other}': expected 'lib' or 'reference'"
                 )))
             }
         };
+    // Keep tool execution and verification_plan's package selection identical.
+    let mut args = resolve_lane(repo_root, lane_id)?.args;
 
     if let Some(sc) = &scenario {
         validate_scenario_name(sc, true)?;
@@ -1410,10 +1411,10 @@ pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
 pub fn e2e_screenshot(repo_root: &Path, arguments: &Value) -> ToolResult {
     let scenario = optional_str(arguments, "scenario")?
         .ok_or_else(|| ToolError::InvalidArguments("scenario is required".to_owned()))?;
-    validate_scenario_name(&scenario, false)?;
+    validate_scenario_name(scenario, false)?;
 
     let artifact_path = e2e_artifacts_root(repo_root)
-        .join(&scenario)
+        .join(scenario)
         .join("screenshot.png");
 
     if !artifact_path.exists() {
@@ -1448,10 +1449,10 @@ pub fn e2e_screenshot(repo_root: &Path, arguments: &Value) -> ToolResult {
 pub fn e2e_tree(repo_root: &Path, arguments: &Value) -> ToolResult {
     let scenario = optional_str(arguments, "scenario")?
         .ok_or_else(|| ToolError::InvalidArguments("scenario is required".to_owned()))?;
-    validate_scenario_name(&scenario, false)?;
+    validate_scenario_name(scenario, false)?;
 
     let tree_path = e2e_artifacts_root(repo_root)
-        .join(&scenario)
+        .join(scenario)
         .join("widget_tree.txt");
 
     if !tree_path.exists() {
@@ -1490,10 +1491,10 @@ pub fn e2e_tree(repo_root: &Path, arguments: &Value) -> ToolResult {
 pub fn e2e_artifacts(repo_root: &Path, arguments: &Value) -> ToolResult {
     let scenario = optional_str(arguments, "scenario")?
         .ok_or_else(|| ToolError::InvalidArguments("scenario is required".to_owned()))?;
-    validate_scenario_name(&scenario, false)?;
+    validate_scenario_name(scenario, false)?;
     let tail_lines = tail_argument(arguments)?;
 
-    let dir = e2e_artifacts_root(repo_root).join(&scenario);
+    let dir = e2e_artifacts_root(repo_root).join(scenario);
     if !dir.is_dir() {
         let _ = e2e_run(repo_root, arguments)?;
     }
@@ -1597,8 +1598,8 @@ fn test_fns_in(source: &str) -> Vec<String> {
         }
         for follow in lines.iter().skip(index + 1).take(4) {
             let trimmed = follow.trim();
-            if trimmed.starts_with("fn ") {
-                let name: String = trimmed[3..]
+            if let Some(function) = trimmed.strip_prefix("fn ") {
+                let name: String = function
                     .chars()
                     .take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '_')
                     .collect();
@@ -1625,17 +1626,18 @@ fn test_fns_in(source: &str) -> Vec<String> {
 /// filter names (`#[test] fn`).
 pub fn e2e_scenarios(repo_root: &Path, _arguments: &Value) -> ToolResult {
     const SOURCES: &[(&str, &str)] = &[
-        ("library", "src/e2e.rs"),
-        ("harness", "src/e2e/harness.rs"),
-        ("reference", "tests/e2e_reference_suites.rs"),
+        ("library", "crates/nrg-mock/src/e2e.rs"),
+        ("harness", "crates/nrg-mock/src/e2e/harness.rs"),
+        ("dialog", "crates/nrg-mock/src/e2e/dialog.rs"),
+        ("gallery", "crates/nrg-mock/src/e2e/gallery.rs"),
+        ("remote", "crates/nrg-mock/src/e2e/remote.rs"),
+        ("visual", "crates/nrg-mock/src/e2e/visual.rs"),
+        ("reference", E2E_REFERENCE_SOURCE),
     ];
     let mut suites: Vec<Value> = Vec::new();
     let mut all: Vec<String> = Vec::new();
     for (suite, rel) in SOURCES {
         let path = repo_root.join(rel);
-        if !path.is_file() {
-            continue;
-        }
         let text = std::fs::read_to_string(&path)
             .map_err(|err| ToolError::Io(format!("read {}: {err}", path.display())))?;
         let scenarios = scenario_names_in(&text);
@@ -1647,6 +1649,8 @@ pub fn e2e_scenarios(repo_root: &Path, _arguments: &Value) -> ToolResult {
         suites.push(json!({
             "suite": suite,
             "path": rel,
+            "package": if *suite == "reference" { "nrg-examples" } else { "nrg-mock" },
+            "run_suite": if *suite == "reference" { "reference" } else { "lib" },
             "scenarios": scenarios,
             "tests": tests,
         }));
@@ -1691,9 +1695,9 @@ mod tests {
     #[test]
     fn plan_routes_a_backend_doc_and_example_change_set() {
         let payload = plan(&[
-            "src/backend/windows_win32.rs",
+            "crates/nrg-win32/src/lib.rs",
             "docs/backlog.md",
-            "examples/gui_notepad.rs",
+            "apps/nrg-examples/examples/gui_notepad.rs",
         ]);
         let lanes = lane_ids_of(&payload);
         assert!(lanes.contains(&"lib_tests_win32".to_owned()), "{lanes:?}");
@@ -1729,7 +1733,7 @@ mod tests {
 
     #[test]
     fn plan_unions_rules_and_marks_unknown_paths() {
-        let payload = plan(&["examples/mock_notepad.rs", "weird/thing.txt"]);
+        let payload = plan(&["apps/nrg-examples/examples/mock_notepad.rs", "weird/thing.txt"]);
         let lanes = lane_ids_of(&payload);
         assert!(lanes.contains(&"mock_tests".to_owned()), "{lanes:?}");
         assert!(lanes.contains(&"example_coverage".to_owned()), "{lanes:?}");
@@ -1750,10 +1754,10 @@ mod tests {
     #[test]
     fn plan_routes_e2e_sources_and_suites_to_e2e_lanes() {
         let payload = plan(&[
-            "src/e2e.rs",
-            "src/e2e/harness.rs",
-            "tests/e2e_reference_suites.rs",
-            "tests/gtk_contracts.rs",
+            "crates/nrg-mock/src/e2e.rs",
+            "crates/nrg-mock/src/e2e/harness.rs",
+            E2E_REFERENCE_SOURCE,
+            "crates/nrg/tests/gtk_contracts.rs",
         ]);
         let lanes = lane_ids_of(&payload);
         assert!(lanes.contains(&"e2e_lib_tests".to_owned()), "{lanes:?}");
@@ -1798,7 +1802,7 @@ mod tests {
 
     #[test]
     fn plan_does_not_flag_a_path_whose_lanes_an_earlier_path_already_covered() {
-        let payload = plan(&["src/e2e.rs", "src/e2e/harness.rs"]);
+        let payload = plan(&["crates/nrg-mock/src/e2e.rs", "crates/nrg-mock/src/e2e/harness.rs"]);
         assert!(payload["paths_without_lanes"]
             .as_array()
             .unwrap()
@@ -1814,11 +1818,11 @@ mod tests {
     #[test]
     fn e2e_lanes_resolve_to_shell_free_commands() {
         let lib = resolve_lane(&repo(), "e2e_lib_tests").expect("lane resolves");
-        assert_eq!(lib.command_line(), "cargo test --features e2e --lib");
+        assert_eq!(lib.command_line(), "cargo test -p nrg-mock --features e2e --lib");
         let suites = resolve_lane(&repo(), "e2e_reference_suites").expect("lane resolves");
         assert_eq!(
             suites.command_line(),
-            "cargo test --features e2e --test e2e_reference_suites"
+            "cargo test -p nrg-examples --features e2e --test e2e_reference_suites"
         );
         let contract = resolve_lane(&repo(), "gtk_e2e_contract").expect("lane resolves");
         assert_eq!(contract.program, "xvfb-run");
@@ -1898,7 +1902,7 @@ mod tests {
 
     #[test]
     fn plan_routes_e2e_consumed_cores_to_the_e2e_lanes() {
-        let payload = plan(&["examples/common/notepad_core.rs"]);
+        let payload = plan(&["apps/nrg-examples/examples/common/notepad_core.rs"]);
         let lanes = lane_ids_of(&payload);
         assert!(lanes.contains(&"e2e_lib_tests".to_owned()), "{lanes:?}");
         assert!(
@@ -1913,7 +1917,7 @@ mod tests {
             .is_empty());
 
         // A sibling e2e test file must not claim the reference-suite lane.
-        let sibling = plan(&["tests/e2e_gallery_scenarios.rs"]);
+        let sibling = plan(&["crates/nrg/tests/e2e_gallery_scenarios.rs"]);
         let sibling_lanes = lane_ids_of(&sibling);
         assert!(
             !sibling_lanes.contains(&"e2e_reference_suites".to_owned()),
@@ -1972,7 +1976,7 @@ mod tests {
 
         // A valid mock walkthrough resolves to a pinned cargo command.
         let lane = resolve_lane(&repo(), "example_run:mock_notepad").expect("lane resolves");
-        assert_eq!(lane.command_line(), "cargo run --example mock_notepad");
+        assert_eq!(lane.command_line(), "cargo run -p nrg-examples --example mock_notepad");
         assert_eq!(lane.program, "cargo");
     }
 

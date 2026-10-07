@@ -1084,9 +1084,6 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     .child(status),
             );
         let window = ui.render(&mut root)?;
-        // The declarative `.size()` only styles the layout root; the native
-        // window still needs its content size.
-        ui.set_size(window, 1040, 720)?;
         ui.set_min_size(window, 700, 520)?;
         ui.set_layout_root(window)?;
         ui.compute_layout(window, 1040.0, 720.0)?;
@@ -1611,5 +1608,27 @@ mod tests {
         }
         assert_eq!(rows[0], vec!["c0_0", "c1_0", "c2_0"]);
         assert_eq!(rows[3], vec!["c0_3", "c1_3", "c2_3"]);
+    }
+
+    #[test]
+    fn declarative_window_size_applied_without_app_workaround() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        let window = app.build(&mut ui).unwrap();
+        assert_eq!(
+            ui.widget(window).and_then(|spec| spec.size),
+            Some((1040, 720)),
+            "Window::size(1040, 720) must be forwarded by declarative render"
+        );
+        assert_eq!(
+            ui.backend().created[&window].size,
+            Some((1040, 720)),
+            "backend receives initial declarative window size"
+        );
+        assert_eq!(
+            ui.backend().size_writes.get(&window).copied(),
+            Some(1),
+            "window size applied exactly once via declarative render without app-level set_size"
+        );
     }
 }
