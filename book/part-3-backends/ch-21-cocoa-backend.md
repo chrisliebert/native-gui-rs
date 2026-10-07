@@ -668,6 +668,13 @@ accessibility label, independently of their empty visible label. The
 `ToolUpdate`. This is Cocoa name/readback evidence; GTK and Win32 consumption
 remain tracked by B-1034, and a full VoiceOver workflow is not claimed.
 
+An explicit shared layout pass also owns geometry. Cocoa distinguishes
+`Backend::set_layout_size`/`set_layout_position` from application-requested
+sizes and positions: native flow must not overwrite computed frames, including
+a child at `(0, 0)`, or reposition a shared-layout split divider. Imperative
+trees without a shared layout pass keep native flow. `shared_layout_smoke`
+compares every native frame with its shared frame across resize cycles (B-1035).
+
 ---
 
 ## 9. Capability Gaps and Honesty Callouts

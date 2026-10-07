@@ -30,6 +30,10 @@ The format is based on Keep a Changelog.
 - Linux gallery coverage (B-968, B-972): re-shot six assets that no longer matched current code (`gui_calendar_planner`, `gui_download_manager`, `gui_folder_watcher`, `gui_process_monitor`, `gui_spreadsheet`, `gui_taborder`), captured ten previously-pending cells including `gui_tray_icon`, and extended `scripts/capture_linux_screenshots.sh`'s app list; Linux coverage is now 71/73.
 
 ### Fixed
+- Cocoa shared layout precedence (B-1035): computed frames now use the existing
+  layout-specific backend methods instead of being overwritten by automatic
+  flow or split-divider positioning. Native frame equality is verified across
+  resize cycles; imperative trees retain their existing native flow.
 - Cocoa collection refresh (B-1025): reverse native column removal avoids an
   AppKit range exception when query results shrink; shape changes reload rows
   instead of splicing after a column rebuild and doubling the native count.

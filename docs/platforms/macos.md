@@ -407,6 +407,11 @@ tool names before and after updates; `tray_live_smoke` checks native image pixel
 Do not move those AppKit mutations onto libtest worker threads: synchronous
 main-thread notifications can deadlock even with a test mutex (B-1030).
 
+`shared_layout_smoke` compares every native frame with its shared Taffy frame
+across resize cycles. Computed geometry owns those nodes; Cocoa's native flow
+and split-divider positioning must not overwrite it. Imperative trees that
+never opt into a shared layout pass retain their native flow behavior (B-1035).
+
 For the legacy full-desktop assets (pre-hardening),
 `scripts/crop_macos_screenshots.py` detects the window rectangle and re-crops
 them; run it as a dry-run audit first (`python scripts/crop_macos_screenshots.py`),
