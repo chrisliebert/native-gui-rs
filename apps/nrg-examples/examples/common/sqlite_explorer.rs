@@ -1699,6 +1699,7 @@ impl SqliteExplorerApp {
         };
         let schema_info = ui.create(WidgetKind::TextArea, Some(&initial_schema_text))?;
         ui.attach(left_pane, schema_info)?;
+        ui.set_monospace(schema_info, true)?;
         ui.set_min_size(schema_info, 280, 260)?;
         ui.set_flex_grow(schema_info, 1.0)?;
 
@@ -1726,6 +1727,7 @@ impl SqliteExplorerApp {
 
         let query_input = ui.create(WidgetKind::TextArea, Some(&self.current_query))?;
         ui.attach(right_pane, query_input)?;
+        ui.set_monospace(query_input, true)?;
         ui.set_min_size(query_input, 520, 70)?;
 
         let query_bar = ui.create(WidgetKind::Container, None)?;

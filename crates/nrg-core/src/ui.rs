@@ -154,7 +154,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 150 items: 148 methods declared here, the inherited
+/// The trait carries 151 items: 149 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -166,7 +166,7 @@ impl Operation {
 /// |---|---|---|
 /// | Lifecycle & hierarchy | 8 | create, attach child, reparent, show/hide, remove, enable, activate |
 /// | Menus & menu items | 10 | menu structure, attachment, item enablement/labels, dynamic insert/remove |
-/// | Text & input properties | 8 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images |
+/// | Text & input properties | 9 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace |
 /// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
 /// | Layout, containers & flow | 11 | size/min size/layout size, natural size, position, flow padding, container direction/scroll/gap/padding |
 /// | Collections, grids & trees | 15 | list items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, tree items |
@@ -190,7 +190,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/nrg-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 148 fns + 1 assoc type + 1 supertrait fn = 150
+/// It must print `Backend 149 fns + 1 assoc type + 1 supertrait fn = 151
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
