@@ -39,6 +39,7 @@ LIST_ONLY="0"
 # B-1038: capture one screenshot per documented action (showcase tour step)
 # instead of one launch screenshot per example.
 SHOWCASE="0"
+SHOWCASE_STEPS=()
 # B-442: per-example autoclose budget (ms) exported to each launch. Kept well
 # above the capture window (20s discovery + 2.5s delay + 3s gallery delay).
 AUTOCLOSE_MS="${NGRS_MACOS_AUTOCLOSE_MS:-45000}"
@@ -75,6 +76,8 @@ Options:
                                        <output-dir>/showcase/<example>/<step>.png;
                                        without --example, every example that
                                        defines a tour
+  --step <id>                          Re-capture only this tour step (repeatable;
+                                       implies --showcase)
   -h, --help                           Show this help message
 EOF
 }
@@ -120,6 +123,15 @@ while [[ $# -gt 0 ]]; do
     --showcase)
       SHOWCASE="1"
       shift
+      ;;
+    --step)
+      if [[ $# -lt 2 ]]; then
+        echo "--step requires a tour step id" >&2
+        exit 1
+      fi
+      SHOWCASE="1"
+      SHOWCASE_STEPS+=("$2")
+      shift 2
       ;;
     -h|--help)
       usage
@@ -719,7 +731,15 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   if [[ "${SHOWCASE}" == "1" ]]; then
     steps=()
     while IFS= read -r step_id; do
-      [[ -n "${step_id}" ]] && steps+=("${step_id}")
+      [[ -z "${step_id}" ]] && continue
+      if [[ "${#SHOWCASE_STEPS[@]}" -gt 0 ]]; then
+        wanted=0
+        for only in "${SHOWCASE_STEPS[@]}"; do
+          [[ "${only}" == "${step_id}" ]] && wanted=1
+        done
+        [[ "${wanted}" == "1" ]] || continue
+      fi
+      steps+=("${step_id}")
     done < <(NGRS_SHOWCASE_LIST=1 "${staged_exe}" 2>/dev/null)
     if [[ "${#steps[@]}" -eq 0 ]]; then
       echo "[skip] ${example}: no showcase tour (NGRS_SHOWCASE_LIST printed nothing)"

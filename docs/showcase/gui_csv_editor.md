@@ -34,7 +34,7 @@ The sniffed import proposal: detected delimiter, header row, and a preview page 
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/open-preview.png"><img src="../screenshots/macos/showcase/gui_csv_editor/open-preview.png" width="480" alt="CSV Workbench: Open a CSV and preview the import (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="confirm-import"></a>
 
@@ -70,7 +70,7 @@ Back to the first page, header row included.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/previous-page.png"><img src="../screenshots/macos/showcase/gui_csv_editor/previous-page.png" width="480" alt="CSV Workbench: Previous page (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="select-cell"></a>
 
@@ -118,7 +118,7 @@ Deals sorted by stage, the column of the selected cell.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/sort.png"><img src="../screenshots/macos/showcase/gui_csv_editor/sort.png" width="480" alt="CSV Workbench: Sort by the selected column (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="validate"></a>
 
@@ -166,7 +166,7 @@ The undone edit re-applied.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/redo.png"><img src="../screenshots/macos/showcase/gui_csv_editor/redo.png" width="480" alt="CSV Workbench: Redo an edit (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="copy"></a>
 
