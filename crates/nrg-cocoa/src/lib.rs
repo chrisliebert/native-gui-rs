@@ -1515,6 +1515,82 @@ unsafe fn make_action_target(kind: u64, first: u64, second: u64) -> id {
     }
 }
 
+/// Creates a retained menu item and its retained action target.
+unsafe fn new_native_menu_item(
+    menu_id: MenuId,
+    item_id: MenuItemId,
+    text: &str,
+    shortcut: Option<&str>,
+) -> GuiResult<(id, id)> {
+    // SAFETY: Callers keep AppKit on the main thread; NSStrings, the allocated menu item, and its target are live for their synchronous setup.
+    unsafe {
+        let (key, modifiers) = match shortcut {
+            Some(shortcut) => shortcut_parts(shortcut),
+            None => (String::new(), NSEventModifierFlags::empty()),
+        };
+        let plain =
+            nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Plain);
+        let title = make_nsstring(&plain);
+        let key_string = make_nsstring(&key);
+        let uninit: id = msg_send![class!(NSMenuItem), alloc];
+        let item: id = msg_send![
+            uninit,
+            initWithTitle: title,
+            action: sel!(nrgHandleAction:),
+            keyEquivalent: key_string,
+        ];
+        release_object(title);
+        release_object(key_string);
+        if item == nil {
+            return Err(GuiError::Backend(
+                "macOS backend: NSMenuItem could not be created".to_owned(),
+            ));
+        }
+        let target = make_action_target(ACTION_KIND_MENU_ITEM, menu_id.0, item_id.0);
+        let _: () = msg_send![item, setTarget: target];
+        let _: () = msg_send![item, setKeyEquivalentModifierMask: modifiers];
+        Ok((item, target))
+    }
+}
+
+fn remove_submenu_tree(backend: &mut MacosBackend, menu_id: MenuId) {
+    let children: Vec<(MenuId, id)> = backend
+        .submenu_parents
+        .iter()
+        .filter(|(_, (parent, _, _))| *parent == menu_id)
+        .map(|(child, (_, _, slot))| (*child, *slot))
+        .collect();
+    let Some(menu) = backend.menus.get(&menu_id).copied() else {
+        return;
+    };
+    // SAFETY: AppKit stays on the main thread; each submenu slot remains owned by its live parent menu.
+    unsafe {
+        for (child, slot) in children {
+            let _: () = msg_send![menu, removeItem: slot];
+            remove_submenu_tree(backend, child);
+        }
+        let item_keys: Vec<(MenuId, MenuItemId)> = backend
+            .menu_items
+            .keys()
+            .filter(|(owner, _)| *owner == menu_id)
+            .copied()
+            .collect();
+        for key in item_keys {
+            if let Some(item) = backend.menu_items.remove(&key) {
+                let _: () = msg_send![menu, removeItem: item];
+                release_object(item);
+            }
+            if let Some(target) = backend.menu_item_targets.remove(&key) {
+                release_object(target);
+            }
+        }
+        backend.submenu_parents.remove(&menu_id);
+        if let Some(menu) = backend.menus.remove(&menu_id) {
+            release_object(menu);
+        }
+    }
+}
+
 /// Creates a window delegate instance bound to `widget_id`.
 unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
@@ -3470,6 +3546,9 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
         let _: () = msg_send![item, setLabel: label];
         let _: () = msg_send![item, setPaletteLabel: label];
         release_object(label);
+        let accessible_name = make_nsstring(&tool.accessible_name());
+        let _: () = msg_send![item, setAccessibilityLabel: accessible_name];
+        release_object(accessible_name);
         // An icon-only tool keeps its label as the tooltip source (the shared
         // `ToolDisplay` contract).
         let tooltip = tool
@@ -4107,7 +4186,8 @@ unsafe fn sync_columns(widget_id: WidgetId, table: id) {
         // Rebuild only when the column count changed, so user-resized widths and
         // the columns' data cells survive frequent row refreshes.
         if existing_count != count {
-            for position in 0..existing_count {
+            // AppKit exposes a live array; remove from the end as it shrinks.
+            for position in (0..existing_count).rev() {
                 let column: id = msg_send![existing, objectAtIndex: position];
                 let _: () = msg_send![table, removeTableColumn: column];
             }
@@ -5897,6 +5977,8 @@ pub struct MacosBackend {
     menu_items: HashMap<(MenuId, MenuItemId), id>,
     /// Retained action target per menu item.
     menu_item_targets: HashMap<(MenuId, MenuItemId), id>,
+    /// Parent menu, slot id, and native slot item for each submenu.
+    submenu_parents: HashMap<MenuId, (MenuId, MenuItemId, id)>,
     /// Resolved theme applied by `set_theme` (CAP-004b).
     theme: Option<Theme>,
     /// Per-widget overrides re-applied after theme application so switching
@@ -6004,6 +6086,25 @@ pub struct NativeGridCellContract {
     pub point_size: f64,
 }
 
+/// What a live `NSStatusItem` reports back, for the CAP-006 runtime evidence
+/// lane (B-978): the native objects' own answers, not the mirrored spec.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NativeTrayReadback {
+    /// The button's `toolTip` string, `None` when the button carries none.
+    pub tooltip: Option<String>,
+    /// Whether the status item has an `NSMenu` attached.
+    pub has_menu: bool,
+    /// `NSStatusItem.isVisible`.
+    pub visible: bool,
+    /// Point size of the button's current image.
+    pub image_size: Option<(f64, f64)>,
+    /// Pixel dimensions of the first bitmap representation, when present.
+    pub bitmap_size: Option<(i64, i64)>,
+    /// Straight-alpha RGBA value at the top-left pixel, when a bitmap is
+    /// available. This reads the live button image, not the mirrored spec.
+    pub top_left_pixel_rgba: Option<[u8; 4]>,
+}
+
 /// One `NSStatusItem` installed in the shared status bar (CAP-006, B-980).
 struct NativeTrayIcon {
     /// The status item itself, retained by this backend (the status bar hands
@@ -6055,6 +6156,25 @@ impl MacosBackend {
             }
             let count: u64 = msg_send![subviews, count];
             Some(count as usize)
+        }
+    }
+
+    /// Main-thread readback for native dynamic-menu contract tests.
+    #[doc(hidden)]
+    pub fn native_menu_titles(&self, menu_id: MenuId) -> Option<Vec<String>> {
+        let menu = *self.menus.get(&menu_id)?;
+        // SAFETY: the backend retains the menu and reads borrowed items on the AppKit main thread.
+        unsafe {
+            let count: usize = msg_send![menu, numberOfItems];
+            Some(
+                (0..count)
+                    .map(|index| {
+                        let item: id = msg_send![menu, itemAtIndex: index];
+                        let title: id = msg_send![item, title];
+                        nsstring_to_string(title)
+                    })
+                    .collect(),
+            )
         }
     }
 
@@ -6315,6 +6435,29 @@ impl MacosBackend {
         }
     }
 
+    /// Accessibility-label readback for main-thread toolbar contract tests.
+    #[doc(hidden)]
+    pub fn native_toolbar_accessible_names(&self, widget_id: WidgetId) -> Option<Vec<String>> {
+        let toolbar = self.toolbars.get(&widget_id)?.toolbar;
+        if toolbar == nil {
+            return None;
+        }
+        // SAFETY: the live toolbar retains its items; accessibility labels are borrowed and read on AppKit's main thread.
+        unsafe {
+            let items: id = msg_send![toolbar, items];
+            let count: usize = msg_send![items, count];
+            Some(
+                (0..count)
+                    .map(|index| {
+                        let item: id = msg_send![items, objectAtIndex: index];
+                        let label: id = msg_send![item, accessibilityLabel];
+                        nsstring_to_string(label)
+                    })
+                    .collect(),
+            )
+        }
+    }
+
     /// Creates the backend and configures the shared `NSApplication`.
     ///
     /// Must be called on the main thread.
@@ -6355,6 +6498,7 @@ impl MacosBackend {
                 menus: HashMap::new(),
                 menu_items: HashMap::new(),
                 menu_item_targets: HashMap::new(),
+                submenu_parents: HashMap::new(),
                 theme: None,
                 theme_overrides: HashMap::new(),
                 appearance_observer: Some(observer),
@@ -7357,10 +7501,9 @@ impl MacosBackend {
     /// Pumps the AppKit event queue so the application stays responsive.
     /// Translating native events into `UiEvent`s is the B-155 milestone.
     fn pump_native_events(&mut self) {
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            let is_main: Bool = msg_send![class!(NSThread), isMainThread];
-            if is_main.as_bool() {
+        if is_appkit_main_thread() {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
                 loop {
                     let distant_past: id = msg_send![class!(NSDate), distantPast];
                     let event: id = msg_send![
@@ -7630,6 +7773,23 @@ fn cocoa_image_name(role: IconRole) -> Option<&'static str> {
     }
 }
 
+/// True when the caller runs on the process main thread.
+///
+/// `+[NSStatusBar systemStatusBar]` answers from any thread, but
+/// `statusItemWithLength:` instantiates the status item's backing window and
+/// AppKit only allows that on the main thread: anywhere else it raises
+/// `NSInternalInconsistencyException`, and an Objective-C exception unwinding
+/// into Rust aborts the process (B-1016). The tray install path therefore
+/// checks this precondition and refuses with a typed error instead of letting
+/// the process die.
+fn is_appkit_main_thread() -> bool {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let is_main: Bool = msg_send![class!(NSThread), isMainThread];
+        is_main.as_bool()
+    }
+}
+
 /// Availability probe for the shared status bar (CAP-006, B-980), the Cocoa
 /// counterpart of the GTK backend's SNI-host probe.
 ///
@@ -7792,6 +7952,60 @@ unsafe fn tray_icon_image(icon_bytes: Option<&[u8]>) -> GuiResult<id> {
         // The image retains the representation, so the backend's `+1` goes away.
         release_object(rep);
         Ok(image)
+    }
+}
+
+/// Reads bitmap geometry and the top-left straight-alpha pixel from an
+/// `NSImage` representation, if it has one.
+///
+/// # Safety
+/// `image` must be a live `NSImage` whose representations are not concurrently
+/// mutated. This reads detached image data and does not create UI objects.
+unsafe fn tray_image_pixel_readback(image: id) -> (Option<(i64, i64)>, Option<[u8; 4]>) {
+    // SAFETY: the caller supplies a live, unmodified NSImage; representations and colors are borrowed only for synchronous reads.
+    unsafe {
+        let representations: id = msg_send![image, representations];
+        if representations == nil {
+            return (None, None);
+        }
+        let count: usize = msg_send![representations, count];
+        for index in 0..count {
+            let representation: id = msg_send![representations, objectAtIndex: index];
+            let is_bitmap: BOOL =
+                msg_send![representation, isKindOfClass: class!(NSBitmapImageRep)];
+            if !is_bitmap.as_bool() {
+                continue;
+            }
+
+            let width: i64 = msg_send![representation, pixelsWide];
+            let height: i64 = msg_send![representation, pixelsHigh];
+            let size = Some((width, height));
+            if width <= 0 || height <= 0 {
+                return (size, None);
+            }
+
+            let color: id = msg_send![representation, colorAtX: 0i64, y: 0i64];
+            if color == nil {
+                return (size, None);
+            }
+            let color_space = make_nsstring("NSDeviceRGBColorSpace");
+            let rgb_color: id = msg_send![color, colorUsingColorSpaceName: color_space];
+            release_object(color_space);
+            if rgb_color == nil {
+                return (size, None);
+            }
+            let components: [f64; 4] = [
+                msg_send![rgb_color, redComponent],
+                msg_send![rgb_color, greenComponent],
+                msg_send![rgb_color, blueComponent],
+                msg_send![rgb_color, alphaComponent],
+            ];
+            let pixel = components.map(|component| {
+                (component.mul_add(255.0, 0.5).floor() as i64).clamp(0, 255) as u8
+            });
+            return (size, Some(pixel));
+        }
+        (None, None)
     }
 }
 
@@ -8126,7 +8340,15 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     release_object(item);
                 }
                 if let Some(index) = spec.selected_index {
-                    let _: () = msg_send![tabs, selectTabViewItemAtIndex: index as i64];
+                    // B-1017: `selectTabViewItemAtIndex:` raises
+                    // `NSRangeException` past the last page, and an AppKit
+                    // exception cannot unwind into Rust - it aborts the whole
+                    // process. GTK and Win32 ignore an out-of-range tab index,
+                    // so Cocoa ignores it too.
+                    let items: i64 = msg_send![tabs, numberOfTabViewItems];
+                    if (index as i64) < items {
+                        let _: () = msg_send![tabs, selectTabViewItemAtIndex: index as i64];
+                    }
                 }
                 tabs
             }
@@ -8769,9 +8991,95 @@ impl MacosBackend {
         self.tray_icons.contains_key(&id)
     }
 
+    /// Reads what the live `NSStatusItem` reports (CAP-006, B-978 evidence
+    /// hook), rather than the mirrored spec: the button's tooltip string,
+    /// whether the item carries a menu, `NSStatusItem.isVisible`, and the point
+    /// size of the image the button currently shows (a decoded raster reports
+    /// its own square side, so a caller can observe that the shared bytes
+    /// reached the native image - B-1007). `None` when the tray icon is not
+    /// registered.
+    #[doc(hidden)]
+    pub fn tray_icon_native_state(&self, id: TrayIconId) -> Option<NativeTrayReadback> {
+        let icon = self.tray_icons.get(&id)?;
+        // The receiver is the status item this backend retains (`+1`), so its
+        // borrowed `button` and that button's tooltip/image are live for the
+        // call.
+        // SAFETY: main-thread AppKit; the status item is a live +1 reference owned by this table, the button is borrowed from it, and the tooltip string is only read during the call.
+        unsafe {
+            let button: id = msg_send![icon.status_item, button];
+            if button == nil {
+                return None;
+            }
+            let tooltip: id = msg_send![button, toolTip];
+            let tooltip = (tooltip != nil).then(|| nsstring_to_string(tooltip));
+            let menu: id = msg_send![icon.status_item, menu];
+            let visible: BOOL = msg_send![icon.status_item, isVisible];
+            let image: id = msg_send![button, image];
+            let image_size = (image != nil).then(|| {
+                let size: NSSize = msg_send![image, size];
+                (size.width, size.height)
+            });
+            let (bitmap_size, top_left_pixel_rgba) = if image != nil {
+                tray_image_pixel_readback(image)
+            } else {
+                (None, None)
+            };
+            Some(NativeTrayReadback {
+                tooltip,
+                has_menu: menu != nil,
+                visible: visible.as_bool(),
+                image_size,
+                bitmap_size,
+                top_left_pixel_rgba,
+            })
+        }
+    }
+
+    /// Fires the status item button's action the way a menu-bar click does, so
+    /// the click bridge can be observed without a human at the menu bar
+    /// (CAP-006, B-978 verification hook).
+    ///
+    /// The action runs synchronously and pushes the translated `UiEvent` into
+    /// the backend's queue, where the caller drains it with
+    /// `Ui::dispatch_events`.
+    #[doc(hidden)]
+    pub fn tray_icon_perform_click(&self, id: TrayIconId) -> GuiResult<()> {
+        let Some(icon) = self.tray_icons.get(&id) else {
+            return Err(GuiError::WidgetNotFound(id.0));
+        };
+        if !is_appkit_main_thread() {
+            return Err(GuiError::Backend(
+                "macOS backend: status item clicks can only be synthesized on the main thread"
+                    .to_owned(),
+            ));
+        }
+        // The receiver is the status item this backend retains (`+1`) and the
+        // button is borrowed from it, so neither can be released under the
+        // call.
+        // SAFETY: main-thread AppKit; the status item is a live +1 reference owned by this table and its button is borrowed for the whole call.
+        unsafe {
+            let button: id = msg_send![icon.status_item, button];
+            if button == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSStatusItem has no button to click".to_owned(),
+                ));
+            }
+            let _: () = msg_send![button, performClick: nil];
+        }
+        Ok(())
+    }
+
     fn create_tray_icon_impl(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
         if !is_status_bar_available() {
             return Err(GuiError::UnsupportedCapability("tray_icon".to_owned()));
+        }
+        // `statusItemWithLength:` is main-thread only (see
+        // `is_appkit_main_thread`): enforce the precondition here so an
+        // off-thread call is a typed refusal rather than a process abort.
+        if !is_appkit_main_thread() {
+            return Err(GuiError::Backend(
+                "macOS backend: tray icons can only be created on the main thread".to_owned(),
+            ));
         }
         if self.tray_icons.contains_key(&spec.id) {
             return Err(GuiError::Backend(format!(
@@ -8793,6 +9101,14 @@ impl MacosBackend {
             None => None,
         };
 
+        // Decode the payload *before* allocating anything native: a spec whose
+        // bytes fit no documented shape is refused without a status item ever
+        // existing, which is the transactional guarantee this path promises
+        // (B-980/B-1016). `tray_icon_image` is window-free, so it is not
+        // restricted to the main thread.
+        // SAFETY: `tray_icon_image` returns a `+1` `NSImage` (or `nil`) built from the borrowed bytes and creates no window object; the `+1` is released on every path below.
+        let image = unsafe { tray_icon_image(spec.icon_bytes.as_deref())? };
+
         // The status item is taken with `retain` (`+1`, released in
         // `destroy_tray_icon_impl`/`Drop`), `button` is borrowed from it and
         // stays owned by it for the whole call, and the action target is
@@ -8805,6 +9121,7 @@ impl MacosBackend {
                 statusItemWithLength: NS_VARIABLE_STATUS_ITEM_LENGTH
             ];
             if status_item == nil {
+                release_object(image);
                 return Err(GuiError::Backend(
                     "macOS backend: NSStatusItem could not be created".to_owned(),
                 ));
@@ -8816,28 +9133,18 @@ impl MacosBackend {
 
             let button: id = msg_send![status_item, button];
             if button == nil {
+                release_object(image);
                 release_object(status_item);
                 return Err(GuiError::Backend(
                     "macOS backend: NSStatusItem has no button to configure".to_owned(),
                 ));
             }
 
-            match tray_icon_image(spec.icon_bytes.as_deref()) {
-                Ok(image) => {
-                    if image != nil {
-                        let _: () = msg_send![button, setImage: image];
-                        release_object(image);
-                    }
-                }
-                Err(error) => {
-                    // No half-installed status item: release the item taken
-                    // above and report the decode failure.
-                    let status_bar: id = msg_send![class!(NSStatusBar), systemStatusBar];
-                    let _: () = msg_send![status_bar, removeStatusItem: status_item];
-                    release_object(status_item);
-                    return Err(error);
-                }
+            if image != nil {
+                let _: () = msg_send![button, setImage: image];
             }
+            // The button retains the image, so the backend's `+1` goes away.
+            release_object(image);
 
             let target = make_action_target(ACTION_KIND_TRAY_CLICK, spec.id.0, 0);
             let _: () = msg_send![button, setTarget: target];
@@ -8968,6 +9275,49 @@ impl MacosBackend {
             let _: () = msg_send![icon.status_item, setVisible: flag];
         }
         icon.state.visible = visible;
+        Ok(())
+    }
+
+    /// Replaces the status item button's image (CAP-006, B-1007): the shared
+    /// encoding is resolved by the same `tray_icon_image` the create path
+    /// uses, `None` returns the item to the platform default image, and a
+    /// payload that fits no documented shape is refused with the typed decode
+    /// error *before* the live image or the mirrored bytes are touched.
+    fn set_tray_icon_icon_impl(
+        &mut self,
+        id: TrayIconId,
+        icon_bytes: Option<Vec<u8>>,
+    ) -> GuiResult<()> {
+        if !self.tray_icons.contains_key(&id) {
+            return Err(GuiError::WidgetNotFound(id.0));
+        }
+        if !is_appkit_main_thread() {
+            return Err(GuiError::Backend(
+                "macOS backend: tray icon images can only be applied on the main thread".to_owned(),
+            ));
+        }
+        // Decode first: a refused payload leaves both the live image and the
+        // mirrored `icon_bytes` exactly as they were.
+        // SAFETY: `tray_icon_image` returns a `+1` `NSImage` (or `nil`) built from the borrowed bytes and creates no window object; every return below releases it exactly once.
+        let image = unsafe { tray_icon_image(icon_bytes.as_deref())? };
+        let Some(icon) = self.tray_icons.get_mut(&id) else {
+            // SAFETY: `image` is the `+1` this call owns and no other reference to it exists yet.
+            unsafe { release_object(image) };
+            return Err(GuiError::WidgetNotFound(id.0));
+        };
+        // The receiver is the status item this table holds a `+1` reference
+        // to, and the button is borrowed from it, so neither can be released
+        // under the call; the button retains the new image, so the `+1` this
+        // call owns is released once it has been applied.
+        // SAFETY: main-thread AppKit; the status item is a live +1 reference owned by this table and the new image is released exactly once after `setImage:`.
+        unsafe {
+            let button: id = msg_send![icon.status_item, button];
+            if button != nil {
+                let _: () = msg_send![button, setImage: image];
+            }
+            release_object(image);
+        }
+        icon.state.icon_bytes = icon_bytes;
         Ok(())
     }
 }
@@ -9113,7 +9463,7 @@ impl Backend for MacosBackend {
         &mut self,
         parent_id: MenuId,
         submenu_id: MenuId,
-        _slot_id: MenuItemId,
+        slot_id: MenuItemId,
         text: &str,
     ) -> GuiResult<()> {
         let Some(parent) = self.menus.get(&parent_id).copied() else {
@@ -9134,16 +9484,20 @@ impl Backend for MacosBackend {
             let _: () = msg_send![submenu, setAutoenablesItems: false];
             // macOS menus have no mnemonic underlines; strip the shared
             // `&` access-key marker so the title stays clean (FS-312).
-            let plain =
-                nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Plain);
+            let plain = nrg_core::menus::translate_access_keys(
+                text,
+                nrg_core::menus::AccessKeyStyle::Plain,
+            );
             let title = make_nsstring(&plain);
             let _: () = msg_send![item, setTitle: title];
             release_object(title);
             let _: () = msg_send![item, setSubmenu: submenu];
             let _: () = msg_send![parent, addItem: item];
             // The parent menu retains the item; the backend retains the submenu.
-            release_object(item);
+            self.submenu_parents
+                .insert(submenu_id, (parent_id, slot_id, item));
             self.menus.insert(submenu_id, submenu);
+            release_object(item);
         }
         Ok(())
     }
@@ -9158,39 +9512,111 @@ impl Backend for MacosBackend {
         let Some(menu) = self.menus.get(&menu_id).copied() else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        // SAFETY: AppKit stays on the main thread; the new item's menu and action target remain owned by this backend.
+        let (item, target) = unsafe { new_native_menu_item(menu_id, item_id, text, shortcut)? };
+        // SAFETY: AppKit stays on the main thread; the menu, item, and target are live, and `addItem:` retains the item.
         unsafe {
-            let (key, modifiers) = match shortcut {
-                Some(shortcut) => shortcut_parts(shortcut),
-                None => (String::new(), NSEventModifierFlags::empty()),
-            };
-            // macOS menus have no mnemonic underlines; strip the shared
-            // `&` access-key marker so the title stays clean (FS-312).
-            let plain =
-                nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Plain);
-            let title = make_nsstring(&plain);
-            let key_string = make_nsstring(&key);
-            let uninit: id = msg_send![class!(NSMenuItem), alloc];
-            let item: id = msg_send![
-                uninit,
-                initWithTitle: title,
-                action: sel!(nrgHandleAction:),
-                keyEquivalent: key_string,
-            ];
-            release_object(title);
-            release_object(key_string);
-            if item == nil {
-                return Err(GuiError::Backend(
-                    "macOS backend: NSMenuItem could not be created".to_owned(),
-                ));
-            }
-            let target = make_action_target(ACTION_KIND_MENU_ITEM, menu_id.0, item_id.0);
-            let _: () = msg_send![item, setTarget: target];
-            let _: () = msg_send![item, setKeyEquivalentModifierMask: modifiers];
             let _: () = msg_send![menu, addItem: item];
             self.menu_item_targets.insert((menu_id, item_id), target);
             self.menu_items.insert((menu_id, item_id), item);
         }
+        Ok(())
+    }
+
+    fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        let Some((_, item)) = self
+            .menu_items
+            .iter()
+            .find(|((_, stored), _)| *stored == item_id)
+            .map(|(key, item)| (*key, *item))
+        else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let plain =
+            nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Plain);
+        // SAFETY: AppKit stays on the main thread; the temporary NSString is retained until released below.
+        let title = unsafe { make_nsstring(&plain) };
+        // SAFETY: AppKit stays on the main thread; the item and temporary title are live for the message.
+        unsafe {
+            let _: () = msg_send![item, setTitle: title];
+            release_object(title);
+        }
+        Ok(())
+    }
+
+    fn insert_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        index: usize,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        // SAFETY: AppKit stays on the main thread; the new item's menu and action target remain owned by this backend.
+        let (item, target) = unsafe { new_native_menu_item(menu_id, item_id, text, shortcut)? };
+        // SAFETY: AppKit stays on the main thread; the menu/item are live and `insertItem:atIndex:` retains the item.
+        unsafe {
+            let count: usize = msg_send![menu, numberOfItems];
+            let index = index.min(count);
+            let _: () = msg_send![menu, insertItem: item, atIndex: index];
+            self.menu_item_targets.insert((menu_id, item_id), target);
+            self.menu_items.insert((menu_id, item_id), item);
+        }
+        Ok(())
+    }
+
+    fn remove_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
+        let Some(key) = self
+            .menu_items
+            .keys()
+            .find(|(_, stored)| *stored == item_id)
+            .copied()
+        else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let menu = self
+            .menus
+            .get(&key.0)
+            .copied()
+            .ok_or_else(|| GuiError::Backend(format!("Menu not found: {}", key.0)))?;
+        // SAFETY: AppKit stays on the main thread; the live menu owns the item until `removeItem:` detaches it.
+        unsafe {
+            let item = self.menu_items.remove(&key).expect("menu item was found");
+            let _: () = msg_send![menu, removeItem: item];
+            if let Some(target) = self.menu_item_targets.remove(&key) {
+                release_object(target);
+            }
+            release_object(item);
+        }
+        Ok(())
+    }
+
+    fn remove_submenu(&mut self, submenu_id: MenuId) -> GuiResult<()> {
+        let Some((parent_id, _, slot)) = self.submenu_parents.get(&submenu_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Submenu not found: {}",
+                submenu_id.0
+            )));
+        };
+        let parent = self
+            .menus
+            .get(&parent_id)
+            .copied()
+            .ok_or_else(|| GuiError::Backend(format!("Menu not found: {}", parent_id.0)))?;
+        // SAFETY: AppKit stays on the main thread; the parent menu owns this live submenu slot.
+        unsafe {
+            let _: () = msg_send![parent, removeItem: slot];
+        }
+        remove_submenu_tree(self, submenu_id);
         Ok(())
     }
 
@@ -9572,7 +9998,13 @@ impl Backend for MacosBackend {
                     }
                 }
                 WidgetKind::Tabs => {
-                    let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
+                    // B-1017: only a real page index is selectable; AppKit
+                    // raises `NSRangeException` (uncatchable from Rust) for
+                    // anything else, while GTK/Win32 ignore it.
+                    let items: i64 = msg_send![view, numberOfTabViewItems];
+                    if (index as i64) < items {
+                        let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
+                    }
                 }
                 WidgetKind::DataList | WidgetKind::ListView => {
                     let table =
@@ -9885,10 +10317,12 @@ impl Backend for MacosBackend {
         ensure_property(kind, WidgetProperty::DataGridRows)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         let update = with_collection(widget_id, |entry| {
+            let columns_changed = entry.rows.column_count()
+                != rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
             if let CollectionRows::Grid { rows: slot, model } = &mut entry.rows {
-                // A virtual model's current cells cannot be diffed here:
-                // replacing it with literal rows reloads.
-                let update = if model.is_some() {
+                // Column rebuilds refresh AppKit's row cache; inserting a
+                // splice afterward would count those rows a second time.
+                let update = if model.is_some() || columns_changed {
                     *model = None;
                     FlatRowsUpdate::Reload
                 } else {
@@ -11180,10 +11614,9 @@ impl Backend for MacosBackend {
             if let Some(event) = self.events.pop_front() {
                 return Ok(event);
             }
-            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-            unsafe {
-                let is_main: Bool = msg_send![class!(NSThread), isMainThread];
-                if is_main.as_bool() {
+            if is_appkit_main_thread() {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                unsafe {
                     let distant_future: id = msg_send![class!(NSDate), distantFuture];
                     let event: id = msg_send![
                         self.app,
@@ -11195,9 +11628,9 @@ impl Backend for MacosBackend {
                     if event != nil {
                         let _: () = msg_send![self.app, sendEvent: event];
                     }
-                } else {
-                    std::thread::sleep(Duration::from_millis(5));
                 }
+            } else {
+                std::thread::sleep(Duration::from_millis(5));
             }
             for event in drain_bridged_events() {
                 if let UiEvent::WindowResized {
@@ -11291,6 +11724,11 @@ impl Backend for MacosBackend {
 
     fn set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
         self.set_tray_icon_visible_impl(id, visible)
+    }
+
+    /// Swaps the status item image for the shared payload (CAP-006, B-1007).
+    fn set_tray_icon_icon(&mut self, id: TrayIconId, icon_bytes: Option<Vec<u8>>) -> GuiResult<()> {
+        self.set_tray_icon_icon_impl(id, icon_bytes)
     }
 
     #[cfg(feature = "e2e")]
@@ -12142,6 +12580,62 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// B-1017: a tab index past the last page is ignored, never raised.
+    ///
+    /// `NSTabView selectTabViewItemAtIndex:` raises `NSRangeException` for an
+    /// index at or past `numberOfTabViewItems`, and an AppKit exception cannot
+    /// unwind into Rust: the process aborts with `fatal runtime error: Rust
+    /// cannot catch foreign exceptions` (SIGABRT) instead of failing one call.
+    /// GTK and Win32 ignore an out-of-range tab index, so no lane aborts the
+    /// app; both Cocoa entry points (`create_widget` from the creation spec,
+    /// and `set_selected_index`) behave the same.
+    ///
+    /// The pages stay empty on purpose: `addTabViewItem:` makes `NSTabView`
+    /// build its segmented control through `-[NSCell cellSize]`, which blocks
+    /// waiting for the main thread that libtest does not run test bodies on.
+    /// Selecting a real page is covered by the `gui_widget_tabs` /
+    /// `gui_multi_state_tabs` lanes, where the app owns the main thread.
+    #[test]
+    fn out_of_range_tab_indices_are_ignored_not_raised() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+
+        // Creation-time spec: no page at all, an impossible selection.
+        let mut spec = WidgetSpec::new(WidgetId(9301), WidgetKind::Tabs);
+        spec.selected_index = Some(7);
+        backend
+            .create_widget(&spec)
+            .expect("an out-of-range creation selection must not raise");
+
+        // Labelled but still page-less, exactly as `gui_multi_state_tabs`
+        // built its tab view before the pages moved into the attach order.
+        let tabs = WidgetId(9302);
+        backend
+            .create_widget(&WidgetSpec::new(tabs, WidgetKind::Tabs))
+            .expect("empty tabs should create");
+        backend
+            .set_tab_items(tabs, &["General".to_owned()])
+            .expect("labels on a page-less tab view");
+        backend
+            .set_selected_index(tabs, 2)
+            .expect("an out-of-range tab index is ignored");
+        backend
+            .set_selected_index(tabs, 0)
+            .expect("so is index 0 of a page-less tab view");
+
+        let view = backend.native(tabs).expect("tabs entry").view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let pages: i64 = msg_send![view, numberOfTabViewItems];
+            assert_eq!(pages, 0, "the tab view stayed page-less");
+            let selected: id = msg_send![view, selectedTabViewItem];
+            assert!(
+                selected.is_null(),
+                "a page-less tab view has no selected page"
+            );
         }
     }
 
@@ -13010,7 +13504,11 @@ mod tests {
     fn cocoa_contract_typed_error_stubs_b914() {
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("backend should initialize");
-        let spec = WidgetSpec::new(WidgetId(1), WidgetKind::Calendar);
+        // The create path refuses an empty selection with
+        // `UnsupportedCapability("calendar_empty_selection")` (win32 parity),
+        // so the contract below starts from a spec with one selected date.
+        let spec = WidgetSpec::new(WidgetId(1), WidgetKind::Calendar)
+            .with_calendar_selected_dates(vec![CalendarDate::new(2026, 10, 7)]);
         backend.create_widget(&spec).unwrap();
 
         // 1. Calendar single selection mode is supported natively on NSDatePicker
@@ -13026,15 +13524,16 @@ mod tests {
             ))
         );
 
-        // 3. File drop target refusal when enabled
-        assert_eq!(
-            backend.set_file_drop_target(WidgetId(1), true),
-            Err(GuiError::UnsupportedCapability(
-                "file_drop_target".to_owned()
-            ))
-        );
-        // File drop target disabled returns Ok
+        // 3. File drop target: the flag is accepted for known widgets on every
+        // backend (Mock records it, GTK/Win32 apply it; Cocoa has no AppKit
+        // registration yet, so the accepted flag stays inert - filed in this
+        // row's notes), while an unknown widget is still refused.
+        assert!(backend.set_file_drop_target(WidgetId(1), true).is_ok());
         assert!(backend.set_file_drop_target(WidgetId(1), false).is_ok());
+        assert!(matches!(
+            backend.set_file_drop_target(WidgetId(9_999), true),
+            Err(GuiError::WidgetNotFound(_))
+        ));
     }
 
     /// The tray byte classifier is pure, so it is exercised on every host
@@ -13079,30 +13578,143 @@ mod tests {
     /// leaves the process as it found it.
     #[test]
     fn tray_probe_honors_the_disable_override() {
+        // The override is process-global, so this test serializes with the
+        // other tray tests that read the probe.
+        let _guard = class_registration_guard();
         let previous = std::env::var("NRG_DISABLE_SYSTEM_TRAY").ok();
         std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", "1");
-        let disabled = is_status_bar_available();
-        match previous {
-            Some(value) => std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", value),
-            None => std::env::remove_var("NRG_DISABLE_SYSTEM_TRAY"),
-        }
-        assert!(disabled, "the disable override must force the refusal path");
+        let forced_unavailable = !is_status_bar_available();
+        let restored = match previous.as_deref() {
+            Some(value) => {
+                std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", value);
+                false
+            }
+            None => {
+                std::env::remove_var("NRG_DISABLE_SYSTEM_TRAY");
+                true
+            }
+        };
         assert!(
-            !is_status_bar_available(),
-            "the probe must answer `true` again once the override is cleared"
+            forced_unavailable,
+            "the disable override must force the refusal path"
         );
+        if restored {
+            // With the override cleared the probe reports the host again: on
+            // this machine's menu bar that is `true`.
+            assert!(
+                is_status_bar_available(),
+                "the probe must answer `true` again once the override is cleared"
+            );
+        }
+    }
+
+    /// CAP-006 / B-1007: the shared tray raster reaches the native bitmap
+    /// pixels, not just the image object.
+    ///
+    /// The shared encoding is straight-alpha RGBA while an AppKit bitmap rep
+    /// stores premultiplied components, so this reads the pixels back out of
+    /// the live representation: geometry, row order, the alpha channel and the
+    /// premultiply/unpremultiply round trip all have to agree with the bytes
+    /// handed in. `NSImage`/`NSBitmapImageRep` are not window objects, so the
+    /// assertion holds on the libtest worker thread.
+    #[test]
+    fn tray_icon_raster_pixels_reach_the_native_bitmap() {
+        let raster: Vec<u8> = vec![
+            255, 0, 0, 255, // opaque red
+            0, 255, 0, 128, // half-transparent green
+            0, 0, 255, 255, // opaque blue (second raster row)
+            10, 20, 30, 255, // opaque grey
+        ];
+
+        // SAFETY: `tray_icon_image` returns a `+1` `NSImage` for the borrowed bytes and creates no window object, so it is not main-thread bound; every receiver below is that live image or an object borrowed from it, and the image is released exactly once.
+        unsafe {
+            let image = tray_icon_image(Some(&raster)).expect("raster must decode");
+            let (bitmap_size, first_pixel) = tray_image_pixel_readback(image);
+            assert_eq!(bitmap_size, Some((2, 2)));
+            assert_eq!(first_pixel, Some([255, 0, 0, 255]));
+            let representations: id = msg_send![image, representations];
+            let rep: id = msg_send![representations, firstObject];
+            assert_ne!(rep, nil, "the decoded image must carry a bitmap rep");
+            let width: i64 = msg_send![rep, pixelsWide];
+            let height: i64 = msg_send![rep, pixelsHigh];
+            assert_eq!((width, height), (2, 2), "geometry comes from the raster");
+
+            assert_eq!(
+                read_bitmap_pixel(rep, 0, 0),
+                (1.0, 0.0, 0.0, 1.0),
+                "the first row keeps its straight-alpha channels"
+            );
+            let (red, green, blue, alpha) = read_bitmap_pixel(rep, 1, 0);
+            assert!(alpha > 0.49 && alpha < 0.51, "alpha 128/255, got {alpha}");
+            assert!(
+                green > 0.99 && red < 0.01 && blue < 0.01,
+                "a premultiplied half-transparent pixel must unpremultiply back to its straight channels, got ({red}, {green}, {blue})"
+            );
+            assert_eq!(
+                read_bitmap_pixel(rep, 0, 1),
+                (0.0, 0.0, 1.0, 1.0),
+                "the raster's second row is the rep's second row"
+            );
+            assert_eq!(
+                read_bitmap_pixel(rep, 1, 1),
+                (10.0 / 255.0, 20.0 / 255.0, 30.0 / 255.0, 1.0)
+            );
+
+            release_object(image);
+        }
+
+        // A payload that fits no documented shape is refused rather than
+        // defaulted, exactly as the install path reports it.
+        // SAFETY: `tray_icon_image` only inspects the borrowed bytes and returns a typed error for a payload that fits neither documented shape (no `+1` object to release).
+        let refusal = unsafe { tray_icon_image(Some(&[1, 2, 3, 4, 5, 6, 7])) };
+        assert!(matches!(refusal, Err(GuiError::Backend(_))));
+    }
+
+    /// Reads one straight-alpha `(r, g, b, a)` pixel out of a live bitmap rep
+    /// (`colorAtX:y:` unpremultiplies AppKit's storage).
+    ///
+    /// # Safety
+    /// `rep` must be a live `NSBitmapImageRep` and `(x, y)` inside its bounds.
+    unsafe fn read_bitmap_pixel(rep: id, x: i64, y: i64) -> (f64, f64, f64, f64) {
+        // SAFETY: the caller guarantees a live rep with `(x, y)` in bounds; `colorAtX:y:` returns an autoreleased color and the component getters only read.
+        unsafe {
+            let color: id = msg_send![rep, colorAtX: x, y: y];
+            assert_ne!(color, nil, "the rep must answer a color for ({x}, {y})");
+            (
+                msg_send![color, redComponent],
+                msg_send![color, greenComponent],
+                msg_send![color, blueComponent],
+                msg_send![color, alphaComponent],
+            )
+        }
     }
 
     /// The portable tray lifecycle driven through the shared `Ui` surface
     /// (CAP-006, B-980): the same sequence `functional_flow` runs against the
-    /// Mock backend, plus the native facts only this backend can report. It
-    /// needs a session with a status bar (the CI cocoa cell) and is
-    /// type-checked for the macOS target from any host.
+    /// Mock backend, plus the native facts only this backend can report.
+    ///
+    /// Installing an `NSStatusItem` is main-thread only (`statusItemWithLength:`
+    /// raises `NSInternalInconsistencyException` elsewhere, B-1016) and libtest
+    /// runs test bodies on worker threads. The identical sequence therefore
+    /// runs on a real main thread in `crates/nrg/tests/cocoa_contracts.rs`
+    /// (`cocoa_system_tray_contract`) and in the crate's `tray_live_smoke`
+    /// example; off the main thread this test asserts the typed main-thread
+    /// refusal and stops, so the unit target stays runnable.
     #[test]
     fn tray_lifecycle_matches_the_portable_contract() {
         let _guard = class_registration_guard();
         let backend = MacosBackend::new().expect("backend should initialize");
         let mut ui = nrg_core::Ui::new(backend);
+
+        if !is_appkit_main_thread() {
+            let refusal = ui.create_tray_icon("NRG Background Service");
+            assert!(
+                matches!(&refusal, Err(GuiError::Backend(message)) if message.contains("main thread")),
+                "off the main thread the install must refuse with a typed error, got {refusal:?}"
+            );
+            assert_eq!(ui.backend().tray_icon_count(), 0);
+            return;
+        }
 
         let tray = ui
             .create_tray_icon("NRG Background Service")
@@ -13265,6 +13877,14 @@ mod tests {
     /// Raw icon data takes the bitmap route, and bytes that fit no documented
     /// shape are refused transactionally (CAP-006, B-980). The shared `Ui`
     /// surface carries only a tooltip today, so this drives the spec directly.
+    ///
+    /// `NSImage`/`NSBitmapImageRep` are not window objects, so the decode half
+    /// runs on any thread. Installing an `NSStatusItem` is main-thread only
+    /// (`statusItemWithLength:` raises an Objective-C exception anywhere else,
+    /// B-1016) and libtest runs test bodies on worker threads, so that half is
+    /// covered by `crates/nrg/tests/cocoa_contracts.rs` and the
+    /// `tray_live_smoke` example, which own a main thread; here the live step
+    /// asserts the typed main-thread refusal instead of aborting the target.
     #[test]
     fn tray_icon_bytes_decode_or_refuse_transactionally() {
         let _guard = class_registration_guard();
@@ -13277,10 +13897,17 @@ mod tests {
             0, 0, 255, 255, //
             255, 255, 255, 0,
         ]);
-        backend
-            .create_tray_icon(&raster)
-            .expect("a square RGBA raster must install");
-        assert!(backend.tray_icon_is_registered(TrayIconId(1)));
+        // The same decode the install path runs: the shared bytes build a
+        // native image whose geometry comes from the raster (B-1007).
+        // SAFETY: `tray_icon_image` builds a `+1` `NSImage` for the borrowed bytes (no window object is created), the size read targets that live image, and the image is released exactly once on every path here.
+        unsafe {
+            let image = tray_icon_image(raster.icon_bytes.as_deref())
+                .expect("a square RGBA raster must decode");
+            assert_ne!(image, nil, "the raster must produce a live NSImage");
+            let size: NSSize = msg_send![image, size];
+            assert_eq!((size.width, size.height), (2.0, 2.0));
+            release_object(image);
+        }
 
         // Neither an encoded image nor a square raster: refused, with no
         // half-installed status item left behind.
@@ -13291,7 +13918,28 @@ mod tests {
             Err(GuiError::Backend(_))
         ));
         assert!(!backend.has_tray_icon(TrayIconId(2)));
-        assert_eq!(backend.tray_icon_count(), 1);
+        assert_eq!(
+            backend.tray_icon_count(),
+            0,
+            "a refused payload must not install anything"
+        );
+
+        if !is_appkit_main_thread() {
+            // B-1016 regression: the main-thread precondition is a typed
+            // refusal, never an uncatchable AppKit exception.
+            let refusal = backend.create_tray_icon(&raster);
+            assert!(
+                matches!(&refusal, Err(GuiError::Backend(message)) if message.contains("main thread")),
+                "off the main thread the install must refuse with a typed error, got {refusal:?}"
+            );
+            assert_eq!(backend.tray_icon_count(), 0);
+            return;
+        }
+
+        backend
+            .create_tray_icon(&raster)
+            .expect("a square RGBA raster must install");
+        assert!(backend.tray_icon_is_registered(TrayIconId(1)));
 
         backend
             .destroy_tray_icon(TrayIconId(1))

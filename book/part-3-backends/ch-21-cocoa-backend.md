@@ -2,9 +2,9 @@
 
 The macOS lane is an active and advancing backend in the repository, and this
 chapter treats that as the engineering fact it is. What exists: a working `MacosBackend`
-behind the `cocoa-backend` Cargo feature running on real Mac hardware (56 of the 73
-matrix examples launch and render with window-scoped Retina captures under B-645; the
-remainder are pending an on-Mac capture or are unsupported), powered by a modern
+behind the `cocoa-backend` Cargo feature running on real Mac hardware (71 of the 73
+matrix examples have window-scoped Retina captures after B-976; the two Vulkan
+cells are explicitly unsupported), powered by a modern
 `objc2` runtime (B-632), live AppKit contract tests (`crates/nrg/tests/cocoa_contracts.rs`), an automatic
 container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
 that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
@@ -93,8 +93,8 @@ The operational reality of the backend is summarized in Table 21.1:
 | Backend module | `crates/nrg-cocoa/src/lib.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
 | Dependencies | `objc2 = "0.6.4"`, `objc2-foundation = "0.3.2"`, `objc2-app-kit = "0.3.2"` (migrated in `B-632`; deprecated `cocoa`/`objc` removed) | `B-150`, `B-632` |
 | Widget coverage | Cocoa core and collection controls map to native views; support remains capability-specific, with current gaps listed in the testing matrix | `MATRIX-007`, `B-719` |
-| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/nrg/tests/cocoa_contracts.rs`), and 56/73 screenshot examples captured | `MATRIX-007`, `B-645`, `B-696` |
-| Parity gate | Core shipped and verified on Apple Silicon; two Vulkan cells are unsupported and fifteen screenshot cells remain pending | `MATRIX-007`, `B-696`, `B-968`, `B-719` |
+| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/nrg/tests/cocoa_contracts.rs`), and 71/73 screenshot examples captured | `MATRIX-007`, `B-645`, `B-976` |
+| Parity gate | Core verified on Apple Silicon; two Vulkan cells remain unsupported, and screenshot presence does not prove all shared capabilities | `MATRIX-007`, `B-976`, `B-719` |
 | Documentation | `docs/platforms/macos.md` (normative spec, AppKit mappings, test plan, bounty ledger) | `B-152` |
 
 When documentation or release notes state that a control is supported on macOS, it means the
@@ -136,7 +136,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `SpinBox` | `NSView` wrapper holding an `NSTextField` and an `NSStepper` | `setMinValue:`, `setMaxValue:`, `setIncrement:`, `setDoubleValue:`, `takeIntegerValueFrom:` | Value field plus stepper arrows (B-650); the two stay in sync both ways. |
 | `ProgressBar` | `NSProgressIndicator` | `setIndeterminate:NO`, `setMinValue:0.0`, `setMaxValue:100.0` | Determinate progress bar; animated via `setDoubleValue:`. |
 | `ComboBox` | `NSComboBox` | `setNumberOfVisibleItems:10`, `addItemWithObjectValue:` | Dropdown combo selector; populates items from `data_list_items`. |
-| `Tabs` | `NSTabView` | `addTabViewItem:`, `selectTabViewItemAtIndex:` | Tabbed notebook; child containers added via `attach_view` become page views. |
+| `Tabs` | `NSTabView` | `addTabViewItem:`, `selectTabViewItemAtIndex:` | Tabbed notebook; child containers added via `attach_view` become page views. The selected index is bounds-checked against `numberOfTabViewItems` before the send, because an out-of-range index raises an uncatchable `NSRangeException` (B-1017); if you set a page index, attach that page first. |
 | `Image` | `NRGImageView` (`NSImageView`) | `setImageScaling:`, custom `drawRect:` for `Cover`, `addGestureRecognizer:` | Custom subclass with click/double-click gesture recognizers; `Cover` uses a centered source crop. |
 | `DatePicker` | `NSDatePicker` | `setDateValue:`, `NSDateFormatter ("yyyy-MM-dd")` | Calendar/text date input formatted according to ISO 8601 strings. |
 | `LinkLabel` | `NSButton` | `setBordered:NO`, `setAttributedTitle:` | Unbordered button with link color and underline (B-651); clicks resolve URL from registry and emit `UiEvent::LinkActivated`. |
@@ -607,8 +607,66 @@ Each `unsafe` block and `unsafe impl` in `crates/nrg-cocoa/src/lib.rs` has an ad
 that placement and self-tests its detection rules; it does not prove the argument
 correct. Review each call against its actual invariants: main-thread affinity, object
 and borrow lifetimes, selector ABI, pointer validity, and retain/autorelease ownership.
-The checker currently covers Cocoa only. Win32 annotations and linting remain tracked
-separately in B-717.
+The checker registers every native backend (`cocoa`, `gtk`, `win32`) and, when
+`--backend` is omitted, scans all of them in one pass, so this chapter's Cocoa files
+share a single guard with GTK and Win32 and CI enforces all three; `--backend cocoa`
+narrows the scan to this crate. It remains a placement check, not a soundness proof.
+
+### 8.3 AppKit exceptions must never be raised across the boundary
+
+AppKit reports programmer errors such as an out-of-range index by raising an
+`NSException` (`NSRangeException`), not by returning nil or a BOOL. That exception
+cannot unwind into Rust: the Objective-C and Rust personality routines disagree about
+the exception namespace, so the runtime prints
+`fatal runtime error: Rust cannot catch foreign exceptions, aborting` and kills the
+process (`SIGABRT`) before any Rust `Result` can exist. A `#[test]` cannot contain it
+either — the abort happens underneath `catch_unwind`, so it takes the whole test binary
+with it.
+
+The rule that follows is that a value-dependent AppKit call is guarded *before* the
+send, so the exception is unreachable rather than caught:
+
+```rust
+// B-1017: only a real page index is selectable; anything else would raise.
+let items: i64 = msg_send![view, numberOfTabViewItems];
+if (index as i64) < items {
+    let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
+}
+```
+
+Ignoring the impossible index (rather than erroring) is the deliberate cross-backend
+contract: GTK's `set_current_page` and Win32's `TCM_SETCURSEL` ignore an index past the
+last page, so all three native lanes behave identically and no lane aborts. Two live
+Cocoa defects of this class — `setEditable:` sent to an `NSTableView`, which does not
+implement it (B-1014/B-1015), and the unguarded `selectTabViewItemAtIndex:` (B-1017) —
+came from exactly this mistake: an unsupported selector or an unchecked index is a
+process abort, not a failed call.
+
+A related trap for the unit-test lane: `addTabViewItem:` makes `NSTabView` build its
+segmented control through `-[NSCell cellSize]`, which blocks on a main-thread
+condition variable. libtest runs test bodies on worker threads, so a Cocoa unit test
+must not create a tab view with pages; the headerless page-less creation and the
+bounds-checked setter are exercised there, and selecting a real page is covered on the
+hardware lane where the app owns the main thread.
+
+The same rule applies to menus. `NSMenu` mutation can notify the main thread
+synchronously; a worker calling `add_submenu` while the main thread waits for
+libtest deadlocks. Run the persistent `dynamic_menu_smoke` example on the main
+thread instead of ignoring a worker test and counting it as passed (B-1030).
+
+Native collections need mutation-safe indexing too. AppKit's `tableColumns`
+array changes as you remove columns, so Cocoa removes them from the end. When
+the grid's column count changes, a full row reload replaces the splice:
+rebuilding columns can refresh the native row cache, and applying an insertion
+afterward would count the same rows twice. `grid_column_refresh_smoke` pins
+shrinking, growing, empty-cell rows and exact native row counts; the actual
+SQLite Explorer Sample: Join action also passed (B-1025).
+
+Icon-only toolbar tools use `ToolSpec::accessible_name()` for the native
+accessibility label, independently of their empty visible label. The
+`toolbar_accessibility_smoke` example reads the live label on creation and after
+`ToolUpdate`. This is Cocoa name/readback evidence; GTK and Win32 consumption
+remain tracked by B-1034, and a full VoiceOver workflow is not claimed.
 
 ---
 
@@ -661,9 +719,8 @@ cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D 
 - **`L3` Live Contract Verification**: Runs on live macOS hardware via `crates/nrg/tests/cocoa_contracts.rs`,
   asserting live `NSView` geometry, refusal taxonomy, outline hierarchies, and native affordances.
 - **`L4` Hardware & Screenshot Smoke**: Requires a physical Mac display or virtual window session
-  (`scripts/capture_macos_screenshots.sh`). 56 of the 73 examples have verified
-  window-scoped Retina PNGs; fifteen are pending an on-Mac capture and the two
-  Vulkan cells are unsupported (B-696/B-968).
+  (`scripts/capture_macos_screenshots.sh`). 71 of the 73 examples have verified
+  window-scoped Retina PNGs after B-976; the two Vulkan cells remain unsupported.
 
 Never describe a cross-compiled patch as "tested on macOS." Always state the exact evidence level
 in PR descriptions and backlog claims.

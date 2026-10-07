@@ -2,6 +2,17 @@
 
 ## Maintenance updates
 
+### Cocoa main-thread regressions and capture inventory (2026-10-07 UTC)
+
+- Trigger: B-1025 grid shrink abort and row-cache double count, B-1030 worker
+  menu deadlock, B-1009 native icon-only tool names, B-976 macOS capture closure.
+- Updated Chapter 21, macOS runbook and live matrix to 71/73 captured with two
+  Vulkan cells unsupported; documented exact main-thread smoke commands and
+  native-name evidence without claiming GTK/Win32 or full VoiceOver parity.
+- Verification: native grid/menu/toolbar examples passed; actual SQLite
+  Sample: Join survived and self-exited rc0; Cocoa unit suite 52 passed with
+  zero ignored. Book page count and outline refreshed before closeout.
+
 ### EVENT-009 pointer-coordinate contract sync (2026-10-07 UTC, B-1019)
 
 - Trigger: B-526 now normalizes `PointerDown`, `PointerMove`, and `PointerUp` in
