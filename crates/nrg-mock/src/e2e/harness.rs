@@ -11,12 +11,12 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use crate::e2e::{CaptureTarget, Driver};
 use crate::MockBackend;
 use nrg_core::error::GuiResult;
 use nrg_core::events::UiEvent;
 use nrg_core::ui::{Backend, LoopFlow, Ui};
 use nrg_core::widgets::{WidgetId, WidgetKind, WidgetSpec};
-use crate::e2e::{CaptureTarget, Driver};
 
 /// Boxed event-loop handler owned by a Mock [`Driver`] during scenario runs.
 pub type MockLoopHandler = Box<dyn FnMut(&mut Ui<MockBackend>, UiEvent) -> GuiResult<LoopFlow>>;
@@ -241,7 +241,10 @@ impl HarnessReport {
                 ScenarioStatus::Skipped(r) => ("skipped", Some(r.as_str())),
             };
             json.push_str("    {\n");
-            json.push_str(&format!("      \"name\": \"{}\",\n", escape_json(&res.name)));
+            json.push_str(&format!(
+                "      \"name\": \"{}\",\n",
+                escape_json(&res.name)
+            ));
             json.push_str(&format!("      \"status\": \"{status_str}\",\n"));
             json.push_str(&format!(
                 "      \"duration_ms\": {},\n",

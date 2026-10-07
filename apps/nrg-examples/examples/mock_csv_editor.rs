@@ -27,8 +27,7 @@ fn main() -> GuiResult<()> {
     for number in 4..=20 {
         sample.push_str(&format!("item-{number},{number}\n"));
     }
-    fs::write(&path, sample)
-        .map_err(|error| nrg::GuiError::Backend(error.to_string()))?;
+    fs::write(&path, sample).map_err(|error| nrg::GuiError::Backend(error.to_string()))?;
 
     let mut ui = Ui::new(MockBackend::default());
     let mut app = CsvEditorApp::new();
@@ -39,7 +38,11 @@ fn main() -> GuiResult<()> {
     assert_eq!(window, ids.window);
     assert_eq!(ui.backend().shown, vec![window]);
     let icon_table = button_icons(&ids);
-    assert_eq!(icon_table.len(), 14, "every art-capable button carries a role");
+    assert_eq!(
+        icon_table.len(),
+        14,
+        "every art-capable button carries a role"
+    );
     for (widget_id, role) in icon_table {
         assert_eq!(
             ui.widget(widget_id).and_then(|spec| spec.icon),
@@ -315,7 +318,8 @@ fn main() -> GuiResult<()> {
     );
 
     // Export visible rows
-    let export_path = std::env::temp_dir().join(format!("nrg-mock-export-{}-{id}.csv", std::process::id()));
+    let export_path =
+        std::env::temp_dir().join(format!("nrg-mock-export-{}-{id}.csv", std::process::id()));
     dispatch(
         &mut app,
         &mut ui,
@@ -330,7 +334,10 @@ fn main() -> GuiResult<()> {
         .map_err(|error| nrg::GuiError::Backend(error.to_string()))?;
     assert!(exported.contains("name,qty"));
     assert!(exported.contains("pears,3"));
-    assert!(!exported.contains("item-10"), "hidden rows must not be exported");
+    assert!(
+        !exported.contains("item-10"),
+        "hidden rows must not be exported"
+    );
     let _ = fs::remove_file(export_path);
 
     // Reset view
@@ -422,7 +429,8 @@ mod tests_b707 {
     #[test]
     fn test_large_file_chunked_indexing_and_cancellation() {
         let id = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("nrg-mock-chunk-{}-{id}.csv", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("nrg-mock-chunk-{}-{id}.csv", std::process::id()));
         let mut sample = String::from("id,val\n");
         for i in 1..=120 {
             sample.push_str(&format!("{i},val_{i}\n"));
@@ -475,7 +483,8 @@ mod tests_b707 {
     #[test]
     fn test_bounded_page_cache_eviction() {
         let id = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("nrg-mock-lru-{}-{id}.csv", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("nrg-mock-lru-{}-{id}.csv", std::process::id()));
         let mut sample = String::from("col\n");
         for i in 1..=20 {
             sample.push_str(&format!("row_{i}\n"));
@@ -530,9 +539,15 @@ mod tests_b707 {
 
         // Append 64-bit offsets crossing the 4 GiB boundary
         let id0 = index.append(SourceOffset::new(0), &cancel).unwrap();
-        let id1 = index.append(SourceOffset::new(0xFFFF_FFFF), &cancel).unwrap(); // 4 GiB - 1
-        let id2 = index.append(SourceOffset::new(0x1_0000_0000), &cancel).unwrap(); // 4 GiB
-        let id3 = index.append(SourceOffset::new(0x2_0000_0000), &cancel).unwrap(); // 8 GiB
+        let id1 = index
+            .append(SourceOffset::new(0xFFFF_FFFF), &cancel)
+            .unwrap(); // 4 GiB - 1
+        let id2 = index
+            .append(SourceOffset::new(0x1_0000_0000), &cancel)
+            .unwrap(); // 4 GiB
+        let id3 = index
+            .append(SourceOffset::new(0x2_0000_0000), &cancel)
+            .unwrap(); // 8 GiB
 
         assert_eq!(index.get(id0, &cancel).unwrap().get(), 0);
         assert_eq!(index.get(id1, &cancel).unwrap().get(), 0xFFFF_FFFF);
@@ -582,7 +597,8 @@ mod tests_b708 {
     impl B708Fixture {
         fn new(content: &[u8]) -> Self {
             let id = NEXT_B708_ID.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!("nrg-test-b708-{}-{id}.csv", std::process::id()));
+            let path =
+                std::env::temp_dir().join(format!("nrg-test-b708-{}-{id}.csv", std::process::id()));
             fs::write(&path, content).unwrap();
             let scratch = ScratchSpace::create(&std::env::temp_dir(), 64 * 1024 * 1024).unwrap();
             Self { path, scratch }
@@ -726,7 +742,10 @@ mod tests_b708 {
             .unwrap();
         let cancel = CancellationToken::new();
 
-        assert!(doc.width_stats().ragged, "ragged width variance must be detected");
+        assert!(
+            doc.width_stats().ragged,
+            "ragged width variance must be detected"
+        );
 
         // Row 1: only 2 columns present (cell 2 is absent => None)
         let r1 = doc.record(RecordId::new(1), &cancel).unwrap();
@@ -1016,8 +1035,7 @@ mod tests_b708 {
 
         // 1. Destination is a directory
         let temp_dir = std::env::temp_dir();
-        let err_dir =
-            save_document_atomic(&mut doc, &temp_dir, &SaveOptions::default(), &cancel);
+        let err_dir = save_document_atomic(&mut doc, &temp_dir, &SaveOptions::default(), &cancel);
         assert!(matches!(
             err_dir,
             Err(PersistenceError::DestinationIsDirectory(_))
@@ -1140,4 +1158,3 @@ mod tests_b708 {
         );
     }
 }
-

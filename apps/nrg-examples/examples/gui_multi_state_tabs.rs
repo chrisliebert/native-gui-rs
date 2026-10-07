@@ -19,11 +19,15 @@ use nrg::{ContainerDirection, Ui, WidgetKind};
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsMultiStateTabs").expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsMultiStateTabs").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
-        .create(WidgetKind::Window, Some("System Configuration - Advanced Settings"))
+        .create(
+            WidgetKind::Window,
+            Some("System Configuration - Advanced Settings"),
+        )
         .expect("window should be created");
     let container = ui
         .create(WidgetKind::Container, None)
@@ -81,12 +85,18 @@ fn main() {
         )
         .expect("desc label");
     let chk_gpu = ui
-        .create(WidgetKind::Checkbox, Some("Enable High-DPI Vulkan Compositor"))
+        .create(
+            WidgetKind::Checkbox,
+            Some("Enable High-DPI Vulkan Compositor"),
+        )
         .expect("gpu checkbox");
     ui.set_checked(chk_gpu, true).expect("check gpu");
 
     let chk_logs = ui
-        .create(WidgetKind::Checkbox, Some("Verbose Ring Buffer Event Tracing"))
+        .create(
+            WidgetKind::Checkbox,
+            Some("Verbose Ring Buffer Event Tracing"),
+        )
         .expect("logs checkbox");
     ui.set_checked(chk_logs, true).expect("check logs");
 

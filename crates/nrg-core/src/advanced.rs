@@ -14,7 +14,6 @@
 
 use std::fmt;
 
-
 #[cfg(feature = "property-grid")]
 use crate::error::GuiError;
 use crate::error::GuiResult;
@@ -459,8 +458,8 @@ mod tests {
     #[cfg(feature = "property-grid")]
     mod property_grid {
         use super::*;
-        use crate::test_support::MockBackend;
         use crate::properties::{PropertyEditor, PropertyValue};
+        use crate::test_support::MockBackend;
         use crate::{Ui, WidgetKind};
 
         fn ui_with_window() -> (Ui<MockBackend>, WidgetId) {

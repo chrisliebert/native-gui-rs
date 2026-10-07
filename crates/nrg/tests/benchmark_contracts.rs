@@ -8,7 +8,8 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-const CONTRACT: &str = include_str!("../../../docs/prds/competitive-task-benchmarks/contract-v1.json");
+const CONTRACT: &str =
+    include_str!("../../../docs/prds/competitive-task-benchmarks/contract-v1.json");
 const ORACLES: &str = include_str!("fixtures/benchmark_contracts/oracles-v1.json");
 const REJECTIONS: &str = include_str!("fixtures/benchmark_contracts/rejections-v1.json");
 
@@ -680,7 +681,11 @@ fn w2l_trace_bytes(rows: u64, columns: u64) -> Vec<u8> {
 
     trace.push(json!(["scenario", "random_access"]));
     for i in 0..W2L_JUMP_ACTIONS {
-        trace.push(json!(["jump", w2l_jump_top(i, rows), w2l_band_start(i, columns)]));
+        trace.push(json!([
+            "jump",
+            w2l_jump_top(i, rows),
+            w2l_band_start(i, columns)
+        ]));
     }
 
     trace.push(json!(["scenario", "filter"]));
@@ -694,7 +699,12 @@ fn w2l_trace_bytes(rows: u64, columns: u64) -> Vec<u8> {
 
     trace.push(json!(["scenario", "edit"]));
     for i in 0..W2L_EDITS {
-        trace.push(json!(["edit", w2l_edit_row(i, rows), 1, format!("edit{i}")]));
+        trace.push(json!([
+            "edit",
+            w2l_edit_row(i, rows),
+            1,
+            format!("edit{i}")
+        ]));
     }
 
     trace.push(json!(["scenario", "update"]));
@@ -704,7 +714,11 @@ fn w2l_trace_bytes(rows: u64, columns: u64) -> Vec<u8> {
 
     trace.push(json!(["scenario", "loaded_trace"]));
     for i in 0..W2L_LOADED_PROBES {
-        trace.push(json!(["probe", i, mix(770, i, 0) % (rows - (W2L_VIEWPORT_ROWS - 1))]));
+        trace.push(json!([
+            "probe",
+            i,
+            mix(770, i, 0) % (rows - (W2L_VIEWPORT_ROWS - 1))
+        ]));
     }
 
     trace.push(json!(["scenario", "export_close"]));
@@ -790,13 +804,25 @@ fn validate_grid_claim(value: &Value) -> Result<(), String> {
     if !w["rows"].as_array().unwrap().contains(&json!(claim.rows)) {
         return Err("rows out of band".into());
     }
-    if !w["columns"].as_array().unwrap().contains(&json!(claim.columns)) {
+    if !w["columns"]
+        .as_array()
+        .unwrap()
+        .contains(&json!(claim.columns))
+    {
         return Err("columns out of band".into());
     }
-    if !w["profiles"].as_array().unwrap().contains(&json!(claim.profile)) {
+    if !w["profiles"]
+        .as_array()
+        .unwrap()
+        .contains(&json!(claim.profile))
+    {
         return Err("unknown profile".into());
     }
-    if !c["statuses"].as_array().unwrap().contains(&json!(claim.status)) {
+    if !c["statuses"]
+        .as_array()
+        .unwrap()
+        .contains(&json!(claim.status))
+    {
         return Err("unknown status".into());
     }
     if claim.declared_row_count.is_some() && !claim.evidence.any() {
@@ -850,7 +876,9 @@ fn apply_grid_patch(base: &mut Value, patch: &Value) {
                 target.insert(evidence_key.clone(), evidence_value.clone());
             }
         } else {
-            base.as_object_mut().unwrap().insert(key.clone(), value.clone());
+            base.as_object_mut()
+                .unwrap()
+                .insert(key.clone(), value.clone());
         }
     }
 }
@@ -860,7 +888,10 @@ fn w2_large_grid_contract_is_additive_and_keeps_v1_frozen() {
     let c = contract();
     assert_eq!(c["contract_id"], "BENCH-001/1.0.0");
     let frozen = json!({"rows": [10000, 100000, 1000000], "columns": [8, 32], "profiles": ["resident", "lazy"], "scroll_actions": 1000, "jump_actions": 1000, "edits": 1000, "update_batches": 600, "updates_per_batch": 100, "loaded_probes": 1000, "predicate_divisors": [0, 100, 10, 1], "timeout_s": 300});
-    assert_eq!(c["workloads"]["W2-L"], frozen, "v1.0.0 W2-L must not change");
+    assert_eq!(
+        c["workloads"]["W2-L"], frozen,
+        "v1.0.0 W2-L must not change"
+    );
     let w = &c["w2_large_grid"];
     assert_eq!(w["contract_id"], "BENCH-001/1.1.0");
     assert_eq!(w["amends"], "BENCH-001/1.0.0");
@@ -869,13 +900,25 @@ fn w2_large_grid_contract_is_additive_and_keeps_v1_frozen() {
     assert_eq!(w["rows"], c["workloads"]["W2-L"]["rows"]);
     assert_eq!(w["columns"], c["workloads"]["W2-L"]["columns"]);
     assert_eq!(w["profiles"], c["workloads"]["W2-L"]["profiles"]);
-    assert_eq!(w["scroll_actions"], c["workloads"]["W2-L"]["scroll_actions"]);
+    assert_eq!(
+        w["scroll_actions"],
+        c["workloads"]["W2-L"]["scroll_actions"]
+    );
     assert_eq!(w["jump_actions"], c["workloads"]["W2-L"]["jump_actions"]);
     assert_eq!(w["edits"], c["workloads"]["W2-L"]["edits"]);
-    assert_eq!(w["update_batches"], c["workloads"]["W2-L"]["update_batches"]);
-    assert_eq!(w["updates_per_batch"], c["workloads"]["W2-L"]["updates_per_batch"]);
+    assert_eq!(
+        w["update_batches"],
+        c["workloads"]["W2-L"]["update_batches"]
+    );
+    assert_eq!(
+        w["updates_per_batch"],
+        c["workloads"]["W2-L"]["updates_per_batch"]
+    );
     assert_eq!(w["loaded_probes"], c["workloads"]["W2-L"]["loaded_probes"]);
-    assert_eq!(w["predicate_divisors"], c["workloads"]["W2-L"]["predicate_divisors"]);
+    assert_eq!(
+        w["predicate_divisors"],
+        c["workloads"]["W2-L"]["predicate_divisors"]
+    );
     assert_eq!(w["scenarios"].as_array().unwrap().len(), 9);
     // The frozen feasibility matrix is untouched: still 12 unsupported cells.
     assert_eq!(c["grid_feasibility"].as_array().unwrap().len(), 12);
@@ -897,14 +940,21 @@ fn w2_large_grid_scroll_jump_and_band_oracles_are_exact_and_in_bounds() {
             previous = top;
         }
         assert_eq!(w2l_scroll_top(0, rows), 0);
-        assert_eq!(w2l_scroll_top(W2L_SCROLL_ACTIONS - 1, rows), rows - W2L_VIEWPORT_ROWS);
+        assert_eq!(
+            w2l_scroll_top(W2L_SCROLL_ACTIONS - 1, rows),
+            rows - W2L_VIEWPORT_ROWS
+        );
         for i in 0..W2L_JUMP_ACTIONS {
             let top = w2l_jump_top(i, rows);
             assert!(top + W2L_VIEWPORT_ROWS <= rows, "jump top out of band");
         }
         assert_eq!(w2l_jump_top(0, rows), 0);
         assert_eq!(w2l_jump_top(1, rows), (rows - W2L_VIEWPORT_ROWS) / 2);
-        assert_eq!(w2l_jump_top(2, rows) + W2L_VIEWPORT_ROWS, rows, "last row reachable");
+        assert_eq!(
+            w2l_jump_top(2, rows) + W2L_VIEWPORT_ROWS,
+            rows,
+            "last row reachable"
+        );
         for columns in [8u64, 32] {
             assert_eq!(w2l_band_start(0, columns), 0);
             for i in 0..W2L_JUMP_ACTIONS {
@@ -923,10 +973,17 @@ fn w2_large_grid_edit_and_update_oracles_are_exact_and_last_write_wins() {
         let edits: BTreeMap<u64, String> = (0..W2L_EDITS)
             .map(|i| (w2l_edit_row(i, rows), format!("edit{i}")))
             .collect();
-        assert_eq!(edits.len() as u64, W2L_EDITS, "edits must hit distinct rows");
+        assert_eq!(
+            edits.len() as u64,
+            W2L_EDITS,
+            "edits must hit distinct rows"
+        );
         assert!(edits.keys().all(|row| *row < rows));
         assert_eq!(edits[&0], "edit0");
-        assert_eq!(edits[&w2l_edit_row(W2L_EDITS - 1, rows)], format!("edit{}", W2L_EDITS - 1));
+        assert_eq!(
+            edits[&w2l_edit_row(W2L_EDITS - 1, rows)],
+            format!("edit{}", W2L_EDITS - 1)
+        );
 
         let total = W2L_UPDATE_BATCHES * W2L_UPDATES_PER_BATCH;
         let mut last_write: BTreeMap<u64, u64> = BTreeMap::new();
@@ -935,7 +992,11 @@ fn w2_large_grid_edit_and_update_oracles_are_exact_and_last_write_wins() {
         }
         assert_eq!(last_write.len() as u64, total.min(rows));
         for (&row, &winner) in &last_write {
-            assert_eq!(w2l_update_row(winner, rows), row, "oracle row must round-trip");
+            assert_eq!(
+                w2l_update_row(winner, rows),
+                row,
+                "oracle row must round-trip"
+            );
             assert!(winner + rows >= total, "winner must be the last write");
         }
     }
@@ -968,7 +1029,12 @@ fn w2_large_grid_cell_limits_hold_across_every_scale_and_width() {
         .unwrap();
     for rows in [10000u64, 100000, 1000000] {
         for columns in [8u64, 32] {
-            assert!(columns <= c["w2_large_grid"]["cell_limits"]["max_columns"].as_u64().unwrap());
+            assert!(
+                columns
+                    <= c["w2_large_grid"]["cell_limits"]["max_columns"]
+                        .as_u64()
+                        .unwrap()
+            );
             for row in [0u64, rows / 2, rows - 1] {
                 let parsed: Value = serde_json::from_slice(&row_bytes(row, columns)).unwrap();
                 assert_eq!(parsed[0], row);
@@ -982,12 +1048,18 @@ fn w2_large_grid_cell_limits_hold_across_every_scale_and_width() {
                 assert_eq!(cells[columns as usize - 1], (row / 7) % 100);
                 let long = cells[1].as_str().unwrap();
                 assert!(long.ends_with('x'));
-                assert_eq!(long.matches('x').count(), if row % 10 == 0 { 256 } else { 8 });
+                assert_eq!(
+                    long.matches('x').count(),
+                    if row % 10 == 0 { 256 } else { 8 }
+                );
             }
         }
     }
     assert_eq!(c["w2_large_grid"]["cell_limits"]["lazy_cache_rows"], 4096);
-    assert_eq!(c["w2_large_grid"]["cell_limits"]["lazy_cache_bytes"], 16777216);
+    assert_eq!(
+        c["w2_large_grid"]["cell_limits"]["lazy_cache_bytes"],
+        16777216
+    );
     assert_eq!(
         c["w2_large_grid"]["cell_limits"]["scroll_extent_max_rows_at_24px"],
         89478485
@@ -1044,7 +1116,10 @@ fn w2_large_grid_admission_rejects_unsupported_evidence_and_row_count_only() {
     ] {
         let mut claim = grid_claim("nrg", 10000, 8, "resident");
         claim[pointer] = bad;
-        assert!(validate_grid_claim(&claim).is_err(), "accepted bad {pointer}");
+        assert!(
+            validate_grid_claim(&claim).is_err(),
+            "accepted bad {pointer}"
+        );
     }
 }
 
@@ -1055,7 +1130,10 @@ fn w2_large_grid_nrg_audit_records_limits_without_a_support_claim() {
     assert_eq!(audit["lazy_profile_supported"], false);
     assert_eq!(audit["resident_1m_supported"], false);
     assert_eq!(audit["million_row_claim_permitted"], false);
-    assert_eq!(audit["model_edit_backends"], json!(["gtk", "win32", "cocoa"]));
+    assert_eq!(
+        audit["model_edit_backends"],
+        json!(["gtk", "win32", "cocoa"])
+    );
     assert_eq!(
         audit["per_cell_formatting_backends"],
         json!(["gtk", "win32", "cocoa"])

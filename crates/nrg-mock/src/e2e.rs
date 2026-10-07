@@ -21,8 +21,8 @@ use std::marker::PhantomData;
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
-use nrg_core::access::AccessibleRole;
 use crate::MockBackend;
+use nrg_core::access::AccessibleRole;
 use nrg_core::error::{GuiError, GuiResult};
 use nrg_core::events::UiEvent;
 use nrg_core::ui::{Backend, LoopFlow, Ui};
@@ -228,10 +228,8 @@ impl MockBackend {
             changed
         };
         if changed {
-            self.events.push_back(UiEvent::ValueChanged {
-                widget_id,
-                value,
-            });
+            self.events
+                .push_back(UiEvent::ValueChanged { widget_id, value });
         }
         Ok(())
     }
@@ -315,9 +313,8 @@ impl MockBackend {
             .created
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        spec.value.ok_or_else(|| {
-            GuiError::Backend(format!("widget {} has no value", widget_id.0))
-        })
+        spec.value
+            .ok_or_else(|| GuiError::Backend(format!("widget {} has no value", widget_id.0)))
     }
 }
 
@@ -511,7 +508,11 @@ pub type RgbaImage = CaptureImage;
 impl CaptureImage {
     /// Creates a new `CaptureImage` from pixel dimensions and raw RGBA8 data.
     pub fn new(width: u32, height: u32, data: Vec<u8>) -> Self {
-        Self { width, height, data }
+        Self {
+            width,
+            height,
+            data,
+        }
     }
 
     /// Returns the image width in pixels.
@@ -720,7 +721,11 @@ struct RasterCanvas<'a> {
 impl RasterCanvas<'_> {
     /// Wraps an RGBA8 pixel buffer holding `width * height` pixels.
     fn new(buffer: &mut [u8], width: u32, height: u32) -> RasterCanvas<'_> {
-        RasterCanvas { buffer, width, height }
+        RasterCanvas {
+            buffer,
+            width,
+            height,
+        }
     }
 
     /// Fills the `w * h` rectangle at `(x, y)` with `color`, clamped to the canvas.
@@ -752,15 +757,7 @@ impl RasterCanvas<'_> {
     }
 
     /// Paints a stand-in text bar centred in the given widget rectangle.
-    fn draw_text_indicator(
-        &mut self,
-        x: i32,
-        y: i32,
-        w: u32,
-        h: u32,
-        text: &str,
-        color: [u8; 4],
-    ) {
+    fn draw_text_indicator(&mut self, x: i32, y: i32, w: u32, h: u32, text: &str, color: [u8; 4]) {
         if text.is_empty() || w < 8 || h < 4 {
             return;
         }
@@ -783,7 +780,8 @@ impl RasterCanvas<'_> {
             let dst_row_start = ((dy * self.width + x_start) * 4) as usize;
             let src_row_start = ((sy * src_w + (x_start as i32 - x) as u32) * 4) as usize;
             let copy_len = ((x_end - x_start) * 4) as usize;
-            if dst_row_start + copy_len <= self.buffer.len() && src_row_start + copy_len <= src.len()
+            if dst_row_start + copy_len <= self.buffer.len()
+                && src_row_start + copy_len <= src.len()
             {
                 self.buffer[dst_row_start..dst_row_start + copy_len]
                     .copy_from_slice(&src[src_row_start..src_row_start + copy_len]);
@@ -804,7 +802,9 @@ impl RasterCanvas<'_> {
                 WidgetKind::Slider | WidgetKind::ProgressBar => [52, 168, 83, 255],
                 WidgetKind::Label => [235, 235, 238, 255],
                 WidgetKind::Container | WidgetKind::GroupBox => [240, 242, 245, 255],
-                WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => [250, 250, 250, 255],
+                WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => {
+                    [250, 250, 250, 255]
+                }
                 _ => [220, 222, 226, 255],
             }
         };
@@ -1221,7 +1221,9 @@ impl<B: E2eBackend, H> Driver<B, H> {
             let (w, h, data) = match target {
                 CaptureTarget::Window(wid) => {
                     let include_decorations = bname == "win32";
-                    self.ui.backend().capture_window_rgba(wid, include_decorations)?
+                    self.ui
+                        .backend()
+                        .capture_window_rgba(wid, include_decorations)?
                 }
                 CaptureTarget::Element(loc) => {
                     let elem = self.expect_one(&loc)?;
@@ -1274,9 +1276,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                     .collect();
                 for (idx, child_spec) in children.iter().enumerate() {
                     let (cw, ch) = Self::mock_widget_dimensions(child_spec);
-                    let (cx, cy) = child_spec
-                        .position
-                        .unwrap_or((10, 10 + (idx as i32) * 36));
+                    let (cx, cy) = child_spec.position.unwrap_or((10, 10 + (idx as i32) * 36));
                     canvas.render_mock_widget_raster(cx, cy, cw, ch, child_spec);
                 }
                 Ok(CaptureImage::new(w, h, buffer))
@@ -1333,7 +1333,8 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 let descendants = self.collect_visible_descendants(window_id)?;
                 for (idx, child_spec) in descendants.iter().enumerate() {
                     let (cw, ch) = Self::mock_widget_dimensions(child_spec);
-                    let (rel_x, rel_y) = self.relative_position(child_spec.id, window_id)?
+                    let (rel_x, rel_y) = self
+                        .relative_position(child_spec.id, window_id)?
                         .unwrap_or((16, 36 + (idx as i32) * 40));
                     canvas.render_mock_widget_raster(rel_x, rel_y, cw, ch, child_spec);
                 }
@@ -1457,7 +1458,11 @@ impl<B: E2eBackend, H> Driver<B, H> {
 
         while let Some(id) = cursor {
             if id == root_id {
-                return Ok(if has_pos { Some((total_x, total_y)) } else { None });
+                return Ok(if has_pos {
+                    Some((total_x, total_y))
+                } else {
+                    None
+                });
             }
             if !visited.insert(id) {
                 return Ok(None);
@@ -1754,7 +1759,10 @@ impl<B: E2eBackend, H> Driver<B, H> {
     pub fn find_dialog(&self, locator: &Locator) -> GuiResult<Option<DialogHandle>> {
         let matching = self.find(locator)?;
         if let Some(elem) = matching {
-            let spec = self.ui.widget(elem.id()).ok_or(GuiError::WidgetNotFound(elem.id().0))?;
+            let spec = self
+                .ui
+                .widget(elem.id())
+                .ok_or(GuiError::WidgetNotFound(elem.id().0))?;
             if is_window_or_dialog(spec.kind) {
                 return Ok(Some(DialogHandle::new(elem.id(), spec.kind)));
             }
@@ -1765,29 +1773,45 @@ impl<B: E2eBackend, H> Driver<B, H> {
     /// Requires exactly one dialog matching `locator`.
     pub fn expect_dialog(&self, locator: &Locator) -> GuiResult<DialogHandle> {
         let elem = self.expect_one(locator)?;
-        let spec = self.ui.widget(elem.id()).ok_or(GuiError::WidgetNotFound(elem.id().0))?;
+        let spec = self
+            .ui
+            .widget(elem.id())
+            .ok_or(GuiError::WidgetNotFound(elem.id().0))?;
         if is_window_or_dialog(spec.kind) {
             Ok(DialogHandle::new(elem.id(), spec.kind))
         } else {
             Err(GuiError::Backend(format!(
                 "e2e.dialog: widget {} is not a window or dialog (kind {:?})",
-                elem.id().0, spec.kind
+                elem.id().0,
+                spec.kind
             )))
         }
     }
 
     /// Finds an element scoped within a specific window or dialog surface.
-    pub fn find_in_window(&self, window_id: WidgetId, locator: &Locator) -> GuiResult<Option<Element>> {
+    pub fn find_in_window(
+        &self,
+        window_id: WidgetId,
+        locator: &Locator,
+    ) -> GuiResult<Option<Element>> {
         self.find(&locator.clone().in_window(Locator::id(window_id)))
     }
 
     /// Finds all elements scoped within a specific window or dialog surface.
-    pub fn find_all_in_window(&self, window_id: WidgetId, locator: &Locator) -> GuiResult<Vec<Element>> {
+    pub fn find_all_in_window(
+        &self,
+        window_id: WidgetId,
+        locator: &Locator,
+    ) -> GuiResult<Vec<Element>> {
         self.find_all(&locator.clone().in_window(Locator::id(window_id)))
     }
 
     /// Requires exactly one element scoped within a specific window or dialog surface.
-    pub fn expect_one_in_window(&self, window_id: WidgetId, locator: &Locator) -> GuiResult<Element> {
+    pub fn expect_one_in_window(
+        &self,
+        window_id: WidgetId,
+        locator: &Locator,
+    ) -> GuiResult<Element> {
         self.expect_one(&locator.clone().in_window(Locator::id(window_id)))
     }
 
@@ -1834,13 +1858,11 @@ impl<B: E2eBackend, H> Driver<B, H> {
                         if let Some(spec) = self.ui.widget(elem.widget_id) {
                             let (cw, ch) = Self::mock_widget_dimensions(spec);
                             let pos = match target {
-                                CaptureTarget::Window(win_id) => {
-                                    self.relative_position(elem.widget_id, *win_id)?.unwrap_or((0, 0))
-                                }
+                                CaptureTarget::Window(win_id) => self
+                                    .relative_position(elem.widget_id, *win_id)?
+                                    .unwrap_or((0, 0)),
                                 CaptureTarget::Element(_) => (0, 0),
-                                CaptureTarget::Viewport => {
-                                    spec.position.unwrap_or((0, 0))
-                                }
+                                CaptureTarget::Viewport => spec.position.unwrap_or((0, 0)),
                             };
                             let rx = pos.0.max(0) as u32;
                             let ry = pos.1.max(0) as u32;
@@ -1977,10 +1999,7 @@ where
         let deadline = started + self.action_timeout;
         let poll_interval = Duration::from_millis(10);
         loop {
-            let res = self
-                .ui
-                .backend_mut()
-                .e2e_type_text(element.widget_id, text);
+            let res = self.ui.backend_mut().e2e_type_text(element.widget_id, text);
             match res {
                 Ok(()) => break,
                 Err(GuiError::Backend(msg)) if msg.starts_with("e2e.readiness:") => {
@@ -2007,7 +2026,11 @@ where
                             break;
                         }
                     }
-                    if self.ui.backend_mut().native_type_text(element.widget_id, text)? {
+                    if self
+                        .ui
+                        .backend_mut()
+                        .native_type_text(element.widget_id, text)?
+                    {
                         break;
                     }
                     return Err(GuiError::UnsupportedWidget("e2e.type_text"));
@@ -2026,10 +2049,7 @@ where
         let deadline = started + self.action_timeout;
         let poll_interval = Duration::from_millis(10);
         loop {
-            let res = self
-                .ui
-                .backend_mut()
-                .e2e_check(element.widget_id, checked);
+            let res = self.ui.backend_mut().e2e_check(element.widget_id, checked);
             match res {
                 Ok(()) => break,
                 Err(GuiError::Backend(msg)) if msg.starts_with("e2e.readiness:") => {
@@ -2467,7 +2487,11 @@ impl Element {
     }
 
     /// Sets a numeric value on a value-capable control.
-    pub fn set_value<B: E2eBackend, H>(&self, driver: &mut Driver<B, H>, value: i32) -> GuiResult<()>
+    pub fn set_value<B: E2eBackend, H>(
+        &self,
+        driver: &mut Driver<B, H>,
+        value: i32,
+    ) -> GuiResult<()>
     where
         H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
     {
@@ -2546,22 +2570,33 @@ mod tests {
         )
     }
 
-
     #[test]
     fn screenshot_mock_and_capture_routing_b945() {
         let (mut driver, win, btn) = driver();
         // Mock driver routes through mock_screenshot producing valid RGBA buffers
-        let win_shot = driver.screenshot(CaptureTarget::Window(win)).expect("window shot");
+        let win_shot = driver
+            .screenshot(CaptureTarget::Window(win))
+            .expect("window shot");
         assert!(win_shot.width() > 0);
         assert!(win_shot.height() > 0);
-        assert_eq!(win_shot.data().len(), (win_shot.width() * win_shot.height() * 4) as usize);
+        assert_eq!(
+            win_shot.data().len(),
+            (win_shot.width() * win_shot.height() * 4) as usize
+        );
 
-        let elem_shot = driver.screenshot(CaptureTarget::Element(Locator::id(btn))).expect("elem shot");
+        let elem_shot = driver
+            .screenshot(CaptureTarget::Element(Locator::id(btn)))
+            .expect("elem shot");
         assert!(elem_shot.width() > 0);
         assert!(elem_shot.height() > 0);
-        assert_eq!(elem_shot.data().len(), (elem_shot.width() * elem_shot.height() * 4) as usize);
+        assert_eq!(
+            elem_shot.data().len(),
+            (elem_shot.width() * elem_shot.height() * 4) as usize
+        );
 
-        let vp_shot = driver.screenshot(CaptureTarget::Viewport).expect("viewport shot");
+        let vp_shot = driver
+            .screenshot(CaptureTarget::Viewport)
+            .expect("viewport shot");
         assert!(vp_shot.width() >= win_shot.width());
         assert!(vp_shot.height() >= win_shot.height());
     }
@@ -2927,13 +2962,11 @@ mod tests {
     fn select_and_select_text_update_model_and_dispatch_selection_event() {
         let mut ui = Ui::new(MockBackend::default());
         let combo = ui.create(WidgetKind::DataList, None).unwrap();
-        ui.set_data_list_items(
-            combo,
-            &["first".into(), "second".into(), "third".into()],
-        )
-        .unwrap();
-        let input = ui.create(WidgetKind::TextInput, Some("hello world")).unwrap();
-
+        ui.set_data_list_items(combo, &["first".into(), "second".into(), "third".into()])
+            .unwrap();
+        let input = ui
+            .create(WidgetKind::TextInput, Some("hello world"))
+            .unwrap();
 
         let events = Rc::new(RefCell::new(Vec::new()));
         let seen = Rc::clone(&events);
@@ -2943,7 +2976,9 @@ mod tests {
         });
 
         let combo_elem = driver.expect_one(&Locator::id(combo)).unwrap();
-        combo_elem.select(&mut driver, 1).expect("select combo item");
+        combo_elem
+            .select(&mut driver, 1)
+            .expect("select combo item");
         assert_eq!(
             *events.borrow(),
             vec![UiEvent::SelectionChanged {
@@ -2954,7 +2989,9 @@ mod tests {
         );
 
         let input_elem = driver.expect_one(&Locator::id(input)).unwrap();
-        input_elem.select_text(&mut driver, 0, 5).expect("select text");
+        input_elem
+            .select_text(&mut driver, 0, 5)
+            .expect("select text");
         assert_eq!(
             driver
                 .ui()
@@ -3006,7 +3043,8 @@ mod tests {
         });
         let elem = driver.expect_one(&Locator::id(container)).unwrap();
 
-        elem.scroll(&mut driver, 0.0, 20.0).expect("scroll container");
+        elem.scroll(&mut driver, 0.0, 20.0)
+            .expect("scroll container");
         assert_eq!(
             driver.ui().backend().scroll_anchors.get(&container),
             Some(&20)
@@ -3028,7 +3066,9 @@ mod tests {
 
         let source = driver.expect_one(&Locator::id(list1)).unwrap();
         let target = driver.expect_one(&Locator::id(list2)).unwrap();
-        source.drag_to(&mut driver, &target).expect("drag to target");
+        source
+            .drag_to(&mut driver, &target)
+            .expect("drag to target");
 
         assert_eq!(
             *events.borrow(),
@@ -3136,7 +3176,9 @@ mod tests {
         assert!(modal_elem.is_modal_eligible(&driver).unwrap());
         assert!(!main_elem.is_modal_eligible(&driver).unwrap());
 
-        modal_elem.click(&mut driver).expect("modal element click succeeds");
+        modal_elem
+            .click(&mut driver)
+            .expect("modal element click succeeds");
 
         driver = driver.with_action_timeout(Duration::from_millis(50));
         assert!(main_elem.click(&mut driver).is_err());
@@ -3396,23 +3438,39 @@ mod tests {
         ui.show(sec_win).unwrap();
 
         // Alert dialog
-        let alert = ui.create(WidgetKind::AlertDialog, Some("Confirm Exit")).unwrap();
+        let alert = ui
+            .create(WidgetKind::AlertDialog, Some("Confirm Exit"))
+            .unwrap();
         let alert_ok = ui.create(WidgetKind::Button, Some("OK")).unwrap();
         ui.attach(alert, alert_ok).unwrap();
         ui.show(alert).unwrap();
 
         // File chooser dialog
-        let chooser = ui.create(WidgetKind::FileChooserDialog, Some("Open File")).unwrap();
+        let chooser = ui
+            .create(WidgetKind::FileChooserDialog, Some("Open File"))
+            .unwrap();
         ui.show(chooser).unwrap();
 
         // Color dialog
-        let color_dlg = ui.create(WidgetKind::ColorDialog, Some("Choose Color")).unwrap();
-        ui.set_color_dialog_data(color_dlg, nrg_core::ColorDialogData::new(nrg_core::Rgba::new(255, 0, 0, 255))).unwrap();
+        let color_dlg = ui
+            .create(WidgetKind::ColorDialog, Some("Choose Color"))
+            .unwrap();
+        ui.set_color_dialog_data(
+            color_dlg,
+            nrg_core::ColorDialogData::new(nrg_core::Rgba::new(255, 0, 0, 255)),
+        )
+        .unwrap();
         ui.show(color_dlg).unwrap();
 
         // Font dialog
-        let font_dlg = ui.create(WidgetKind::FontDialog, Some("Choose Font")).unwrap();
-        ui.set_font_dialog_data(font_dlg, nrg_core::FontDialogData::new(nrg_core::FontDescriptor::new("Consolas", 14.0))).unwrap();
+        let font_dlg = ui
+            .create(WidgetKind::FontDialog, Some("Choose Font"))
+            .unwrap();
+        ui.set_font_dialog_data(
+            font_dlg,
+            nrg_core::FontDialogData::new(nrg_core::FontDescriptor::new("Consolas", 14.0)),
+        )
+        .unwrap();
         ui.show(font_dlg).unwrap();
 
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -3431,7 +3489,9 @@ mod tests {
         assert_eq!(dialogs.len(), 4); // alert, chooser, color_dlg, font_dlg
 
         // 3. Scoped search inside secondary window
-        let btn_in_sec = driver.find_in_window(sec_win, &Locator::text("Save")).expect("find in window");
+        let btn_in_sec = driver
+            .find_in_window(sec_win, &Locator::text("Save"))
+            .expect("find in window");
         assert!(btn_in_sec.is_some());
         assert_eq!(btn_in_sec.unwrap().id(), sec_btn);
 
@@ -3444,20 +3504,28 @@ mod tests {
         assert_eq!(alert_handle.title(&driver).unwrap(), "Confirm Exit");
 
         // 5. Screenshot dialog
-        let alert_img = alert_handle.screenshot(&mut driver).expect("dialog screenshot");
+        let alert_img = alert_handle
+            .screenshot(&mut driver)
+            .expect("dialog screenshot");
         assert!(alert_img.width() > 0 && alert_img.height() > 0);
 
         // 6. Accept alert dialog clicks OK button inside alert
         alert_handle.accept(&mut driver).expect("accept alert");
         assert_eq!(
             *events.borrow(),
-            vec![UiEvent::Clicked { widget_id: alert_ok }]
+            vec![UiEvent::Clicked {
+                widget_id: alert_ok
+            }]
         );
         events.borrow_mut().clear();
 
         // 7. Choose file on FileChooserDialog
-        let mut chooser_handle = driver.expect_dialog(&Locator::kind(WidgetKind::FileChooserDialog)).expect("expect chooser");
-        chooser_handle.choose_file(&mut driver, "C:/projects/nrg/test.txt").expect("choose file");
+        let mut chooser_handle = driver
+            .expect_dialog(&Locator::kind(WidgetKind::FileChooserDialog))
+            .expect("expect chooser");
+        chooser_handle
+            .choose_file(&mut driver, "C:/projects/nrg/test.txt")
+            .expect("choose file");
         assert_eq!(
             *events.borrow(),
             vec![UiEvent::TextChanged {
@@ -3468,7 +3536,9 @@ mod tests {
         events.borrow_mut().clear();
 
         // 8. Color dialog accept and cancel
-        let mut color_handle = driver.expect_dialog(&Locator::kind(WidgetKind::ColorDialog)).expect("expect color dlg");
+        let mut color_handle = driver
+            .expect_dialog(&Locator::kind(WidgetKind::ColorDialog))
+            .expect("expect color dlg");
         color_handle.accept(&mut driver).expect("accept color dlg");
         assert_eq!(
             *events.borrow(),
@@ -3490,7 +3560,9 @@ mod tests {
         events.borrow_mut().clear();
 
         // 9. Font dialog accept and cancel
-        let mut font_handle = driver.expect_dialog(&Locator::kind(WidgetKind::FontDialog)).expect("expect font dlg");
+        let mut font_handle = driver
+            .expect_dialog(&Locator::kind(WidgetKind::FontDialog))
+            .expect("expect font dlg");
         font_handle.accept(&mut driver).expect("accept font dlg");
         assert!(matches!(
             events.borrow().first(),
@@ -3515,7 +3587,9 @@ mod tests {
         let main_win = ui.create(WidgetKind::Window, Some("Main")).unwrap();
         ui.show(main_win).unwrap();
 
-        let token = ui.show_confirm_dialog("Delete file?", "Are you sure?").expect("show confirm");
+        let token = ui
+            .show_confirm_dialog("Delete file?", "Are you sure?")
+            .expect("show confirm");
 
         let events = Rc::new(RefCell::new(Vec::new()));
         let seen = Rc::clone(&events);
@@ -3535,7 +3609,9 @@ mod tests {
         assert_eq!(dialogs[0].token(), Some(token));
 
         // Responding confirms the dialog
-        driver.respond_confirm_dialog(token, true).expect("respond confirm");
+        driver
+            .respond_confirm_dialog(token, true)
+            .expect("respond confirm");
         assert_eq!(
             *events.borrow(),
             vec![UiEvent::DialogResponse {
@@ -3612,14 +3688,24 @@ mod tests {
 
         registry.register_fn("scenario_success", |ctx| {
             ctx.step("Create main window and button");
-            let win = ctx.driver.ui_mut().create(WidgetKind::Window, Some("App")).unwrap();
-            let btn = ctx.driver.ui_mut().create(WidgetKind::Button, Some("Submit")).unwrap();
+            let win = ctx
+                .driver
+                .ui_mut()
+                .create(WidgetKind::Window, Some("App"))
+                .unwrap();
+            let btn = ctx
+                .driver
+                .ui_mut()
+                .create(WidgetKind::Button, Some("Submit"))
+                .unwrap();
             ctx.driver.ui_mut().attach(btn, win).unwrap();
             ctx.driver.ui_mut().show(win).unwrap();
             ctx.driver.ui_mut().show(btn).unwrap();
 
             ctx.step("Click submit button");
-            let el = ctx.driver.expect_one(&Locator::role(AccessibleRole::Button, "Submit"))?;
+            let el = ctx
+                .driver
+                .expect_one(&Locator::role(AccessibleRole::Button, "Submit"))?;
             ctx.driver.click(&el)?;
             assert!(!ctx.events().is_empty());
             Ok(())
@@ -3627,13 +3713,23 @@ mod tests {
 
         registry.register_fn("scenario_failure", |ctx| {
             ctx.step("Initialize window");
-            let win = ctx.driver.ui_mut().create(WidgetKind::Window, Some("Error Window")).unwrap();
-            let label = ctx.driver.ui_mut().create(WidgetKind::Label, Some("Status Label")).unwrap();
+            let win = ctx
+                .driver
+                .ui_mut()
+                .create(WidgetKind::Window, Some("Error Window"))
+                .unwrap();
+            let label = ctx
+                .driver
+                .ui_mut()
+                .create(WidgetKind::Label, Some("Status Label"))
+                .unwrap();
             ctx.driver.ui_mut().attach(label, win).unwrap();
             ctx.driver.ui_mut().show(win).unwrap();
 
             ctx.step("Simulate unexpected condition");
-            Err(GuiError::Backend("intentional test assertion failure".into()))
+            Err(GuiError::Backend(
+                "intentional test assertion failure".into(),
+            ))
         });
 
         assert_eq!(registry.len(), 2);
@@ -3646,14 +3742,22 @@ mod tests {
         assert_eq!(report.skipped(), 0);
 
         // Verify successful scenario
-        let pass_res = report.results.iter().find(|r| r.name == "scenario_success").unwrap();
+        let pass_res = report
+            .results
+            .iter()
+            .find(|r| r.name == "scenario_success")
+            .unwrap();
         assert!(pass_res.is_pass());
         assert!(!pass_res.is_failure());
         assert_eq!(pass_res.steps.len(), 2);
         assert!(pass_res.artifacts_dir.is_none());
 
         // Verify failing scenario and generated artifacts
-        let fail_res = report.results.iter().find(|r| r.name == "scenario_failure").unwrap();
+        let fail_res = report
+            .results
+            .iter()
+            .find(|r| r.name == "scenario_failure")
+            .unwrap();
         assert!(!fail_res.is_pass());
         assert!(fail_res.is_failure());
         assert_eq!(fail_res.steps.len(), 2);

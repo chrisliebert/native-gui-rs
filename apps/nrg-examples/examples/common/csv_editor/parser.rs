@@ -1168,7 +1168,11 @@ impl CsvSource {
     }
 
     pub fn data_start(&self) -> u64 {
-        if self.bom { UTF8_BOM.len() as u64 } else { 0 }
+        if self.bom {
+            UTF8_BOM.len() as u64
+        } else {
+            0
+        }
     }
 
     pub fn accounted_memory_bytes(&self) -> Result<usize, ParseError> {

@@ -10,7 +10,7 @@
 #![allow(dead_code)]
 
 use nrg::{
-    Color, ContainerDirection, GuiResult, TaskToken, TextStyle, TextRun, Ui, UiProxy, WidgetId,
+    Color, ContainerDirection, GuiResult, TaskToken, TextRun, TextStyle, Ui, UiProxy, WidgetId,
     WidgetKind,
 };
 use std::collections::HashMap;
@@ -81,7 +81,7 @@ pub fn strip_ansi(input: &str) -> String {
             if let Some(&next) = chars.peek() {
                 if next == '[' {
                     chars.next(); // consume '['
-                    // CSI sequence ends on a byte in 0x40..=0x7E
+                                  // CSI sequence ends on a byte in 0x40..=0x7E
                     for c in chars.by_ref() {
                         if (0x40..=0x7e).contains(&(c as u32)) {
                             break;
@@ -89,7 +89,7 @@ pub fn strip_ansi(input: &str) -> String {
                     }
                 } else if next == ']' {
                     chars.next(); // consume ']'
-                    // OSC sequence ends on BEL (0x07) or ST (ESC \)
+                                  // OSC sequence ends on BEL (0x07) or ST (ESC \)
                     while let Some(c) = chars.next() {
                         if c == '\x07' {
                             break;
@@ -532,11 +532,28 @@ impl ScriptStep {
 /// Messages emitted from background workers to the runner coordinator.
 #[derive(Debug, Clone)]
 pub enum JobMessage {
-    Started { job_id: JobId },
-    Output { job_id: JobId, stream: StreamKind, line: String },
-    Completed { job_id: JobId, exit_code: i32, duration: Duration },
-    Failed { job_id: JobId, error: String, duration: Duration },
-    Cancelled { job_id: JobId, duration: Duration },
+    Started {
+        job_id: JobId,
+    },
+    Output {
+        job_id: JobId,
+        stream: StreamKind,
+        line: String,
+    },
+    Completed {
+        job_id: JobId,
+        exit_code: i32,
+        duration: Duration,
+    },
+    Failed {
+        job_id: JobId,
+        error: String,
+        duration: Duration,
+    },
+    Cancelled {
+        job_id: JobId,
+        duration: Duration,
+    },
 }
 
 /// Handle to an active worker thread.
@@ -877,23 +894,17 @@ impl JobRunner {
             let cancel_flag = Arc::new(AtomicBool::new(false));
             let token_opt = proxy.as_ref().map(|p| (p.clone(), p.start_task()));
 
-            let join_handle = if self.use_simulated
-                || self.simulated_scripts.contains_key(&id)
-            {
-                let (steps, code) = self
-                    .simulated_scripts
-                    .get(&id)
-                    .cloned()
-                    .unwrap_or_else(|| {
-                        (
-                            vec![
-                                ScriptStep::new(20, StreamKind::Stdout, "Simulated run start"),
-                                ScriptStep::new(30, StreamKind::Stdout, "Working..."),
-                                ScriptStep::new(20, StreamKind::Stdout, "Done."),
-                            ],
-                            0,
-                        )
-                    });
+            let join_handle = if self.use_simulated || self.simulated_scripts.contains_key(&id) {
+                let (steps, code) = self.simulated_scripts.get(&id).cloned().unwrap_or_else(|| {
+                    (
+                        vec![
+                            ScriptStep::new(20, StreamKind::Stdout, "Simulated run start"),
+                            ScriptStep::new(30, StreamKind::Stdout, "Working..."),
+                            ScriptStep::new(20, StreamKind::Stdout, "Done."),
+                        ],
+                        0,
+                    )
+                });
                 spawn_simulated_job(
                     id,
                     steps,
@@ -1059,11 +1070,21 @@ impl JobRunner {
 pub fn default_demo_jobs() -> Vec<Job> {
     vec![
         Job::new(JobId(1), "cargo-check", "cargo", &["check", "--lib"]),
-        Job::new(JobId(2), "cargo-test", "cargo", &["test", "--lib", "--", "widget"]),
+        Job::new(
+            JobId(2),
+            "cargo-test",
+            "cargo",
+            &["test", "--lib", "--", "widget"],
+        ),
         Job::new(JobId(3), "clippy-lint", "cargo", &["clippy", "--lib"]),
         Job::new(JobId(4), "code-format", "cargo", &["fmt", "--", "--check"]),
         Job::new(JobId(5), "doc-build", "cargo", &["doc", "--no-deps"]),
-        Job::new(JobId(6), "backlog-check", "python3", &["scripts/check_backlog.py"]),
+        Job::new(
+            JobId(6),
+            "backlog-check",
+            "python3",
+            &["scripts/check_backlog.py"],
+        ),
     ]
 }
 
@@ -1074,8 +1095,16 @@ pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
         JobId(1),
         (
             vec![
-                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32m    Checking\x1b[0m nrg v1.0.0 (/home/chris/nrg)"),
-                ScriptStep::new(30, StreamKind::Stdout, "\x1b[32m    Finished\x1b[0m `dev` profile [unoptimized + debuginfo] in 0.35s"),
+                ScriptStep::new(
+                    20,
+                    StreamKind::Stdout,
+                    "\x1b[32m    Checking\x1b[0m nrg v1.0.0 (/home/chris/nrg)",
+                ),
+                ScriptStep::new(
+                    30,
+                    StreamKind::Stdout,
+                    "\x1b[32m    Finished\x1b[0m `dev` profile [unoptimized + debuginfo] in 0.35s",
+                ),
             ],
             0,
         ),
@@ -1084,10 +1113,26 @@ pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
         JobId(2),
         (
             vec![
-                ScriptStep::new(20, StreamKind::Stdout, "\x1b[1;34m    Running\x1b[0m unittests src/lib.rs"),
-                ScriptStep::new(25, StreamKind::Stdout, "test widgets::tests::abstractable_widget_types ... \x1b[32mok\x1b[0m"),
-                ScriptStep::new(25, StreamKind::Stdout, "test widgets::tests::rich_text_runs_and_style ... \x1b[32mok\x1b[0m"),
-                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32mtest result: ok\x1b[0m. 2 passed; 0 failed; finished in 0.04s"),
+                ScriptStep::new(
+                    20,
+                    StreamKind::Stdout,
+                    "\x1b[1;34m    Running\x1b[0m unittests src/lib.rs",
+                ),
+                ScriptStep::new(
+                    25,
+                    StreamKind::Stdout,
+                    "test widgets::tests::abstractable_widget_types ... \x1b[32mok\x1b[0m",
+                ),
+                ScriptStep::new(
+                    25,
+                    StreamKind::Stdout,
+                    "test widgets::tests::rich_text_runs_and_style ... \x1b[32mok\x1b[0m",
+                ),
+                ScriptStep::new(
+                    20,
+                    StreamKind::Stdout,
+                    "\x1b[32mtest result: ok\x1b[0m. 2 passed; 0 failed; finished in 0.04s",
+                ),
             ],
             0,
         ),
@@ -1096,9 +1141,21 @@ pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
         JobId(3),
         (
             vec![
-                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32m    Checking\x1b[0m clippy checks"),
-                ScriptStep::new(30, StreamKind::Stderr, "\x1b[33mwarning\x1b[0m: item `unused_var` is never read"),
-                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32m    Finished\x1b[0m clippy passed with 1 warning"),
+                ScriptStep::new(
+                    20,
+                    StreamKind::Stdout,
+                    "\x1b[32m    Checking\x1b[0m clippy checks",
+                ),
+                ScriptStep::new(
+                    30,
+                    StreamKind::Stderr,
+                    "\x1b[33mwarning\x1b[0m: item `unused_var` is never read",
+                ),
+                ScriptStep::new(
+                    20,
+                    StreamKind::Stdout,
+                    "\x1b[32m    Finished\x1b[0m clippy passed with 1 warning",
+                ),
             ],
             0,
         ),
@@ -1107,8 +1164,16 @@ pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
         JobId(4),
         (
             vec![
-                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32m    Checking\x1b[0m formatting conventions"),
-                ScriptStep::new(20, StreamKind::Stdout, "\x1b[32m    Formatting\x1b[0m 100% clean"),
+                ScriptStep::new(
+                    20,
+                    StreamKind::Stdout,
+                    "\x1b[32m    Checking\x1b[0m formatting conventions",
+                ),
+                ScriptStep::new(
+                    20,
+                    StreamKind::Stdout,
+                    "\x1b[32m    Formatting\x1b[0m 100% clean",
+                ),
             ],
             0,
         ),
@@ -1117,8 +1182,16 @@ pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
         JobId(5),
         (
             vec![
-                ScriptStep::new(25, StreamKind::Stdout, "\x1b[32m Documenting\x1b[0m nrg v1.0.0"),
-                ScriptStep::new(30, StreamKind::Stdout, "\x1b[32m    Finished\x1b[0m dev [unoptimized] target(s) in 0.62s"),
+                ScriptStep::new(
+                    25,
+                    StreamKind::Stdout,
+                    "\x1b[32m Documenting\x1b[0m nrg v1.0.0",
+                ),
+                ScriptStep::new(
+                    30,
+                    StreamKind::Stdout,
+                    "\x1b[32m    Finished\x1b[0m dev [unoptimized] target(s) in 0.62s",
+                ),
             ],
             0,
         ),
@@ -1126,9 +1199,11 @@ pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
     map.insert(
         JobId(6),
         (
-            vec![
-                ScriptStep::new(20, StreamKind::Stdout, "backlog hygiene: 200 rows checked, \x1b[32m0 issue(s)\x1b[0m, 0 warning(s)"),
-            ],
+            vec![ScriptStep::new(
+                20,
+                StreamKind::Stdout,
+                "backlog hygiene: 200 rows checked, \x1b[32m0 issue(s)\x1b[0m, 0 warning(s)",
+            )],
             0,
         ),
     );
@@ -1176,10 +1251,7 @@ pub fn build_job_runner_ui<B: nrg::Backend>(
     ui.set_container_gap(header_row, 12)?;
     ui.attach(root, header_row)?;
 
-    let title_label = ui.create(
-        WidgetKind::Label,
-        Some("nrg Job Runner & Build Dashboard"),
-    )?;
+    let title_label = ui.create(WidgetKind::Label, Some("nrg Job Runner & Build Dashboard"))?;
     ui.attach(header_row, title_label)?;
     ui.set_size(title_label, 280, 24)?;
 
@@ -1306,7 +1378,10 @@ pub fn refresh_job_runner_ui<B: nrg::Backend>(
         &format!("Concurrency: {}", runner.concurrency_limit),
     )?;
 
-    ui.set_enabled(ids.run_btn, !runner.is_running && runner.pending_count() > 0)?;
+    ui.set_enabled(
+        ids.run_btn,
+        !runner.is_running && runner.pending_count() > 0,
+    )?;
     ui.set_enabled(ids.stop_btn, runner.is_running || runner.active_count() > 0)?;
     ui.set_enabled(ids.clear_btn, !runner.is_running)?;
 

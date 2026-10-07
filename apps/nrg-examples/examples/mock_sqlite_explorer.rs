@@ -16,8 +16,8 @@ mod sqlite_explorer;
 use nrg::backend::mock::MockBackend;
 use nrg::{GuiResult, Ui, UiEvent};
 use sqlite_explorer::{
-    create_sample_database, create_sqlite3_fixture_file, execute_query,
-    PaginationState, SchemaViewMode, SqlError, SqlValue, SqliteExplorerApp,
+    create_sample_database, create_sqlite3_fixture_file, execute_query, PaginationState,
+    SchemaViewMode, SqlError, SqlValue, SqliteExplorerApp,
 };
 use std::fs;
 use std::path::PathBuf;
@@ -96,8 +96,7 @@ fn test_sql_query_execution() {
     let db = create_sample_database();
 
     // 1. Basic SELECT *
-    let res = execute_query(&db, "SELECT * FROM users;", None, None)
-        .expect("SELECT * succeeds");
+    let res = execute_query(&db, "SELECT * FROM users;", None, None).expect("SELECT * succeeds");
     assert_eq!(res.columns.len(), 6);
     assert_eq!(res.rows.len(), 5);
 
@@ -107,8 +106,8 @@ fn test_sql_query_execution() {
     assert_eq!(res.columns, vec!["id", "username", "email"]);
     assert_eq!(res.rows.len(), 5);
 
-    let res_count = execute_query(&db, "SELECT count(*) FROM users;", None, None)
-        .expect("count(*) succeeds");
+    let res_count =
+        execute_query(&db, "SELECT count(*) FROM users;", None, None).expect("count(*) succeeds");
     assert_eq!(res_count.rows[0][0], SqlValue::Integer(5));
 
     // 3. Tricky identifiers (quotes, brackets, backticks, spaces, symbols)
@@ -131,8 +130,13 @@ fn test_sql_query_execution() {
     assert_eq!(res_tricky.rows[1][3], SqlValue::Real(5.0));
 
     // 4. Unicode, Emoji, Accents, NULL, and BLOB
-    let res_users = execute_query(&db, "SELECT username, email, avatar FROM users;", None, None)
-        .expect("user query succeeds");
+    let res_users = execute_query(
+        &db,
+        "SELECT username, email, avatar FROM users;",
+        None,
+        None,
+    )
+    .expect("user query succeeds");
     // Row 2: Tanaka (Japanese Unicode)
     assert_eq!(
         res_users.rows[2][0],
@@ -146,10 +150,7 @@ fn test_sql_query_execution() {
     assert_eq!(res_users.rows[3][1], SqlValue::Null);
     assert_eq!(res_users.rows[3][1].display_string(), "NULL");
     // Row 4: José García (Accented) and BLOB avatar
-    assert_eq!(
-        res_users.rows[4][0],
-        SqlValue::Text("José García".into())
-    );
+    assert_eq!(res_users.rows[4][0], SqlValue::Text("José García".into()));
     assert_eq!(
         res_users.rows[4][2],
         SqlValue::Blob(vec![0xDE, 0xAD, 0xBE, 0xEF])
@@ -179,13 +180,15 @@ fn test_sql_query_execution() {
         SqlValue::Text("Mechanical Keyboard".into())
     );
 
-    let res_null = execute_query(&db, "SELECT username FROM users WHERE email IS NULL;", None, None)
-        .expect("IS NULL query succeeds");
+    let res_null = execute_query(
+        &db,
+        "SELECT username FROM users WHERE email IS NULL;",
+        None,
+        None,
+    )
+    .expect("IS NULL query succeeds");
     assert_eq!(res_null.rows.len(), 1);
-    assert_eq!(
-        res_null.rows[0][0],
-        SqlValue::Text("Marie Curie ⚛️".into())
-    );
+    assert_eq!(res_null.rows[0][0], SqlValue::Text("Marie Curie ⚛️".into()));
 
     let res_not_null = execute_query(
         &db,
@@ -261,10 +264,7 @@ fn test_joins() {
     // Check specific joined rows
     // Order 101 belongs to user 1 ("alice_wonderland")
     assert_eq!(res.rows[0][0], SqlValue::Integer(101));
-    assert_eq!(
-        res.rows[0][1],
-        SqlValue::Text("alice_wonderland".into())
-    );
+    assert_eq!(res.rows[0][1], SqlValue::Text("alice_wonderland".into()));
     assert_eq!(res.rows[0][3], SqlValue::Text("Completed".into()));
 
     // Order 103 belongs to user 2 ("bob_builder")
@@ -305,7 +305,9 @@ fn test_read_only_mutation_refusal_and_unchanged_bytes() {
                     "expected read-only violation error message, got: {msg}"
                 );
             }
-            other => panic!("Statement '{stmt}' should be refused with ReadOnlyViolation, got: {other:?}"),
+            other => panic!(
+                "Statement '{stmt}' should be refused with ReadOnlyViolation, got: {other:?}"
+            ),
         }
     }
 

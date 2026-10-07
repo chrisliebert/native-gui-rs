@@ -288,7 +288,8 @@ impl Preview {
                 "Cannot execute plan with unresolved conflicts".into(),
             ));
         }
-        self.recheck_advisory().map_err(|e| GuardedRenameError::Io(e.0))?;
+        self.recheck_advisory()
+            .map_err(|e| GuardedRenameError::Io(e.0))?;
 
         let anchored = AnchoredDirectory::open(&self.snapshot.directory)?;
         let engine = GuardedRenameEngine::new(&anchored);

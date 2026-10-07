@@ -29,13 +29,7 @@ pub fn wrap_label_text(
         }
 
         if wrap == LabelWrap::Char {
-            append_label_chars(
-                paragraph,
-                &mut line,
-                &mut output,
-                limit,
-                &mut measure_width,
-            )?;
+            append_label_chars(paragraph, &mut line, &mut output, limit, &mut measure_width)?;
             output.push(line);
             continue;
         }
@@ -72,13 +66,7 @@ pub fn wrap_label_text(
                 && measure_width(&token)? > limit
             {
                 let word = format!("{pending_space}{token}");
-                append_label_chars(
-                    &word,
-                    &mut line,
-                    &mut output,
-                    limit,
-                    &mut measure_width,
-                )?;
+                append_label_chars(&word, &mut line, &mut output, limit, &mut measure_width)?;
                 pending_space.clear();
             } else {
                 line = candidate;

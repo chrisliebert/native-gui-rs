@@ -16,6 +16,7 @@ fn main() -> GuiResult<()> {
     let folder = std::env::var_os("NGRS_BATCH_RENAMER_FOLDER").map(std::path::PathBuf::from);
     app::run(
         "Batch Renamer",
-        batch_renamer::shell::RenamerApp::with_startup_folder(folder.as_deref()).with_mutation(true),
+        batch_renamer::shell::RenamerApp::with_startup_folder(folder.as_deref())
+            .with_mutation(true),
     )
 }

@@ -4,9 +4,7 @@ mod calendar_planner_core;
 
 use calendar_planner_core::CalendarPlanner;
 use nrg::app::{self, App, AppFlow};
-use nrg::{
-    Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
-};
+use nrg::{Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy)]

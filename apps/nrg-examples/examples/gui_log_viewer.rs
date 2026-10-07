@@ -16,8 +16,5 @@ fn main() -> GuiResult<()> {
         return Ok(());
     }
     let file = std::env::var_os("NGRS_LOG_VIEWER_FILE").map(std::path::PathBuf::from);
-    app::run(
-        "Log Viewer",
-        LogViewerApp::with_file(file),
-    )
+    app::run("Log Viewer", LogViewerApp::with_file(file))
 }

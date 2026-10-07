@@ -4,7 +4,7 @@ mod csv_editor;
 use csv_editor::document::{CellEdit, CsvEditorDocument};
 use csv_editor::parser::{ConfirmedImport, CsvSource, Dialect, HeaderMode, ParserLimits};
 use csv_editor::query::{
-    LiteralFilter, LiteralQueryJob, QueryError, ValidationJob, ValidationRule, export_visible,
+    export_visible, LiteralFilter, LiteralQueryJob, QueryError, ValidationJob, ValidationRule,
 };
 use csv_editor::storage::{CancellationToken, RecordId, ScratchSpace, StorageConfig};
 use std::fs::{self, File};

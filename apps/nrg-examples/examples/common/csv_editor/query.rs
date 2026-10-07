@@ -590,9 +590,7 @@ impl<'a> SortJob<'a> {
 
     pub fn projection(&mut self) -> Result<&mut DiskRecordProjection, QueryError> {
         if self.complete {
-            self.output
-                .as_mut()
-                .ok_or(QueryError::ProjectionIncomplete)
+            self.output.as_mut().ok_or(QueryError::ProjectionIncomplete)
         } else {
             Err(QueryError::ProjectionIncomplete)
         }
@@ -807,7 +805,11 @@ pub fn validate_headers(
 }
 
 fn header_record_count(mode: HeaderMode) -> u64 {
-    if mode == HeaderMode::Present { 1 } else { 0 }
+    if mode == HeaderMode::Present {
+        1
+    } else {
+        0
+    }
 }
 
 pub fn export_visible<W: Write>(
@@ -874,7 +876,8 @@ mod tests {
     impl TempFixture {
         fn new(bytes: &[u8]) -> Self {
             let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
-            let dir = std::env::temp_dir().join(format!("nrg-query-test-{}-{id}", std::process::id()));
+            let dir =
+                std::env::temp_dir().join(format!("nrg-query-test-{}-{id}", std::process::id()));
             fs::create_dir_all(&dir).expect("create test temp dir");
             let file_path = dir.join("test.csv");
             File::create(&file_path)
@@ -908,10 +911,12 @@ mod tests {
             preview_bytes: 16 * 1024,
         };
         let cancellation = CancellationToken::new();
-        let source = CsvSource::open(&fixture.csv_path(), config, limits, &cancellation).expect("open source");
+        let source = CsvSource::open(&fixture.csv_path(), config, limits, &cancellation)
+            .expect("open source");
         let mut parsed = source
             .into_document(
-                ConfirmedImport::explicit(Dialect::default(), HeaderMode::Present).expect("valid import"),
+                ConfirmedImport::explicit(Dialect::default(), HeaderMode::Present)
+                    .expect("valid import"),
                 &scratch,
             )
             .expect("create parsed document");
@@ -928,8 +933,13 @@ mod tests {
 
         // Sort by rank (column 2) ascending: rank 1 has banana, apple, date with equal rank.
         // Original order ties must be: banana (id 2), apple (id 3), date (id 4), then cherry (id 1, rank 2).
-        let mut job = SortJob::new(&doc, &scratch, 2, SortDirection::Ascending).expect("create sort job");
-        while !job.step(&mut doc, 10, &cancellation).expect("step").complete {}
+        let mut job =
+            SortJob::new(&doc, &scratch, 2, SortDirection::Ascending).expect("create sort job");
+        while !job
+            .step(&mut doc, 10, &cancellation)
+            .expect("step")
+            .complete
+        {}
         let mut proj = job.into_projection().expect("projection");
         assert_eq!(proj.len(), 4);
         assert_eq!(proj.get(0, &cancellation).unwrap(), RecordId::new(2)); // banana
@@ -938,8 +948,13 @@ mod tests {
         assert_eq!(proj.get(3, &cancellation).unwrap(), RecordId::new(1)); // cherry
 
         // Sort by name (column 0) ascending: apple, banana, cherry, date
-        let mut job = SortJob::new(&doc, &scratch, 0, SortDirection::Ascending).expect("create sort job");
-        while !job.step(&mut doc, 10, &cancellation).expect("step").complete {}
+        let mut job =
+            SortJob::new(&doc, &scratch, 0, SortDirection::Ascending).expect("create sort job");
+        while !job
+            .step(&mut doc, 10, &cancellation)
+            .expect("step")
+            .complete
+        {}
         let mut proj = job.into_projection().expect("projection");
         assert_eq!(proj.len(), 4);
         assert_eq!(proj.get(0, &cancellation).unwrap(), RecordId::new(3)); // apple
@@ -948,8 +963,13 @@ mod tests {
         assert_eq!(proj.get(3, &cancellation).unwrap(), RecordId::new(4)); // date
 
         // Sort by name (column 0) descending: date, cherry, banana, apple
-        let mut job = SortJob::new(&doc, &scratch, 0, SortDirection::Descending).expect("create sort job");
-        while !job.step(&mut doc, 10, &cancellation).expect("step").complete {}
+        let mut job =
+            SortJob::new(&doc, &scratch, 0, SortDirection::Descending).expect("create sort job");
+        while !job
+            .step(&mut doc, 10, &cancellation)
+            .expect("step")
+            .complete
+        {}
         let mut proj = job.into_projection().expect("projection");
         assert_eq!(proj.get(0, &cancellation).unwrap(), RecordId::new(4)); // date
         assert_eq!(proj.get(1, &cancellation).unwrap(), RecordId::new(1)); // cherry
@@ -959,19 +979,19 @@ mod tests {
 
     #[test]
     fn sort_over_active_filter_projection() {
-        let (_fix, scratch, mut doc) = open_test_doc(
-            b"name,kind\npeach,fruit\ncarrot,vegetable\npear,fruit\nplum,fruit\n",
-        );
+        let (_fix, scratch, mut doc) =
+            open_test_doc(b"name,kind\npeach,fruit\ncarrot,vegetable\npear,fruit\nplum,fruit\n");
         let cancellation = CancellationToken::new();
 
         // Filter for "fruit"
-        let mut filter_job = LiteralQueryJob::new(
-            &doc,
-            &scratch,
-            LiteralFilter::column(1, "fruit", false),
-        )
-        .expect("filter job");
-        while !filter_job.step(&mut doc, 10, &cancellation).expect("step").complete {}
+        let mut filter_job =
+            LiteralQueryJob::new(&doc, &scratch, LiteralFilter::column(1, "fruit", false))
+                .expect("filter job");
+        while !filter_job
+            .step(&mut doc, 10, &cancellation)
+            .expect("step")
+            .complete
+        {}
         let filtered_proj = filter_job.into_projection().expect("filter projection");
         assert_eq!(filtered_proj.len(), 3); // peach (1), pear (3), plum (4)
 
@@ -984,7 +1004,11 @@ mod tests {
             SortDirection::Ascending,
         )
         .expect("sort job");
-        while !sort_job.step(&mut doc, 10, &cancellation).expect("step").complete {}
+        while !sort_job
+            .step(&mut doc, 10, &cancellation)
+            .expect("step")
+            .complete
+        {}
         let mut sorted = sort_job.into_projection().expect("sorted projection");
         assert_eq!(sorted.len(), 3);
         assert_eq!(sorted.get(0, &cancellation).unwrap(), RecordId::new(1)); // peach
@@ -1060,19 +1084,19 @@ mod tests {
 
     #[test]
     fn edit_and_undo_under_active_filter_retains_hidden_rows() {
-        let (_fix, scratch, mut doc) = open_test_doc(
-            b"item,tag\nitemA,hide\nitemB,target\nitemC,hide\n",
-        );
+        let (_fix, scratch, mut doc) =
+            open_test_doc(b"item,tag\nitemA,hide\nitemB,target\nitemC,hide\n");
         let cancellation = CancellationToken::new();
 
         // Filter for "target": should match only itemB (RecordId 2)
-        let mut filter_job = LiteralQueryJob::new(
-            &doc,
-            &scratch,
-            LiteralFilter::column(1, "target", false),
-        )
-        .unwrap();
-        while !filter_job.step(&mut doc, 10, &cancellation).unwrap().complete {}
+        let mut filter_job =
+            LiteralQueryJob::new(&doc, &scratch, LiteralFilter::column(1, "target", false))
+                .unwrap();
+        while !filter_job
+            .step(&mut doc, 10, &cancellation)
+            .unwrap()
+            .complete
+        {}
         let mut proj = filter_job.into_projection().unwrap();
         assert_eq!(proj.len(), 1);
         let target_id = proj.get(0, &cancellation).unwrap();
@@ -1086,15 +1110,33 @@ mod tests {
         .unwrap();
 
         // Verify edited value on target
-        assert_eq!(doc.record(target_id, &cancellation).unwrap().fields[0], "itemB_modified");
+        assert_eq!(
+            doc.record(target_id, &cancellation).unwrap().fields[0],
+            "itemB_modified"
+        );
         // Verify hidden rows are completely unchanged
-        assert_eq!(doc.record(RecordId::new(1), &cancellation).unwrap().fields[0], "itemA");
-        assert_eq!(doc.record(RecordId::new(3), &cancellation).unwrap().fields[0], "itemC");
+        assert_eq!(
+            doc.record(RecordId::new(1), &cancellation).unwrap().fields[0],
+            "itemA"
+        );
+        assert_eq!(
+            doc.record(RecordId::new(3), &cancellation).unwrap().fields[0],
+            "itemC"
+        );
 
         // Undo under active filter
         assert_eq!(doc.undo().unwrap(), Some(1));
-        assert_eq!(doc.record(target_id, &cancellation).unwrap().fields[0], "itemB");
-        assert_eq!(doc.record(RecordId::new(1), &cancellation).unwrap().fields[0], "itemA");
-        assert_eq!(doc.record(RecordId::new(3), &cancellation).unwrap().fields[0], "itemC");
+        assert_eq!(
+            doc.record(target_id, &cancellation).unwrap().fields[0],
+            "itemB"
+        );
+        assert_eq!(
+            doc.record(RecordId::new(1), &cancellation).unwrap().fields[0],
+            "itemA"
+        );
+        assert_eq!(
+            doc.record(RecordId::new(3), &cancellation).unwrap().fields[0],
+            "itemC"
+        );
     }
 }

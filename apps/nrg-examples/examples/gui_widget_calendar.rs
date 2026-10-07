@@ -11,9 +11,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use nrg::{
-    CalendarDate, CalendarFirstDayOfWeek, ContainerDirection, GuiError, Ui, WidgetKind,
-};
+use nrg::{CalendarDate, CalendarFirstDayOfWeek, ContainerDirection, GuiError, Ui, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),

@@ -424,43 +424,67 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
             let flow_gap = match node.direction {
                 Some(ContainerDirection::Vertical) => {
                     let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                        taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                        taffy::style::ExpandedLengthPercentage::Length(px) => {
+                            px.max(0.0).round() as i32
+                        }
                         _ => 0,
                     };
                     node.gap.or_else(|| {
                         let h = length(node.style.gap.height);
-                        if h > 0 { Some(h) } else { None }
+                        if h > 0 {
+                            Some(h)
+                        } else {
+                            None
+                        }
                     })
                 }
                 Some(ContainerDirection::Horizontal) => {
                     let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                        taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                        taffy::style::ExpandedLengthPercentage::Length(px) => {
+                            px.max(0.0).round() as i32
+                        }
                         _ => 0,
                     };
                     node.gap.or_else(|| {
                         let w = length(node.style.gap.width);
-                        if w > 0 { Some(w) } else { None }
+                        if w > 0 {
+                            Some(w)
+                        } else {
+                            None
+                        }
                     })
                 }
                 None => match node.style.flex_direction {
                     FlexDirection::Column | FlexDirection::ColumnReverse => {
                         let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                            taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                            taffy::style::ExpandedLengthPercentage::Length(px) => {
+                                px.max(0.0).round() as i32
+                            }
                             _ => 0,
                         };
                         node.gap.or_else(|| {
                             let h = length(node.style.gap.height);
-                            if h > 0 { Some(h) } else { None }
+                            if h > 0 {
+                                Some(h)
+                            } else {
+                                None
+                            }
                         })
                     }
                     _ => {
                         let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                            taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                            taffy::style::ExpandedLengthPercentage::Length(px) => {
+                                px.max(0.0).round() as i32
+                            }
                             _ => 0,
                         };
                         node.gap.or_else(|| {
                             let w = length(node.style.gap.width);
-                            if w > 0 { Some(w) } else { None }
+                            if w > 0 {
+                                Some(w)
+                            } else {
+                                None
+                            }
                         })
                     }
                 },
@@ -468,7 +492,9 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
 
             let flow_padding = node.padding.or_else(|| {
                 let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                    taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
+                    taffy::style::ExpandedLengthPercentage::Length(px) => {
+                        px.max(0.0).round() as i32
+                    }
                     _ => 0,
                 };
                 let top = length(node.style.padding.top);
@@ -515,8 +541,14 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
 
         // B-790: Forward minimum sizes to backend/Ui layout engine (B-819)
         if node.min_width.is_some() || node.min_height.is_some() {
-            let min_w = node.min_width.map(|w| w.max(0.0).round() as i32).unwrap_or(0);
-            let min_h = node.min_height.map(|h| h.max(0.0).round() as i32).unwrap_or(0);
+            let min_w = node
+                .min_width
+                .map(|w| w.max(0.0).round() as i32)
+                .unwrap_or(0);
+            let min_h = node
+                .min_height
+                .map(|h| h.max(0.0).round() as i32)
+                .unwrap_or(0);
             let _ = self.set_min_size(id, min_w, min_h);
         }
 
@@ -540,9 +572,8 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
                 length(style.padding.bottom),
                 length(style.padding.left),
             ];
-            let is_asymmetric = padding[0] != padding[1]
-                || padding[0] != padding[2]
-                || padding[0] != padding[3];
+            let is_asymmetric =
+                padding[0] != padding[1] || padding[0] != padding[2] || padding[0] != padding[3];
             if is_asymmetric && padding != [0; 4] {
                 let _ = self.backend_mut().apply_flow_padding(id, padding);
             }
@@ -1139,8 +1170,13 @@ mod tests {
             for (width, height) in [(invalid, 760.0), (1100.0, invalid)] {
                 let mut ui = Ui::new(crate::test_support::MockBackend::default());
                 let mut output = WidgetId(999);
-                let mut node = Window::new("Invalid").size(width, height).bind_id(&mut output);
-                assert!(matches!(ui.render(&mut node), Err(crate::GuiError::Backend(_))));
+                let mut node = Window::new("Invalid")
+                    .size(width, height)
+                    .bind_id(&mut output);
+                assert!(matches!(
+                    ui.render(&mut node),
+                    Err(crate::GuiError::Backend(_))
+                ));
                 assert_eq!(ui.widget_count(), 0);
                 assert!(ui.backend().created.is_empty());
                 drop(node);
@@ -1153,8 +1189,8 @@ mod tests {
     fn declarative_window_relative_sizes_and_child_lengths_keep_layout_semantics() {
         let mut ui = Ui::new(crate::test_support::MockBackend::default());
         let mut child = WidgetId(0);
-        let mut node = Window::new("Auto")
-            .child(Label::new("Child").size(80.0, 20.0).bind_id(&mut child));
+        let mut node =
+            Window::new("Auto").child(Label::new("Child").size(80.0, 20.0).bind_id(&mut child));
         let window = ui.render(&mut node).unwrap();
         assert_eq!(ui.widget(window).unwrap().size, None);
         assert_eq!(ui.widget(child).unwrap().size, None);
@@ -1664,7 +1700,9 @@ mod tests {
                 ),
         );
 
-        let _ = ui.render(&mut app).expect("render declarative spacing tree");
+        let _ = ui
+            .render(&mut app)
+            .expect("render declarative spacing tree");
 
         // Vertical container forwards padding and vertical gap.
         assert_eq!(
@@ -1905,15 +1943,26 @@ mod tests {
                 .size(400.0, 50.0)
                 .child(Button::new("Left").size(50.0, 30.0).bind_id(&mut left_btn))
                 .child(Spacer::new())
-                .child(Button::new("Right").size(50.0, 30.0).bind_id(&mut right_btn)),
+                .child(
+                    Button::new("Right")
+                        .size(50.0, 30.0)
+                        .bind_id(&mut right_btn),
+                ),
         );
 
         let root = ui.render(&mut app).expect("render spacer tree");
         drop(app);
-        ui.compute_layout(root, 400.0, 50.0).expect("compute layout");
+        ui.compute_layout(root, 400.0, 50.0)
+            .expect("compute layout");
 
-        let left_pos = ui.widget(left_btn).and_then(|w| w.position).expect("left pos");
-        let right_pos = ui.widget(right_btn).and_then(|w| w.position).expect("right pos");
+        let left_pos = ui
+            .widget(left_btn)
+            .and_then(|w| w.position)
+            .expect("left pos");
+        let right_pos = ui
+            .widget(right_btn)
+            .and_then(|w| w.position)
+            .expect("right pos");
 
         assert_eq!(left_pos.0, 0, "left button starts at 0");
         assert!(
@@ -1953,10 +2002,14 @@ mod tests {
 
         let root = ui.render(&mut app).expect("render cross axis tree");
         drop(app);
-        ui.compute_layout(root, 300.0, 100.0).expect("compute layout");
+        ui.compute_layout(root, 300.0, 100.0)
+            .expect("compute layout");
 
         let top_pos = ui.widget(top_id).and_then(|w| w.position).expect("top pos");
-        let bottom_pos = ui.widget(bottom_id).and_then(|w| w.position).expect("bottom pos");
+        let bottom_pos = ui
+            .widget(bottom_id)
+            .and_then(|w| w.position)
+            .expect("bottom pos");
 
         assert_eq!(top_pos.1, 0, "align_self: START places widget at top (y=0)");
         assert_eq!(

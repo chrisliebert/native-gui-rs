@@ -7,14 +7,14 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::e2e::{CaptureImage, CaptureTarget, Driver};
 use crate::MockBackend;
 use nrg_core::error::{GuiError, GuiResult};
 use nrg_core::events::UiEvent;
-use nrg_core::ui::{LoopFlow, Ui};
 use nrg_core::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
+use nrg_core::ui::{LoopFlow, Ui};
 use nrg_core::widgets::{AlertLevel, ContainerDirection, WidgetKind};
 use nrg_core::Rgba;
-use crate::e2e::{CaptureImage, CaptureTarget, Driver};
 
 /// Metadata and execution spec for a screenshot gallery scenario.
 #[derive(Debug, Clone)]
@@ -180,7 +180,10 @@ pub fn capture_scenario_confirm_dialog() -> GuiResult<CaptureImage> {
 pub fn capture_scenario_file_chooser() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
     let window = ui.create(WidgetKind::Window, Some("Open Project File"))?;
-    let chooser = ui.create(WidgetKind::FileChooserDialog, Some("Select Source Code (*.rs, *.toml)"))?;
+    let chooser = ui.create(
+        WidgetKind::FileChooserDialog,
+        Some("Select Source Code (*.rs, *.toml)"),
+    )?;
     ui.set_text(chooser, "C:\\Users\\cbert\\Projects\\nrg\\src\\main.rs")?;
     ui.set_layout_root(window)?;
     ui.attach(window, chooser)?;
@@ -232,7 +235,10 @@ pub fn capture_scenario_font_picker() -> GuiResult<CaptureImage> {
 /// Scenario 6: Form Validation Error State
 pub fn capture_scenario_form_validation() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
-    let window = ui.create(WidgetKind::Window, Some("Account Registration - Validation Required"))?;
+    let window = ui.create(
+        WidgetKind::Window,
+        Some("Account Registration - Validation Required"),
+    )?;
     let container = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     ui.attach(window, container)?;
@@ -247,7 +253,10 @@ pub fn capture_scenario_form_validation() -> GuiResult<CaptureImage> {
     // Name field
     let name_lbl = ui.create(WidgetKind::Label, Some("User Name: *"))?;
     let name_input = ui.create(WidgetKind::TextInput, Some("usr"))?;
-    let name_err = ui.create(WidgetKind::Label, Some("x Name must be at least 4 characters long"))?;
+    let name_err = ui.create(
+        WidgetKind::Label,
+        Some("x Name must be at least 4 characters long"),
+    )?;
     ui.attach(container, name_lbl)?;
     ui.attach(container, name_input)?;
     ui.attach(container, name_err)?;
@@ -255,7 +264,10 @@ pub fn capture_scenario_form_validation() -> GuiResult<CaptureImage> {
     // Email field
     let email_lbl = ui.create(WidgetKind::Label, Some("Email Address: *"))?;
     let email_input = ui.create(WidgetKind::TextInput, Some("developer@"))?;
-    let email_err = ui.create(WidgetKind::Label, Some("x Please enter a valid email address (e.g. dev@example.com)"))?;
+    let email_err = ui.create(
+        WidgetKind::Label,
+        Some("x Please enter a valid email address (e.g. dev@example.com)"),
+    )?;
     ui.attach(container, email_lbl)?;
     ui.attach(container, email_input)?;
     ui.attach(container, email_err)?;
@@ -275,7 +287,10 @@ pub fn capture_scenario_form_validation() -> GuiResult<CaptureImage> {
 /// Scenario 7: Multi-State Tabs
 pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
-    let window = ui.create(WidgetKind::Window, Some("System Configuration - Advanced Settings"))?;
+    let window = ui.create(
+        WidgetKind::Window,
+        Some("System Configuration - Advanced Settings"),
+    )?;
     let container = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     ui.attach(window, container)?;
@@ -315,10 +330,16 @@ pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
         WidgetKind::Label,
         Some("Hardware Acceleration & Diagnostics Subsystem:"),
     )?;
-    let chk_gpu = ui.create(WidgetKind::Checkbox, Some("Enable High-DPI Vulkan Compositor"))?;
+    let chk_gpu = ui.create(
+        WidgetKind::Checkbox,
+        Some("Enable High-DPI Vulkan Compositor"),
+    )?;
     ui.set_checked(chk_gpu, true)?;
 
-    let chk_logs = ui.create(WidgetKind::Checkbox, Some("Verbose Ring Buffer Event Tracing"))?;
+    let chk_logs = ui.create(
+        WidgetKind::Checkbox,
+        Some("Verbose Ring Buffer Event Tracing"),
+    )?;
     ui.set_checked(chk_logs, true)?;
 
     let slider_lbl = ui.create(WidgetKind::Label, Some("Memory Pool Size: 512 MB"))?;
@@ -365,7 +386,9 @@ pub fn capture_scenario_by_id(id: &str) -> GuiResult<CaptureImage> {
 }
 
 /// Runs all standard gallery scenarios and writes PNG captures to `output_dir`.
-pub fn run_all_gallery_captures(output_dir: impl AsRef<Path>) -> GuiResult<Vec<GalleryCaptureResult>> {
+pub fn run_all_gallery_captures(
+    output_dir: impl AsRef<Path>,
+) -> GuiResult<Vec<GalleryCaptureResult>> {
     let out_dir = output_dir.as_ref();
     std::fs::create_dir_all(out_dir)
         .map_err(|e| GuiError::Backend(format!("e2e.gallery: failed to create output dir: {e}")))?;

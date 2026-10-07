@@ -29,7 +29,6 @@
 use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 
-
 use crate::widgets::Color;
 
 /// Stable identifier for one node in a [`PropertyModel`].

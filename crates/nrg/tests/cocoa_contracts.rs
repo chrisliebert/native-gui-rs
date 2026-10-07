@@ -74,16 +74,26 @@ fn main() {
     cocoa_run_loop_wake_contract(&mut ui);
 }
 
-#[cfg(all(target_os = "macos", feature = "cocoa-backend", feature = "declarative"))]
+#[cfg(all(
+    target_os = "macos",
+    feature = "cocoa-backend",
+    feature = "declarative"
+))]
 fn cocoa_declarative_window_size_contract(ui: &mut Ui<MacosBackend>) {
     use nrg::declarative::{DeclarativeUi, Window};
 
     let window = ui
         .render(&mut Window::new("Declarative Size Contract").size(1100.0, 760.0))
         .expect("render explicitly sized window");
-    assert_eq!(ui.backend().native_window_content_size(window), Some((1100, 760)));
+    assert_eq!(
+        ui.backend().native_window_content_size(window),
+        Some((1100, 760))
+    );
     ui.show(window).expect("show sized window");
-    assert_eq!(ui.backend().native_window_content_size(window), Some((1100, 760)));
+    assert_eq!(
+        ui.backend().native_window_content_size(window),
+        Some((1100, 760))
+    );
     ui.remove(window).expect("remove sized window");
     eprintln!("PASS Cocoa declarative client size 1100x760 before/after show");
 }

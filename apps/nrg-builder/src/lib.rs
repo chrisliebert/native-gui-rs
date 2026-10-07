@@ -33,7 +33,7 @@ pub use wysiwyg::{
 
 // Public convenience re-exports for consumers that only need the high-level types.
 pub use nrg::WidgetKind;
-pub use taffy::prelude::Size;  // used by LayoutProps
+pub use taffy::prelude::Size; // used by LayoutProps
 
 #[cfg(test)]
 mod tests {
@@ -42,13 +42,25 @@ mod tests {
     #[test]
     fn library_smoke() {
         let shell = EditorShell::new("Test Document");
-        assert!(!shell.is_dirty(), "Newly initialized shell must not be dirty");
-        assert!(shell.selected.is_none(), "Newly initialized shell has no selection");
+        assert!(
+            !shell.is_dirty(),
+            "Newly initialized shell must not be dirty"
+        );
+        assert!(
+            shell.selected.is_none(),
+            "Newly initialized shell has no selection"
+        );
         assert_eq!(shell.doc.nodes.len(), 1, "Root document has one node");
-        let root = shell.doc.window_node().expect("Root window node must exist");
+        let root = shell
+            .doc
+            .window_node()
+            .expect("Root window node must exist");
         assert_eq!(root.kind, WidgetKind::Window);
 
         let errors = validate_structure(&shell.doc);
-        assert!(errors.is_empty(), "Fresh default document has zero validation errors");
+        assert!(
+            errors.is_empty(),
+            "Fresh default document has zero validation errors"
+        );
     }
 }

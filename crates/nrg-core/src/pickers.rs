@@ -21,7 +21,6 @@
 
 use std::fmt;
 
-
 use crate::widgets::Color;
 
 /// Serde default for the `true`-by-default preference flags.

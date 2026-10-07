@@ -12,9 +12,7 @@
 
 #![allow(dead_code)]
 
-use nrg::{
-    Backend, Color, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
-};
+use nrg::{Backend, Color, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 /// Widgets created by [`KeyboardDemo::build`].
 #[derive(Debug, Clone, Copy)]

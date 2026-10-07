@@ -108,16 +108,30 @@ impl std::fmt::Display for GuardedRenameError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::DirectoryNotFound(p) => write!(f, "Directory not found: {}", p.display()),
-            Self::DirectoryNotAbsolute(p) => write!(f, "Directory path must be absolute: {}", p.display()),
-            Self::SymlinkRejected(p) => write!(f, "Refusing symlink component or file: {}", p.display()),
+            Self::DirectoryNotAbsolute(p) => {
+                write!(f, "Directory path must be absolute: {}", p.display())
+            }
+            Self::SymlinkRejected(p) => {
+                write!(f, "Refusing symlink component or file: {}", p.display())
+            }
             Self::InvalidFileName(name) => write!(f, "Invalid file name: {name}"),
             Self::SourceNotFound(name) => write!(f, "Source file not found: {name}"),
             Self::DestinationAlreadyExists(name) => write!(f, "Destination already exists: {name}"),
-            Self::SourceIdentityMismatch { expected, actual, path } => {
-                write!(f, "Source identity mismatch for {}: expected {expected:?}, actual {actual:?}", path.display())
+            Self::SourceIdentityMismatch {
+                expected,
+                actual,
+                path,
+            } => {
+                write!(
+                    f,
+                    "Source identity mismatch for {}: expected {expected:?}, actual {actual:?}",
+                    path.display()
+                )
             }
             Self::SourceReplaced(msg) => write!(f, "Source replaced concurrently: {msg}"),
-            Self::DirectoryIdentityMismatch => write!(f, "Directory handle identity changed during operation"),
+            Self::DirectoryIdentityMismatch => {
+                write!(f, "Directory handle identity changed during operation")
+            }
             Self::CycleRequiresStaging => write!(f, "Cycle or swap detected without staging"),
             Self::JournalError(msg) => write!(f, "Journal error: {msg}"),
             Self::RecoveryFailed(msg) => write!(f, "Recovery failed: {msg}"),
@@ -208,7 +222,11 @@ impl AnchoredDirectory {
     /// Windows uses `MoveFileExW(..., ..., 0)` (which fails on existing destinations).
     ///
     /// Never uses `exists() + rename()`, `hard-link + unlink`, or `remove + rename`.
-    pub fn rename_no_replace(&self, source_name: &str, destination_name: &str) -> Result<(), GuardedRenameError> {
+    pub fn rename_no_replace(
+        &self,
+        source_name: &str,
+        destination_name: &str,
+    ) -> Result<(), GuardedRenameError> {
         validate_name(source_name).map_err(|e| GuardedRenameError::InvalidFileName(e.0))?;
         validate_name(destination_name).map_err(|e| GuardedRenameError::InvalidFileName(e.0))?;
 
@@ -259,9 +277,12 @@ impl AnchoredDirectory {
 
             let err = io::Error::last_os_error();
             match err.raw_os_error() {
-                Some(17) | Some(39) => Err(GuardedRenameError::DestinationAlreadyExists(destination_name.into())), // EEXIST, ENOTEMPTY
+                Some(17) | Some(39) => Err(GuardedRenameError::DestinationAlreadyExists(
+                    destination_name.into(),
+                )), // EEXIST, ENOTEMPTY
                 Some(2) => Err(GuardedRenameError::SourceNotFound(source_name.into())), // ENOENT
-                Some(38) | Some(22) => Err(GuardedRenameError::UnsupportedCapability(format!( // ENOSYS, EINVAL
+                Some(38) | Some(22) => Err(GuardedRenameError::UnsupportedCapability(format!(
+                    // ENOSYS, EINVAL
                     "RENAME_NOREPLACE not supported on filesystem: {err}"
                 ))),
                 _ => Err(GuardedRenameError::Io(err.to_string())),
@@ -290,13 +311,7 @@ impl AnchoredDirectory {
             let dir_fd = self.dir_file.as_raw_fd();
 
             let ret = unsafe {
-                renameatx_np(
-                    dir_fd,
-                    c_src.as_ptr(),
-                    dir_fd,
-                    c_dst.as_ptr(),
-                    RENAME_EXCL,
-                )
+                renameatx_np(dir_fd, c_src.as_ptr(), dir_fd, c_dst.as_ptr(), RENAME_EXCL)
             };
 
             if ret == 0 {
@@ -305,9 +320,12 @@ impl AnchoredDirectory {
 
             let err = io::Error::last_os_error();
             match err.raw_os_error() {
-                Some(17) => Err(GuardedRenameError::DestinationAlreadyExists(destination_name.into())),
+                Some(17) => Err(GuardedRenameError::DestinationAlreadyExists(
+                    destination_name.into(),
+                )),
                 Some(2) => Err(GuardedRenameError::SourceNotFound(source_name.into())),
-                Some(78) => Err(GuardedRenameError::UnsupportedCapability(format!( // ENOSYS
+                Some(78) => Err(GuardedRenameError::UnsupportedCapability(format!(
+                    // ENOSYS
                     "renameatx_np not supported: {err}"
                 ))),
                 _ => Err(GuardedRenameError::Io(err.to_string())),
@@ -318,8 +336,20 @@ impl AnchoredDirectory {
         {
             use std::os::windows::ffi::OsStrExt;
 
-            let src_path: Vec<u16> = self.path.join(source_name).as_os_str().encode_wide().chain(Some(0)).collect();
-            let dst_path: Vec<u16> = self.path.join(destination_name).as_os_str().encode_wide().chain(Some(0)).collect();
+            let src_path: Vec<u16> = self
+                .path
+                .join(source_name)
+                .as_os_str()
+                .encode_wide()
+                .chain(Some(0))
+                .collect();
+            let dst_path: Vec<u16> = self
+                .path
+                .join(destination_name)
+                .as_os_str()
+                .encode_wide()
+                .chain(Some(0))
+                .collect();
 
             extern "system" {
                 fn MoveFileExW(
@@ -337,7 +367,9 @@ impl AnchoredDirectory {
 
             let err = unsafe { GetLastError() };
             match err {
-                183 | 80 => Err(GuardedRenameError::DestinationAlreadyExists(destination_name.into())), // ERROR_ALREADY_EXISTS, ERROR_FILE_EXISTS
+                183 | 80 => Err(GuardedRenameError::DestinationAlreadyExists(
+                    destination_name.into(),
+                )), // ERROR_ALREADY_EXISTS, ERROR_FILE_EXISTS
                 2 | 3 => Err(GuardedRenameError::SourceNotFound(source_name.into())), // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND
                 _ => Err(GuardedRenameError::Io(format!("MoveFileExW error {err}"))),
             }
@@ -374,7 +406,9 @@ impl AnchoredDirectory {
             return Err(GuardedRenameError::SymlinkRejected(src_path));
         }
         if !meta_before.is_file() {
-            return Err(GuardedRenameError::Io(format!("{source_name} is not a regular file")));
+            return Err(GuardedRenameError::Io(format!(
+                "{source_name} is not a regular file"
+            )));
         }
 
         let identity_before = FileIdentity::from_metadata(&meta_before).ok_or_else(|| {
@@ -473,7 +507,11 @@ impl RenameJournal {
     }
 
     /// Durably writes and flushes this journal and parent directory to disk.
-    pub fn flush_to(&self, journal_path: &Path, dir: &AnchoredDirectory) -> Result<(), GuardedRenameError> {
+    pub fn flush_to(
+        &self,
+        journal_path: &Path,
+        dir: &AnchoredDirectory,
+    ) -> Result<(), GuardedRenameError> {
         let content = serde_json::to_string_pretty(self)
             .map_err(|e| GuardedRenameError::JournalError(e.to_string()))?;
 
@@ -482,7 +520,12 @@ impl RenameJournal {
             .create(true)
             .truncate(true)
             .open(journal_path)
-            .map_err(|e| GuardedRenameError::JournalError(format!("Open journal {}: {e}", journal_path.display())))?;
+            .map_err(|e| {
+                GuardedRenameError::JournalError(format!(
+                    "Open journal {}: {e}",
+                    journal_path.display()
+                ))
+            })?;
 
         file.write_all(content.as_bytes())
             .map_err(|e| GuardedRenameError::JournalError(format!("Write journal: {e}")))?;
@@ -502,7 +545,10 @@ impl RenameJournal {
     }
 
     /// Removes the journal and flushes directory.
-    pub fn remove_journal(journal_path: &Path, dir: &AnchoredDirectory) -> Result<(), GuardedRenameError> {
+    pub fn remove_journal(
+        journal_path: &Path,
+        dir: &AnchoredDirectory,
+    ) -> Result<(), GuardedRenameError> {
         if journal_path.exists() {
             fs::remove_file(journal_path)
                 .map_err(|e| GuardedRenameError::JournalError(format!("Remove journal: {e}")))?;
@@ -549,7 +595,8 @@ impl<'a> GuardedRenameEngine<'a> {
 
         // 1. Initial validation and identity capture.
         let mut journal_items = Vec::with_capacity(mappings.len());
-        let all_sources: std::collections::HashSet<&str> = mappings.iter().map(|(s, _)| s.as_str()).collect();
+        let all_sources: std::collections::HashSet<&str> =
+            mappings.iter().map(|(s, _)| s.as_str()).collect();
 
         for (i, (src, dst)) in mappings.iter().enumerate() {
             validate_name(src).map_err(|e| GuardedRenameError::InvalidFileName(e.0))?;
@@ -593,7 +640,10 @@ impl<'a> GuardedRenameEngine<'a> {
             if let Some(stage_name) = stage {
                 let orig_name = journal.items[i].original_name.clone();
                 let identity = journal.items[i].identity;
-                match self.directory.guarded_rename_step(&orig_name, &stage_name, identity) {
+                match self
+                    .directory
+                    .guarded_rename_step(&orig_name, &stage_name, identity)
+                {
                     Ok(new_id) => {
                         journal.items[i].identity = Some(new_id);
                         journal.items[i].status = ItemStatus::Staged;
@@ -630,7 +680,10 @@ impl<'a> GuardedRenameEngine<'a> {
                 continue;
             }
 
-            match self.directory.guarded_rename_step(&current_name, &dest_name, identity) {
+            match self
+                .directory
+                .guarded_rename_step(&current_name, &dest_name, identity)
+            {
                 Ok(new_id) => {
                     journal.items[i].identity = Some(new_id);
                     journal.items[i].status = ItemStatus::Committed;
@@ -669,13 +722,20 @@ impl<'a> GuardedRenameEngine<'a> {
 
             if let Some(current) = current_name {
                 if current != &item.original_name {
-                    match self.directory.guarded_rename_step(current, &item.original_name, item.identity) {
+                    match self.directory.guarded_rename_step(
+                        current,
+                        &item.original_name,
+                        item.identity,
+                    ) {
                         Ok(id) => {
                             item.identity = Some(id);
                             item.status = ItemStatus::RolledBack;
                         }
                         Err(e) => {
-                            errors.push(format!("Failed to rollback {} -> {}: {e}", current, item.original_name));
+                            errors.push(format!(
+                                "Failed to rollback {} -> {}: {e}",
+                                current, item.original_name
+                            ));
                         }
                     }
                 } else {
@@ -714,13 +774,20 @@ impl<'a> GuardedRenameEngine<'a> {
         for item in journal.items.iter_mut().rev() {
             let src_original = self.directory.path().join(&item.original_name);
             let src_dest = self.directory.path().join(&item.destination_name);
-            let src_stage = item.stage_name.as_ref().map(|s| self.directory.path().join(s));
+            let src_stage = item
+                .stage_name
+                .as_ref()
+                .map(|s| self.directory.path().join(s));
 
             // Check where the file currently resides.
             if let Some(stage) = &src_stage {
                 if stage.exists() {
                     let stage_name = item.stage_name.as_ref().unwrap();
-                    match self.directory.guarded_rename_step(stage_name, &item.original_name, item.identity) {
+                    match self.directory.guarded_rename_step(
+                        stage_name,
+                        &item.original_name,
+                        item.identity,
+                    ) {
                         Ok(_) => restored += 1,
                         Err(e) => errors.push(format!("Restore stage {stage_name}: {e}")),
                     }
@@ -729,9 +796,16 @@ impl<'a> GuardedRenameEngine<'a> {
             }
 
             if src_dest.exists() && item.destination_name != item.original_name {
-                match self.directory.guarded_rename_step(&item.destination_name, &item.original_name, item.identity) {
+                match self.directory.guarded_rename_step(
+                    &item.destination_name,
+                    &item.original_name,
+                    item.identity,
+                ) {
                     Ok(_) => restored += 1,
-                    Err(e) => errors.push(format!("Restore destination {}: {e}", item.destination_name)),
+                    Err(e) => errors.push(format!(
+                        "Restore destination {}: {e}",
+                        item.destination_name
+                    )),
                 }
             } else if src_original.exists() {
                 committed += 1;

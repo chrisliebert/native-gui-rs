@@ -98,10 +98,8 @@ fn main() {
     for role in IconRole::ALL {
         for size in IconSize::ALL {
             for mode in [ThemeMode::Light, ThemeMode::Dark] {
-                let first =
-                    nrg::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
-                let second =
-                    nrg::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
+                let first = nrg::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
+                let second = nrg::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
                 coverage &= first.width == size.pixels() * PREVIEW_SCALE
                     && first.height == size.pixels() * PREVIEW_SCALE
                     && first.has_visible_pixels()

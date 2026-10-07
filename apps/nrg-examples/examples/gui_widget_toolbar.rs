@@ -161,60 +161,65 @@ fn main() {
     // NGRS_WIDGET_TOOLBAR_AUTOCLOSE_MS (or the shared
     // NGRS_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
-    platform_backend::run_until_closed_with(&mut ui, &autoclose, |ui, event| -> GuiResult<LoopFlow> {
-        let message = match event {
-            UiEvent::ToolActivated { tool_id, .. } => format!("activated {tool_id}"),
-            UiEvent::ToolToggled {
-                tool_id, checked, ..
-            } => format!("{tool_id} toggled {checked}"),
-            UiEvent::ToolDropdown { tool_id, .. } => {
-                format!("{tool_id} requested its menu")
-            }
-            UiEvent::ToolHovered { tool_id, .. } => match tool_id {
-                Some(tool_id) => format!("hovering {tool_id}"),
-                None => "pointer left the toolbar".to_owned(),
-            },
-            UiEvent::ToolContext { tool_id, .. } => format!("context menu for {tool_id}"),
-            UiEvent::Clicked { widget_id } => {
-                if widget_id == check_left {
-                    let changes = ui.set_tool_state(toolbar, ToolId(10), true)?;
-                    format!("programmatic check changed {} tool(s)", changes.len())
-                } else if widget_id == toggle_bold {
-                    bold_checked = !bold_checked;
-                    let changes = ui.set_tool_state(toolbar, ToolId(20), bold_checked)?;
-                    format!("Bold set to {bold_checked} ({})", changes.len())
-                } else if widget_id == disable_new {
-                    new_enabled = !new_enabled;
-                    ui.update_tool(
-                        toolbar,
-                        ToolId(1),
-                        ToolUpdate::new().with_enabled(new_enabled),
-                    )?;
-                    format!("New {}", if new_enabled { "enabled" } else { "disabled" })
-                } else if widget_id == vertical {
-                    if let Some(vertical_toolbar) = vertical_toolbar {
-                        vertical_shown = !vertical_shown;
-                        if vertical_shown {
-                            ui.hide(toolbar)?;
-                            ui.show(vertical_toolbar)?;
-                            "vertical toolbar shown (created with the orientation set)".to_owned()
+    platform_backend::run_until_closed_with(
+        &mut ui,
+        &autoclose,
+        |ui, event| -> GuiResult<LoopFlow> {
+            let message = match event {
+                UiEvent::ToolActivated { tool_id, .. } => format!("activated {tool_id}"),
+                UiEvent::ToolToggled {
+                    tool_id, checked, ..
+                } => format!("{tool_id} toggled {checked}"),
+                UiEvent::ToolDropdown { tool_id, .. } => {
+                    format!("{tool_id} requested its menu")
+                }
+                UiEvent::ToolHovered { tool_id, .. } => match tool_id {
+                    Some(tool_id) => format!("hovering {tool_id}"),
+                    None => "pointer left the toolbar".to_owned(),
+                },
+                UiEvent::ToolContext { tool_id, .. } => format!("context menu for {tool_id}"),
+                UiEvent::Clicked { widget_id } => {
+                    if widget_id == check_left {
+                        let changes = ui.set_tool_state(toolbar, ToolId(10), true)?;
+                        format!("programmatic check changed {} tool(s)", changes.len())
+                    } else if widget_id == toggle_bold {
+                        bold_checked = !bold_checked;
+                        let changes = ui.set_tool_state(toolbar, ToolId(20), bold_checked)?;
+                        format!("Bold set to {bold_checked} ({})", changes.len())
+                    } else if widget_id == disable_new {
+                        new_enabled = !new_enabled;
+                        ui.update_tool(
+                            toolbar,
+                            ToolId(1),
+                            ToolUpdate::new().with_enabled(new_enabled),
+                        )?;
+                        format!("New {}", if new_enabled { "enabled" } else { "disabled" })
+                    } else if widget_id == vertical {
+                        if let Some(vertical_toolbar) = vertical_toolbar {
+                            vertical_shown = !vertical_shown;
+                            if vertical_shown {
+                                ui.hide(toolbar)?;
+                                ui.show(vertical_toolbar)?;
+                                "vertical toolbar shown (created with the orientation set)"
+                                    .to_owned()
+                            } else {
+                                ui.hide(vertical_toolbar)?;
+                                ui.show(toolbar)?;
+                                "horizontal toolbar restored".to_owned()
+                            }
                         } else {
-                            ui.hide(vertical_toolbar)?;
-                            ui.show(toolbar)?;
-                            "horizontal toolbar restored".to_owned()
+                            "vertical toolbar is unsupported on this platform".to_owned()
                         }
                     } else {
-                        "vertical toolbar is unsupported on this platform".to_owned()
+                        return Ok(LoopFlow::Continue);
                     }
-                } else {
-                    return Ok(LoopFlow::Continue);
                 }
-            }
-            _ => return Ok(LoopFlow::Continue),
-        };
-        ui.set_text(status, &message)?;
-        Ok(LoopFlow::Continue)
-    })
+                _ => return Ok(LoopFlow::Continue),
+            };
+            ui.set_text(status, &message)?;
+            Ok(LoopFlow::Continue)
+        },
+    )
     .expect("event loop should run");
 }
 

@@ -67,15 +67,15 @@ pub mod backend_support;
 pub mod bindings;
 #[cfg(feature = "declarative")]
 pub mod declarative;
-pub mod drag;
 pub mod displays;
+pub mod drag;
 pub mod error;
 pub mod events;
 
 pub mod focus;
-pub mod image_resource;
 #[cfg(feature = "i18n")]
 pub mod i18n;
+pub mod image_resource;
 pub mod menus;
 pub mod motion;
 pub mod pickers;
@@ -89,9 +89,9 @@ pub mod toolbar;
 pub mod tray;
 pub mod ui;
 pub mod widgets;
-pub mod windowing;
 #[cfg(feature = "window-state")]
 pub mod window_state;
+pub mod windowing;
 
 pub use access::{AccessibilitySpec, AccessibilityState, AccessibleAction, AccessibleRole};
 pub use advanced::{
@@ -112,11 +112,11 @@ pub use bindings::Bindings;
 pub use displays::{logical_pointer_projection, DisplayCapabilities};
 #[cfg(feature = "displays")]
 pub use displays::{DisplayInfo, DisplayRect};
-pub use error::{GuiError, GuiResult};
 pub use drag::{
     DragCapabilities, DragPayload, DragPayloadKind, DragSessionId, DragSourceOptions,
     DragTargetOptions, DropCancelReason, DropEffect, MAX_DRAG_PAYLOAD_BYTES,
 };
+pub use error::{GuiError, GuiResult};
 pub use events::{AccessibleNotification, UiEvent};
 pub use focus::{default_focusable, is_focusable};
 pub use image_resource::{
@@ -138,8 +138,8 @@ pub use properties::{
 pub use routes::Routes;
 pub use taffy;
 pub use theme::{
-    HighContrastPreset, Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing,
-    ThemeTypography,
+    HighContrastPreset, Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride,
+    ThemeSpacing, ThemeTypography,
 };
 pub use timer::{TimerCapabilities, TimerFire, TimerId, TimerSpec, TimerStopPolicy};
 pub use toolbar::{
@@ -147,7 +147,9 @@ pub use toolbar::{
     ToolbarOrientation,
 };
 pub use tray::{TrayEvent, TrayIconId, TrayIconSpec};
-pub use ui::{Backend, Capability, InputMode, LoopFlow, Operation, RunStop, Ui, VulkanCanvasHandle};
+pub use ui::{
+    Backend, Capability, InputMode, LoopFlow, Operation, RunStop, Ui, VulkanCanvasHandle,
+};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
@@ -155,14 +157,14 @@ pub use widgets::{
     ImageFit, LabelAlignment, LabelWrap, LabelWrapMode, RichTextImage, RowDelta, RowKey, RowSet,
     TextRun, TextStyle, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
-pub use windowing::{
-    AnchorEdge, PopupDismissReason, ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy,
-    WindowOptions, WindowPlacement, WindowRole, WindowShape,
-};
 #[cfg(feature = "window-state")]
 pub use window_state::{
     clamp_to_displays, get_window_state_path, load_window_geometry_from_path,
     save_window_geometry_to_path, RectGeometry, WindowGeometry, WindowShowState,
+};
+pub use windowing::{
+    AnchorEdge, PopupDismissReason, ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy,
+    WindowOptions, WindowPlacement, WindowRole, WindowShape,
 };
 
 // ---------------------------------------------------------------------------

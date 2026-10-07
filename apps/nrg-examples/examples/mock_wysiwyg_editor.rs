@@ -16,7 +16,8 @@ fn main() {
     // markdown from the table (run from the workspace root).
     if std::env::args().any(|arg| arg == "--coverage") {
         let path = std::path::Path::new("docs/design/wysiwyg-coverage.md");
-        std::fs::write(path, nrg_builder::wysiwyg::coverage::markdown()).expect("write coverage ledger");
+        std::fs::write(path, nrg_builder::wysiwyg::coverage::markdown())
+            .expect("write coverage ledger");
         println!("wrote {}", path.display());
         return;
     }
@@ -651,8 +652,7 @@ fn main() {
     // kinds, effective text, geometry, and parent structure per node.
     {
         let mut conv = EditorShell::new("Converge");
-        let mut conv_ui =
-            nrg::Ui::new(nrg::backend::mock::MockBackend::default());
+        let mut conv_ui = nrg::Ui::new(nrg::backend::mock::MockBackend::default());
         let mut conv_session = PreviewSession::open(&mut conv_ui, &conv.doc).expect("open");
         conv.arm(WidgetKind::Container);
         let container_command = conv.pointer_down((0, 0)).expect("container placed");
@@ -674,10 +674,9 @@ fn main() {
             .refresh(&mut conv_ui, &conv.doc, &batch.commands)
             .expect("text refresh");
 
-        let mut oracle_ui =
-            nrg::Ui::new(nrg::backend::mock::MockBackend::default());
-        let oracle_ids =
-            nrg_builder::wysiwyg::preview::apply_preview(&mut oracle_ui, &conv.doc).expect("oracle");
+        let mut oracle_ui = nrg::Ui::new(nrg::backend::mock::MockBackend::default());
+        let oracle_ids = nrg_builder::wysiwyg::preview::apply_preview(&mut oracle_ui, &conv.doc)
+            .expect("oracle");
         assert_eq!(conv_session.node_count(), conv.doc.nodes.len());
         for node in &conv.doc.nodes {
             let live_widget = conv_session.widget_id(node.id).expect("projected");
@@ -872,8 +871,7 @@ fn main() {
         assert_eq!(gallery.active_shell().doc, document);
         let saved = json::save(&document).expect("template passes the design schema");
         assert_eq!(json::load(&saved).expect("template reloads"), document);
-        let mut template_ui =
-            nrg::Ui::new(nrg::backend::mock::MockBackend::default());
+        let mut template_ui = nrg::Ui::new(nrg::backend::mock::MockBackend::default());
         let ids = nrg_builder::wysiwyg::preview::apply_preview(&mut template_ui, &document)
             .expect("template previews on Mock");
         assert_eq!(ids.len(), document.nodes.len());
@@ -910,8 +908,7 @@ fn main() {
     assert_eq!(localizer.trn(keys::STATUS_SUMMARY_TABS, 3), "3 Tabs");
 
     // A live widget re-renders from the catalog on switch (the GUI's path).
-    let mut locale_ui =
-        nrg::Ui::new(nrg::backend::mock::MockBackend::default());
+    let mut locale_ui = nrg::Ui::new(nrg::backend::mock::MockBackend::default());
     let undo_label = locale_ui
         .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_UNDO)))
         .expect("button creates");

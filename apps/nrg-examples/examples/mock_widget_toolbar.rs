@@ -230,8 +230,8 @@ fn main() {
     )
     .expect("patch New");
     let patched = ui.widget(toolbar).expect("toolbar spec");
-    let new_tool = nrg::toolbar::find_tool(&patched.toolbar_items, ToolId(1))
-        .expect("New is still present");
+    let new_tool =
+        nrg::toolbar::find_tool(&patched.toolbar_items, ToolId(1)).expect("New is still present");
     assert_eq!(new_tool.label, "New file");
     assert_eq!(new_tool.tooltip.as_deref(), Some("Create a document"));
     assert_eq!(new_tool.icon, Some(IconRole::Refresh));

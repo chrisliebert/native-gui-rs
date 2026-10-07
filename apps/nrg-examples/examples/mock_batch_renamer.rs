@@ -15,8 +15,8 @@
 mod batch_renamer;
 
 use batch_renamer::guarded::{
-    AnchoredDirectory, FileIdentity, GuardedRenameEngine, GuardedRenameError,
-    ItemStatus, JournalItem, JournalPhase, RenameJournal,
+    AnchoredDirectory, FileIdentity, GuardedRenameEngine, GuardedRenameError, ItemStatus,
+    JournalItem, JournalPhase, RenameJournal,
 };
 use batch_renamer::shell::RenamerApp;
 use batch_renamer::{preview_targets, scan};
@@ -102,7 +102,10 @@ fn test_anchored_directory_rejects_symlinks() {
     let anchored = AnchoredDirectory::open(&sub);
     assert!(anchored.is_ok(), "Normal directory must be accepted");
     let anchored = anchored.unwrap();
-    assert_eq!(anchored.identity(), FileIdentity::from_path_no_follow(&sub).unwrap());
+    assert_eq!(
+        anchored.identity(),
+        FileIdentity::from_path_no_follow(&sub).unwrap()
+    );
 
     #[cfg(unix)]
     {
@@ -176,12 +179,18 @@ fn test_source_identity_verification_detects_replaced_source() {
     f2.sync_all().expect("sync replacement");
 
     let id_second = FileIdentity::from_path_no_follow(&src_path).expect("get second identity");
-    assert_ne!(id_first, id_second, "Test fixture requires distinct inode for replacement");
+    assert_ne!(
+        id_first, id_second,
+        "Test fixture requires distinct inode for replacement"
+    );
 
     // Attempt guarded rename step expecting id_first.
     let step_res = anchored.guarded_rename_step("original.txt", "renamed.txt", Some(id_first));
     assert!(
-        matches!(step_res, Err(GuardedRenameError::SourceIdentityMismatch { .. })),
+        matches!(
+            step_res,
+            Err(GuardedRenameError::SourceIdentityMismatch { .. })
+        ),
         "Must detect source identity mismatch when replaced: {:?}",
         step_res
     );
@@ -259,7 +268,10 @@ fn test_rollback_on_destination_conflict() {
     // After rollback, file1 must be back at file1.txt, and blocked.txt untouched.
     assert_eq!(fs::read(fix.path().join("file1.txt")).unwrap(), b"data1");
     assert_eq!(fs::read(fix.path().join("file2.txt")).unwrap(), b"data2");
-    assert_eq!(fs::read(fix.path().join("blocked.txt")).unwrap(), b"unrelated collision");
+    assert_eq!(
+        fs::read(fix.path().join("blocked.txt")).unwrap(),
+        b"unrelated collision"
+    );
     assert!(!fix.path().join("new1.txt").exists());
 }
 
@@ -370,8 +382,14 @@ fn test_preview_execute_guarded_swaps_and_cycles() {
 
     let res = plan.execute_guarded(|| false).expect("execute swap");
     assert_eq!(res.len(), 2);
-    assert_eq!(fs::read(fix.path().join("swap1.txt")).unwrap(), b"content 2");
-    assert_eq!(fs::read(fix.path().join("swap2.txt")).unwrap(), b"content 1");
+    assert_eq!(
+        fs::read(fix.path().join("swap1.txt")).unwrap(),
+        b"content 2"
+    );
+    assert_eq!(
+        fs::read(fix.path().join("swap2.txt")).unwrap(),
+        b"content 1"
+    );
 
     // Cycle test: c1 -> c2 -> c3 -> c1
     let mut fix2 = TempFixture::new();

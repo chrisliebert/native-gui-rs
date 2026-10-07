@@ -69,7 +69,10 @@ fn ui_installed_windowed_model_misses_then_serves_through_the_drain_handle() {
     // B-870/B-871 invariants hold on the windowed path: no row matrix, no
     // row writes, and the model is retained as a model.
     assert!(
-        ui.widget(grid).expect("manager spec").data_grid_rows.is_empty(),
+        ui.widget(grid)
+            .expect("manager spec")
+            .data_grid_rows
+            .is_empty(),
         "a windowed model must not populate WidgetSpec::data_grid_rows"
     );
     assert_eq!(ui.backend().row_writes.get(&grid).copied().unwrap_or(0), 0);
@@ -111,7 +114,11 @@ fn paint_pass_reads_only_the_pinned_visible_band_and_dedupes_requests() {
     assert_eq!(handle.misses(), 10);
     assert_eq!(handle.fetches_requested(), 5);
     assert_eq!(repaints.count(), 5);
-    assert_eq!(producer.observed_requests().len(), 0, "requests wait to be served");
+    assert_eq!(
+        producer.observed_requests().len(),
+        0,
+        "requests wait to be served"
+    );
 
     producer.set_default_cells(|row| vec![format!("r{row}c0"), format!("r{row}c1")]);
     assert_eq!(producer.serve_pending(&handle).len(), 5);
@@ -129,7 +136,10 @@ fn paint_pass_reads_only_the_pinned_visible_band_and_dedupes_requests() {
     assert_eq!(handle.fetches_requested(), 5);
     assert_eq!(repaints.count(), 5);
     assert_eq!(handle.evictions(), 0);
-    assert_eq!(producer.observed_requests().to_vec(), vec![120, 121, 122, 123, 124]);
+    assert_eq!(
+        producer.observed_requests().to_vec(),
+        vec![120, 121, 122, 123, 124]
+    );
 }
 
 #[test]
@@ -182,7 +192,11 @@ fn replacing_the_model_closes_the_old_request_channel_fail_closed() {
         vec![5],
         "the in-flight request drained at close"
     );
-    assert_eq!(first_repaints.count(), 1, "a dead model signals nothing more");
+    assert_eq!(
+        first_repaints.count(),
+        1,
+        "a dead model signals nothing more"
+    );
 
     // The replacement is independent: its own request/apply path works.
     assert_eq!(

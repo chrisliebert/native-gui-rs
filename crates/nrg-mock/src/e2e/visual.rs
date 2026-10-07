@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use nrg_core::error::{GuiError, GuiResult};
 use crate::e2e::{CaptureImage, Locator};
+use nrg_core::error::{GuiError, GuiResult};
 
 /// A 2D pixel rectangle used for visual assertions, masks, and diff bounds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -21,7 +21,12 @@ pub struct Rect {
 impl Rect {
     /// Creates a new rectangle.
     pub const fn new(x: u32, y: u32, width: u32, height: u32) -> Self {
-        Self { x, y, width, height }
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 
     /// Returns `true` if the rectangle contains the given pixel coordinate `(px, py)`.
@@ -362,12 +367,16 @@ pub fn decode_png_rgba(bytes: &[u8]) -> GuiResult<CaptureImage> {
     let mut idat_data = Vec::new();
 
     while pos + 8 <= bytes.len() {
-        let chunk_len = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as usize;
+        let chunk_len =
+            u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]])
+                as usize;
         let chunk_type = &bytes[pos + 4..pos + 8];
         pos += 8;
 
         if pos + chunk_len > bytes.len() {
-            return Err(GuiError::Backend("e2e.png: unexpected end of chunk data".into()));
+            return Err(GuiError::Backend(
+                "e2e.png: unexpected end of chunk data".into(),
+            ));
         }
 
         let chunk_payload = &bytes[pos..pos + chunk_len];
@@ -379,8 +388,18 @@ pub fn decode_png_rgba(bytes: &[u8]) -> GuiResult<CaptureImage> {
                 if chunk_len < 13 {
                     return Err(GuiError::Backend("e2e.png: malformed IHDR chunk".into()));
                 }
-                width = u32::from_be_bytes([chunk_payload[0], chunk_payload[1], chunk_payload[2], chunk_payload[3]]);
-                height = u32::from_be_bytes([chunk_payload[4], chunk_payload[5], chunk_payload[6], chunk_payload[7]]);
+                width = u32::from_be_bytes([
+                    chunk_payload[0],
+                    chunk_payload[1],
+                    chunk_payload[2],
+                    chunk_payload[3],
+                ]);
+                height = u32::from_be_bytes([
+                    chunk_payload[4],
+                    chunk_payload[5],
+                    chunk_payload[6],
+                    chunk_payload[7],
+                ]);
                 let bit_depth = chunk_payload[8];
                 color_type = chunk_payload[9];
                 let compression = chunk_payload[10];
@@ -388,16 +407,22 @@ pub fn decode_png_rgba(bytes: &[u8]) -> GuiResult<CaptureImage> {
                 let interlace = chunk_payload[12];
 
                 if bit_depth != 8 {
-                    return Err(GuiError::Backend(format!("e2e.png: unsupported bit depth {bit_depth}")));
+                    return Err(GuiError::Backend(format!(
+                        "e2e.png: unsupported bit depth {bit_depth}"
+                    )));
                 }
                 if color_type != 6 && color_type != 2 {
                     return Err(GuiError::Backend(format!("e2e.png: unsupported color type {color_type} (only RGB and RGBA supported)")));
                 }
                 if compression != 0 || filter != 0 {
-                    return Err(GuiError::Backend("e2e.png: unknown compression or filter method".into()));
+                    return Err(GuiError::Backend(
+                        "e2e.png: unknown compression or filter method".into(),
+                    ));
                 }
                 if interlace != 0 {
-                    return Err(GuiError::Backend("e2e.png: interlacing is not supported".into()));
+                    return Err(GuiError::Backend(
+                        "e2e.png: interlacing is not supported".into(),
+                    ));
                 }
             }
             b"IDAT" => {
@@ -411,7 +436,9 @@ pub fn decode_png_rgba(bytes: &[u8]) -> GuiResult<CaptureImage> {
     }
 
     if width == 0 || height == 0 {
-        return Err(GuiError::Backend("e2e.png: missing or zero dimensions in IHDR".into()));
+        return Err(GuiError::Backend(
+            "e2e.png: missing or zero dimensions in IHDR".into(),
+        ));
     }
     if idat_data.is_empty() {
         return Err(GuiError::Backend("e2e.png: missing IDAT image data".into()));
@@ -456,7 +483,9 @@ pub fn decode_png_rgba(bytes: &[u8]) -> GuiResult<CaptureImage> {
                 3 => filt.wrapping_add(((a as u16 + b as u16) / 2) as u8),
                 4 => filt.wrapping_add(paeth_predictor(a, b, c)),
                 other => {
-                    return Err(GuiError::Backend(format!("e2e.png: invalid scanline filter type {other}")));
+                    return Err(GuiError::Backend(format!(
+                        "e2e.png: invalid scanline filter type {other}"
+                    )));
                 }
             };
             current_row[x] = recon;
@@ -497,22 +526,30 @@ fn paeth_predictor(a: u8, b: u8, c: u8) -> u8 {
 /// Decompresses zlib-wrapped deflate data (RFC 1950 / RFC 1951).
 fn inflate_zlib(data: &[u8]) -> GuiResult<Vec<u8>> {
     if data.len() < 6 {
-        return Err(GuiError::Backend("e2e.deflate: zlib stream too short".into()));
+        return Err(GuiError::Backend(
+            "e2e.deflate: zlib stream too short".into(),
+        ));
     }
     let cmf = data[0];
     let flg = data[1];
     let check = ((cmf as u16) << 8) | (flg as u16);
     if !check.is_multiple_of(31) {
-        return Err(GuiError::Backend("e2e.deflate: zlib header checksum failed".into()));
+        return Err(GuiError::Backend(
+            "e2e.deflate: zlib header checksum failed".into(),
+        ));
     }
     let cm = cmf & 0x0F;
     if cm != 8 {
-        return Err(GuiError::Backend(format!("e2e.deflate: unsupported compression method {cm}")));
+        return Err(GuiError::Backend(format!(
+            "e2e.deflate: unsupported compression method {cm}"
+        )));
     }
     let fdict = (flg & 0x20) != 0;
     let offset = if fdict { 6 } else { 2 };
     if data.len() < offset + 4 {
-        return Err(GuiError::Backend("e2e.deflate: truncated zlib payload".into()));
+        return Err(GuiError::Backend(
+            "e2e.deflate: truncated zlib payload".into(),
+        ));
     }
 
     let payload = &data[offset..data.len() - 4];
@@ -567,7 +604,9 @@ impl<'a> BitReader<'a> {
     fn read_u16_le(&mut self) -> GuiResult<u16> {
         self.align_byte();
         if self.pos + 2 > self.bytes.len() {
-            return Err(GuiError::Backend("e2e.deflate: unexpected end of stream reading u16".into()));
+            return Err(GuiError::Backend(
+                "e2e.deflate: unexpected end of stream reading u16".into(),
+            ));
         }
         let val = u16::from_le_bytes([self.bytes[self.pos], self.bytes[self.pos + 1]]);
         self.pos += 2;
@@ -577,7 +616,9 @@ impl<'a> BitReader<'a> {
     fn read_bytes(&mut self, len: usize) -> GuiResult<&'a [u8]> {
         self.align_byte();
         if self.pos + len > self.bytes.len() {
-            return Err(GuiError::Backend("e2e.deflate: unexpected end of stream reading bytes".into()));
+            return Err(GuiError::Backend(
+                "e2e.deflate: unexpected end of stream reading bytes".into(),
+            ));
         }
         let slice = &self.bytes[self.pos..self.pos + len];
         self.pos += len;
@@ -600,7 +641,9 @@ fn inflate_raw(data: &[u8]) -> GuiResult<Vec<u8>> {
                 let len = reader.read_u16_le()? as usize;
                 let nlen = reader.read_u16_le()? as usize;
                 if (len ^ 0xFFFF) != nlen {
-                    return Err(GuiError::Backend("e2e.deflate: invalid stored block length check".into()));
+                    return Err(GuiError::Backend(
+                        "e2e.deflate: invalid stored block length check".into(),
+                    ));
                 }
                 let bytes = reader.read_bytes(len)?;
                 out.extend_from_slice(bytes);
@@ -614,7 +657,9 @@ fn inflate_raw(data: &[u8]) -> GuiResult<Vec<u8>> {
                 inflate_dynamic_huffman(&mut reader, &mut out)?;
             }
             _ => {
-                return Err(GuiError::Backend("e2e.deflate: reserved block type 3".into()));
+                return Err(GuiError::Backend(
+                    "e2e.deflate: reserved block type 3".into(),
+                ));
             }
         }
 
@@ -638,7 +683,11 @@ fn inflate_fixed_huffman(reader: &mut BitReader, out: &mut Vec<u8>) -> GuiResult
                 let distance = decode_distance(dist_code, reader)?;
                 copy_match(out, length, distance)?;
             }
-            _ => return Err(GuiError::Backend("e2e.deflate: invalid literal/length code in fixed Huffman".into())),
+            _ => {
+                return Err(GuiError::Backend(
+                    "e2e.deflate: invalid literal/length code in fixed Huffman".into(),
+                ))
+            }
         }
     }
     Ok(())
@@ -682,12 +731,11 @@ fn reverse_bits(mut val: u32, n: u8) -> u16 {
 
 fn decode_length(code: u16, reader: &mut BitReader) -> GuiResult<usize> {
     const LENGTH_BASE: [u16; 29] = [
-        3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
-        35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258,
+        3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115,
+        131, 163, 195, 227, 258,
     ];
     const EXTRA_BITS: [u8; 29] = [
-        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
-        3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
     ];
     let idx = (code - 257) as usize;
     if idx >= 29 {
@@ -699,16 +747,18 @@ fn decode_length(code: u16, reader: &mut BitReader) -> GuiResult<usize> {
 
 fn decode_distance(code: u16, reader: &mut BitReader) -> GuiResult<usize> {
     const DIST_BASE: [u16; 30] = [
-        1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
-        257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+        1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
+        2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
     ];
     const EXTRA_BITS: [u8; 30] = [
-        0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6,
-        7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13,
+        0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12,
+        13, 13,
     ];
     let idx = code as usize;
     if idx >= 30 {
-        return Err(GuiError::Backend("e2e.deflate: invalid distance code".into()));
+        return Err(GuiError::Backend(
+            "e2e.deflate: invalid distance code".into(),
+        ));
     }
     let extra = reader.read_bits(EXTRA_BITS[idx]) as usize;
     Ok(DIST_BASE[idx] as usize + extra)
@@ -751,7 +801,9 @@ fn inflate_dynamic_huffman(reader: &mut BitReader, out: &mut Vec<u8>) -> GuiResu
             0..=15 => lengths.push(sym as u8),
             16 => {
                 let repeat = (reader.read_bits(2) + 3) as usize;
-                let last = *lengths.last().ok_or_else(|| GuiError::Backend("e2e.deflate: repeat with no prior code".into()))?;
+                let last = *lengths.last().ok_or_else(|| {
+                    GuiError::Backend("e2e.deflate: repeat with no prior code".into())
+                })?;
                 for _ in 0..repeat {
                     lengths.push(last);
                 }
@@ -764,7 +816,11 @@ fn inflate_dynamic_huffman(reader: &mut BitReader, out: &mut Vec<u8>) -> GuiResu
                 let repeat = (reader.read_bits(7) + 11) as usize;
                 lengths.extend(std::iter::repeat_n(0, repeat));
             }
-            _ => return Err(GuiError::Backend("e2e.deflate: invalid code length symbol".into())),
+            _ => {
+                return Err(GuiError::Backend(
+                    "e2e.deflate: invalid code length symbol".into(),
+                ))
+            }
         }
     }
 
@@ -782,7 +838,11 @@ fn inflate_dynamic_huffman(reader: &mut BitReader, out: &mut Vec<u8>) -> GuiResu
                 let distance = decode_distance(dist_code, reader)?;
                 copy_match(out, length, distance)?;
             }
-            _ => return Err(GuiError::Backend("e2e.deflate: invalid symbol in dynamic block".into())),
+            _ => {
+                return Err(GuiError::Backend(
+                    "e2e.deflate: invalid symbol in dynamic block".into(),
+                ))
+            }
         }
     }
 
@@ -857,6 +917,8 @@ impl HuffmanTable {
                 }
             }
         }
-        Err(GuiError::Backend("e2e.deflate: huffman symbol not found".into()))
+        Err(GuiError::Backend(
+            "e2e.deflate: huffman symbol not found".into(),
+        ))
     }
 }
