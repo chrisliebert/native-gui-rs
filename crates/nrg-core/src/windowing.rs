@@ -431,14 +431,12 @@ mod tests {
 
         ui.show(popup).unwrap();
         assert_eq!(ui.backend().modal_loop_depth(), 0);
-        assert!(
-            ui.backend_mut()
-                .inject_popup_dismissal(popup, PopupDismissReason::FocusLost)
-        );
-        assert!(
-            !ui.backend_mut()
-                .inject_popup_dismissal(popup, PopupDismissReason::Escape)
-        );
+        assert!(ui
+            .backend_mut()
+            .inject_popup_dismissal(popup, PopupDismissReason::FocusLost));
+        assert!(!ui
+            .backend_mut()
+            .inject_popup_dismissal(popup, PopupDismissReason::Escape));
         assert_eq!(
             ui.poll_event().unwrap(),
             Some(UiEvent::PopupDismissed {
@@ -449,10 +447,9 @@ mod tests {
         assert!(!ui.is_visible(popup));
 
         ui.show(popup).unwrap();
-        assert!(
-            ui.backend_mut()
-                .inject_popup_dismissal(popup, PopupDismissReason::Escape)
-        );
+        assert!(ui
+            .backend_mut()
+            .inject_popup_dismissal(popup, PopupDismissReason::Escape));
         assert_eq!(
             ui.poll_event().unwrap(),
             Some(UiEvent::PopupDismissed {

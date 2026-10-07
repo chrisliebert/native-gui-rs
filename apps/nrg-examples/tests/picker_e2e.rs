@@ -8,12 +8,8 @@
 
 use std::time::Duration;
 
-use nrg::e2e::{
-    BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
-};
-use nrg::{
-    ColorDialogData, FontDescriptor, FontDialogData, GuiResult, Rgba, UiEvent, WidgetKind,
-};
+use nrg::e2e::{BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry};
+use nrg::{ColorDialogData, FontDescriptor, FontDialogData, GuiResult, Rgba, UiEvent, WidgetKind};
 
 fn run_picker_dialogs_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     ctx.step("Create and configure ColorDialog");
@@ -99,8 +95,9 @@ fn test_picker_dialogs_e2e() {
     };
     let mut registry = ScenarioRegistry::new().with_config(config);
     registry.register(
-        Scenario::new("picker_dialogs_e2e", run_picker_dialogs_scenario)
-            .with_description("Picker dialog flows: ColorDialog and FontDialog simulated responses"),
+        Scenario::new("picker_dialogs_e2e", run_picker_dialogs_scenario).with_description(
+            "Picker dialog flows: ColorDialog and FontDialog simulated responses",
+        ),
     );
 
     let report = registry.run_all();

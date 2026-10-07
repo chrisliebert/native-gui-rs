@@ -20,8 +20,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use nrg::{
-    Backend, ContainerDirection, GuiError, GuiResult, TaskEvent, TaskId, Ui, UiEvent,
-    WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiError, GuiResult, TaskEvent, TaskId, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 
 /// Supported HTTP request methods.
@@ -565,9 +565,12 @@ impl HttpTransport {
         // DNS and TCP Connect
         let connect_start = Instant::now();
         let addr_str = format!("{}:{}", parsed.host, parsed.port);
-        let socket_addrs: Vec<SocketAddr> = addr_str.to_socket_addrs().map_err(|e| {
-            TransportError::ConnectionFailed(format!("Failed to resolve {addr_str}: {e}"))
-        })?.collect();
+        let socket_addrs: Vec<SocketAddr> = addr_str
+            .to_socket_addrs()
+            .map_err(|e| {
+                TransportError::ConnectionFailed(format!("Failed to resolve {addr_str}: {e}"))
+            })?
+            .collect();
 
         if socket_addrs.is_empty() {
             return Err(TransportError::ConnectionFailed(format!(
@@ -811,14 +814,13 @@ impl HttpTransport {
                 if size_str.is_empty() {
                     continue;
                 }
-                let chunk_size = usize::from_str_radix(
-                    size_str.split(';').next().unwrap_or(""),
-                    16,
-                )
-                .map_err(|e| {
-                    cancel_token.clear_stream();
-                    TransportError::Protocol(format!("Invalid chunk size {size_str}: {e}"))
-                })?;
+                let chunk_size =
+                    usize::from_str_radix(size_str.split(';').next().unwrap_or(""), 16).map_err(
+                        |e| {
+                            cancel_token.clear_stream();
+                            TransportError::Protocol(format!("Invalid chunk size {size_str}: {e}"))
+                        },
+                    )?;
                 if chunk_size == 0 {
                     let mut crlf = String::new();
                     let _ = reader.read_line(&mut crlf);
@@ -1054,8 +1056,15 @@ fn handle_fixture_connection(
 
     // Route fixture requests
     if path == "/get" {
-        let payload = r#"{"method":"GET","path":"/get","status":"ok","message":"hello from test fixture"}"#;
-        write_http_response(&mut stream, 200, "OK", "application/json", payload.as_bytes())?;
+        let payload =
+            r#"{"method":"GET","path":"/get","status":"ok","message":"hello from test fixture"}"#;
+        write_http_response(
+            &mut stream,
+            200,
+            "OK",
+            "application/json",
+            payload.as_bytes(),
+        )?;
     } else if path == "/post" {
         let payload = serde_json::json!({
             "method": "POST",
@@ -1064,7 +1073,13 @@ fn handle_fixture_connection(
             "status": "created"
         })
         .to_string();
-        write_http_response(&mut stream, 201, "Created", "application/json", payload.as_bytes())?;
+        write_http_response(
+            &mut stream,
+            201,
+            "Created",
+            "application/json",
+            payload.as_bytes(),
+        )?;
     } else if path == "/put" {
         let payload = serde_json::json!({
             "method": "PUT",
@@ -1072,7 +1087,13 @@ fn handle_fixture_connection(
             "updated": true
         })
         .to_string();
-        write_http_response(&mut stream, 200, "OK", "application/json", payload.as_bytes())?;
+        write_http_response(
+            &mut stream,
+            200,
+            "OK",
+            "application/json",
+            payload.as_bytes(),
+        )?;
     } else if path == "/delete" {
         write_http_response(&mut stream, 204, "No Content", "text/plain", &[])?;
     } else if path == "/patch" {
@@ -1082,11 +1103,23 @@ fn handle_fixture_connection(
             "patched": true
         })
         .to_string();
-        write_http_response(&mut stream, 200, "OK", "application/json", payload.as_bytes())?;
+        write_http_response(
+            &mut stream,
+            200,
+            "OK",
+            "application/json",
+            payload.as_bytes(),
+        )?;
     } else if path == "/headers" {
         let json_map: serde_json::Value = serde_json::to_value(&headers).unwrap_or_default();
         let payload = serde_json::json!({ "headers": json_map }).to_string();
-        write_http_response(&mut stream, 200, "OK", "application/json", payload.as_bytes())?;
+        write_http_response(
+            &mut stream,
+            200,
+            "OK",
+            "application/json",
+            payload.as_bytes(),
+        )?;
     } else if let Some(code_str) = path.strip_prefix("/status/") {
         let code: u16 = code_str.parse().unwrap_or(200);
         let phrase = match code {
@@ -1104,7 +1137,13 @@ fn handle_fixture_connection(
             "error": phrase
         })
         .to_string();
-        write_http_response(&mut stream, code, phrase, "application/json", payload.as_bytes())?;
+        write_http_response(
+            &mut stream,
+            code,
+            phrase,
+            "application/json",
+            payload.as_bytes(),
+        )?;
     } else if path == "/redirect" {
         let resp = "HTTP/1.1 302 Found\r\nLocation: /get\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         stream.write_all(resp.as_bytes())?;
@@ -1131,7 +1170,13 @@ fn handle_fixture_connection(
             "status": "completed"
         })
         .to_string();
-        write_http_response(&mut stream, 200, "OK", "application/json", payload.as_bytes())?;
+        write_http_response(
+            &mut stream,
+            200,
+            "OK",
+            "application/json",
+            payload.as_bytes(),
+        )?;
     } else if path == "/chunked" {
         let header = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n";
         stream.write_all(header.as_bytes())?;
@@ -1167,7 +1212,13 @@ fn handle_fixture_connection(
         stream.flush()?;
     } else {
         let payload = r#"{"error":"not_found"}"#;
-        write_http_response(&mut stream, 404, "Not Found", "application/json", payload.as_bytes())?;
+        write_http_response(
+            &mut stream,
+            404,
+            "Not Found",
+            "application/json",
+            payload.as_bytes(),
+        )?;
     }
 
     Ok(())
@@ -1253,7 +1304,10 @@ pub struct InspectorApp {
 impl InspectorApp {
     pub fn new() -> Self {
         let mut default_col = RequestCollection::new("Default Collection", "Saved API requests");
-        default_col.add_request(HttpRequest::new(HttpMethod::Get, "http://127.0.0.1:8080/get"));
+        default_col.add_request(HttpRequest::new(
+            HttpMethod::Get,
+            "http://127.0.0.1:8080/get",
+        ));
         default_col.add_request(
             HttpRequest::new(HttpMethod::Post, "http://127.0.0.1:8080/post")
                 .with_header("Content-Type", "application/json")
@@ -1443,8 +1497,7 @@ impl InspectorApp {
         ui.set_container_direction(page_body, ContainerDirection::Vertical)?;
         ui.attach(req_tabs, page_body)?;
 
-        let req_body_area =
-            ui.create(WidgetKind::TextArea, Some(&self.current_request.body))?;
+        let req_body_area = ui.create(WidgetKind::TextArea, Some(&self.current_request.body))?;
         ui.set_min_size(req_body_area, 840, 180)?;
         ui.set_flex_grow(req_body_area, 1.0)?;
         ui.attach(page_body, req_body_area)?;
@@ -1484,7 +1537,11 @@ impl InspectorApp {
 
         ui.set_tab_items(
             req_tabs,
-            &["Headers".to_string(), "Body".to_string(), "Collections".to_string()],
+            &[
+                "Headers".to_string(),
+                "Body".to_string(),
+                "Collections".to_string(),
+            ],
         )?;
         ui.set_selected_index(req_tabs, 0)?;
 
@@ -1914,10 +1971,8 @@ impl InspectorApp {
         );
 
         if self.collections.is_empty() {
-            self.collections.push(RequestCollection::new(
-                "My Collection",
-                "Saved requests",
-            ));
+            self.collections
+                .push(RequestCollection::new("My Collection", "Saved requests"));
         }
 
         self.collections[0].add_request(self.current_request.clone());
@@ -2034,9 +2089,5 @@ fn now_ms() -> u64 {
 }
 
 fn generate_id() -> String {
-    format!(
-        "req-{}-{}",
-        now_ms(),
-        std::process::id()
-    )
+    format!("req-{}-{}", now_ms(), std::process::id())
 }

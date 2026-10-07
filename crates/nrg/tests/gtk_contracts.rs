@@ -53,17 +53,29 @@ fn gtk_capture_contracts() {
     assert!(btn_w > 0, "button capture width must be > 0");
     assert!(btn_h > 0, "button capture height must be > 0");
     assert_eq!(btn_pixels.len(), (btn_w * btn_h * 4) as usize);
-    assert!(btn_pixels.iter().any(|&b| b > 0), "button capture must contain rendered pixel data");
+    assert!(
+        btn_pixels.iter().any(|&b| b > 0),
+        "button capture must contain rendered pixel data"
+    );
 
     // 2. Capture window client area (matching 640x480 gui_widget_button capture spec)
     let (win_w, win_h, win_pixels) = ui
         .backend()
         .capture_window_rgba(window, false)
         .expect("capture window client");
-    assert_eq!(win_w, 640, "window client capture width must match configured 640");
-    assert_eq!(win_h, 480, "window client capture height must match configured 480");
+    assert_eq!(
+        win_w, 640,
+        "window client capture width must match configured 640"
+    );
+    assert_eq!(
+        win_h, 480,
+        "window client capture height must match configured 480"
+    );
     assert_eq!(win_pixels.len(), (win_w * win_h * 4) as usize);
-    assert!(win_pixels.iter().any(|&b| b > 0), "window capture must contain rendered pixel data");
+    assert!(
+        win_pixels.iter().any(|&b| b > 0),
+        "window capture must contain rendered pixel data"
+    );
 
     // 3. Capture window frame-inclusive
     let (frame_w, frame_h, frame_pixels) = ui
@@ -73,14 +85,20 @@ fn gtk_capture_contracts() {
     assert!(frame_w >= win_w, "frame width must be >= client width");
     assert!(frame_h >= win_h, "frame height must be >= client height");
     assert_eq!(frame_pixels.len(), (frame_w * frame_h * 4) as usize);
-    assert!(frame_pixels.iter().any(|&b| b > 0), "frame capture must contain rendered pixel data");
+    assert!(
+        frame_pixels.iter().any(|&b| b > 0),
+        "frame capture must contain rendered pixel data"
+    );
 
     // 4. UnsupportedWidget check for non-window on capture_window_rgba
     let err = ui.backend().capture_window_rgba(button, false).unwrap_err();
     assert_eq!(err, GuiError::UnsupportedWidget("capture_window"));
 
     // 5. WidgetNotFound check
-    let not_found_err = ui.backend().capture_widget_rgba(WidgetId(999999)).unwrap_err();
+    let not_found_err = ui
+        .backend()
+        .capture_widget_rgba(WidgetId(999999))
+        .unwrap_err();
     assert_eq!(not_found_err, GuiError::WidgetNotFound(999999));
 
     ui.remove(button).ok();
@@ -126,13 +144,10 @@ fn e2e_native_actions_use_signals_and_live_readback() {
 
     let events = Rc::new(RefCell::new(Vec::new()));
     let observed = Rc::clone(&events);
-    let mut driver = Driver::new(
-        ui,
-        move |_ui: &mut Ui<GtkBackend>, event: nrg::UiEvent| {
-            observed.borrow_mut().push(event);
-            Ok(LoopFlow::Continue)
-        },
-    );
+    let mut driver = Driver::new(ui, move |_ui: &mut Ui<GtkBackend>, event: nrg::UiEvent| {
+        observed.borrow_mut().push(event);
+        Ok(LoopFlow::Continue)
+    });
     let button_element = driver.expect_one(&Locator::id(button)).unwrap();
     let entry_element = driver.expect_one(&Locator::id(entry)).unwrap();
     let area_element = driver.expect_one(&Locator::id(area)).unwrap();
@@ -205,15 +220,25 @@ fn e2e_native_actions_use_signals_and_live_readback() {
     assert_eq!(entry_element.text(&driver).unwrap(), "native-only");
 
     // E2E Driver screenshot integration on GTK4 (B-945)
-    let shot = driver.screenshot(nrg::e2e::CaptureTarget::Element(Locator::id(button))).unwrap();
+    let shot = driver
+        .screenshot(nrg::e2e::CaptureTarget::Element(Locator::id(button)))
+        .unwrap();
     assert!(shot.width() > 0, "driver widget screenshot width > 0");
     assert!(shot.height() > 0, "driver widget screenshot height > 0");
-    assert_eq!(shot.data().len(), (shot.width() * shot.height() * 4) as usize);
+    assert_eq!(
+        shot.data().len(),
+        (shot.width() * shot.height() * 4) as usize
+    );
 
-    let win_shot = driver.screenshot(nrg::e2e::CaptureTarget::Window(window)).unwrap();
+    let win_shot = driver
+        .screenshot(nrg::e2e::CaptureTarget::Window(window))
+        .unwrap();
     assert!(win_shot.width() > 0, "driver window screenshot width > 0");
     assert!(win_shot.height() > 0, "driver window screenshot height > 0");
-    assert_eq!(win_shot.data().len(), (win_shot.width() * win_shot.height() * 4) as usize);
+    assert_eq!(
+        win_shot.data().len(),
+        (win_shot.width() * win_shot.height() * 4) as usize
+    );
     driver.ui_mut().set_enabled(button, false).unwrap();
     assert!(button_element.click(&mut driver).is_err());
     driver.ui_mut().set_enabled(button, true).unwrap();
@@ -665,11 +690,21 @@ fn gtk_native_inspection_primitives_b949() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_inspection_b949"));
 
-    let window = ui.create(WidgetKind::Window, Some("Inspection Window")).expect("window");
-    let dialog = ui.create(WidgetKind::AlertDialog, Some("Dialog Message")).expect("dialog");
-    let button = ui.create(WidgetKind::Button, Some("Native Click Me")).expect("button");
-    let checkbox = ui.create(WidgetKind::Checkbox, Some("Native Checkbox")).expect("checkbox");
-    let entry = ui.create(WidgetKind::TextInput, Some("Original Entry Text")).expect("entry");
+    let window = ui
+        .create(WidgetKind::Window, Some("Inspection Window"))
+        .expect("window");
+    let dialog = ui
+        .create(WidgetKind::AlertDialog, Some("Dialog Message"))
+        .expect("dialog");
+    let button = ui
+        .create(WidgetKind::Button, Some("Native Click Me"))
+        .expect("button");
+    let checkbox = ui
+        .create(WidgetKind::Checkbox, Some("Native Checkbox"))
+        .expect("checkbox");
+    let entry = ui
+        .create(WidgetKind::TextInput, Some("Original Entry Text"))
+        .expect("entry");
 
     ui.attach(window, button).expect("attach");
     ui.attach(window, checkbox).expect("attach");
@@ -680,13 +715,25 @@ fn gtk_native_inspection_primitives_b949() {
     flush_gtk_accessibility();
 
     // 1. Live text readbacks
-    let btn_text = ui.backend().native_read_text(button).expect("read text").expect("some text");
+    let btn_text = ui
+        .backend()
+        .native_read_text(button)
+        .expect("read text")
+        .expect("some text");
     assert_eq!(btn_text, "Native Click Me");
-    let entry_text = ui.backend().native_read_text(entry).expect("read text").expect("some text");
+    let entry_text = ui
+        .backend()
+        .native_read_text(entry)
+        .expect("read text")
+        .expect("some text");
     assert_eq!(entry_text, "Original Entry Text");
 
     // 2. Live checked state readback
-    let is_checked = ui.backend().native_read_checked(checkbox).expect("read checked").expect("some checked");
+    let is_checked = ui
+        .backend()
+        .native_read_checked(checkbox)
+        .expect("read checked")
+        .expect("some checked");
     assert!(is_checked);
 
     // 3. Native click simulation
@@ -694,13 +741,23 @@ fn gtk_native_inspection_primitives_b949() {
     assert!(clicked);
 
     // 4. Native text input simulation and live readback
-    let typed = ui.backend().native_type_text(entry, "GTK Injected Text").expect("type text");
+    let typed = ui
+        .backend()
+        .native_type_text(entry, "GTK Injected Text")
+        .expect("type text");
     assert!(typed);
-    let updated_text = ui.backend().native_read_text(entry).expect("read text").expect("some text");
+    let updated_text = ui
+        .backend()
+        .native_read_text(entry)
+        .expect("read text")
+        .expect("some text");
     assert_eq!(updated_text, "GTK Injected Text");
 
     // 5. B-948: capture_window_rgba on dialog widget
-    let (dw, dh, d_pixels) = ui.backend().capture_window_rgba(dialog, false).expect("dialog capture");
+    let (dw, dh, d_pixels) = ui
+        .backend()
+        .capture_window_rgba(dialog, false)
+        .expect("dialog capture");
     assert!(dw > 0);
     assert!(dh > 0);
     assert_eq!(d_pixels.len(), (dw * dh * 4) as usize);
@@ -710,9 +767,13 @@ fn gtk_css_provider_lifecycle_b962() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_css_b962"));
 
-    let window = ui.create(WidgetKind::Window, Some("CSS Test Window")).expect("window");
+    let window = ui
+        .create(WidgetKind::Window, Some("CSS Test Window"))
+        .expect("window");
     let container = ui.create(WidgetKind::Container, None).expect("container");
-    let button = ui.create(WidgetKind::Button, Some("Color Button")).expect("button");
+    let button = ui
+        .create(WidgetKind::Button, Some("Color Button"))
+        .expect("button");
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, button).expect("attach button");
@@ -764,8 +825,13 @@ fn gtk_clipboard_contracts_b963() {
     let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_clipboard_b963"));
 
     // 1. Set clipboard text and read it back
-    ui.backend_mut().set_clipboard_text("test_payload_b963").expect("set clipboard text");
-    let text = ui.backend_mut().clipboard_text().expect("read clipboard text");
+    ui.backend_mut()
+        .set_clipboard_text("test_payload_b963")
+        .expect("set clipboard text");
+    let text = ui
+        .backend_mut()
+        .clipboard_text()
+        .expect("read clipboard text");
     assert_eq!(
         text.as_deref(),
         Some("test_payload_b963"),
@@ -773,8 +839,13 @@ fn gtk_clipboard_contracts_b963() {
     );
 
     // 2. Overwrite and read back
-    ui.backend_mut().set_clipboard_text("updated_payload_b963").expect("overwrite clipboard");
-    let text2 = ui.backend_mut().clipboard_text().expect("read updated clipboard");
+    ui.backend_mut()
+        .set_clipboard_text("updated_payload_b963")
+        .expect("overwrite clipboard");
+    let text2 = ui
+        .backend_mut()
+        .clipboard_text()
+        .expect("read updated clipboard");
     assert_eq!(text2.as_deref(), Some("updated_payload_b963"));
 }
 
@@ -875,9 +946,7 @@ fn gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970() {
     ui.set_background_color(marker, Color::rgb(10, 200, 30))
         .expect("marker background");
 
-    let list = ui
-        .create(WidgetKind::DataList, None)
-        .expect("create list");
+    let list = ui.create(WidgetKind::DataList, None).expect("create list");
     ui.attach(root, list).expect("attach list");
     ui.set_position(list, 20, 198).expect("position list");
     ui.set_min_size(list, 480, 180).expect("list minimum");

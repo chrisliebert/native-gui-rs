@@ -6,9 +6,7 @@
 pub mod spreadsheet_core;
 
 use nrg::app::{App, AppFlow};
-use nrg::{
-    Backend, ContainerDirection, GuiError, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
-};
+use nrg::{Backend, ContainerDirection, GuiError, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 use spreadsheet_core::{Sheet, COL_ITEM, COL_PRICE, COL_QTY, COL_TAXABLE, COL_TOTAL};
 
 #[derive(Clone, Copy)]

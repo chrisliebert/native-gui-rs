@@ -3,11 +3,11 @@ mod csv_editor;
 
 use csv_editor::document::{ApplyResult, CellEdit, CsvEditorDocument, DocumentError};
 use csv_editor::parser::{ConfirmedImport, CsvSource, Dialect, HeaderMode, ParserLimits};
+use csv_editor::storage::{CancellationToken, RecordId, ScratchSpace, StorageConfig};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use csv_editor::storage::{CancellationToken, RecordId, ScratchSpace, StorageConfig};
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(1);
 

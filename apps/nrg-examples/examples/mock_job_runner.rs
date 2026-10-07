@@ -86,7 +86,10 @@ fn test_ansi_color_stripping() {
 
     // Cargo compiler message with ANSI colors
     let cargo_log = "\x1b[32m   Compiling\x1b[0m nrg v1.0.0 (\x1b[1m/home/chris/nrg\x1b[0m)";
-    assert_eq!(strip_ansi(cargo_log), "   Compiling nrg v1.0.0 (/home/chris/nrg)");
+    assert_eq!(
+        strip_ansi(cargo_log),
+        "   Compiling nrg v1.0.0 (/home/chris/nrg)"
+    );
 }
 
 #[test]
@@ -170,9 +173,18 @@ fn test_bounded_concurrency_queue_ordering() {
     // Exactly 2 jobs are launched
     assert_eq!(runner.active_count(), 2);
     assert_eq!(runner.pending_count(), 3);
-    assert_eq!(runner.find_job(JobId(1)).unwrap().status, JobStatus::Running);
-    assert_eq!(runner.find_job(JobId(2)).unwrap().status, JobStatus::Running);
-    assert_eq!(runner.find_job(JobId(3)).unwrap().status, JobStatus::Pending);
+    assert_eq!(
+        runner.find_job(JobId(1)).unwrap().status,
+        JobStatus::Running
+    );
+    assert_eq!(
+        runner.find_job(JobId(2)).unwrap().status,
+        JobStatus::Running
+    );
+    assert_eq!(
+        runner.find_job(JobId(3)).unwrap().status,
+        JobStatus::Pending
+    );
 
     // Stop all cancels both active and all pending
     runner.stop_all();
@@ -259,9 +271,7 @@ fn test_simulated_execution_thread_flow() {
     );
     runner.set_script(
         JobId(3),
-        vec![
-            ScriptStep::new(10, StreamKind::Stdout, "Job 3 finished"),
-        ],
+        vec![ScriptStep::new(10, StreamKind::Stdout, "Job 3 finished")],
         0,
     );
 

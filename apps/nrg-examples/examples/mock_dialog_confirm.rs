@@ -26,12 +26,19 @@ fn main() {
     ui.set_container_direction(button_bar, ContainerDirection::Horizontal)
         .expect("horizontal direction");
 
-    let save_btn = ui.create(WidgetKind::Button, Some("Save")).expect("save button");
-    let dont_save_btn = ui.create(WidgetKind::Button, Some("Don't Save")).expect("dont save button");
-    let cancel_btn = ui.create(WidgetKind::Button, Some("Cancel")).expect("cancel button");
+    let save_btn = ui
+        .create(WidgetKind::Button, Some("Save"))
+        .expect("save button");
+    let dont_save_btn = ui
+        .create(WidgetKind::Button, Some("Don't Save"))
+        .expect("dont save button");
+    let cancel_btn = ui
+        .create(WidgetKind::Button, Some("Cancel"))
+        .expect("cancel button");
 
     ui.attach(button_bar, save_btn).expect("attach save");
-    ui.attach(button_bar, dont_save_btn).expect("attach dont save");
+    ui.attach(button_bar, dont_save_btn)
+        .expect("attach dont save");
     ui.attach(button_bar, cancel_btn).expect("attach cancel");
 
     ui.attach(container, prompt).expect("attach prompt");

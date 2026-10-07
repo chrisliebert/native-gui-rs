@@ -195,7 +195,8 @@ pub fn preview_spreadsheet_safe_export(
     }
     Ok(SpreadsheetSafePreview {
         affected_cells,
-        policy_description: "Prefix formula-like cells (=, +, -, @, \\t, \\r) with an apostrophe (')",
+        policy_description:
+            "Prefix formula-like cells (=, +, -, @, \\t, \\r) with an apostrophe (')",
     })
 }
 
@@ -219,10 +220,14 @@ pub fn save_document_atomic(
         .parent()
         .ok_or_else(|| PersistenceError::ParentDirectoryNotFound(dest_path.to_path_buf()))?;
     if !parent.exists() {
-        return Err(PersistenceError::ParentDirectoryNotFound(dest_path.to_path_buf()));
+        return Err(PersistenceError::ParentDirectoryNotFound(
+            dest_path.to_path_buf(),
+        ));
     }
     if dest_path.is_dir() {
-        return Err(PersistenceError::DestinationIsDirectory(dest_path.to_path_buf()));
+        return Err(PersistenceError::DestinationIsDirectory(
+            dest_path.to_path_buf(),
+        ));
     }
 
     // Check external modification if file already exists
@@ -315,7 +320,8 @@ pub fn save_document_atomic(
     #[cfg(windows)]
     {
         if dest_path.exists() {
-            let backup_path = parent.join(format!(".{file_stem}.bak-{}-{tmp_id}", std::process::id()));
+            let backup_path =
+                parent.join(format!(".{file_stem}.bak-{}-{tmp_id}", std::process::id()));
             if let Err(error) = fs::rename(dest_path, &backup_path) {
                 let _ = fs::remove_file(&temp_path);
                 return Err(error.into());
@@ -384,7 +390,8 @@ mod tests {
     impl TempFixture {
         fn new(bytes: &[u8]) -> Self {
             let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
-            let dir = std::env::temp_dir().join(format!("nrg-persist-test-{}-{id}", std::process::id()));
+            let dir =
+                std::env::temp_dir().join(format!("nrg-persist-test-{}-{id}", std::process::id()));
             fs::create_dir_all(&dir).expect("create test temp dir");
             let file_path = dir.join("source.csv");
             File::create(&file_path)
@@ -418,10 +425,12 @@ mod tests {
             preview_bytes: 16 * 1024,
         };
         let cancellation = CancellationToken::new();
-        let source = CsvSource::open(&fixture.csv_path(), config, limits, &cancellation).expect("open source");
+        let source = CsvSource::open(&fixture.csv_path(), config, limits, &cancellation)
+            .expect("open source");
         let mut parsed = source
             .into_document(
-                ConfirmedImport::explicit(Dialect::default(), HeaderMode::Present).expect("valid import"),
+                ConfirmedImport::explicit(Dialect::default(), HeaderMode::Present)
+                    .expect("valid import"),
                 &scratch,
             )
             .expect("create parsed document");
@@ -449,8 +458,9 @@ mod tests {
             spreadsheet_safe: false,
         };
 
-        let new_fingerprint = save_document_atomic(&mut doc, &fixture.csv_path(), &options, &cancellation)
-            .expect("atomic save");
+        let new_fingerprint =
+            save_document_atomic(&mut doc, &fixture.csv_path(), &options, &cancellation)
+                .expect("atomic save");
         assert!(!doc.is_dirty(), "saved document should clear dirty state");
         assert_ne!(fingerprint, new_fingerprint);
 

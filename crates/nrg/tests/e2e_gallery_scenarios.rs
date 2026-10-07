@@ -11,15 +11,30 @@ fn test_all_gallery_scenarios_execute_and_produce_valid_images() {
 
     assert_eq!(results.len(), 7);
     for res in &results {
-        assert!(res.width > 0, "width should be non-zero for {}", res.spec.id);
-        assert!(res.height > 0, "height should be non-zero for {}", res.spec.id);
-        assert!(res.size_bytes > 100, "PNG file should be > 100 bytes for {}", res.spec.id);
+        assert!(
+            res.width > 0,
+            "width should be non-zero for {}",
+            res.spec.id
+        );
+        assert!(
+            res.height > 0,
+            "height should be non-zero for {}",
+            res.spec.id
+        );
+        assert!(
+            res.size_bytes > 100,
+            "PNG file should be > 100 bytes for {}",
+            res.spec.id
+        );
         let path = res.output_path.as_ref().expect("output path should exist");
         assert!(path.is_file(), "file should exist on disk: {:?}", path);
 
         // Verify PNG magic header
         let bytes = std::fs::read(path).expect("read captured PNG");
-        assert_eq!(&bytes[0..8], &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        assert_eq!(
+            &bytes[0..8],
+            &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]
+        );
     }
 
     // Clean up temporary files
@@ -39,17 +54,24 @@ fn test_individual_scenarios() {
     ];
 
     for id in &scenarios {
-        let img = capture_scenario_by_id(id).unwrap_or_else(|e| panic!("scenario {} failed: {}", id, e));
+        let img =
+            capture_scenario_by_id(id).unwrap_or_else(|e| panic!("scenario {} failed: {}", id, e));
         assert!(img.width > 0);
         assert!(img.height > 0);
-        assert_eq!(img.data.len(), (img.width as usize) * (img.height as usize) * 4);
+        assert_eq!(
+            img.data.len(),
+            (img.width as usize) * (img.height as usize) * 4
+        );
     }
 }
 
 #[test]
 fn test_seed_windows_gallery_captures() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo_root = manifest_dir.parent().and_then(|p| p.parent()).unwrap_or(manifest_dir);
+    let repo_root = manifest_dir
+        .parent()
+        .and_then(|p| p.parent())
+        .unwrap_or(manifest_dir);
     // All five seeded scenarios are widget-lane gallery entries: the canonical
     // asset for each lives (and is listed by docs/screenshots/manifest.json)
     // under windows/widgets/. The lane root is written by nothing (B-977).
@@ -70,4 +92,3 @@ fn test_seed_windows_gallery_captures() {
         assert!(dest_widget.is_file());
     }
 }
-

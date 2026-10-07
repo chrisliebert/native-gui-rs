@@ -398,7 +398,10 @@ impl<B: Backend> App<B> for RenamerApp {
                 if self.mutation_allowed {
                     if let Some(plan) = &self.plan {
                         if plan.has_conflicts() {
-                            ui.set_text(ids.status, "Cannot apply: preview has unresolved conflicts")?;
+                            ui.set_text(
+                                ids.status,
+                                "Cannot apply: preview has unresolved conflicts",
+                            )?;
                         } else {
                             ui.set_text(ids.status, "Applying guarded batch rename...")?;
                             match plan.execute_guarded(|| false) {
@@ -406,7 +409,9 @@ impl<B: Backend> App<B> for RenamerApp {
                                     let count = applied.len();
                                     let rows = applied
                                         .into_iter()
-                                        .map(|(src, dst)| format!("{src} -> {dst} | Successfully applied"))
+                                        .map(|(src, dst)| {
+                                            format!("{src} -> {dst} | Successfully applied")
+                                        })
                                         .collect::<Vec<_>>();
                                     ui.set_data_list_items(ids.rows, &rows)?;
                                     ui.set_text(
@@ -419,7 +424,10 @@ impl<B: Backend> App<B> for RenamerApp {
                                             let selectable = snapshot
                                                 .entries
                                                 .iter()
-                                                .filter(|e| e.kind == EntryKind::File && validate_name(&e.name).is_ok())
+                                                .filter(|e| {
+                                                    e.kind == EntryKind::File
+                                                        && validate_name(&e.name).is_ok()
+                                                })
                                                 .map(|e| e.name.as_str())
                                                 .collect::<Vec<_>>()
                                                 .join("\n");

@@ -38,9 +38,7 @@ fn pump_for(ui: &mut Ui<GtkBackend>, millis: u64) -> Vec<UiEvent> {
 #[test]
 fn columned_list_keeps_the_row_contract_on_gtk() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new(
-        "com.nrg.tests.gtk_list_columns_smoke",
-    ));
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_list_columns_smoke"));
 
     let window = ui
         .create(WidgetKind::Window, Some("GTK columned list smoke"))

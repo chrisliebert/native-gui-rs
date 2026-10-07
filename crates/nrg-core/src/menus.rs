@@ -101,7 +101,10 @@ impl MenuItemSpec {
 
     /// Sets the stock-art icon role from its stable identifier (e.g. `"new"`, `"open"`).
     pub fn with_icon_identifier(mut self, identifier: &str) -> Self {
-        self.icon = IconRole::ALL.iter().copied().find(|r| r.as_str() == identifier);
+        self.icon = IconRole::ALL
+            .iter()
+            .copied()
+            .find(|r| r.as_str() == identifier);
         self
     }
 
@@ -561,11 +564,8 @@ mod tests {
         let sep = MenuItem::separator();
         assert_eq!(sep.icon(), None);
 
-        let submenu = MenuItem::submenu(
-            MenuId(2),
-            "More",
-            vec![MenuItem::item(item2.clone())],
-        ).with_icon(IconRole::Preferences);
+        let submenu = MenuItem::submenu(MenuId(2), "More", vec![MenuItem::item(item2.clone())])
+            .with_icon(IconRole::Preferences);
         assert_eq!(submenu.icon(), Some(IconRole::Preferences));
 
         let menu_spec = MenuSpec::new()

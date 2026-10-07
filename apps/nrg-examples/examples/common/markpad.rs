@@ -144,11 +144,7 @@ impl RecentFiles {
         }
         let schema = RecentFilesSchema {
             version: 1,
-            files: self
-                .files
-                .iter()
-                .map(|p| p.display().to_string())
-                .collect(),
+            files: self.files.iter().map(|p| p.display().to_string()).collect(),
         };
         let json = serde_json::to_string_pretty(&schema).map_err(io::Error::other)?;
         fs::write(file, json)
@@ -184,18 +180,14 @@ pub fn spans_to_text_runs(spans: &[Span], mode: ThemeMode) -> Vec<TextRun> {
                 Role::Emphasis => TextStyle::new().italic(true),
                 Role::Strong => TextStyle::new().bold(true),
                 Role::Strikethrough => TextStyle::new().strikethrough(true),
-                Role::InlineCode => TextStyle::new()
-                    .monospace(true)
-                    .bg_color(match mode {
-                        ThemeMode::Light => Color::rgb(240, 240, 240),
-                        ThemeMode::Dark => Color::rgb(45, 45, 45),
-                    }),
-                Role::CodeBlock => TextStyle::new()
-                    .monospace(true)
-                    .bg_color(match mode {
-                        ThemeMode::Light => Color::rgb(245, 245, 245),
-                        ThemeMode::Dark => Color::rgb(40, 40, 40),
-                    }),
+                Role::InlineCode => TextStyle::new().monospace(true).bg_color(match mode {
+                    ThemeMode::Light => Color::rgb(240, 240, 240),
+                    ThemeMode::Dark => Color::rgb(45, 45, 45),
+                }),
+                Role::CodeBlock => TextStyle::new().monospace(true).bg_color(match mode {
+                    ThemeMode::Light => Color::rgb(245, 245, 245),
+                    ThemeMode::Dark => Color::rgb(40, 40, 40),
+                }),
                 Role::Quote => TextStyle::new()
                     .paragraph_indent(1)
                     .fg_color(colors.text_muted),
@@ -626,7 +618,9 @@ impl MarkPad {
                 self.doc = doc;
                 self.recent_files.record(path);
                 if let Ok(data_dir) = ui.app_data_dir() {
-                    let _ = self.recent_files.save(&RecentFiles::default_path(&data_dir));
+                    let _ = self
+                        .recent_files
+                        .save(&RecentFiles::default_path(&data_dir));
                 }
                 self.status_message = Some(format!("Opened {}", path.display()));
                 self.sync_editor_and_runs(ui)?;
@@ -650,7 +644,9 @@ impl MarkPad {
                 if let Some(path) = self.doc.path() {
                     self.recent_files.record(path);
                     if let Ok(data_dir) = ui.app_data_dir() {
-                        let _ = self.recent_files.save(&RecentFiles::default_path(&data_dir));
+                        let _ = self
+                            .recent_files
+                            .save(&RecentFiles::default_path(&data_dir));
                     }
                     self.status_message = Some(format!("Saved {}", path.display()));
                 }
@@ -669,7 +665,9 @@ impl MarkPad {
             Ok(()) => {
                 self.recent_files.record(path);
                 if let Ok(data_dir) = ui.app_data_dir() {
-                    let _ = self.recent_files.save(&RecentFiles::default_path(&data_dir));
+                    let _ = self
+                        .recent_files
+                        .save(&RecentFiles::default_path(&data_dir));
                 }
                 self.status_message = Some(format!("Saved as {}", path.display()));
                 self.sync_chrome(ui)
@@ -732,12 +730,22 @@ impl MarkPad {
         self.sync_editor_and_runs(ui)
     }
 
-    pub fn insert_image<B: Backend>(&mut self, ui: &mut Ui<B>, alt: &str, path: &str) -> GuiResult<()> {
+    pub fn insert_image<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        alt: &str,
+        path: &str,
+    ) -> GuiResult<()> {
         self.doc.insert_image(alt, path);
         self.sync_editor_and_runs(ui)
     }
 
-    pub fn insert_table<B: Backend>(&mut self, ui: &mut Ui<B>, cols: usize, rows: usize) -> GuiResult<()> {
+    pub fn insert_table<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        cols: usize,
+        rows: usize,
+    ) -> GuiResult<()> {
         self.doc.insert_table(cols, rows);
         self.sync_editor_and_runs(ui)
     }
@@ -780,7 +788,11 @@ impl MarkPad {
         self.word_wrap = !self.word_wrap;
         self.status_message = Some(format!(
             "Word wrap {}",
-            if self.word_wrap { "enabled" } else { "disabled" }
+            if self.word_wrap {
+                "enabled"
+            } else {
+                "disabled"
+            }
         ));
     }
 }
@@ -876,7 +888,8 @@ impl<B: Backend> App<B> for MarkPad {
         let item_italic = ui.add_menu_item_with_shortcut(format_menu, "Italic", Some("Ctrl+I"))?;
         let item_strikethrough =
             ui.add_menu_item_with_shortcut(format_menu, "Strikethrough", Some("Ctrl+Shift+X"))?;
-        let item_code = ui.add_menu_item_with_shortcut(format_menu, "Inline Code", Some("Ctrl+`"))?;
+        let item_code =
+            ui.add_menu_item_with_shortcut(format_menu, "Inline Code", Some("Ctrl+`"))?;
         let item_h1 = ui.add_menu_item_with_shortcut(format_menu, "Heading 1", Some("Ctrl+1"))?;
         let item_h2 = ui.add_menu_item_with_shortcut(format_menu, "Heading 2", Some("Ctrl+2"))?;
         let item_h3 = ui.add_menu_item_with_shortcut(format_menu, "Heading 3", Some("Ctrl+3"))?;
@@ -974,14 +987,9 @@ impl<B: Backend> App<B> for MarkPad {
             }
 
             // Toolbar activations
-            UiEvent::ToolActivated {
-                widget_id,
-                tool_id,
-            }
+            UiEvent::ToolActivated { widget_id, tool_id }
             | UiEvent::ToolToggled {
-                widget_id,
-                tool_id,
-                ..
+                widget_id, tool_id, ..
             } if widget_id == widgets.toolbar => match tool_id {
                 TOOL_NEW => self.new_document(ui)?,
                 TOOL_OPEN => {
@@ -1097,7 +1105,8 @@ impl<B: Backend> App<B> for MarkPad {
                         self.toggle_word_wrap();
                         self.sync_chrome(ui)?;
                     } else if item_id == menus.item_about {
-                        self.status_message = Some("MarkPad v1.0 — Live Markdown Word Processor".to_owned());
+                        self.status_message =
+                            Some("MarkPad v1.0 — Live Markdown Word Processor".to_owned());
                         self.sync_chrome(ui)?;
                     }
                 }

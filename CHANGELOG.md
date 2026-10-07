@@ -15,8 +15,8 @@ The format is based on Keep a Changelog.
   Native motion and animated-image playback remain deferred (B-1050).
 - Shared/Mock window options and popup sessions, bounded text/custom-MIME drag
   sessions, and deterministic virtual-clock timers (B-1026/B-1027/B-1028).
-  Native flags remain false pending B-1046/B-1047/B-1049; typed preview
-  resources, motion and animated-image playback remain separate open phases.
+  Native flags remain false pending B-1046/B-1047/B-1049; drag previews,
+  native resource/motion providers and animated-image playback remain open.
 - CSV Workbench native File, Edit, and View menus (B-1056), with shortcuts,
   existing file choosers for open/export, shared button-command handlers, and
   guarded Close. Mock tests cover menu/button equivalence and discard/cancel.
@@ -58,6 +58,8 @@ The format is based on Keep a Changelog.
 - Linux gallery coverage (B-968, B-972): re-shot six assets that no longer matched current code (`gui_calendar_planner`, `gui_download_manager`, `gui_folder_watcher`, `gui_process_monitor`, `gui_spreadsheet`, `gui_taborder`), captured ten previously-pending cells including `gui_tray_icon`, and extended `scripts/capture_linux_screenshots.sh`'s app list; Linux coverage is now 71/73.
 
 ### Fixed
+- Restored workspace-wide rustfmt compliance in an isolated formatting sweep;
+  the existing CI formatting gate and contributor command now pass (B-881).
 - Cocoa fixed-height DataGrid cells now keep multi-word values on one line
   and truncate overflow with an ellipsis instead of hiding wrapped text.
   Native cell-mode readback passes every column-count rebuild; formatting,

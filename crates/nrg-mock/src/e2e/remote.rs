@@ -16,22 +16,23 @@
 
 use std::io::{BufRead, Write};
 
+use crate::e2e::{Driver, E2eBackend, Locator};
 use nrg_core::access::AccessibleRole;
 use nrg_core::error::{GuiError, GuiResult};
 use nrg_core::events::UiEvent;
 use nrg_core::ui::{LoopFlow, Ui};
 use nrg_core::widgets::{WidgetId, WidgetKind};
-use crate::e2e::{Driver, E2eBackend, Locator};
 
 #[cfg(feature = "serde")]
-use crate::e2e::{CaptureTarget, dump_widget_tree};
+use crate::e2e::{dump_widget_tree, CaptureTarget};
 #[cfg(feature = "serde")]
 use nrg_core::widgets::WidgetSpec;
 #[cfg(feature = "serde")]
 use serde_json::{json, Value};
 
 /// Standard base64 encoding alphabet without external dependencies.
-const BASE64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const BASE64_ALPHABET: &[u8; 64] =
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Encodes raw bytes into a standard base64 string.
 pub fn base64_encode(data: &[u8]) -> String {
@@ -267,7 +268,10 @@ pub struct RemoteActionResult {
     pub success: bool,
     pub widget_id: Option<u64>,
     pub message: Option<String>,
-    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub closed: Option<bool>,
 }
 
@@ -370,16 +374,12 @@ where
 
             // Check security token if configured
             if let Some(expected_token) = &self.session_token {
-                let token_match = req_value
-                    .get("token")
-                    .and_then(Value::as_str)
-                    .or_else(|| {
-                        req_value
-                            .get("params")
-                            .and_then(|p| p.get("token"))
-                            .and_then(Value::as_str)
-                    })
-                    == Some(expected_token);
+                let token_match = req_value.get("token").and_then(Value::as_str).or_else(|| {
+                    req_value
+                        .get("params")
+                        .and_then(|p| p.get("token"))
+                        .and_then(Value::as_str)
+                }) == Some(expected_token);
 
                 if !token_match {
                     let err_obj = json!({
@@ -660,7 +660,10 @@ where
             });
         }
 
-        Ok(RemoteTreeResult { widgets: nodes, text_dump })
+        Ok(RemoteTreeResult {
+            widgets: nodes,
+            text_dump,
+        })
     }
 
     #[cfg(feature = "serde")]
@@ -713,11 +716,7 @@ where
     }
 
     /// Serves incoming lines from `reader` and writes responses to `writer`.
-    pub fn serve<R: BufRead, W: Write>(
-        &mut self,
-        reader: R,
-        mut writer: W,
-    ) -> std::io::Result<()> {
+    pub fn serve<R: BufRead, W: Write>(&mut self, reader: R, mut writer: W) -> std::io::Result<()> {
         for line_res in reader.lines() {
             let line = line_res?;
             let trimmed = line.trim();
@@ -862,7 +861,11 @@ impl<R: BufRead, W: Write> RemoteDriverClient<R, W> {
 
     /// Captures a screenshot from the remote application.
     #[cfg(feature = "serde")]
-    pub fn screenshot(&mut self, target: Option<RemoteCaptureTarget>, path: Option<&str>) -> GuiResult<RemoteScreenshotResult> {
+    pub fn screenshot(
+        &mut self,
+        target: Option<RemoteCaptureTarget>,
+        path: Option<&str>,
+    ) -> GuiResult<RemoteScreenshotResult> {
         let mut params = json!({});
         if let Some(t) = target {
             params["target"] = serde_json::to_value(t).unwrap_or(Value::Null);
@@ -906,8 +909,8 @@ impl<R: BufRead, W: Write> RemoteDriverClient<R, W> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Cursor;
     use crate::MockBackend;
+    use std::io::Cursor;
 
     #[test]
     fn base64_encode_round_trip() {
@@ -944,7 +947,9 @@ mod tests {
         assert!(tree_resp.contains("\"id\":2"));
 
         // 3. FindWidget
-        let find_resp = server.handle_line(r#"{"id":3,"method":"FindWidget","params":{"locator":{"kind":"Button"}}}"#);
+        let find_resp = server.handle_line(
+            r#"{"id":3,"method":"FindWidget","params":{"locator":{"kind":"Button"}}}"#,
+        );
         assert!(find_resp.contains("\"found\":true"));
         assert!(find_resp.contains("\"Click Me\""));
     }
@@ -953,7 +958,9 @@ mod tests {
     #[cfg(feature = "serde")]
     fn remote_driver_server_session_token_security() {
         let mut ui = Ui::new(MockBackend::default());
-        let win = ui.create(WidgetKind::Window, Some("Secured Window")).unwrap();
+        let win = ui
+            .create(WidgetKind::Window, Some("Secured Window"))
+            .unwrap();
         ui.show(win).unwrap();
 
         let driver = Driver::new(ui, |_ui, _ev| Ok(LoopFlow::Continue));
@@ -969,7 +976,8 @@ mod tests {
         assert!(wrong_token.contains("unauthorized"));
 
         // Request with correct token succeeds
-        let authorized = server.handle_line(r#"{"id":3,"method":"ping","token":"secret-session-token"}"#);
+        let authorized =
+            server.handle_line(r#"{"id":3,"method":"ping","token":"secret-session-token"}"#);
         assert!(authorized.contains("\"pong\":true"));
     }
 
@@ -996,7 +1004,8 @@ mod tests {
         assert!(fill_resp.contains("\"success\":true"));
 
         // Click Button
-        let click_resp = server.handle_line(r#"{"id":2,"method":"Click","params":{"locator":{"kind":"Button"}}}"#);
+        let click_resp = server
+            .handle_line(r#"{"id":2,"method":"Click","params":{"locator":{"kind":"Button"}}}"#);
         assert!(click_resp.contains("\"success\":true"));
     }
 
@@ -1004,7 +1013,9 @@ mod tests {
     #[cfg(feature = "serde")]
     fn remote_driver_screenshot_and_close() {
         let mut ui = Ui::new(MockBackend::default());
-        let win = ui.create(WidgetKind::Window, Some("Screenshot Window")).unwrap();
+        let win = ui
+            .create(WidgetKind::Window, Some("Screenshot Window"))
+            .unwrap();
         ui.set_size(win, 320, 240).unwrap();
         ui.show(win).unwrap();
 
@@ -1023,8 +1034,12 @@ mod tests {
     #[cfg(feature = "serde")]
     fn remote_driver_client_round_trip() {
         let mut ui = Ui::new(MockBackend::default());
-        let win = ui.create(WidgetKind::Window, Some("Client Window")).unwrap();
-        let btn = ui.create(WidgetKind::Button, Some("Client Button")).unwrap();
+        let win = ui
+            .create(WidgetKind::Window, Some("Client Window"))
+            .unwrap();
+        let btn = ui
+            .create(WidgetKind::Button, Some("Client Button"))
+            .unwrap();
         ui.attach(btn, win).unwrap();
         ui.show(win).unwrap();
 
@@ -1035,11 +1050,12 @@ mod tests {
         let mut req_buf = Vec::new();
         let resp_buf = Vec::new();
 
-        let _client = RemoteDriverClient::new(Cursor::new(resp_buf), &mut req_buf)
-            .with_token("token-xyz");
+        let _client =
+            RemoteDriverClient::new(Cursor::new(resp_buf), &mut req_buf).with_token("token-xyz");
 
         // Format a request from client to string
-        let ping_req = r#"{"jsonrpc":"2.0","id":1,"method":"Ping","params":{},"token":"token-xyz"}"#;
+        let ping_req =
+            r#"{"jsonrpc":"2.0","id":1,"method":"Ping","params":{},"token":"token-xyz"}"#;
 
         let resp_str = server.handle_line(ping_req);
         assert!(resp_str.contains("\"pong\":true"));

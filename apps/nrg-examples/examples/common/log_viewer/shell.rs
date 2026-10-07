@@ -95,7 +95,10 @@ impl LogViewerApp {
             }
             Err(err) => {
                 if let Some(c) = self.controls {
-                    ui.set_text(c.status, &format!("Failed to open {}: {err}", path.display()))?;
+                    ui.set_text(
+                        c.status,
+                        &format!("Failed to open {}: {err}", path.display()),
+                    )?;
                 }
             }
         }
@@ -118,7 +121,9 @@ impl LogViewerApp {
     }
 
     pub fn refresh_views<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
-        let Some(c) = self.controls else { return Ok(()) };
+        let Some(c) = self.controls else {
+            return Ok(());
+        };
 
         // Render visible rows
         let visible_ids = self.model.visible_ids().to_vec();
@@ -140,7 +145,10 @@ impl LogViewerApp {
         if let Some(entry) = self.model.selected() {
             ui.set_text(c.detail, &entry.text)?;
         } else {
-            ui.set_text(c.detail, "Select a log entry to view full multiline details")?;
+            ui.set_text(
+                c.detail,
+                "Select a log entry to view full multiline details",
+            )?;
         }
 
         // Update status bar
@@ -213,7 +221,12 @@ impl<B: Backend> App<B> for LogViewerApp {
         ui.set_size(detail, 940, 160)?;
 
         // Status bar
-        let status = child(ui, root, WidgetKind::Label, "Ready. Open a log file to begin.")?;
+        let status = child(
+            ui,
+            root,
+            WidgetKind::Label,
+            "Ready. Open a log file to begin.",
+        )?;
 
         let controls = Controls {
             window,
@@ -239,16 +252,20 @@ impl<B: Backend> App<B> for LogViewerApp {
     }
 
     fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
-        let Some(c) = self.controls else { return Ok(AppFlow::Continue) };
+        let Some(c) = self.controls else {
+            return Ok(AppFlow::Continue);
+        };
 
         // Poll background tail worker for newly arrived logs
         self.poll_incoming(ui)?;
 
         match event {
             UiEvent::CloseRequested { .. } => Ok(AppFlow::Exit),
-            UiEvent::SelectionChanged { widget_id, selected: Some(ref path_str), .. }
-                if widget_id == c.file_chooser =>
-            {
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(ref path_str),
+                ..
+            } if widget_id == c.file_chooser => {
                 self.open_file(ui, PathBuf::from(path_str))?;
                 Ok(AppFlow::Continue)
             }
@@ -277,29 +294,39 @@ impl<B: Backend> App<B> for LogViewerApp {
             }
             UiEvent::Clicked { widget_id } if widget_id == c.sev_info => {
                 self.filter_severity = Some(Severity::Info);
-                let _ = self.model.set_filter(&self.filter_text, Some(Severity::Info));
+                let _ = self
+                    .model
+                    .set_filter(&self.filter_text, Some(Severity::Info));
                 self.refresh_views(ui)?;
                 Ok(AppFlow::Continue)
             }
             UiEvent::Clicked { widget_id } if widget_id == c.sev_warn => {
                 self.filter_severity = Some(Severity::Warn);
-                let _ = self.model.set_filter(&self.filter_text, Some(Severity::Warn));
+                let _ = self
+                    .model
+                    .set_filter(&self.filter_text, Some(Severity::Warn));
                 self.refresh_views(ui)?;
                 Ok(AppFlow::Continue)
             }
             UiEvent::Clicked { widget_id } if widget_id == c.sev_error => {
                 self.filter_severity = Some(Severity::Error);
-                let _ = self.model.set_filter(&self.filter_text, Some(Severity::Error));
+                let _ = self
+                    .model
+                    .set_filter(&self.filter_text, Some(Severity::Error));
                 self.refresh_views(ui)?;
                 Ok(AppFlow::Continue)
             }
             UiEvent::TextChanged { widget_id, text } if widget_id == c.filter_input => {
                 self.filter_text = text;
-                let _ = self.model.set_filter(&self.filter_text, self.filter_severity);
+                let _ = self
+                    .model
+                    .set_filter(&self.filter_text, self.filter_severity);
                 self.refresh_views(ui)?;
                 Ok(AppFlow::Continue)
             }
-            UiEvent::SelectionChanged { widget_id, index, .. } if widget_id == c.rows => {
+            UiEvent::SelectionChanged {
+                widget_id, index, ..
+            } if widget_id == c.rows => {
                 let _ = self.model.select_visible(index);
                 self.refresh_views(ui)?;
                 Ok(AppFlow::Continue)

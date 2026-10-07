@@ -788,7 +788,10 @@ mod tests {
     #[test]
     fn accessible_label_round_trips_through_the_update_path() {
         let mut items = sample();
-        assert_eq!(find_tool(&items, ToolId(1)).unwrap().accessible_name(), "New");
+        assert_eq!(
+            find_tool(&items, ToolId(1)).unwrap().accessible_name(),
+            "New"
+        );
 
         let update = ToolUpdate::new().with_accessible_label("New document");
         apply_tool_update(&mut items, ToolId(1), &update).unwrap();
@@ -799,13 +802,23 @@ mod tests {
         assert_eq!(tool.label, "New", "the override is announce-only");
 
         // Re-labelling leaves the explicit accessible name authoritative.
-        apply_tool_update(&mut items, ToolId(1), &ToolUpdate::new().with_label("New file")).unwrap();
+        apply_tool_update(
+            &mut items,
+            ToolId(1),
+            &ToolUpdate::new().with_label("New file"),
+        )
+        .unwrap();
         let tool = find_tool(&items, ToolId(1)).unwrap();
         assert_eq!(tool.label, "New file");
         assert_eq!(tool.accessible_name(), "New document");
 
         // An unrelated update never clobbers the accessible name.
-        apply_tool_update(&mut items, ToolId(1), &ToolUpdate::new().with_enabled(false)).unwrap();
+        apply_tool_update(
+            &mut items,
+            ToolId(1),
+            &ToolUpdate::new().with_enabled(false),
+        )
+        .unwrap();
         let tool = find_tool(&items, ToolId(1)).unwrap();
         assert_eq!(tool.accessible_label.as_deref(), Some("New document"));
         assert_eq!(tool.accessible_name(), "New document");

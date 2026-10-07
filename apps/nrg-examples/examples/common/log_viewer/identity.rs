@@ -84,7 +84,8 @@ impl FileIdentity {
             if success == 0 {
                 return Err(io::Error::last_os_error());
             }
-            let file_index = ((info.n_file_index_high as u64) << 32) | (info.n_file_index_low as u64);
+            let file_index =
+                ((info.n_file_index_high as u64) << 32) | (info.n_file_index_low as u64);
             Ok(Self {
                 kind: FileIdentityKind::Windows {
                     volume_serial: info.dw_volume_serial_number,

@@ -5,7 +5,10 @@ fn main() {
     let mut ui = Ui::new(MockBackend::default());
 
     let window = ui
-        .create(WidgetKind::Window, Some("System Configuration - Advanced Settings"))
+        .create(
+            WidgetKind::Window,
+            Some("System Configuration - Advanced Settings"),
+        )
         .expect("window should be created");
     let container = ui
         .create(WidgetKind::Container, None)
@@ -63,12 +66,18 @@ fn main() {
         )
         .expect("desc label");
     let chk_gpu = ui
-        .create(WidgetKind::Checkbox, Some("Enable High-DPI Vulkan Compositor"))
+        .create(
+            WidgetKind::Checkbox,
+            Some("Enable High-DPI Vulkan Compositor"),
+        )
         .expect("gpu checkbox");
     ui.set_checked(chk_gpu, true).expect("check gpu");
 
     let chk_logs = ui
-        .create(WidgetKind::Checkbox, Some("Verbose Ring Buffer Event Tracing"))
+        .create(
+            WidgetKind::Checkbox,
+            Some("Verbose Ring Buffer Event Tracing"),
+        )
         .expect("logs checkbox");
     ui.set_checked(chk_logs, true).expect("check logs");
 

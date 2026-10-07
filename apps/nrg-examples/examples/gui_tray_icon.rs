@@ -64,22 +64,10 @@ fn main() {
                 .child(
                     Container::horizontal()
                         .gap(10.0, 0.0)
-                        .child(
-                            Button::new("Update Tooltip (+1 Ping)")
-                                .bind_id(&mut ping_button),
-                        )
-                        .child(
-                            Button::new("Toggle Visibility")
-                                .bind_id(&mut toggle_button),
-                        )
-                        .child(
-                            Button::new("Hide Window (To Tray)")
-                                .bind_id(&mut hide_button),
-                        )
-                        .child(
-                            Button::new("Exit")
-                                .bind_id(&mut quit_button),
-                        ),
+                        .child(Button::new("Update Tooltip (+1 Ping)").bind_id(&mut ping_button))
+                        .child(Button::new("Toggle Visibility").bind_id(&mut toggle_button))
+                        .child(Button::new("Hide Window (To Tray)").bind_id(&mut hide_button))
+                        .child(Button::new("Exit").bind_id(&mut quit_button)),
                 ),
         );
 
@@ -190,7 +178,8 @@ fn main() {
             if let Some(tray_id) = tray_id_opt {
                 ui.set_tray_icon_tooltip(tray_id, &tooltip).ok();
             }
-            ui.set_text(status_label, &format!("Status: {tooltip}")).ok();
+            ui.set_text(status_label, &format!("Status: {tooltip}"))
+                .ok();
         }
 
         if trigger_toggle {
@@ -236,4 +225,3 @@ fn main() {
          Windows --features windows-backend, or macOS --features cocoa-backend"
     );
 }
-

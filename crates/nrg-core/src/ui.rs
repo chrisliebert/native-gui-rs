@@ -12,19 +12,17 @@ use crate::async_ui::{
 use crate::displays::DisplayCapabilities;
 #[cfg(feature = "displays")]
 use crate::displays::DisplayInfo;
+use crate::drag::{
+    normalize_kinds, DragCapabilities, DragPayloadKind, DragSourceOptions, DragTargetOptions,
+    DropEffect,
+};
 use crate::error::{GuiError, GuiResult};
 use crate::events::{AccessibleNotification, UiEvent};
 use crate::image_resource::{
     checked_total_bytes, ImageData, ImageResourceCapabilities, ImageResourceId,
 };
-use crate::motion::{
-    ActiveMotion, MotionCapabilities, MotionId, MotionSpec, MOTION_TICK_CADENCE,
-};
-use crate::drag::{
-    normalize_kinds, DragCapabilities, DragPayloadKind, DragSourceOptions, DragTargetOptions,
-    DropEffect,
-};
 use crate::menus::{MenuId, MenuItemId};
+use crate::motion::{ActiveMotion, MotionCapabilities, MotionId, MotionSpec, MOTION_TICK_CADENCE};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
 #[cfg(feature = "routes")]
 use crate::routes::Routes;
@@ -33,10 +31,10 @@ use crate::timer::{TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::tray::{TrayIconId, TrayIconSpec};
 use crate::widgets::{
-    diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, ClipboardImage, Color,
-    ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey, RowSet, TextRun, TreeItem, WidgetId, WidgetKind,
-    WidgetProperty, WidgetSpec,
+    diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode,
+    ClipboardImage, Color, ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy,
+    GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey,
+    RowSet, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 use crate::windowing::{
     ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy, WindowOptions, WindowPlacement,
@@ -99,7 +97,6 @@ pub trait TextMeasure {
         available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
     ) -> Option<taffy::geometry::Size<f32>>;
 }
-
 
 /// The input path actually exercised by an operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -398,9 +395,7 @@ pub trait Backend: TextMeasure {
             return Err(GuiError::UnsupportedCapability(capability.to_owned()));
         }
         if options.effect != DropEffect::None {
-            return Err(GuiError::UnsupportedCapability(
-                "drop_feedback".to_owned(),
-            ));
+            return Err(GuiError::UnsupportedCapability("drop_feedback".to_owned()));
         }
         Ok(())
     }
@@ -849,11 +844,7 @@ pub trait Backend: TextMeasure {
     }
 
     /// Services a bounded native-work slice; unverified adapters refuse it.
-    fn e2e_capability(
-        &self,
-        _widget_id: WidgetId,
-        _operation: Operation,
-    ) -> GuiResult<Capability> {
+    fn e2e_capability(&self, _widget_id: WidgetId, _operation: Operation) -> GuiResult<Capability> {
         Ok(Capability::Unsupported {
             reason: "This backend has no E2E adapter".into(),
         })
@@ -1128,9 +1119,7 @@ pub trait Backend: TextMeasure {
         if *options == WindowOptions::default() {
             Ok(())
         } else {
-            Err(GuiError::UnsupportedCapability(
-                "window_options".to_owned(),
-            ))
+            Err(GuiError::UnsupportedCapability("window_options".to_owned()))
         }
     }
     /// Hides a popup without synthesizing a user-dismissal event.
@@ -1226,12 +1215,7 @@ pub trait Backend: TextMeasure {
     ///
     /// Backends without window minimum size support report
     /// [`GuiError::UnsupportedCapability`].
-    fn set_window_min_size(
-        &mut self,
-        _widget_id: WidgetId,
-        _w: u32,
-        _h: u32,
-    ) -> GuiResult<()> {
+    fn set_window_min_size(&mut self, _widget_id: WidgetId, _w: u32, _h: u32) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
             "set_window_min_size".to_owned(),
         ))
@@ -1241,14 +1225,8 @@ pub trait Backend: TextMeasure {
     ///
     /// Backends without resizable control report
     /// [`GuiError::UnsupportedCapability`].
-    fn set_resizable(
-        &mut self,
-        _widget_id: WidgetId,
-        _resizable: bool,
-    ) -> GuiResult<()> {
-        Err(GuiError::UnsupportedCapability(
-            "set_resizable".to_owned(),
-        ))
+    fn set_resizable(&mut self, _widget_id: WidgetId, _resizable: bool) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("set_resizable".to_owned()))
     }
 
     /// Sets placeholder/hint text on a text input widget (B-806).
@@ -1976,11 +1954,7 @@ impl<B: Backend> Ui<B> {
     /// or after `duration`. Zero duration is invalid; exhausted motion/timer
     /// IDs and a backend deadline that overflows its clock return errors
     /// without registering a motion.
-    pub fn start_motion(
-        &mut self,
-        widget_id: WidgetId,
-        spec: MotionSpec,
-    ) -> GuiResult<MotionId> {
+    pub fn start_motion(&mut self, widget_id: WidgetId, spec: MotionSpec) -> GuiResult<MotionId> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
@@ -1994,18 +1968,17 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
         }
         if !timer_capabilities.widget_timers {
-            return Err(GuiError::UnsupportedCapability(
-                "widget_timer".to_owned(),
-            ));
+            return Err(GuiError::UnsupportedCapability("widget_timer".to_owned()));
         }
 
         let motion = MotionId(self.next_motion_id);
-        let next_motion_id = self.next_motion_id.checked_add(1).ok_or(
-            GuiError::ResourceExhausted {
-                operation: "motion id allocation",
-                code: None,
-            },
-        )?;
+        let next_motion_id =
+            self.next_motion_id
+                .checked_add(1)
+                .ok_or(GuiError::ResourceExhausted {
+                    operation: "motion id allocation",
+                    code: None,
+                })?;
         let timer = self.allocate_timer_id()?;
         self.backend.start_widget_timer(
             timer,
@@ -2072,9 +2045,7 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
         }
         if !capabilities.widget_timers {
-            return Err(GuiError::UnsupportedCapability(
-                "widget_timer".to_owned(),
-            ));
+            return Err(GuiError::UnsupportedCapability("widget_timer".to_owned()));
         }
         let timer = self.allocate_timer_id()?;
         self.backend
@@ -2090,12 +2061,13 @@ impl<B: Backend> Ui<B> {
 
     fn allocate_timer_id(&mut self) -> GuiResult<TimerId> {
         let timer = TimerId(self.next_timer_id);
-        self.next_timer_id = self.next_timer_id.checked_add(1).ok_or(
-            GuiError::ResourceExhausted {
-                operation: "timer id allocation",
-                code: None,
-            },
-        )?;
+        self.next_timer_id =
+            self.next_timer_id
+                .checked_add(1)
+                .ok_or(GuiError::ResourceExhausted {
+                    operation: "timer id allocation",
+                    code: None,
+                })?;
         Ok(timer)
     }
 
@@ -2393,11 +2365,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets placeholder/hint text on a `TextInput` widget (B-806).
-    pub fn set_placeholder_text(
-        &mut self,
-        widget_id: WidgetId,
-        text: &str,
-    ) -> GuiResult<()> {
+    pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::PlaceholderText)?;
         spec.placeholder_text = if text.is_empty() {
             None
@@ -2408,11 +2376,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets styled text runs on a `RichText` widget (MD-003a, B-795).
-    pub fn set_rich_text_runs(
-        &mut self,
-        widget_id: WidgetId,
-        runs: &[TextRun],
-    ) -> GuiResult<()> {
+    pub fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::RichTextRuns)?;
         spec.rich_text_runs = runs.to_vec();
         self.backend.set_rich_text_runs(widget_id, runs)
@@ -2571,8 +2535,7 @@ impl<B: Backend> Ui<B> {
                 return Err(GuiError::UnsupportedCapability(identifier.to_owned()));
             }
         }
-        self.backend
-            .set_drag_source_options(widget_id, &options)?;
+        self.backend.set_drag_source_options(widget_id, &options)?;
         self.drag_sources.insert(widget_id, options);
         Ok(())
     }
@@ -2601,12 +2564,9 @@ impl<B: Backend> Ui<B> {
             }
         }
         if options.effect != DropEffect::None && !capabilities.drop_feedback {
-            return Err(GuiError::UnsupportedCapability(
-                "drop_feedback".to_owned(),
-            ));
+            return Err(GuiError::UnsupportedCapability("drop_feedback".to_owned()));
         }
-        self.backend
-            .set_drag_target_options(widget_id, &options)?;
+        self.backend.set_drag_target_options(widget_id, &options)?;
         self.drag_targets.insert(widget_id, options);
         Ok(())
     }
@@ -2897,7 +2857,11 @@ impl<B: Backend> Ui<B> {
         if spec.kind != WidgetKind::Window {
             return Err(GuiError::UnsupportedWidget("set_resizable"));
         }
-        Ok(self.window_resizable.get(&widget_id).copied().unwrap_or(true))
+        Ok(self
+            .window_resizable
+            .get(&widget_id)
+            .copied()
+            .unwrap_or(true))
     }
 
     /// Alias for [`Self::is_resizable`] (B-820).
@@ -3438,12 +3402,13 @@ impl<B: Backend> Ui<B> {
         let bytes = data.byte_len();
         let total_bytes = checked_total_bytes(self.image_resource_bytes, bytes)?;
         let resource = ImageResourceId(self.next_image_resource_id);
-        let next_id = self.next_image_resource_id.checked_add(1).ok_or(
-            GuiError::ResourceExhausted {
-                operation: "image resource id allocation",
-                code: None,
-            },
-        )?;
+        let next_id =
+            self.next_image_resource_id
+                .checked_add(1)
+                .ok_or(GuiError::ResourceExhausted {
+                    operation: "image resource id allocation",
+                    code: None,
+                })?;
 
         self.backend.load_image_resource(resource, data)?;
         self.image_resources.insert(resource, bytes);
@@ -3466,7 +3431,9 @@ impl<B: Backend> Ui<B> {
             .image_resources
             .get(&resource)
             .copied()
-            .ok_or_else(|| GuiError::Backend(format!("Image resource not found: {}", resource.0)))?;
+            .ok_or_else(|| {
+                GuiError::Backend(format!("Image resource not found: {}", resource.0))
+            })?;
         if !self.backend.image_resource_capabilities().rgba {
             return Err(GuiError::UnsupportedCapability(
                 "image_resource_rgba".to_owned(),
@@ -4208,7 +4175,8 @@ impl<B: Backend> Ui<B> {
                     changed = true;
                 }
             } else {
-                let min_height = if self.widgets.get(&id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
+                let min_height = if self.widgets.get(&id).map(|s| s.kind) == Some(WidgetKind::Tabs)
+                {
                     self.min_tabs_height(id)
                 } else {
                     0.0
@@ -4484,7 +4452,8 @@ impl<B: Backend> Ui<B> {
         if !spec.kind.is_window_like() {
             return Err(GuiError::UnsupportedWidget("capture_window"));
         }
-        self.backend.capture_window_rgba(window_id, include_decorations)
+        self.backend
+            .capture_window_rgba(window_id, include_decorations)
     }
 
     /// Captures a screenshot of the specified widget as top-down RGBA pixels (B-946).
@@ -5232,12 +5201,8 @@ impl<B: Backend> Ui<B> {
     fn purge_motion_events(&mut self, motion: MotionId, timer: TimerId) {
         self.pending_events.retain(|event| match event {
             UiEvent::TimerFired { timer: queued, .. } => *queued != timer,
-            UiEvent::MotionTicked {
-                motion: queued, ..
-            }
-            | UiEvent::MotionFinished {
-                motion: queued, ..
-            } => *queued != motion,
+            UiEvent::MotionTicked { motion: queued, .. }
+            | UiEvent::MotionFinished { motion: queued, .. } => *queued != motion,
             _ => true,
         });
     }
@@ -5875,9 +5840,9 @@ fn parse_data_grid_rows(content: &str) -> Vec<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use crate::access::AccessibleRole;
-    use crate::test_support::MockBackend;
     use crate::events::{AccessibleNotification, UiEvent};
     use crate::pickers::Rgba;
+    use crate::test_support::MockBackend;
     use crate::theme::{Theme, ThemeMode, ThemeOverride};
 
     use super::*;
@@ -5901,7 +5866,10 @@ mod tests {
                 .count()
         };
         let declared = methods(backend);
-        let associated = backend.lines().filter(|line| line.starts_with("    type ")).count();
+        let associated = backend
+            .lines()
+            .filter(|line| line.starts_with("    type "))
+            .count();
         let inherited = methods(body("\npub trait TextMeasure {"));
         let total = declared + associated + inherited;
         assert!(source.contains(&format!(
@@ -7025,7 +6993,8 @@ mod tests {
         let panel = ui.create(WidgetKind::Container, None).expect("panel");
         ui.attach(window, panel).expect("attach panel");
         ui.set_layout_root(window).expect("layout root");
-        ui.compute_layout(window, 500.0, 300.0).expect("initial layout");
+        ui.compute_layout(window, 500.0, 300.0)
+            .expect("initial layout");
         assert!(!ui.has_dirty_layout(), "layout clean after compute");
 
         // Hiding the panel marks layout dirty
@@ -7052,7 +7021,8 @@ mod tests {
         let mut ui = Ui::new(MockBackend::default());
         let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
         let root = ui.create(WidgetKind::Container, None).expect("root");
-        ui.set_container_direction(root, ContainerDirection::Horizontal).expect("row");
+        ui.set_container_direction(root, ContainerDirection::Horizontal)
+            .expect("row");
         let inspector = ui.create(WidgetKind::Container, None).expect("inspector");
         let content = ui.create(WidgetKind::Container, None).expect("content");
         ui.attach(window, root).expect("attach root");
@@ -7060,11 +7030,13 @@ mod tests {
         ui.attach(root, content).expect("attach content");
         ui.set_flex_grow(content, 1.0).expect("content grows");
 
-        ui.set_preferred_width(inspector, 240).expect("set preferred width");
+        ui.set_preferred_width(inspector, 240)
+            .expect("set preferred width");
         assert_eq!(ui.preferred_width(inspector), Ok(Some(240)));
 
         ui.set_layout_root(window).expect("layout root");
-        ui.compute_layout(window, 800.0, 600.0).expect("compute layout");
+        ui.compute_layout(window, 800.0, 600.0)
+            .expect("compute layout");
 
         let (inspector_w, inspector_h) = ui.widget(inspector).unwrap().size.unwrap();
         assert_eq!(inspector_w, 240);
@@ -7072,13 +7044,15 @@ mod tests {
         assert_eq!(inspector_h, 600);
 
         // Window resize re-runs layout; inspector width stays 240, height stretches to 700 without re-pinning
-        ui.compute_layout(window, 1000.0, 700.0).expect("recompute layout");
+        ui.compute_layout(window, 1000.0, 700.0)
+            .expect("recompute layout");
         let (inspector_w2, inspector_h2) = ui.widget(inspector).unwrap().size.unwrap();
         assert_eq!(inspector_w2, 240);
         assert_eq!(inspector_h2, 700);
 
         // Clearing preferred width
-        ui.set_preferred_width(inspector, 0).expect("clear preferred width");
+        ui.set_preferred_width(inspector, 0)
+            .expect("clear preferred width");
         assert_eq!(ui.preferred_width(inspector), Ok(None));
     }
 
@@ -7089,13 +7063,17 @@ mod tests {
         let button = ui.create(WidgetKind::Button, Some("b")).expect("button");
 
         // Reject non-window widgets
-        let err = ui.set_window_min_size(button, 400, 300).expect_err("non-window rejected");
+        let err = ui
+            .set_window_min_size(button, 400, 300)
+            .expect_err("non-window rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_window_min_size"));
 
         let err = ui.window_min_size(button).expect_err("non-window rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_window_min_size"));
 
-        let err = ui.set_resizable(button, false).expect_err("non-window rejected");
+        let err = ui
+            .set_resizable(button, false)
+            .expect_err("non-window rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_resizable"));
 
         let err = ui.is_resizable(button).expect_err("non-window rejected");
@@ -7107,12 +7085,20 @@ mod tests {
 
         // MockBackend returns UnsupportedCapability default stubs for both APIs
         let res = ui.set_window_min_size(window, 400, 300);
-        assert_eq!(res, Err(GuiError::UnsupportedCapability("set_window_min_size".to_owned())));
+        assert_eq!(
+            res,
+            Err(GuiError::UnsupportedCapability(
+                "set_window_min_size".to_owned()
+            ))
+        );
         assert_eq!(ui.explicit_window_min_size(window), Ok(Some((400, 300))));
         assert_eq!(ui.window_min_size(window), Ok(Some((400, 300))));
 
         let res = ui.set_resizable(window, false);
-        assert_eq!(res, Err(GuiError::UnsupportedCapability("set_resizable".to_owned())));
+        assert_eq!(
+            res,
+            Err(GuiError::UnsupportedCapability("set_resizable".to_owned()))
+        );
         assert_eq!(ui.is_resizable(window), Ok(false));
 
         // Derived content min size from layout root child

@@ -163,12 +163,24 @@ fn apply_preview_layout<B: Backend>(
         if node.kind == WidgetKind::Window {
             continue;
         }
-        if let LayoutProps::Absolute { x, y, width, height } = node.layout {
+        if let LayoutProps::Absolute {
+            x,
+            y,
+            width,
+            height,
+        } = node.layout
+        {
             if let Some(widget) = ids.get(&node.id).copied() {
-                if ui.widget(widget).is_some_and(|spec| spec.position != Some((x, y))) {
+                if ui
+                    .widget(widget)
+                    .is_some_and(|spec| spec.position != Some((x, y)))
+                {
                     ui.set_position(widget, x, y)?;
                 }
-                if ui.widget(widget).is_some_and(|spec| spec.size != Some((width, height))) {
+                if ui
+                    .widget(widget)
+                    .is_some_and(|spec| spec.size != Some((width, height)))
+                {
                     ui.set_size(widget, width, height)?;
                 }
             }
@@ -1417,11 +1429,19 @@ mod tests {
         let placed_oracle_ids = apply_preview(&mut placed_oracle_ui, &doc).expect("placed oracle");
         for node in &doc.nodes {
             let live_spec = ui.widget(session.widget_id(node.id).unwrap()).unwrap();
-            let oracle_spec = placed_oracle_ui.widget(placed_oracle_ids[&node.id]).unwrap();
+            let oracle_spec = placed_oracle_ui
+                .widget(placed_oracle_ids[&node.id])
+                .unwrap();
             assert_eq!(live_spec.position, oracle_spec.position);
             assert_eq!(live_spec.size, oracle_spec.size);
             if node.kind != WidgetKind::Window {
-                if let LayoutProps::Absolute { x, y, width, height } = node.layout {
+                if let LayoutProps::Absolute {
+                    x,
+                    y,
+                    width,
+                    height,
+                } = node.layout
+                {
                     assert_eq!(live_spec.position, Some((x, y)));
                     assert_eq!(live_spec.size, Some((width, height)));
                 }

@@ -7,21 +7,21 @@ use std::time::Duration;
 #[cfg(feature = "e2e")]
 pub mod e2e;
 
-use nrg_core::widgets::{DataGridModel, RichTextImage};
 use nrg_core::artprov::IconRole;
 use nrg_core::error::{GuiError, GuiResult};
 use nrg_core::events::AccessibleNotification;
 use nrg_core::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
 use nrg_core::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
+use nrg_core::widgets::{DataGridModel, RichTextImage};
 use nrg_core::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
     ColumnSpec, ContainerDirection, DragCapabilities, DragPayload, DragPayloadKind, DragSessionId,
-    DragSourceOptions, DragTargetOptions, DropCancelReason, FileChooserMode,
-    GpuDegradationPolicy, GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, LoopFlow,
-    ImageData, ImageResourceCapabilities, ImageResourceId, MenuId, MenuItemId,
-    MotionCapabilities, PopupDismissReason, ShowEffect, TextRun, TrayIconId, TrayIconSpec, Ui,
-    TimerCapabilities, TimerFire, TimerId, TimerSpec, TimerStopPolicy, UiEvent, WidgetId,
-    WidgetKind, WidgetProperty, WidgetSpec, WindowCapabilities, WindowOptions, WindowRole,
+    DragSourceOptions, DragTargetOptions, DropCancelReason, FileChooserMode, GpuDegradationPolicy,
+    GpuSurfaceCapabilities, ImageData, ImageFit, ImageResourceCapabilities, ImageResourceId,
+    LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, MotionCapabilities,
+    PopupDismissReason, ShowEffect, TextRun, TimerCapabilities, TimerFire, TimerId, TimerSpec,
+    TimerStopPolicy, TrayIconId, TrayIconSpec, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
+    WidgetSpec, WindowCapabilities, WindowOptions, WindowRole,
 };
 
 /// One frame of the scripted modal-loop stack (TEST-006, B-520).
@@ -454,10 +454,7 @@ impl MockBackend {
     }
 
     /// Overrides typed image-resource support for refusal tests.
-    pub fn set_image_resource_capabilities(
-        &mut self,
-        capabilities: ImageResourceCapabilities,
-    ) {
+    pub fn set_image_resource_capabilities(&mut self, capabilities: ImageResourceCapabilities) {
         self.image_resource_capabilities_override = Some(capabilities);
     }
 
@@ -558,12 +555,11 @@ impl MockBackend {
 
             let due_count = (now - timer.deadline).as_nanos() / interval.as_nanos() + 1;
             if timer.spec.coalesce {
-                let missed = u32::try_from(due_count - 1).map_err(|_| {
-                    GuiError::ResourceExhausted {
+                let missed =
+                    u32::try_from(due_count - 1).map_err(|_| GuiError::ResourceExhausted {
                         operation: "timer missed-deadline count",
                         code: None,
-                    }
-                })?;
+                    })?;
                 deliveries.push(TimerDelivery {
                     deadline: timer.deadline,
                     fire: TimerFire {
@@ -584,25 +580,21 @@ impl MockBackend {
                     let deadline_nanos = timer
                         .deadline
                         .as_nanos()
-                        .checked_add(
-                            interval
-                                .as_nanos()
-                                .checked_mul(deadline_index)
-                                .ok_or(GuiError::ResourceExhausted {
-                                    operation: "Mock timer deadline",
-                                    code: None,
-                                })?,
-                        )
+                        .checked_add(interval.as_nanos().checked_mul(deadline_index).ok_or(
+                            GuiError::ResourceExhausted {
+                                operation: "Mock timer deadline",
+                                code: None,
+                            },
+                        )?)
                         .ok_or(GuiError::ResourceExhausted {
                             operation: "Mock timer deadline",
                             code: None,
                         })?;
-                    let deadline = duration_from_nanos(deadline_nanos).ok_or(
-                        GuiError::ResourceExhausted {
+                    let deadline =
+                        duration_from_nanos(deadline_nanos).ok_or(GuiError::ResourceExhausted {
                             operation: "Mock timer deadline",
                             code: None,
-                        },
-                    )?;
+                        })?;
                     deliveries.push(TimerDelivery {
                         deadline,
                         fire: TimerFire {
@@ -618,25 +610,21 @@ impl MockBackend {
             let next_deadline_nanos = timer
                 .deadline
                 .as_nanos()
-                .checked_add(
-                    interval
-                        .as_nanos()
-                        .checked_mul(due_count)
-                        .ok_or(GuiError::ResourceExhausted {
-                            operation: "Mock timer deadline",
-                            code: None,
-                        })?,
-                )
+                .checked_add(interval.as_nanos().checked_mul(due_count).ok_or(
+                    GuiError::ResourceExhausted {
+                        operation: "Mock timer deadline",
+                        code: None,
+                    },
+                )?)
                 .ok_or(GuiError::ResourceExhausted {
                     operation: "Mock timer deadline",
                     code: None,
                 })?;
-            let next_deadline = duration_from_nanos(next_deadline_nanos).ok_or(
-                GuiError::ResourceExhausted {
+            let next_deadline =
+                duration_from_nanos(next_deadline_nanos).ok_or(GuiError::ResourceExhausted {
                     operation: "Mock timer deadline",
                     code: None,
-                },
-            )?;
+                })?;
             rescheduled.push((id, next_deadline));
         }
 
@@ -692,12 +680,13 @@ impl MockBackend {
     }
 
     fn remove_queued_timer_events(&mut self, timer: TimerId) {
-        self.events
-            .retain(|event| !matches!(event, UiEvent::TimerFired { timer: id, .. } if *id == timer));
+        self.events.retain(
+            |event| !matches!(event, UiEvent::TimerFired { timer: id, .. } if *id == timer),
+        );
         for frame in &mut self.modal_loops {
-            frame
-                .script
-                .retain(|event| !matches!(event, UiEvent::TimerFired { timer: id, .. } if *id == timer));
+            frame.script.retain(
+                |event| !matches!(event, UiEvent::TimerFired { timer: id, .. } if *id == timer),
+            );
         }
         self.pending_timer_events.remove(&timer);
     }
@@ -828,12 +817,13 @@ impl MockBackend {
                 "Drag sources must offer at least one payload kind".to_owned(),
             ));
         }
-        let next = self.next_drag_session.checked_add(1).ok_or(
-            GuiError::ResourceExhausted {
+        let next = self
+            .next_drag_session
+            .checked_add(1)
+            .ok_or(GuiError::ResourceExhausted {
                 operation: "drag session id allocation",
                 code: None,
-            },
-        )?;
+            })?;
         let session = DragSessionId(next);
         self.next_drag_session = next;
         self.active_drag = Some(MockDragSession {
@@ -981,11 +971,7 @@ impl MockBackend {
     }
 
     /// Cancels the matching live session once; stale ids return false.
-    pub fn mock_cancel_drag(
-        &mut self,
-        session: DragSessionId,
-        reason: DropCancelReason,
-    ) -> bool {
+    pub fn mock_cancel_drag(&mut self, session: DragSessionId, reason: DropCancelReason) -> bool {
         self.finish_drag_cancel(session, reason)
     }
 
@@ -1000,11 +986,7 @@ impl MockBackend {
         }
     }
 
-    fn finish_drag_cancel(
-        &mut self,
-        session: DragSessionId,
-        reason: DropCancelReason,
-    ) -> bool {
+    fn finish_drag_cancel(&mut self, session: DragSessionId, reason: DropCancelReason) -> bool {
         let Some(active) = self
             .active_drag
             .as_ref()
@@ -1213,11 +1195,7 @@ impl MockBackend {
     /// [`DataGridModel::is_row_resident`] hook, so an eager model reports
     /// `true` for every row while a windowed model reports whether the
     /// row's payload has been delivered.
-    pub fn data_grid_model_is_row_resident(
-        &self,
-        widget_id: WidgetId,
-        row: usize,
-    ) -> Option<bool> {
+    pub fn data_grid_model_is_row_resident(&self, widget_id: WidgetId, row: usize) -> Option<bool> {
         self.data_grid_model(widget_id)
             .map(|model| model.is_row_resident(row))
     }
@@ -1282,7 +1260,11 @@ impl MockBackend {
     /// `ColorSelected { color: Some(..) }`), and `None` models cancel (one
     /// `ColorSelected { color: None }`, with the stored initial colour
     /// untouched). An activation with no injected result is a cancel.
-    pub fn inject_color_dialog_result(&mut self, widget_id: WidgetId, result: Option<nrg_core::Rgba>) {
+    pub fn inject_color_dialog_result(
+        &mut self,
+        widget_id: WidgetId,
+        result: Option<nrg_core::Rgba>,
+    ) {
         self.color_dialog_results.insert(widget_id, result);
     }
 
@@ -1575,9 +1557,7 @@ impl Backend for MockBackend {
             return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
         }
         if !capabilities.widget_timers {
-            return Err(GuiError::UnsupportedCapability(
-                "widget_timer".to_owned(),
-            ));
+            return Err(GuiError::UnsupportedCapability("widget_timer".to_owned()));
         }
         self.start_mock_timer(timer, spec, Some((widget_id, stop_policy)))
     }
@@ -2134,7 +2114,8 @@ impl Backend for MockBackend {
         if width == 0 && height == 0 {
             self.min_sizes.remove(&widget_id);
         } else {
-            self.min_sizes.insert(widget_id, (width.max(0), height.max(0)));
+            self.min_sizes
+                .insert(widget_id, (width.max(0), height.max(0)));
         }
         Ok(())
     }
@@ -2336,7 +2317,11 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[nrg_core::TreeItem]) -> GuiResult<()> {
+    fn set_tree_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[nrg_core::TreeItem],
+    ) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -2602,12 +2587,9 @@ impl Backend for MockBackend {
                         .copied()
                         .filter(|popup| {
                             *popup != widget_id
-                                && self
-                                    .window_options
-                                    .get(popup)
-                                    .is_some_and(|active| {
-                                        active.transient_for == options.transient_for
-                                    })
+                                && self.window_options.get(popup).is_some_and(|active| {
+                                    active.transient_for == options.transient_for
+                                })
                         })
                         .collect();
                     replaced.sort_by_key(|popup| popup.0);
@@ -3074,7 +3056,13 @@ impl Backend for MockBackend {
         let (base_w, base_h) = spec
             .size
             .map(|(w, h)| (w.max(1) as u32, h.max(1) as u32))
-            .unwrap_or_else(|| if spec.kind.is_dialog() { (420, 260) } else { (800, 600) });
+            .unwrap_or_else(|| {
+                if spec.kind.is_dialog() {
+                    (420, 260)
+                } else {
+                    (800, 600)
+                }
+            });
         let (w, h) = if include_decorations {
             (base_w, base_h.saturating_add(30))
         } else {

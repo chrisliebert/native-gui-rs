@@ -18,9 +18,7 @@ use super::interaction::{
     copy_selection, editor_command, paste_selection, EditorCommand, GridPosition, GridSelection,
     NavigationKey,
 };
-use super::parser::{
-    CsvRecord, CsvSource, Dialect, ImportChoice, ImportProposal, ParserLimits,
-};
+use super::parser::{CsvRecord, CsvSource, Dialect, ImportChoice, ImportProposal, ParserLimits};
 use super::query::{
     export_visible, validate_headers, DiskRecordProjection, LiteralFilter, LiteralQueryJob,
     SortDirection, SortJob, ValidationJob, ValidationRule,
@@ -88,11 +86,7 @@ impl GridViewport {
 
     /// Materializes only the bounded visible rows and columns into grid strings,
     /// strictly avoiding unbounded memory allocation or native widget creation.
-    pub fn materialize_rows(
-        &self,
-        records: &[CsvRecord],
-        num_columns: usize,
-    ) -> Vec<Vec<String>> {
+    pub fn materialize_rows(&self, records: &[CsvRecord], num_columns: usize) -> Vec<Vec<String>> {
         let width = num_columns.min(self.max_columns);
         let count = records.len().min(self.page_size);
         let mut rows = Vec::with_capacity(count);
@@ -295,7 +289,8 @@ impl CsvEditorApp {
             let menu = ui.add_submenu(bar, title)?;
             for (label, shortcut, widget_id) in commands {
                 let item = ui.add_menu_item_with_shortcut(menu, label, shortcut)?;
-                self.menu_actions.push((item, UiEvent::Clicked { widget_id }));
+                self.menu_actions
+                    .push((item, UiEvent::Clicked { widget_id }));
             }
             if title == "&File" {
                 let item = ui.add_menu_item(menu, "Close")?;
@@ -481,17 +476,13 @@ impl CsvEditorApp {
             return Ok(());
         };
         let has_header = self.viewport.page_start == 0
-            && self
-                .document
-                .as_ref()
-                .is_some_and(|document| document.header_mode() == super::parser::HeaderMode::Present);
-        let width = self
-            .document
-            .as_ref()
-            .map_or_else(
-                || self.visible.iter().map(CsvRecord::width).max().unwrap_or(0),
-                |document| document.width_stats().max,
-            );
+            && self.document.as_ref().is_some_and(|document| {
+                document.header_mode() == super::parser::HeaderMode::Present
+            });
+        let width = self.document.as_ref().map_or_else(
+            || self.visible.iter().map(CsvRecord::width).max().unwrap_or(0),
+            |document| document.width_stats().max,
+        );
         let rows = self.viewport.materialize_rows(&self.visible, width);
         ui.set_data_grid_rows(ids.grid, &rows)?;
         ui.set_data_grid_model(ids.grid, Box::new(CsvGridModel { rows, has_header }))?;
@@ -598,7 +589,9 @@ impl CsvEditorApp {
             .ok_or_else(|| "Confirm an import before filtering".to_owned())?;
         let cancellation = CancellationToken::new();
         if !document.is_complete() {
-            document.index_all(&cancellation).map_err(|e| e.to_string())?;
+            document
+                .index_all(&cancellation)
+                .map_err(|e| e.to_string())?;
         }
         let scratch = self
             .scratch
@@ -633,11 +626,12 @@ impl CsvEditorApp {
 
     fn run_sort<B: Backend>(&mut self, ui: &mut Ui<B>) -> Result<(), String> {
         let col = self.selection.map(|s| s.focus.column).unwrap_or(0);
-        let direction = if self.sort_column == Some(col) && self.sort_direction == SortDirection::Ascending {
-            SortDirection::Descending
-        } else {
-            SortDirection::Ascending
-        };
+        let direction =
+            if self.sort_column == Some(col) && self.sort_direction == SortDirection::Ascending {
+                SortDirection::Descending
+            } else {
+                SortDirection::Ascending
+            };
         self.sort_column = Some(col);
         self.sort_direction = direction;
 
@@ -647,7 +641,9 @@ impl CsvEditorApp {
             .ok_or_else(|| "Confirm an import before sorting".to_owned())?;
         let cancellation = CancellationToken::new();
         if !document.is_complete() {
-            document.index_all(&cancellation).map_err(|e| e.to_string())?;
+            document
+                .index_all(&cancellation)
+                .map_err(|e| e.to_string())?;
         }
         let scratch = self
             .scratch
@@ -687,7 +683,9 @@ impl CsvEditorApp {
             .ok_or_else(|| "Confirm an import before validating".to_owned())?;
         let cancellation = CancellationToken::new();
         if !document.is_complete() {
-            document.index_all(&cancellation).map_err(|e| e.to_string())?;
+            document
+                .index_all(&cancellation)
+                .map_err(|e| e.to_string())?;
         }
         let header_issues = validate_headers(document, &cancellation).map_err(|e| e.to_string())?;
         let mut data_issues = 0;
@@ -707,13 +705,16 @@ impl CsvEditorApp {
             // apply a typed rule the column mostly conforms to, so a numeric
             // column is not reported as one long list of "invalid dates".
             let filled = (records as usize).saturating_sub(blanks);
-            let typed = [(ValidationRule::Number, "number"), (ValidationRule::Date, "date")]
-                .into_iter()
-                .map(|(rule, name)| Ok((name, run(rule)?.1.saturating_sub(blanks))))
-                .collect::<Result<Vec<_>, String>>()?
-                .into_iter()
-                .filter(|(_, failures)| failures * 2 <= filled)
-                .min_by_key(|(_, failures)| *failures);
+            let typed = [
+                (ValidationRule::Number, "number"),
+                (ValidationRule::Date, "date"),
+            ]
+            .into_iter()
+            .map(|(rule, name)| Ok((name, run(rule)?.1.saturating_sub(blanks))))
+            .collect::<Result<Vec<_>, String>>()?
+            .into_iter()
+            .filter(|(_, failures)| failures * 2 <= filled)
+            .min_by_key(|(_, failures)| *failures);
             data_issues = blanks;
             detail = match typed {
                 Some((name, failures)) => {
@@ -745,7 +746,9 @@ impl CsvEditorApp {
             .ok_or_else(|| "Confirm an import before exporting".to_owned())?;
         let cancellation = CancellationToken::new();
         if !document.is_complete() {
-            document.index_all(&cancellation).map_err(|e| e.to_string())?;
+            document
+                .index_all(&cancellation)
+                .map_err(|e| e.to_string())?;
         }
         let scratch = self
             .scratch
@@ -756,7 +759,8 @@ impl CsvEditorApp {
         let projection = if let Some(ref mut proj) = self.active_projection {
             proj
         } else {
-            temp_proj = super::query::project_all_data(document, scratch).map_err(|e| e.to_string())?;
+            temp_proj =
+                super::query::project_all_data(document, scratch).map_err(|e| e.to_string())?;
             &mut temp_proj
         };
 
@@ -774,7 +778,10 @@ impl CsvEditorApp {
         let file = std::fs::File::create(&export_path).map_err(|e| e.to_string())?;
         let count = projection.len();
         export_visible(document, projection, &cancellation, file).map_err(|e| e.to_string())?;
-        self.status = format!("Exported {count} visible record(s) to {}", export_path.display());
+        self.status = format!(
+            "Exported {count} visible record(s) to {}",
+            export_path.display()
+        );
         self.refresh_widgets(ui).map_err(|e| e.to_string())
     }
 
@@ -1365,11 +1372,9 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     }
                 }
             }
-            UiEvent::KeyDown {
-                widget_id,
-                key,
-                ..
-            } if widget_id == ids.filter_input && key == "Enter" => {
+            UiEvent::KeyDown { widget_id, key, .. }
+                if widget_id == ids.filter_input && key == "Enter" =>
+            {
                 if let Err(error) = self.run_filter(ui) {
                     self.handle_error(ui, error);
                 }
@@ -1460,7 +1465,10 @@ mod tests {
             };
             assert_eq!(ui.backend().menu_shortcuts[&item_id], shortcut);
         }
-        for (label, target) in [("Open CSV…", ids.open), ("Export visible…", ids.export_button)] {
+        for (label, target) in [
+            ("Open CSV…", ids.open),
+            ("Export visible…", ids.export_button),
+        ] {
             let event = menu_pick(&ui, label);
             assert_eq!(app.update(&mut ui, event).unwrap(), AppFlow::Continue);
             assert_eq!(
@@ -1507,8 +1515,14 @@ mod tests {
         let token = app.close_confirmation.unwrap();
         assert_eq!(ui.backend().confirm_requests.len(), 1);
         assert_eq!(
-            app.update(&mut ui, UiEvent::DialogResponse { token, confirmed: false })
-                .unwrap(),
+            app.update(
+                &mut ui,
+                UiEvent::DialogResponse {
+                    token,
+                    confirmed: false
+                }
+            )
+            .unwrap(),
             AppFlow::Continue
         );
         assert!(ui.widget(window).is_some());
@@ -1517,8 +1531,14 @@ mod tests {
         app.update(&mut ui, event).unwrap();
         let token = app.close_confirmation.unwrap();
         assert_eq!(
-            app.update(&mut ui, UiEvent::DialogResponse { token, confirmed: true })
-                .unwrap(),
+            app.update(
+                &mut ui,
+                UiEvent::DialogResponse {
+                    token,
+                    confirmed: true
+                }
+            )
+            .unwrap(),
             AppFlow::Exit
         );
         assert!(ui.widget(window).is_none());
@@ -1581,7 +1601,11 @@ mod tests {
         // 10 records provided, but viewport.page_size = 4, so at most 4 rows materialized
         // 5 columns per record, but viewport.max_columns = 3, so at most 3 columns materialized
         let rows = vp.materialize_rows(&records, 5);
-        assert_eq!(rows.len(), 4, "bounded row count prevents unbounded allocation");
+        assert_eq!(
+            rows.len(),
+            4,
+            "bounded row count prevents unbounded allocation"
+        );
         for row in &rows {
             assert_eq!(row.len(), 3, "bounded column count avoids unbounded width");
         }

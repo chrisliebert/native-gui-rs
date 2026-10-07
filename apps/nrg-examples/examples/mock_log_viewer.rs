@@ -164,10 +164,7 @@ fn test_real_file_identity_copytruncate() {
     temp.append("INFO after copytruncate\n");
     apply_poll(&mut source, &mut model, &mut seq);
     assert_eq!(model.counters.resets, 1);
-    assert_eq!(
-        model.rows().back().unwrap().text,
-        "INFO after copytruncate"
-    );
+    assert_eq!(model.rows().back().unwrap().text, "INFO after copytruncate");
 }
 
 #[test]

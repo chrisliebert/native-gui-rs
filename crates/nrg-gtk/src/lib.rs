@@ -2423,9 +2423,10 @@ impl GtkBackend {
             settings.connect_notify_local(Some("gtk-theme-name"), move |settings, _| {
                 if let Some(mode) = theme_mode_from_settings(settings) {
                     let high_contrast = is_high_contrast_from_settings(settings);
-                    theme_events
-                        .borrow_mut()
-                        .push_back(UiEvent::ThemeChanged { mode, high_contrast });
+                    theme_events.borrow_mut().push_back(UiEvent::ThemeChanged {
+                        mode,
+                        high_contrast,
+                    });
                 }
             });
             let theme_events = Rc::clone(&events);
@@ -2434,9 +2435,10 @@ impl GtkBackend {
                 move |settings, _| {
                     if let Some(mode) = theme_mode_from_settings(settings) {
                         let high_contrast = is_high_contrast_from_settings(settings);
-                        theme_events
-                            .borrow_mut()
-                            .push_back(UiEvent::ThemeChanged { mode, high_contrast });
+                        theme_events.borrow_mut().push_back(UiEvent::ThemeChanged {
+                            mode,
+                            high_contrast,
+                        });
                     }
                 },
             );
@@ -3125,22 +3127,30 @@ impl GtkBackend {
 
     /// Returns the tooltip text of the given tray icon, if present (CAP-006, B-958).
     pub fn tray_icon_tooltip(&self, id: TrayIconId) -> Option<String> {
-        self.tray_icons.get(&id).map(|icon| icon.state.borrow().tooltip.clone())
+        self.tray_icons
+            .get(&id)
+            .map(|icon| icon.state.borrow().tooltip.clone())
     }
 
     /// Returns the menu bound to the given tray icon, if present (CAP-006, B-958).
     pub fn tray_icon_menu(&self, id: TrayIconId) -> Option<Option<MenuId>> {
-        self.tray_icons.get(&id).map(|icon| icon.state.borrow().menu)
+        self.tray_icons
+            .get(&id)
+            .map(|icon| icon.state.borrow().menu)
     }
 
     /// Returns whether the given tray icon is visible (CAP-006, B-958).
     pub fn tray_icon_visible(&self, id: TrayIconId) -> Option<bool> {
-        self.tray_icons.get(&id).map(|icon| icon.state.borrow().visible)
+        self.tray_icons
+            .get(&id)
+            .map(|icon| icon.state.borrow().visible)
     }
 
     /// Returns whether the tray icon has an active D-Bus SNI registration (CAP-006, B-958).
     pub fn tray_icon_is_registered(&self, id: TrayIconId) -> bool {
-        self.tray_icons.get(&id).map_or(false, |icon| icon.reg_id.is_some())
+        self.tray_icons
+            .get(&id)
+            .map_or(false, |icon| icon.reg_id.is_some())
     }
 
     fn create_tray_icon_impl(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
@@ -3161,7 +3171,9 @@ impl GtkBackend {
         let mut reg_id = None;
         let mut dbus_conn = None;
 
-        if let Ok(conn) = gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE) {
+        if let Ok(conn) =
+            gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE)
+        {
             let object_path = format!("/StatusNotifierItem/nrg_{}", spec.id.0);
             if let Ok(node_info) = gtk::gio::DBusNodeInfo::for_xml(SNI_INTERFACE_XML) {
                 if let Some(interface_info) = node_info.interfaces().first() {
@@ -3172,7 +3184,13 @@ impl GtkBackend {
                     let registered = conn
                         .register_object(&object_path, interface_info)
                         .method_call(
-                            move |_conn, _sender, _path, _interface, method, _params, invocation| {
+                            move |_conn,
+                                  _sender,
+                                  _path,
+                                  _interface,
+                                  method,
+                                  _params,
+                                  invocation| {
                                 if method == "Activate" {
                                     method_events.borrow_mut().push_back(UiEvent::Clicked {
                                         widget_id: WidgetId(tray_id.0),
@@ -3181,29 +3199,40 @@ impl GtkBackend {
                                 invocation.return_value(None);
                             },
                         )
-                        .property(move |_conn, _sender, _path, _interface, property| -> gtk::glib::Variant {
-                            let b = prop_state.borrow();
-                            match property {
-                                "Category" => gtk::glib::Variant::from("ApplicationStatus"),
-                                "Id" => gtk::glib::Variant::from(format!("nrg_tray_{}", b.id.0).as_str()),
-                                "Title" => gtk::glib::Variant::from(b.tooltip.as_str()),
-                                "Status" => {
-                                    gtk::glib::Variant::from(if b.visible { "Active" } else { "Passive" })
+                        .property(
+                            move |_conn,
+                                  _sender,
+                                  _path,
+                                  _interface,
+                                  property|
+                                  -> gtk::glib::Variant {
+                                let b = prop_state.borrow();
+                                match property {
+                                    "Category" => gtk::glib::Variant::from("ApplicationStatus"),
+                                    "Id" => gtk::glib::Variant::from(
+                                        format!("nrg_tray_{}", b.id.0).as_str(),
+                                    ),
+                                    "Title" => gtk::glib::Variant::from(b.tooltip.as_str()),
+                                    "Status" => gtk::glib::Variant::from(if b.visible {
+                                        "Active"
+                                    } else {
+                                        "Passive"
+                                    }),
+                                    "WindowId" => 0i32.to_variant(),
+                                    "ItemIsMenu" => false.to_variant(),
+                                    "Menu" => gtk::glib::Variant::from(
+                                        gtk::glib::variant::ObjectPath::try_from("/NO_DBUSMENU")
+                                            .unwrap(),
+                                    ),
+                                    "ToolTip" => {
+                                        let empty_pixmap: Vec<(i32, i32, Vec<u8>)> = Vec::new();
+                                        let tuple = ("", empty_pixmap, b.tooltip.as_str(), "");
+                                        tuple.to_variant()
+                                    }
+                                    _ => gtk::glib::Variant::from(""),
                                 }
-                                "WindowId" => 0i32.to_variant(),
-                                "ItemIsMenu" => false.to_variant(),
-                                "Menu" => gtk::glib::Variant::from(
-                                    gtk::glib::variant::ObjectPath::try_from("/NO_DBUSMENU")
-                                        .unwrap(),
-                                ),
-                                "ToolTip" => {
-                                    let empty_pixmap: Vec<(i32, i32, Vec<u8>)> = Vec::new();
-                                    let tuple = ("", empty_pixmap, b.tooltip.as_str(), "");
-                                    tuple.to_variant()
-                                }
-                                _ => gtk::glib::Variant::from(""),
-                            }
-                        })
+                            },
+                        )
                         .build();
 
                     if let Ok(rid) = registered {
@@ -3261,13 +3290,7 @@ impl GtkBackend {
                 "NewToolTip",
                 None,
             );
-            let _ = conn.emit_signal(
-                None,
-                &path,
-                "org.kde.StatusNotifierItem",
-                "NewTitle",
-                None,
-            );
+            let _ = conn.emit_signal(None, &path, "org.kde.StatusNotifierItem", "NewTitle", None);
         }
         Ok(())
     }
@@ -3279,13 +3302,7 @@ impl GtkBackend {
         icon.state.borrow_mut().menu = menu;
         if let Some(conn) = &icon.dbus_conn {
             let path = format!("/StatusNotifierItem/nrg_{}", id.0);
-            let _ = conn.emit_signal(
-                None,
-                &path,
-                "org.kde.StatusNotifierItem",
-                "NewMenu",
-                None,
-            );
+            let _ = conn.emit_signal(None, &path, "org.kde.StatusNotifierItem", "NewMenu", None);
         }
         Ok(())
     }
@@ -3355,7 +3372,8 @@ fn is_sni_host_available() -> bool {
     if std::env::var("NRG_FORCE_STATUS_NOTIFIER_HOST").is_ok() {
         return true;
     }
-    let Ok(conn) = gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE) else {
+    let Ok(conn) = gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE)
+    else {
         return false;
     };
     let Ok(owner) = conn.call_sync(
@@ -3909,7 +3927,9 @@ fn apply_rich_text_runs(view: &gtk::TextView, runs: &[nrg_core::TextRun]) -> Gui
     let (start_bound, end_bound) = buffer.bounds();
 
     // Preserve caret position and selection bounds during restyle
-    let selection = buffer.selection_bounds().map(|(s, e)| (s.offset(), e.offset()));
+    let selection = buffer
+        .selection_bounds()
+        .map(|(s, e)| (s.offset(), e.offset()));
     let cursor_pos = if let Some(mark) = buffer.mark("insert") {
         buffer.iter_at_mark(&mark).offset()
     } else {
@@ -3946,8 +3966,10 @@ fn apply_rich_text_runs(view: &gtk::TextView, runs: &[nrg_core::TextRun]) -> Gui
             )
         } else {
             // Multi-byte UTF-8 string: convert byte index to char index
-            let start = char_offset_from_byte_offset(&full_text, run.range.start).min(total_chars) as i32;
-            let end = char_offset_from_byte_offset(&full_text, run.range.end).min(total_chars) as i32;
+            let start =
+                char_offset_from_byte_offset(&full_text, run.range.start).min(total_chars) as i32;
+            let end =
+                char_offset_from_byte_offset(&full_text, run.range.end).min(total_chars) as i32;
             (start, end)
         };
 
@@ -5041,12 +5063,15 @@ impl Backend for GtkBackend {
                                     row: r,
                                     col: c,
                                 });
-                            selection_events
-                                .borrow_mut()
-                                .push_back(UiEvent::GridSelectionChanged {
+                            selection_events.borrow_mut().push_back(
+                                UiEvent::GridSelectionChanged {
                                     widget_id,
-                                    selected_ranges: nrg_core::backend_support::grid_selection::ordered_cells(&cells),
-                                });
+                                    selected_ranges:
+                                        nrg_core::backend_support::grid_selection::ordered_cells(
+                                            &cells,
+                                        ),
+                                },
+                            );
                             area.queue_draw();
                         }
                     }
@@ -5290,7 +5315,8 @@ impl Backend for GtkBackend {
                 let cal = gtk::Calendar::new();
                 let (width, height) = spec.size.unwrap_or((280, 200));
                 cal.set_size_request(width, height);
-                if spec.calendar_selection_mode != nrg_core::widgets::CalendarSelectionMode::Single {
+                if spec.calendar_selection_mode != nrg_core::widgets::CalendarSelectionMode::Single
+                {
                     return Err(GuiError::UnsupportedCapability(
                         "calendar_selection_mode".to_owned(),
                     ));
@@ -5360,12 +5386,7 @@ impl Backend for GtkBackend {
         };
 
         if let Some(color) = spec.background_color {
-            apply_widget_background_color(
-                &native,
-                spec.id,
-                color,
-                &mut self.bg_providers,
-            )?;
+            apply_widget_background_color(&native, spec.id, color, &mut self.bg_providers)?;
         }
 
         if let Some((x, y)) = spec.position {
@@ -5432,7 +5453,10 @@ impl Backend for GtkBackend {
                     &events,
                 );
                 keys.set_im_context(Some(im_context.upcast_ref::<gtk::IMContext>()));
-            } else if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText) {
+            } else if matches!(
+                spec.kind,
+                WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+            ) {
                 if let Some(im_context) = find_text_control_im_context(native.widget()) {
                     bridge_im_context_events(&im_context, spec.id, &events);
                 }
@@ -5556,8 +5580,10 @@ impl Backend for GtkBackend {
         let items = gtk::gio::Menu::new();
         // Shared labels mark access keys with `&`; GTK underlines the
         // character after `_` (FS-312).
-        let label =
-            nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Underscore);
+        let label = nrg_core::menus::translate_access_keys(
+            text,
+            nrg_core::menus::AccessKeyStyle::Underscore,
+        );
         parent.items.append_submenu(Some(&label), &items);
         // B-542: the parent slot records where the submenu sits, so
         // `remove_submenu` can detach it again.
@@ -5590,8 +5616,10 @@ impl Backend for GtkBackend {
         let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
         // Shared labels mark access keys with `&`; GTK underlines the
         // character after `_` (FS-312).
-        let label =
-            nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Underscore);
+        let label = nrg_core::menus::translate_access_keys(
+            text,
+            nrg_core::menus::AccessKeyStyle::Underscore,
+        );
         menu.items.append(Some(&label), Some(&detailed));
         menu.slots.push(NativeMenuSlot::Item(item_id));
 
@@ -5626,8 +5654,10 @@ impl Backend for GtkBackend {
         // A `gio::Menu` row is immutable once appended, so a relabel is a
         // remove + insert at the same position; the action (and its
         // accelerator) is untouched.
-        let label =
-            nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Underscore);
+        let label = nrg_core::menus::translate_access_keys(
+            text,
+            nrg_core::menus::AccessKeyStyle::Underscore,
+        );
         let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
         menu.items.remove(position as i32);
         menu.items
@@ -5651,8 +5681,10 @@ impl Backend for GtkBackend {
         };
         let position = index.min(menu.slots.len());
         let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
-        let label =
-            nrg_core::menus::translate_access_keys(text, nrg_core::menus::AccessKeyStyle::Underscore);
+        let label = nrg_core::menus::translate_access_keys(
+            text,
+            nrg_core::menus::AccessKeyStyle::Underscore,
+        );
         menu.items
             .insert(position as i32, Some(&label), Some(&detailed));
         menu.slots.insert(position, NativeMenuSlot::Item(item_id));
@@ -6005,7 +6037,11 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[nrg_core::TextRun]) -> GuiResult<()> {
+    fn set_rich_text_runs(
+        &mut self,
+        widget_id: WidgetId,
+        runs: &[nrg_core::TextRun],
+    ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -6483,7 +6519,9 @@ impl Backend for GtkBackend {
                     }
 
                     let all_files = !lines.is_empty()
-                        && lines.iter().all(|l| l.starts_with("file://") || l.starts_with('/'));
+                        && lines
+                            .iter()
+                            .all(|l| l.starts_with("file://") || l.starts_with('/'));
 
                     if all_files {
                         let paths: Vec<String> = lines
@@ -6582,9 +6620,16 @@ impl Backend for GtkBackend {
         // Preserve the caller-selected mode while keeping an explicit width
         // from propagating the label's natural text width to its parent.
         if let NativeWidget::Label(label) = widget {
-            let wrap = self.label_wrap_modes.get(&widget_id).copied().ok_or_else(|| {
-                GuiError::Backend(format!("missing label wrap mode for widget {}", widget_id.0))
-            })?;
+            let wrap = self
+                .label_wrap_modes
+                .get(&widget_id)
+                .copied()
+                .ok_or_else(|| {
+                    GuiError::Backend(format!(
+                        "missing label wrap mode for widget {}",
+                        widget_id.0
+                    ))
+                })?;
             apply_gtk_label_wrap(label, wrap);
         }
         if let NativeWidget::Button(button) = widget {
@@ -6678,8 +6723,7 @@ impl Backend for GtkBackend {
             height
         };
         native.set_size_request(width_request, height_request);
-        let fit_button =
-            matches!(widget, NativeWidget::Button(_)) && width > 0 && !in_vertical_box;
+        let fit_button = matches!(widget, NativeWidget::Button(_)) && width > 0 && !in_vertical_box;
         let native = native.clone();
         if fit_button {
             let minimum = native.measure(gtk::Orientation::Horizontal, -1).0;
@@ -6952,7 +6996,8 @@ impl Backend for GtkBackend {
             col_count,
             GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH,
         ));
-        grid.area.set_content_height(data_grid_content_extent(row_count, 24));
+        grid.area
+            .set_content_height(data_grid_content_extent(row_count, 24));
         *grid.model.borrow_mut() = Some(Box::new(nrg_core::widgets::SimpleDataGridModel {
             rows: rows.as_ref().clone(),
         }));
@@ -6981,7 +7026,8 @@ impl Backend for GtkBackend {
             cols,
             GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH,
         ));
-        grid.area.set_content_height(data_grid_content_extent(rows, 24));
+        grid.area
+            .set_content_height(data_grid_content_extent(rows, 24));
 
         *grid.model.borrow_mut() = Some(model);
         grid.area.queue_draw();
@@ -7071,7 +7117,11 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[nrg_core::TreeItem]) -> GuiResult<()> {
+    fn set_tree_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[nrg_core::TreeItem],
+    ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -7263,7 +7313,8 @@ impl Backend for GtkBackend {
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
         widget.widget().add_css_class(&class);
-        self.theme_override_providers.insert((widget_id, role), provider);
+        self.theme_override_providers
+            .insert((widget_id, role), provider);
         Ok(())
     }
 
@@ -7730,9 +7781,7 @@ impl Backend for GtkBackend {
         };
         let class = format!("ngrs-flow-pad-{}", widget_id.0);
         let [top, right, bottom, left] = padding.map(|side| side.max(0));
-        let css = format!(
-            ".{class} {{ padding: {top}px {right}px {bottom}px {left}px; }}"
-        );
+        let css = format!(".{class} {{ padding: {top}px {right}px {bottom}px {left}px; }}");
 
         // B-962: reload existing provider in place to prevent accumulating CSS
         // providers on GdkDisplay when flow padding is updated repeatedly.
@@ -8284,9 +8333,7 @@ impl Backend for GtkBackend {
             Operation::Click => matches!(widget, NativeWidget::Button(_)),
             Operation::TypeText => matches!(
                 widget,
-                NativeWidget::TextInput(_)
-                    | NativeWidget::TextArea(_)
-                    | NativeWidget::RichText(_)
+                NativeWidget::TextInput(_) | NativeWidget::TextArea(_) | NativeWidget::RichText(_)
             ),
             Operation::Check | Operation::Checked => matches!(widget, NativeWidget::Checkbox(_)),
             Operation::Text => matches!(
@@ -8578,7 +8625,10 @@ impl Backend for GtkBackend {
             NativeWidget::TextInput(entry) => Ok(Some(entry.text().to_string())),
             NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => {
                 let buf = tv.buffer();
-                Ok(Some(buf.text(&buf.start_iter(), &buf.end_iter(), true).to_string()))
+                Ok(Some(
+                    buf.text(&buf.start_iter(), &buf.end_iter(), true)
+                        .to_string(),
+                ))
             }
             NativeWidget::Window(win) => Ok(win.title().map(|s| s.to_string())),
             _ => Ok(None),
@@ -8591,7 +8641,9 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         match native {
-            NativeWidget::Checkbox(chk) | NativeWidget::RadioButton(chk) => Ok(Some(chk.is_active())),
+            NativeWidget::Checkbox(chk) | NativeWidget::RadioButton(chk) => {
+                Ok(Some(chk.is_active()))
+            }
             _ => Ok(None),
         }
     }
@@ -8859,7 +8911,12 @@ mod tests {
         }
 
         let mut backend = backend();
-        let window = create(&mut backend, 904, WidgetKind::Window, Some("Grid draw band"));
+        let window = create(
+            &mut backend,
+            904,
+            WidgetKind::Window,
+            Some("Grid draw band"),
+        );
         let grid_id = create(&mut backend, 905, WidgetKind::DataGrid, None);
         backend.add_child(window, grid_id).unwrap();
         backend.set_size(window, 380, 160).unwrap();
@@ -9042,7 +9099,9 @@ mod tests {
         let button = create(&mut backend, 3, WidgetKind::Button, Some("Hit me"));
         backend.add_child(window, root).expect("attach root");
         backend.add_child(root, button).expect("attach button");
-        backend.set_position(button, 40, 60).expect("position button");
+        backend
+            .set_position(button, 40, 60)
+            .expect("position button");
         backend.set_size(button, 120, 32).expect("size button");
         let content = match &backend.widgets[&root] {
             NativeWidget::Container(container) => container.content.clone(),
@@ -9063,10 +9122,7 @@ mod tests {
             context.iteration(true);
         }
         let center = native_button
-            .compute_point(
-                &native_window,
-                &gtk::graphene::Point::new(60.0, 16.0),
-            )
+            .compute_point(&native_window, &gtk::graphene::Point::new(60.0, 16.0))
             .expect("button is inside the window");
         let picked = native_window
             .pick(
@@ -9103,7 +9159,9 @@ mod tests {
         backend.add_child(window, root).expect("attach root");
         backend.add_child(root, header).expect("attach header");
         backend.add_child(root, panel).expect("attach panel");
-        backend.set_position(header, 20, 16).expect("position header");
+        backend
+            .set_position(header, 20, 16)
+            .expect("position header");
         backend.set_size(header, 200, 20).expect("size header");
         let content = match &backend.widgets[&root] {
             NativeWidget::Container(container) => container.content.clone(),
@@ -9125,7 +9183,9 @@ mod tests {
             "a promoted flow child must leave the flow overlay click-through"
         );
         assert!(
-            native.parent().is_some_and(|parent| parent.is::<gtk::Fixed>()),
+            native
+                .parent()
+                .is_some_and(|parent| parent.is::<gtk::Fixed>()),
             "the flow child must be pinned in the container's fixed layer"
         );
         assert_eq!(
@@ -9160,13 +9220,12 @@ mod tests {
         // An app-positioned sibling with an explicit size is untouched.
         let native_header = backend.widgets[&header].widget().clone();
         assert_eq!(
-            backend
-                .widget_positions
-                .get(&header)
-                .copied(),
+            backend.widget_positions.get(&header).copied(),
             Some((20, 16))
         );
-        assert!(native_header.parent().is_some_and(|parent| parent.is::<gtk::Fixed>()));
+        assert!(native_header
+            .parent()
+            .is_some_and(|parent| parent.is::<gtk::Fixed>()));
     }
 
     /// B-813: an explicitly sized label wraps/ellipsizes inside its box like
@@ -9469,8 +9528,9 @@ mod tests {
         let seen = pumped_events(&mut backend);
         if let Some(mode) = theme_mode_from_settings(&settings) {
             assert!(
-                seen.iter()
-                    .any(|event| matches!(event, UiEvent::ThemeChanged { mode: m, .. } if *m == mode)),
+                seen.iter().any(
+                    |event| matches!(event, UiEvent::ThemeChanged { mode: m, .. } if *m == mode)
+                ),
                 "the transition to {mode:?} is reported: {seen:?}"
             );
         }
@@ -12044,7 +12104,9 @@ mod tests {
             )
             .expect("install rows");
 
-        let NativeWidget::ListView(NativeDataList { list, .. }) = backend.widgets.get(&id).expect("the list") else {
+        let NativeWidget::ListView(NativeDataList { list, .. }) =
+            backend.widgets.get(&id).expect("the list")
+        else {
             panic!("the ListView keeps the composed ListBox contract");
         };
         let list = list.clone();
@@ -12106,7 +12168,9 @@ mod tests {
                 ],
             )
             .expect("update one cell");
-        let NativeWidget::ListView(NativeDataList { list, .. }) = backend.widgets.get(&id).expect("the list") else {
+        let NativeWidget::ListView(NativeDataList { list, .. }) =
+            backend.widgets.get(&id).expect("the list")
+        else {
             panic!();
         };
         let reused = list.row_at_index(1).expect("row 1 survives the splice");
@@ -12129,7 +12193,9 @@ mod tests {
         backend
             .set_data_list_items(id, &["solo".to_owned()])
             .expect("plain items over the cleared contract");
-        let NativeWidget::ListView(NativeDataList { list, .. }) = backend.widgets.get(&id).expect("the list") else {
+        let NativeWidget::ListView(NativeDataList { list, .. }) =
+            backend.widgets.get(&id).expect("the list")
+        else {
             panic!();
         };
         let row = list.row_at_index(0).expect("the single row");
@@ -12882,9 +12948,7 @@ mod tests {
             &["1", "2", "3", "-", "x2", "r"][..],
             &["0", ".", "%", "+", "="][..],
         ] {
-            let mut row = Container::horizontal()
-                .gap(2.0, 2.0)
-                .flex_grow(1.0);
+            let mut row = Container::horizontal().gap(2.0, 2.0).flex_grow(1.0);
             let row_id = ui.render(&mut row).expect("row");
             ui.attach(keypad, row_id).expect("attach row");
             let mut keys = Vec::new();
@@ -13050,9 +13114,11 @@ mod tests {
                 .gap(12.0, 12.0)
         };
         let mut header_node = row().bind_id(&mut header);
-        header_node
-            .children
-            .push(Node::new(WidgetKind::Label).text("Task Board").flex_grow(1.0));
+        header_node.children.push(
+            Node::new(WidgetKind::Label)
+                .text("Task Board")
+                .flex_grow(1.0),
+        );
         header_node
             .children
             .push(Node::new(WidgetKind::ProgressBar).flex_grow(2.0));
@@ -13130,19 +13196,43 @@ mod tests {
              list y={list_y} h={list_h}; status y={status_y}"
         );
 
-        assert!(header_h > 0.0 && header_h < 60.0, "header keeps its natural height: {report}");
-        assert_eq!(header_y, 16.0, "root padding insets the first row: {report}");
+        assert!(
+            header_h > 0.0 && header_h < 60.0,
+            "header keeps its natural height: {report}"
+        );
+        assert_eq!(
+            header_y, 16.0,
+            "root padding insets the first row: {report}"
+        );
         assert!(
             add_y > header_y + header_h && add_y < header_y + header_h + 20.0,
             "the add row directly follows the header: {report}"
         );
-        assert!(add_h < 80.0, "the add row does not absorb spare height: {report}");
-        assert_eq!(input_x, 16.0, "the input starts at the root padding: {report}");
+        assert!(
+            add_h < 80.0,
+            "the add row does not absorb spare height: {report}"
+        );
+        assert_eq!(
+            input_x, 16.0,
+            "the input starts at the root padding: {report}"
+        );
         assert!(input_w > 600.0, "flex_grow widens the input: {report}");
-        assert!(board_h > 400.0, "the growing board row takes the spare height: {report}");
-        assert!(actions_h < 80.0, "the column action row keeps its height: {report}");
-        assert!(list_h > 250.0, "the growing list takes the column's spare height: {report}");
-        assert!(status_y > board_y + board_h, "status follows the board: {report}");
+        assert!(
+            board_h > 400.0,
+            "the growing board row takes the spare height: {report}"
+        );
+        assert!(
+            actions_h < 80.0,
+            "the column action row keeps its height: {report}"
+        );
+        assert!(
+            list_h > 250.0,
+            "the growing list takes the column's spare height: {report}"
+        );
+        assert!(
+            status_y > board_y + board_h,
+            "status follows the board: {report}"
+        );
     }
 
     /// B-809: echoing a text input's own text back through `set_text` (the
@@ -13209,7 +13299,9 @@ mod tests {
         let left_col = create(&mut backend, 405, WidgetKind::Container, None);
         let right_col = create(&mut backend, 406, WidgetKind::Container, None);
         backend.add_child(split_id, left_col).expect("attach left");
-        backend.add_child(split_id, right_col).expect("attach right");
+        backend
+            .add_child(split_id, right_col)
+            .expect("attach right");
         let NativeWidget::Container(left_container) = &backend.widgets[&left_col] else {
             panic!("expected Container");
         };
@@ -13298,15 +13390,12 @@ mod tests {
                     .monospace(true)
                     .link("https://example.com"),
             ),
-            TextRun::new(
-                16..19,
-                TextStyle::new()
-                    .dimmed(true)
-                    .paragraph_indent(2),
-            ),
+            TextRun::new(16..19, TextStyle::new().dimmed(true).paragraph_indent(2)),
         ];
 
-        backend.set_rich_text_runs(id, &runs1).expect("set rich text runs");
+        backend
+            .set_rich_text_runs(id, &runs1)
+            .expect("set rich text runs");
 
         // Verify tags exist in tag table
         let table = buffer.tag_table();
@@ -13334,7 +13423,9 @@ mod tests {
             0..15,
             TextStyle::new().bold(true).monospace(true),
         )];
-        backend.set_rich_text_runs(id, &runs2).expect("restyle with new runs");
+        backend
+            .set_rich_text_runs(id, &runs2)
+            .expect("restyle with new runs");
 
         // Verify text and selection still intact
         let (b_start2, b_end2) = buffer.bounds();
@@ -13342,23 +13433,35 @@ mod tests {
             buffer.text(&b_start2, &b_end2, true),
             "The quick brown fox jumps over the lazy dog"
         );
-        let (sel_s2, sel_e2) = buffer.selection_bounds().expect("selection preserved after restyle 2");
+        let (sel_s2, sel_e2) = buffer
+            .selection_bounds()
+            .expect("selection preserved after restyle 2");
         assert_eq!(sel_s2.offset(), 10);
         assert_eq!(sel_e2.offset(), 15);
 
         // Unsupported widget check
         let btn = create(&mut backend, 703, WidgetKind::Button, Some("Click"));
         let err = backend.set_rich_text_runs(btn, &runs2).unwrap_err();
-        assert!(matches!(err, GuiError::UnsupportedWidget("set_rich_text_runs")));
+        assert!(matches!(
+            err,
+            GuiError::UnsupportedWidget("set_rich_text_runs")
+        ));
     }
 
     #[test]
     fn rich_text_text_changed_event_and_selection() {
         let mut backend = backend();
-        let id = create(&mut backend, 704, WidgetKind::RichText, Some("Initial text"));
+        let id = create(
+            &mut backend,
+            704,
+            WidgetKind::RichText,
+            Some("Initial text"),
+        );
 
         // Test set_text_selection
-        backend.set_text_selection(id, 2, 7).expect("set text selection");
+        backend
+            .set_text_selection(id, 2, 7)
+            .expect("set text selection");
         let view = match backend.widgets.get(&id).unwrap() {
             NativeWidget::RichText(v) => v.clone(),
             _ => panic!("expected RichText"),
@@ -13415,7 +13518,10 @@ impl nrg_core::advanced::PropertyGridBackend for GtkBackend {
         ))
     }
 
-    fn refresh_property_grid(&mut self, host: nrg_core::WidgetId) -> nrg_core::error::GuiResult<()> {
+    fn refresh_property_grid(
+        &mut self,
+        host: nrg_core::WidgetId,
+    ) -> nrg_core::error::GuiResult<()> {
         let _ = host;
         Err(nrg_core::error::GuiError::UnsupportedCapability(
             "property_grid_gtk_pending".to_owned(),

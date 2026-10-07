@@ -363,10 +363,7 @@ fn main() {
     shell_state.apply(&ratings, ShellCommand::NextPage);
     let paged = shell_state.page_positions(&ratings).len() == 2
         && shell_state.page_label(&ratings) == "Page 2 / 2";
-    shell_state.apply(
-        &ratings,
-        ShellCommand::SetTileFit(nrg::ImageFit::Contain),
-    );
+    shell_state.apply(&ratings, ShellCommand::SetTileFit(nrg::ImageFit::Contain));
     let fit = shell_state.tile_fit == nrg::ImageFit::Contain;
     results.push((
         "the shell grid pages, selects by tile, and tracks the tile fit",

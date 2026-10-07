@@ -750,10 +750,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
         declarations: &mut String,
         setters: &mut String,
     ) {
-        ids.push_str(&format!(
-            "let mut {} = nrg::WidgetId(0);\n",
-            node.id
-        ));
+        ids.push_str(&format!("let mut {} = nrg::WidgetId(0);\n", node.id));
         for child in &node.children {
             walk(child, false, ids, declarations, setters);
         }
@@ -786,9 +783,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
             lines.push(format!(".padding({padding}.0)"));
         }
         if let Some((r, g, b)) = node.attrs.bg {
-            lines.push(format!(
-                ".bg_color(nrg::Color::rgb({r}, {g}, {b}))"
-            ));
+            lines.push(format!(".bg_color(nrg::Color::rgb({r}, {g}, {b}))"));
         }
         for child in &node.children {
             lines.push(format!(".child(node_{})", child.id));
@@ -1299,7 +1294,12 @@ mod tests {
             code.contains("let node_status = nrg::declarative::Node::new(nrg::WidgetKind::Label)"),
             "{code}"
         );
-        assert!(code.contains("let mut node_root = nrg::declarative::Node::new(nrg::WidgetKind::Window)"), "{code}");
+        assert!(
+            code.contains(
+                "let mut node_root = nrg::declarative::Node::new(nrg::WidgetKind::Window)"
+            ),
+            "{code}"
+        );
         assert!(code.contains(".text(\"Dynamic\")"), "{code}");
         assert!(code.contains(".child(node_status)"), "{code}");
         assert!(code.contains(".bind_id(&mut root);"), "{code}");

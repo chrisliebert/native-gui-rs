@@ -1,7 +1,5 @@
 use nrg::backend::mock::MockBackend;
-use nrg::{
-    FontDescriptor, FontDialogData, FontEffects, LoopFlow, Ui, UiEvent, WidgetKind,
-};
+use nrg::{FontDescriptor, FontDialogData, FontEffects, LoopFlow, Ui, UiEvent, WidgetKind};
 
 fn main() {
     let mut ui = Ui::new(MockBackend::default());

@@ -330,8 +330,7 @@ fn main() {
                     } else if item_id == mi_paste {
                         paste_requested = true;
                     } else if item_id == mi_about {
-                        pending_status =
-                            Some("Calculator — nrg demo (v0.1.1)".to_owned());
+                        pending_status = Some("Calculator — nrg demo (v0.1.1)".to_owned());
                     } else if item_id == mi_standard {
                         mode_toggle = Some(false);
                     } else if item_id == mi_scientific {

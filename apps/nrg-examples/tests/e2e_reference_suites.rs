@@ -11,9 +11,7 @@ mod notepad_core;
 
 use std::time::Duration;
 
-use nrg::e2e::{
-    BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
-};
+use nrg::e2e::{BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry};
 use nrg::{
     ColorDialogData, ContainerDirection, FontDescriptor, FontDialogData, GuiResult, Rgba, UiEvent,
     WidgetId, WidgetKind,
@@ -80,9 +78,7 @@ impl NotepadAppState {
         ctx.driver.ui_mut().add_menu_item(edit_menu, "Undo")?;
         ctx.driver.ui_mut().add_menu_item(edit_menu, "Redo")?;
 
-        ctx.driver
-            .ui_mut()
-            .attach_menu_to_window(window, menu_id)?;
+        ctx.driver.ui_mut().attach_menu_to_window(window, menu_id)?;
 
         // Editor TextArea
         let text_area = ctx.driver.ui_mut().create(WidgetKind::TextArea, Some(""))?;
@@ -169,9 +165,7 @@ fn run_notepad_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     assert!(!app.doc.is_dirty());
     let initial_win = ctx.driver.expect_one(&Locator::kind(WidgetKind::Window))?;
     assert_eq!(initial_win.text(ctx.driver)?, "Notepad Clone");
-    let initial_status = ctx
-        .driver
-        .expect_one(&Locator::kind(WidgetKind::Label))?;
+    let initial_status = ctx.driver.expect_one(&Locator::kind(WidgetKind::Label))?;
     assert_eq!(initial_status.text(ctx.driver)?, "0 characters");
 
     ctx.step("Find menus and buttons");
@@ -268,7 +262,10 @@ impl TodoAppState {
         ctx.driver
             .ui_mut()
             .set_container_direction(input_row, ContainerDirection::Horizontal)?;
-        let task_input = ctx.driver.ui_mut().create(WidgetKind::TextInput, Some(""))?;
+        let task_input = ctx
+            .driver
+            .ui_mut()
+            .create(WidgetKind::TextInput, Some(""))?;
         let add_btn = ctx
             .driver
             .ui_mut()
@@ -281,7 +278,10 @@ impl TodoAppState {
         ctx.driver
             .ui_mut()
             .set_container_direction(filter_row, ContainerDirection::Horizontal)?;
-        let filter_all_btn = ctx.driver.ui_mut().create(WidgetKind::Button, Some("All"))?;
+        let filter_all_btn = ctx
+            .driver
+            .ui_mut()
+            .create(WidgetKind::Button, Some("All"))?;
         let filter_active_btn = ctx
             .driver
             .ui_mut()
@@ -306,10 +306,10 @@ impl TodoAppState {
             .set_container_direction(tasks_container, ContainerDirection::Vertical)?;
 
         // Status label
-        let status_label = ctx
-            .driver
-            .ui_mut()
-            .create(WidgetKind::Label, Some("Total: 0 tasks (0 active, 0 completed)"))?;
+        let status_label = ctx.driver.ui_mut().create(
+            WidgetKind::Label,
+            Some("Total: 0 tasks (0 active, 0 completed)"),
+        )?;
 
         ctx.driver.ui_mut().attach(window, root)?;
         ctx.driver.ui_mut().attach(root, input_row)?;
@@ -623,10 +623,7 @@ fn run_dialog_flows_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
         WidgetKind::Label,
         Some("Action requires elevated permissions."),
     )?;
-    let alert_ok = ctx
-        .driver
-        .ui_mut()
-        .create(WidgetKind::Button, Some("OK"))?;
+    let alert_ok = ctx.driver.ui_mut().create(WidgetKind::Button, Some("OK"))?;
     ctx.driver.ui_mut().attach(alert, alert_msg)?;
     ctx.driver.ui_mut().attach(alert, alert_ok)?;
     ctx.driver.ui_mut().show(alert)?;
@@ -669,8 +666,7 @@ fn run_dialog_flows_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     assert_eq!(pending[0].1, "Discard Changes?");
     assert_eq!(pending[0].2, "Discard unsaved draft?");
 
-    ctx.driver
-        .respond_confirm_dialog(token_cancel, false)?;
+    ctx.driver.respond_confirm_dialog(token_cancel, false)?;
     assert_eq!(
         ctx.events().last().cloned(),
         Some(UiEvent::DialogResponse {
@@ -684,8 +680,7 @@ fn run_dialog_flows_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
         .driver
         .ui_mut()
         .show_confirm_dialog("Delete File?", "Permanently delete selected file?")?;
-    ctx.driver
-        .respond_confirm_dialog(token_confirm, true)?;
+    ctx.driver.respond_confirm_dialog(token_confirm, true)?;
     assert_eq!(
         ctx.events().last().cloned(),
         Some(UiEvent::DialogResponse {
@@ -827,8 +822,9 @@ fn e2e_reference_todo_board_suite() {
     };
     let mut registry = ScenarioRegistry::new().with_config(config);
     registry.register(
-        Scenario::new("todo_board_e2e_flow", run_todo_board_scenario)
-            .with_description("Todo Board flow: add tasks, toggle completion, active/completed filters"),
+        Scenario::new("todo_board_e2e_flow", run_todo_board_scenario).with_description(
+            "Todo Board flow: add tasks, toggle completion, active/completed filters",
+        ),
     );
 
     let report = registry.run_all();
@@ -868,8 +864,14 @@ fn e2e_reference_suites_aggregate_harness_run() {
     let mut registry = ScenarioRegistry::new().with_config(config);
 
     registry.register(Scenario::new("notepad_reference", run_notepad_scenario));
-    registry.register(Scenario::new("todo_board_reference", run_todo_board_scenario));
-    registry.register(Scenario::new("dialog_flows_reference", run_dialog_flows_scenario));
+    registry.register(Scenario::new(
+        "todo_board_reference",
+        run_todo_board_scenario,
+    ));
+    registry.register(Scenario::new(
+        "dialog_flows_reference",
+        run_dialog_flows_scenario,
+    ));
 
     let report = registry.run_all();
     assert_eq!(report.total(), 3);

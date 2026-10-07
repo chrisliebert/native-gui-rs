@@ -37,23 +37,27 @@ fn main() {
     // NGRS_WIDGET_COLOR_DIALOG_AUTOCLOSE_MS (or the shared
     // NGRS_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
-    platform_backend::run_until_closed_with(&mut ui, &autoclose, |ui, event| -> GuiResult<LoopFlow> {
-        if let UiEvent::ColorSelected {
-            widget_id,
-            color: Some(color),
-        } = event
-        {
-            if widget_id == color_dialog {
-                let text = format!(
-                    "Selected color: #{:02X}{:02X}{:02X}",
-                    color.r, color.g, color.b
-                );
-                ui.set_text(status, &text)?;
-                println!("{text}");
+    platform_backend::run_until_closed_with(
+        &mut ui,
+        &autoclose,
+        |ui, event| -> GuiResult<LoopFlow> {
+            if let UiEvent::ColorSelected {
+                widget_id,
+                color: Some(color),
+            } = event
+            {
+                if widget_id == color_dialog {
+                    let text = format!(
+                        "Selected color: #{:02X}{:02X}{:02X}",
+                        color.r, color.g, color.b
+                    );
+                    ui.set_text(status, &text)?;
+                    println!("{text}");
+                }
             }
-        }
-        Ok(LoopFlow::Continue)
-    })
+            Ok(LoopFlow::Continue)
+        },
+    )
     .expect("event loop should run");
 }
 

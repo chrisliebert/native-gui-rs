@@ -86,9 +86,7 @@ impl std::cmp::Ord for SqlValue {
             (_, SqlValue::Null) => Ordering::Greater,
 
             (SqlValue::Integer(a), SqlValue::Integer(b)) => a.cmp(b),
-            (SqlValue::Real(a), SqlValue::Real(b)) => {
-                a.partial_cmp(b).unwrap_or(Ordering::Equal)
-            }
+            (SqlValue::Real(a), SqlValue::Real(b)) => a.partial_cmp(b).unwrap_or(Ordering::Equal),
             (SqlValue::Integer(a), SqlValue::Real(b)) => {
                 (*a as f64).partial_cmp(b).unwrap_or(Ordering::Equal)
             }
@@ -173,12 +171,7 @@ impl TableSchema {
         }
     }
 
-    pub fn with_foreign_key(
-        mut self,
-        from_col: &str,
-        to_table: &str,
-        to_col: &str,
-    ) -> Self {
+    pub fn with_foreign_key(mut self, from_col: &str, to_table: &str, to_col: &str) -> Self {
         self.foreign_keys.push(ForeignKeyDef {
             from_col: from_col.to_string(),
             to_table: to_table.to_string(),
@@ -284,13 +277,19 @@ impl Database {
             } else {
                 format!(" ({})", attrs.join(", "))
             };
-            out.push_str(&format!("  [{i}] {} : {}{}\n", col.name, col.data_type, attr_str));
+            out.push_str(&format!(
+                "  [{i}] {} : {}{}\n",
+                col.name, col.data_type, attr_str
+            ));
         }
 
         if !table.foreign_keys.is_empty() {
             out.push_str("Foreign Keys:\n");
             for fk in &table.foreign_keys {
-                out.push_str(&format!("  {} -> {}({})\n", fk.from_col, fk.to_table, fk.to_col));
+                out.push_str(&format!(
+                    "  {} -> {}({})\n",
+                    fk.from_col, fk.to_table, fk.to_col
+                ));
             }
         }
 
@@ -322,11 +321,18 @@ impl Database {
         for name in &self.table_order {
             if let Some(table) = self.tables.get(&name.to_lowercase()) {
                 let box_width = 44;
-                out.push_str(&format!("┌{:─^width$}┐\n", format!(" {} ", table.name), width = box_width));
+                out.push_str(&format!(
+                    "┌{:─^width$}┐\n",
+                    format!(" {} ", table.name),
+                    width = box_width
+                ));
                 for col in &table.columns {
                     let pk_marker = if col.is_pk { "* " } else { "  " };
                     let not_null = if col.not_null { " NOT NULL" } else { "" };
-                    let line = format!("│ {}{:<16} {:<10}{:>10} │", pk_marker, col.name, col.data_type, not_null);
+                    let line = format!(
+                        "│ {}{:<16} {:<10}{:>10} │",
+                        pk_marker, col.name, col.data_type, not_null
+                    );
                     out.push_str(&line);
                     out.push('\n');
                 }
@@ -350,17 +356,28 @@ impl Database {
         let mut out = String::from("erDiagram\n");
         for name in &self.table_order {
             if let Some(table) = self.tables.get(&name.to_lowercase()) {
-                let safe_name = table.name.replace(' ', "_").replace(['[', ']', '"', '`'], "");
+                let safe_name = table
+                    .name
+                    .replace(' ', "_")
+                    .replace(['[', ']', '"', '`'], "");
                 out.push_str(&format!("    {safe_name} {{\n"));
                 for col in &table.columns {
                     let safe_col = col.name.replace(' ', "_").replace(['[', ']', '"', '`'], "");
                     let pk_str = if col.is_pk { " PK" } else { "" };
-                    out.push_str(&format!("        {} {}{}\n", col.data_type, safe_col, pk_str));
+                    out.push_str(&format!(
+                        "        {} {}{}\n",
+                        col.data_type, safe_col, pk_str
+                    ));
                 }
                 out.push_str("    }\n");
                 for fk in &table.foreign_keys {
-                    let safe_target = fk.to_table.replace(' ', "_").replace(['[', ']', '"', '`'], "");
-                    out.push_str(&format!("    {safe_target} ||--o{{ {safe_name} : references\n"));
+                    let safe_target = fk
+                        .to_table
+                        .replace(' ', "_")
+                        .replace(['[', ']', '"', '`'], "");
+                    out.push_str(&format!(
+                        "    {safe_target} ||--o{{ {safe_name} : references\n"
+                    ));
                 }
             }
         }
@@ -445,9 +462,8 @@ pub fn check_mutation_forbidden(sql: &str) -> Result<(), SqlError> {
         .to_uppercase();
 
     match first_word.as_str() {
-        "INSERT" | "UPDATE" | "DELETE" | "DROP" | "ALTER" | "CREATE" | "REPLACE"
-        | "TRUNCATE" | "VACUUM" | "ATTACH" | "DETACH" | "BEGIN" | "COMMIT" | "ROLLBACK"
-        | "REINDEX" => {
+        "INSERT" | "UPDATE" | "DELETE" | "DROP" | "ALTER" | "CREATE" | "REPLACE" | "TRUNCATE"
+        | "VACUUM" | "ATTACH" | "DETACH" | "BEGIN" | "COMMIT" | "ROLLBACK" | "REINDEX" => {
             Err(SqlError::ReadOnlyViolation(format!(
                 "Mutation statement '{first_word}' is forbidden in read-only mode"
             )))
@@ -498,11 +514,7 @@ pub fn execute_query(
     )))
 }
 
-fn execute_pragma(
-    db: &Database,
-    sql: &str,
-    start_time: Instant,
-) -> Result<QueryResult, SqlError> {
+fn execute_pragma(db: &Database, sql: &str, start_time: Instant) -> Result<QueryResult, SqlError> {
     let rest = sql[6..].trim(); // after "PRAGMA"
     let upper_rest = rest.to_uppercase();
 
@@ -602,7 +614,9 @@ fn execute_pragma(
         });
     }
 
-    Err(SqlError::SyntaxError(format!("Unsupported PRAGMA: '{sql}'")))
+    Err(SqlError::SyntaxError(format!(
+        "Unsupported PRAGMA: '{sql}'"
+    )))
 }
 
 fn extract_pragma_argument(pragma_expr: &str) -> Result<String, SqlError> {
@@ -617,7 +631,9 @@ fn extract_pragma_argument(pragma_expr: &str) -> Result<String, SqlError> {
         let arg = &pragma_expr[eq + 1..].trim();
         return Ok(unquote_identifier(arg).to_string());
     }
-    Err(SqlError::SyntaxError(format!("Missing argument in '{pragma_expr}'")))
+    Err(SqlError::SyntaxError(format!(
+        "Missing argument in '{pragma_expr}'"
+    )))
 }
 
 /// Select query components.
@@ -677,7 +693,9 @@ fn parse_select(sql: &str) -> Result<SelectStatement, SqlError> {
         columns.push(col_buf.trim().to_string());
     }
     if columns.is_empty() {
-        return Err(SqlError::SyntaxError("No columns specified in SELECT".into()));
+        return Err(SqlError::SyntaxError(
+            "No columns specified in SELECT".into(),
+        ));
     }
 
     if tokens.get(i).map(|s| s.to_uppercase()) != Some("FROM".into()) {
@@ -686,7 +704,9 @@ fn parse_select(sql: &str) -> Result<SelectStatement, SqlError> {
     i += 1;
 
     if i >= tokens.len() {
-        return Err(SqlError::SyntaxError("Expected table name after FROM".into()));
+        return Err(SqlError::SyntaxError(
+            "Expected table name after FROM".into(),
+        ));
     }
     let from_table = tokens[i].clone();
     i += 1;
@@ -706,7 +726,9 @@ fn parse_select(sql: &str) -> Result<SelectStatement, SqlError> {
             i += 1;
         }
         if i >= tokens.len() {
-            return Err(SqlError::SyntaxError("Expected table name after JOIN".into()));
+            return Err(SqlError::SyntaxError(
+                "Expected table name after JOIN".into(),
+            ));
         }
         let target_table = tokens[i].clone();
         i += 1;
@@ -741,9 +763,7 @@ fn parse_select(sql: &str) -> Result<SelectStatement, SqlError> {
     if i < tokens.len() && tokens[i].to_uppercase() == "WHERE" {
         i += 1;
         let mut where_tokens = Vec::new();
-        while i < tokens.len()
-            && !["ORDER", "LIMIT"].contains(&tokens[i].to_uppercase().as_str())
-        {
+        while i < tokens.len() && !["ORDER", "LIMIT"].contains(&tokens[i].to_uppercase().as_str()) {
             where_tokens.push(tokens[i].clone());
             i += 1;
         }
@@ -874,7 +894,10 @@ fn tokenize_sql(sql: &str) -> Vec<String> {
         let start = i;
         while i < chars.len()
             && !chars[i].is_whitespace()
-            && !['[', ']', '"', '`', '\'', ',', '(', ')', ';', '=', '<', '>', '!'].contains(&chars[i])
+            && ![
+                '[', ']', '"', '`', '\'', ',', '(', ')', ';', '=', '<', '>', '!',
+            ]
+            .contains(&chars[i])
         {
             i += 1;
         }
@@ -945,18 +968,19 @@ fn execute_select(
         let left_parts: Vec<&str> = join_clause.left_col.split('.').collect();
         let right_parts: Vec<&str> = join_clause.right_col.split('.').collect();
 
-        let (main_join_col, target_join_col) =
-            if left_parts.first().map(|s| s.to_lowercase()) == Some(main_table.name.to_lowercase()) {
-                (
-                    unquote_identifier(left_parts.get(1).unwrap_or(&left_parts[0])),
-                    unquote_identifier(right_parts.get(1).unwrap_or(&right_parts[0])),
-                )
-            } else {
-                (
-                    unquote_identifier(right_parts.get(1).unwrap_or(&right_parts[0])),
-                    unquote_identifier(left_parts.get(1).unwrap_or(&left_parts[0])),
-                )
-            };
+        let (main_join_col, target_join_col) = if left_parts.first().map(|s| s.to_lowercase())
+            == Some(main_table.name.to_lowercase())
+        {
+            (
+                unquote_identifier(left_parts.get(1).unwrap_or(&left_parts[0])),
+                unquote_identifier(right_parts.get(1).unwrap_or(&right_parts[0])),
+            )
+        } else {
+            (
+                unquote_identifier(right_parts.get(1).unwrap_or(&right_parts[0])),
+                unquote_identifier(left_parts.get(1).unwrap_or(&left_parts[0])),
+            )
+        };
 
         let main_join_idx = main_table
             .find_col_index(main_join_col)
@@ -1155,7 +1179,9 @@ fn evaluate_single_condition(
         }
     }
 
-    Err(SqlError::SyntaxError(format!("Unrecognized WHERE condition: '{cond}'")))
+    Err(SqlError::SyntaxError(format!(
+        "Unrecognized WHERE condition: '{cond}'"
+    )))
 }
 
 fn parse_literal(raw: &str) -> SqlValue {
@@ -1163,9 +1189,7 @@ fn parse_literal(raw: &str) -> SqlValue {
     if s.eq_ignore_ascii_case("NULL") {
         return SqlValue::Null;
     }
-    if (s.starts_with('\'') && s.ends_with('\''))
-        || (s.starts_with('"') && s.ends_with('"'))
-    {
+    if (s.starts_with('\'') && s.ends_with('\'')) || (s.starts_with('"') && s.ends_with('"')) {
         return SqlValue::Text(unquote_identifier(s).to_string());
     }
     if let Ok(i) = s.parse::<i64>() {
@@ -1811,8 +1835,8 @@ impl SqliteExplorerApp {
         let item_open_sample = ui.add_menu_item(file_menu, "Open Sample Database")?;
         let item_refresh =
             ui.add_menu_item_with_shortcut(file_menu, "Refresh Data", Some("Ctrl+R"))?;
-        let item_export = ui
-            .add_menu_item_with_shortcut(file_menu, "Export Results as CSV…", Some("Ctrl+E"))?;
+        let item_export =
+            ui.add_menu_item_with_shortcut(file_menu, "Export Results as CSV…", Some("Ctrl+E"))?;
 
         let view_menu = ui.add_submenu(bar, "View")?;
         let item_schema_details = ui.add_menu_item(view_menu, "Schema Details")?;
@@ -1822,10 +1846,8 @@ impl SqliteExplorerApp {
 
         let query_menu = ui.add_submenu(bar, "Query")?;
         let item_run = ui.add_menu_item_with_shortcut(query_menu, "Run Query", Some("F5"))?;
-        let item_clear =
-            ui.add_menu_item_with_shortcut(query_menu, "Clear", Some("Ctrl+L"))?;
-        let item_cancel =
-            ui.add_menu_item_with_shortcut(query_menu, "Cancel", Some("Esc"))?;
+        let item_clear = ui.add_menu_item_with_shortcut(query_menu, "Clear", Some("Ctrl+L"))?;
+        let item_cancel = ui.add_menu_item_with_shortcut(query_menu, "Cancel", Some("Esc"))?;
         let item_sample_join = ui.add_menu_item(query_menu, "Sample: Join")?;
         let item_sample_tricky = ui.add_menu_item(query_menu, "Sample: Tricky IDs")?;
 
@@ -1884,9 +1906,8 @@ impl SqliteExplorerApp {
                 selected,
                 index,
             } if widget_id == ids.table_list => {
-                let table_name = selected.or_else(|| {
-                    index.and_then(|idx| self.db.table_order.get(idx).cloned())
-                });
+                let table_name = selected
+                    .or_else(|| index.and_then(|idx| self.db.table_order.get(idx).cloned()));
                 if let Some(t) = table_name {
                     self.selected_table = Some(t.clone());
                     self.update_schema_view(ui)?;
@@ -2128,9 +2149,7 @@ impl SqliteExplorerApp {
         let has_table = self.selected_table.is_some();
         let has_rows = !self.query_result.rows.is_empty();
         let page = self.pagination.page;
-        let total_pages = self
-            .pagination
-            .total_pages(self.query_result.rows.len());
+        let total_pages = self.pagination.total_pages(self.query_result.rows.len());
 
         ui.set_menu_item_enabled(menu.item_export, has_rows)?;
         ui.set_menu_item_enabled(menu.item_schema_details, has_table)?;
@@ -2163,10 +2182,8 @@ impl SqliteExplorerApp {
         }
 
         let bytes = writer.into_inner().map_err(|err| err.to_string())?;
-        let path = std::env::temp_dir().join(format!(
-            "nrg-sqlite-explorer-{}.csv",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("nrg-sqlite-explorer-{}.csv", std::process::id()));
         fs::write(&path, &bytes).map_err(|err| err.to_string())?;
         Ok((path, order.len()))
     }
@@ -2478,7 +2495,8 @@ mod tests {
         let mut app = SqliteExplorerApp::new();
         let window = app.build(&mut ui).expect("build explorer shell");
         ui.set_layout_root(window).expect("layout root");
-        ui.compute_layout(window, 1024.0, 700.0).expect("layout pass");
+        ui.compute_layout(window, 1024.0, 700.0)
+            .expect("layout pass");
         let ids = app.widget_ids().expect("widget ids recorded");
         let menu = app.menu_ids().expect("menu ids recorded");
         (ui, app, ids, menu)
@@ -2541,7 +2559,10 @@ mod tests {
         assert_eq!(ui.backend().menus.get(&menu.file).map(Vec::len), Some(3));
         assert_eq!(ui.backend().menus.get(&menu.view).map(Vec::len), Some(4));
         assert_eq!(ui.backend().menus.get(&menu.query).map(Vec::len), Some(5));
-        assert_eq!(ui.backend().menus.get(&menu.navigate).map(Vec::len), Some(5));
+        assert_eq!(
+            ui.backend().menus.get(&menu.navigate).map(Vec::len),
+            Some(5)
+        );
         assert_eq!(ui.backend().menus.get(&menu.help).map(Vec::len), Some(1));
 
         assert_eq!(item_text(&ui, menu.item_refresh), "Refresh Data");
@@ -2552,9 +2573,18 @@ mod tests {
         assert_eq!(item_text(&ui, menu.item_about), "About SQLite Explorer");
 
         assert_eq!(item_shortcut(&ui, menu.item_run).as_deref(), Some("F5"));
-        assert_eq!(item_shortcut(&ui, menu.item_refresh).as_deref(), Some("Ctrl+R"));
-        assert_eq!(item_shortcut(&ui, menu.item_export).as_deref(), Some("Ctrl+E"));
-        assert_eq!(item_shortcut(&ui, menu.item_clear).as_deref(), Some("Ctrl+L"));
+        assert_eq!(
+            item_shortcut(&ui, menu.item_refresh).as_deref(),
+            Some("Ctrl+R")
+        );
+        assert_eq!(
+            item_shortcut(&ui, menu.item_export).as_deref(),
+            Some("Ctrl+E")
+        );
+        assert_eq!(
+            item_shortcut(&ui, menu.item_clear).as_deref(),
+            Some("Ctrl+L")
+        );
         assert_eq!(item_shortcut(&ui, menu.item_cancel).as_deref(), Some("Esc"));
         assert!(item_shortcut(&ui, menu.item_about).is_none());
     }
@@ -2727,11 +2757,8 @@ mod tests {
         assert_eq!(enabled(&ui, menu.item_first_page), Some(true));
 
         // A query that matches nothing greys out the export.
-        ui.set_text(
-            ids.query_input,
-            "SELECT id FROM users WHERE id > 999;",
-        )
-        .unwrap();
+        ui.set_text(ids.query_input, "SELECT id FROM users WHERE id > 999;")
+            .unwrap();
         app.handle_event(
             &mut ui,
             UiEvent::MenuItemSelected {

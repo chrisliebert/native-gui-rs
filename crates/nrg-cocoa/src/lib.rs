@@ -3172,14 +3172,13 @@ unsafe extern "C-unwind" fn handle_rich_text_selection_did_change(
         let range: NSRange = msg_send![text_view, selectedRange];
         let str_obj: id = msg_send![text_view, string];
         let length: usize = msg_send![str_obj, length];
-        let (selected, index) = if range.length > 0
-            && range.location.saturating_add(range.length) <= length
-        {
-            let sub: id = msg_send![str_obj, substringWithRange: range];
-            (Some(nsstring_to_string(sub)), Some(range.location as usize))
-        } else {
-            (None, Some(range.location as usize))
-        };
+        let (selected, index) =
+            if range.length > 0 && range.location.saturating_add(range.length) <= length {
+                let sub: id = msg_send![str_obj, substringWithRange: range];
+                (Some(nsstring_to_string(sub)), Some(range.location as usize))
+            } else {
+                (None, Some(range.location as usize))
+            };
         push_bridged_event(UiEvent::SelectionChanged {
             widget_id: WidgetId(widget_id),
             selected,
@@ -3333,8 +3332,7 @@ unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
             // 4. Underline
             if run.style.underline || run.style.link.is_some() {
                 let num: id = msg_send![class!(NSNumber), numberWithInteger: 1i64];
-                let _: () =
-                    msg_send![attrs, setObject: num, forKey: NSUnderlineStyleAttributeName];
+                let _: () = msg_send![attrs, setObject: num, forKey: NSUnderlineStyleAttributeName];
             }
 
             // 5. Strikethrough
@@ -4914,7 +4912,9 @@ unsafe extern "C-unwind" fn table_handle_click(this: id, _cmd: Sel, sender: id) 
                 return None;
             }
             let text = entry.rows.cell(r, 0);
-            entry.selection_gesture.begin(&mut entry.selection, (r, c), ctrl, shift);
+            entry
+                .selection_gesture
+                .begin(&mut entry.selection, (r, c), ctrl, shift);
             entry.selection_gesture.end();
             let ordered = grid_selection::ordered_cells(&entry.selection);
             Some((text, ordered))
@@ -6147,7 +6147,10 @@ impl MacosBackend {
             let content: id = msg_send![entry.view, contentView];
             msg_send![content, bounds]
         };
-        Some((bounds.size.width.round() as i32, bounds.size.height.round() as i32))
+        Some((
+            bounds.size.width.round() as i32,
+            bounds.size.height.round() as i32,
+        ))
     }
 
     /// Live AppKit geometry of a widget's outer view, converted to the
@@ -8742,7 +8745,9 @@ impl MacosBackend {
             }
             let event = create_cocoa_key_event(NS_EVENT_TYPE_KEY_DOWN, key, modifiers, window_num);
             if event == nil {
-                return Err(GuiError::Backend("Cocoa: failed to create key event".into()));
+                return Err(GuiError::Backend(
+                    "Cocoa: failed to create key event".into(),
+                ));
             }
             if target_view != nil {
                 let _: () = msg_send![target_view, keyDown: event];
@@ -8780,7 +8785,9 @@ impl MacosBackend {
             };
             let event = create_cocoa_key_event(NS_EVENT_TYPE_KEY_UP, key, modifiers, window_num);
             if event == nil {
-                return Err(GuiError::Backend("Cocoa: failed to create key event".into()));
+                return Err(GuiError::Backend(
+                    "Cocoa: failed to create key event".into(),
+                ));
             }
             if target_view != nil {
                 let responds: BOOL = msg_send![target_view, respondsToSelector: sel!(keyUp:)];
@@ -8829,7 +8836,9 @@ impl MacosBackend {
             };
             let event = create_cocoa_key_event(NS_EVENT_TYPE_KEY_DOWN, key, modifiers, window_num);
             if event == nil {
-                return Err(GuiError::Backend("Cocoa: failed to create key event".into()));
+                return Err(GuiError::Backend(
+                    "Cocoa: failed to create key event".into(),
+                ));
             }
             let _: () = msg_send![view, keyDown: event];
         }
@@ -10174,7 +10183,9 @@ impl Backend for MacosBackend {
         _expand_width: bool,
         _expand_height: bool,
     ) -> GuiResult<()> {
-        let entry = self.widgets.get_mut(&widget_id)
+        let entry = self
+            .widgets
+            .get_mut(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         entry.frame.width = width;
         entry.frame.height = height;
@@ -10380,8 +10391,8 @@ impl Backend for MacosBackend {
         ensure_property(kind, WidgetProperty::DataGridRows)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         let update = with_collection(widget_id, |entry| {
-            let columns_changed = entry.rows.column_count()
-                != rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
+            let columns_changed =
+                entry.rows.column_count() != rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
             if let CollectionRows::Grid { rows: slot, model } = &mut entry.rows {
                 // Column rebuilds refresh AppKit's row cache; inserting a
                 // splice afterward would count those rows a second time.
@@ -10397,7 +10408,9 @@ impl Backend for MacosBackend {
                 *slot = rows.as_ref().clone();
                 let row_count = slot.len();
                 let col_count = slot.first().map_or(0, |r| r.len());
-                entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
+                entry
+                    .selection
+                    .retain(|&(r, c)| r < row_count && c < col_count);
                 entry.selection_gesture.reset(&entry.selection);
                 update
             } else {
@@ -10407,7 +10420,9 @@ impl Backend for MacosBackend {
                     rows: rows.as_ref().clone(),
                     model: None,
                 };
-                entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
+                entry
+                    .selection
+                    .retain(|&(r, c)| r < row_count && c < col_count);
                 entry.selection_gesture.reset(&entry.selection);
                 FlatRowsUpdate::Reload
             }
@@ -10444,7 +10459,9 @@ impl Backend for MacosBackend {
                 rows: Vec::new(),
                 model: Some(model),
             };
-            entry.selection.retain(|&(r, c)| r < row_count && c < col_count);
+            entry
+                .selection
+                .retain(|&(r, c)| r < row_count && c < col_count);
             entry.selection_gesture.reset(&entry.selection);
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
@@ -10590,7 +10607,9 @@ impl Backend for MacosBackend {
     }
 
     fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
-        let entry = self.widgets.get_mut(&widget_id)
+        let entry = self
+            .widgets
+            .get_mut(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         entry.frame.x = x;
         entry.frame.y = y;
@@ -11817,14 +11836,10 @@ impl Backend for MacosBackend {
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         let supported = match operation {
-            Operation::Click => matches!(
-                entry.kind,
-                WidgetKind::Button | WidgetKind::LinkLabel
-            ),
-            Operation::TypeText => matches!(
-                entry.kind,
-                WidgetKind::TextInput | WidgetKind::TextArea
-            ),
+            Operation::Click => matches!(entry.kind, WidgetKind::Button | WidgetKind::LinkLabel),
+            Operation::TypeText => {
+                matches!(entry.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+            }
             Operation::Check | Operation::Checked => entry.kind == WidgetKind::Checkbox,
             Operation::Text => matches!(
                 entry.kind,
@@ -13907,7 +13922,9 @@ mod tests {
         // to its floor (Win32 applies the same at an anchor). The position
         // must be recorded before `attach`, because attaching an unanchored
         // label asks AppKit to measure it, which is main-thread-only.
-        let pinned = ui.create(WidgetKind::Label, Some("Pinned")).expect("pinned");
+        let pinned = ui
+            .create(WidgetKind::Label, Some("Pinned"))
+            .expect("pinned");
         ui.set_position(pinned, 24, 8).expect("pinned position");
         ui.set_min_size(pinned, 620, 48).expect("pinned floor");
         ui.attach(root, pinned).expect("attach pinned");

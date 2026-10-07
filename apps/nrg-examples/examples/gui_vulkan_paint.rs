@@ -1497,9 +1497,7 @@ fn main() {
                         closed = true;
                     }
                 }
-                nrg::UiEvent::Toggled { widget_id, checked }
-                    if widget_id == spin_checkbox =>
-                {
+                nrg::UiEvent::Toggled { widget_id, checked } if widget_id == spin_checkbox => {
                     renderer.set_spinning(checked);
                 }
                 nrg::UiEvent::SelectionChanged {
