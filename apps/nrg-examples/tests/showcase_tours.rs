@@ -17,7 +17,6 @@ mod sqlite_explorer;
 mod showcase_sqlite;
 
 #[path = "../examples/common/csv_editor/mod.rs"]
-#[allow(dead_code)]
 mod csv_editor;
 
 #[path = "../examples/common/showcase_csv.rs"]
