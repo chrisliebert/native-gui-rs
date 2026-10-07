@@ -81,6 +81,21 @@ Anything that only compiles on one OS must be gated in the sample's text: say
 - **Honesty.** State the platform (e.g., Windows Win32, Linux GTK4) explicitly in the caption.
   Never present mockups as shipped implementations or overstate backend maturity.
 
+## Data visualizations
+
+- Use static SVG images for quantitative charts so GitHub and mdBook readers do
+  not need a chart plugin. Keep explanatory diagrams in the Mermaid forms above.
+- Link shared assets under `docs/visualizations/` instead of duplicating the same
+  chart in the book. Include an SVG title/description, descriptive Markdown alt
+  text, and the same chapter-numbered caption format as other images.
+- Name the metric, units, host/date or snapshot date, and source table/dataset.
+  Use zero-based linear axes for bars; label any other scale explicitly.
+- Preserve exact source tables and link them near the chart. Show sample spread
+  when available; never relabel ranges of medians as confidence intervals.
+- Treat charts as static evidence snapshots: refresh values, geometry, captions,
+  and dates together when sources change. CI configuration, measured performance,
+  manual captures, and capability support are different claims.
+
 ## Structure inside a chapter
 
 1. `# Chapter N — Title` (matching OUTLINE.md and SUMMARY.md).

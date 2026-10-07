@@ -2,6 +2,24 @@
 
 ## Maintenance updates
 
+### Evidence-grounded data visualizations (2026-10-07 UTC, B-1044)
+
+- Trigger: request to make the docs and book easier to read with data visuals.
+  Five shared SVG assets in `docs/visualizations/` cover executable size, all
+  five launch samples, Mock layout median ranges, widget-graph live heap bytes,
+  and configured CI levels. Each has accessible text, units and source/date
+  provenance; historical measurements are not current performance guarantees.
+- Chapters 24/26 and the benchmark results, startup audit, and testing matrix
+  embed the same assets beside source links. Chapter 26 replaces its startup
+  Gantt with a millisecond-scale sample plot; Chapter 24 keeps manual Cocoa
+  captures separate from automated CI coverage. Existing source tables remain.
+- Updated `meta/STYLE.md`, `meta/SOURCES.md`, `meta/OUTLINE.md`, and changelog.
+  Chapter 24: 5,178 words / 17.3 pages; Chapter 26: 2,555 words / 8.5 pages;
+  Part IV: 62.3 pages; book: 116,581 words / 388.6 pages.
+- Verification: book checker/pages and fixture self-test, UTF-8 and backlog
+  hygiene, source-value/geometry and embed checks, five rendered SVG previews,
+  and scoped whitespace checks. No Rust behavior changes.
+
 ### Shared-layout ownership on Cocoa (2026-10-07 UTC, B-1035)
 
 - Chapter 21 and the macOS runbook now distinguish computed frame application

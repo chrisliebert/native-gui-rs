@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="440" viewBox="0 0 840 440" role="img" aria-labelledby="title desc">
+  <title id="title">Time-to-window: all five recorded launches</title>
+  <desc id="desc">Windows 11 ARM64, September 25, 2026, under concurrent load. Milliseconds, linear scale from zero to 8000. nrg samples: 1021, 443.5, 480.2, 439.3, 436; median 443.5. egui: 2103.9, 1738.6, 1148.4, 1357.6, 3933.1; median 1738.6. iced: 1735.2, 2794.9, 7064, 2011.2, 960.5; median 2011.2. Tauri: 755.8, 664.1, 646.3, 686.9, 797.8; median 686.9. Each row has five vertically offset dots and a median line. Window appearance is not content readiness. Source: docs/benchmarks/comparison.json.</desc>
+  <rect width="840" height="440" rx="12" fill="#ffffff"/>
+  <g font-family="sans-serif" fill="#172b4d">
+    <text x="28" y="36" font-size="24" font-weight="bold">Time-to-window: all five recorded launches</text>
+    <text x="28" y="64" font-size="16">Windows 11 ARM64 | 2026-09-25 | loaded host, not a stable ranking</text>
+    <g stroke="#d8e1ec">
+      <path d="M160 90V305 M290 90V305 M420 90V305 M550 90V305 M680 90V305"/>
+    </g>
+    <g fill="#2563a6">
+      <g data-framework="nrg">
+        <circle cx="226.365" cy="101" r="4" data-ms="1021"/><circle cx="188.828" cy="108" r="4" data-ms="443.5"/>
+        <circle cx="191.213" cy="115" r="4" data-ms="480.2"/><circle cx="188.555" cy="122" r="4" data-ms="439.3"/>
+        <circle cx="188.340" cy="129" r="4" data-ms="436"/>
+      </g>
+      <g data-framework="egui">
+        <circle cx="296.754" cy="156" r="4" data-ms="2103.9"/><circle cx="273.009" cy="163" r="4" data-ms="1738.6"/>
+        <circle cx="234.646" cy="170" r="4" data-ms="1148.4"/><circle cx="248.244" cy="177" r="4" data-ms="1357.6"/>
+        <circle cx="415.652" cy="184" r="4" data-ms="3933.1"/>
+      </g>
+      <g data-framework="iced">
+        <circle cx="272.788" cy="211" r="4" data-ms="1735.2"/><circle cx="341.669" cy="218" r="4" data-ms="2794.9"/>
+        <circle cx="619.160" cy="225" r="4" data-ms="7064"/><circle cx="290.728" cy="232" r="4" data-ms="2011.2"/>
+        <circle cx="222.433" cy="239" r="4" data-ms="960.5"/>
+      </g>
+      <g data-framework="Tauri">
+        <circle cx="209.127" cy="266" r="4" data-ms="755.8"/><circle cx="203.167" cy="273" r="4" data-ms="664.1"/>
+        <circle cx="202.010" cy="280" r="4" data-ms="646.3"/><circle cx="204.649" cy="287" r="4" data-ms="686.9"/>
+        <circle cx="211.857" cy="294" r="4" data-ms="797.8"/>
+      </g>
+    </g>
+    <g stroke="#a34b00" stroke-width="3">
+      <path d="M188.828 95V135" data-framework="nrg" data-median-ms="443.5"/>
+      <path d="M273.009 150V190" data-framework="egui" data-median-ms="1738.6"/>
+      <path d="M290.728 205V245" data-framework="iced" data-median-ms="2011.2"/>
+      <path d="M204.649 260V300" data-framework="Tauri" data-median-ms="686.9"/>
+    </g>
+    <g font-size="18">
+      <text x="28" y="121">nrg</text><text x="700" y="121">443.5 ms</text>
+      <text x="28" y="176">egui</text><text x="700" y="176">1738.6 ms</text>
+      <text x="28" y="231">iced</text><text x="700" y="231">2011.2 ms</text>
+      <text x="28" y="286">Tauri</text><text x="700" y="286">686.9 ms</text>
+    </g>
+    <g font-size="16" text-anchor="middle">
+      <text x="160" y="330">0</text><text x="290" y="330">2000</text>
+      <text x="420" y="330">4000</text><text x="550" y="330">6000</text><text x="680" y="330">8000 ms</text>
+    </g>
+    <circle cx="34" cy="361" r="4" fill="#2563a6"/>
+    <text x="48" y="367" font-size="16">Individual launch (vertical offset separates overlapping samples)</text>
+    <path d="M34 381V397" stroke="#a34b00" stroke-width="3"/>
+    <text x="48" y="395" font-size="16">Median (also labelled at right); Tauri shell can precede page readiness</text>
+    <text x="28" y="424" font-size="16">Source: comparison.json | five samples per row, no confidence interval.</text>
+  </g>
+</svg>

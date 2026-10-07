@@ -153,6 +153,13 @@ with label leaves (`nested_tree` in `benches/common/mod.rs`).
 | nested depth 3 × breadth 4 | 170 | 9.9–10.5 µs |
 | nested depth 3 × breadth 8 | 1,170 | 70–84 µs |
 
+![Mock layout medians: 598 widgets take 0.040–0.043 ms; 1,170 take 0.070–0.084 ms; 9,558 take 1.02–1.19 ms; 10,002 take 1.19–1.34 ms.](../visualizations/layout-time.svg)
+*Figure 1: Selected full-layout measurements from the table above, Windows 11 ARM64, 2026-09-13. The dark segments show reported median ranges, not confidence intervals; pale bars start at zero.*
+
+Read tree shape alongside widget count: the nested labels give depth × breadth,
+not total widgets. These are shared-layout calculations on Mock, not native
+painting or end-to-end frame times. Do not turn the chart into a native FPS claim.
+
 ## Memory footprint
 
 ### Widget graph (counting allocator, deterministic)
@@ -166,6 +173,9 @@ Live heap bytes while the tree is held, measured in-process:
 | flat tree | 1,002 | 3,370,558 | 3,345 |
 | flat tree | 10,002 | 37,571,318 | 3,754 |
 | nested 4×4 | 598 | 2,346,562 | — |
+
+![Flat Mock trees use 0.28 MiB for 102 widgets, 3.21 MiB for 1,002 widgets, and 35.83 MiB for 10,002 widgets.](../visualizations/widget-graph-memory.svg)
+*Figure 2: Live heap bytes from the flat-tree rows above, converted to MiB (1,048,576 bytes) on a zero-based linear axis. Counting-allocator evidence, Windows 11 ARM64, 2026-09-13; this is not process RSS.*
 
 A 1,000-widget view costs ~3.2 MiB of widget-graph memory; a 10,000-widget view
 costs ~35.8 MiB. Typical application windows (tens of widgets) stay well under

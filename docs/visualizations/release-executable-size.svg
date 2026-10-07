@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="390" viewBox="0 0 840 390" role="img" aria-labelledby="title desc">
+  <title id="title">Bare-window release executable size</title>
+  <desc id="desc">Windows 11 ARM64, September 25, 2026. Linear scale from zero to 10 MiB. nrg: 0.67 MiB; egui: 3.67 MiB; iced: 8.88 MiB; Tauri: 6.70 MiB. Executables only, not complete installations. Tauri excludes WebView2. Source: docs/benchmarks/comparison.json.</desc>
+  <rect width="840" height="390" rx="12" fill="#ffffff"/>
+  <g font-family="sans-serif" fill="#172b4d">
+    <text x="28" y="36" font-size="24" font-weight="bold">Bare-window release executable size</text>
+    <text x="28" y="64" font-size="16">Windows 11 ARM64 | 2026-09-25 | smaller executable, not total install</text>
+    <g stroke="#d8e1ec" stroke-width="1">
+      <path d="M160 90V286 M264 90V286 M368 90V286 M472 90V286 M576 90V286 M680 90V286"/>
+    </g>
+    <g fill="#2563a6">
+      <rect x="160" y="100" width="34.887" height="30" rx="3" data-framework="nrg" data-bytes="703488"/>
+      <rect x="160" y="150" width="190.937" height="30" rx="3" data-framework="egui" data-bytes="3850240"/>
+      <rect x="160" y="200" width="461.932" height="30" rx="3" data-framework="iced" data-bytes="9314816"/>
+      <rect x="160" y="250" width="348.334" height="30" rx="3" data-framework="Tauri" data-bytes="7024128"/>
+    </g>
+    <g font-size="18">
+      <text x="28" y="122">nrg</text><text x="205" y="122">0.67 MiB</text>
+      <text x="28" y="172">egui</text><text x="361" y="172">3.67 MiB</text>
+      <text x="28" y="222">iced</text><text x="632" y="222">8.88 MiB</text>
+      <text x="28" y="272">Tauri</text><text x="519" y="272">6.70 MiB</text>
+    </g>
+    <g font-size="16" text-anchor="middle">
+      <text x="160" y="310">0</text><text x="264" y="310">2</text>
+      <text x="368" y="310">4</text><text x="472" y="310">6</text>
+      <text x="576" y="310">8</text><text x="680" y="310">10 MiB</text>
+    </g>
+    <text x="28" y="347" font-size="16">Scope: single release executable; runtime prerequisites are excluded.</text>
+    <text x="28" y="373" font-size="16">Source: comparison.json | one host/run; re-measure before public claims.</text>
+  </g>
+</svg>
