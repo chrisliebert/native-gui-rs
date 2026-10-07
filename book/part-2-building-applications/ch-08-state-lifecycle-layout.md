@@ -285,7 +285,17 @@ dynamic API and the macros are an ergonomic layer over it, not a replacement.
 A critical complexity in the layout lifecycle is the impedance mismatch between the platform coordinate spaces. `nrg` uses a **Strict Logical Pixel** model in its layout engine (Taffy). However:
 - **Win32** uses physical pixels by default and relies on Per-Monitor (v2) DPI awareness — the embedded example manifest declares `dpiAware`/`dpiAwareness` PerMonitorV2 and `Win32Backend::new` applies `SetProcessDpiAwarenessContext` best-effort for library hosts and test binaries, so a window reports the display's DPI (`B-559`) — meaning the `Backend` must scale Taffy's logical output by the specific `HWND`'s DPI scaling factor at rendering time. Sub-pixel remainders are rounded according to the "Coordinate Space Isomorphism Theorem" to prevent cumulative gap drift.
 - **GTK4** strictly uses logical CSS pixels, so the layout engine's coordinates map 1:1, delegating all physical scaling to the Wayland/X11 compositor.
-The shared model bridges this gap by never exposing physical coordinates to the user. All user-supplied values (e.g., `set_position(x, y)`) are logical, and the boundary enforces a one-way mapping to the native representation during the backend's `apply_layout` phase.
+The layout mapping is one-way at `apply_layout`: user-supplied values such as
+`set_position(x, y)` stay logical, and the backend converts computed geometry to
+its native representation. Pointer input takes the reverse path. Before `Ui`
+returns a `PointerDown`, `PointerMove`, or `PointerUp`, it divides the backend's
+coordinates by `max(Backend::widget_scale_factor(widget_id), 1.0)`. Application
+handlers therefore receive widget-local logical pixels (96-DPI), matching the
+space used for layout. The backend method defaults to `1.0`; factors below `1.0`
+are also treated as identity. The public `Ui::logical_pointer_projection` helper
+is for raw positions outside the event stream, not for events that `Ui` already
+normalized. B-1020 tracks native-lane conformance and host-gated evidence; the
+shared event contract does not imply native parity.
 
 > **Platform note.** A few container behaviors are native per lane: GTK containers
 > are `gtk::Box` inside `gtk::ScrolledWindow` (scrolling via `set_container_scroll`),

@@ -76,16 +76,17 @@ Per lane, the mapping is one-way, logical → device, applied at rendering time:
   the compositor's job. The lane reads monitor scale factors for display metrics
   (`crates/nrg-gtk/src/lib.rs`).
 
-The reverse direction — a physical-pixel pointer back onto its logical target — is
-the caller's opt-in, not a normalized event coordinate. `Ui::logical_pointer_projection`
-(B-526 / EVENT-009) divides a physical pointer by the widget's active scale factor,
-reported by `Backend::widget_scale_factor` (`GetDpiForWindow / 96` on Win32, the
-primary display's `scale_factor` on Mock, identity elsewhere), via the pure
-`logical_pointer_projection` in `crates/nrg-core/src/displays.rs`. It exists because Win32 pointer
-events arrive in physical pixels while Taffy hit-tests in logical ones; GTK4 gestures
-already emit logical pixels, so the projection is a no-op there. The remaining gap is
-that incoming `UiEvent::Pointer*` coordinates stay backend-dependent — normalizing
-them inside the backend is the follow-up this API does not yet perform.
+The reverse input direction is normalized by the shared `Ui` event path (EVENT-009,
+B-526): before returning each `PointerDown`, `PointerMove`, or `PointerUp` from
+`wait_event`/`poll_event`, it divides the backend-provided `x` and `y` by
+`max(Backend::widget_scale_factor(widget_id), 1.0)`. Applications receive widget-local
+logical pixels at the 96-DPI baseline, matching Taffy's layout space. The backend
+method defaults to `1.0`; a lane that does not report physical-pixel pointer input
+therefore leaves coordinates unchanged, and scales below `1.0` are also treated as
+identity. `Ui::logical_pointer_projection` remains available for raw positions that
+did not arrive in a `UiEvent`; applying it to event coordinates would divide twice.
+Native-lane conformance and host-gated evidence remain under B-1020, so this shared
+contract does not by itself establish native parity.
 
 Evidence lanes: the layout and guard-matrix suites in `crates/nrg/tests/functional_flow.rs`;
 [testing-matrix.md](../quality/testing-matrix.md) owns the cell list and capture workflow for the

@@ -108,9 +108,15 @@ UiEvent::KeyDown / KeyUp { widget_id, key, ctrl, shift, alt }
 
 Implementation notes that surface as application-visible behavior:
 
-- Coordinates are in the widget's logical space, and `button` is the backend's
-  native button code (design for the common values; validate oddities rather than
-  assuming 1 = left everywhere).
+- `x` and `y` are widget-local logical pixels at the 96-DPI baseline when the
+  event reaches your handler. `Ui` divides backend-provided coordinates by
+  `max(Backend::widget_scale_factor(widget_id), 1.0)` once before returning each
+  pointer event; the backend method defaults to `1.0`, and values below `1.0`
+  are identity. Do not project a returned event again with
+  `Ui::logical_pointer_projection`—that helper is for raw positions outside the
+  event stream. Native-lane conformance remains tracked by B-1020. `button` is
+  the backend's native button code (design for the common values; validate
+  oddities rather than assuming 1 = left everywhere).
 - The lanes take pointer *capture* seriously — Win32 uses `SetCapture`/`ReleaseCapture`
   on the custom canvas class so drags that leave the widget still deliver
   `PointerMove`; GTK uses drawing-area controllers with focus handling. The event

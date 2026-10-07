@@ -2,6 +2,123 @@
 
 ## Maintenance updates
 
+### EVENT-009 pointer-coordinate contract sync (2026-10-07 UTC, B-1019)
+
+- Trigger: B-526 now normalizes `PointerDown`, `PointerMove`, and `PointerUp` in
+  the shared event-return path. The previous CAP-016 gap statement and the
+  B-526 changelog entry still described the conversion as caller opt-in.
+- Reference and decision: `docs/decisions/cap-016-multi-monitor-dpi-contract.md`,
+  `docs/reference/architecture.md`, and the pointer/Canvas sections of
+  `docs/reference/widget-reference.md` now define the exact contract: backend
+  coordinates are divided by `max(widget_scale_factor(widget_id), 1.0)` and
+  arrive as widget-local logical pixels at the 96-DPI baseline; the backend
+  method defaults to `1.0`, and the public projection helper is reserved for raw
+  positions outside `UiEvent`. Native-lane conformance and host-gated evidence
+  remain tracked by B-1020.
+- Book: Chapters 8, 9, 14, and 17 plus Appendix B now use the same coordinate
+  and scale-default contract. `book/meta/OUTLINE.md` was re-measured at 115,913
+  words (386.4 pages); `book/meta/SOURCES.md` already maps the affected chapters.
+- Changelog: added the B-1005 bounded-run/autoclose API entry and synchronized
+  the B-526 pointer-projection history with its automatic event normalization.
+- Verification: `python scripts/check_book.py --pages` (0 issues, 115,913 words,
+  386.4 pages); `python scripts/check_all.py` (25/25, including claims: 34
+  checked, 0 issues); `python scripts/check_content_shrink.py` (clean);
+  `cargo test` (all tests passed) and `cargo check --examples` (pass);
+  scoped `git diff --check` (clean).
+
+### AppKit exceptions across the Cocoa boundary (2026-10-06 UTC, B-1017)
+
+- Trigger: a macOS crash dialog (`gui_multi_state_tabs quit unexpectedly`) left by the
+  capture lane. `MacosBackend` sent `selectTabViewItemAtIndex:` with an index past the
+  last page, from both `create_widget` and `set_selected_index`; AppKit raised
+  `NSRangeException`, and the run died with
+  `fatal runtime error: Rust cannot catch foreign exceptions` (SIGABRT).
+- Chapter 21 (Cocoa): new section 8.3 "AppKit exceptions must never be raised across the
+  boundary" states the naming-namespace rule (an `NSException` cannot unwind into Rust,
+  so it aborts the process, and it aborts underneath `catch_unwind`, so it takes a test
+  binary with it), the guard-before-the-send pattern, the cross-backend contract that an
+  impossible tab index is ignored (GTK `set_current_page`, Win32 `TCM_SETCURSEL`) rather
+  than reported, the two live defects of this class (B-1014/B-1015 `setEditable:` and
+  B-1017), and the unit-test trap that `addTabViewItem:` blocks on a main-thread
+  condition variable, so a Cocoa unit test must not create a tab view with pages. The
+  section-2 `Tabs` mapping row now names the bounds check and the attach-page-first rule.
+- Reference and roadmap: the `Tabs` entry in `docs/reference/widget-reference.md` and the
+  page-label/shared-behavior section of `docs/roadmaps/widget-expansion-roadmap.md`
+  record the same contract for the shared API surface.
+- Meta-only resync: no chapter was added or removed, so `book/meta/OUTLINE.md` needed only
+  a re-measure (115,557 words ≈ 385.2 pages; Chapter 21 now 17.6 pp; Part III 72.0 pp).
+  `book/meta/SOURCES.md` already maps Chapter 21 to `crates/nrg-cocoa/src/lib.rs` and to
+  `docs/platforms/macos.md`.
+- Verification: `python scripts/check_book.py` (0 issues);
+  `cargo test -p nrg-cocoa` (52 passed); `bash scripts/capture_macos_screenshots.sh
+  --example gui_multi_state_tabs` (0 failures, macOS cell now `captured`);
+  `python scripts/check_all.py` (25/25).
+
+### Toolbar accessible names and tray-icon API in the reference (2026-10-06 UTC)
+
+- Trigger: B-1010 (dispatch L4 batch w29b-4). Two wave-29 L1 API additions had
+  landed without the reference/book sync: tray icon pixels (B-988) and per-tool
+  toolbar accessible names (B-412).
+- Reference (`docs/reference/widget-reference.md`): the *System Tray and Status
+  Icons* section gained `Ui::create_tray_icon_with_icon(tooltip, icon_bytes)`,
+  `Ui::set_tray_icon_icon(id, Option<Vec<u8>>)` (the stored spec is updated only
+  after the lane accepted the payload, so a lane that cannot swap pixels reports
+  `UnsupportedCapability("tray_icon")` and leaves the icon unchanged), the
+  read-only `Ui::tray_icon`/`tray_icons` inspectors, the shared encoding contract
+  (a square straight-alpha RGBA raster, or an encoded container the lane's own
+  loader recognises — Cocoa; a payload that fits neither shape is refused with a
+  typed error), the `UiEvent::Clicked` tray-click mapping (a tray icon has no
+  `WidgetId`, so the id travels in that slot) and lane-accurate backend coverage.
+  The stale "Win32 `Shell_NotifyIconW` integration ... planned (B-920)" and
+  "Cocoa `NSStatusItem` ... planned (B-920)" lines are replaced by the landed
+  implementations (B-979, B-980), their host-gated runtime evidence (B-978) and
+  the remaining GTK/Win32/Cocoa pixel-update gap (B-1007). The *Toolbar* section
+  gained `accessible_label` in the model and `ToolUpdate` field lists plus an
+  *Accessible names* entry documenting the fixed fallback (explicit
+  `accessible_label` → visible `label` → `tool <id>`, never empty); the
+  accessibility-metadata list cross-references it, and the native lanes that
+  still compose their buttons from `label` alone are named as B-1009.
+- Chapters resynced (`book/meta/SOURCES.md` maps `widget-reference.md` to
+  Chapters 5, A and B): `part-1-foundations/ch-05-widget-model.md` (new fifth
+  tool-strip property, *Names are a model property too* — the list's own count
+  corrected from "Three properties" to "Five properties"),
+  `part-2-building-applications/ch-37-accessibility.md` (icon-only `Toolbar`
+  tools name themselves through `ToolSpec::accessible_label` /
+  `accessible_name()` because they are not widgets, plus a gap-matrix row showing
+  the native per-tool mapping as pending under B-1009),
+  `appendices/ap-a-widget-quick-reference.md` (Toolbar row) and
+  `appendices/ap-b-event-catalog.md` (`Clicked` now names the tray-icon service
+  as a producer).
+- `book/meta/OUTLINE.md` re-measured: 115,220 words ≈ **384.1 pages**, with the
+  per-chapter and section rows corrected to the `check_book.py --pages` figures
+  (several rows had drifted from earlier waves).
+- Recorded gap, not filled here: the tray-icon service has no owning book
+  chapter yet, so this pass documents it in the reference and the Cocoa/Win32
+  chapter callouts only.
+- Verification: `python3 scripts/check_book.py` (0 issues, 0 count drift);
+  `python3 scripts/check_all.py` (25/25); `python3 scripts/check_mojibake.py`
+  clean; `python3 scripts/check_corruption.py` and
+  `python3 scripts/check_content_shrink.py` clean.
+
+### SAFETY-checker scope resync in the backend chapters (2026-10-06 UTC)
+
+- Trigger: B-1008 (dispatch L4 batch w29b-4). The checker widened by B-991 and
+  B-997 now registers `cocoa`, `gtk` and `win32` and scans **every** backend when
+  `--backend` is omitted (with `--all` stating the default), so the existing CI
+  step enforces all three. Two chapters still described the older Cocoa-only or
+  Cocoa+Win32 arrangement.
+- Chapters touched: `part-3-backends/ch-21-cocoa-backend.md` section 8.2 (the
+  checker registers every native backend and `--backend cocoa` narrows to this
+  crate; the stale "Cocoa only / Win32 tracked in B-717" sentence is gone) and
+  `part-3-backends/ch-19-win32-backend.md` (the shared guard is no longer
+  "both native sources" but one pass over three).
+- Meta-only change inside existing chapters: no chapter was added or removed, so
+  `book/meta/OUTLINE.md` page figures move only by the measured word delta and
+  `book/meta/SOURCES.md` already maps both chapters to
+  `scripts/check_safety_comments.py`.
+- Verification: `python3 scripts/check_book.py` (0 issues);
+  `python3 scripts/check_mojibake.py` clean.
+
 ### B-595 rhetorical-crutch sweep, book-wide (2026-10-06 UTC)
 
 - Trigger: B-595 (BOOK-VOICE-001), restored to the live backlog after the

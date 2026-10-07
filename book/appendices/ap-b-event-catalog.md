@@ -74,7 +74,9 @@ UiEvent::Clicked {
 ```
 - **Produced By:** `Button`, `LinkLabel`, `Image` (when enabled via `set_clickable`),
   `FileChooserDialog` (activation button), `AlertDialog` (confirmation button). Synthesized
-  programmatically by `Ui::activate`.
+  programmatically by `Ui::activate`. The tray-icon service (CAP-006) reuses the same
+  variant: a plain click on a status item with no bound menu arrives as `Clicked` with the
+  tray id in the `widget_id` slot, because a tray icon has no `WidgetId` of its own.
 - **Native Origin:**
   - **Win32:** `WM_COMMAND` with notification code `BN_CLICKED` or `STN_CLICKED` on subclassed controls.
   - **GTK4:** `gtk::Button::connect_clicked` signal; `gtk::GestureClick` on custom widgets.
@@ -487,7 +489,14 @@ UiEvent::PointerUp {
     button: u8,
 }
 ```
-- **Coordinates:** Expressed in logical device-independent pixels (DIPs) relative to the Canvas origin `(0.0, 0.0)`.
+- **Coordinates:** `x` and `y` reach application code as widget-local logical
+  pixels at the 96-DPI baseline, relative to the Canvas origin `(0.0, 0.0)`.
+  `Ui` divides backend-provided coordinates by
+  `max(Backend::widget_scale_factor(widget_id), 1.0)` once before returning each
+  pointer event. The backend method defaults to `1.0`; factors below `1.0` are
+  identity. `Ui::logical_pointer_projection` is for raw positions outside the
+  event stream, not for already-normalized events. Native-lane conformance and
+  host-gated evidence remain tracked by B-1020.
 
 ---
 
@@ -579,7 +588,7 @@ UiEvent::Task(TaskEvent) // Asynchronous background task notification
 
 | Variant | Payload Fields | Primary Widget Sources | Native Origin Mechanism |
 |---|---|---|---|
-| `Clicked` | `widget_id` | Button, LinkLabel, Image, Dialogs | Win32 `BN_CLICKED`, GTK `clicked`, Cocoa action |
+| `Clicked` | `widget_id` | Button, LinkLabel, Image, Dialogs, tray icon service | Win32 `BN_CLICKED`, GTK `clicked`, Cocoa action |
 | `Toggled` | `widget_id`, `checked` | Checkbox, RadioButton | Win32 `BM_GETCHECK`, GTK `toggled`, Cocoa action |
 | `TextChanged` | `widget_id`, `text` | TextInput, TextArea | Win32 `EN_CHANGE`, GTK `changed`, Cocoa `textDidChange` |
 | `TextSubmitted` | `widget_id`, `text` | TextInput | Win32 `VK_RETURN`, GTK `activate`, Cocoa newline command |
@@ -614,9 +623,9 @@ UiEvent::Task(TaskEvent) // Asynchronous background task notification
 | `DragStarted` | `widget_id`, `indices` | Draggable Lists | Item drag threshold crossed |
 | `Dropped` | `widget_id`, `target_index`, `source_indices` | Drop Targets | Reorder drop completed |
 | `FilesDropped` | `widget_id`, `paths` | Window, File Drop Targets| Win32 `WM_DROPFILES`, GTK drop, Cocoa file URL drop |
-| `PointerDown` | `widget_id`, `x`, `y`, `button` | Canvas | Pointer press on Canvas surface |
-| `PointerMove` | `widget_id`, `x`, `y` | Canvas | Pointer movement on Canvas surface |
-| `PointerUp` | `widget_id`, `x`, `y`, `button` | Canvas | Pointer release on Canvas surface |
+| `PointerDown` | `widget_id`, `x`, `y`, `button` | Canvas | Press; `x`/`y` are widget-local logical pixels (96-DPI) |
+| `PointerMove` | `widget_id`, `x`, `y` | Canvas | Motion; `x`/`y` are widget-local logical pixels (96-DPI) |
+| `PointerUp` | `widget_id`, `x`, `y`, `button` | Canvas | Release; `x`/`y` are widget-local logical pixels (96-DPI) |
 | `KeyDown` | `widget_id`, `key`, modifiers | Focused Widget | Win32 `WM_KEYDOWN`, GTK `key-pressed`, Cocoa key down |
 | `KeyUp` | `widget_id`, `key`, modifiers | Focused Widget | Win32 `WM_KEYUP`, GTK `key-released`, Cocoa key up |
 | `Char` | `widget_id`, `text` | Focused Widget | Win32 `WM_CHAR`, GTK insert text, Cocoa insertText |
