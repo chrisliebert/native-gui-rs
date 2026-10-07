@@ -783,6 +783,15 @@ for example in "${examples[@]+"${examples[@]}"}"; do
         continue
       fi
     fi
+    # B-1038: the window-id grab is intermittently unavailable on a fresh
+    # launch; one clean relaunch recovers it without ever falling back to a
+    # region grab of a covered window.
+    if (( launch_attempt == 1 )); then
+      echo "[retry] ${dest_file##*/}: relaunching for a second capture attempt"
+      launch_example
+      launch_attempt=$((launch_attempt + 1))
+      continue
+    fi
     break
   done
   if (( captured )); then

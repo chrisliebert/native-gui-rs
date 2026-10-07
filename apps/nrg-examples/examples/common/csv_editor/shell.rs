@@ -1406,6 +1406,114 @@ impl<B: Backend> App<B> for CsvEditorApp {
 mod tests {
     use super::*;
     use crate::csv_editor::storage::{RecordId, SourceOffset};
+    use nrg::backend::mock::MockBackend;
+
+    fn menu_pick(ui: &Ui<MockBackend>, label: &str) -> UiEvent {
+        let item_id = *ui
+            .backend()
+            .menu_item_text
+            .iter()
+            .find(|(_, text)| text.as_str() == label)
+            .expect("menu command exists")
+            .0;
+        let menu_id = *ui
+            .backend()
+            .menus
+            .iter()
+            .find(|(_, items)| items.contains(&item_id))
+            .expect("command belongs to a menu")
+            .0;
+        UiEvent::MenuItemSelected { menu_id, item_id }
+    }
+
+    #[test]
+    fn menu_bar_contains_all_commands_and_activates_file_choosers() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        app.build(&mut ui).unwrap();
+        let ids = app.widget_ids().unwrap();
+        assert_eq!(ui.backend().menus.len(), 4, "bar plus File/Edit/View");
+        let mut menu_sizes: Vec<_> = ui.backend().menus.values().map(Vec::len).collect();
+        menu_sizes.sort_unstable();
+        assert_eq!(menu_sizes, vec![3, 4, 5, 6]);
+        assert_eq!(ui.backend().menu_submenu_slots.len(), 3);
+        assert_eq!(app.menu_actions.len(), 15, "14 command twins plus Close");
+        for (label, shortcut) in [
+            ("Open CSV…", "Ctrl+O"),
+            ("Export visible…", "Ctrl+Shift+E"),
+            ("Undo", "Ctrl+Z"),
+            ("Redo", "Ctrl+Y"),
+            ("Copy", "Ctrl+C"),
+            ("Paste", "Ctrl+V"),
+        ] {
+            let UiEvent::MenuItemSelected { item_id, .. } = menu_pick(&ui, label) else {
+                unreachable!()
+            };
+            assert_eq!(ui.backend().menu_shortcuts[&item_id], shortcut);
+        }
+        for (label, target) in [("Open CSV…", ids.open), ("Export visible…", ids.export_button)] {
+            let event = menu_pick(&ui, label);
+            assert_eq!(app.update(&mut ui, event).unwrap(), AppFlow::Continue);
+            assert_eq!(
+                ui.backend_mut().events.pop_back(),
+                Some(UiEvent::Clicked { widget_id: target }),
+                "menu activates the chooser instead of exporting to a default path"
+            );
+        }
+    }
+
+    #[test]
+    fn menu_close_exits_clean_document() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        let window = app.build(&mut ui).unwrap();
+        let event = menu_pick(&ui, "Close");
+        assert_eq!(app.update(&mut ui, event).unwrap(), AppFlow::Exit);
+        assert!(ui.widget(window).is_none());
+        assert!(ui.backend().confirm_requests.is_empty());
+    }
+
+    #[test]
+    fn menu_close_preserves_dirty_document_until_discard_confirmed() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        let window = app.build(&mut ui).unwrap();
+        let path = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/assets/showcase/sales_pipeline.csv"
+        ));
+        app.open_source(path).unwrap();
+        app.confirm_import().unwrap();
+        app.advance_index().unwrap();
+        app.document
+            .as_mut()
+            .unwrap()
+            .apply_transaction(
+                &[CellEdit::new(RecordId::new(1), 1, "Changed company")],
+                &CancellationToken::new(),
+            )
+            .unwrap();
+        let event = menu_pick(&ui, "Close");
+        assert_eq!(app.update(&mut ui, event).unwrap(), AppFlow::Continue);
+        let token = app.close_confirmation.unwrap();
+        assert_eq!(ui.backend().confirm_requests.len(), 1);
+        assert_eq!(
+            app.update(&mut ui, UiEvent::DialogResponse { token, confirmed: false })
+                .unwrap(),
+            AppFlow::Continue
+        );
+        assert!(ui.widget(window).is_some());
+        assert!(app.document.as_ref().unwrap().is_dirty());
+        let event = menu_pick(&ui, "Close");
+        app.update(&mut ui, event).unwrap();
+        let token = app.close_confirmation.unwrap();
+        assert_eq!(
+            app.update(&mut ui, UiEvent::DialogResponse { token, confirmed: true })
+                .unwrap(),
+            AppFlow::Exit
+        );
+        assert!(ui.widget(window).is_none());
+    }
 
     #[test]
     fn viewport_window_range_and_paging() {

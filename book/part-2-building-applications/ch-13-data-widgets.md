@@ -190,6 +190,15 @@ parsed with CSV quoting rules and applied as one transaction; it refuses to add
 rows or columns. Every art-capable command button carries a stock-art role
 (Chapter 12), so the same shell reads as native chrome on each lane.
 
+You can also use the File, Edit, and View menus to run the same commands.
+Open CSV and Export visible activate the existing file choosers; the other
+menu commands reuse the button handlers. File > Close follows the window's
+unsaved-edit confirmation, so cancelling leaves the document open. Menu
+shortcuts include Ctrl+O, Ctrl+Shift+E, Ctrl+Z, Ctrl+Y, Ctrl+C, and Ctrl+V;
+the backend maps the accelerator notation to its native conventions.
+Mock tests replay the action tour through both buttons and menu items and
+require identical visible state.
+
 This is an early editor shell, not a finished spreadsheet or a large-file
 responsiveness claim. Indexing the next page is synchronous, import choices
 currently accept the detected recommendation, and edits cannot yet be saved.
