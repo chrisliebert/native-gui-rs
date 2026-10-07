@@ -493,6 +493,65 @@ class RunnerTests(unittest.TestCase):
             )
 
 
+class RustFormCoreTests(unittest.TestCase):
+    def test_every_frozen_checkpoint_matches_the_independent_python_oracle(self) -> None:
+        from dataclasses import asdict
+        from scripts.benchmarks.adapters.common import (
+            FormState, generate_w1_trace, w1_oracle_final,
+        )
+
+        target = ROOT / "target/benchmark-task-core-tests"
+        result = subprocess.run(
+            [
+                "cargo", "build", "--offline", "--manifest-path",
+                str(ROOT / "scripts/benchmarks/task-core/Cargo.toml"),
+                "--target-dir", str(target),
+            ],
+            capture_output=True, text=True,
+            env=dict(os.environ, CARGO_INCREMENTAL="0", CARGO_BUILD_JOBS="4"),
+            timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        binary = target / "debug/benchmark-task-core"
+        if sys.platform == "win32":
+            binary = binary.with_suffix(".exe")
+        trace, encoded, fingerprint, _ = generate_w1_trace()
+        result = subprocess.run(
+            [str(binary)], input=encoded, capture_output=True, timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        snapshots = [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertEqual(len(snapshots), 1065)
+        self.assertEqual(fingerprint, "742fc84974d9cfeb")
+        state = FormState()
+        for index, (action, actual) in enumerate(zip(trace, snapshots, strict=True)):
+            state.apply_action(action)
+            expected = {
+                "groups": [asdict(group) for group in state.groups],
+                "errors": {str(key): value for key, value in state.errors().items()},
+                "focus_id": state.focus_id,
+                "window_size": list(state.window_size),
+                "saved_state": state.saved_state,
+                "save_visible": state.save_visible,
+                "save_enabled": state.is_save_enabled(),
+            }
+            self.assertEqual(actual, expected, f"checkpoint {index}: {action}")
+        final_bytes = json.dumps(
+            snapshots[-1]["saved_state"], separators=(",", ":")
+        ).encode() + b"\n"
+        self.assertEqual(
+            final_bytes,
+            json.dumps(w1_oracle_final(), separators=(",", ":")).encode() + b"\n",
+        )
+        for record in (b'["toggle",0]\n', b'["integer",2,1.5]\n', b'not-json\n'):
+            result = subprocess.run(
+                [str(binary)], input=record, capture_output=True, timeout=10,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, b"")
+            self.assertTrue(result.stderr.strip())
+
+
 class SyntheticAdapterAdmissionTests(unittest.TestCase):
     def test_standalone_form_entrypoints_refuse_native_admission(self) -> None:
         frameworks = ("nrg", "egui", "iced", "slint", "fltk")
