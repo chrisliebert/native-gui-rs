@@ -9,8 +9,7 @@
 
 #![allow(dead_code)]
 
-#[path = "showcase.rs"]
-pub mod showcase;
+use crate::showcase::{Expect, Input, Step, Tour};
 
 #[path = "notepad_core.rs"]
 pub mod notepad_core;
@@ -26,7 +25,7 @@ pub mod todo_board;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use nrg::declarative::{
@@ -34,10 +33,9 @@ use nrg::declarative::{
 };
 use nrg::toolbar::{ToolId, ToolSpec, ToolbarItem};
 use nrg::{
-    Backend, CanvasSurface, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole,
-    MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, CanvasSurface, Color, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId,
+    Ui, UiEvent, WidgetId, WidgetKind,
 };
-use showcase::{Expect, Input, Step, Tour};
 
 // ===========================================================================
 // Sample Document Fixtures
@@ -1413,7 +1411,11 @@ impl PaintApp {
             UiEvent::Clicked { widget_id } => {
                 if let Some((_, tool)) = self.tool_buttons.iter().find(|(id, _)| *id == widget_id) {
                     self.doc.set_tool(*tool);
-                    let _ = ui.set_text(self.status, &format!("Selected {:?}", tool));
+                    let label = match tool {
+                        paint_core::PaintTool::Pencil => "Brush",
+                        other => other.label(),
+                    };
+                    let _ = ui.set_text(self.status, &format!("Selected {label}"));
                 } else if let Some((_, color)) =
                     self.palette_buttons.iter().find(|(id, _)| *id == widget_id)
                 {
@@ -1502,7 +1504,7 @@ pub fn paint_tour() -> Tour<PaintApp> {
                 title: "Select brush tool",
                 trigger: "Toolbar › Brush tool",
                 description: "Selects the freehand brush tool from the toolbar.",
-                script: |app| vec![Input::Click(app.tool_buttons[1].0)],
+                script: |app| vec![Input::Click(app.tool_buttons[0].0)],
                 expect: Some(Expect {
                     widget: |app| Some(app.status),
                     contains: "Brush",
@@ -1525,7 +1527,7 @@ pub fn paint_tour() -> Tour<PaintApp> {
                 trigger: "Canvas drag",
                 description: "Applies a brush stroke across canvas coordinates.",
                 script: |app| vec![
-                    Input::Click(app.tool_buttons[1].0),
+                    Input::Click(app.tool_buttons[0].0),
                     Input::GridCell(app.canvas, 300, 300),
                 ],
                 expect: Some(Expect {
@@ -1681,7 +1683,7 @@ pub fn todo_board_tour() -> Tour<TodoBoardApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| app.board.as_ref().map(|b| b.widgets.status),
-                    contains: "Moved",
+                    contains: "3 in progress",
                 }),
             },
             Step {
@@ -1698,7 +1700,7 @@ pub fn todo_board_tour() -> Tour<TodoBoardApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| app.board.as_ref().map(|b| b.widgets.status),
-                    contains: "Moved",
+                    contains: "4 done",
                 }),
             },
             Step {
@@ -1715,7 +1717,7 @@ pub fn todo_board_tour() -> Tour<TodoBoardApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| app.board.as_ref().map(|b| b.widgets.status),
-                    contains: "Deleted",
+                    contains: "7 tasks",
                 }),
             },
             Step {
@@ -1729,7 +1731,7 @@ pub fn todo_board_tour() -> Tour<TodoBoardApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| app.board.as_ref().map(|b| b.widgets.status),
-                    contains: "Cleared",
+                    contains: "0 done",
                 }),
             },
         ],

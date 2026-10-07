@@ -267,7 +267,7 @@ use nrg_core::pickers::{
 };
 use nrg_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use nrg_core::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
-use nrg_core::timer::{TimerCapabilities, TimerFire, TimerId, TimerSpec, TimerStopPolicy};
+use nrg_core::timer::{TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy};
 use nrg_core::tray::{TrayIconId, TrayIconSpec};
 use nrg_core::ui::{Backend, VulkanCanvasHandle};
 use nrg_core::widgets::{
@@ -9184,6 +9184,168 @@ impl MacosBackend {
         self.window_options.get(&widget_id).copied()
     }
 
+    // --- Timers (CAP-010, B-1049) ---
+
+    /// Returns the timer operations supported on macOS (CAP-010, B-1049).
+    pub fn timer_capabilities(&self) -> TimerCapabilities {
+        TimerCapabilities {
+            timers: true,
+            widget_timers: true,
+        }
+    }
+
+    /// Starts a one-shot or repeating timer with a `Ui`-allocated id (CAP-010, B-1049).
+    pub fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
+        self.start_timer_impl(timer, spec)
+    }
+
+    /// Starts a timer whose lifecycle is tied to one widget (CAP-010, B-1049).
+    pub fn start_widget_timer(
+        &mut self,
+        timer: TimerId,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<()> {
+        self.start_widget_timer_impl(timer, widget_id, spec, stop_policy)
+    }
+
+    /// Cancels a live timer id (CAP-010, B-1049).
+    pub fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
+        self.cancel_timer_impl(timer)
+    }
+
+    fn start_timer_impl(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
+        spec.validate()?;
+        if self.timers.contains_key(&timer) {
+            return Err(GuiError::Backend(format!(
+                "Timer already exists: {}",
+                timer.0
+            )));
+        }
+        let now = Instant::now();
+        let deadline = now.checked_add(spec.first_delay).ok_or_else(|| {
+            GuiError::Backend("Timer deadline overflow".to_owned())
+        })?;
+        self.timers.insert(
+            timer,
+            NativeTimer {
+                spec,
+                started_at: now,
+                deadline,
+                widget_scope: None,
+            },
+        );
+        Ok(())
+    }
+
+    fn start_widget_timer_impl(
+        &mut self,
+        timer: TimerId,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        spec.validate()?;
+        if self.timers.contains_key(&timer) {
+            return Err(GuiError::Backend(format!(
+                "Timer already exists: {}",
+                timer.0
+            )));
+        }
+        let now = Instant::now();
+        let deadline = now.checked_add(spec.first_delay).ok_or_else(|| {
+            GuiError::Backend("Timer deadline overflow".to_owned())
+        })?;
+        self.timers.insert(
+            timer,
+            NativeTimer {
+                spec,
+                started_at: now,
+                deadline,
+                widget_scope: Some((widget_id, stop_policy)),
+            },
+        );
+        Ok(())
+    }
+
+    fn cancel_timer_impl(&mut self, timer: TimerId) -> GuiResult<()> {
+        if self.timers.remove(&timer).is_some() {
+            Ok(())
+        } else {
+            Err(GuiError::Backend(format!("Timer not found: {}", timer.0)))
+        }
+    }
+
+    /// Advances and services any due timers, queueing `UiEvent::TimerFired` events (CAP-010, B-1049).
+    pub fn service_due_timers(&mut self) -> GuiResult<()> {
+        let now = Instant::now();
+        let mut due: Vec<(TimerId, NativeTimer)> = self
+            .timers
+            .iter()
+            .filter_map(|(&id, &timer)| (timer.deadline <= now).then_some((id, timer)))
+            .collect();
+        due.sort_by(|(id_a, a), (id_b, b)| {
+            a.deadline.cmp(&b.deadline).then_with(|| id_a.cmp(id_b))
+        });
+
+        for (id, timer) in due {
+            if !self.timers.contains_key(&id) {
+                continue;
+            }
+            let elapsed = now.saturating_duration_since(timer.started_at);
+            if let Some(interval) = timer.spec.interval {
+                if interval.is_zero() {
+                    self.timers.remove(&id);
+                    continue;
+                }
+                if timer.spec.coalesce {
+                    let overdue = now.saturating_duration_since(timer.deadline);
+                    let missed = (overdue.as_nanos() / interval.as_nanos()) as u32;
+                    let steps = (missed as u64) + 1;
+                    if let Some(next_deadline) =
+                        timer.deadline.checked_add(interval.saturating_mul(steps as u32))
+                    {
+                        if let Some(stored) = self.timers.get_mut(&id) {
+                            stored.deadline = next_deadline;
+                        }
+                    } else {
+                        self.timers.remove(&id);
+                    }
+                    self.events.push_back(UiEvent::TimerFired {
+                        timer: id,
+                        elapsed,
+                        missed,
+                    });
+                } else {
+                    if let Some(next_deadline) = timer.deadline.checked_add(interval) {
+                        if let Some(stored) = self.timers.get_mut(&id) {
+                            stored.deadline = next_deadline;
+                        }
+                    } else {
+                        self.timers.remove(&id);
+                    }
+                    self.events.push_back(UiEvent::TimerFired {
+                        timer: id,
+                        elapsed,
+                        missed: 0,
+                    });
+                }
+            } else {
+                self.timers.remove(&id);
+                self.events.push_back(UiEvent::TimerFired {
+                    timer: id,
+                    elapsed,
+                    missed: 0,
+                });
+            }
+        }
+        Ok(())
+    }
+
     // --- System tray / status items (CAP-006, B-980) ---
     //
     // The inspection hooks below mirror the GTK backend's tray accessors
@@ -11442,6 +11604,9 @@ impl Backend for MacosBackend {
         if kind != WidgetKind::Window && self.hidden_widgets.insert(widget_id) {
             self.reflow_from(widget_id);
         }
+        self.timers.retain(|_, timer| {
+            timer.widget_scope != Some((widget_id, TimerStopPolicy::RemoveOrHide))
+        });
         Ok(())
     }
 
@@ -11477,6 +11642,9 @@ impl Backend for MacosBackend {
         self.context_menus.remove(&widget_id);
         self.monospace_widgets.remove(&widget_id);
         self.window_options.remove(&widget_id);
+        self.timers.retain(|_, timer| {
+            timer.widget_scope.map(|(id, _)| id) != Some(widget_id)
+        });
         WINDOW_LAST_SIZES.with(|sizes| sizes.borrow_mut().remove(&widget_id.0));
         COLLECTIONS.with(|collections| {
             if let Some(mut entry) = collections.borrow_mut().remove(&widget_id.0) {
@@ -11894,10 +12062,12 @@ impl Backend for MacosBackend {
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        self.service_due_timers()?;
         if self.wake_flag.swap(false, Ordering::SeqCst) {
             return Ok(Some(UiEvent::TasksPending));
         }
         self.pump_native_events();
+        self.service_due_timers()?;
         if self.wake_flag.swap(false, Ordering::SeqCst) {
             return Ok(Some(UiEvent::TasksPending));
         }
@@ -11906,6 +12076,7 @@ impl Backend for MacosBackend {
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
+            self.service_due_timers()?;
             if self.wake_flag.swap(false, Ordering::SeqCst) {
                 return Ok(UiEvent::TasksPending);
             }
@@ -11913,20 +12084,32 @@ impl Backend for MacosBackend {
                 return Ok(event);
             }
             self.pump_native_events();
+            self.service_due_timers()?;
             if self.wake_flag.swap(false, Ordering::SeqCst) {
                 return Ok(UiEvent::TasksPending);
             }
             if let Some(event) = self.events.pop_front() {
                 return Ok(event);
             }
+
+            let next_deadline = self.timers.values().map(|t| t.deadline).min();
+            let now = Instant::now();
+            let timeout_duration = next_deadline.map(|dl| dl.saturating_duration_since(now));
+
             if is_appkit_main_thread() {
                 // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 unsafe {
-                    let distant_future: id = msg_send![class!(NSDate), distantFuture];
+                    let date: id = match timeout_duration {
+                        Some(d) => {
+                            let secs = d.as_secs_f64();
+                            msg_send![class!(NSDate), dateWithTimeIntervalSinceNow: secs]
+                        }
+                        None => msg_send![class!(NSDate), distantFuture],
+                    };
                     let event: id = msg_send![
                         self.app,
                         nextEventMatchingMask: u64::MAX,
-                        untilDate: distant_future,
+                        untilDate: date,
                         inMode: self.run_loop_mode,
                         dequeue: true,
                     ];
@@ -11935,7 +12118,10 @@ impl Backend for MacosBackend {
                     }
                 }
             } else {
-                std::thread::sleep(Duration::from_millis(5));
+                let sleep_duration = timeout_duration
+                    .unwrap_or(Duration::from_millis(5))
+                    .min(Duration::from_millis(5));
+                std::thread::sleep(sleep_duration);
             }
             for event in drain_bridged_events() {
                 if let UiEvent::WindowResized {
@@ -12030,6 +12216,28 @@ impl Backend for MacosBackend {
 
     fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         self.hide(widget_id)
+    }
+
+    fn timer_capabilities(&self) -> TimerCapabilities {
+        self.timer_capabilities()
+    }
+
+    fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
+        self.start_timer(timer, spec)
+    }
+
+    fn start_widget_timer(
+        &mut self,
+        timer: TimerId,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<()> {
+        self.start_widget_timer(timer, widget_id, spec, stop_policy)
+    }
+
+    fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
+        self.cancel_timer(timer)
     }
 
     /// Creates one `NSStatusItem` for the spec (CAP-006, B-980): icon,
@@ -14453,6 +14661,108 @@ mod tests {
         backend.remove(child_id).expect("remove child window");
         assert!(backend.window_options(child_id).is_none());
         backend.remove(parent_id).expect("remove parent window");
+    }
+
+    #[test]
+    fn test_cocoa_timer_lifecycle_and_cancellation() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+
+        // 1. Capability inspection
+        let caps = backend.timer_capabilities();
+        assert!(caps.timers, "Cocoa must report timers supported");
+        assert!(caps.widget_timers, "Cocoa must report widget_timers supported");
+
+        // 2. Start one-shot timer and duplicate rejection
+        let spec_oneshot = TimerSpec {
+            first_delay: Duration::from_millis(10),
+            interval: None,
+            coalesce: true,
+        };
+        let t1 = TimerId(701);
+        backend.start_timer(t1, spec_oneshot).expect("start timer 701");
+        assert!(
+            backend.start_timer(t1, spec_oneshot).is_err(),
+            "duplicate timer must fail"
+        );
+
+        // Cancel unknown timer
+        assert!(
+            backend.cancel_timer(TimerId(9999)).is_err(),
+            "unknown timer cancellation must fail"
+        );
+
+        // 3. Widget-scoped timer with RemoveOrHide stop policy
+        let btn_id = WidgetId(8101);
+        let btn_spec = WidgetSpec::new(btn_id, WidgetKind::Button);
+        backend.create_widget(&btn_spec).expect("create button");
+
+        let t2 = TimerId(702);
+        let spec_repeating = TimerSpec {
+            first_delay: Duration::from_millis(5),
+            interval: Some(Duration::from_millis(10)),
+            coalesce: true,
+        };
+        backend
+            .start_widget_timer(t2, btn_id, spec_repeating, TimerStopPolicy::RemoveOrHide)
+            .expect("start widget timer 702");
+
+        // Hide cancels RemoveOrHide timer
+        backend.hide(btn_id).expect("hide button");
+        assert!(
+            backend.cancel_timer(t2).is_err(),
+            "t2 should have been auto-cancelled on hide"
+        );
+
+        // 4. Widget-scoped timer with Remove policy
+        let t3 = TimerId(703);
+        backend
+            .start_widget_timer(t3, btn_id, spec_repeating, TimerStopPolicy::Remove)
+            .expect("start widget timer 703");
+        backend.hide(btn_id).expect("hide button again");
+        // Remove policy is not cancelled on hide
+        assert!(backend.cancel_timer(t3).is_ok(), "t3 should still be live");
+
+        // 5. Remove cancels widget-scoped timer
+        let t4 = TimerId(704);
+        backend
+            .start_widget_timer(t4, btn_id, spec_repeating, TimerStopPolicy::Remove)
+            .expect("start widget timer 704");
+        backend.remove(btn_id).expect("remove button");
+        assert!(
+            backend.cancel_timer(t4).is_err(),
+            "t4 should have been auto-cancelled on remove"
+        );
+
+        // 6. Timer firing and servicing
+        let t5 = TimerId(705);
+        backend
+            .start_timer(
+                t5,
+                TimerSpec {
+                    first_delay: Duration::from_millis(1),
+                    interval: None,
+                    coalesce: true,
+                },
+            )
+            .expect("start fast timer 705");
+
+        std::thread::sleep(Duration::from_millis(10));
+        backend.service_due_timers().expect("service due timers");
+
+        // Poll events should yield TimerFired
+        let mut found_timer_event = false;
+        while let Ok(Some(event)) = backend.poll_event() {
+            if let UiEvent::TimerFired { timer, .. } = event {
+                if timer == t5 {
+                    found_timer_event = true;
+                }
+            }
+        }
+        assert!(found_timer_event, "t5 TimerFired event must be delivered");
+
+        // Cleanup
+        let _ = backend.cancel_timer(t1);
     }
 }
 

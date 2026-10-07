@@ -273,11 +273,11 @@ impl<B: Backend> App<B> for LogViewerApp {
                 self.paused = !self.paused;
                 if let Some(ref w) = self.worker {
                     w.pause(self.paused);
-                    if self.paused {
-                        ui.set_text(c.pause_btn, "Resume")?;
-                    } else {
-                        ui.set_text(c.pause_btn, "Pause")?;
-                    }
+                }
+                if self.paused {
+                    ui.set_text(c.pause_btn, "Resume")?;
+                } else {
+                    ui.set_text(c.pause_btn, "Pause")?;
                 }
                 Ok(AppFlow::Continue)
             }
