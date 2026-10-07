@@ -2,6 +2,22 @@
 
 ## Maintenance updates
 
+### Portable foundations and inventory closeout (2026-10-07 UTC, B-1058)
+
+- Chapters 17/18 and Appendix B now document shared/Mock window sessions,
+  bounded MIME drags and virtual-clock timers. Native/resource/motion/playback
+  phases remain explicitly open; updated source ownership and CL-037.
+- Replaced the stale manually numbered Backend list with its source-backed
+  inventory: 144 declared methods / 146 total items, guarded by a regression.
+  Corrected the printed counter to skip its own docstring.
+- Verified complete core tests (382 unit, 10 doctests), core Clippy, the printed
+  counter and claim/book checks. Root default/Cocoa suites passed foundation
+  acceptance; isolated module footprints and 40 feature checks are recorded
+  in the lean plan. Chapter 17: 11.2 pages; chapter 18: 6.2; Appendix B: 10.3.
+- Integrated completed visualization and CSV-menu metadata: 117,617 words /
+  392.1 pages across 55 prose files. This is a book-length measure, not native
+  runtime evidence.
+
 ### CSV Workbench menu bar (2026-10-07 UTC, B-1056)
 
 - Chapter 13 documents the File/Edit/View menu bar, shared command handlers,
