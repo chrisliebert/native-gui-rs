@@ -839,6 +839,9 @@ thread_local! {
     /// drives `poll_event`/`wait_event` — so a thread-local queue is the
     /// simplest safe bridge between Objective-C and the backend.
     static BRIDGED_EVENTS: RefCell<VecDeque<UiEvent>> = const { RefCell::new(VecDeque::new()) };
+    /// Last reported content frame size per window widget id, to prevent infinite
+    /// `WindowResized` notification loops when `setContentSize:` is called.
+    static WINDOW_LAST_SIZES: RefCell<HashMap<u64, (i32, i32)>> = RefCell::new(HashMap::new());
 }
 
 thread_local! {
@@ -1014,11 +1017,25 @@ unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notifi
             return;
         }
         let bounds: NSRect = msg_send![content_view, frame];
-        push_bridged_event(UiEvent::WindowResized {
-            widget_id: WidgetId(widget_id),
-            width: bounds.size.width as i32,
-            height: bounds.size.height as i32,
+        let w = bounds.size.width as i32;
+        let h = bounds.size.height as i32;
+        let changed = WINDOW_LAST_SIZES.with(|sizes| {
+            let mut sizes = sizes.borrow_mut();
+            if let Some(&(last_w, last_h)) = sizes.get(&widget_id) {
+                if last_w == w && last_h == h {
+                    return false;
+                }
+            }
+            sizes.insert(widget_id, (w, h));
+            true
         });
+        if changed {
+            push_bridged_event(UiEvent::WindowResized {
+                widget_id: WidgetId(widget_id),
+                width: w,
+                height: h,
+            });
+        }
     }
 }
 
@@ -6012,7 +6029,7 @@ pub struct MacosBackend {
     /// the flow layout leaves them where the app put them.
     explicit_positions: HashSet<WidgetId>,
     /// Widgets with an explicit positive `set_size` (or creation-time size).
-    explicit_sizes: HashSet<WidgetId>,
+    explicit_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Geometry owned by a shared Taffy layout pass, not the native flow planner.
     layout_managed: HashSet<WidgetId>,
     /// Layout size floors recorded by `set_min_size` (B-971). The automatic
@@ -6546,7 +6563,7 @@ impl MacosBackend {
                 context_menus: HashMap::new(),
                 child_order: HashMap::new(),
                 explicit_positions: HashSet::new(),
-                explicit_sizes: HashSet::new(),
+                explicit_sizes: HashMap::new(),
                 layout_managed: HashSet::new(),
                 min_sizes: HashMap::new(),
                 hidden_widgets: HashSet::new(),
@@ -6973,7 +6990,7 @@ impl MacosBackend {
                     (entry.frame.width, entry.frame.height)
                 } else if entry.kind == WidgetKind::Separator
                     && horizontal
-                    && !self.explicit_sizes.contains(&child)
+                    && !self.explicit_sizes.contains_key(&child)
                 {
                     // A separator in a row is a vertical rule (B-652).
                     let (w, h) = self.preferred_size(child);
@@ -6990,7 +7007,7 @@ impl MacosBackend {
                 Some(FlowChild {
                     id: child,
                     anchored,
-                    explicit_size: self.explicit_sizes.contains(&child),
+                    explicit_size: self.explicit_sizes.contains_key(&child),
                     fills_cross: fills_cross_axis(entry.kind),
                     grows: matches!(
                         entry.kind,
@@ -7015,8 +7032,8 @@ impl MacosBackend {
         let Some(entry) = self.widgets.get(&widget_id) else {
             return (1, 1);
         };
-        if self.explicit_sizes.contains(&widget_id) {
-            return (entry.frame.width, entry.frame.height);
+        if let Some(&(w, h)) = self.explicit_sizes.get(&widget_id) {
+            return (w, h);
         }
         if matches!(entry.kind, WidgetKind::Container | WidgetKind::GroupBox) {
             let children = self.flow_children(widget_id);
@@ -7271,7 +7288,21 @@ impl MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if kind == WidgetKind::Window {
-                let _: () = msg_send![view, setContentSize: size];
+                let content_view: id = msg_send![view, contentView];
+                let current_size: NSSize = if content_view != nil {
+                    let bounds: NSRect = msg_send![content_view, frame];
+                    bounds.size
+                } else {
+                    NSSize::new(0.0, 0.0)
+                };
+                if (current_size.width - size.width).abs() > 0.5
+                    || (current_size.height - size.height).abs() > 0.5
+                {
+                    WINDOW_LAST_SIZES.with(|sizes| {
+                        sizes.borrow_mut().insert(widget_id.0, (frame.width, frame.height));
+                    });
+                    let _: () = msg_send![view, setContentSize: size];
+                }
                 let _: () =
                     msg_send![view, setFrameOrigin: NSPoint::new(frame.x as f64, frame.y as f64)];
             } else {
@@ -7571,13 +7602,20 @@ impl MacosBackend {
                 height,
             } = event
             {
-                // Re-run the automatic flow so content keeps its top-left
-                // anchoring and fills the new size (B-650).
-                if let Some(entry) = self.widgets.get_mut(&widget_id) {
-                    entry.frame.width = width;
-                    entry.frame.height = height;
+                let changed = if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                    if entry.frame.width == width && entry.frame.height == height {
+                        false
+                    } else {
+                        entry.frame.width = width;
+                        entry.frame.height = height;
+                        true
+                    }
+                } else {
+                    false
+                };
+                if changed {
+                    self.reflow_from(widget_id);
                 }
-                self.reflow_from(widget_id);
             }
             self.events.push_back(event);
         }
@@ -9443,11 +9481,10 @@ impl Backend for MacosBackend {
         if spec.position.is_some() {
             self.explicit_positions.insert(spec.id);
         }
-        if spec
-            .size
-            .is_some_and(|(width, height)| width > 0 && height > 0)
-        {
-            self.explicit_sizes.insert(spec.id);
+        if let Some((width, height)) = spec.size {
+            if width > 0 && height > 0 {
+                self.explicit_sizes.insert(spec.id, (width, height));
+            }
         }
         if matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox) {
             if let Some(direction) = spec.container_direction {
@@ -10164,7 +10201,7 @@ impl Backend for MacosBackend {
         // Non-positive sizes are "no preference" (Win32/GTK parity): the
         // automatic flow sizes the widget again.
         if width > 0 && height > 0 {
-            self.explicit_sizes.insert(widget_id);
+            self.explicit_sizes.insert(widget_id, (width, height));
         } else {
             self.explicit_sizes.remove(&widget_id);
         }
@@ -11274,6 +11311,7 @@ impl Backend for MacosBackend {
         COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
         let toolbar_wiring = TOOLBARS.with(|map| map.borrow_mut().remove(&widget_id.0));
         self.context_menus.remove(&widget_id);
+        WINDOW_LAST_SIZES.with(|sizes| sizes.borrow_mut().remove(&widget_id.0));
         COLLECTIONS.with(|collections| {
             if let Some(mut entry) = collections.borrow_mut().remove(&widget_id.0) {
                 entry.release_identities();
@@ -11714,11 +11752,20 @@ impl Backend for MacosBackend {
                     height,
                 } = event
                 {
-                    if let Some(entry) = self.widgets.get_mut(&widget_id) {
-                        entry.frame.width = width;
-                        entry.frame.height = height;
+                    let changed = if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                        if entry.frame.width == width && entry.frame.height == height {
+                            false
+                        } else {
+                            entry.frame.width = width;
+                            entry.frame.height = height;
+                            true
+                        }
+                    } else {
+                        false
+                    };
+                    if changed {
+                        self.reflow_from(widget_id);
                     }
-                    self.reflow_from(widget_id);
                 }
                 self.events.push_back(event);
             }
