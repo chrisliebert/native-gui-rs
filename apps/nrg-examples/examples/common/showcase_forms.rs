@@ -11,8 +11,7 @@
 
 #![allow(dead_code)]
 
-#[path = "showcase.rs"]
-pub mod showcase;
+use crate::showcase::{Exclusion, Expect, Input, Step, Tour};
 
 #[path = "calculator_core.rs"]
 pub mod calculator_core;
@@ -46,8 +45,6 @@ use nrg::{
     Backend, Color, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, ThemeMode,
     ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
 };
-
-use showcase::{Exclusion, Expect, Input, Step, Tour};
 
 // ============================================================================
 // 1. Calculator Showcase
