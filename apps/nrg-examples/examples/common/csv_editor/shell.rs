@@ -9,7 +9,8 @@ use nrg::declarative::{
 };
 use nrg::widgets::{DataGridModel, GridCellEditor};
 use nrg::{
-    Backend, FileChooserMode, GuiError, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, FileChooserMode, GuiError, GuiResult, IconRole, MenuItemId, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 
 use super::document::{CellEdit, CsvEditorDocument, IndexingJob};
@@ -195,6 +196,7 @@ impl DataGridModel for CsvGridModel {
 
 pub struct CsvEditorApp {
     ids: Option<WidgetIds>,
+    menu_actions: Vec<(MenuItemId, UiEvent)>,
     scratch: Option<ScratchSpace>,
     source_path: Option<PathBuf>,
     pending_source: Option<CsvSource>,
@@ -218,6 +220,7 @@ impl Default for CsvEditorApp {
     fn default() -> Self {
         Self {
             ids: None,
+            menu_actions: Vec::new(),
             scratch: None,
             source_path: None,
             pending_source: None,
@@ -246,6 +249,65 @@ impl CsvEditorApp {
 
     pub fn widget_ids(&self) -> Option<WidgetIds> {
         self.ids
+    }
+
+    pub fn menu_event(&self, item_id: MenuItemId) -> Option<UiEvent> {
+        self.menu_actions
+            .iter()
+            .find(|(id, _)| *id == item_id)
+            .map(|(_, event)| event.clone())
+    }
+
+    fn build_menu<B: Backend>(&mut self, ui: &mut Ui<B>, ids: WidgetIds) -> GuiResult<()> {
+        self.menu_actions.clear();
+        let bar = ui.create_menu()?;
+        for (title, commands) in [
+            (
+                "&File",
+                vec![
+                    ("Open CSV…", Some("Ctrl+O"), ids.open),
+                    ("Confirm import", None, ids.confirm_import),
+                    ("Export visible…", Some("Ctrl+Shift+E"), ids.export_button),
+                ],
+            ),
+            (
+                "&Edit",
+                vec![
+                    ("Undo", Some("Ctrl+Z"), ids.undo),
+                    ("Redo", Some("Ctrl+Y"), ids.redo),
+                    ("Copy", Some("Ctrl+C"), ids.copy),
+                    ("Paste", Some("Ctrl+V"), ids.paste),
+                    ("Apply cell", None, ids.apply),
+                ],
+            ),
+            (
+                "&View",
+                vec![
+                    ("Previous page", None, ids.previous),
+                    ("Next / index", None, ids.next),
+                    ("Filter", None, ids.filter_button),
+                    ("Reset view", None, ids.reset_view),
+                    ("Sort col", None, ids.sort_button),
+                    ("Validate", None, ids.validate_button),
+                ],
+            ),
+        ] {
+            let menu = ui.add_submenu(bar, title)?;
+            for (label, shortcut, widget_id) in commands {
+                let item = ui.add_menu_item_with_shortcut(menu, label, shortcut)?;
+                self.menu_actions.push((item, UiEvent::Clicked { widget_id }));
+            }
+            if title == "&File" {
+                let item = ui.add_menu_item(menu, "Close")?;
+                self.menu_actions.push((
+                    item,
+                    UiEvent::CloseRequested {
+                        widget_id: ids.window,
+                    },
+                ));
+            }
+        }
+        ui.attach_menu_to_window(ids.window, bar)
     }
 
     pub fn viewport(&self) -> &GridViewport {
@@ -1006,6 +1068,9 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     .child(status),
             );
         let window = ui.render(&mut root)?;
+        // The declarative `.size()` only styles the layout root; the native
+        // window still needs its content size.
+        ui.set_size(window, 1040, 720)?;
         ui.set_min_size(window, 700, 520)?;
         ui.set_layout_root(window)?;
         ui.compute_layout(window, 1040.0, 720.0)?;
@@ -1013,6 +1078,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
 
         ui.set_file_chooser_mode(ids.open, FileChooserMode::OpenFile)?;
         ui.set_file_chooser_mode(ids.export_button, FileChooserMode::SaveFile)?;
+        self.build_menu(ui, ids)?;
         // ARTPROV-UI-005: every art-capable command renders the art provider's
         // stock art beside its label, resolved natively per lane. A lane with
         // no system art reports one typed capability note instead of failing
@@ -1043,6 +1109,20 @@ impl<B: Backend> App<B> for CsvEditorApp {
     fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
         let Some(ids) = self.ids else {
             return Ok(AppFlow::Continue);
+        };
+        let event = if let UiEvent::MenuItemSelected { item_id, .. } = event {
+            let Some(command) = self.menu_event(item_id) else {
+                return Ok(AppFlow::Continue);
+            };
+            if let UiEvent::Clicked { widget_id } = command {
+                if widget_id == ids.open || widget_id == ids.export_button {
+                    ui.activate(widget_id)?;
+                    return Ok(AppFlow::Continue);
+                }
+            }
+            command
+        } else {
+            event
         };
         match event {
             UiEvent::SelectionChanged {

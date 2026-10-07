@@ -40,6 +40,9 @@ trait Harness: Sized + 'static {
     fn fresh(ui: &mut MockUi) -> GuiResult<Self>;
     fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()>;
     fn tour() -> Tour<Self>;
+    fn menu_twin(&self, _item: MenuItemId) -> Option<WidgetId> {
+        None
+    }
 }
 
 impl Harness for SqliteExplorerApp {
@@ -67,6 +70,12 @@ impl Harness for CsvEditorApp {
     }
     fn tour() -> Tour<Self> {
         showcase_csv::tour()
+    }
+    fn menu_twin(&self, item: MenuItemId) -> Option<WidgetId> {
+        match self.menu_event(item) {
+            Some(UiEvent::Clicked { widget_id }) => Some(widget_id),
+            _ => None,
+        }
     }
 }
 
@@ -153,14 +162,15 @@ fn check_coverage<A: Harness>() {
     }
 
     let mut ui = Ui::new(MockBackend::default());
-    A::fresh(&mut ui).expect("fresh build");
+    let app = A::fresh(&mut ui).expect("fresh build");
     let excluded = |label: &str| tour.exclusions.iter().any(|e| e.label == label);
     let twin = |label: &str| tour.twins.iter().any(|(button, _)| *button == label);
     let slots: HashSet<MenuItemId> = ui.backend().menu_submenu_slots.values().copied().collect();
 
     let mut missing = Vec::new();
     for (item, label) in &ui.backend().menu_item_text {
-        if !slots.contains(item) && !menus.contains(item) && !excluded(label) {
+        let covered_twin = app.menu_twin(*item).is_some_and(|id| clicks.contains(&id));
+        if !slots.contains(item) && !menus.contains(item) && !covered_twin && !excluded(label) {
             missing.push(format!("menu item '{label}'"));
         }
     }
@@ -340,4 +350,3 @@ fn showcase_catalog_matches_tours() {
         "docs/screenshots/showcase.json is stale; re-run with NRG_SHOWCASE_BLESS=1"
     );
 }
-

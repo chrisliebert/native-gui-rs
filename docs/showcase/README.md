@@ -15,4 +15,4 @@ has no step. Native lanes replay one step per launch (`NGRS_SHOWCASE_STEP=<id>`)
 | App | Actions | Captured (macOS / Linux / Windows) |
 |---|---|---|
 | [SQLite Explorer](gui_sqlite_explorer.md) | 21 | 20 / 0 / 0 |
-| [CSV Workbench](gui_csv_editor.md) | 15 | 15 / 0 / 0 |
+| [CSV Workbench](gui_csv_editor.md) | 15 | 11 / 0 / 0 |
