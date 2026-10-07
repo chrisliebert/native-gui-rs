@@ -24,7 +24,7 @@ class TestSizeProbe(unittest.TestCase):
         self.assertEqual(measure.feature_flag_for_backend("gtk"), ["--features", "gtk-backend"])
         self.assertEqual(measure.feature_flag_for_backend("windows"), ["--features", "windows-backend"])
         self.assertEqual(measure.feature_flag_for_backend("cocoa"), ["--features", "cocoa-backend"])
-        self.assertEqual(measure.feature_flag_for_backend("mock"), [])
+        self.assertEqual(measure.feature_flag_for_backend("mock"), ["--features", "mock"])
 
     def test_format_bytes(self) -> None:
         self.assertEqual(measure.format_bytes(500), "500 B")

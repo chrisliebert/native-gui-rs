@@ -224,7 +224,7 @@ fn render_cargo_toml(
     );
     let app_name = project_name(&doc.window.title);
     Ok(format!(
-        "[package]\nname = \"{package_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n[dependencies]\nnrg = {{ path = \"{checkout_path}\", default-features = false }}\n\n[features]\ndefault = []\nwindows-backend = [\"nrg/windows-backend\"]\ngtk-backend = [\"nrg/gtk-backend\"]\ncocoa-backend = [\"nrg/cocoa-backend\"]\n\n# This export intentionally points at the current nrg checkout. nrg is not\n# advertised as an available crates.io dependency. See README.md before moving\n# this project outside that checkout.\n# Application id: {app_name}\n"
+        "[package]\nname = \"{package_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n[dependencies]\nnrg = {{ path = \"{checkout_path}\", default-features = false }}\n\n[features]\ndefault = [\"mock\"]\nmock = [\"nrg/mock\"]\nwindows-backend = [\"nrg/windows-backend\"]\ngtk-backend = [\"nrg/gtk-backend\"]\ncocoa-backend = [\"nrg/cocoa-backend\"]\n\n# This export intentionally points at the current nrg checkout. nrg is not\n# advertised as an available crates.io dependency. See README.md before moving\n# this project outside that checkout.\n# Application id: {app_name}\n"
     ))
 }
 
@@ -248,9 +248,9 @@ fn render_readme(destination: &Path, doc: &DesignDocument, diagnostics: &[String
          ## Build and run\n\n\
          ```sh\n\
          cargo run                            # headless Mock backend\n\
-         cargo run --features gtk-backend     # GTK4 on Linux\n\
-         cargo run --features windows-backend # Win32 on Windows\n\
-         cargo run --features cocoa-backend   # AppKit on macOS\n\
+         cargo run --no-default-features --features gtk-backend     # GTK4 on Linux\n\
+         cargo run --no-default-features --features windows-backend # Win32 on Windows\n\
+         cargo run --no-default-features --features cocoa-backend   # AppKit on macOS\n\
          ```\n\n\
          The generated application selects a native backend when a native \
          feature is enabled; otherwise it builds the same design on Mock and \
@@ -483,17 +483,30 @@ fn render_rust(doc: &DesignDocument) -> Result<(String, Vec<String>), String> {
          }\n\n",
     );
     code.push_str("fn main() -> GuiResult<()> {\n");
-    code.push_str(&format!(
-        "    if app::has_native_backend() {{\n        return app::run({}, GeneratedDesign);\n    }}\n",
-        rust_string(&doc.window.title)
-    ));
+    for (target, feature) in [
+        ("windows", "windows-backend"),
+        ("linux", "gtk-backend"),
+        ("macos", "cocoa-backend"),
+    ] {
+        code.push_str(&format!(
+            "    #[cfg(all(target_os = \"{target}\", feature = \"{feature}\"))]\n\
+             \x20   if app::has_native_backend() {{\n\
+             \x20       return app::run({}, GeneratedDesign);\n\
+             \x20   }}\n",
+            rust_string(&doc.window.title)
+        ));
+    }
     code.push_str(
-        "    let mut ui = Ui::new(MockBackend::default());\n\
-         \x20   let mut app = GeneratedDesign;\n\
-         \x20   let window = app.build(&mut ui)?;\n\
-         \x20   ui.show(window)?;\n\
-         \x20   println!(\"Built on Mock ({} widgets)\", ui.widget_count());\n\
-         \x20   Ok(())\n\
+        "    #[cfg(feature = \"mock\")]\n\
+         \x20   {\n\
+         \x20       let mut ui = Ui::new(MockBackend::default());\n\
+         \x20       let mut app = GeneratedDesign;\n\
+         \x20       let window = app.build(&mut ui)?;\n\
+         \x20       ui.show(window)?;\n\
+         \x20       println!(\"Built on Mock ({} widgets)\", ui.widget_count());\n\
+         \x20       return Ok(());\n\
+         \x20   }\n\
+         \x20   Err(GuiError::Backend(\"No backend is enabled for this target\".to_owned()))\n\
          }\n",
     );
     Ok((code, diagnostics(doc)))

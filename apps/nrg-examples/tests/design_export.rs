@@ -433,6 +433,19 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         .contents;
     assert!(cargo_toml.contains("nrg = { path = \""));
     assert!(cargo_toml.contains("default-features = false"));
+    assert!(cargo_toml.contains("default = [\"mock\"]"));
+    assert!(cargo_toml.contains("mock = [\"nrg/mock\"]"));
+    for feature in ["windows-backend", "gtk-backend", "cocoa-backend"] {
+        assert!(cargo_toml.contains(&format!("{feature} = [\"nrg/{feature}\"]")));
+    }
+    let generated_source = &export
+        .files
+        .iter()
+        .find(|file| file.path == Path::new("src/main.rs"))
+        .unwrap()
+        .contents;
+    assert!(generated_source.contains("#[cfg(feature = \"mock\")]"));
+    assert!(generated_source.contains("#[cfg(all(target_os = \"macos\", feature = \"cocoa-backend\"))]"));
     let readme = &export
         .files
         .iter()
@@ -440,6 +453,7 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         .unwrap()
         .contents;
     assert!(readme.contains("not being advertised as a published crates.io package"));
+    assert!(readme.contains("cargo run --no-default-features --features cocoa-backend"));
 
     write(&export).expect("write project files without replacing anything");
     let target_dir = dir.join("cargo-target");
@@ -461,7 +475,7 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         String::from_utf8_lossy(&check.stderr)
     );
 
-    let run = Command::new(cargo)
+    let run = Command::new(&cargo)
         .args([
             "run",
             "--offline",
@@ -478,6 +492,50 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         String::from_utf8_lossy(&run.stderr)
     );
     assert!(String::from_utf8_lossy(&run.stdout).contains("Built on Mock (16 widgets)"));
+
+    let native_tree = Command::new(&cargo)
+        .args([
+            "tree",
+            "--offline",
+            "--manifest-path",
+            project.join("Cargo.toml").to_str().unwrap(),
+            "--no-default-features",
+            "--features",
+            "cocoa-backend",
+            "-e",
+            "normal",
+        ])
+        .output()
+        .expect("inspect generated project's native dependency tree");
+    assert!(
+        native_tree.status.success(),
+        "generated project's Cocoa dependency tree failed:\n{}",
+        String::from_utf8_lossy(&native_tree.stderr)
+    );
+    assert!(
+        !String::from_utf8_lossy(&native_tree.stdout).contains("nrg-mock"),
+        "native-only generated dependency tree includes nrg-mock"
+    );
+
+    let native_check = Command::new(&cargo)
+        .args([
+            "check",
+            "--offline",
+            "--manifest-path",
+            project.join("Cargo.toml").to_str().unwrap(),
+            "--no-default-features",
+            "--features",
+            "cocoa-backend",
+            "--target-dir",
+            target_dir.to_str().unwrap(),
+        ])
+        .output()
+        .expect("check generated project's native-only profile");
+    assert!(
+        native_check.status.success(),
+        "generated project's native-only cargo check failed:\n{}",
+        String::from_utf8_lossy(&native_check.stderr)
+    );
     cleanup(&dir);
 }
 
