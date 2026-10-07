@@ -1428,3 +1428,35 @@ Containment applied:
 - The full drain remains in progress. Formatting, combined docs/page counts,
   final repository gates and a clean accepted commit set require stopped
   owners; pending scope conflicts must not be mislabeled a completed drain.
+
+### Wave 29e accepted handoffs and bounded refill (2026-10-07)
+
+- Core foundation lane `92c4f8c5` explicitly STOPPED. Independent portable
+  package tests pass (381 core tests before the new inventory regression).
+  Root default/Cocoa tests, default/Cocoa examples, builder default checks and
+  forty host feature combinations pass; the prior showcase compilation
+  failure is no longer present. B-1036's shared/native refusal regressions
+  both pass, and B-823/B-1022 module acceptance is done, with real GTK/Win32
+  certification split to B-1057 and widget families retained in B-1023.
+- B-1058 closes Mock-only API/reference/contracts/book/claims/inventory
+  maintenance. The trait now has 144 declared methods/146 total items, pinned
+  by a source-backed count/group-sum regression. Core suite now passes 382
+  unit tests plus ten doctests; hygiene passes 25/25; final owning metadata
+  is committed in `01fccd8b`.
+- Maintainer sweeping commits persisted the source outputs and consumer
+  changes during acceptance (`db9a185f`, `e6d40be1` and subsequent chapter
+  commits). Their native screenshot presence is not new certification:
+  provenance-unresolved Windows pixel changes must not be promoted as freshly
+  observed Win32 behavior by this coordinator.
+- Clean-tree preflight at refill: `git status --porcelain` empty; backlog
+  checker 167 rows/zero issues. B-1044 and B-1056 finished; B-1038 still owns
+  showcase app/common/capture/gallery scope until its explicit final release.
+- Planned core-resource lane: B-1048 then B-1050, one claim at a time; reserved
+  `crates/nrg-core/src/ui.rs`, `lib.rs`, new image-resource/motion modules,
+  `events.rs`, `crates/nrg-mock/src/lib.rs` and narrowly named resource/motion
+  facade tests. No native backend, apps, manifests, docs/book, git writes or
+  whole-workspace formatting. Coordinator owns doc-first/prose closeout and
+  disjoint `declarative.rs`/Cocoa-source bug fixes; neither may format the
+  other's files. Scope release requires STOPPED and independent acceptance.
+- B-881 keeps the next genuinely quiescent exclusive turn. Do not launch more
+  scope-conflicting source batches ahead of it after these bounded fixes.
