@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::{GuiError, GuiResult};
 
 /// Maximum RGBA8 byte length of one in-memory image resource.
@@ -12,6 +14,86 @@ pub const MAX_IMAGE_RESOURCE_BYTES_PER_UI: usize = 256 * 1024 * 1024;
 /// release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ImageResourceId(pub u64);
+
+/// Stable identifier for an animated image resource.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct AnimationResourceId(pub u64);
+
+/// Number of times an animation should loop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoopCount {
+    /// Plays continuously without stopping.
+    Infinite,
+    /// Plays exactly `N` times (must be greater than zero).
+    Count(u32),
+}
+
+/// One pre-decoded frame in an animated sequence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnimationFrame {
+    /// Image resource providing the pixels for this frame.
+    pub image: ImageResourceId,
+    /// Duration this frame is displayed before advancing.
+    pub delay: Duration,
+}
+
+impl AnimationFrame {
+    /// Creates an animation frame after checking that its delay is non-zero.
+    pub fn new(image: ImageResourceId, delay: Duration) -> GuiResult<Self> {
+        let frame = Self { image, delay };
+        frame.validate()?;
+        Ok(frame)
+    }
+
+    /// Revalidates this frame.
+    pub fn validate(&self) -> GuiResult<()> {
+        if self.delay.is_zero() {
+            return Err(GuiError::Backend(
+                "Animation frame delay must be non-zero".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Validated, pre-decoded frame sequence and playback configuration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnimationData {
+    pub frames: Vec<AnimationFrame>,
+    pub loop_count: LoopCount,
+}
+
+impl AnimationData {
+    /// Creates animation data after validating frame count, delays, and loop count.
+    pub fn new(frames: Vec<AnimationFrame>, loop_count: LoopCount) -> GuiResult<Self> {
+        let data = Self { frames, loop_count };
+        data.validate()?;
+        Ok(data)
+    }
+
+    /// Validates this animation sequence.
+    pub fn validate(&self) -> GuiResult<()> {
+        if self.frames.is_empty() {
+            return Err(GuiError::Backend(
+                "Animation data must contain at least one frame".to_owned(),
+            ));
+        }
+        if let LoopCount::Count(0) = self.loop_count {
+            return Err(GuiError::Backend(
+                "Animation loop count must be greater than zero".to_owned(),
+            ));
+        }
+        for frame in &self.frames {
+            frame.validate()?;
+        }
+        Ok(())
+    }
+
+    /// Number of frames in this animation.
+    pub fn frame_count(&self) -> usize {
+        self.frames.len()
+    }
+}
 
 /// Validated, row-major RGBA8 image pixels.
 ///
@@ -105,17 +187,25 @@ pub(crate) fn checked_total_bytes(current: usize, additional: usize) -> GuiResul
         })
 }
 
-/// RGBA image-resource operations implemented by a backend.
+/// Image-resource operations implemented by a backend.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ImageResourceCapabilities {
     /// Bounded in-memory RGBA8 images can be loaded and released.
     pub rgba: bool,
+    /// Pre-decoded animated image playback can be scheduled and driven.
+    pub image_animation: bool,
+    /// Encoded animation stream decoding (GIF/APNG/WebP).
+    pub animation_decode: bool,
 }
 
 impl ImageResourceCapabilities {
     /// Returns a capability set with every operation disabled.
     pub const fn none() -> Self {
-        Self { rgba: false }
+        Self {
+            rgba: false,
+            image_animation: false,
+            animation_decode: false,
+        }
     }
 }
 
@@ -235,4 +325,48 @@ mod tests {
         assert!(ui.backend().image_resources.is_empty());
         assert_eq!(ui.widget_count(), 0);
     }
+
+    #[test]
+    fn animation_frame_and_data_validation() {
+        assert!(AnimationFrame::new(ImageResourceId(1), Duration::ZERO).is_err());
+        let valid_frame =
+            AnimationFrame::new(ImageResourceId(1), Duration::from_millis(50)).unwrap();
+        assert_eq!(valid_frame.image, ImageResourceId(1));
+        assert_eq!(valid_frame.delay, Duration::from_millis(50));
+
+        // Empty frames rejected
+        assert!(AnimationData::new(vec![], LoopCount::Infinite).is_err());
+
+        // Count(0) rejected
+        assert!(AnimationData::new(vec![valid_frame.clone()], LoopCount::Count(0)).is_err());
+
+        // Valid Count and Infinite
+        let anim_infinite =
+            AnimationData::new(vec![valid_frame.clone()], LoopCount::Infinite).unwrap();
+        assert_eq!(anim_infinite.frame_count(), 1);
+
+        let anim_count = AnimationData::new(
+            vec![
+                valid_frame,
+                AnimationFrame::new(ImageResourceId(2), Duration::from_millis(100)).unwrap(),
+            ],
+            LoopCount::Count(3),
+        )
+        .unwrap();
+        assert_eq!(anim_count.frame_count(), 2);
+    }
+
+    #[test]
+    fn image_resource_capabilities_defaults_and_none() {
+        let none = ImageResourceCapabilities::none();
+        assert!(!none.rgba);
+        assert!(!none.image_animation);
+        assert!(!none.animation_decode);
+
+        let default_caps = ImageResourceCapabilities::default();
+        assert!(!default_caps.rgba);
+        assert!(!default_caps.image_animation);
+        assert!(!default_caps.animation_decode);
+    }
 }
+
