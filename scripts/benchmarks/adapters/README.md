@@ -1,8 +1,19 @@
 # BENCH-003 / BENCH-004 Benchmark Task Adapters
 
-This package implements task adapters and comparator crates for the competitive Rust GUI benchmark suite ([`BENCH-001/1.0.0`](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)).
+This package contains deterministic workload/protocol fixtures for the competitive
+Rust GUI benchmark suite ([`BENCH-001/1.0.0`](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)).
+It does not implement native form, table or log applications. The framework
+metadata below describes intended substrates, not verified adapter support.
+Native W1-W3 adapters remain an implementation prerequisite for B-775/B-780.
 
-## Supported Frameworks and Native Dependencies
+All Python fixtures require `--synthetic` or a start request with the exact
+JSON boolean `"synthetic": true`. The five standalone form entrypoints also
+require that request. Missing, false or malformed requests fail before emitting
+markers or writing output. Synthetic presentation is labeled
+`synthetic-fixture`, never compositor-confirmed/external evidence, so these
+fixtures cannot enter scored native results (B-1067).
+
+## Intended Frameworks and Native Dependencies
 
 | Framework | Backend | Renderer | Linux System Dependencies | UI Implementation Path | Missing Capability Cells |
 |---|---|---|---|---|---|
@@ -35,16 +46,16 @@ This package implements task adapters and comparator crates for the competitive 
 
 ```bash
 # Form adapter direct execution
-python3 -m scripts.benchmarks.adapters.form_adapter --framework nrg
-python3 -m scripts.benchmarks.adapters.form_adapter --framework egui
+python3 -m scripts.benchmarks.adapters.form_adapter --synthetic --framework nrg
+python3 -m scripts.benchmarks.adapters.form_adapter --synthetic --framework egui
 
 # Table adapter direct execution
-python3 -m scripts.benchmarks.adapters.table_adapter --framework nrg --rows 10000 --columns 8
-python3 -m scripts.benchmarks.adapters.table_adapter --framework egui --rows 10000 --columns 8
+python3 -m scripts.benchmarks.adapters.table_adapter --synthetic --framework nrg --rows 10000 --columns 8
+python3 -m scripts.benchmarks.adapters.table_adapter --synthetic --framework egui --rows 10000 --columns 8
 
 # Live log viewer direct execution
-python3 -m scripts.benchmarks.adapters.log_adapter --framework nrg --initial-lines 100000
-python3 -m scripts.benchmarks.adapters.log_adapter --framework egui --initial-lines 100000
+python3 -m scripts.benchmarks.adapters.log_adapter --synthetic --framework nrg --initial-lines 100000
+python3 -m scripts.benchmarks.adapters.log_adapter --synthetic --framework egui --initial-lines 100000
 
 # Manifest execution via BENCH-002 runner
 python3 scripts/benchmarks/runner/runner.py run --manifest manifest.json --output raw/run.json --synthetic

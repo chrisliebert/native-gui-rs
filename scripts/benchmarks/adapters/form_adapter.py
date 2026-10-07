@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Equivalent form task adapter (BENCH-003 / B-772).
+"""Synthetic form workload fixture (BENCH-003 / B-772).
 
-Supports nrg, egui (eframe), iced, Slint, and fltk-rs against the frozen
-BENCH-001/1.0.0 W1 settings-form contract.
+Exercises the frozen BENCH-001/1.0.0 W1 contract without native controls.
 """
 
 from __future__ import annotations
@@ -23,6 +22,8 @@ from .common import (
     emit_marker,
     generate_w1_trace,
     monotonic_raw_ns,
+    read_synthetic_request,
+    require_synthetic_request,
     save_atomic_fsync,
     sha256_hex,
     w1_initial_dataset,
@@ -44,8 +45,9 @@ class FormTaskAdapter:
 
     def run(self, start_request: dict[str, Any]) -> dict[str, Any]:
         """Execute the W1 form task lifecycle according to the runner protocol."""
+        require_synthetic_request(start_request)
         run_id = start_request.get("run_id", "local-run")
-        observer_kind = start_request.get("observer_kind", "external-changed-region")
+        observer_kind = "synthetic-fixture"
 
         # 1. Ready marker: form populated with initial 40 fields
         emit_marker({
@@ -105,7 +107,7 @@ class FormTaskAdapter:
         save_atomic_fsync(target_path, self.state.saved_state)
         durable_output = target_path.exists() and target_path.stat().st_size > 0
 
-        # Presentation marker: simulated or confirmed presentation evidence
+        # Synthetic presentation never qualifies as native observer evidence.
         presentation_evidence_sha256 = sha256_hex(
             f"presentation:{self.framework}:{run_id}:{fingerprint}".encode("utf-8")
         )
@@ -146,17 +148,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="W1 Settings Form Task Adapter")
     parser.add_argument("--framework", default="nrg", choices=["nrg", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"])
     parser.add_argument("--output-dir", type=Path, default=None)
+    parser.add_argument("--synthetic", action="store_true", help="Run fixture-only simulated work")
     args = parser.parse_args()
 
-    # Read start request from stdin
-    input_line = sys.stdin.readline()
-    if not input_line:
-        start_request = {"run_id": "direct-run", "task": "W1", "framework": args.framework}
-    else:
-        try:
-            start_request = json.loads(input_line)
-        except json.JSONDecodeError:
-            start_request = {"run_id": "direct-run", "task": "W1", "framework": args.framework}
+    try:
+        start_request = read_synthetic_request("W1", args.framework, args.synthetic)
+    except ValueError as error:
+        parser.error(str(error))
 
     framework = start_request.get("framework") or args.framework
     adapter = FormTaskAdapter(framework, output_dir=args.output_dir)

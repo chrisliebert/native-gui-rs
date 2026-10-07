@@ -43,6 +43,12 @@ python3 scripts/benchmarks/runner/runner.py paired-order --task W1 --block 0 --s
 python3 scripts/benchmarks/runner/runner.py run --manifest adapter-run.json --output raw/block-000.json
 ```
 
+Fixture-only protocol checks may add `--synthetic`; this boolean is passed to
+the child start request and cannot produce a scored result. The bundled
+Python and standalone form fixtures reject native admission and label
+simulated presentation `synthetic-fixture`. Real native adapters and calibrated
+presentation observers are separate prerequisites (B-1067).
+
 The manifest supplies task/framework/backend/renderer, explicit cache evidence,
 block/session and the exact `paired-order` result, argv command and contract-
 bounded timeout, complete host/build/adapter provenance, observer and host
