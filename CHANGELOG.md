@@ -30,6 +30,14 @@ The format is based on Keep a Changelog.
 - Linux gallery coverage (B-968, B-972): re-shot six assets that no longer matched current code (`gui_calendar_planner`, `gui_download_manager`, `gui_folder_watcher`, `gui_process_monitor`, `gui_spreadsheet`, `gui_taborder`), captured ten previously-pending cells including `gui_tray_icon`, and extended `scripts/capture_linux_screenshots.sh`'s app list; Linux coverage is now 71/73.
 
 ### Fixed
+- Cocoa collection refresh (B-1025): reverse native column removal avoids an
+  AppKit range exception when query results shrink; shape changes reload rows
+  instead of splicing after a column rebuild and doubling the native count.
+  Main-thread regression and SQLite Explorer's Sample: Join action pass.
+- Cocoa native regression placement (B-1030): live menu mutation runs in a
+  main-thread example rather than an ignored/deadlocking worker-thread test.
+  Icon-only toolbar labels also follow shared accessible names and updates
+  (B-1009); GTK/Win32 residual is B-1034.
 - Tray example bounded runs (B-1021): `gui_tray_icon` now honors
   `NGRS_TRAY_ICON_AUTOCLOSE_MS` with the generic example-budget fallback,
   exiting through its existing tray cleanup instead of requiring a capture
