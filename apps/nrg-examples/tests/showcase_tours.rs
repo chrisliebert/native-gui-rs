@@ -293,6 +293,44 @@ fn csv_workbench_tour_covers_every_action() {
 }
 
 #[test]
+fn csv_workbench_menu_twins_match_button_steps() {
+    for step in &showcase_csv::tour().steps {
+        let via_buttons = run_step(step);
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::fresh(&mut ui).expect("fresh build");
+        let inputs = (step.script)(&app)
+            .into_iter()
+            .map(|input| match input {
+                Input::Click(widget_id) => {
+                    let (menu, item) = ui
+                        .backend()
+                        .menus
+                        .iter()
+                        .flat_map(|(menu, items)| items.iter().map(move |item| (*menu, *item)))
+                        .find(|(_, item)| {
+                            matches!(
+                                app.menu_event(*item),
+                                Some(UiEvent::Clicked { widget_id: target }) if target == widget_id
+                            )
+                        })
+                        .expect("every CSV command button has a menu twin");
+                    Input::Menu(menu, item)
+                }
+                other => other,
+            })
+            .collect();
+        showcase::replay_inputs(&mut app, &mut ui, inputs, CsvEditorApp::dispatch)
+            .expect("menu replay");
+        assert_eq!(
+            visible_state(&ui),
+            visible_state(&via_buttons.ui),
+            "CSV menu commands diverge in step '{}'",
+            step.id
+        );
+    }
+}
+
+#[test]
 fn showcase_sample_data_is_rich() {
     let db = showcase_sqlite::create_showcase_database();
     let total: usize = db.tables.values().map(|table| table.rows.len()).sum();

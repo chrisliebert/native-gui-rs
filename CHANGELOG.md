@@ -7,6 +7,9 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- CSV Workbench native File, Edit, and View menus (B-1056), with shortcuts,
+  existing file choosers for open/export, shared button-command handlers, and
+  guarded Close. Mock tests cover menu/button equivalence and discard/cancel.
 - Action showcase (B-1038, epic B-1037): example apps now document every
   user-facing action with its own screenshot on rich sample data. Tours in
   `apps/nrg-examples/examples/common/showcase_*.rs` replay real `UiEvent`s;

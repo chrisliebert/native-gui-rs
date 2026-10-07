@@ -131,6 +131,11 @@ important enough to test independently of a display server.
 | [WYSIWYG Designer](../apps/nrg-examples/examples/gui_wysiwyg_editor.rs) | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
 <!-- END GENERATED:app-examples -->
 
+CSV Workbench has a native File/Edit/View menu bar alongside its command
+buttons. Open and Export visible use the existing file choosers; Close
+requests confirmation before discarding unsaved edits. The edit, paging,
+filter, sort, and validation menu commands share the button handlers.
+
 ## Application and API demonstrations
 
 Focused demonstrations for one shared capability each. Capture status and

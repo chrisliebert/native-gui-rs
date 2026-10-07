@@ -232,7 +232,7 @@ Steps back one page from the end.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/previous-page.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/previous-page.png" width="480" alt="SQLite Explorer: Previous page (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="first-page"></a>
 
