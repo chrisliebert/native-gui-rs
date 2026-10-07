@@ -150,8 +150,7 @@ impl RecentFiles {
                 .map(|p| p.display().to_string())
                 .collect(),
         };
-        let json = serde_json::to_string_pretty(&schema)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        let json = serde_json::to_string_pretty(&schema).map_err(io::Error::other)?;
         fs::write(file, json)
     }
 }

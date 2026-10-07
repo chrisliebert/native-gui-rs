@@ -1,6 +1,13 @@
 # Lean Integration Release Plan
 
-**Status:** Plan, revision 3 (2026-10-03). It supersedes the earlier git-submodule proposal: everything stays in **one GitHub repository**. No code changes have landed yet. The work is tracked as backlog rows B-823 to B-827 and B-829 to B-830 (section 8).
+**Status:** Plan, revision 3 (2026-10-03), with implementation updates through 2026-10-07. It supersedes the earlier git-submodule proposal: everything stays in **one GitHub repository**. The workspace split and module slicing are implemented (B-829/B-823/B-1022); widget-family slicing remains B-1023. The remaining plan is tracked in the live backlog (section 8).
+
+**Module-slicing update:** core and facade defaults select `full`. A
+`default-features = false` consumer explicitly selects optional modules and a
+backend; bare core/facade exclude Mock and serde. The cfg-free starter explicitly
+requests `mock` and `routes` (B-1045). Generated native consumers instead omit
+Mock (B-1033). Do not treat the illustrative family feature graph in section 3
+as implemented; B-1023 still owns that cross-backend phase.
 
 **Goal:** An application that embeds nrg ships only the code it can actually reach, built with the best available size/speed settings. Contributors keep a single repository with every example, tool, and document.
 

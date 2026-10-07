@@ -26,8 +26,21 @@ ash = { workspace = true, optional = true }
 nrg-mock = { path = "../nrg-mock" }
 
 [features]
-default = ["serde"]
+default = ["full"]
+full = [
+    "serde", "i18n", "window-state", "bindings", "routes", "async",
+    "displays", "declarative",
+]
 serde = ["dep:serde", "dep:serde_json"]
+i18n = []
+window-state = ["displays"]
+bindings = []
+routes = []
+async = []
+displays = []
+declarative = []
+# The embedded test backend implements display enumeration.
+mock = ["displays"]
 vulkan-demo = ["dep:ash"]
 property-grid = []
 styled-text = []

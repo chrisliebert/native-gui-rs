@@ -654,6 +654,8 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("  as three-platform inline previews. This gallery remains the complete generated capture inventory.")
     lines.append("- Thumbnails render at a fixed display width regardless of each platform's native capture")
     lines.append("  resolution (Cocoa Retina captures are roughly 2x GTK's); click a thumbnail for the full-size image.")
+    lines.append("- Per-action screenshots (one capture per menu command or button, on rich sample data) live in")
+    lines.append("  the [Action Showcase](showcase/README.md).")
     lines.append("")
 
     # Summary table
@@ -838,6 +840,122 @@ def generate_legacy_widget_manifest(manifest: Dict[str, Any]) -> Dict[str, Any]:
     return {"features": features}
 
 
+SHOWCASE_CATALOG = SCREENSHOTS_DIR / "showcase.json"
+SHOWCASE_DIR = DOCS_DIR / "showcase"
+GENERATED_NOTE = (
+    "> **Generated file — never hand-edit.** Regenerate with "
+    "`python scripts/update_screenshot_gallery.py`; the action list comes from "
+    "`docs/screenshots/showcase.json`, which `apps/nrg-examples/tests/showcase_tours.rs` keeps in sync."
+)
+
+
+def load_showcase_catalog() -> Optional[Dict[str, Any]]:
+    """Load the B-1038 action catalog, or None when no tours exist yet."""
+    if not SHOWCASE_CATALOG.is_file():
+        return None
+    return json.loads(SHOWCASE_CATALOG.read_text(encoding="utf-8"))
+
+
+def showcase_shot(platform_id: str, app: str, step: str) -> Path:
+    return SCREENSHOTS_DIR / platform_id / "showcase" / app / f"{step}.png"
+
+
+def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
+    """Render docs/showcase/README.md plus one page per app: every documented
+    action with its per-platform screenshot (or an explicit pending marker)."""
+    pages: Dict[Path, str] = {}
+    index = [
+        "# Action Showcase",
+        "",
+        "Every user-facing action of the showcased example apps, each with its own screenshot",
+        "taken on rich sample data. A capture is the app's window right after that single action",
+        "ran, so each image documents exactly one result.",
+        "",
+        GENERATED_NOTE,
+        "",
+        "How it works: each app declares a *tour* (`apps/nrg-examples/examples/common/showcase_<app>.rs`),",
+        "an ordered list of steps that dispatch the same `UiEvent`s a user would. The headless suite",
+        "replays every step on Mock, checks its expected result, and fails when a menu item or button",
+        "has no step. Native lanes replay one step per launch (`NGRS_SHOWCASE_STEP=<id>`) and capture it:",
+        "`bash scripts/capture_macos_screenshots.sh --showcase`.",
+        "",
+        "| App | Actions | Captured (macOS / Linux / Windows) |",
+        "|---|---|---|",
+    ]
+    for app in catalog["apps"]:
+        app_id = app["app"]
+        steps = app["steps"]
+        counts = []
+        for pid in ("macos", "linux", "windows"):
+            counts.append(str(sum(1 for st in steps if showcase_shot(pid, app_id, st["id"]).is_file())))
+        index.append(f"| [{app['title']}]({app_id}.md) | {len(steps)} | {' / '.join(counts)} |")
+
+        page = [
+            f"# {app['title']} — Action Showcase",
+            "",
+            GENERATED_NOTE,
+            "",
+            f"Example: [`{app_id}`](../../apps/nrg-examples/examples/{app_id}.rs). "
+            f"Start any action directly with `NGRS_SHOWCASE_STEP=<id> cargo run --features <backend> --example {app_id}`.",
+            "",
+            f"**Sample data.** {app['sample_data']}",
+            "",
+            "## Actions",
+            "",
+        ]
+        for st in steps:
+            page.append(f"- [{st['title']}](#{st['id']}) — *{st['trigger']}*")
+        page.append("")
+        for st in steps:
+            page.append(f'<a id="{st["id"]}"></a>')
+            page.append("")
+            page.append(f"## {st['title']}")
+            page.append("")
+            page.append(f"**Trigger:** {st['trigger']} · **Step id:** `{st['id']}`")
+            page.append("")
+            page.append(st["description"])
+            page.append("")
+            cells = []
+            for p in PLATFORMS:
+                pid = p["id"]
+                shot = showcase_shot(pid, app_id, st["id"])
+                if shot.is_file():
+                    rel = f"../screenshots/{pid}/showcase/{app_id}/{st['id']}.png"
+                    cells.append(f'<a href="{rel}"><img src="{rel}" width="{GALLERY_THUMBNAIL_WIDTH * 2}" alt="{app["title"]}: {st["title"]} ({p["name"]})"></a>')
+                else:
+                    cells.append(f"*Pending capture ({p['badge']})*")
+            page.append("| " + " | ".join(p["name"] for p in PLATFORMS) + " |")
+            page.append("|" + "---|" * len(PLATFORMS))
+            page.append("| " + " | ".join(cells) + " |")
+            page.append("")
+        pages[SHOWCASE_DIR / f"{app_id}.md"] = "\n".join(page)
+    index.append("")
+    pages[SHOWCASE_DIR / "README.md"] = "\n".join(index)
+    return pages
+
+
+def verify_showcase(catalog: Optional[Dict[str, Any]]) -> List[str]:
+    """Generated showcase pages must be current; captures must be real PNGs;
+    no capture may exist for a step the catalog does not declare."""
+    errors: List[str] = []
+    if catalog is None:
+        return errors
+    for path, expected in generate_showcase_pages(catalog).items():
+        if not path.is_file():
+            errors.append(f"Showcase page missing: {path.relative_to(ROOT_DIR)}")
+        elif path.read_text(encoding="utf-8") != expected:
+            errors.append(f"Showcase page stale: {path.relative_to(ROOT_DIR)} (re-run the generator)")
+    declared = {(a["app"], st["id"]) for a in catalog["apps"] for st in a["steps"]}
+    for p in PLATFORMS:
+        root = SCREENSHOTS_DIR / p["id"] / "showcase"
+        for png in sorted(root.glob("*/*.png")) if root.is_dir() else []:
+            if (png.parent.name, png.stem) not in declared:
+                errors.append(f"Orphan showcase capture (no such step): {png.relative_to(ROOT_DIR)}")
+            elif png.stat().st_size < 100:
+                errors.append(f"Showcase capture too small / corrupted: {png.relative_to(ROOT_DIR)}")
+    return errors
+
+
 def verify_gallery_and_manifest(
     manifest: Dict[str, Any],
     gallery_md_path: Path,
@@ -944,6 +1062,7 @@ def main():
         errors = verify_gallery_and_manifest(
             manifest_data, args.gallery_out, args.examples_index_out
         )
+        errors += verify_showcase(load_showcase_catalog())
         if errors:
             print("Verification failed with errors:", file=sys.stderr)
             for err in errors:
@@ -971,6 +1090,13 @@ def main():
     with open(args.gallery_out, "w", encoding="utf-8") as f:
         f.write(gallery_md)
     print(f"Wrote matrix gallery document to {args.gallery_out}")
+
+    catalog = load_showcase_catalog()
+    if catalog is not None:
+        for path, text in generate_showcase_pages(catalog).items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        print(f"Wrote action showcase pages to {SHOWCASE_DIR}")
 
     # Refresh the generated text-only index tables in the examples index
     if args.examples_index_out.is_file():

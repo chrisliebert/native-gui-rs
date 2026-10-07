@@ -161,12 +161,18 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::ProgressChanged { widget_id, .. }
         | UiEvent::DragStarted { widget_id, .. }
         | UiEvent::Dropped { widget_id, .. }
+        | UiEvent::DragSessionStarted { widget_id, .. }
+        | UiEvent::DragEntered { target: widget_id, .. }
+        | UiEvent::DragMoved { target: widget_id, .. }
+        | UiEvent::DragExited { target: widget_id, .. }
+        | UiEvent::DragDropped { target: widget_id, .. }
         | UiEvent::FilesDropped { widget_id, .. }
         | UiEvent::UrlsDropped { widget_id, .. }
         | UiEvent::TextDropped { widget_id, .. }
         | UiEvent::WindowResized { widget_id, .. }
         | UiEvent::CloseRequested { widget_id }
         | UiEvent::WindowClosed { widget_id }
+        | UiEvent::PopupDismissed { widget_id, .. }
         | UiEvent::PointerDown { widget_id, .. }
         | UiEvent::PointerMove { widget_id, .. }
         | UiEvent::PointerUp { widget_id, .. }
@@ -189,10 +195,14 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::CalendarMonthChanged { widget_id, .. } => Some(*widget_id),
         UiEvent::MenuItemSelected { .. }
         | UiEvent::DialogResponse { .. }
+        | UiEvent::DragCancelled { .. }
+        | UiEvent::TimerFired { .. }
         | UiEvent::ThemeChanged { .. }
-        | UiEvent::DisplayChanged { .. }
-        | UiEvent::TasksPending
-        | UiEvent::Task(_) => None,
+        | UiEvent::TasksPending => None,
+        #[cfg(feature = "displays")]
+        UiEvent::DisplayChanged { .. } => None,
+        #[cfg(feature = "async")]
+        UiEvent::Task(_) => None,
     }
 }
 

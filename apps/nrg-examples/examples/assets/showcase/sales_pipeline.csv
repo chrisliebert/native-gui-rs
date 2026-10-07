@@ -1,0 +1,121 @@
+deal_id,company,contact,country,stage,amount_usd,close_date,owner
+D-2401,Vandelay Imports,Elif Dubois,India,Prospecting,5500.00,2026-08-02,K. Watanabe
+D-2402,Sterling Cooper,Elif Bauer,Germany,Closed Lost,30750.00,2026-10-10,S. Rossi
+D-2403,Initech,Nils Varga,Netherlands,Prospecting,36500.00,2026-09-22,K. Watanabe
+D-2404,Dunder Mifflin,Paz Kowalski,United States,Proposal,26000.00,2026-03-20,K. Watanabe
+D-2405,Massive Dynamic,Hana Haddad,United Kingdom,Qualified,12250.00,2026-12-25,S. Rossi
+D-2406,"Acme, Inc.",Ivan Patel,Brazil,Prospecting,7500.00,2026-09-21,S. Rossi
+D-2407,Aperture Labs,Hana Yilmaz,Germany,Qualified,18500.00,2026-05-13,L. Silva
+D-2408,Globex Corporation,Diego Eriksen,Canada,Negotiation,20250.00,2026-02-26,M. Okafor
+D-2409,Monarch Solutions,Ivan Novak,Sweden,Closed Lost,27500.00,2026-06-20,M. Okafor
+D-2410,Los Pollos Hermanos,Ben Andersen,Brazil,Negotiation,7500.00,2026-11-15,S. Rossi
+D-2411,Monarch Solutions,Wen Chen,United Kingdom,Prospecting,38750.00,2026-03-25,L. Silva
+D-2412,Pied Piper,Viktor Patel,Spain,Qualified,32000.00,2026-02-13,K. Watanabe
+D-2413,Stark Industries,Nils Jensen,Canada,Prospecting,3250.00,2026-05-27,K. Watanabe
+D-2414,Sterling Cooper,Sven Varga,Japan,Proposal,24750.00,2026-11-26,M. Okafor
+D-2415,Monarch Solutions,Hana Ito,Canada,Closed Won,20250.00,2026-10-13,A. Johnson
+D-2416,Cyberdyne Systems,Quinn Kowalski,Germany,Proposal,18750.00,2026-11-04,A. Johnson
+D-2417,"Acme, Inc.",Elif Chen,Australia,Prospecting,,2026-06-17,A. Johnson
+D-2418,Aperture Labs,Sven Jensen,Germany,Closed Lost,38000.00,2026-07-01,K. Watanabe
+D-2419,Oceanic Airlines,Zane Yilmaz,Australia,Prospecting,39500.00,2026-08-05,K. Watanabe
+D-2420,Cyberdyne Systems,Ben Dubois,United States,Closed Won,33000.00,2026-07-22,K. Watanabe
+D-2421,Oscorp,Gustav Yilmaz,United Kingdom,Closed Lost,9500.00,2026-09-12,K. Watanabe
+D-2422,Cyberdyne Systems,Elif López,United Kingdom,Negotiation,11500.00,2026-07-16,A. Johnson
+D-2423,Soylent Foods,Luca Patel,United States,Closed Lost,2000.00,2026-11-07,A. Johnson
+D-2424,Monarch Solutions,Tomás Rossi,Australia,Prospecting,24250.00,2026-07-10,K. Watanabe
+D-2425,Wayne Enterprises,Yara Andersen,United Kingdom,Negotiation,16750.00,2026-07-06,M. Okafor
+D-2426,Cyberdyne Systems,Ivan Jensen,India,Closed Won,18250.00,2026-05-01,K. Watanabe
+D-2427,"Acme, Inc.",Sven Andersen,Spain,Prospecting,44500.00,2026-02-20,K. Watanabe
+D-2428,Gekko & Co.,Quinn Patel,Sweden,Closed Lost,25750.00,2026-05-04,L. Silva
+D-2429,Black Mesa,Ben Haddad,Brazil,Proposal,40750.00,2026-01-24,L. Silva
+D-2430,Monarch Solutions,Tomás Patel,Brazil,Prospecting,8500.00,2026-07-10,K. Watanabe
+D-2431,Hooli,Paz Ito,Australia,Prospecting,44000.00,2026-10-18,K. Watanabe
+D-2432,Kramerica,Viktor Eriksen,Japan,Qualified,5000.00,2026-07-06,L. Silva
+D-2433,Dunder Mifflin,Nils Dubois,Sweden,Proposal,13500.00,2026-07-10,A. Johnson
+D-2434,Soylent Foods,Keira Bauer,Germany,Proposal,41250.00,2026-08-17,S. Rossi
+D-2435,Bluth Company,Quinn Varga,Germany,Closed Lost,32500.00,2026-06-14,A. Johnson
+D-2436,Blue Sun Logistics,Jun Tanaka,France,Prospecting,19500.00,2026-11-23,M. Okafor
+D-2437,Vandelay Imports,Omar Okafor,Canada,Proposal,31500.00,2026-08-24,L. Silva
+D-2438,Pied Piper,Elif Müller,United Kingdom,Prospecting,25000.00,2026-07-18,L. Silva
+D-2439,Soylent Foods,Hana Zhou,Sweden,Qualified,18000.00,2026-03-05,K. Watanabe
+D-2440,Tyrell Corp.,Viktor Ito,Australia,Closed Won,30500.00,2026-11-25,M. Okafor
+D-2441,Gekko & Co.,Nils Rossi,Japan,Qualified,TBD,2026-10-14,M. Okafor
+D-2442,Wonka Confections,Keira Yilmaz,France,Closed Won,32250.00,2026-12-17,M. Okafor
+D-2443,Blue Sun Logistics,Quinn Haddad,India,Proposal,41750.00,2026-03-11,K. Watanabe
+D-2444,Massive Dynamic,Viktor Fischer,Brazil,Prospecting,24750.00,2026-07-07,A. Johnson
+D-2445,Cyberdyne Systems,Uma Fischer,United States,Negotiation,32000.00,2026-03-18,K. Watanabe
+D-2446,Oceanic Airlines,Viktor Rossi,United States,Proposal,39250.00,2026-07-05,L. Silva
+D-2447,Wonka Confections,Uma Dubois,Canada,Proposal,30250.00,2026-09-03,K. Watanabe
+D-2448,Prestige Worldwide,Nils García,Spain,Closed Won,5750.00,2026-10-12,L. Silva
+D-2449,Wayne Enterprises,Nils García,Japan,Proposal,40000.00,2026-01-17,S. Rossi
+D-2450,Wayne Enterprises,Ben García,Spain,Negotiation,6000.00,2026-05-10,A. Johnson
+D-2451,Gekko & Co.,Farah Tanaka,Canada,Proposal,16250.00,2026-01-19,M. Okafor
+D-2452,Kramerica,Quinn Chen,Canada,Prospecting,30250.00,2026-05-03,M. Okafor
+D-2453,Umbrella Health,Omar López,United States,Proposal,11000.00,2026-11-21,K. Watanabe
+D-2454,Monarch Solutions,Hana Haddad,Germany,Closed Won,14750.00,2026-10-27,L. Silva
+D-2455,Initech,Ava Weber,Japan,Prospecting,22750.00,2026-06-15,K. Watanabe
+D-2456,Vandelay Imports,Quinn Chen,Australia,Proposal,32500.00,2026-08-02,A. Johnson
+D-2457,Nakatomi Trading,Gustav Fischer,Sweden,Closed Lost,14750.00,2026-06-18,S. Rossi
+D-2458,Black Mesa,Hana Okafor,United Kingdom,Closed Lost,,2026-08-23,K. Watanabe
+D-2459,"Acme, Inc.",Nils Dubois,Japan,Proposal,9500.00,2026-05-14,M. Okafor
+D-2460,Globex Corporation,Elif Chen,Canada,Qualified,10750.00,2026-01-07,M. Okafor
+D-2461,Stark Industries,Elif Bauer,Sweden,Proposal,18500.00,2026-10-26,L. Silva
+D-2462,Wayne Enterprises,Elif Tanaka,Brazil,Closed Lost,26500.00,2026-08-19,A. Johnson
+D-2463,Pied Piper,Farah Jensen,United Kingdom,Prospecting,21000.00,2026-08-24,L. Silva
+D-2464,Pied Piper,Gustav Weber,Sweden,Prospecting,5750.00,2026-03-28,K. Watanabe
+D-2465,Oceanic Airlines,Chloé Dubois,Germany,Closed Lost,34250.00,2026-03-05,A. Johnson
+D-2466,Pied Piper,Elif Tanaka,Japan,Closed Won,14250.00,2026-09-16,S. Rossi
+D-2467,Massive Dynamic,Jun Yilmaz,France,Negotiation,44000.00,2026-03-16,S. Rossi
+D-2468,Bluth Company,Jun Eriksen,Australia,Prospecting,38500.00,2026-05-22,S. Rossi
+D-2469,Gringotts Bank,Ava Chen,Japan,Negotiation,2750.00,2026-02-12,S. Rossi
+D-2470,Black Mesa,Tomás Andersen,United Kingdom,Qualified,9000.00,2026-01-09,A. Johnson
+D-2471,Massive Dynamic,Rosa Patel,United Kingdom,Qualified,9000.00,2026-05-26,L. Silva
+D-2472,Prestige Worldwide,Ava Yilmaz,Brazil,Negotiation,14000.00,2026-08-17,K. Watanabe
+D-2473,Black Mesa,Zane Eriksen,Brazil,Negotiation,1500.00,2026-03-14,S. Rossi
+D-2474,Globex Corporation,Ben Ueda,India,Proposal,22750.00,2026-12-24,S. Rossi
+D-2475,Dunder Mifflin,Mina García,Sweden,Qualified,17750.00,2026-05-01,S. Rossi
+D-2476,Hooli,Nils Patel,Germany,Closed Won,29000.00,2026-05-11,S. Rossi
+D-2477,Pied Piper,Tomás Haddad,Canada,Closed Won,9500.00,2026-05-27,A. Johnson
+D-2478,Prestige Worldwide,Omar Rossi,Australia,Negotiation,30000.00,2026-11-16,M. Okafor
+D-2479,Dunder Mifflin,Farah Rossi,United Kingdom,Closed Won,29500.00,2026-06-09,M. Okafor
+D-2480,Monarch Solutions,Keira Chen,Sweden,Closed Won,30250.00,2026-03-22,A. Johnson
+D-2481,Wonka Confections,Nils Jensen,Germany,Negotiation,4750.00,2026-01-28,S. Rossi
+D-2482,Soylent Foods,Ava Novak,United States,Prospecting,25500.00,2026-06-08,A. Johnson
+D-2483,Oceanic Airlines,Quinn García,Sweden,Closed Lost,32250.00,2026-03-24,L. Silva
+D-2484,Oscorp,Uma Kowalski,Spain,Proposal,14500.00,2026-10-16,K. Watanabe
+D-2485,Initech,Mina García,Netherlands,Closed Won,23000.00,2026-02-07,M. Okafor
+D-2486,Dunder Mifflin,Chloé Kowalski,Sweden,Prospecting,42750.00,2026-05-22,K. Watanabe
+D-2487,Aperture Labs,Quinn Haddad,Canada,Negotiation,26250.00,2026-12-11,A. Johnson
+D-2488,Pied Piper,Omar Schmidt,Germany,Qualified,32250.00,2026-08-07,S. Rossi
+D-2489,Oceanic Airlines,Ben Varga,France,Proposal,19000.00,2026-06-22,M. Okafor
+D-2490,Bluth Company,Keira López,Canada,Closed Won,3250.00,2026-08-04,A. Johnson
+D-2491,Aperture Labs,Elif Yilmaz,Spain,Closed Lost,43250.00,2026-10-18,S. Rossi
+D-2492,Wayne Enterprises,Rosa Dubois,Sweden,Qualified,43500.00,2026-08-19,S. Rossi
+D-2493,Sterling Cooper,Viktor García,France,Negotiation,,2026-10-24,L. Silva
+D-2494,Prestige Worldwide,Quinn Varga,Germany,Prospecting,37250.00,2026-08-12,M. Okafor
+D-2495,Monarch Solutions,Wen Kowalski,United Kingdom,Proposal,35000.00,2026-03-01,A. Johnson
+D-2496,Gekko & Co.,Viktor Tanaka,France,Closed Lost,10750.00,2026-04-23,L. Silva
+D-2497,Globex Corporation,Paz Dubois,United States,Proposal,21750.00,2026-10-26,K. Watanabe
+D-2498,Bluth Company,Elif Patel,United Kingdom,Prospecting,11750.00,2026-06-04,K. Watanabe
+D-2499,Oceanic Airlines,Sven Schmidt,United States,Closed Lost,9000.00,2026-09-28,A. Johnson
+D-2500,Duff Brewing,Chloé Patel,United States,Closed Lost,33500.00,2026-07-17,M. Okafor
+D-2501,Prestige Worldwide,Tomás Haddad,Sweden,Closed Lost,31250.00,2026-12-09,L. Silva
+D-2502,Black Mesa,Mina Patel,France,Prospecting,1500.00,2026-09-19,M. Okafor
+D-2503,Black Mesa,Zane Fischer,India,Closed Lost,24500.00,2026-09-13,S. Rossi
+D-2504,Blue Sun Logistics,Jun Bauer,Sweden,Closed Won,42000.00,2026-08-26,K. Watanabe
+D-2505,Monarch Solutions,Tomás Yilmaz,United States,Qualified,41500.00,2026-10-07,M. Okafor
+D-2506,Tyrell Corp.,Luca Zhou,France,Prospecting,33750.00,2026-10-25,S. Rossi
+D-2507,Vandelay Imports,Luca Varga,India,Proposal,31000.00,2026-05-08,S. Rossi
+D-2508,Dunder Mifflin,Hana Schmidt,Germany,Qualified,10250.00,2026-08-22,S. Rossi
+D-2509,Duff Brewing,Ava Eriksen,India,Qualified,32000.00,2026-01-01,M. Okafor
+D-2510,Stark Industries,Omar Rossi,Japan,Qualified,35500.00,2026-03-18,A. Johnson
+D-2511,Pied Piper,Zane Kowalski,Netherlands,Prospecting,9250.00,2026-09-15,K. Watanabe
+D-2512,Soylent Foods,Keira Fischer,France,Prospecting,27000.00,2026-07-24,K. Watanabe
+D-2513,Kramerica,Nils Müller,Spain,Qualified,21000.00,2026-05-07,L. Silva
+D-2514,Soylent Foods,Mina Ueda,Australia,Prospecting,24250.00,2026-12-11,M. Okafor
+D-2515,Los Pollos Hermanos,Gustav García,Spain,Prospecting,21500.00,2026-09-18,M. Okafor
+D-2516,Initech,Ava Andersen,France,Proposal,14500.00,2026-07-23,K. Watanabe
+D-2517,Hooli,Keira Yilmaz,Netherlands,Prospecting,18500.00,2026-09-05,L. Silva
+D-2518,Oscorp,Nils Chen,India,Proposal,21500.00,2026-11-05,K. Watanabe
+D-2519,Monarch Solutions,Paz Fischer,Japan,Closed Won,44000.00,2026-02-20,S. Rossi
+D-2520,Gringotts Bank,Elif Varga,Australia,Closed Lost,30250.00,2026-09-26,M. Okafor

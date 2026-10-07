@@ -82,7 +82,7 @@ fn main() -> GuiResult<()> {
 A real application does not need the `main`-level guard — it ships with a backend
 feature enabled. The guard exists so that this example — which doubles as the
 tutorial's — runs meaningfully under `cargo run --example first_app` with default
-(empty) features in CI.
+features in CI.
 
 ![Minimal native window control on Windows](../../docs/screenshots/windows/widgets/gui_widget_window.png)
 *Figure 3.1: A minimal native window frame initialized with system chrome on Windows Win32 (gui_widget_window).*
@@ -110,17 +110,17 @@ important claim: **nothing in this listing is platform-specific.** There is no
 
 ## The Cargo setup
 
-The library ships with **no default backend**. `default = []` in `Cargo.toml` is
-deliberate: a build with no features enabled still compiles — on the Mock backend —
-which is what lets headless test lanes, docs builds, and CI matrix jobs that only
-need the shared model stay fast and dependency-free.
+The library ships with **no default native backend**. Its `full` default includes
+Mock and optional core modules; `default-features = false` removes them unless
+you explicitly select them. A lean shared-model consumer needs no backend, but
+the starter uses both Mock and `Routes`, so it requests `mock` and `routes`.
 
 For your own application, mirror the starter template's manifest
 (`starter-template/Cargo.toml`):
 
 ```toml
 [dependencies]
-nrg = { version = "0.1", default-features = false }
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["mock", "routes"] }
 
 [features]
 default = []
@@ -131,7 +131,7 @@ cocoa-backend = ["nrg/cocoa-backend"]
 
 The backend features resolve to platform-specific dependencies through target gates
 in the library's manifest — `windows-rs` only on Windows, `gtk4-rs` only on Linux,
-`cocoa`/`objc` only on macOS. Enabling `gtk-backend` on Windows is a compile error
+AppKit only on macOS. Enabling `gtk-backend` on Windows is a compile error
 waiting to happen; the features are intended one per build:
 
 ```bash
@@ -140,6 +140,11 @@ cargo run --features gtk-backend --example first_app       # Linux: GTK4 window
 cargo run --features cocoa-backend --example first_app     # macOS: AppKit (in development)
 cargo run --example first_app                              # No feature: Mock, builds and exits
 ```
+
+The starter's cfg-free entry point keeps its explicit Mock fallback available
+even in a native build. For a native-only lean consumer, omit `mock` and avoid
+referencing `MockBackend`; generated native design applications follow that
+separate profile.
 
 > **Platform note.** On a machine with multiple backends available as dependencies
 > (a CI cross-check host, for example), always pass exactly one backend feature.

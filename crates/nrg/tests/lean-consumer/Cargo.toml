@@ -1,0 +1,26 @@
+# An isolated workspace is essential: default-members/dev-dependencies must
+# not unify the features of a real no-default consumer.
+[workspace]
+
+[package]
+name = "size-probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+nrg = { path = "../..", default-features = false }
+
+[features]
+default = []
+mock = ["nrg/mock"]
+full = ["nrg/full"]
+cocoa-backend = ["nrg/cocoa-backend"]
+
+[profile.release-small]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

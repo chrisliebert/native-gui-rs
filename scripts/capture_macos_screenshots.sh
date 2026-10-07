@@ -36,6 +36,9 @@ STARTUP_DELAY="2.5"
 FEATURE="cocoa-backend"
 CATEGORY="all"
 LIST_ONLY="0"
+# B-1038: capture one screenshot per documented action (showcase tour step)
+# instead of one launch screenshot per example.
+SHOWCASE="0"
 # B-442: per-example autoclose budget (ms) exported to each launch. Kept well
 # above the capture window (20s discovery + 2.5s delay + 3s gallery delay).
 AUTOCLOSE_MS="${NGRS_MACOS_AUTOCLOSE_MS:-45000}"
@@ -67,6 +70,11 @@ Options:
                                        env NGRS_MACOS_AUTOCLOSE_MS)
   --list                               Print the examples this run would capture
                                        (one per line) and exit
+  --showcase                           Capture every action of each example's
+                                       showcase tour (NGRS_SHOWCASE_STEP) into
+                                       <output-dir>/showcase/<example>/<step>.png;
+                                       without --example, every example that
+                                       defines a tour
   -h, --help                           Show this help message
 EOF
 }
@@ -109,6 +117,10 @@ while [[ $# -gt 0 ]]; do
       LIST_ONLY="1"
       shift
       ;;
+    --showcase)
+      SHOWCASE="1"
+      shift
+      ;;
     -h|--help)
       usage
       exit 0
@@ -129,6 +141,7 @@ fi
 
 mkdir -p "${OUTPUT_DIR}/widgets"
 mkdir -p "${OUTPUT_DIR}/apps"
+if [[ "${SHOWCASE}" == "1" ]]; then mkdir -p "${OUTPUT_DIR}/showcase"; fi
 mkdir -p "${LOG_DIR}"
 mkdir -p "${CAPTURE_BIN_DIR}"
 
@@ -211,6 +224,16 @@ else
       examples+=("${demo}")
     done
   fi
+fi
+
+if [[ "${SHOWCASE}" == "1" && "${#EXAMPLE_FILTERS[@]}" -eq 0 ]]; then
+  # Tour-enabled examples are the ones whose entry point reads the showcase
+  # mode (common/showcase.rs).
+  examples=()
+  for path in "${EXAMPLES_DIR}"/gui_*.rs; do
+    grep -q "showcase::mode_from_env" "${path}" || continue
+    examples+=("$(basename "${path}" .rs)")
+  done
 fi
 
 if [[ "${LIST_ONLY}" == "1" ]]; then
@@ -575,6 +598,13 @@ capture_window_once() {
     fi
     rm -f "${dest}"
   fi
+  # A region grab records whatever is on screen there, so it is only
+  # trustworthy while the example is confirmed frontmost (B-1038: a covered
+  # window otherwise saved another app's pixels at the right size).
+  if (( KEY_WINDOW_CONFIRMED == 0 )); then
+    echo "[warn] ${dest##*/}: window-id capture unavailable and window not frontmost; refusing a region grab"
+    return 1
+  fi
   if screencapture -x -o -R"${rx},${ry},${rw},${rh}" "${dest}" 2>/dev/null && capture_matches_window "${dest}" "${bw}" "${bh}"; then
     METHOD="window region ${rx},${ry},${rw}x${rh} (window id unavailable)"
     return 0
@@ -676,16 +706,39 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   launch_example() {
     (
       cd "${ROOT_DIR}"
-      exec env "${gallery_env[@]+"${gallery_env[@]}"}" "${autoclose_env[@]}" "${staged_exe}"
+      exec env "${gallery_env[@]+"${gallery_env[@]}"}" "${showcase_env[@]+"${showcase_env[@]}"}" "${autoclose_env[@]}" "${staged_exe}"
     ) >"${log_file}" 2>&1 &
     app_pid=$!
   }
 
+  cp -f "${exe}" "${staged_exe}"
+
+  # B-1038: in showcase mode every tour step is its own launch, started in
+  # that action's result state; otherwise one launch with no step.
+  steps=("")
+  if [[ "${SHOWCASE}" == "1" ]]; then
+    steps=()
+    while IFS= read -r step_id; do
+      [[ -n "${step_id}" ]] && steps+=("${step_id}")
+    done < <(NGRS_SHOWCASE_LIST=1 "${staged_exe}" 2>/dev/null)
+    if [[ "${#steps[@]}" -eq 0 ]]; then
+      echo "[skip] ${example}: no showcase tour (NGRS_SHOWCASE_LIST printed nothing)"
+      continue
+    fi
+    mkdir -p "${OUTPUT_DIR}/showcase/${example}"
+  fi
+
+  for step_id in "${steps[@]}"; do
+  showcase_env=()
+  if [[ -n "${step_id}" ]]; then
+    showcase_env=("NGRS_SHOWCASE_STEP=${step_id}")
+    dest_file="${OUTPUT_DIR}/showcase/${example}/${step_id}.png"
+  fi
+
   # Launch the staged binary directly so its PID owns the window we capture.
   # The subshell keeps the working directory at the repo root and 'exec' keeps
   # the PID identical to the example process.
-  echo "[run] ${exe} (${autoclose_var}=${AUTOCLOSE_MS}, NGRS_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS})"
-  cp -f "${exe}" "${staged_exe}"
+  echo "[run] ${exe} ${step_id:+(step ${step_id}) }(${autoclose_var}=${AUTOCLOSE_MS}, NGRS_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS})"
   launch_example
 
   # Capture exactly the located window (after it appears and settles), then
@@ -742,6 +795,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
 
   kill -TERM "${app_pid}" 2>/dev/null || true
   wait "${app_pid}" 2>/dev/null || true
+  done
 done
 
 # Update cross-platform matrix gallery and manifest

@@ -100,7 +100,7 @@ the resolved Git revision:
 
 ```toml
 [dependencies]
-nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["mock", "routes"] }
 
 [features]
 default = []
@@ -109,7 +109,7 @@ gtk-backend = ["nrg/gtk-backend"]
 cocoa-backend = ["nrg/cocoa-backend"]
 ```
 
-No backend is enabled by default: `cargo run` builds the headless Mock
+No native backend is enabled by default: `cargo run` builds the explicit headless Mock
 fallback, and one feature flag switches in the native window without touching
 the app code. Guard a headless run with `app::has_native_backend()` (or
 `app::backend_name()`) when you want a clear message instead of a loop that
@@ -121,9 +121,14 @@ template from before the `nrg` package rename may still use `nrg`.
 When switching its dependency to `nrg`, also change the import from
 `nrg::prelude::*` to `nrg::prelude::*` and retarget the forwarded
 backend features as shown above.
-Within this checkout, `nrg = { path = "..", default-features = false }` replaces
+Within this checkout, `nrg = { path = "../crates/nrg", default-features = false, features = ["mock", "routes"] }` replaces
 the Git dependency when the new crate is a direct child of the repository.
 Use the appropriate relative path if you place it elsewhere.
+
+The starter intentionally keeps Mock available on native builds because its
+cfg-free entry point also constructs the headless fallback. A lean consumer that
+does not need that fallback can omit `mock`; `routes` is required only when you
+use `Routes`. The library's normal defaults select `full`, including both.
 
 ## Keeping widgets in sync
 

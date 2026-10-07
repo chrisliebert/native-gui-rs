@@ -12,6 +12,26 @@ This document defines proposed shared widget abstractions for native desktop pla
 
 Use this as the source of truth before implementing each new widget.
 
+## Portable capability foundations (CAP-008/009/010, wave 29)
+
+The next bounded phases are additive core/Mock contracts, not new native widget
+kinds or a claim of desktop parity:
+
+- B-1026 implements CAP-008 window options and capability vocabulary, validated
+  `Ui::set_window_options`, popup-session dismissal and typed native refusals.
+  Mock simulates the lifecycle; native options application remains B-573.
+- B-1027 implements CAP-009 bounded text/custom-MIME payloads (8 MiB),
+  accepted-kind/drop-effect options and exactly-once drag sessions on Mock.
+  Existing row/file event shapes stay unchanged. Native bridges and typed
+  preview-image resources remain B-575; no path string substitutes for a handle.
+- B-1028 implements CAP-010 deterministic Mock virtual time, deadline/ID order,
+  coalesced timer fires, cancellation and widget hide/remove policy. Native
+  timers, motion and animated-image resources remain B-576.
+
+The owning decision records define validation and acceptance. Unsupported
+native phases return named `UnsupportedCapability` errors and do not set
+capability flags until they have lane evidence.
+
 ## Goals
 
 - Keep the shared API small and portable.
@@ -278,6 +298,7 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 **Page labels (B-349)**
 - `Ui::set_tab_items(widget_id, items)` writes `WidgetSpec.tab_items` and forwards to the backend; labels follow attached pages in attach order, and pages without a label keep the generic "Tab" placeholder.
 - Mapping: Win32 `TCM_SETITEMW` on the existing strip items plus the label list for pages attached later; GTK `Notebook::set_tab_label_text` with the list consumed at attach time; Cocoa `NSTabViewItem.setLabel:` (creation still builds label-only pages from the spec); Mock stores metadata only.
+- Selecting (B-1017): `Ui::set_selected_index(widget_id, index)` takes a real page index. An index at or past `numberOfTabViewItems` stays a silent no-op on every lane — Win32 `TCM_SETCURSEL` and GTK `set_current_page` clamp or ignore it, and Cocoa must ignore it too because AppKit's `selectTabViewItemAtIndex:` raises `NSRangeException`, which cannot unwind into Rust and aborts the process instead of failing one call.
 
 **Example plan**
 - `apps/nrg-examples/examples/gui_widget_tabs.rs`

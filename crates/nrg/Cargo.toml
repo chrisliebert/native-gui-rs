@@ -16,15 +16,20 @@ include = [
 ]
 
 [dependencies]
-nrg-core = { workspace = true }
-nrg-mock = { workspace = true }
-nrg-gtk = { workspace = true, optional = true }
-nrg-win32 = { workspace = true, optional = true }
-nrg-cocoa = { workspace = true, optional = true }
+# Opt out at the workspace definition too: otherwise Cargo ignores this flag.
+nrg-core = { workspace = true, default-features = false }
+nrg-mock = { workspace = true, optional = true }
 criterion = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+nrg-gtk = { workspace = true, optional = true }
 gtk4 = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+nrg-win32 = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+nrg-cocoa = { workspace = true, optional = true }
 
 [dev-dependencies]
 pretty_assertions = "1.4"
@@ -41,12 +46,28 @@ taffy = { workspace = true }
 objc2 = { workspace = true }
 
 [features]
-default = ["serde"]
+# Preserve the default facade, including its headless fallback and prelude.
+# A no-default consumer selects modules and a backend explicitly.
+default = ["full"]
+full = [
+    "serde", "i18n", "window-state", "bindings", "routes", "async",
+    "displays", "declarative", "mock",
+]
+developer = ["full", "e2e", "advanced-controls"]
 serde = ["nrg-core/serde"]
+i18n = ["nrg-core/i18n"]
+window-state = ["nrg-core/window-state"]
+bindings = ["nrg-core/bindings"]
+routes = ["nrg-core/routes"]
+async = ["nrg-core/async"]
+displays = ["nrg-core/displays"]
+declarative = ["nrg-core/declarative"]
+mock = ["dep:nrg-mock"]
 # Weak (`?/`) forwarding: the backend E2E adapter is enabled only when that
 # backend is also selected, so `--features gtk,e2e` (or win32/cocoa + e2e)
 # builds the native adapter while any other host stays unaffected.
 e2e = [
+    "mock",
     "nrg-mock/e2e",
     "nrg-gtk?/e2e",
     "nrg-win32?/e2e",
@@ -61,7 +82,7 @@ cocoa-backend = ["cocoa"]
 vulkan-demo = ["nrg-core/vulkan-demo"]
 property-grid = [
     "nrg-core/property-grid",
-    "nrg-mock/property-grid",
+    "nrg-mock?/property-grid",
     "nrg-gtk?/property-grid",
     "nrg-win32?/property-grid",
 ]

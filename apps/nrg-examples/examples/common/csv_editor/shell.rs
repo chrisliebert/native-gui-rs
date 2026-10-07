@@ -782,6 +782,12 @@ impl CsvEditorApp {
             .document
             .as_mut()
             .ok_or_else(|| "Confirm an import before pasting".to_owned())?;
+        // The bounds check needs an exact record total (B-1038).
+        if !document.is_complete() {
+            document
+                .index_all(&CancellationToken::new())
+                .map_err(|e| e.to_string())?;
+        }
         let count = paste_selection(document, start, &clipboard, &CancellationToken::new())
             .map_err(|error| error.to_string())?;
         self.status = format!("Pasted {count} cells as one edit transaction");

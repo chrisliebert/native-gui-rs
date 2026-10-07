@@ -54,7 +54,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.5 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.6 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 11.4 | polished* |
-| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 18.3 | polished* |
+| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 18.4 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.5 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.9 | polished* |
 | 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 5.5 | draft |
@@ -123,7 +123,8 @@ authoritative; re-measured 2026-10-07 after the EVENT-009 normalized pointer
 contract sync in Chapters 8/9/14/17 and Appendix B (B-1019), following the
 SAFETY-checker scope resync in Chapters 19/21, the toolbar accessible-name and
 tray-icon API sync in Chapters 5/37 and Appendices A/B, and the Cocoa
-AppKit-exception discipline section in Chapter 21 (B-1017)). Per-chapter rows
+AppKit-exception discipline, shared-layout precedence, and generic file-drop
+refusal sections in Chapter 21 (B-1017/B-1035/B-1036)). Per-chapter rows
 and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -139,7 +140,7 @@ Part IV and book totals were re-measured after the additions.
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 38.0 |
 | Part II | 138 | 125.5 |
-| Part III | 104 | 72.2 |
+| Part III | 104 | 73.0 |
 | Part IV | 68 | 62.3 |
 | Part V | 74 | 42.2 |
 | Part VI | 26 | 16.3 |

@@ -675,6 +675,11 @@ a child at `(0, 0)`, or reposition a shared-layout split divider. Imperative
 trees without a shared layout pass keep native flow. `shared_layout_smoke`
 compares every native frame with its shared frame across resize cycles (B-1035).
 
+The generic file-drop setter does not have a Cocoa bridge yet. Enabling it
+returns `UnsupportedCapability("drag_file_drop")`; disabling an inert target
+succeeds. Do not equate that refusal repair with Finder file-delivery support
+(B-575/B-1036), or with the separate RichText drag paths.
+
 ---
 
 ## 9. Capability Gaps and Honesty Callouts

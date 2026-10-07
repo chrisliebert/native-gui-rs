@@ -1,7 +1,8 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 #[cfg(feature = "e2e")]
 pub mod e2e;
@@ -14,9 +15,12 @@ use nrg_core::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEff
 use nrg_core::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
 use nrg_core::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
-    ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    ImageFit, LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, TextRun, TrayIconId,
-    TrayIconSpec, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ColumnSpec, ContainerDirection, DragCapabilities, DragPayload, DragPayloadKind, DragSessionId,
+    DragSourceOptions, DragTargetOptions, DropCancelReason, FileChooserMode,
+    GpuDegradationPolicy, GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, LoopFlow,
+    MenuId, MenuItemId, PopupDismissReason, ShowEffect, TextRun, TrayIconId, TrayIconSpec, Ui,
+    TimerCapabilities, TimerFire, TimerId, TimerSpec, TimerStopPolicy, UiEvent, WidgetId,
+    WidgetKind, WidgetProperty, WidgetSpec, WindowCapabilities, WindowOptions, WindowRole,
 };
 
 /// One frame of the scripted modal-loop stack (TEST-006, B-520).
@@ -49,6 +53,49 @@ impl std::fmt::Debug for RetainedDataGridModel {
             .field("col_count", &self.0.col_count())
             .finish()
     }
+}
+
+/// Window transition invocation recorded by Mock (CAP-008).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MockWindowEffect {
+    Show {
+        widget_id: WidgetId,
+        effect: ShowEffect,
+    },
+    Hide {
+        widget_id: WidgetId,
+        effect: ShowEffect,
+    },
+}
+
+#[derive(Debug, Clone)]
+struct MockDragSession {
+    id: DragSessionId,
+    source: WidgetId,
+    kinds: Vec<DragPayloadKind>,
+    target: Option<WidgetId>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct MockTimer {
+    spec: TimerSpec,
+    started_at: Duration,
+    deadline: Duration,
+    widget_scope: Option<(WidgetId, TimerStopPolicy)>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct TimerDelivery {
+    deadline: Duration,
+    fire: TimerFire,
+    widget_scope: Option<(WidgetId, TimerStopPolicy)>,
+}
+
+fn duration_from_nanos(nanos: u128) -> Option<Duration> {
+    const NANOS_PER_SECOND: u128 = 1_000_000_000;
+    let seconds = u64::try_from(nanos / NANOS_PER_SECOND).ok()?;
+    let subsecond_nanos = u32::try_from(nanos % NANOS_PER_SECOND).ok()?;
+    Some(Duration::new(seconds, subsecond_nanos))
 }
 
 /// Mock-side harness for [`nrg_core::widgets::WindowedDataGridModel`]
@@ -325,6 +372,28 @@ pub struct MockBackend {
     /// Per-window close-request interception flags (PA-101f); a guarded
     /// window reports `CloseRequested` instead of `WindowClosed`.
     pub close_guards: HashMap<WidgetId, bool>,
+    /// Window options recorded by the extended-window contract (CAP-008).
+    pub window_options: HashMap<WidgetId, WindowOptions>,
+    /// Explicit fixture override; `None` selects Mock's verified v0 profile.
+    pub window_capabilities_override: Option<WindowCapabilities>,
+    /// Popups with a currently open dismissal session.
+    active_popup_sessions: HashSet<WidgetId>,
+    /// Non-blocking show/hide effects requested by the last lifecycle calls.
+    pub window_effects: Vec<MockWindowEffect>,
+    /// CAP-009 source and target configurations, kept separate from row drags.
+    pub drag_source_options: HashMap<WidgetId, DragSourceOptions>,
+    pub drag_target_options: HashMap<WidgetId, DragTargetOptions>,
+    /// Capability override for typed-refusal fixtures.
+    pub drag_capabilities_override: Option<DragCapabilities>,
+    /// The sole active CAP-009 session, if one has begun.
+    active_drag: Option<MockDragSession>,
+    next_drag_session: u64,
+    /// Mock's monotonic virtual clock and timers.
+    virtual_now: Duration,
+    timers: HashMap<TimerId, MockTimer>,
+    pending_timer_events: HashMap<TimerId, (Option<(WidgetId, TimerStopPolicy)>, usize)>,
+    /// Capability override for timer refusal fixtures.
+    pub timer_capabilities_override: Option<TimerCapabilities>,
     /// Menu-item enable state recorded by `set_menu_item_enabled` (B-306).
     pub menu_item_enabled: HashMap<MenuItemId, bool>,
     /// Live menu-item labels (MENU-002, B-395): set at creation, replaced by
@@ -373,6 +442,642 @@ pub struct MockBackend {
 }
 
 impl MockBackend {
+    fn default_timer_capabilities() -> TimerCapabilities {
+        TimerCapabilities {
+            timers: true,
+            widget_timers: true,
+        }
+    }
+
+    fn start_mock_timer(
+        &mut self,
+        timer: TimerId,
+        spec: TimerSpec,
+        widget_scope: Option<(WidgetId, TimerStopPolicy)>,
+    ) -> GuiResult<()> {
+        spec.validate()?;
+        let deadline = self
+            .virtual_now
+            .checked_add(spec.first_delay)
+            .ok_or_else(|| GuiError::Backend("Timer deadline overflow".to_owned()))?;
+        if self.timers.contains_key(&timer) {
+            return Err(GuiError::Backend(format!(
+                "Timer already exists: {}",
+                timer.0
+            )));
+        }
+        self.timers.insert(
+            timer,
+            MockTimer {
+                spec,
+                started_at: self.virtual_now,
+                deadline,
+                widget_scope,
+            },
+        );
+        Ok(())
+    }
+
+    /// Overrides the timer capability profile for refusal tests.
+    pub fn set_timer_capabilities(&mut self, capabilities: TimerCapabilities) {
+        self.timer_capabilities_override = Some(capabilities);
+    }
+
+    /// Current virtual time. It advances only through `advance_time` or
+    /// deterministic `wait_event` auto-advance.
+    pub fn now(&self) -> Duration {
+        self.virtual_now
+    }
+
+    /// Advances virtual time and services all due timers without sleeping.
+    pub fn advance_time(&mut self, amount: Duration) -> GuiResult<()> {
+        self.virtual_now = self
+            .virtual_now
+            .checked_add(amount)
+            .ok_or_else(|| GuiError::Backend("Mock virtual clock overflow".to_owned()))?;
+        self.service_due_timers()
+    }
+
+    fn service_due_timers(&mut self) -> GuiResult<()> {
+        const MAX_UNCOALESCED_FIRES: u128 = 1_000_000;
+
+        let now = self.virtual_now;
+        let due: Vec<_> = self
+            .timers
+            .iter()
+            .filter_map(|(id, timer)| (timer.deadline <= now).then_some((*id, *timer)))
+            .collect();
+        let mut deliveries = Vec::new();
+        let mut completed = Vec::new();
+        let mut rescheduled = Vec::new();
+
+        for (id, timer) in due {
+            let elapsed = now - timer.started_at;
+            let Some(interval) = timer.spec.interval else {
+                deliveries.push(TimerDelivery {
+                    deadline: timer.deadline,
+                    fire: TimerFire {
+                        timer: id,
+                        elapsed,
+                        missed: 0,
+                    },
+                    widget_scope: timer.widget_scope,
+                });
+                completed.push(id);
+                continue;
+            };
+
+            let due_count = (now - timer.deadline).as_nanos() / interval.as_nanos() + 1;
+            if timer.spec.coalesce {
+                let missed = u32::try_from(due_count - 1).map_err(|_| {
+                    GuiError::ResourceExhausted {
+                        operation: "timer missed-deadline count",
+                        code: None,
+                    }
+                })?;
+                deliveries.push(TimerDelivery {
+                    deadline: timer.deadline,
+                    fire: TimerFire {
+                        timer: id,
+                        elapsed,
+                        missed,
+                    },
+                    widget_scope: timer.widget_scope,
+                });
+            } else {
+                if due_count > MAX_UNCOALESCED_FIRES {
+                    return Err(GuiError::ResourceExhausted {
+                        operation: "Mock timer catch-up events",
+                        code: None,
+                    });
+                }
+                for deadline_index in 0..due_count {
+                    let deadline_nanos = timer
+                        .deadline
+                        .as_nanos()
+                        .checked_add(
+                            interval
+                                .as_nanos()
+                                .checked_mul(deadline_index)
+                                .ok_or(GuiError::ResourceExhausted {
+                                    operation: "Mock timer deadline",
+                                    code: None,
+                                })?,
+                        )
+                        .ok_or(GuiError::ResourceExhausted {
+                            operation: "Mock timer deadline",
+                            code: None,
+                        })?;
+                    let deadline = duration_from_nanos(deadline_nanos).ok_or(
+                        GuiError::ResourceExhausted {
+                            operation: "Mock timer deadline",
+                            code: None,
+                        },
+                    )?;
+                    deliveries.push(TimerDelivery {
+                        deadline,
+                        fire: TimerFire {
+                            timer: id,
+                            elapsed,
+                            missed: 0,
+                        },
+                        widget_scope: timer.widget_scope,
+                    });
+                }
+            }
+
+            let next_deadline_nanos = timer
+                .deadline
+                .as_nanos()
+                .checked_add(
+                    interval
+                        .as_nanos()
+                        .checked_mul(due_count)
+                        .ok_or(GuiError::ResourceExhausted {
+                            operation: "Mock timer deadline",
+                            code: None,
+                        })?,
+                )
+                .ok_or(GuiError::ResourceExhausted {
+                    operation: "Mock timer deadline",
+                    code: None,
+                })?;
+            let next_deadline = duration_from_nanos(next_deadline_nanos).ok_or(
+                GuiError::ResourceExhausted {
+                    operation: "Mock timer deadline",
+                    code: None,
+                },
+            )?;
+            rescheduled.push((id, next_deadline));
+        }
+
+        deliveries.sort_by_key(|delivery| (delivery.deadline, delivery.fire.timer));
+        for timer in completed {
+            self.timers.remove(&timer);
+        }
+        for (timer, deadline) in rescheduled {
+            if let Some(active) = self.timers.get_mut(&timer) {
+                active.deadline = deadline;
+            }
+        }
+        for delivery in deliveries {
+            self.push_timer_event(
+                UiEvent::TimerFired {
+                    timer: delivery.fire.timer,
+                    elapsed: delivery.fire.elapsed,
+                    missed: delivery.fire.missed,
+                },
+                delivery.widget_scope,
+            );
+        }
+        Ok(())
+    }
+
+    fn push_timer_event(
+        &mut self,
+        event: UiEvent,
+        widget_scope: Option<(WidgetId, TimerStopPolicy)>,
+    ) {
+        if let UiEvent::TimerFired { timer, .. } = &event {
+            let pending = self
+                .pending_timer_events
+                .entry(*timer)
+                .or_insert((widget_scope, 0));
+            pending.1 += 1;
+        }
+        if let Some(frame) = self.modal_loops.last_mut() {
+            frame.script.push_back(event);
+            let (_, cvar) = &*self.wake_signal;
+            cvar.notify_all();
+        } else {
+            self.push_event(event);
+        }
+    }
+
+    fn cancel_mock_timer(&mut self, timer: TimerId) -> GuiResult<()> {
+        if self.timers.remove(&timer).is_none() {
+            return Err(GuiError::Backend(format!("Timer not found: {}", timer.0)));
+        }
+        self.remove_queued_timer_events(timer);
+        Ok(())
+    }
+
+    fn remove_queued_timer_events(&mut self, timer: TimerId) {
+        self.events
+            .retain(|event| !matches!(event, UiEvent::TimerFired { timer: id, .. } if *id == timer));
+        for frame in &mut self.modal_loops {
+            frame
+                .script
+                .retain(|event| !matches!(event, UiEvent::TimerFired { timer: id, .. } if *id == timer));
+        }
+        self.pending_timer_events.remove(&timer);
+    }
+
+    fn cancel_widget_timers(&mut self, widget_id: WidgetId, hiding: bool) {
+        let timers: Vec<_> = self
+            .timers
+            .iter()
+            .filter_map(|(timer, state)| {
+                let (scope, policy) = state.widget_scope?;
+                let within_scope = self.source_is_owned_by(scope, widget_id);
+                (within_scope && (!hiding || policy == TimerStopPolicy::RemoveOrHide))
+                    .then_some(*timer)
+            })
+            .collect();
+        for timer in timers {
+            self.cancel_mock_timer(timer)
+                .expect("timer selected from the active timer map");
+        }
+        let pending: Vec<_> = self
+            .pending_timer_events
+            .iter()
+            .filter_map(|(timer, (scope, _))| {
+                let (scope, policy) = (*scope)?;
+                let within_scope = self.source_is_owned_by(scope, widget_id);
+                (within_scope && (!hiding || policy == TimerStopPolicy::RemoveOrHide))
+                    .then_some(*timer)
+            })
+            .collect();
+        for timer in pending {
+            self.remove_queued_timer_events(timer);
+        }
+    }
+
+    fn next_timer_deadline(&self) -> Option<Duration> {
+        self.timers.values().map(|timer| timer.deadline).min()
+    }
+
+    fn advance_to_next_timer(&mut self) -> GuiResult<bool> {
+        let Some(deadline) = self.next_timer_deadline() else {
+            return Ok(false);
+        };
+        if deadline > self.virtual_now {
+            self.virtual_now = deadline;
+        }
+        self.service_due_timers()?;
+        Ok(true)
+    }
+
+    fn pop_pump_event(&mut self) -> Option<UiEvent> {
+        let event = match self.modal_loops.last_mut() {
+            Some(frame) => {
+                let event = frame.script.pop_front();
+                if event.is_some() {
+                    frame.delivered += 1;
+                }
+                event
+            }
+            None => self.events.pop_front(),
+        };
+        if let Some(UiEvent::TimerFired { timer, .. }) = &event {
+            let remove_entry = if let Some((_, count)) = self.pending_timer_events.get_mut(timer) {
+                if *count <= 1 {
+                    true
+                } else {
+                    *count -= 1;
+                    false
+                }
+            } else {
+                false
+            };
+            if remove_entry {
+                self.pending_timer_events.remove(timer);
+            }
+        }
+        event
+    }
+
+    fn default_window_capabilities() -> WindowCapabilities {
+        WindowCapabilities {
+            anchored_popups: true,
+            popup_focus_dismissal: true,
+            transient_ownership: true,
+            undecorated: true,
+            always_on_top: true,
+            uniform_translucency: true,
+            shape_rounded: true,
+            shape_region: false,
+            show_fade: true,
+            show_slide: true,
+        }
+    }
+
+    fn default_drag_capabilities() -> DragCapabilities {
+        DragCapabilities {
+            text: true,
+            custom_mime: true,
+            drop_feedback: true,
+            preview: false,
+        }
+    }
+
+    /// Overrides the extended-window capability profile for typed-gate tests.
+    pub fn set_window_capabilities(&mut self, capabilities: WindowCapabilities) {
+        self.window_capabilities_override = Some(capabilities);
+    }
+
+    /// Overrides text/custom-MIME support for typed-gate tests.
+    pub fn set_drag_capabilities(&mut self, capabilities: DragCapabilities) {
+        self.drag_capabilities_override = Some(capabilities);
+    }
+
+    /// Starts a scripted CAP-009 session from a configured source.
+    pub fn mock_start_drag(&mut self, source: WidgetId) -> GuiResult<DragSessionId> {
+        if self.active_drag.is_some() {
+            return Err(GuiError::UnsupportedCapability("drag_busy".to_owned()));
+        }
+        if !self.created.contains_key(&source) {
+            return Err(GuiError::WidgetNotFound(source.0));
+        }
+        let options = self
+            .drag_source_options
+            .get(&source)
+            .cloned()
+            .ok_or(GuiError::UnsupportedWidget("set_drag_source"))?;
+        if options.kinds.is_empty() {
+            return Err(GuiError::Backend(
+                "Drag sources must offer at least one payload kind".to_owned(),
+            ));
+        }
+        let next = self.next_drag_session.checked_add(1).ok_or(
+            GuiError::ResourceExhausted {
+                operation: "drag session id allocation",
+                code: None,
+            },
+        )?;
+        let session = DragSessionId(next);
+        self.next_drag_session = next;
+        self.active_drag = Some(MockDragSession {
+            id: session,
+            source,
+            kinds: options.kinds.clone(),
+            target: None,
+        });
+        self.push_drag_event(UiEvent::DragSessionStarted {
+            widget_id: source,
+            session,
+            kinds: options.kinds,
+        });
+        Ok(session)
+    }
+
+    /// Scripts entry onto a target, emitting its compatible offered MIME types.
+    pub fn mock_drag_enter(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+    ) -> GuiResult<bool> {
+        let Some(active) = self
+            .active_drag
+            .as_ref()
+            .filter(|active| active.id == session)
+            .cloned()
+        else {
+            return Ok(false);
+        };
+        if !self.created.contains_key(&target) {
+            return Err(GuiError::WidgetNotFound(target.0));
+        }
+        let target_options = self
+            .drag_target_options
+            .get(&target)
+            .ok_or(GuiError::UnsupportedWidget("set_drag_target_options"))?;
+        let offered: Vec<_> = active
+            .kinds
+            .iter()
+            .filter(|kind| target_options.kinds.contains(kind))
+            .map(|kind| kind.mime_type().to_owned())
+            .collect();
+        if offered.is_empty() {
+            if let Some(previous) = active.target {
+                self.mock_drag_exit(session, previous);
+            }
+            return Ok(false);
+        }
+        if active.target == Some(target) {
+            return Ok(true);
+        }
+        if let Some(previous) = active.target {
+            self.mock_drag_exit(session, previous);
+        }
+        if let Some(active) = self.active_drag.as_mut() {
+            active.target = Some(target);
+        }
+        self.push_drag_event(UiEvent::DragEntered {
+            target,
+            session,
+            position,
+            offered,
+        });
+        Ok(true)
+    }
+
+    /// Scripts pointer motion over the active drag target.
+    pub fn mock_drag_move(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+    ) -> bool {
+        if !self
+            .active_drag
+            .as_ref()
+            .is_some_and(|active| active.id == session && active.target == Some(target))
+        {
+            return false;
+        }
+        self.push_drag_event(UiEvent::DragMoved {
+            target,
+            session,
+            position,
+        });
+        true
+    }
+
+    /// Scripts leaving the current target without ending the drag session.
+    pub fn mock_drag_exit(&mut self, session: DragSessionId, target: WidgetId) -> bool {
+        let Some(active) = self
+            .active_drag
+            .as_mut()
+            .filter(|active| active.id == session && active.target == Some(target))
+        else {
+            return false;
+        };
+        active.target = None;
+        self.push_drag_event(UiEvent::DragExited { target, session });
+        true
+    }
+
+    /// Scripts a compatible drop and ends the session exactly once.
+    pub fn mock_drag_drop(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+        payload: DragPayload,
+    ) -> GuiResult<bool> {
+        let Some(active) = self
+            .active_drag
+            .as_ref()
+            .filter(|active| active.id == session && active.target == Some(target))
+            .cloned()
+        else {
+            return Ok(false);
+        };
+        let payload = payload.normalized()?;
+        let kind = payload.kind().ok_or_else(|| {
+            GuiError::Backend("Row and file payloads use their existing drag events".to_owned())
+        })?;
+        let target_options = self
+            .drag_target_options
+            .get(&target)
+            .ok_or(GuiError::UnsupportedWidget("set_drag_target_options"))?;
+        if !active.kinds.contains(&kind) || !target_options.kinds.contains(&kind) {
+            return Err(GuiError::Backend(
+                "Drop payload kind is not accepted by both source and target".to_owned(),
+            ));
+        }
+        let effect = target_options.effect;
+        self.mock_drag_exit(session, target);
+        self.push_drag_event(UiEvent::DragDropped {
+            target,
+            session,
+            position,
+            payload,
+            effect,
+        });
+        self.active_drag = None;
+        Ok(true)
+    }
+
+    /// Cancels the matching live session once; stale ids return false.
+    pub fn mock_cancel_drag(
+        &mut self,
+        session: DragSessionId,
+        reason: DropCancelReason,
+    ) -> bool {
+        self.finish_drag_cancel(session, reason)
+    }
+
+    fn cancel_drag_from_source(&mut self, source: WidgetId) {
+        if let Some(session) = self
+            .active_drag
+            .as_ref()
+            .filter(|active| active.source == source)
+            .map(|active| active.id)
+        {
+            self.finish_drag_cancel(session, DropCancelReason::SourceRemoved);
+        }
+    }
+
+    fn finish_drag_cancel(
+        &mut self,
+        session: DragSessionId,
+        reason: DropCancelReason,
+    ) -> bool {
+        let Some(active) = self
+            .active_drag
+            .as_ref()
+            .filter(|active| active.id == session)
+            .cloned()
+        else {
+            return false;
+        };
+        if let Some(target) = active.target {
+            self.mock_drag_exit(session, target);
+        }
+        self.push_drag_event(UiEvent::DragCancelled { session, reason });
+        self.active_drag = None;
+        true
+    }
+
+    fn source_is_owned_by(&self, source: WidgetId, owner: WidgetId) -> bool {
+        let mut cursor = Some(source);
+        while let Some(widget_id) = cursor {
+            if widget_id == owner {
+                return true;
+            }
+            cursor = self.created.get(&widget_id).and_then(|spec| spec.parent);
+        }
+        false
+    }
+
+    fn push_drag_event(&mut self, event: UiEvent) {
+        if let Some(frame) = self.modal_loops.last_mut() {
+            frame.script.push_back(event);
+            let (_, cvar) = &*self.wake_signal;
+            cvar.notify_all();
+        } else {
+            self.push_event(event);
+        }
+    }
+
+    /// Injects one user- or OS-initiated popup dismissal.
+    ///
+    /// A popup session can be dismissed only once; the return value is false
+    /// for a stale or already-ended session.
+    pub fn inject_popup_dismissal(
+        &mut self,
+        widget_id: WidgetId,
+        reason: PopupDismissReason,
+    ) -> bool {
+        self.end_popup_session(widget_id, Some(reason))
+    }
+
+    /// Injects an owner-window close after dismissing its active popups.
+    pub fn inject_window_closed(&mut self, widget_id: WidgetId) {
+        if let Some(session) = self
+            .active_drag
+            .as_ref()
+            .filter(|active| self.source_is_owned_by(active.source, widget_id))
+            .map(|active| active.id)
+        {
+            self.finish_drag_cancel(session, DropCancelReason::OwnerClosed);
+        }
+        let mut popups: Vec<_> = self
+            .active_popup_sessions
+            .iter()
+            .copied()
+            .filter(|popup| {
+                self.window_options
+                    .get(popup)
+                    .is_some_and(|options| options.transient_for == Some(widget_id))
+            })
+            .collect();
+        popups.sort_by_key(|popup| popup.0);
+        for popup in popups {
+            self.end_popup_session(popup, Some(PopupDismissReason::OwnerClosed));
+        }
+        self.push_event(UiEvent::WindowClosed { widget_id });
+    }
+
+    fn end_popup_session(
+        &mut self,
+        widget_id: WidgetId,
+        reason: Option<PopupDismissReason>,
+    ) -> bool {
+        if !self.active_popup_sessions.remove(&widget_id) {
+            return false;
+        }
+        if reason.is_some() {
+            if let Some(effect) = self
+                .window_options
+                .get(&widget_id)
+                .map(|options| options.hide_effect)
+                .filter(|effect| *effect != ShowEffect::None)
+            {
+                self.window_effects
+                    .push(MockWindowEffect::Hide { widget_id, effect });
+            }
+        }
+        self.shown.retain(|shown| *shown != widget_id);
+        if let Some(reason) = reason {
+            self.push_event(UiEvent::PopupDismissed { widget_id, reason });
+        }
+        true
+    }
+
     /// Replaces the default GPU capability profile for a deterministic test.
     pub fn set_gpu_surface_capabilities(&mut self, capabilities: GpuSurfaceCapabilities) {
         self.gpu_surface_capabilities_override = Some(capabilities);
@@ -765,6 +1470,105 @@ impl nrg_core::ui::TextMeasure for MockBackend {
 impl Backend for MockBackend {
     fn backend_name(&self) -> &'static str {
         "mock"
+    }
+
+    fn timer_capabilities(&self) -> TimerCapabilities {
+        self.timer_capabilities_override
+            .unwrap_or_else(Self::default_timer_capabilities)
+    }
+
+    fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
+        if !self.timer_capabilities().timers {
+            return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
+        }
+        self.start_mock_timer(timer, spec, None)
+    }
+
+    fn start_widget_timer(
+        &mut self,
+        timer: TimerId,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        let capabilities = self.timer_capabilities();
+        if !capabilities.timers {
+            return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
+        }
+        if !capabilities.widget_timers {
+            return Err(GuiError::UnsupportedCapability(
+                "widget_timer".to_owned(),
+            ));
+        }
+        self.start_mock_timer(timer, spec, Some((widget_id, stop_policy)))
+    }
+
+    fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
+        self.cancel_mock_timer(timer)
+    }
+
+    fn drag_capabilities(&self) -> DragCapabilities {
+        self.drag_capabilities_override
+            .unwrap_or_else(Self::default_drag_capabilities)
+    }
+
+    fn set_drag_source_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &DragSourceOptions,
+    ) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.drag_source_options.insert(widget_id, options.clone());
+        Ok(())
+    }
+
+    fn set_drag_target_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &DragTargetOptions,
+    ) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.drag_target_options.insert(widget_id, options.clone());
+        Ok(())
+    }
+
+    fn window_capabilities(&self) -> WindowCapabilities {
+        self.window_capabilities_override
+            .unwrap_or_else(Self::default_window_capabilities)
+    }
+
+    fn set_window_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &WindowOptions,
+    ) -> GuiResult<()> {
+        let spec = self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_window_options"));
+        }
+        self.window_options.insert(widget_id, *options);
+        Ok(())
+    }
+
+    fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let spec = self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("dismiss_popup"));
+        }
+        self.hide(widget_id)
     }
 
     fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
@@ -1703,8 +2507,40 @@ impl Backend for MockBackend {
     }
 
     fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
+        let spec = self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind == WidgetKind::Window {
+            if let Some(options) = self.window_options.get(&widget_id).copied() {
+                if options.show_effect != ShowEffect::None {
+                    self.window_effects.push(MockWindowEffect::Show {
+                        widget_id,
+                        effect: options.show_effect,
+                    });
+                }
+                if options.role == WindowRole::Popup {
+                    let mut replaced: Vec<_> = self
+                        .active_popup_sessions
+                        .iter()
+                        .copied()
+                        .filter(|popup| {
+                            *popup != widget_id
+                                && self
+                                    .window_options
+                                    .get(popup)
+                                    .is_some_and(|active| {
+                                        active.transient_for == options.transient_for
+                                    })
+                        })
+                        .collect();
+                    replaced.sort_by_key(|popup| popup.0);
+                    for popup in replaced {
+                        self.end_popup_session(popup, Some(PopupDismissReason::Replaced));
+                    }
+                    self.active_popup_sessions.insert(widget_id);
+                }
+            }
         }
         self.shown.push(widget_id);
         Ok(())
@@ -1714,14 +2550,55 @@ impl Backend for MockBackend {
         if !self.created.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        self.cancel_widget_timers(widget_id, true);
+        if let Some(options) = self.window_options.get(&widget_id) {
+            if options.hide_effect != ShowEffect::None {
+                self.window_effects.push(MockWindowEffect::Hide {
+                    widget_id,
+                    effect: options.hide_effect,
+                });
+            }
+        }
+        self.end_popup_session(widget_id, None);
         self.shown.retain(|&id| id != widget_id);
         Ok(())
     }
 
     fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.cancel_widget_timers(widget_id, false);
+        self.cancel_drag_from_source(widget_id);
+        if let Some((session, target)) = self
+            .active_drag
+            .as_ref()
+            .and_then(|active| active.target.map(|target| (active.id, target)))
+            .filter(|(_, target)| *target == widget_id)
+        {
+            self.mock_drag_exit(session, target);
+        }
         self.created
             .remove(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let mut owned_popups: Vec<_> = self
+            .active_popup_sessions
+            .iter()
+            .copied()
+            .filter(|popup| {
+                self.window_options
+                    .get(popup)
+                    .is_some_and(|options| options.transient_for == Some(widget_id))
+            })
+            .collect();
+        owned_popups.sort_by_key(|popup| popup.0);
+        for popup in owned_popups {
+            self.end_popup_session(popup, None);
+        }
+        self.end_popup_session(widget_id, None);
+        self.window_options.remove(&widget_id);
+        self.drag_source_options.remove(&widget_id);
+        self.drag_target_options.remove(&widget_id);
         self.gpu_fallbacks.remove(&widget_id);
         self.shown.retain(|&id| id != widget_id);
         Ok(())
@@ -2043,10 +2920,15 @@ impl Backend for MockBackend {
     }
 
     /// EVENT-009 (B-526): the Mock reports the scale of the display fixture
-    /// (primary, else the first display) so `Ui::logical_pointer_projection`
-    /// is deterministic under test. With no fixture it reports `1.0`, the
-    /// identity — the Mock emits logical coordinates, so the projection is a
-    /// no-op unless a fixture models a scaled display.
+    /// (primary, else the first display) so the physical-to-logical pointer
+    /// projection is deterministic under test. With no fixture it reports
+    /// `1.0`, the identity — the Mock emits logical coordinates, so a
+    /// delivered [`nrg_core::UiEvent::PointerMove`] passes through unchanged.
+    ///
+    /// A fixture whose `scale_factor` is above `1.0` makes the Mock simulate a
+    /// physical-pixel lane (Win32 under Per-Monitor v2): a pushed pointer
+    /// event then arrives divided by that scale, exactly as it would on a
+    /// scaled display.
     fn widget_scale_factor(&self, _widget_id: WidgetId) -> f64 {
         self.displays
             .iter()
@@ -2067,42 +2949,31 @@ impl Backend for MockBackend {
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        self.service_due_timers()?;
         if self.wake_flag.swap(false, Ordering::SeqCst) {
             return Ok(Some(UiEvent::TasksPending));
         }
         // A running modal loop owns delivery: its nested pump serves the
         // innermost frame's script and the outer queue stays parked until
         // the loop closes (TEST-006, B-520).
-        if let Some(frame) = self.modal_loops.last_mut() {
-            let event = frame.script.pop_front();
-            if event.is_some() {
-                frame.delivered += 1;
-            }
-            return Ok(event);
-        }
-        Ok(self.events.pop_front())
+        Ok(self.pop_pump_event())
     }
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
+            self.service_due_timers()?;
             if self.wake_flag.swap(false, Ordering::SeqCst) {
                 return Ok(UiEvent::TasksPending);
             }
             // A running modal loop owns delivery (TEST-006, B-520): serve
             // its innermost script; an empty script parks, exactly like a
             // nested OS pump blocked on its modal operation.
-            let next = match self.modal_loops.last_mut() {
-                Some(frame) => {
-                    let event = frame.script.pop_front();
-                    if event.is_some() {
-                        frame.delivered += 1;
-                    }
-                    event
-                }
-                None => self.events.pop_front(),
-            };
+            let next = self.pop_pump_event();
             if let Some(event) = next {
                 return Ok(event);
+            }
+            if self.advance_to_next_timer()? {
+                continue;
             }
             // Park briefly instead of busy-sleeping: `UiProxy` posts and
             // `push_event` both notify this condvar, and the timeout keeps

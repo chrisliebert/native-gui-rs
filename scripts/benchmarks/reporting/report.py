@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Deterministic BENCH-005 analysis; no measurement or adapter execution."""
+"""Deterministic BENCH-005 analysis; no measurement or adapter execution.
+
+The tool also guards its own input: `--check-contract` verifies that the
+`FROZEN_HASHES` pins still match `docs/prds/competitive-task-benchmarks` and exits
+2 with an actionable message when they have drifted, and `--print-hashes` prints
+the paste-ready re-pin block. See the directory README, "Re-pinning the frozen
+contract".
+"""
 
 from __future__ import annotations
 
@@ -16,10 +23,22 @@ from pathlib import Path
 from typing import Any
 
 CONTRACT_ID = "BENCH-001/1.0.0"
+#: The frozen contract files this tool pins, in the order the block is printed.
+CONTRACT_FILES = ("contract-v1.md", "contract-v1.json")
+#: Pinned SHA-256 digests of the frozen BENCH-001 contract.
+#:
+#: The contract is a read-only input, so a *deliberate* change to it - including
+#: an additive section such as B-783's `w2_large_grid` (`BENCH-001/1.1.0`,
+#: section 7) - changes the file bytes and therefore the digests. Re-pin with
+#: `--print-hashes`, paste the printed block here, and record the re-pin in the
+#: commit message. `--check-contract` verifies the pins without running a
+#: report, so drift is caught before a campaign. Procedure:
+#: scripts/benchmarks/reporting/README.md, "Re-pinning the frozen contract".
 FROZEN_HASHES = {
-    "contract-v1.md": "1f14cd4bfd3b0c0f6bf070bdaaca473e06595e81e63f6358f6b4f2fdba27986c",
-    "contract-v1.json": "4613a9ba65fa484da4e51db07442976a1942f341453c55c9ff2390b017764961",
+    "contract-v1.md": "3b4c13c7a2cc7b8ae009dae3a21020c8acef8b0fae9c58ef690490cc6c831756",
+    "contract-v1.json": "3722be7bc32e324365bd852b8c426501ba9883c8c219a50ddfe1dcc89fd8378a",
 }
+REPIN_COMMAND = "python3 scripts/benchmarks/reporting/report.py --print-hashes"
 ROOT = Path(__file__).resolve().parents[3]
 SLOTS = (
     ("W1", "startup", "median", "startup", "resident", "process-cold/warm-filesystem"),
@@ -110,10 +129,50 @@ def utc(value: Any, where: str) -> None:
         raise ValidationError(f"{where}: timestamp must be UTC")
 
 
+def frozen_hashes_block(directory: Path) -> str:
+    """Paste-ready `FROZEN_HASHES` source for the digests currently on disk.
+
+    A file that is absent is emitted as a comment instead of raising, so the
+    block can be printed while diagnosing exactly that failure.
+    """
+    lines = ["FROZEN_HASHES = {"]
+    for name in CONTRACT_FILES:
+        path = directory / name
+        if path.is_file():
+            lines.append(f'    "{name}": "{digest(path.read_bytes())}",')
+        else:
+            lines.append(f'    # "{name}": missing from {directory}')
+    lines.append("}")
+    return "\n".join(lines)
+
+
+def repin_guidance(directory: Path) -> str:
+    """The actionable tail every contract-drift failure carries."""
+    return ("If the contract change is deliberate, re-pin the digests with\n"
+            f"  {REPIN_COMMAND}\n"
+            "and paste the printed FROZEN_HASHES block into "
+            "scripts/benchmarks/reporting/report.py\n"
+            "(procedure: scripts/benchmarks/reporting/README.md, "
+            '"Re-pinning the frozen contract"). Digests currently under '
+            f"{directory}:\n{frozen_hashes_block(directory)}")
+
+
 def load_contract(directory: Path) -> dict[str, Any]:
+    mismatched = []
     for name, expected in FROZEN_HASHES.items():
-        if digest((directory / name).read_bytes()) != expected:
-            raise ValidationError(f"{name}: frozen contract hash mismatch")
+        path = directory / name
+        if not path.is_file():
+            raise ValidationError(
+                f"{path}: frozen contract file not found, so the pinned digest in "
+                f"FROZEN_HASHES cannot be verified.\n{repin_guidance(directory)}")
+        actual = digest(path.read_bytes())
+        if actual != expected:
+            mismatched.append(f"  {name}\n    pinned {expected}\n    actual {actual}")
+    if mismatched:
+        raise ValidationError(
+            f"frozen contract hash mismatch ({len(mismatched)} of "
+            f"{len(FROZEN_HASHES)} pinned file(s) drifted):\n"
+            + "\n".join(mismatched) + "\n" + repin_guidance(directory))
     return json.loads((directory / "contract-v1.json").read_bytes())
 
 
@@ -941,13 +1000,31 @@ def markdown(report: dict[str, Any]) -> bytes:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, type=Path)
-    parser.add_argument("--json", required=True, type=Path)
-    parser.add_argument("--markdown", required=True, type=Path)
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--json", type=Path)
+    parser.add_argument("--markdown", type=Path)
     parser.add_argument("--contract-dir", type=Path,
                         default=ROOT / "docs/prds/competitive-task-benchmarks")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check-contract", action="store_true",
+                      help="verify the FROZEN_HASHES pins against the contract on "
+                           "disk and exit; no report is generated")
+    mode.add_argument("--print-hashes", action="store_true",
+                      help="print the paste-ready FROZEN_HASHES block for the "
+                           "contract on disk and exit (the re-pin step)")
     args = parser.parse_args(argv)
     try:
+        if args.check_contract or args.print_hashes:
+            if args.print_hashes:
+                print(frozen_hashes_block(args.contract_dir))
+                return 0
+            load_contract(args.contract_dir)
+            print(f"frozen contract pins OK: {len(FROZEN_HASHES)} file(s) in "
+                  f"{args.contract_dir}")
+            return 0
+        if args.input is None or args.json is None or args.markdown is None:
+            parser.error("--input, --json and --markdown are required unless "
+                         "--check-contract or --print-hashes is used")
         paths = [args.input.resolve(), args.json.resolve(), args.markdown.resolve()]
         if len(set(paths)) != 3:
             raise ValidationError("input and output paths must be distinct")

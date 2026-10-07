@@ -96,14 +96,15 @@ capture runbook rather than capturing the whole display.
 
 ### Native unsafe review guard
 
-Both Cocoa and Win32 require an immediately adjacent, operation-specific
-`// SAFETY:` rationale for unsafe blocks and impls. Explain the relevant
-thread, handle/pointer lifetime and nullability invariants rather than writing
-a generic assertion of safety. CI checks adjacency:
+Every native backend (Cocoa, GTK, Win32) requires an immediately adjacent,
+operation-specific `// SAFETY:` rationale for unsafe blocks and impls. Explain
+the relevant thread, handle/pointer lifetime and nullability invariants rather
+than writing a generic assertion of safety. The bare invocation scans all three
+backends and fails if any fails, which is exactly what CI runs:
 
 ```bash
-python3 scripts/check_safety_comments.py
-python3 scripts/check_safety_comments.py --backend win32
+python3 scripts/check_safety_comments.py            # Cocoa + GTK + Win32
+python3 scripts/check_safety_comments.py --backend gtk
 python3 scripts/check_safety_comments.py --self-test
 ```
 

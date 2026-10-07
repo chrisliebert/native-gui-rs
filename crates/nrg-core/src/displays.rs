@@ -14,6 +14,7 @@
 //! DPI/monitor transitions surface as [`crate::UiEvent::DisplayChanged`]; the
 //! event payload is a fresh [`DisplayInfo`] for the window's current display.
 
+#[cfg(feature = "displays")]
 use std::fmt;
 
 /// Physical-pixel rectangle in virtual-desktop coordinates.
@@ -22,6 +23,7 @@ use std::fmt;
 /// non-negative for real displays (the constructor does not enforce it so
 /// tests and fixtures can model hostile data).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg(feature = "displays")]
 pub struct DisplayRect {
     /// Left edge in virtual-desktop pixels.
     pub x: i32,
@@ -33,6 +35,7 @@ pub struct DisplayRect {
     pub height: i32,
 }
 
+#[cfg(feature = "displays")]
 impl DisplayRect {
     /// Creates a rectangle from its top-left corner and size.
     pub const fn new(x: i32, y: i32, width: i32, height: i32) -> Self {
@@ -68,6 +71,7 @@ impl DisplayRect {
     }
 }
 
+#[cfg(feature = "displays")]
 impl fmt::Display for DisplayRect {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}x{}+{}+{}", self.width, self.height, self.x, self.y)
@@ -76,6 +80,7 @@ impl fmt::Display for DisplayRect {
 
 /// One display's portable metrics.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg(feature = "displays")]
 pub struct DisplayInfo {
     /// Stable identifier for the display within this backend session
     /// (Win32 derives it from the device name so it survives re-enumeration).
@@ -92,6 +97,7 @@ pub struct DisplayInfo {
     pub primary: bool,
 }
 
+#[cfg(feature = "displays")]
 impl DisplayInfo {
     /// Creates display metrics.
     pub fn new(
@@ -165,8 +171,10 @@ impl DisplayCapabilities {
 ///
 /// This is the shared half of the physical-to-logical input isomorphism
 /// (EVENT-009, B-526): the backend reports the scale through
-/// [`crate::Backend::widget_scale_factor`] and the app projects through
-/// [`crate::Ui::logical_pointer_projection`] before hit-testing.
+/// [`crate::Backend::widget_scale_factor`] and [`crate::Ui`] applies this to
+/// every pointer event it dispatches, so app code always receives logical
+/// coordinates. Call it directly for a raw position that did not come through
+/// [`crate::UiEvent::PointerMove`].
 pub fn logical_pointer_projection(x: f32, y: f32, scale: f64) -> (f32, f32) {
     let scale = scale.max(1.0) as f32;
     (x / scale, y / scale)

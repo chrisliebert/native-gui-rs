@@ -35,6 +35,12 @@ implementation) - a silent no-op that contradicts the library's no-silent-approx
 Either the Cocoa file-drop bridge is implemented in the implementation phases, or this method
 must return a typed `UnsupportedCapability` identifier until it is.
 
+**Implementation update (B-1036, 2026-10-07):** the Cocoa generic file-drop
+setter now returns `UnsupportedCapability("drag_file_drop")` on enable rather
+than silently accepting an inert flag. Disabling remains valid; this closes
+the refusal defect, not the native file-delivery phase. The source audit below
+is the historical design baseline.
+
 ## 2. Source audit - what exists today (verified symbols)
 
 | Area | Exists today | Where |
