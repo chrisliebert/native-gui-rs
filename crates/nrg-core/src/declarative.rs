@@ -69,6 +69,11 @@ impl<'a> Node<'a> {
         self
     }
 
+    /// Sets explicit logical-pixel layout dimensions.
+    ///
+    /// For windows, `render` also forwards both rounded dimensions to the
+    /// backend before presentation. They must round to positive `i32` values.
+    /// Other widget kinds retain flex-layout sizing.
     pub fn size(mut self, width: f32, height: f32) -> Self {
         self.style.size.width = Dimension::length(width);
         self.style.size.height = Dimension::length(height);
@@ -363,14 +368,39 @@ impl Button {
 /// margins across all supported backends (Mock, GTK4, Win32).
 pub trait DeclarativeUi {
     /// Renders a declarative [`Node`] tree into the `Ui` engine, creating and
-    /// attaching widgets, applying styles, and forwarding container spacing
-    /// and padding to native backend properties.
+    /// attaching widgets, applying styles, and forwarding explicit window
+    /// dimensions and container spacing/padding to native backend properties.
     fn render<'a>(&mut self, node: &mut Node<'a>) -> GuiResult<WidgetId>;
+}
+
+fn native_window_size(style: &Style) -> GuiResult<Option<(i32, i32)>> {
+    let dimension = |value: Dimension| match value.expand() {
+        taffy::style::ExpandedDimension::Length(length) => {
+            let rounded = f64::from(length.round());
+            if !rounded.is_finite() || rounded < 1.0 || rounded > f64::from(i32::MAX) {
+                return Err(crate::GuiError::Backend(
+                    "Window length dimensions must round to positive i32 values".to_owned(),
+                ));
+            }
+            Ok(Some(rounded as i32))
+        }
+        _ => Ok(None),
+    };
+    Ok(dimension(style.size.width)?.zip(dimension(style.size.height)?))
 }
 
 impl<B: Backend> DeclarativeUi for Ui<B> {
     fn render<'a>(&mut self, node: &mut Node<'a>) -> GuiResult<WidgetId> {
+        let window_size = if node.kind == WidgetKind::Window {
+            native_window_size(&node.style)?
+        } else {
+            None
+        };
         let id = self.create(node.kind, node.text.as_deref())?;
+
+        if let Some((width, height)) = window_size {
+            self.set_size(id, width, height)?;
+        }
 
         if let Some(id_out) = node.id_out.take() {
             *id_out = id;
@@ -1089,6 +1119,58 @@ macro_rules! __ngrs_menu_items {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn declarative_window_size_reaches_backend_before_show() {
+        let mut ui = Ui::new(crate::test_support::MockBackend::default());
+        let mut node = Window::new("Sized").size(1100.4, 760.6);
+        let window = ui.render(&mut node).unwrap();
+        assert_eq!(ui.widget(window).unwrap().size, Some((1100, 761)));
+        assert_eq!(ui.backend().created[&window].size, Some((1100, 761)));
+        assert_eq!(ui.backend().size_writes[&window], 1);
+        assert!(ui.backend().shown.is_empty());
+        ui.show(window).unwrap();
+        assert!(ui.backend().shown.contains(&window));
+    }
+
+    #[test]
+    fn declarative_window_invalid_length_does_not_create_widgets() {
+        for invalid in [0.0, -1.0, 0.1, f32::NAN, f32::INFINITY, i32::MAX as f32] {
+            for (width, height) in [(invalid, 760.0), (1100.0, invalid)] {
+                let mut ui = Ui::new(crate::test_support::MockBackend::default());
+                let mut output = WidgetId(999);
+                let mut node = Window::new("Invalid").size(width, height).bind_id(&mut output);
+                assert!(matches!(ui.render(&mut node), Err(crate::GuiError::Backend(_))));
+                assert_eq!(ui.widget_count(), 0);
+                assert!(ui.backend().created.is_empty());
+                drop(node);
+                assert_eq!(output, WidgetId(999));
+            }
+        }
+    }
+
+    #[test]
+    fn declarative_window_relative_sizes_and_child_lengths_keep_layout_semantics() {
+        let mut ui = Ui::new(crate::test_support::MockBackend::default());
+        let mut child = WidgetId(0);
+        let mut node = Window::new("Auto")
+            .child(Label::new("Child").size(80.0, 20.0).bind_id(&mut child));
+        let window = ui.render(&mut node).unwrap();
+        assert_eq!(ui.widget(window).unwrap().size, None);
+        assert_eq!(ui.widget(child).unwrap().size, None);
+        assert!(ui.backend().size_writes.is_empty());
+
+        let mut relative = Window::new("Relative").percent_size(0.8, 0.8);
+        let relative_window = ui.render(&mut relative).unwrap();
+        assert_eq!(ui.widget(relative_window).unwrap().size, None);
+        assert!(ui.backend().size_writes.is_empty());
+
+        let mut mixed = Window::new("Mixed");
+        mixed.style.size.width = Dimension::length(1100.0);
+        let mixed_window = ui.render(&mut mixed).unwrap();
+        assert_eq!(ui.widget(mixed_window).unwrap().size, None);
+        assert!(ui.backend().size_writes.is_empty());
+    }
 
     /// Every `WidgetKind` must be constructible through a declarative builder.
     #[test]
