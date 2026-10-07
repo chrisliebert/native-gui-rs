@@ -6121,6 +6121,22 @@ struct NativeTrayIcon {
 }
 
 impl MacosBackend {
+    /// Live AppKit client size of a window in logical pixels. Verification
+    /// hook; `None` for unknown ids and non-window widgets.
+    #[doc(hidden)]
+    pub fn native_window_content_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        let entry = self.widgets.get(&widget_id)?;
+        if entry.kind != WidgetKind::Window {
+            return None;
+        }
+        // SAFETY: Called on the AppKit main thread; the retained entry is an NSWindow with a live content NSView, and bounds returns NSRect.
+        let bounds: NSRect = unsafe {
+            let content: id = msg_send![entry.view, contentView];
+            msg_send![content, bounds]
+        };
+        Some((bounds.size.width.round() as i32, bounds.size.height.round() as i32))
+    }
+
     /// Live AppKit geometry of a widget's outer view, converted to the
     /// library's top-left coordinates inside its parent's content box:
     /// `(x, y, width, height)`. A verification hook for native contract

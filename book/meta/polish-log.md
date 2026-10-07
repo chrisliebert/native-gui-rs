@@ -2,6 +2,19 @@
 
 ## Maintenance updates
 
+### Declarative native Window sizing (2026-10-07 UTC, B-1059)
+
+- Chapter 8 and the reference now distinguish explicit Window length sizes
+  forwarded before show from layout-only child and relative dimensions.
+  Invalid rounded lengths fail before creation; CL-038 records the boundary.
+- Verified 20 declarative tests, 37 showcase tests, default/Cocoa examples and
+  targeted Clippy. A main-thread Cocoa contract reads actual client bounds
+  of 1100 by 760 both before and after show; an initial use of `native_frame`
+  correctly failed because that hook deliberately excludes Window, so the
+  final test uses a dedicated client-size readback rather than a proxy.
+- Chapter 8: 4,992 words / 16.6 pages; book: 117,728 words / 392.4 pages.
+  CSV workaround removal/capture and fresh GTK/Win32 evidence remain B-1055.
+
 ### Portable foundations and inventory closeout (2026-10-07 UTC, B-1058)
 
 - Chapters 17/18 and Appendix B now document shared/Mock window sessions,
