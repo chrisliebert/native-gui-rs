@@ -85,7 +85,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 7.9 | current |
+| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 8.6 | current |
 | 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.6 | current |
 
 ## Appendices
@@ -118,7 +118,7 @@ and the planned competitive task benchmark epic with required Tauri and
 large-grid proof-point scope
 (B-769/B-779/B-782; B-770-B-778, B-780/B-781, B-783-B-785):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-118,066 words ≈ **393.6 pages** (`python scripts/check_book.py --pages` is
+118,271 words ≈ **394.2 pages** (`python scripts/check_book.py --pages` is
 authoritative; re-measured 2026-10-07 after the EVENT-009 normalized pointer
 contract sync in Chapters 8/9/14/17 and Appendix B (B-1019), following the
 SAFETY-checker scope resync in Chapters 19/21, the toolbar accessible-name and
@@ -129,7 +129,8 @@ sync in Chapters 17/18 and Appendix B (B-1058), and the visualization and CSV
 menu additions (B-1044/B-1056), and declarative Window length-size forwarding
 in Chapter 8 (B-1059), native single-line grid cells in Chapter 21 (B-1052),
 and Mock RGBA resources and motion in Chapters 17/18 and Appendix B
-(B-1048/B-1050)). Per-chapter rows
+(B-1048/B-1050)) and package-aware MCP dispatch in Chapter 34 (B-1065).
+Per-chapter rows
 and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -152,9 +153,9 @@ Part IV and book totals were re-measured after the additions.
 | Part III | 104 | 74.7 |
 | Part IV | 68 | 64.0 |
 | Part V | 74 | 42.2 |
-| Part VI | 26 | 16.3 |
+| Part VI | 26 | 17.0 |
 | Appendices | 35 | 24.3 |
-| **Total** | **523** | **393.6** |
+| **Total** | **523** | **394.2** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
