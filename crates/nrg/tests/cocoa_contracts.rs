@@ -490,16 +490,24 @@ fn cocoa_calendar_native_setter_contract(ui: &mut Ui<MacosBackend>) {
         ui.set_calendar_selection_mode(calendar, CalendarSelectionMode::Range),
         Err(GuiError::UnsupportedCapability(_))
     ));
-    assert!(matches!(
-        ui.set_calendar_selection_mode(calendar, CalendarSelectionMode::Single),
-        Err(GuiError::UnsupportedCapability(_))
-    ));
     assert_eq!(
         ui.widget(calendar)
             .expect("calendar spec remains available")
             .calendar_selected_dates,
         vec![changed],
         "refused operations must not mutate shared Calendar state"
+    );
+    // B-914: NSDatePicker supports single selection natively, so Single is
+    // applied rather than refused - and applying a selection mode clears the
+    // selected-date list (Ui::set_calendar_selection_mode).
+    ui.set_calendar_selection_mode(calendar, CalendarSelectionMode::Single)
+        .expect("single selection mode is supported natively");
+    assert!(
+        ui.widget(calendar)
+            .expect("calendar spec remains available")
+            .calendar_selected_dates
+            .is_empty(),
+        "applying a selection mode clears the selected dates"
     );
     ui.remove(calendar).expect("remove calendar");
 }
