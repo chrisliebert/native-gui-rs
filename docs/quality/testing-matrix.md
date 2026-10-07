@@ -495,7 +495,9 @@ SQLite Explorer gets a screenshot of just the diagram).
   `NGRS_SHOWCASE_STEP=<id> <binary>` starts in that step's result state.
   `bash scripts/capture_macos_screenshots.sh --showcase` captures every step of
   every tour-enabled example into
-  `docs/screenshots/macos/showcase/<app>/<step>.png`. GTK and Win32 lanes are
+  `docs/screenshots/macos/showcase/<app>/<step>.png`; add
+  `--example <app> --step <id>` (repeatable) to re-capture single steps.
+  GTK and Win32 lanes are
   tracked by B-1042.
 - **Docs.** `python scripts/update_screenshot_gallery.py` renders
   [docs/showcase/](../showcase/README.md), one page per app with every action
