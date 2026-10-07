@@ -143,7 +143,14 @@ Event surface (`UiEvent`) relevant to widgets:
 - `DateChanged`
 - `LinkActivated`
 - `ProgressChanged`
-- `PointerDown`, `PointerMove`, `PointerUp` — Canvas pointer input with local coordinates and button identity.
+- `PointerDown`, `PointerMove`, `PointerUp` — Canvas pointer input. On return from
+  `Ui`, `x` and `y` are widget-local logical pixels at the 96-DPI baseline: the
+  shared event path divides backend coordinates by
+  `max(Backend::widget_scale_factor(widget_id), 1.0)` exactly once. That backend
+  method defaults to `1.0`; factors below `1.0` are identity. Use
+  `Ui::logical_pointer_projection` only for raw positions outside `UiEvent`s, not
+  for these already-normalized coordinates. Native-lane conformance remains under
+  B-1020.
 - `KeyDown`, `KeyUp` — raw keyboard input on any backend-owned widget with key name and modifier state (CAP-002c; was Canvas-only from B-058).
 - `Char` — committed text (direct typing or IME result), one event per commit. Standard text controls report IME commits too: Win32 reads the composition result string (B-228) and GTK observes the control's own input-method context instead of installing a second one.
 - `CompositionChanged` — IME preedit lifecycle: `Some(preedit)` while composing, one `None` when the composition ends.
@@ -272,6 +279,7 @@ Every widget carries portable accessibility metadata (CAP-001):
 - `Ui::accessibility(widget_id) -> Option<&AccessibilitySpec>` — read-only access to the metadata.
 - `WidgetSpec::with_accessible_name(...)` / `with_accessible_description(...)` — builders for declarative specs.
 - `AccessibilityState::of(&WidgetSpec)` derives `enabled`/`checked`/`selected` at announcement time; `AccessibleRole::default_actions()` reports the action vocabulary (`press`, `toggle`, `increment`, `decrement`, `expand`, `collapse`, `open`, `select`).
+- Tools inside a `Toolbar` are not widgets and carry no `AccessibilitySpec`; their per-tool announcement comes from `ToolSpec::accessible_label` / `ToolSpec::accessible_name()` instead (see [Toolbar](#toolbar)).
 - `Backend::post_accessible_notification(widget_id, notification)` posts a dynamic
   state or focus notification; `AccessibleNotification` includes value/text
   changes, focus changes, and text announcements. The trait default is a
@@ -552,7 +560,7 @@ does not imply every backend supports every option.
   - `selected_index`
   - `tab_items` (page labels; set at runtime with `Ui::set_tab_items`).
 - Common APIs:
-  - `Ui::set_selected_index(...)`
+  - `Ui::set_selected_index(...)` — an index at or past the last attached page is ignored on every lane (GTK `set_current_page`, Win32 `TCM_SETCURSEL`, Cocoa `selectTabViewItemAtIndex:`, which AppKit would otherwise raise `NSRangeException` for); attach the page before selecting it (B-1017)
   - `Ui::set_tab_items(tabs, &labels)` — labels follow attached pages in attach order
   - `Ui::attach(tabs, child_page_widget)`
   - `Ui::min_tabs_height(tabs)` / `Ui::tabs_min_height(tabs)` — resolves the dynamic minimum height floor for the tab strip
@@ -801,9 +809,14 @@ The captured frame is not evidence of every severity or modal state.*
 - Kind: `WidgetKind::Toolbar`
 - Purpose: a real tool strip with stable tool ids, replacing ad-hoc horizontal `Container` toolbars.
 - Key options: `toolbar_items` (`Vec<ToolbarItem>` — `ToolbarItem::Tool(ToolSpec { .. })` rows and `ToolbarItem::Separator` gaps, settable through the `WidgetSpec` builder or `Ui::set_toolbar_items`) and `toolbar_orientation` (`Horizontal` by default, `Vertical` where the lane supports it).
-- Model: `ToolId(u64)` is application-owned and never reused by the model, so a `ToolActivated` maps back to a command without title matching. `ToolSpec` carries `label`, `tooltip`, `icon` (an `IconRole`), `display` (`IconAndText`/`IconOnly`/`TextOnly`), `enabled`/`visible`, `checkable`/`checked`, `radio_group` (the id of the group's first member, which owns the group), and `dropdown`. Separators carry no state.
-- Common APIs: `Ui::set_toolbar_items(...)` (kind-guarded; validates unique ids and that every radio group is anchored on a checkable owner before anything is recorded, so a rejected list leaves the previous rows untouched), `Ui::set_toolbar_orientation(...)`, `Ui::update_tool(widget_id, tool_id, ToolUpdate { .. })` (patches label/tooltip/icon/display/enabled/visible/dropdown in place), and `Ui::set_tool_state(widget_id, tool_id, checked)` — the programmatic path, which applies radio exclusivity (checking a member unchecks its group peers), emits no events, and returns the tools whose state changed in toolbar order.
+- Model: `ToolId(u64)` is application-owned and never reused by the model, so a `ToolActivated` maps back to a command without title matching. `ToolSpec` carries `label`, `accessible_label` (the optional assistive-technology name, resolved by `ToolSpec::accessible_name()`), `tooltip`, `icon` (an `IconRole`), `display` (`IconAndText`/`IconOnly`/`TextOnly`), `enabled`/`visible`, `checkable`/`checked`, `radio_group` (the id of the group's first member, which owns the group), and `dropdown`. Separators carry no state.
+- Common APIs: `Ui::set_toolbar_items(...)` (kind-guarded; validates unique ids and that every radio group is anchored on a checkable owner before anything is recorded, so a rejected list leaves the previous rows untouched), `Ui::set_toolbar_orientation(...)`, `Ui::update_tool(widget_id, tool_id, ToolUpdate { .. })` (patches `label`/`accessible_label`/`tooltip`/`icon`/`display`/`enabled`/`visible`/`dropdown` in place; `None` leaves a field untouched, so *clearing* one means sending a fresh `ToolbarItem` list through `set_toolbar_items`), and `Ui::set_tool_state(widget_id, tool_id, checked)` — the programmatic path, which applies radio exclusivity (checking a member unchecks its group peers), emits no events, and returns the tools whose state changed in toolbar order.
 - Events: `UiEvent::ToolActivated { tool_id }` for a plain tool, `UiEvent::ToolToggled { tool_id, checked }` for a user toggle (one event per changed tool, so switching a radio group reports the uncheck and the check), `UiEvent::ToolDropdown { tool_id }` (the app composes the menu with the existing menu API), `UiEvent::ToolHovered { tool_id: Option<ToolId> }` (capability-gated hot-item tracking), and `UiEvent::ToolContext { tool_id }` for a right-click. A click produces exactly one of activated/toggled/dropdown, and a disabled or hidden tool consumes it silently.
+- Accessible names (DEFENSE2-003, B-412): individual tools are not widgets, so they do not carry a `WidgetId` or an `AccessibilitySpec`. Set the announcement on the tool itself with `ToolSpec::with_accessible_label(name)` (or patch it later with `ToolUpdate::with_accessible_label(name)`) and read the resolved string back with `ToolSpec::accessible_name()`, whose fallback order is fixed so every lane announces the same text:
+  1. `accessible_label` when it is set and not blank;
+  2. otherwise the visible `label` when it is not blank — the visible text doubles as the accessible name;
+  3. otherwise `tool <id>` (for example `tool 7` for `ToolId(7)`), so an icon-only tool with no label still announces something stable instead of reaching a screen reader unlabelled.
+  The result is never empty. This resolver lives in the shared model; the native lanes that still build their tool buttons from `label` alone are tracked in B-1009.
 - Icons & display modes: `ToolSpec.icon` resolves through the art provider
   (`IconRole`, `IconSize::Small`, active theme). `IconAndText` shows both;
   `IconOnly` keeps the label as a tooltip; `TextOnly` ignores the icon. A tool
@@ -1037,7 +1050,7 @@ shows text overlapping column boundaries, tracked as B-670.*
 - Key options: `CanvasScene { logical_width, logical_height, primitives }` plus an optional `CanvasSurface` raster layer (PA-101a).
 - Primitive types: `Rect`, `Line`, `Text`, and `Image` placeholders.
 - Common APIs: `Ui::set_canvas_scene(...)`, `Ui::set_canvas_surface(...)` (RGBA8 surface painted beneath the scene; transparent pixels show the canvas background).
-- Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, `KeyUp`, `Char` (IME commit and direct typing), and `CompositionChanged` (IME preedit lifecycle).
+- Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, `KeyUp`, `Char` (IME commit and direct typing), and `CompositionChanged` (IME preedit lifecycle). Pointer `x`/`y` arrive at the application as widget-local logical pixels (96-DPI), projected once by `Ui` using the backend's scale factor; the default factor is `1.0`. Native-lane conformance remains under B-1020.
 - Example consumers: [WYSIWYG Designer](../../apps/nrg-examples/examples/gui_wysiwyg_editor.rs)
   (editor overlays) and [Paint](../../apps/nrg-examples/examples/gui_paint.rs) (raster surface).
 - Backend coverage: Mock stores the scene; GTK draws it through Cairo (a backend-injected white background and grid are scheduled for removal in B-202); Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NRGCanvasView` `drawRect:` override (B-191). A `CanvasSurface` raster layer (PA-101a, B-272) composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present; Linux CI lane pending) and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
@@ -1054,18 +1067,22 @@ shows text overlapping column boundaries, tracked as B-670.*
 - Capability: Application-level notification area / system status bar icon service (CAP-006, CAP-007, B-920, B-957, B-958).
 - Architecture: System tray icons are owned directly by `Ui<B>` outside the hierarchical layout tree; they do not have a `WidgetId` and do not participate in Taffy layout.
 - Key specification: `TrayIconSpec { id, tooltip, menu, visible, icon_bytes }`.
+- Icon encoding contract: `icon_bytes` is one shared payload, not a per-lane format. Its portable shape is a **square straight-alpha RGBA raster** — `side * side * 4` bytes in row-major order, the same layout as `StockIcon` (CAP-006 section 4.3); Win32 consumes exactly that shape and premultiplies it into a `HICON`. A lane whose native image loader recognises container formats may *additionally* accept an **encoded image** (Cocoa sniffs PNG, TIFF, ICNS, JPEG, GIF, BMP and the ISO base media `ftyp` family and hands the bytes to `NSImage`). A payload that fits neither shape is refused with a typed error rather than silently replaced by default art, and `None` leaves the icon on the platform default image. Cocoa also premultiplies the raster, mirroring the canvas surface path.
 - Common APIs:
-  - `Ui::create_tray_icon(&mut self, tooltip: &str) -> GuiResult<TrayIconId>`
+  - `Ui::create_tray_icon(&mut self, tooltip: &str) -> GuiResult<TrayIconId>` — creates a visible icon on the platform default image.
+  - `Ui::create_tray_icon_with_icon(&mut self, tooltip: &str, icon_bytes: Vec<u8>) -> GuiResult<TrayIconId>` — the same call with pixels attached to `TrayIconSpec::icon_bytes` (CAP-006, B-988). A lane that cannot decode the payload fails the call.
   - `Ui::destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()>`
   - `Ui::set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()>`
   - `Ui::set_tray_icon_menu(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()>`
   - `Ui::set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()>`
-- Events: Menu items bound to the tray icon dispatch the portable `UiEvent::MenuItemSelected { menu_id, item_id }`.
+  - `Ui::set_tray_icon_icon(&mut self, id: TrayIconId, icon_bytes: Option<Vec<u8>>) -> GuiResult<()>` — replaces the icon pixels using the same encoding contract, or restores the platform default image with `None`. The stored specification is updated only after the lane accepted the payload, so a lane that cannot swap pixels returns `GuiError::UnsupportedCapability("tray_icon")` and leaves the icon (and its spec) unchanged.
+  - `Ui::tray_icon(id) -> Option<&TrayIconSpec>` / `Ui::tray_icons() -> &HashMap<TrayIconId, TrayIconSpec>` — read-only inspection of the registered icons.
+- Events: Menu items bound to the tray icon dispatch the portable `UiEvent::MenuItemSelected { menu_id, item_id }` through the ordinary menu path (an existing `MenuId` is reused; there is no parallel tray menu tree). A plain click on an item with no menu dispatches `UiEvent::Clicked` — a tray icon is not a widget, so the shared event carries the tray id in the `widget_id` slot (`WidgetId(tray_id.get())`), which is the mapping both the GTK `StatusNotifierItem.Activate` handler and the Cocoa `NSStatusItem` button action use. `TrayEvent` (`Clicked`/`DoubleClicked`/`RightClicked`) and `TrayIconId` describe the same interactions in the shared model for lanes that report them directly.
 - Backend coverage:
-  - **MockBackend**: Complete deterministic lifecycle and inspection state (`tray_icons` map; functional contract test `functional_tray_icon_lifecycle_and_mock_contract`).
-  - **Linux GTK4**: FreeDesktop D-Bus `org.kde.StatusNotifierItem` registration with session watcher detection; gracefully returns typed `Err(GuiError::UnsupportedCapability("status_notifier_item"))` when running headless or without an SNI host (`gtk_system_tray_contracts`).
-  - **Windows Win32**: `Shell_NotifyIconW` integration with explorer restart recovery planned (B-920).
-  - **macOS Cocoa**: `NSStatusItem` / `NSStatusBar` integration planned (B-920).
+  - **MockBackend**: Complete deterministic lifecycle and inspection state (`tray_icons` map; functional contract test `functional_tray_icon_lifecycle_and_mock_contract`) and the only lane implementing the pixel-update path `Backend::set_tray_icon_icon`.
+  - **Linux GTK4**: FreeDesktop D-Bus `org.kde.StatusNotifierItem` registration with session watcher detection; gracefully returns typed `Err(GuiError::UnsupportedCapability("status_notifier_item"))` when running headless or without an SNI host (`gtk_system_tray_contracts`). The status item is built without reading `icon_bytes`, so GTK tray icons stay on default art and pixel updates refuse (B-1007).
+  - **Windows Win32**: `Shell_NotifyIconW`/`NOTIFYICONDATAW` against a hidden tray host window — `NIM_ADD` → `NIM_SETVERSION(4)` → `NIF_SHOWTIP`, tooltip/visibility via `NIM_MODIFY`, `NIM_DELETE` plus `HICON` teardown on destroy and drop, straight-alpha RGBA → premultiplied-BGRA `HICON`, portable `MenuId` popups through `TrackPopupMenuEx`, and `TaskbarCreated` re-add recovery (B-979). Create-with-icon lands here; the pixel-update path is not implemented (B-1007), and Explorer runtime evidence stays host/CI-gated (B-978).
+  - **macOS Cocoa**: `NSStatusItem`/`NSStatusBar` with an existing `MenuId` attached as the item's `NSMenu` (menu reuse — selections dispatch the shared `UiEvent::MenuItemSelected`), tooltip and `visible` mapped onto the item, and explicit `removeStatusItem:` teardown on removal and drop; `icon_bytes` is decoded as an encoded container or a square straight-alpha RGBA raster (B-980). Create-with-icon lands here; the pixel-update path is not implemented (B-1007), and AppKit runtime evidence stays host/CI-gated (B-978).
 - Example: [gui_tray_icon.rs](../../apps/nrg-examples/examples/gui_tray_icon.rs) (demonstrates tray creation, tooltip counter updates, context menu actions, and minimize-to-tray flow).
 
 ## Try a widget

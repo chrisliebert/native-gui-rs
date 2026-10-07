@@ -7,16 +7,38 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Bounded-run support (B-1005): `nrg_core::autoclose` exposes the environment
+  parser and `Autoclose` budget, while `Ui::run_bounded` and
+  `Ui::run_bounded_with` return `RunStop::{WindowClosed, Exit, TimedOut}` so
+  capture and smoke hosts can distinguish normal completion from an elapsed
+  budget without killing the app.
 - System Tray native parity (B-979, B-980): Win32 implements CAP-006 in a new `crates/nrg-win32/src/tray.rs` on `Shell_NotifyIconW`/`NOTIFYICONDATAW` (hidden tray host window, `NIM_ADD` -> `NIM_SETVERSION(4)` -> `NIF_SHOWTIP`, tooltip/visibility via `NIM_MODIFY`, `NIM_DELETE` plus `HICON` teardown on destroy and `Drop`, RGBA8 -> premultiplied-BGRA icon conversion, `MenuId` popup through `TrackPopupMenuEx` mapped to `UiEvent::MenuItemSelected`, `NIN_SELECT`/`WM_LBUTTONUP`/`WM_LBUTTONDBLCLK` to `Clicked`/`Activated`, and `TaskbarCreated` re-add recovery), and Cocoa implements the same contract with `NSStatusItem`/`NSMenu` in `crates/nrg-cocoa/src/lib.rs`. Both are cross-compile verified; AppKit and Explorer runtime evidence stays host/CI-gated (B-978).
 - Cocoa data-grid formatting and editing parity (B-874): cell `GridCellAttr` background/text colour, alignment and bold/italic/point-size now draw in the `NRGTableBridge` hook, and an AppKit in-place editor gated to `GridCellEditor::Text` commits through `DataGridModel::set_value_at` + `UiEvent::GridCellEditingFinished` + repaint, matching the precedence the Mock/GTK/Win32 backends already use.
 - Backlog archive invariant (B-985): `scripts/check_backlog.py` gained a default-on `check_archive()` (archived rows must be `done` or an explicit `gated` marker naming a closing lane) with fixtures in `scripts/check_backlog_test.py`, so a non-completed row can no longer hide in `docs/archive/backlog-archive.md`.
-- SAFETY-comment coverage widened (B-991): `scripts/check_safety_comments.py` now scans each backend crate's whole `src/**/*.rs` tree (Cocoa by default, Win32 via `--backend win32`), reports every offending file separately, and fails closed when discovery finds nothing.
+- SAFETY-comment coverage widened (B-991, B-997): `scripts/check_safety_comments.py` now scans each backend crate's whole `src/**/*.rs` tree, registers GTK alongside Cocoa and Win32, and scans **every** backend when `--backend` is omitted (`--backend {cocoa,gtk,win32}` narrows it, `--all` states the default), so the existing CI step enforces all three; it reports every offending file separately and fails closed when discovery finds nothing.
 
 ### Changed
+- Pointer event coordinates are normalized by the shared core (EVENT-009, B-526):
+  `Ui` divides each backend-provided `PointerDown`/`PointerMove`/`PointerUp`
+  coordinate by `max(Backend::widget_scale_factor(widget_id), 1.0)` before
+  returning it, so applications receive widget-local logical pixels at the
+  96-DPI baseline. The backend scale method defaults to `1.0`; factors below
+  `1.0` are identity. `Ui::logical_pointer_projection` remains for raw
+  positions outside the event stream, not for returned events. Native-lane
+  conformance and host-gated evidence remain under B-1020.
 - Gallery hygiene (B-967, B-977): deleted 73 byte-identical root-level duplicates under `docs/screenshots/windows/` (7.39 MiB) and removed both writers that recreated them - the root save/copy sites in `scripts/capture_windows_screenshots.ps1` and the lane-root write in `crates/nrg/tests/e2e_gallery_scenarios.rs::test_seed_windows_gallery_captures`; canonical `apps/` and `widgets/` copies are unchanged.
 - Linux gallery coverage (B-968, B-972): re-shot six assets that no longer matched current code (`gui_calendar_planner`, `gui_download_manager`, `gui_folder_watcher`, `gui_process_monitor`, `gui_spreadsheet`, `gui_taborder`), captured ten previously-pending cells including `gui_tray_icon`, and extended `scripts/capture_linux_screenshots.sh`'s app list; Linux coverage is now 71/73.
 
 ### Fixed
+- Tray example bounded runs (B-1021): `gui_tray_icon` now honors
+  `NGRS_TRAY_ICON_AUTOCLOSE_MS` with the generic example-budget fallback,
+  exiting through its existing tray cleanup instead of requiring a capture
+  script to terminate it.
+- Benchmark fixture relocation (B-1024): the reporter and runner suites now
+  resolve the repository root from their workspace paths. The runner explicitly
+  skips Linux-only process instrumentation elsewhere and tests non-Linux
+  refusal without launching a child; reporting has 29 passing fixtures.
+- Cocoa `Tabs` aborted the process on an out-of-range selected index (B-1017): `MacosBackend` passed the index straight to `-[NSTabView selectTabViewItemAtIndex:]` from both `create_widget` and `set_selected_index`, so AppKit raised `NSRangeException` where Rust cannot unwind and the run died with `fatal runtime error: Rust cannot catch foreign exceptions` (SIGABRT) — the crash behind the `gui_multi_state_tabs` macOS "quit unexpectedly" dialog and its `in-development` gallery cell. Both entry points now bounds-check against `numberOfTabViewItems` and ignore an impossible index, matching GTK `set_current_page` and Win32 `TCM_SETCURSEL`, with a Cocoa unit test pinning it; `gui_multi_state_tabs`/`mock_multi_state_tabs` and the `nrg-mock` gallery scenario now attach one page per tab (the documented `gui_preferences` pattern) instead of labelling a page-less tab view, so the demo renders its three tabs on every lane and the macOS cell captures.
 - `crates/nrg` was missing the `objc2` dev-dependency, so `crates/nrg/tests/cocoa_contracts.rs` could not compile for any macOS target and the `cocoa-macos` CI cell was red (B-986).
 - Win32 `unsafe` sites without an adjacent `// SAFETY:` rationale left the CI hygiene step red at HEAD (B-984); `scripts/check_all.py` now also runs the `--backend win32` checker, so the local suite enforces what CI enforces.
 - Backlog tooling could not address ids past `B-999`: `ngrs-mcp`'s row parser matched exactly five characters, so the append allocator kept re-minting `B-1000`, and `check_backlog.py` / `archive_backlog_done.py` / `check_claims.py` used `B-\d{3}`, which made 4-digit rows invisible to every check. All four sites now accept three-or-more digits and two regression fixtures pin the behaviour (wave-28 coordinator).
@@ -674,7 +696,16 @@ The format is based on Keep a Changelog.
   - CAP-004c system light/dark theme detection, change events, and capability reporting (`docs/decisions/cap-004c-system-theme-detection-contract.md`): 10 sections specifying `ThemeCapabilities` discovery model (system_detection, change_events), informational non-coercive semantics for `UiEvent::ThemeChanged`, Win32 registry `AppsUseLightTheme` and `WM_SETTINGCHANGE` bridge, GTK4 `GtkSettings` and XDG Desktop Portal bridges, macOS `NSApp.effectiveAppearance` and `NSDistributedNotificationCenter` observer, deterministic hermetic Mock injection protocol, broadcast deduplication without polling, and 15 normative conformance scenarios (`CAP-THM-001`..`CAP-THM-015`).
 
 ### Changed
-- Physical-to-logical pointer projection (EVENT-009, B-526): `PointerMove`/`PointerDown`/`PointerUp` arrive in physical pixels on Win32 (Per-Monitor v2) while Taffy hit-tests in logical pixels, so a scaled display drifted the pointer off its logical target. The shared model now inverts the OS scaling matrix on demand: a pure `logical_pointer_projection(x, y, scale)` in `src/displays.rs` (divides by the scale, floored at 1.0 so sub-100% hosts stay the identity), a `Backend::widget_scale_factor(widget_id)` trait method (default identity; Win32 reports `GetDpiForWindow / 96`, Mock reports the primary display's `scale_factor`), and `Ui::logical_pointer_projection(widget_id, x, y)` that composes the two. The projection is a caller opt-in, not a normalized event coordinate — GTK4 gestures already emit logical pixels, so the projection is a no-op there, and normalizing the incoming event coordinates inside the backend is the follow-up this API does not yet perform. Evidence: three unit tests on the pure function (125/150/200% plus hostile sub-1.0 clamps), a Mock functional round-trip (`functional_logical_pointer_projection_round_trips_on_mock`), and the Win32 runtime test `win32_logical_pointer_projection_inverts_display_scale` (asserts the live `GetDpiForWindow` scale and the inverted pointer against real native state). Docs: `docs/reference/architecture.md` (coordinate-space isomorphism) and `docs/decisions/cap-016-multi-monitor-dpi-contract.md` (gap #4) synced.
+- Physical-to-logical pointer projection (EVENT-009, B-526): added
+  `logical_pointer_projection(x, y, scale)`,
+  `Backend::widget_scale_factor(widget_id)` (default `1.0`), and
+  `Ui::logical_pointer_projection(widget_id, x, y)` for projecting a raw
+  physical position into logical space. B-1019 then made the conversion
+  automatic for every `PointerDown`/`PointerMove`/`PointerUp` returned by
+  `Ui`: `x`/`y` are divided by `max(widget_scale_factor, 1.0)` and delivered as
+  widget-local logical pixels at the 96-DPI baseline. The public projection
+  helper remains for raw positions outside `UiEvent`; applying it to an event
+  would divide twice. Native-lane conformance remains tracked by B-1020.
 - Consolidated project scope and execution around native desktop applications: obsolete roadmap rows, planning documents, implementation references, and capture tooling were retired. Screenshot evidence follows the Windows, Linux, and macOS lanes, and capacity is aligned to workstation control fidelity.
 - Documentation consolidation and layout (B-587, B-588): the root `docs/` folder was organized into topical subdirectories (`reference/`, `roadmaps/`, `quality/`, `business/`, `defense/`, `platforms/`, `guides/`, `design/`, `prds/`, `audits/`, `benchmarks/`, `decisions/`, `archive/`). The remaining root files (`widget-reference.md`, `widget-expansion-roadmap.md`, `claim-evidence-ledger.md`) were moved to their respective folders and all internal links, generator scripts (`update_screenshot_gallery.py`, `check_claims.py`), and external references were updated to match. The root `docs/README.md` acts as the organized index hub.
 - Examples index renamed for clarity (B-591): `docs/example-gallery.md` is now `docs/examples-index.md`, matching the page's established "Examples Index" title and ending the filename-level confusion with the visual `docs/screenshot-gallery.md`. The gallery generator owns the new path (`--examples-index-out`, `widget_doc` links) and its regenerated manifest and gallery point at it; the DX checker, README, docs hub, guides, prd, claim ledger, starter template, gallery-review skill, MCP authoring notes, and book meta/chapters are retargeted (historical ledgers keep the old name). Verified: `update_screenshot_gallery.py --verify` PASS, `check_dx_metrics.py --run` 0 issues, `check_book.py` 0 issues (267.1 pp), `check_claims.py` 22/0, `check_mojibake.py` clean, `check_backlog.py` 0 issues, `cargo test` PASS, `cargo check --examples` PASS, `cargo check -p ngrs-mcp` PASS.

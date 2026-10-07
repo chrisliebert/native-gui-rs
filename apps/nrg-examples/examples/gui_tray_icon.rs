@@ -140,8 +140,15 @@ fn main() {
         }
     };
 
+    // Keep tray actions and cleanup on the same path for manual and bounded runs.
+    let autoclose = platform_backend::Autoclose::from_env();
     let mut running = true;
     while running {
+        if autoclose.expired() {
+            autoclose.report();
+            break;
+        }
+
         let mut trigger_ping = false;
         let mut trigger_toggle = false;
         let mut trigger_hide = false;
