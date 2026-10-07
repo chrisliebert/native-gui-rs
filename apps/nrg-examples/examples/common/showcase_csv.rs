@@ -160,12 +160,12 @@ amount, close date, and owner. Company names contain quoted commas, and three bl
                 id: "validate",
                 title: "Validate a column",
                 trigger: "Validate",
-                description: "Required, number, and date checks on the amount column flag the blank and TBD amounts.",
+                description: "Validate counts blanks once and applies the type the column fits (number here), flagging the 3 blank amounts and the TBD one.",
                 script: |app| {
                     let ids = ids(app);
                     with(imported(app), [Input::GridCell(ids.grid, 2, AMOUNT), Input::Click(ids.validate_button)])
                 },
-                expect: Some(Expect { widget: status, contains: "Validation:" }),
+                expect: Some(Expect { widget: status, contains: "4 data check issue(s) on column 6 (3 blank, 1 not a number)" }),
             },
             Step {
                 id: "apply-cell",

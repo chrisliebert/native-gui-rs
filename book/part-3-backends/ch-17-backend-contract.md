@@ -378,54 +378,37 @@ skill's checklist (Chapter 23) is the per-widget version of the same process.
 
 ## The method inventory, compressed
 
-A field guide to the trait's surface at the tracked version, by group and method
-name — useful as a checklist when adapting a new toolkit, and as a map of where to
-look when a lane misbehaves:
+The authoritative group table is attached to `Backend` in
+`crates/nrg-core/src/ui.rs`: seventeen groups, 144 declared methods plus the
+associated native-handle type and inherited text measurement. Its printed
+counter anchors real declarations, not occurrences inside its own documentation.
+`backend_inventory_matches_declarations_and_group_totals` checks both the
+declared count and the sum of the group table.
 
-- **Construction/composition (9):** `create_widget`, `add_child`, `reparent`,
-  `show`, `hide`, `remove`, `set_enabled`, `activate`, `natural_size`.
-- **Property setters (26):** `set_text`, `set_label_alignment`, `set_label_wrap`,
-  `set_checked`, `set_value`, `set_range`,
-  `set_step`, `set_selected_index`, `set_selected_indices`, `set_tab_items`,
-  `set_size`, `set_position`, `set_background_color`, `set_alert_level`,
-  `set_image_source`, `set_image_fit`\*, `set_file_chooser_mode`\*,
-  `set_date_value`, `set_link_url`, `set_container_direction`,
-  `set_container_scroll`, `set_tooltip`, `set_row_drag`, `set_file_drop_target`,
-  `set_split_ratio`-class additions as they land, plus kind-guarded cousins added per
-  widget wave (Chapter 23).
-- **Content (8):** `set_data_list_items`, `set_data_grid_rows`,
-  `set_data_grid_model`, `set_data_grid_row_height`, `set_data_grid_col_width`,
-  `set_data_grid_frozen_panes`, `set_data_grid_selection`, `set_tree_items`.
-- **Menus (6):** `create_menu`, `add_submenu`, `create_menu_item`,
-  `attach_menu_to_window`, `attach_context_menu`, `set_menu_item_enabled`\*.
-- **Dialogs & clipboard & data dir (5):** `show_confirm_dialog`,
-  `set_close_guard`\*, `set_clipboard_text`, `clipboard_text`, `data_dir`.
-- **Focus/theme/a11y/art (11):** `set_focus`\*, `set_focusable`\*,
-  `set_accessible_name`\*, `set_accessible_description`\*, `set_theme`\*,
-  `set_theme_override`\*, `clear_theme_overrides`\*, `theme_capabilities`,
-  `system_theme_mode`, `art_capabilities`, `native_stock_icon`\*.
-- **Canvas/GPU (6):** `set_canvas_scene`, `set_canvas_surface`\*,
-  `draw_demo_cube`, `native_handle`, `create_gpu_fallback`\*,
-  `gpu_surface_capabilities`.
-- **Events/tasks/advanced (4):** `poll_event`, `wait_event`, `wake_handle`,
-  `host_advanced_control`\*.
+Use the table to choose a path, then trace a representative method:
 
-\* = carries a default that either answers a capability query or refuses
-with `UnsupportedCapability` until a lane provides a real implementation (the
-taxonomy above). The unmarked methods are the universal floor: a lane that cannot
-answer these is not a lane yet.
+- **Lifecycle and geometry:** follow `create_widget`, `show`, `set_size` and
+  `set_layout_size`; computed layout and imperative geometry need different
+  application rules.
+- **Data and menus:** follow `set_data_grid_model` for virtualized content and
+  `insert_menu_item`/`remove_submenu` for live menu mutation.
+- **Window and drag extensions:** start at `window_capabilities` or
+  `drag_capabilities`, then compare the option setter and its typed default.
+- **Timing and events:** follow `start_widget_timer`, `cancel_timer`,
+  `poll_event` and `wait_event`; lifetime cleanup is as important as delivery.
+- **Native evidence:** inspect the relevant screenshot/E2E adapter separately;
+  a Mock implementation of the same trait does not prove native input or pixels.
 
-Two review habits fall out of the inventory: when a PR adds a method, ask which
-column of this list it joins and which archetype it defaults to; when a lane
-reports "something is off", the group name tells you which RPC path to trace
-first.
+When you add a method, update its group and the count in the same change. When a
+lane misbehaves, the group identifies the seam to trace without relying on a
+second, manually numbered list in the book.
 
 ## Summary
 
 - The `Backend` trait is the complete, static list of what a platform can do; the
   shared model is platform-free because nothing escapes through a side door.
-- Eight method groups: construction, setters, content, menus, dialogs/clipboard/data
-  dir, focus/theme/a11y/art, canvases, events/tasks.
+- Seventeen method groups have a mechanically checked inventory on the trait;
+  window, MIME drag and timer extensions currently have Mock-only producers.
 - Default implementations come in exactly three flavors: delegate/no-op, capability
   query, and refusing setter — choose by asking whether silence would be noticed.
 - Guards, typed errors, resource release, and "no second source of truth" are the
@@ -440,11 +423,12 @@ first.
 2. Trace `set_selected_indices` from `Ui` through the Win32 and GTK implementations
    in one of the backend crates (`crates/nrg-mock`, `crates/nrg-win32`, `crates/nrg-gtk`, `crates/nrg-cocoa`). Identify the kind guard, the state update, and the native call
    in each.
-3. Sketch (on paper) the arms a `create_widget` match needs for the 30 `WidgetKind`
+3. Sketch (on paper) the arms a `create_widget` match needs for the 32 `WidgetKind`
    variants on a toolkit of your choice. Then compare against the GTK mapping table
    in the `add-widget` skill and count what you forgot.
 
 *Sources:* `crates/nrg-core/src/ui.rs` (`pub trait Backend`), `crates/nrg-core/src/error.rs`,
+`crates/nrg-core/src/windowing.rs`, `crates/nrg-core/src/drag.rs`, `crates/nrg-core/src/timer.rs`,
 `docs/guides/backend-development.md`, `docs/roadmaps/widget-expansion-roadmap.md`.
 
 **Next:** [Chapter 18 — The Mock Backend](ch-18-mock-backend.md) →
