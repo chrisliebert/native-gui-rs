@@ -111,6 +111,16 @@ class SurfaceTests(unittest.TestCase):
 
 
 class RenderTests(unittest.TestCase):
+    def test_real_template_explicitly_selects_consumed_modules(self) -> None:
+        repo = Path(__file__).resolve().parents[1]
+        manifest = (repo / check_dx_metrics.MANIFEST).read_text(encoding="utf-8")
+        rendered = check_dx_metrics.render_manifest(manifest, repo)
+        original_dep = check_dx_metrics.tomllib.loads(manifest)["dependencies"]["nrg"]
+        rendered_dep = check_dx_metrics.tomllib.loads(rendered)["dependencies"]["nrg"]
+        self.assertIs(original_dep["default-features"], False)
+        self.assertTrue({"mock", "routes"} <= set(original_dep["features"]))
+        self.assertEqual(rendered_dep["features"], original_dep["features"])
+
     def test_manifest_renders_canonical_nrg_dependency(self) -> None:
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
