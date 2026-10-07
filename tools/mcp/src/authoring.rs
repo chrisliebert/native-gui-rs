@@ -1411,8 +1411,14 @@ mod tests {
         assert_eq!(payload["title"], "Download Manager");
         let files = payload["files"].as_array().unwrap();
         assert_eq!(files.len(), 2);
-        assert_eq!(files[0]["path"], "apps/nrg-examples/examples/gui_download_manager.rs");
-        assert_eq!(files[1]["path"], "apps/nrg-examples/examples/mock_download_manager.rs");
+        assert_eq!(
+            files[0]["path"],
+            "apps/nrg-examples/examples/gui_download_manager.rs"
+        );
+        assert_eq!(
+            files[1]["path"],
+            "apps/nrg-examples/examples/mock_download_manager.rs"
+        );
         let gui = files[0]["content"].as_str().unwrap();
         assert!(
             gui.contains("app::run("),
@@ -1422,6 +1428,16 @@ mod tests {
         assert!(gui.contains("Some(\"Download Manager\")"), "{gui}");
         let mock = files[1]["content"].as_str().unwrap();
         assert!(mock.contains("mock_download_manager PASS"), "{mock}");
+        assert!(gui.contains("apps/nrg-examples/examples/common/download_manager_core.rs"));
+        assert_eq!(
+            payload["verification"],
+            json!([
+            "python scripts/check_example_coverage.py",
+            "cargo check -p nrg-examples --examples",
+            "cargo run -p nrg-examples --example mock_download_manager",
+            "cargo run -p nrg-examples --features <host-backend> --example gui_download_manager"
+        ])
+        );
 
         let runners: Vec<&str> = payload["runner_checklist"]
             .as_array()
@@ -1484,6 +1500,29 @@ mod tests {
         assert!(pairs.contains(&"widget_demo_tool"), "pairs: {pairs:?}");
         assert_eq!(parity["gui_only"], json!([]));
         assert_eq!(parity["mock_only"], json!([]));
+        let plan: Value = serde_json::from_str(
+            &server
+                .call_tool(
+                    "verification_plan",
+                    &json!({
+                        "changed_paths": payload["files"].as_array().unwrap().iter()
+                            .map(|file| file["path"].clone()).collect::<Vec<_>>()
+                    }),
+                )
+                .expect("plan scaffolded workspace paths"),
+        )
+        .unwrap();
+        let run = plan["lanes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|lane| lane["id"] == "example_run:mock_widget_demo_tool")
+            .expect("scaffolded mock example is dispatchable");
+        assert_eq!(
+            run["command"],
+            "cargo run -p nrg-examples --example mock_widget_demo_tool"
+        );
+        assert_eq!(plan["paths_without_lanes"], json!([]));
 
         // Re-running against the same repo reports the files as existing.
         let (_, second) = {

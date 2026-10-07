@@ -14,7 +14,7 @@ Backlog items: **B-281 (MCP-001)** protocol core, **B-282 (MCP-002)**
 serialized backlog coordination, **B-283 (MCP-003)** verification routing
 and execution, and **B-284 (MCP-004)** authoring and scaffolding, from
 `docs/spikes/mcp-development-acceleration.md`. The protocol core was proven
-by the `examples/mcp_stdio_prototype.rs` spike (B-280); this crate is its
+by the `apps/nrg-examples/examples/mcp_stdio_prototype.rs` spike (B-280); this crate is its
 production home.
 
 ## Quickstart
@@ -125,7 +125,7 @@ to the checkout that contains this crate). The first three are read-only; the
 | Tool | Arguments | Returns |
 | --- | --- | --- |
 | `widget_catalog` | none | `count` + `kinds` — the portable widget kinds, read from `nrg::abstractable_widget_types`. |
-| `example_parity` | none | `gui_count`, `mock_count`, `pair_count`, `pairs`, `gui_only`, `mock_only` — `examples/` twin coverage. |
+| `example_parity` | none | `gui_count`, `mock_count`, `pair_count`, `pairs`, `gui_only`, `mock_only` — `apps/nrg-examples/examples/` twin coverage. A missing directory is an I/O error, not empty coverage. |
 | `backlog_query` | `id`, `status` (`open`/`claimed`/`done`), `priority` (`P0`–`P3`), `limit` (1–200) | `matched`, `returned`, `limit`, `malformed_rows`, `rows` (id, priority, item, status, claimed_by). |
 | `backlog_validate` | none | `rows`, `issue_count`/`issues`, `warning_count`/`warnings` — cell count, id shape, duplicate ids, vocabulary, claimants on claimed rows, done rows without a result note (warning). |
 | `backlog_claim` | `id`, `agent`, optional `plan`, optional `expected_status` (default `open`) | `claimed`, `id`, `claimed_by`, `line` — open rows only; a lost race is a typed `conflict`. |
@@ -135,11 +135,11 @@ to the checkout that contains this crate). The first three are read-only; the
 | `run_lane` | `lane` (id from the plan), optional `timeout` (1–1800 s), `tail_lines` (1–400) | `status` (`passed`/`failed`/`timeout`/`spawn_error`), `exit_code`, `duration_ms`, `summary_lines`, `failing_tests`, `first_error`, `tail`, `log_path`. Exec. |
 | `gallery_verify` | optional `timeout`, `tail_lines` | Same shape as `run_lane` for the `gallery_verify` lane. Exec, effectively read-only. |
 | `example_run` | `name` (`mock_*`), optional `args` (≤16 simple tokens), `timeout`, `tail_lines` | Same shape as `run_lane`, plus the walkthrough's `[pass]`/`[fail]` summary lines. Exec. |
-| `e2e_run` | optional `scenario` (cargo test-name filter), optional `backend` (`mock`/`gtk`/`win32`/`cocoa`), optional `suite` (`lib` default, or `reference` for `tests/e2e_reference_suites.rs`), `timeout`, `tail_lines` | Runs E2E tests headlessly using `cargo test --features e2e` with backend selection via `NRG_E2E_BACKEND`; returns suite, status, failing tests, artifacts existence, and `no_tests_matched` (a filter that matched nothing) with a `hint`. Exec. |
+| `e2e_run` | optional `scenario` (cargo test-name filter), optional `backend` (`mock`/`gtk`/`win32`/`cocoa`), optional `suite` (`lib` default, or `reference`), `timeout`, `tail_lines` | `lib` runs `cargo test -p nrg-mock --features e2e --lib`; `reference` runs `cargo test -p nrg-examples --features e2e --test e2e_reference_suites` (`apps/nrg-examples/tests/e2e_reference_suites.rs`). Backend selection uses `NRG_E2E_BACKEND`; returns suite, status, failing tests, artifacts existence, and `no_tests_matched` with a `hint`. Exec. |
 | `e2e_screenshot` | `scenario`, optional `timeout`, `tail_lines` | Inspects or executes an E2E scenario screenshot artifact (`<artifacts-root>/<scenario>/screenshot.png`); returns existence, relative path, and byte count. Exec. |
 | `e2e_tree` | `scenario`, optional `timeout`, `tail_lines` | Inspects or executes an E2E scenario widget hierarchy artifact (`<artifacts-root>/<scenario>/widget_tree.txt`); returns existence, relative path, and tree text. Exec. |
 | `e2e_artifacts` | `scenario`, optional `timeout`, `tail_lines` | Lists a scenario's artifact bundle (`files` with name/bytes, `has_screenshot`, `has_widget_tree`) and previews `error.txt` plus the last `tail_lines` of `events.log`; runs the scenario first when no bundle exists. Exec. |
-| `e2e_scenarios` | none | `count`, `tests` (cargo filter names), `suites` (suite, path, `scenarios` registry names, `tests` filter names) from a static scan of `src/e2e.rs`, `src/e2e/harness.rs`, and `tests/e2e_reference_suites.rs`. Read-only. |
+| `e2e_scenarios` | none | `count`, `tests` (cargo filter names), `suites` (suite, path, package, run_suite, `scenarios` registry names, `tests` filter names). Scans `crates/nrg-mock/src/e2e.rs`, its `e2e/{harness,dialog,gallery,remote,visual}.rs` modules, and `apps/nrg-examples/tests/e2e_reference_suites.rs`. `run_suite` selects `lib` or `reference` for `e2e_run`. Missing sources are I/O errors. Read-only. |
 | `widget_props` | optional `kind` (exact `WidgetKind` name), optional `property` (exact `WidgetProperty` name) | The property applicability matrix: `properties` (name, `operation`, supported `kinds`), `universal` operations, and — with `kind` — the `applicable`/`applicable_operations` lists. Read-only. |
 | `ui_snippet` | `style` (`ui`/`node`), `title`, `root` (Window node tree: `id`, `kind`, `text`, `attrs`, `children`), optional `bindings` | `code` (compiling `ui!` / `Node` / `Bindings` Rust), `ids`, `notes`. Attributes are validated against the `WidgetProperty` table. Pure. |
 | `design_validate` | `path` (repository-relative) or `design` (inline object/string) | `valid`, `error_count`, path-addressed `errors`, and a `summary` (schema/version/title/dims/node count/kind histogram). Read-only. |
@@ -159,15 +159,55 @@ two dynamic families that are validated against the checkout before they
 resolve: `example_run:<mock_name>` (the example file must exist) and
 `script_test:<checker>` (`scripts/<checker>_test.py` must exist).
 
-`verification_plan` maps paths to lanes: library sources add `mock_tests` +
-`check_examples` + `clippy`; E2E driver paths (`src/e2e.rs`, `src/e2e/**`)
-also add the opt-in `e2e_lib_tests` + `e2e_examples_check` lanes, `tests/e2e_reference_suites.rs`
-adds `e2e_reference_suites` (and the shared `examples/common/notepad_core.rs` it
-imports adds the e2e lanes plus the shared-core lanes), and `tests/gtk_contracts.rs` adds the Linux-only
+Cargo dispatch is package-aware: the shared lanes explicitly include
+`nrg-core` (which is not a workspace default member), native library lanes
+include the backend crate as well as the facade, and example commands select
+`nrg-examples`. These are the exact workspace Cargo commands:
+
+| Lane | Command | Default timeout (s) |
+| --- | --- | --- |
+| `mock_tests` | `cargo test -p nrg-core -p nrg-mock -p nrg -p nrg-examples` | 1200 |
+| `nextest_ci` | `cargo nextest run -p nrg-core -p nrg-mock -p nrg -p nrg-examples --profile ci` | 1200 |
+| `check_examples` | `cargo check -p nrg-examples --examples` | 900 |
+| `lib_tests_win32` | `cargo test -p nrg-win32 -p nrg --features nrg/windows-backend --lib` | 1800 |
+| `check_examples_win32` | `cargo check -p nrg-examples --examples --features windows-backend` | 900 |
+| `check_tests_win32` | `cargo check -p nrg-core -p nrg-mock -p nrg-win32 -p nrg -p nrg-examples --target x86_64-pc-windows-msvc --features nrg/windows-backend,nrg-examples/windows-backend --tests` | 900 |
+| `e2e_lib_tests` | `cargo test -p nrg-mock --features e2e --lib` | 1800 |
+| `e2e_reference_suites` | `cargo test -p nrg-examples --features e2e --test e2e_reference_suites` | 900 |
+| `e2e_examples_check` | `cargo check -p nrg-examples --examples --features e2e` | 900 |
+| `gtk_lib_check` | `cargo check -p nrg-gtk -p nrg --features nrg/gtk-backend --lib` | 900 |
+| `gtk_examples_check` | `cargo check -p nrg-examples --examples --features gtk-backend` | 900 |
+| `gtk_e2e_contract` | `xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture` | 1800 |
+| `cocoa_cross_check` | `cargo check -p nrg-cocoa -p nrg --target aarch64-apple-darwin --lib --features nrg/cocoa-backend` | 1200 |
+| `clippy` | `cargo clippy -p nrg-core -p nrg-mock -p nrg -p nrg-examples --all-targets -- -D warnings` | 1200 |
+| `example_run:<mock_name>` | `cargo run -p nrg-examples --example <mock_name>` | 600 |
+
+`e2e_run` uses the same resolved E2E commands, with its existing 300-second
+tool default. Other lane/tool timeouts, output caps and input guards are
+unchanged. Scaffolds suggest `cargo check -p nrg-examples --examples` and
+`cargo run -p nrg-examples --example mock_<name>`; a human can run the native
+twin with `cargo run -p nrg-examples --features gtk --example gui_<name>`
+(Linux), `--features win32` (Windows), or `--features cocoa` (macOS).
+`example_run` still refuses all `gui_*` names.
+
+`verification_plan` maps actual workspace paths to lanes: `crates/nrg-core/`,
+`crates/nrg/`, and the individual `crates/nrg-{mock,gtk,win32,cocoa}/` crates
+add `mock_tests` + `check_examples` + `clippy`; E2E driver paths
+(`crates/nrg-mock/src/e2e.rs`, `crates/nrg-mock/src/e2e/**`)
+also add the opt-in `e2e_lib_tests` + `e2e_examples_check` lanes.
+`apps/nrg-examples/tests/e2e_reference_suites.rs` adds `e2e_reference_suites`
+(and the shared `apps/nrg-examples/examples/common/notepad_core.rs` it
+imports adds the e2e lanes plus the shared-core lanes).
+`crates/nrg/tests/gtk_contracts.rs` adds the Linux-only
 `gtk_e2e_contract`; a backend file adds its platform lane
 (`lib_tests_win32`/`check_examples_win32` on Windows, the GTK checks on Linux,
-`cocoa_cross_check` from any host); examples add the coverage checker and,
-for `mock_*`, their own runnable lane; `docs/backlog.md` adds
+`cocoa_cross_check` from any host). All `apps/nrg-examples/` sources, tests
+and manifests add the shared Mock/check/Clippy lanes; its `examples/gui_*`
+and `examples/mock_*` add the coverage checker and, for `mock_*`, their own
+runnable lane. Shared example cores and facade/app integration tests also
+add `check_tests_win32`. Retired repository-root `src/`, `examples/` and
+`tests/` paths do not dispatch crate/app lanes or act as fallback resources.
+`docs/backlog.md` adds
 `backlog_check`; `docs/screenshots/` adds `gallery_verify`; `book/` adds
 `book_check`; `tools/mcp/` adds `mcp_tests` + `mcp_stdio_smoke` (the protocol-level
 stdio smoke test); the skill trees
@@ -360,18 +400,20 @@ metadata and the checkout, and all return text the caller applies:
   a `Leaf`) are rejected up front through the same property table, and ids
   are validated as usable Rust identifiers.
 - **`design_validate`** / **`design_to_rust`** read `.ngrs-design.json`
-  documents. Generation mirrors `examples/common/wysiwyg_editor/preview.rs`
+  documents. Generation mirrors `apps/nrg-builder/src/wysiwyg/preview.rs`
   operation for operation (`create` → property `set_*` calls → `attach` →
   `show`), so the emitted block behaves like the designer's own preview.
-- **`new_example_pair`** returns `gui_<name>`/`mock_<name>` skeletons plus
+- **`new_example_pair`** returns `apps/nrg-examples/examples/gui_<name>.rs` /
+  `apps/nrg-examples/examples/mock_<name>.rs` skeletons plus
   the runner and doc checklist that `scripts/check_example_coverage.py`
   enforces; nothing is written to disk.
 
 **Design-schema home (decision recorded in B-284).** The executable design
-model stays in `examples/common/wysiwyg_editor/` (`document.rs` + `json.rs`):
+model stays in `apps/nrg-builder/src/wysiwyg/` (`document.rs` + `json.rs`):
 that crate is editor application state (document-local `NodeId`s, editor
 caps, inspector rules), not a GUI contract the library must carry, and
-example modules are not importable from a workspace member. `src/design.rs`
+the MCP tool mirrors that application's on-disk schema without linking the
+builder application. `src/design.rs`
 mirrors the *on-disk contract* instead, with two drift guards: kind names are
 resolved from `nrg::abstractable_widget_types()` (a new portable
 kind is accepted without editing the mirror), and the golden fixtures under
