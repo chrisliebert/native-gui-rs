@@ -594,6 +594,7 @@ capture_window() {
   while (( attempt <= CHROME_RETRIES )); do
     if capture_window_once "${pid}" "${dest}" "${extra_delay}"; then
       chrome="$(probe_window_chrome "${dest}")"
+      CHROME="${chrome}"
       if [[ "${chrome}" == inactive* ]]; then
         echo "[retry] ${dest##*/}: inactive window chrome (${chrome}); re-activating (attempt ${attempt}/${CHROME_RETRIES})"
       else
@@ -714,7 +715,11 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   if (( captured )); then
     echo "[ok] ${dest_file} (${METHOD}; chrome ${CHROME}; key window ${KEY_WINDOW_CONFIRMED})"
   else
-    echo "[fail] ${example}: no validated window capture within ${WINDOW_TIMEOUT}s (see ${log_file})"
+    if [[ "${CHROME}" == inactive* ]]; then
+      echo "[fail] ${example}: window chrome stayed inactive after ${CHROME_RETRIES} attempts (${CHROME}); asset not written (see ${log_file})"
+    else
+      echo "[fail] ${example}: no validated window capture within ${WINDOW_TIMEOUT}s (see ${log_file})"
+    fi
     failures=$((failures + 1))
   fi
 
