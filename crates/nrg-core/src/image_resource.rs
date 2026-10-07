@@ -274,7 +274,10 @@ mod tests {
         assert!(ui.backend().image_resources.is_empty());
 
         ui.backend_mut()
-            .set_image_resource_capabilities(ImageResourceCapabilities { rgba: true });
+            .set_image_resource_capabilities(ImageResourceCapabilities {
+                rgba: true,
+                ..Default::default()
+            });
         let id = ui.load_image_resource(&data).unwrap();
         assert_eq!(id, ImageResourceId(1));
 
@@ -290,7 +293,10 @@ mod tests {
         assert_eq!(ui.backend().image_resource(id), Some(&data));
 
         ui.backend_mut()
-            .set_image_resource_capabilities(ImageResourceCapabilities { rgba: true });
+            .set_image_resource_capabilities(ImageResourceCapabilities {
+                rgba: true,
+                ..Default::default()
+            });
         ui.release_image_resource(id).unwrap();
         assert!(!ui.image_resource_is_live(id));
     }

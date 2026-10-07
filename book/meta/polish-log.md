@@ -2,6 +2,22 @@
 
 ## Maintenance updates
 
+### Fixture-only task benchmark admission (2026-10-07 UTC, B-1067)
+
+- Chapter 26, adapter/runner docs and CL-039 now distinguish workload/protocol
+  fixtures from real native applications. Native implementation remains
+  B-1068/B-780; controlled campaigns remain B-775 and its host prerequisites.
+- Red tests reproduced 22 admission/presentation failures. Producer guards
+  now require exact `synthetic=true`; malformed/native requests emit no
+  markers or files. Simulated presentation is never labeled as accepted
+  compositor/external evidence. The runner propagates its synthetic flag.
+- Portable runner tests: 26 total / 19 pass / 7 Linux-only skips; reporting:
+  29 pass; frozen Rust contracts: 15 pass; default examples pass. The tests
+  compile and execute all five actual standalone form entrypoints through a
+  minimal offline protocol harness, including native refusal and synthetic
+  opt-in; this does not compile their unused GUI dependency manifests.
+- Chapter 26: 2,633 words / 8.8 pages; book: 118,349 words / 394.5 pages.
+
 ### Package-aware MCP dispatch (2026-10-07 UTC, B-1065)
 
 - Chapter 34 and its source map now explain crate/app path routing,

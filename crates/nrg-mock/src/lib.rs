@@ -24,6 +24,8 @@ use nrg_core::{
     WidgetSpec, WindowCapabilities, WindowOptions, WindowRole,
 };
 
+pub use nrg_core::image_resource::{AnimationData, AnimationFrame, AnimationResourceId, LoopCount};
+
 /// One frame of the scripted modal-loop stack (TEST-006, B-520).
 ///
 /// A frame is the Mock analogue of a nested OS message pump (`MessageBoxW`,
@@ -294,6 +296,27 @@ impl From<&TrayIconSpec> for MockTrayIconState {
     }
 }
 
+/// Playback state for an animated image widget in `MockBackend`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MockAnimationState {
+    /// The animation resource being played.
+    pub resource_id: AnimationResourceId,
+    /// Current 0-based frame index in `AnimationData.frames`.
+    pub current_frame: usize,
+    /// Number of completed animation loop cycles.
+    pub completed_loops: u32,
+    /// Whether the animation is currently playing (vs stopped).
+    pub playing: bool,
+    /// Whether playback is paused due to the widget being hidden.
+    pub paused: bool,
+    /// Virtual-clock deadline when the current frame ends.
+    pub next_deadline: Option<Duration>,
+    /// Remaining display time for the current frame when paused.
+    pub remaining_in_frame: Option<Duration>,
+    /// Whether a finite-loop animation has finished all loops.
+    pub finished: bool,
+}
+
 #[derive(Debug, Default)]
 pub struct MockBackend {
     pub created: HashMap<WidgetId, WidgetSpec>,
@@ -388,6 +411,15 @@ pub struct MockBackend {
     pub image_resources: HashMap<ImageResourceId, ImageData>,
     /// Capability override for typed image-resource refusal fixtures.
     pub image_resource_capabilities_override: Option<ImageResourceCapabilities>,
+    /// Loaded animation resources (CAP-010).
+    pub animation_resources: HashMap<AnimationResourceId, AnimationData>,
+    next_animation_resource_id: u64,
+    /// Active animated image playback state per Image widget (CAP-010).
+    pub active_animations: HashMap<WidgetId, MockAnimationState>,
+    /// Currently displayed image resource per Image widget (CAP-010).
+    pub widget_image_resources: HashMap<WidgetId, ImageResourceId>,
+    /// Recorded finished animation events for finite loop count completions.
+    pub animation_finished_events: Vec<WidgetId>,
     /// Capability override for typed-refusal fixtures.
     pub drag_capabilities_override: Option<DragCapabilities>,
     /// The sole active CAP-009 session, if one has begun.
@@ -450,7 +482,11 @@ pub struct MockBackend {
 
 impl MockBackend {
     fn default_image_resource_capabilities() -> ImageResourceCapabilities {
-        ImageResourceCapabilities { rgba: true }
+        ImageResourceCapabilities {
+            rgba: true,
+            image_animation: true,
+            animation_decode: false,
+        }
     }
 
     /// Overrides typed image-resource support for refusal tests.
@@ -461,6 +497,366 @@ impl MockBackend {
     /// Looks up the pixels retained for a live image resource.
     pub fn image_resource(&self, resource: ImageResourceId) -> Option<&ImageData> {
         self.image_resources.get(&resource)
+    }
+
+    /// Loads a pre-decoded animated image resource into this backend.
+    pub fn load_animation_resource(
+        &mut self,
+        data: &AnimationData,
+    ) -> GuiResult<AnimationResourceId> {
+        if !self.image_resource_capabilities().image_animation {
+            return Err(GuiError::UnsupportedCapability(
+                "image_animation".to_owned(),
+            ));
+        }
+        data.validate()?;
+        for frame in &data.frames {
+            if !self.image_resources.contains_key(&frame.image) {
+                return Err(GuiError::Backend(format!(
+                    "Image resource not found: {}",
+                    frame.image.0
+                )));
+            }
+        }
+        let next = self
+            .next_animation_resource_id
+            .checked_add(1)
+            .ok_or(GuiError::ResourceExhausted {
+                operation: "animation resource id allocation",
+                code: None,
+            })?;
+        let resource_id = AnimationResourceId(next);
+        self.next_animation_resource_id = next;
+        self.animation_resources.insert(resource_id, data.clone());
+        Ok(resource_id)
+    }
+
+    /// Releases a loaded animated image resource from this backend.
+    pub fn release_animation_resource(&mut self, id: AnimationResourceId) -> GuiResult<()> {
+        if !self.image_resource_capabilities().image_animation {
+            return Err(GuiError::UnsupportedCapability(
+                "image_animation".to_owned(),
+            ));
+        }
+        if self.animation_resources.remove(&id).is_none() {
+            return Err(GuiError::Backend(format!(
+                "Animation resource not found: {}",
+                id.0
+            )));
+        }
+        let widgets_using: Vec<WidgetId> = self
+            .active_animations
+            .iter()
+            .filter_map(|(wid, state)| (state.resource_id == id).then_some(*wid))
+            .collect();
+        for wid in widgets_using {
+            self.active_animations.remove(&wid);
+            self.widget_image_resources.remove(&wid);
+        }
+        Ok(())
+    }
+
+    /// Looks up a loaded animation resource.
+    pub fn animation_resource(&self, id: AnimationResourceId) -> Option<&AnimationData> {
+        self.animation_resources.get(&id)
+    }
+
+    /// Rejects encoded animation blobs with the typed gate `animation_decode`.
+    pub fn decode_animation_resource(&mut self, _bytes: &[u8]) -> GuiResult<AnimationResourceId> {
+        if !self.image_resource_capabilities().animation_decode {
+            return Err(GuiError::UnsupportedCapability(
+                "animation_decode".to_owned(),
+            ));
+        }
+        Err(GuiError::UnsupportedCapability(
+            "animation_decode".to_owned(),
+        ))
+    }
+
+    /// Assigns an animated image resource to an Image widget and autoplays from frame 0.
+    ///
+    /// Passing `None` stops and clears any active animation on the widget.
+    pub fn set_image_animation(
+        &mut self,
+        widget_id: WidgetId,
+        animation: Option<AnimationResourceId>,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ImageSource)?;
+
+        if !self.image_resource_capabilities().image_animation {
+            return Err(GuiError::UnsupportedCapability(
+                "image_animation".to_owned(),
+            ));
+        }
+
+        let Some(anim_id) = animation else {
+            self.active_animations.remove(&widget_id);
+            self.widget_image_resources.remove(&widget_id);
+            return Ok(());
+        };
+
+        let data = self.animation_resources.get(&anim_id).ok_or_else(|| {
+            GuiError::Backend(format!("Animation resource not found: {}", anim_id.0))
+        })?;
+
+        let is_shown = self.shown.contains(&widget_id);
+        let first_frame_image = data.frames[0].image;
+        let first_frame_delay = data.frames[0].delay;
+
+        let state = MockAnimationState {
+            resource_id: anim_id,
+            current_frame: 0,
+            completed_loops: 0,
+            playing: true,
+            paused: !is_shown,
+            next_deadline: if is_shown {
+                Some(
+                    self.virtual_now
+                        .checked_add(first_frame_delay)
+                        .ok_or_else(|| {
+                            GuiError::Backend("Mock animation deadline overflow".to_owned())
+                        })?,
+                )
+            } else {
+                None
+            },
+            remaining_in_frame: if !is_shown {
+                Some(first_frame_delay)
+            } else {
+                None
+            },
+            finished: false,
+        };
+
+        self.active_animations.insert(widget_id, state);
+        self.widget_image_resources
+            .insert(widget_id, first_frame_image);
+        Ok(())
+    }
+
+    /// Restarts playback of an assigned animation from frame 0.
+    pub fn start_image_animation(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ImageSource)?;
+
+        if !self.image_resource_capabilities().image_animation {
+            return Err(GuiError::UnsupportedCapability(
+                "image_animation".to_owned(),
+            ));
+        }
+
+        let state = self.active_animations.get_mut(&widget_id).ok_or_else(|| {
+            GuiError::Backend(format!("No animation assigned to widget: {}", widget_id.0))
+        })?;
+
+        let data = self
+            .animation_resources
+            .get(&state.resource_id)
+            .ok_or_else(|| {
+                GuiError::Backend(format!(
+                    "Animation resource not found: {}",
+                    state.resource_id.0
+                ))
+            })?;
+
+        let is_shown = self.shown.contains(&widget_id);
+        let first_frame_image = data.frames[0].image;
+        let first_frame_delay = data.frames[0].delay;
+
+        state.current_frame = 0;
+        state.completed_loops = 0;
+        state.playing = true;
+        state.paused = !is_shown;
+        state.finished = false;
+        state.next_deadline = if is_shown {
+            Some(
+                self.virtual_now
+                    .checked_add(first_frame_delay)
+                    .ok_or_else(|| {
+                        GuiError::Backend("Mock animation deadline overflow".to_owned())
+                    })?,
+            )
+        } else {
+            None
+        };
+        state.remaining_in_frame = if !is_shown {
+            Some(first_frame_delay)
+        } else {
+            None
+        };
+
+        self.widget_image_resources
+            .insert(widget_id, first_frame_image);
+        Ok(())
+    }
+
+    /// Stops playback and resets the displayed frame to frame 0.
+    pub fn stop_image_animation(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ImageSource)?;
+
+        if !self.image_resource_capabilities().image_animation {
+            return Err(GuiError::UnsupportedCapability(
+                "image_animation".to_owned(),
+            ));
+        }
+
+        let state = self.active_animations.get_mut(&widget_id).ok_or_else(|| {
+            GuiError::Backend(format!("No animation assigned to widget: {}", widget_id.0))
+        })?;
+
+        let data = self
+            .animation_resources
+            .get(&state.resource_id)
+            .ok_or_else(|| {
+                GuiError::Backend(format!(
+                    "Animation resource not found: {}",
+                    state.resource_id.0
+                ))
+            })?;
+
+        state.playing = false;
+        state.paused = false;
+        state.finished = false;
+        state.current_frame = 0;
+        state.next_deadline = None;
+        state.remaining_in_frame = None;
+
+        self.widget_image_resources
+            .insert(widget_id, data.frames[0].image);
+        Ok(())
+    }
+
+    /// Returns the currently displayed image resource for an Image widget.
+    pub fn widget_current_image_resource(&self, widget_id: WidgetId) -> Option<ImageResourceId> {
+        self.widget_image_resources.get(&widget_id).copied()
+    }
+
+    /// Returns the animation playback state for an Image widget.
+    pub fn widget_animation_state(&self, widget_id: WidgetId) -> Option<&MockAnimationState> {
+        self.active_animations.get(&widget_id)
+    }
+
+    /// Returns recorded animation finished events.
+    pub fn animation_finished_events(&self) -> &[WidgetId] {
+        &self.animation_finished_events
+    }
+
+    /// Takes recorded animation finished events, draining the buffer.
+    pub fn take_animation_finished_events(&mut self) -> Vec<WidgetId> {
+        std::mem::take(&mut self.animation_finished_events)
+    }
+
+    fn pause_animation_on_hide(&mut self, widget_id: WidgetId) {
+        if let Some(state) = self.active_animations.get_mut(&widget_id) {
+            if state.playing && !state.paused && !state.finished {
+                let remaining = state
+                    .next_deadline
+                    .map(|dl| dl.saturating_sub(self.virtual_now))
+                    .unwrap_or(Duration::ZERO);
+                state.remaining_in_frame = Some(remaining);
+                state.next_deadline = None;
+                state.paused = true;
+            }
+        }
+    }
+
+    fn resume_animation_on_show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if let Some(state) = self.active_animations.get_mut(&widget_id) {
+            if state.playing && state.paused && !state.finished {
+                let delay = state.remaining_in_frame.take().unwrap_or(Duration::ZERO);
+                state.next_deadline = Some(
+                    self.virtual_now
+                        .checked_add(delay)
+                        .ok_or_else(|| GuiError::Backend("Mock animation deadline overflow".to_owned()))?,
+                );
+                state.paused = false;
+            }
+        }
+        Ok(())
+    }
+
+    fn cleanup_animation_on_remove(&mut self, widget_id: WidgetId) {
+        self.active_animations.remove(&widget_id);
+        self.widget_image_resources.remove(&widget_id);
+    }
+
+    fn next_animation_deadline(&self) -> Option<Duration> {
+        self.active_animations
+            .values()
+            .filter(|anim| anim.playing && !anim.paused && !anim.finished)
+            .filter_map(|anim| anim.next_deadline)
+            .min()
+    }
+
+    fn service_due_animations(&mut self) -> GuiResult<()> {
+        let active_widget_ids: Vec<WidgetId> = self.active_animations.keys().copied().collect();
+        let now = self.virtual_now;
+
+        for widget_id in active_widget_ids {
+            let Some(state) = self.active_animations.get_mut(&widget_id) else {
+                continue;
+            };
+            if !state.playing || state.paused || state.finished {
+                continue;
+            }
+
+            let Some(anim_data) = self.animation_resources.get(&state.resource_id) else {
+                continue;
+            };
+
+            let frames = &anim_data.frames;
+            if frames.is_empty() {
+                continue;
+            }
+
+            while let Some(deadline) = state.next_deadline {
+                if deadline > now {
+                    break;
+                }
+
+                let next_frame = state.current_frame + 1;
+                if next_frame < frames.len() {
+                    state.current_frame = next_frame;
+                    let next_delay = frames[next_frame].delay;
+                    let next_dl = deadline.checked_add(next_delay).ok_or_else(|| {
+                        GuiError::Backend("Mock animation deadline overflow".to_owned())
+                    })?;
+                    state.next_deadline = Some(next_dl);
+                    self.widget_image_resources
+                        .insert(widget_id, frames[next_frame].image);
+                } else {
+                    state.completed_loops += 1;
+                    match anim_data.loop_count {
+                        LoopCount::Count(max_loops) if state.completed_loops >= max_loops => {
+                            state.finished = true;
+                            state.playing = false;
+                            state.next_deadline = None;
+                            self.animation_finished_events.push(widget_id);
+                            break;
+                        }
+                        _ => {
+                            state.current_frame = 0;
+                            let next_delay = frames[0].delay;
+                            let next_dl = deadline.checked_add(next_delay).ok_or_else(|| {
+                                GuiError::Backend("Mock animation deadline overflow".to_owned())
+                            })?;
+                            state.next_deadline = Some(next_dl);
+                            self.widget_image_resources
+                                .insert(widget_id, frames[0].image);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn default_timer_capabilities() -> TimerCapabilities {
@@ -521,7 +917,8 @@ impl MockBackend {
             .virtual_now
             .checked_add(amount)
             .ok_or_else(|| GuiError::Backend("Mock virtual clock overflow".to_owned()))?;
-        self.service_due_timers()
+        self.service_due_timers()?;
+        self.service_due_animations()
     }
 
     fn service_due_timers(&mut self) -> GuiResult<()> {
@@ -725,14 +1122,24 @@ impl MockBackend {
         self.timers.values().map(|timer| timer.deadline).min()
     }
 
+    fn next_combined_deadline(&self) -> Option<Duration> {
+        match (self.next_timer_deadline(), self.next_animation_deadline()) {
+            (Some(t), Some(a)) => Some(t.min(a)),
+            (Some(t), None) => Some(t),
+            (None, Some(a)) => Some(a),
+            (None, None) => None,
+        }
+    }
+
     fn advance_to_next_timer(&mut self) -> GuiResult<bool> {
-        let Some(deadline) = self.next_timer_deadline() else {
+        let Some(deadline) = self.next_combined_deadline() else {
             return Ok(false);
         };
         if deadline > self.virtual_now {
             self.virtual_now = deadline;
         }
         self.service_due_timers()?;
+        self.service_due_animations()?;
         Ok(true)
     }
 
@@ -2600,6 +3007,7 @@ impl Backend for MockBackend {
                 }
             }
         }
+        self.resume_animation_on_show(widget_id)?;
         self.shown.push(widget_id);
         Ok(())
     }
@@ -2609,6 +3017,7 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         self.cancel_widget_timers(widget_id, true);
+        self.pause_animation_on_hide(widget_id);
         if let Some(options) = self.window_options.get(&widget_id) {
             if options.hide_effect != ShowEffect::None {
                 self.window_effects.push(MockWindowEffect::Hide {
@@ -2627,6 +3036,7 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         self.cancel_widget_timers(widget_id, false);
+        self.cleanup_animation_on_remove(widget_id);
         self.cancel_drag_from_source(widget_id);
         if let Some((session, target)) = self
             .active_drag
@@ -3008,6 +3418,7 @@ impl Backend for MockBackend {
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         self.service_due_timers()?;
+        self.service_due_animations()?;
         if self.wake_flag.swap(false, Ordering::SeqCst) {
             return Ok(Some(UiEvent::TasksPending));
         }
@@ -3020,6 +3431,7 @@ impl Backend for MockBackend {
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
             self.service_due_timers()?;
+            self.service_due_animations()?;
             if self.wake_flag.swap(false, Ordering::SeqCst) {
                 return Ok(UiEvent::TasksPending);
             }

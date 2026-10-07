@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Live log viewer task adapter (BENCH-004 / B-773).
+"""Synthetic live log workload fixture (BENCH-004 / B-773).
 
-Supports nrg, egui (eframe), iced, Slint, and fltk-rs against the frozen
-BENCH-001/1.0.0 W3 live log viewer contract.
+Exercises the frozen BENCH-001/1.0.0 W3 contract without native controls.
 """
 
 from __future__ import annotations
@@ -22,6 +21,8 @@ from .common import (
     emit_marker,
     generate_w3_trace,
     monotonic_raw_ns,
+    read_synthetic_request,
+    require_synthetic_request,
     save_atomic_fsync,
     sha256_hex,
     w3_initial_dataset,
@@ -50,8 +51,9 @@ class LogTaskAdapter:
 
     def run(self, start_request: dict[str, Any]) -> dict[str, Any]:
         """Execute the W3 live log task lifecycle according to the runner protocol."""
+        require_synthetic_request(start_request)
         run_id = start_request.get("run_id", "local-run")
-        observer_kind = start_request.get("observer_kind", "external-changed-region")
+        observer_kind = "synthetic-fixture"
 
         # Parse initial_lines and operation from scenario or workload
         scenario = start_request.get("scenario")
@@ -210,17 +212,13 @@ def main() -> None:
     )
     parser.add_argument("--initial-lines", type=int, default=100000)
     parser.add_argument("--output-dir", type=Path, default=None)
+    parser.add_argument("--synthetic", action="store_true", help="Run fixture-only simulated work")
     args = parser.parse_args()
 
-    # Read start request from stdin if available
-    input_line = sys.stdin.readline()
-    if not input_line:
-        start_request = {"run_id": "direct-run", "task": "W3", "framework": args.framework}
-    else:
-        try:
-            start_request = json.loads(input_line)
-        except json.JSONDecodeError:
-            start_request = {"run_id": "direct-run", "task": "W3", "framework": args.framework}
+    try:
+        start_request = read_synthetic_request("W3", args.framework, args.synthetic)
+    except ValueError as error:
+        parser.error(str(error))
 
     framework = start_request.get("framework") or args.framework
     adapter = LogTaskAdapter(

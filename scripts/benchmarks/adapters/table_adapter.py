@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Data table browser task adapter (BENCH-004 / B-773).
+"""Synthetic data table workload fixture (BENCH-004 / B-773).
 
-Supports nrg, egui (eframe), iced, Slint, and fltk-rs against the frozen
-BENCH-001/1.0.0 W2 data-table browser contract.
+Exercises the frozen BENCH-001/1.0.0 W2 contract without native controls.
 """
 
 from __future__ import annotations
@@ -22,6 +21,8 @@ from .common import (
     emit_marker,
     generate_w2_trace,
     monotonic_raw_ns,
+    read_synthetic_request,
+    require_synthetic_request,
     save_atomic_fsync,
     sha256_hex,
     w2_initial_dataset,
@@ -54,8 +55,9 @@ class TableTaskAdapter:
 
     def run(self, start_request: dict[str, Any]) -> dict[str, Any]:
         """Execute the W2 data-table task lifecycle according to the runner protocol."""
+        require_synthetic_request(start_request)
         run_id = start_request.get("run_id", "local-run")
-        observer_kind = start_request.get("observer_kind", "external-changed-region")
+        observer_kind = "synthetic-fixture"
 
         # Parse rows/columns from scenario or workload if provided
         scenario = start_request.get("scenario")
@@ -201,17 +203,13 @@ def main() -> None:
     parser.add_argument("--rows", type=int, default=10000)
     parser.add_argument("--columns", type=int, default=8)
     parser.add_argument("--output-dir", type=Path, default=None)
+    parser.add_argument("--synthetic", action="store_true", help="Run fixture-only simulated work")
     args = parser.parse_args()
 
-    # Read start request from stdin if available
-    input_line = sys.stdin.readline()
-    if not input_line:
-        start_request = {"run_id": "direct-run", "task": "W2", "framework": args.framework}
-    else:
-        try:
-            start_request = json.loads(input_line)
-        except json.JSONDecodeError:
-            start_request = {"run_id": "direct-run", "task": "W2", "framework": args.framework}
+    try:
+        start_request = read_synthetic_request("W2", args.framework, args.synthetic)
+    except ValueError as error:
+        parser.error(str(error))
 
     framework = start_request.get("framework") or args.framework
     adapter = TableTaskAdapter(

@@ -19,6 +19,28 @@ W1_TOTAL_RECORDS = 1065
 CHOICES = ["A", "B", "C"]
 
 
+def require_synthetic_request(request: dict[str, Any]) -> None:
+    """Refuse native admission for adapters that only simulate workload state."""
+    if not isinstance(request, dict) or request.get("synthetic") is not True:
+        raise ValueError(
+            "native task adapter is not implemented; explicit synthetic=true is required"
+        )
+
+
+def read_synthetic_request(task: str, framework: str, synthetic: bool) -> dict[str, Any]:
+    """Read an explicit fixture request without substituting malformed input."""
+    line = "" if sys.stdin.isatty() else sys.stdin.readline()
+    request = json.loads(line) if line else {"task": task, "framework": framework}
+    if not isinstance(request, dict):
+        raise ValueError("adapter start request must be a JSON object")
+    if synthetic:
+        if "synthetic" in request and request["synthetic"] is not True:
+            raise ValueError("--synthetic conflicts with the start request")
+        request["synthetic"] = True
+    require_synthetic_request(request)
+    return request
+
+
 def monotonic_raw_ns() -> int:
     """Return CLOCK_MONOTONIC_RAW in nanoseconds."""
     if hasattr(time, "CLOCK_MONOTONIC_RAW"):

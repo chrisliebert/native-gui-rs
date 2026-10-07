@@ -73,6 +73,8 @@ the manual step.
 | CL-037 | CAP-008 window options/popup lifecycle, CAP-009 bounded MIME sessions and RGBA resources, CAP-010 virtual-clock timers and linear motion have shared validation and deterministic Mock coverage; native extensions/providers, previews and playback remain unimplemented | `docs/reference/widget-reference.md`, `book/part-3-backends/ch-18-mock-backend.md` | mock-test | `crates/nrg-core/src/windowing.rs`, `crates/nrg-core/src/drag.rs`, `crates/nrg-core/src/timer.rs`, `crates/nrg-core/src/image_resource.rs`, `crates/nrg-core/src/motion.rs`, `crates/nrg-mock/src/lib.rs` | partial | `B-1046`, `B-1047`, `B-1049`, `B-1051` |
 | CL-038 | Declarative Window length sizes forward before show, with invalid-length rejection and preserved child/relative semantics; Mock forwarding and live Cocoa client-area readback pass, app cleanup/capture and fresh GTK/Win32 runtime acceptance remain pending | `docs/reference/widget-reference.md`, `book/part-2-building-applications/ch-08-state-lifecycle-layout.md` | native-smoke | `crates/nrg-core/src/declarative.rs`, `crates/nrg/tests/cocoa_contracts.rs`, `crates/nrg-cocoa/src/lib.rs` | partial | `B-1055` |
 
+| CL-039 | Fixture-only task benchmark adapters require explicit synthetic admission and do not label simulated presentation as native observer evidence; real native task applications and scored campaigns remain pending | `scripts/benchmarks/adapters/README.md`, `book/part-4-quality/ch-26-performance.md` | mock-test | `crates/nrg/tests/benchmarks/runner/test_runner.py`, `scripts/benchmarks/adapters/common.py`, `scripts/benchmarks/apps/fixture_admission.rs` | partial | `B-1068`, `B-780`, `B-775` |
+
 ## Maintenance
 
 - Add a row whenever a new public claim lands (README, docs index, testing

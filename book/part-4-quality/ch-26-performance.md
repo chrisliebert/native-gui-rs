@@ -166,6 +166,15 @@ response rather than substituting first-window appearance or internal dispatch.
 Memory includes the owned process tree; build and shipping costs have separate
 boundaries. A capability gap stays in the report as an explicit non-ranked cell.
 
+The bundled W1-W3 Python adapters and five standalone form entrypoints are
+protocol fixtures, not native task applications (B-1067). You must opt in with
+`synthetic=true` or the fixture CLI flag; native or malformed requests fail
+before markers and output files. Simulated presentation is labeled
+`synthetic-fixture`, outside the accepted presentation sources. Passing an
+oracle fixture therefore does not complete adapter implementation or support
+a task-performance claim. The remaining native adapters are required before
+the controlled B-775 campaign; Tauri remains B-780.
+
 For Tauri, you include the production frontend and attributable webview renderer,
 GPU and utility services, not just the Rust host. The controlled adapter shares
 Rust computation with nrg and uses bounded batched transfers of visible rows.
