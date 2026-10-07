@@ -9,7 +9,7 @@ nrg = { path = "../../crates/nrg", default-features = false }
 
 [features]
 default = []
+mock = ["nrg/mock"]
 gtk-backend = ["nrg/gtk-backend"]
 windows-backend = ["nrg/windows-backend"]
 cocoa-backend = ["nrg/cocoa-backend"]
-

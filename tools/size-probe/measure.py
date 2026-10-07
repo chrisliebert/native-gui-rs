@@ -104,6 +104,8 @@ def feature_flag_for_backend(backend: str) -> list[str]:
         return ["--features", "windows-backend"]
     elif backend == "cocoa":
         return ["--features", "cocoa-backend"]
+    elif backend == "mock":
+        return ["--features", "mock"]
     return []
 
 
