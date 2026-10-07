@@ -73,9 +73,11 @@ pub mod error;
 pub mod events;
 
 pub mod focus;
+pub mod image_resource;
 #[cfg(feature = "i18n")]
 pub mod i18n;
 pub mod menus;
+pub mod motion;
 pub mod pickers;
 pub mod properties;
 #[cfg(feature = "routes")]
@@ -117,7 +119,12 @@ pub use drag::{
 };
 pub use events::{AccessibleNotification, UiEvent};
 pub use focus::{default_focusable, is_focusable};
+pub use image_resource::{
+    ImageData, ImageResourceCapabilities, ImageResourceId, MAX_IMAGE_RESOURCE_BYTES,
+    MAX_IMAGE_RESOURCE_BYTES_PER_UI,
+};
 pub use menus::{MenuId, MenuItemId};
+pub use motion::{MotionCapabilities, MotionId, MotionSpec, MOTION_TICK_CADENCE};
 pub use pickers::{
     ColorDialogData, FontDescriptor, FontDialogData, FontEffects, FontWeight, PickerError,
     PickerResult, Rgba, MAX_CUSTOM_COLORS,

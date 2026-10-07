@@ -1,11 +1,12 @@
+use crate::drag::{DragPayload, DragPayloadKind, DragSessionId, DropCancelReason, DropEffect};
 use crate::WidgetId;
 use crate::{MenuId, MenuItemId};
-use crate::drag::{DragPayload, DragPayloadKind, DragSessionId, DropCancelReason, DropEffect};
 
 #[cfg(feature = "async")]
 use crate::async_ui::TaskEvent;
 #[cfg(feature = "displays")]
 use crate::displays::DisplayInfo;
+use crate::motion::MotionId;
 use crate::pickers::{FontDescriptor, FontEffects, Rgba};
 use crate::theme::ThemeMode;
 use crate::timer::TimerId;
@@ -316,6 +317,17 @@ pub enum UiEvent {
         timer: TimerId,
         elapsed: std::time::Duration,
         missed: u32,
+    },
+    /// Linear progress for a UI motion, derived from a coalesced timer deadline.
+    MotionTicked {
+        motion: MotionId,
+        widget_id: WidgetId,
+        progress: f32,
+    },
+    /// A motion reached its duration and will not produce further ticks.
+    MotionFinished {
+        motion: MotionId,
+        widget_id: WidgetId,
     },
     /// Pointer input on a canvas widget.
     ///

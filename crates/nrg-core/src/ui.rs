@@ -14,6 +14,12 @@ use crate::displays::DisplayCapabilities;
 use crate::displays::DisplayInfo;
 use crate::error::{GuiError, GuiResult};
 use crate::events::{AccessibleNotification, UiEvent};
+use crate::image_resource::{
+    checked_total_bytes, ImageData, ImageResourceCapabilities, ImageResourceId,
+};
+use crate::motion::{
+    ActiveMotion, MotionCapabilities, MotionId, MotionSpec, MOTION_TICK_CADENCE,
+};
 use crate::drag::{
     normalize_kinds, DragCapabilities, DragPayloadKind, DragSourceOptions, DragTargetOptions,
     DropEffect,
@@ -151,7 +157,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 146 items: 144 methods declared here, the inherited
+/// The trait carries 150 items: 148 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -168,13 +174,13 @@ impl Operation {
 /// | Layout, containers & flow | 11 | size/min size/layout size, natural size, position, flow padding, container direction/scroll/gap/padding |
 /// | Collections, grids & trees | 15 | list items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
-/// | Presentation & tool strips | 7 | background, tooltip, alert level, image source/fit, toolbar items/orientation |
+/// | Presentation & tool strips | 10 | background, tooltip, alert level, image source/fit, toolbar items/orientation, typed image resources |
 /// | System tray & status icons | 6 | tray icon lifecycle, pixels, tooltip, context menu, visibility |
 /// | Dialogs & window chrome | 10 | confirm dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable, extended window capabilities/options, popup dismissal |
 /// | Clipboard, drops & data directory | 9 | clipboard text/image, paste image, app data directory, file/URL/text drop targets, MIME drag capabilities/source/target options |
 /// | Focus & accessibility | 5 | focus/focusable, accessible name/description, post notification |
 /// | Theming & stock art | 9 | theme apply/override/capabilities, system mode/high contrast, stock-art icon set/query, art capabilities |
-/// | Events, tasks & lane introspection | 9 | event polling/blocking, wake hook, advanced-control hosting, backend name, timer capabilities/start/scoped start/cancel |
+/// | Events, tasks & lane introspection | 10 | event polling/blocking, wake hook, advanced-control hosting, backend name, timer and motion capabilities/start/scoped start/cancel |
 /// | Canvas, GPU & displays | 9 | scenes/surfaces, demo cube, GPU fallback/surface capabilities, display capabilities/enumeration/scale |
 /// | Native handles & text measurement | 3 | Vulkan-canvas native handle and its associated type, inherited `measure_text` |
 /// | Screenshot & E2E adapters | 14 | window/widget capture, native readbacks and simulated input, E2E capability/actions/poll |
@@ -187,7 +193,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/nrg-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 144 fns + 1 assoc type + 1 supertrait fn = 146
+/// It must print `Backend 148 fns + 1 assoc type + 1 supertrait fn = 150
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -596,6 +602,30 @@ pub trait Backend: TextMeasure {
     fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()>;
     /// Sets image source for image-capable widgets.
     fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()>;
+
+    /// Reports support for bounded in-memory RGBA image resources.
+    fn image_resource_capabilities(&self) -> ImageResourceCapabilities {
+        ImageResourceCapabilities::none()
+    }
+    /// Loads a UI-allocated image resource into this backend.
+    ///
+    /// The default refuses explicitly so a backend without a pixel provider
+    /// never reports a success-shaped no-op.
+    fn load_image_resource(
+        &mut self,
+        _resource: ImageResourceId,
+        _data: &ImageData,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "image_resource_rgba".to_owned(),
+        ))
+    }
+    /// Releases an image resource previously loaded into this backend.
+    fn release_image_resource(&mut self, _resource: ImageResourceId) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "image_resource_rgba".to_owned(),
+        ))
+    }
 
     /// Sets how an image scales into its bounds (PG-102).
     ///
@@ -1111,6 +1141,13 @@ pub trait Backend: TextMeasure {
     fn timer_capabilities(&self) -> TimerCapabilities {
         TimerCapabilities::none()
     }
+    /// Reports support for timer-driven motions.
+    ///
+    /// Native backends without a motion implementation inherit an explicit
+    /// false capability; `Ui::start_motion` then refuses with `ui_motion`.
+    fn motion_capabilities(&self) -> MotionCapabilities {
+        MotionCapabilities::none()
+    }
     /// Starts a one-shot or repeating timer with a `Ui`-allocated id.
     fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
         let _ = (timer, spec);
@@ -1327,6 +1364,12 @@ pub struct Ui<B: Backend> {
     next_dialog_token: u64,
     next_tray_icon_id: u64,
     next_timer_id: u64,
+    next_motion_id: u64,
+    next_image_resource_id: u64,
+    image_resources: HashMap<ImageResourceId, usize>,
+    image_resource_bytes: usize,
+    motions: HashMap<MotionId, ActiveMotion>,
+    motion_timers: HashMap<TimerId, MotionId>,
     tray_icons: HashMap<TrayIconId, TrayIconSpec>,
     on_window_close: HashMap<WidgetId, Vec<Box<dyn FnMut()>>>,
     on_window_resize: HashMap<WidgetId, Vec<WindowResizeCallback>>,
@@ -1400,6 +1443,12 @@ impl<B: Backend> Ui<B> {
             next_dialog_token: 1,
             next_tray_icon_id: 1,
             next_timer_id: 1,
+            next_motion_id: 1,
+            next_image_resource_id: 1,
+            image_resources: HashMap::new(),
+            image_resource_bytes: 0,
+            motions: HashMap::new(),
+            motion_timers: HashMap::new(),
             tray_icons: HashMap::new(),
             on_window_close: HashMap::new(),
             on_window_resize: HashMap::new(),
@@ -1913,6 +1962,87 @@ impl<B: Backend> Ui<B> {
     /// Reports timer operations available on this backend.
     pub fn timer_capabilities(&self) -> TimerCapabilities {
         self.backend.timer_capabilities()
+    }
+
+    /// Reports timer-driven motion support on this backend.
+    pub fn motion_capabilities(&self) -> MotionCapabilities {
+        self.backend.motion_capabilities()
+    }
+
+    /// Starts a linear motion driven by the backend's timer event loop.
+    ///
+    /// Coalesced ticks use a bounded 16 ms cadence. The first tick is at
+    /// `min(duration, 16 ms)` and completion is reported at the first tick at
+    /// or after `duration`. Zero duration is invalid; exhausted motion/timer
+    /// IDs and a backend deadline that overflows its clock return errors
+    /// without registering a motion.
+    pub fn start_motion(
+        &mut self,
+        widget_id: WidgetId,
+        spec: MotionSpec,
+    ) -> GuiResult<MotionId> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        spec.validate()?;
+        if !self.backend.motion_capabilities().motions {
+            return Err(GuiError::UnsupportedCapability("ui_motion".to_owned()));
+        }
+
+        let timer_capabilities = self.backend.timer_capabilities();
+        if !timer_capabilities.timers {
+            return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
+        }
+        if !timer_capabilities.widget_timers {
+            return Err(GuiError::UnsupportedCapability(
+                "widget_timer".to_owned(),
+            ));
+        }
+
+        let motion = MotionId(self.next_motion_id);
+        let next_motion_id = self.next_motion_id.checked_add(1).ok_or(
+            GuiError::ResourceExhausted {
+                operation: "motion id allocation",
+                code: None,
+            },
+        )?;
+        let timer = self.allocate_timer_id()?;
+        self.backend.start_widget_timer(
+            timer,
+            widget_id,
+            TimerSpec {
+                first_delay: spec.duration.min(MOTION_TICK_CADENCE),
+                interval: Some(MOTION_TICK_CADENCE),
+                coalesce: true,
+            },
+            TimerStopPolicy::Remove,
+        )?;
+
+        self.next_motion_id = next_motion_id;
+        self.motions.insert(
+            motion,
+            ActiveMotion {
+                timer,
+                widget_id,
+                spec,
+            },
+        );
+        self.motion_timers.insert(timer, motion);
+        Ok(motion)
+    }
+
+    /// Cancels a live motion and purges any not-yet-delivered progress events.
+    pub fn cancel_motion(&mut self, motion: MotionId) -> GuiResult<()> {
+        let active = self
+            .motions
+            .get(&motion)
+            .copied()
+            .ok_or_else(|| GuiError::Backend(format!("Motion not found: {}", motion.0)))?;
+        self.backend.cancel_timer(active.timer)?;
+        self.motions.remove(&motion);
+        self.motion_timers.remove(&active.timer);
+        self.purge_motion_events(motion, active.timer);
+        Ok(())
     }
 
     /// Starts a one-shot or repeating timer on the UI event loop.
@@ -3286,6 +3416,69 @@ impl<B: Backend> Ui<B> {
         self.backend.set_image_source(widget_id, source)
     }
 
+    /// Reports bounded in-memory RGBA image-resource support on this backend.
+    pub fn image_resource_capabilities(&self) -> ImageResourceCapabilities {
+        self.backend.image_resource_capabilities()
+    }
+
+    /// Loads validated RGBA8 pixels as a resource owned by this `Ui`.
+    ///
+    /// Image dimensions must be positive, the buffer must contain exactly
+    /// four bytes per pixel, each image is limited to 64 MiB, and all live
+    /// images together are limited to 256 MiB. Encoded formats and filesystem
+    /// paths are not accepted.
+    pub fn load_image_resource(&mut self, data: &ImageData) -> GuiResult<ImageResourceId> {
+        data.validate()?;
+        if !self.backend.image_resource_capabilities().rgba {
+            return Err(GuiError::UnsupportedCapability(
+                "image_resource_rgba".to_owned(),
+            ));
+        }
+
+        let bytes = data.byte_len();
+        let total_bytes = checked_total_bytes(self.image_resource_bytes, bytes)?;
+        let resource = ImageResourceId(self.next_image_resource_id);
+        let next_id = self.next_image_resource_id.checked_add(1).ok_or(
+            GuiError::ResourceExhausted {
+                operation: "image resource id allocation",
+                code: None,
+            },
+        )?;
+
+        self.backend.load_image_resource(resource, data)?;
+        self.image_resources.insert(resource, bytes);
+        self.image_resource_bytes = total_bytes;
+        self.next_image_resource_id = next_id;
+        Ok(resource)
+    }
+
+    /// Returns whether `resource` is still live in this UI's registry.
+    pub fn image_resource_is_live(&self, resource: ImageResourceId) -> bool {
+        self.image_resources.contains_key(&resource)
+    }
+
+    /// Releases a live image resource from its backend and this UI.
+    ///
+    /// Unknown and already-released identifiers return a deterministic
+    /// backend error. A refused backend release leaves the UI registry intact.
+    pub fn release_image_resource(&mut self, resource: ImageResourceId) -> GuiResult<()> {
+        let bytes = self
+            .image_resources
+            .get(&resource)
+            .copied()
+            .ok_or_else(|| GuiError::Backend(format!("Image resource not found: {}", resource.0)))?;
+        if !self.backend.image_resource_capabilities().rgba {
+            return Err(GuiError::UnsupportedCapability(
+                "image_resource_rgba".to_owned(),
+            ));
+        }
+
+        self.backend.release_image_resource(resource)?;
+        self.image_resources.remove(&resource);
+        self.image_resource_bytes -= bytes;
+        Ok(())
+    }
+
     /// Sets how an image scales into its bounds (PG-102).
     ///
     /// Validates the widget kind, records the mode on the shared spec, then
@@ -4389,6 +4582,7 @@ impl<B: Backend> Ui<B> {
         }
 
         self.backend.remove(widget_id)?;
+        self.remove_widget_motions(widget_id);
 
         // The node is gone: release its parent edge and drop its (by now
         // empty) child list from the index.
@@ -4935,7 +5129,10 @@ impl<B: Backend> Ui<B> {
             self.drain_task_commands();
             self.flush_layout_roots();
             if let Some(event) = self.pending_events.pop_front() {
-                return Ok(self.project_pointer(event));
+                if let Some(event) = self.translate_motion_event(event)? {
+                    return Ok(self.project_pointer(event));
+                }
+                continue;
             }
 
             let event = self.backend.wait_event()?;
@@ -4952,7 +5149,9 @@ impl<B: Backend> Ui<B> {
                 self.pending_events.push_back(event);
                 return Ok(self.project_pointer(task_event));
             }
-            return Ok(self.project_pointer(event));
+            if let Some(event) = self.translate_motion_event(event)? {
+                return Ok(self.project_pointer(event));
+            }
         }
     }
 
@@ -4966,15 +5165,105 @@ impl<B: Backend> Ui<B> {
             self.drain_task_commands();
             self.flush_layout_roots();
             if let Some(event) = self.pending_events.pop_front() {
-                return Ok(Some(self.project_pointer(event)));
+                if let Some(event) = self.translate_motion_event(event)? {
+                    return Ok(Some(self.project_pointer(event)));
+                }
+                continue;
             }
 
             match self.backend.poll_event()? {
                 Some(UiEvent::TasksPending) => continue,
-                Some(event) => return Ok(Some(self.project_pointer(event))),
+                Some(event) => {
+                    if let Some(event) = self.translate_motion_event(event)? {
+                        return Ok(Some(self.project_pointer(event)));
+                    }
+                }
                 None => return Ok(None),
             }
         }
+    }
+
+    fn translate_motion_event(&mut self, event: UiEvent) -> GuiResult<Option<UiEvent>> {
+        let UiEvent::TimerFired {
+            timer,
+            elapsed,
+            missed,
+        } = event
+        else {
+            return Ok(Some(event));
+        };
+        let Some(motion) = self.motion_timers.get(&timer).copied() else {
+            return Ok(Some(UiEvent::TimerFired {
+                timer,
+                elapsed,
+                missed,
+            }));
+        };
+        let Some(active) = self.motions.get(&motion).copied() else {
+            self.motion_timers.remove(&timer);
+            return Ok(None);
+        };
+
+        let finished = elapsed >= active.spec.duration;
+        let progress = if finished {
+            1.0
+        } else {
+            let ratio = elapsed.as_secs_f64() / active.spec.duration.as_secs_f64();
+            (ratio as f32).min(f32::from_bits(1.0_f32.to_bits() - 1))
+        };
+
+        if finished {
+            self.backend.cancel_timer(timer)?;
+            self.motions.remove(&motion);
+            self.motion_timers.remove(&timer);
+            self.pending_events.push_front(UiEvent::MotionFinished {
+                motion,
+                widget_id: active.widget_id,
+            });
+        }
+
+        Ok(Some(UiEvent::MotionTicked {
+            motion,
+            widget_id: active.widget_id,
+            progress,
+        }))
+    }
+
+    fn purge_motion_events(&mut self, motion: MotionId, timer: TimerId) {
+        self.pending_events.retain(|event| match event {
+            UiEvent::TimerFired { timer: queued, .. } => *queued != timer,
+            UiEvent::MotionTicked {
+                motion: queued, ..
+            }
+            | UiEvent::MotionFinished {
+                motion: queued, ..
+            } => *queued != motion,
+            _ => true,
+        });
+    }
+
+    fn remove_widget_motions(&mut self, widget_id: WidgetId) {
+        let removed: Vec<_> = self
+            .motions
+            .iter()
+            .filter_map(|(motion, active)| {
+                (active.widget_id == widget_id).then_some((*motion, active.timer))
+            })
+            .collect();
+        for (motion, timer) in &removed {
+            self.motions.remove(motion);
+            self.motion_timers.remove(timer);
+        }
+        self.pending_events.retain(|event| match event {
+            UiEvent::TimerFired { timer, .. } => !removed.iter().any(|(_, queued)| queued == timer),
+            UiEvent::MotionTicked {
+                widget_id: queued, ..
+            }
+            | UiEvent::MotionFinished {
+                widget_id: queued, ..
+            } => *queued != widget_id,
+            _ => true,
+        });
     }
 
     /// Projects a pointer event's coordinates onto the logical (96-DPI) space
@@ -5523,15 +5812,16 @@ impl<B: Backend> Ui<B> {
         #[cfg(feature = "async")]
         self.drain_task_commands();
         let event = match self.pending_events.pop_front() {
-            Some(event) => Some(self.project_pointer(event)),
-            None => self
-                .backend
-                .e2e_poll_event()?
-                .map(|event| self.project_pointer(event)),
+            Some(event) => Some(event),
+            None => self.backend.e2e_poll_event()?,
         };
         let Some(event) = event else {
             return Ok(None);
         };
+        let Some(event) = self.translate_motion_event(event)? else {
+            return Ok(Some(LoopFlow::Continue));
+        };
+        let event = self.project_pointer(event);
         if matches!(event, UiEvent::TasksPending) {
             return Ok(Some(LoopFlow::Continue));
         }
