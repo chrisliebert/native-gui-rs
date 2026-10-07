@@ -99,6 +99,16 @@ Two fundamental rules govern this evidence scale:
 
 ## The Platform/Backend Matrix Cells
 
+![CI test-level heatmap: GTK4 X11 configures L0–L4, Win32 L0–L3, and Linux/Windows/macOS Mock plus Cocoa L0–L2.](../../docs/visualizations/ci-test-levels.svg)
+*Figure 24.2: Configured levels in the [live testing matrix](../../docs/quality/testing-matrix.md#platformbackend-matrix), snapshot 2026-10-07. Plus marks a configured level; a dash means not configured in that cell, not unsupported or failed. Wayland is out of scope and omitted.*
+
+Read across a row to see which evidence the configured CI cell produces. Read
+down a column to see where that level needs a host-specific runner. This is a
+configuration map, not a pass-rate chart or a count of supported widgets.
+In particular, MATRIX-007 has separate manual Cocoa runtime and screenshot
+evidence; those artifacts do not upgrade its configured L0–L2 coverage to
+automated L4. Cocoa remains in development.
+
 The repository maps platform targets and backends to canonical cell identifiers (`MATRIX-001` through `MATRIX-007`). This structure ensures that every CI job and local verification run references a well-defined operational contract.
 
 | Cell ID | Platform OS | Backend | Feature Flag | Level Span | Primary Verification Commands | Generated Artifacts | Operational Status |
@@ -160,7 +170,7 @@ sequenceDiagram
     Test->>Test: Assert Pixel Colors & Geometry
 ```
 
-*Figure 24.2: Canvas paint evidence lifecycle. The test harness drives the application through state transitions and asserts actual frame buffer pixels at each stage.*
+*Figure 24.3: Canvas paint evidence lifecycle. The test harness drives the application through state transitions and asserts actual frame buffer pixels at each stage.*
 
 ### Win32 Canvas Paint Evidence (`DRAW-001c` / `B-203`)
 
@@ -210,7 +220,7 @@ flowchart TD
     Step1 --> Step2 --> Step3 --> Step4 --> Step5
 ```
 
-*Figure 24.3: Step-by-step path for delivering a new capability across the matrix levels.*
+*Figure 24.4: Step-by-step path for delivering a new capability across the matrix levels.*
 
 ### Step 1: `L1` Unit Semantics (Mock Backend)
 
@@ -480,7 +490,7 @@ flowchart TD
     Q3 -- No --> A4["Visual / Capture Artifact Drift<br/>Inspect screenshot manifest, DPI scaling, font assets,<br/>or window manager decoration anomalies."]
 ```
 
-*Figure 24.4: The four-step triage ladder. Localize the failure to its lowest possible level before inspecting native code.*
+*Figure 24.5: The four-step triage ladder. Localize the failure to its lowest possible level before inspecting native code.*
 
 1. **Test the Shared Model (`L1`–`L2`)**: Run `cargo test`. If this fails, the defect is in platform-agnostic business logic, validation rules, or widget state storage. Fix it in `crates/nrg-core` using the Mock backend.
 2. **Test Platform Compilation (`L0`)**: Run `cargo check --features <backend> --lib`. If this fails, a native struct, method signature, or FFI call is misaligned with the platform API.
@@ -532,6 +542,6 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `docs/quality/test-plan.md`, `crates/nrg/tests/gtk_contracts.rs`, `crates/nrg/tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
+*Sources:* `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/nrg/tests/gtk_contracts.rs`, `crates/nrg/tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

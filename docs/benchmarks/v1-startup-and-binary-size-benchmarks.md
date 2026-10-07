@@ -54,6 +54,27 @@ Every metric in this report is derived from reproducible, automated instrumentat
 
 ## 2. Methodology & Instrumentation Infrastructure
 
+### Reading the recorded measurements visually
+
+These two charts are snapshots of the [raw comparison dataset](comparison.json),
+not new measurements. The source run is **2026-09-25, Windows 11 ARM64, under
+concurrent development load**. Read them with the
+[canonical comparison's scope and exclusions](comparison.md#results).
+The executable chart excludes runtime prerequisites; the launch chart stops at
+visible-window discovery, not fully loaded content.
+
+![Release executables: nrg 0.67 MiB, egui 3.67 MiB, iced 8.88 MiB, and Tauri 6.70 MiB.](../visualizations/release-executable-size.svg)
+*Figure 1: Single-executable size, zero-based linear MiB scale. These are not installer sizes or total deployment footprints; Tauri's WebView2 prerequisite is excluded.*
+
+![All five launch samples per framework, with medians: nrg 443.5 ms, egui 1738.6 ms, iced 2011.2 ms, and Tauri 686.9 ms.](../visualizations/startup-samples.svg)
+*Figure 2: Five recorded launches per row, with median markers and labels. The vertical offsets only separate dots; the horizontal axis measures milliseconds. These samples are not confidence intervals.*
+
+The sample spread matters more than a tidy ranking: iced spans **960.5–7064 ms**
+and egui spans **1148.4–3933.1 ms** on this loaded host. The raw file does not
+label each sample's cache state, so the chart does not split launches into
+verified cold/warm groups. Differences below roughly 200 ms remain unproven
+without a quiet-runner repeat, and a Tauri shell can appear before its page is ready.
+
 ### 2.1 Benchmark Protocol & Uniformity Guarantees
 Cross-framework comparisons are frequently flawed when frameworks render disparate user interfaces or measure non-standardized lifecycle hooks. To eliminate measurement skew and isolate pure runtime framework overhead, the benchmark suite enforces strict protocol uniformity:
 

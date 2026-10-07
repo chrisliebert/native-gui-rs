@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="540" viewBox="0 0 840 540" role="img" aria-labelledby="title desc">
+  <title id="title">Configured desktop CI test levels</title>
+  <desc id="desc">Snapshot of docs/quality/testing-matrix.md, October 7, 2026. Columns L0 compile, L1 unit, L2 Mock functional, L3 native smoke, L4 screenshot capture. MATRIX-001 Linux Mock, MATRIX-004 Windows Mock, MATRIX-006 macOS Mock and MATRIX-007 Cocoa configure L0 through L2. MATRIX-002 GTK4 X11 configures L0 through L4. MATRIX-005 Win32 configures L0 through L3. MATRIX-003 Wayland is out of scope and omitted. A dash means not configured in this CI cell, not unsupported. Manual captures do not upgrade configured CI coverage.</desc>
+  <rect width="840" height="540" rx="12" fill="#ffffff"/>
+  <g font-family="sans-serif" fill="#172b4d">
+    <text x="28" y="36" font-size="24" font-weight="bold">Configured desktop CI test levels</text>
+    <text x="28" y="64" font-size="16">2026-10-07 snapshot | CI configuration, not a parity or pass-rate score</text>
+    <g font-size="17" text-anchor="middle">
+      <text x="395" y="99">L0</text><text x="485" y="99">L1</text><text x="575" y="99">L2</text><text x="665" y="99">L3</text><text x="755" y="99">L4</text>
+      <text x="395" y="121">Compile</text><text x="485" y="121">Unit</text><text x="575" y="121">Mock flow</text><text x="665" y="121">Smoke</text><text x="755" y="121">Capture</text>
+    </g>
+    <g fill="#eef2f7">
+      <rect x="350" y="139" width="450" height="46"/><rect x="350" y="191" width="450" height="46"/>
+      <rect x="350" y="243" width="450" height="46"/><rect x="350" y="295" width="450" height="46"/>
+      <rect x="350" y="347" width="450" height="46"/><rect x="350" y="399" width="450" height="46"/>
+    </g>
+    <g fill="#2563a6">
+      <rect x="350" y="139" width="270" height="46"/><rect x="350" y="191" width="450" height="46"/>
+      <rect x="350" y="243" width="270" height="46"/><rect x="350" y="295" width="360" height="46"/>
+      <rect x="350" y="347" width="270" height="46"/><rect x="350" y="399" width="270" height="46"/>
+    </g>
+    <path d="M440 139V445 M530 139V445 M620 139V445 M710 139V445" stroke="#ffffff" stroke-width="2"/>
+    <g font-size="17">
+      <text x="28" y="169">001 Linux / Mock</text><text x="28" y="221">002 Linux / GTK4 X11</text>
+      <text x="28" y="273">004 Windows / Mock</text><text x="28" y="325">005 Windows / Win32</text>
+      <text x="28" y="377">006 macOS / Mock</text><text x="28" y="429">007 macOS / Cocoa</text>
+    </g>
+    <g font-size="22" text-anchor="middle" fill="#ffffff">
+      <text x="395" y="170">+</text><text x="485" y="170">+</text><text x="575" y="170">+</text>
+      <text x="395" y="222">+</text><text x="485" y="222">+</text><text x="575" y="222">+</text><text x="665" y="222">+</text><text x="755" y="222">+</text>
+      <text x="395" y="274">+</text><text x="485" y="274">+</text><text x="575" y="274">+</text>
+      <text x="395" y="326">+</text><text x="485" y="326">+</text><text x="575" y="326">+</text><text x="665" y="326">+</text>
+      <text x="395" y="378">+</text><text x="485" y="378">+</text><text x="575" y="378">+</text>
+      <text x="395" y="430">+</text><text x="485" y="430">+</text><text x="575" y="430">+</text>
+    </g>
+    <g font-size="22" text-anchor="middle">
+      <text x="665" y="170">-</text><text x="755" y="170">-</text>
+      <text x="665" y="274">-</text><text x="755" y="274">-</text>
+      <text x="755" y="326">-</text><text x="665" y="378">-</text><text x="755" y="378">-</text>
+      <text x="665" y="430">-</text><text x="755" y="430">-</text>
+    </g>
+    <text x="28" y="479" font-size="16">+ configured level; - not configured here (does not mean unsupported).</text>
+    <text x="28" y="505" font-size="16">Source: testing-matrix.md | MATRIX-003 Wayland is out of scope, omitted.</text>
+    <text x="28" y="529" font-size="16">Cocoa manual runtime/capture evidence is separate; backend remains in development.</text>
+  </g>
+</svg>

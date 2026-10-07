@@ -48,6 +48,26 @@ workstream).
 
 ## System measurements: memory and binary size
 
+### Layout and heap scaling at a glance
+
+Before comparing frameworks, separate the costs inside your own widget graph.
+The [layout table](../../docs/benchmarks/benchmark-results.md#layout-computation-mock)
+and [counting-allocator table](../../docs/benchmarks/benchmark-results.md#widget-graph-counting-allocator-deterministic)
+give two different views of the same scaling question: how much work and storage
+does a larger view require?
+
+![Full Mock layout takes 0.040–0.043 ms for 598 widgets, 0.070–0.084 ms for 1,170, 1.02–1.19 ms for 9,558, and 1.19–1.34 ms for 10,002.](../../docs/visualizations/layout-time.svg)
+*Figure 26.1: Selected shared-layout median ranges, Windows 11 ARM64, 2026-09-13, under concurrent load. Pale bars start at zero; dark segments show reported median ranges, not confidence intervals. Nested labels mean depth × breadth.*
+
+![Live heap memory for flat Mock trees: 102 widgets 0.28 MiB, 1,002 widgets 3.21 MiB, and 10,002 widgets 35.83 MiB.](../../docs/visualizations/widget-graph-memory.svg)
+*Figure 26.2: Counting-allocator live bytes converted to MiB, Windows 11 ARM64, 2026-09-13. The graph includes shared-model and Mock storage, not native controls or whole-process RSS.*
+
+Tree shape and widget count both matter. Do not infer native painting speed
+from the layout chart, or total application RAM from the heap chart. The
+linked tables retain exact counts, bytes, and the other measured topologies.
+
+### Process and executable measurements
+
 Two scripts take the framework-independent measurements users actually feel:
 
 - `scripts/measure_memory.sh` — samples the process working set after the window is
@@ -64,6 +84,9 @@ recorded in `docs/benchmarks/benchmark-results.md` (0.66 MiB / 16.31 MiB) — bo
 hosts and dates, and both regenerate with the scripts below. Chapter 1 puts those
 beside the comparator frameworks;
 this chapter is about how to trust them.
+
+![Bare-window release executables: nrg 0.67 MiB, egui 3.67 MiB, iced 8.88 MiB, and Tauri 6.70 MiB.](../../docs/visualizations/release-executable-size.svg)
+*Figure 26.3: Single release executable sizes from [comparison.json](../../docs/benchmarks/comparison.json), Windows 11 ARM64, 2026-09-25. Zero-based linear MiB scale; runtime prerequisites such as WebView2 are excluded, so these bars are not total installation sizes.*
 
 Protocol rules that make such numbers fair game:
 
@@ -92,21 +115,17 @@ builds them; plus separate webview comparator cells for Electron) and rewrites
   packaged Electron (216.08 MiB launcher, 245.1 ms cold launch, 105.12 MiB main
   process, 315.36 MiB process tree floor) alongside Tauri's 1.54 MiB NSIS installer payload.
 
-On the reference host, the measurable time-to-window column reads like this:
+On the reference host, read the medians alongside all five launches rather
+than hiding the sample spread behind a single bar:
 
-```mermaid
-gantt
-    title Time-to-window medians (ms): bare-window cold launch, 2026-09-25 Windows 11 ARM64 host
-    dateFormat X
-    axisFormat %s
-    section Launch median
-    nrg 444 : a1, 0, 444
-    Tauri 687 : a2, 0, 687
-    egui 1739 : a3, 0, 1739
-    iced 2011 : a4, 0, 2011
-```
+![Five launch samples per framework with median markers: nrg 443.5 ms, egui 1738.6 ms, iced 2011.2 ms, and Tauri 686.9 ms.](../../docs/visualizations/startup-samples.svg)
+*Figure 26.4: Bare-window time-to-window samples and medians from [comparison.json](../../docs/benchmarks/comparison.json), Windows 11 ARM64, 2026-09-25. Horizontal positions measure milliseconds; vertical offsets only separate dots. Tauri's visible shell is not proof that its web content is ready.*
 
-*Figure 26.1: Bare-window time-to-window medians (nrg 443.5 ms, Tauri 686.9 ms, egui 1738.6 ms, iced 2011.2 ms) from docs/benchmarks/comparison.md, measured 2026-09-25 on the Windows 11 ARM64 reference host — one host, one run; differences under ~200 ms are declared unproven, and Tauri's bar ends when the shell window appears, before WebView2 finishes loading.*
+The raw samples span 960.5–7064 ms for iced and 1148.4–3933.1 ms for egui.
+Those spreads are observations, not confidence intervals. The dataset does not
+label each sample's cache state, so the chart does not invent cold/warm groups.
+All four charts are static views of historical evidence, not a current-version
+performance certification; re-measure before quoting them publicly.
 
 What the document *refuses* to claim is as instructive as what it reports:
 
@@ -278,6 +297,9 @@ lane. A number without provenance is an anecdote, however precise it looks.
    — and the test that would enforce it.
 
 *Sources:* `crates/nrg/benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
+`docs/benchmarks/comparison.json`, `docs/visualizations/release-executable-size.svg`,
+`docs/visualizations/startup-samples.svg`, `docs/visualizations/layout-time.svg`,
+`docs/visualizations/widget-graph-memory.svg`,
 `docs/ways-of-work/plan/competitive-task-benchmarks/epic.md`,
 `docs/benchmarks/comparison.md`, `scripts/measure_memory.sh`,
 `scripts/measure_binary_size.sh`, `scripts/benchmarks/run_comparison.ps1`,
