@@ -677,6 +677,8 @@ for example in "${examples[@]+"${examples[@]}"}"; do
       "NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}"
       "HOME=${GALLERY_APPDATA_DIR}/macos-home"
     )
+  elif [[ "${example}" == "gui_file_manager" ]]; then
+    extra_capture_delay="3"
   fi
 
   # B-442: bound the launch with the example's own autoclose hook. The
