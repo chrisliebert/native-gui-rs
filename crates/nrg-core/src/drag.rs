@@ -266,29 +266,26 @@ mod tests {
             ui.backend_mut().mock_start_drag(source).unwrap_err(),
             GuiError::UnsupportedCapability("drag_busy".to_owned())
         );
-        assert!(
-            ui.backend_mut()
-                .mock_drag_enter(session, target, (12, 28))
-                .unwrap()
-        );
+        assert!(ui
+            .backend_mut()
+            .mock_drag_enter(session, target, (12, 28))
+            .unwrap());
         assert!(ui.backend_mut().mock_drag_move(session, target, (14, 31)));
-        assert!(
-            ui.backend_mut()
-                .mock_drag_drop(
-                    session,
-                    target,
-                    (16, 32),
-                    DragPayload::Custom {
-                        mime: "APPLICATION/X-NRG-TEST".to_owned(),
-                        bytes: vec![1, 2, 3],
-                    },
-                )
-                .unwrap()
-        );
-        assert!(
-            !ui.backend_mut()
-                .mock_cancel_drag(session, DropCancelReason::Escape)
-        );
+        assert!(ui
+            .backend_mut()
+            .mock_drag_drop(
+                session,
+                target,
+                (16, 32),
+                DragPayload::Custom {
+                    mime: "APPLICATION/X-NRG-TEST".to_owned(),
+                    bytes: vec![1, 2, 3],
+                },
+            )
+            .unwrap());
+        assert!(!ui
+            .backend_mut()
+            .mock_cancel_drag(session, DropCancelReason::Escape));
 
         assert_eq!(
             ui.poll_event().unwrap(),
@@ -354,23 +351,21 @@ mod tests {
         )
         .unwrap();
         let session = ui.backend_mut().mock_start_drag(source).unwrap();
-        assert!(
-            ui.backend_mut()
-                .mock_drag_enter(session, target, (3, 7))
-                .unwrap()
-        );
-        assert!(
-            ui.backend_mut()
-                .mock_drag_drop(
-                    session,
-                    target,
-                    (4, 9),
-                    DragPayload::Text {
-                        text: "Grüße".to_owned(),
-                    },
-                )
-                .unwrap()
-        );
+        assert!(ui
+            .backend_mut()
+            .mock_drag_enter(session, target, (3, 7))
+            .unwrap());
+        assert!(ui
+            .backend_mut()
+            .mock_drag_drop(
+                session,
+                target,
+                (4, 9),
+                DragPayload::Text {
+                    text: "Grüße".to_owned(),
+                },
+            )
+            .unwrap());
 
         let mut dropped = 0;
         while let Some(event) = ui.poll_event().unwrap() {
@@ -602,18 +597,17 @@ mod tests {
         ui.backend_mut()
             .mock_drag_enter(session, target, (0, 0))
             .unwrap();
-        assert!(
-            ui.backend_mut()
-                .mock_drag_drop(
-                    session,
-                    target,
-                    (1, 1),
-                    DragPayload::Text {
-                        text: "still delivered".to_owned(),
-                    },
-                )
-                .unwrap()
-        );
+        assert!(ui
+            .backend_mut()
+            .mock_drag_drop(
+                session,
+                target,
+                (1, 1),
+                DragPayload::Text {
+                    text: "still delivered".to_owned(),
+                },
+            )
+            .unwrap());
         let mut dropped = false;
         while let Some(event) = ui.poll_event().unwrap() {
             if let UiEvent::DragDropped { effect, .. } = event {
@@ -623,13 +617,11 @@ mod tests {
         }
         assert!(dropped, "events still flow without OS feedback support");
 
-        assert!(
-            DragPayload::Text {
-                text: "x".repeat(MAX_DRAG_PAYLOAD_BYTES),
-            }
-            .normalized()
-            .is_ok()
-        );
+        assert!(DragPayload::Text {
+            text: "x".repeat(MAX_DRAG_PAYLOAD_BYTES),
+        }
+        .normalized()
+        .is_ok());
         assert!(matches!(
             DragPayload::Text {
                 text: "x".repeat(MAX_DRAG_PAYLOAD_BYTES + 1),

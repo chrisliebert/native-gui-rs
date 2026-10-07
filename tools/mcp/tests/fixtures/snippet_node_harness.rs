@@ -26,15 +26,13 @@ pub fn build(ui: &mut Ui<MockBackend>) -> (WidgetId, WidgetId, WidgetId, usize) 
         .child(node_status)
         .child(node_remember)
         .bind_id(&mut panel);
-    let node_zoom =
-        nrg::declarative::Node::new(nrg::WidgetKind::Slider).bind_id(&mut zoom);
+    let node_zoom = nrg::declarative::Node::new(nrg::WidgetKind::Slider).bind_id(&mut zoom);
     let mut node_root = nrg::declarative::Node::new(nrg::WidgetKind::Window)
         .text("Node demo")
         .child(node_panel)
         .child(node_zoom)
         .bind_id(&mut root);
-    nrg::declarative::DeclarativeUi::render(ui, &mut node_root)
-        .expect("ui_snippet: render");
+    nrg::declarative::DeclarativeUi::render(ui, &mut node_root).expect("ui_snippet: render");
     ui.set_tooltip(status, "State")
         .expect("ui_snippet: set_tooltip");
     ui.set_enabled(status, false)

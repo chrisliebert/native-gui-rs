@@ -9,9 +9,7 @@
 mod preferences_core;
 
 use nrg::app::{self, App, AppFlow};
-use nrg::{
-    Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
-};
+use nrg::{Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind};
 use preferences_core::{LogLevel, Preferences, Theme};
 use std::path::{Path, PathBuf};
 

@@ -476,7 +476,9 @@ impl WidgetProperty {
             | WidgetProperty::CalendarFirstDayOfWeek
             | WidgetProperty::CalendarSelectionMode => &[WidgetKind::Calendar],
             WidgetProperty::LabelAlignment | WidgetProperty::LabelWrap => &[WidgetKind::Label],
-            WidgetProperty::RichTextRuns | WidgetProperty::RichTextImages => &[WidgetKind::RichText],
+            WidgetProperty::RichTextRuns | WidgetProperty::RichTextImages => {
+                &[WidgetKind::RichText]
+            }
             WidgetProperty::PlaceholderText => &[WidgetKind::TextInput],
         }
     }
@@ -2563,7 +2565,10 @@ impl WidgetSpec {
     }
 
     /// Sets the inline images for rich text widgets (MD-005, B-800).
-    pub fn with_rich_text_images(mut self, images: impl IntoIterator<Item = RichTextImage>) -> Self {
+    pub fn with_rich_text_images(
+        mut self,
+        images: impl IntoIterator<Item = RichTextImage>,
+    ) -> Self {
         self.rich_text_images = images.into_iter().collect();
         self
     }
@@ -2959,21 +2964,39 @@ mod tests {
         let nowrap_spec = WidgetSpec::new(WidgetId(24), WidgetKind::Label).with_label_wrap(false);
         assert_eq!(nowrap_spec.label_wrap, LabelWrap::None);
 
-        let char_wrap_spec = WidgetSpec::new(WidgetId(25), WidgetKind::Label)
-            .with_label_wrap_mode(LabelWrap::Char);
+        let char_wrap_spec =
+            WidgetSpec::new(WidgetId(25), WidgetKind::Label).with_label_wrap_mode(LabelWrap::Char);
         assert_eq!(char_wrap_spec.label_wrap, LabelWrap::Char);
 
-        let word_char_spec = WidgetSpec::new(WidgetId(26), WidgetKind::Label)
-            .with_label_wrap(LabelWrap::WordChar);
+        let word_char_spec =
+            WidgetSpec::new(WidgetId(26), WidgetKind::Label).with_label_wrap(LabelWrap::WordChar);
         assert_eq!(word_char_spec.label_wrap, LabelWrap::WordChar);
 
         // Conversions between TextAlignment and LabelAlignment
-        assert_eq!(LabelAlignment::from(TextAlignment::Left), LabelAlignment::Left);
-        assert_eq!(LabelAlignment::from(TextAlignment::Center), LabelAlignment::Center);
-        assert_eq!(LabelAlignment::from(TextAlignment::Right), LabelAlignment::Right);
-        assert_eq!(TextAlignment::from(LabelAlignment::Left), TextAlignment::Left);
-        assert_eq!(TextAlignment::from(LabelAlignment::Center), TextAlignment::Center);
-        assert_eq!(TextAlignment::from(LabelAlignment::Right), TextAlignment::Right);
+        assert_eq!(
+            LabelAlignment::from(TextAlignment::Left),
+            LabelAlignment::Left
+        );
+        assert_eq!(
+            LabelAlignment::from(TextAlignment::Center),
+            LabelAlignment::Center
+        );
+        assert_eq!(
+            LabelAlignment::from(TextAlignment::Right),
+            LabelAlignment::Right
+        );
+        assert_eq!(
+            TextAlignment::from(LabelAlignment::Left),
+            TextAlignment::Left
+        );
+        assert_eq!(
+            TextAlignment::from(LabelAlignment::Center),
+            TextAlignment::Center
+        );
+        assert_eq!(
+            TextAlignment::from(LabelAlignment::Right),
+            TextAlignment::Right
+        );
 
         // with_label_alignment also accepts TextAlignment via Into<LabelAlignment>
         let from_text_align = WidgetSpec::new(WidgetId(27), WidgetKind::Label)
@@ -2981,8 +3004,12 @@ mod tests {
         assert_eq!(from_text_align.label_alignment, LabelAlignment::Right);
 
         // Property applicability checks
-        assert!(default_spec.ensure_property(WidgetProperty::LabelAlignment).is_ok());
-        assert!(default_spec.ensure_property(WidgetProperty::LabelWrap).is_ok());
+        assert!(default_spec
+            .ensure_property(WidgetProperty::LabelAlignment)
+            .is_ok());
+        assert!(default_spec
+            .ensure_property(WidgetProperty::LabelWrap)
+            .is_ok());
         let button_spec = WidgetSpec::new(WidgetId(28), WidgetKind::Button);
         assert_eq!(
             button_spec.ensure_property(WidgetProperty::LabelAlignment),
@@ -3034,7 +3061,10 @@ mod tests {
         assert!(spec.ensure_property(WidgetProperty::RichTextRuns).is_ok());
         assert!(spec.requires_property(WidgetProperty::RichTextRuns).is_ok());
         assert_eq!(WidgetProperty::RichTextRuns.name(), "set_rich_text_runs");
-        assert_eq!(WidgetProperty::RichTextRuns.operation(), "set_rich_text_runs");
+        assert_eq!(
+            WidgetProperty::RichTextRuns.operation(),
+            "set_rich_text_runs"
+        );
 
         let button_spec = WidgetSpec::new(WidgetId(30), WidgetKind::Button);
         assert_eq!(
@@ -3061,9 +3091,17 @@ mod tests {
 
         // Property checks
         assert!(spec.ensure_property(WidgetProperty::RichTextImages).is_ok());
-        assert!(spec.requires_property(WidgetProperty::RichTextImages).is_ok());
-        assert_eq!(WidgetProperty::RichTextImages.name(), "set_rich_text_images");
-        assert_eq!(WidgetProperty::RichTextImages.operation(), "set_rich_text_images");
+        assert!(spec
+            .requires_property(WidgetProperty::RichTextImages)
+            .is_ok());
+        assert_eq!(
+            WidgetProperty::RichTextImages.name(),
+            "set_rich_text_images"
+        );
+        assert_eq!(
+            WidgetProperty::RichTextImages.operation(),
+            "set_rich_text_images"
+        );
 
         let button_spec = WidgetSpec::new(WidgetId(32), WidgetKind::Button);
         assert_eq!(
@@ -3315,7 +3353,10 @@ mod tests {
         assert_eq!(probe.model.value_at(1, 2), "");
         assert_eq!(probe.handle.misses(), 3);
         assert_eq!(probe.handle.hits(), 1);
-        assert!(!probe.model.is_row_resident(3), "out-of-range is not resident");
+        assert!(
+            !probe.model.is_row_resident(3),
+            "out-of-range is not resident"
+        );
     }
 
     #[test]

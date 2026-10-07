@@ -1,4 +1,4 @@
-use nrg::backend::mock::{MockBackend, ModalLoopOutcome, MockUiExt};
+use nrg::backend::mock::{MockBackend, MockUiExt, ModalLoopOutcome};
 use nrg::widgets::{SimpleDataGridModel, ALL_KINDS};
 use nrg::{
     AccessibilityState, AccessibleRole, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
@@ -1510,7 +1510,10 @@ fn functional_urls_and_text_dropped_round_trips_on_mock() {
 // cfg); the native lanes exercise the same loop through their own coverage.
 #[cfg(not(any(
     all(target_os = "linux", any(feature = "gtk", feature = "gtk-backend")),
-    all(target_os = "windows", any(feature = "win32", feature = "windows-backend")),
+    all(
+        target_os = "windows",
+        any(feature = "win32", feature = "windows-backend")
+    ),
     all(target_os = "macos", any(feature = "cocoa", feature = "cocoa-backend")),
 )))]
 #[test]
@@ -1585,7 +1588,10 @@ fn functional_app_runner_drives_to_window_closed() {
 // backend module.
 #[cfg(not(any(
     all(target_os = "linux", any(feature = "gtk", feature = "gtk-backend")),
-    all(target_os = "windows", any(feature = "win32", feature = "windows-backend")),
+    all(
+        target_os = "windows",
+        any(feature = "win32", feature = "windows-backend")
+    ),
     all(target_os = "macos", any(feature = "cocoa", feature = "cocoa-backend")),
 )))]
 #[test]
@@ -3098,18 +3104,26 @@ fn functional_rich_text_inline_images() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("RichText Images")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("RichText Images"))
+        .unwrap();
     let rich_text = ui
-        .create(WidgetKind::RichText, Some("Text before image
+        .create(
+            WidgetKind::RichText,
+            Some(
+                "Text before image
 
-Text after image"))
+Text after image",
+            ),
+        )
         .unwrap();
     ui.attach(window, rich_text).unwrap();
 
     let image = RichTextImage::new(17, "diagram.png", Some(600));
 
     assert!(ui.widget(rich_text).unwrap().rich_text_images.is_empty());
-    ui.set_rich_text_images(rich_text, std::slice::from_ref(&image)).unwrap();
+    ui.set_rich_text_images(rich_text, std::slice::from_ref(&image))
+        .unwrap();
 
     let spec = ui.widget(rich_text).unwrap();
     assert_eq!(spec.rich_text_images.len(), 1);
@@ -3117,7 +3131,13 @@ Text after image"))
     assert_eq!(spec.rich_text_images[0].max_width, Some(600));
 
     // Also assert that MockBackend recorded the images
-    assert_eq!(ui.backend().rich_text_images.get(&rich_text).map(|v| v.len()), Some(1));
+    assert_eq!(
+        ui.backend()
+            .rich_text_images
+            .get(&rich_text)
+            .map(|v| v.len()),
+        Some(1)
+    );
 
     // Reject on widget kind that does not support RichTextImages
     let button = ui.create(WidgetKind::Button, Some("Click")).unwrap();
@@ -3133,15 +3153,21 @@ fn functional_capture_window_and_widget_rgba_synthetic_oracle() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("Capture Test Window")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("Capture Test Window"))
+        .unwrap();
     ui.set_size(window, 640, 480).unwrap();
-    let button = ui.create(WidgetKind::Button, Some("Capture Button")).unwrap();
+    let button = ui
+        .create(WidgetKind::Button, Some("Capture Button"))
+        .unwrap();
     ui.set_size(button, 120, 40).unwrap();
     ui.attach(window, button).unwrap();
     ui.show(window).unwrap();
 
     // 1. Client area window capture
-    let (w, h, pixels) = ui.capture_window_rgba(window, false).expect("window client capture");
+    let (w, h, pixels) = ui
+        .capture_window_rgba(window, false)
+        .expect("window client capture");
     assert_eq!(w, 640);
     assert_eq!(h, 480);
     assert_eq!(pixels.len(), (w * h * 4) as usize);
@@ -3149,20 +3175,27 @@ fn functional_capture_window_and_widget_rgba_synthetic_oracle() {
     assert!(pixels.iter().any(|&b| b > 0));
 
     // 2. Decorated window capture
-    let (dw, dh, d_pixels) = ui.capture_window_rgba(window, true).expect("window decorated capture");
+    let (dw, dh, d_pixels) = ui
+        .capture_window_rgba(window, true)
+        .expect("window decorated capture");
     assert_eq!(dw, 640);
     assert_eq!(dh, 510); // 480 + 30 titlebar decoration
     assert_eq!(d_pixels.len(), (dw * dh * 4) as usize);
 
     // 3. Child widget capture
-    let (bw, bh, b_pixels) = ui.capture_widget_rgba(button).expect("button widget capture");
+    let (bw, bh, b_pixels) = ui
+        .capture_widget_rgba(button)
+        .expect("button widget capture");
     assert_eq!(bw, 120);
     assert_eq!(bh, 40);
     assert_eq!(b_pixels.len(), (bw * bh * 4) as usize);
 
     // 4. Reject window capture on non-window widget
     let err = ui.capture_window_rgba(button, false).unwrap_err();
-    assert_eq!(err, nrg::error::GuiError::UnsupportedWidget("capture_window"));
+    assert_eq!(
+        err,
+        nrg::error::GuiError::UnsupportedWidget("capture_window")
+    );
 
     // 5. Reject capture on non-existent widget
     let non_existent = nrg::widgets::WidgetId(999_999);
@@ -3176,10 +3209,14 @@ fn functional_dialog_capture_and_ui_native_e2e_accessors_b948_b950() {
     let mut ui = Ui::new(backend);
 
     let window = ui.create(WidgetKind::Window, Some("Main Window")).unwrap();
-    let dialog = ui.create(WidgetKind::AlertDialog, Some("Confirm Action")).unwrap();
+    let dialog = ui
+        .create(WidgetKind::AlertDialog, Some("Confirm Action"))
+        .unwrap();
     let button = ui.create(WidgetKind::Button, Some("Click Me")).unwrap();
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Agree")).unwrap();
-    let text_input = ui.create(WidgetKind::TextInput, Some("Initial Text")).unwrap();
+    let text_input = ui
+        .create(WidgetKind::TextInput, Some("Initial Text"))
+        .unwrap();
 
     ui.attach(window, button).unwrap();
     ui.attach(window, checkbox).unwrap();
@@ -3189,28 +3226,44 @@ fn functional_dialog_capture_and_ui_native_e2e_accessors_b948_b950() {
     ui.show(dialog).unwrap();
 
     // B-948: capture_window_rgba supports dialog kinds
-    let (dw, dh, d_pixels) = ui.capture_window_rgba(dialog, false).expect("dialog capture");
+    let (dw, dh, d_pixels) = ui
+        .capture_window_rgba(dialog, false)
+        .expect("dialog capture");
     assert_eq!(dw, 420);
     assert_eq!(dh, 260);
     assert_eq!(d_pixels.len(), (dw * dh * 4) as usize);
     assert!(d_pixels.iter().any(|&b| b > 0));
 
     // B-950: Ui::native_read_text with backend read and spec fallback
-    let btn_text = ui.native_read_text(button).expect("read text").expect("some text");
+    let btn_text = ui
+        .native_read_text(button)
+        .expect("read text")
+        .expect("some text");
     assert_eq!(btn_text, "Click Me");
-    let input_text = ui.native_read_text(text_input).expect("read text").expect("some text");
+    let input_text = ui
+        .native_read_text(text_input)
+        .expect("read text")
+        .expect("some text");
     assert_eq!(input_text, "Initial Text");
 
     // B-950: Ui::native_read_checked
-    let is_checked = ui.native_read_checked(checkbox).expect("read checked").expect("some checked");
+    let is_checked = ui
+        .native_read_checked(checkbox)
+        .expect("read checked")
+        .expect("some checked");
     assert!(is_checked);
 
     // B-950: Ui::native_click and native_type_text
     let clicked = ui.native_click(button).expect("click");
     assert!(clicked);
-    let typed = ui.native_type_text(text_input, "Updated Text").expect("type text");
+    let typed = ui
+        .native_type_text(text_input, "Updated Text")
+        .expect("type text");
     assert!(typed);
-    let updated_text = ui.native_read_text(text_input).expect("read text").expect("some text");
+    let updated_text = ui
+        .native_read_text(text_input)
+        .expect("read text")
+        .expect("some text");
     assert_eq!(updated_text, "Updated Text");
 
     // WidgetNotFound on unknown widget id
@@ -3350,9 +3403,7 @@ fn functional_toolbar_accessible_names_round_trip_to_the_backend() {
         // A labelled tool needs no override: text is the accessible name.
         ToolbarItem::tool(ToolId(2), "Open"),
         // Icon-only with neither is still announced as `tool <id>`.
-        ToolbarItem::Tool(
-            ToolSpec::new(ToolId(3), "").with_display(ToolDisplay::IconOnly),
-        ),
+        ToolbarItem::Tool(ToolSpec::new(ToolId(3), "").with_display(ToolDisplay::IconOnly)),
     ];
     ui.set_toolbar_items(toolbar, tools).unwrap();
 
@@ -3371,14 +3422,22 @@ fn functional_toolbar_accessible_names_round_trip_to_the_backend() {
         .collect();
     assert_eq!(
         recorded_labels,
-        vec!["Save document".to_owned(), "Open".to_owned(), "tool 3".to_owned()],
+        vec![
+            "Save document".to_owned(),
+            "Open".to_owned(),
+            "tool 3".to_owned()
+        ],
         "every tool reaches the mock backend with a resolvable accessible name"
     );
 
     // The update path forwards the override too, keeping the model and the
     // backend in step.
-    ui.update_tool(toolbar, ToolId(2), ToolUpdate::new().with_accessible_label("Open file"))
-        .unwrap();
+    ui.update_tool(
+        toolbar,
+        ToolId(2),
+        ToolUpdate::new().with_accessible_label("Open file"),
+    )
+    .unwrap();
     let second = ui.widget(toolbar).unwrap().toolbar_items[1]
         .tool_spec()
         .unwrap();
@@ -3387,7 +3446,10 @@ fn functional_toolbar_accessible_names_round_trip_to_the_backend() {
     let recorded_second = ui.backend().created[&toolbar].toolbar_items[1]
         .tool_spec()
         .unwrap();
-    assert_eq!(recorded_second.accessible_label.as_deref(), Some("Open file"));
+    assert_eq!(
+        recorded_second.accessible_label.as_deref(),
+        Some("Open file")
+    );
     assert_eq!(recorded_second.accessible_name(), "Open file");
 }
 
@@ -3402,7 +3464,9 @@ fn functional_tray_icon_bytes_reach_the_backend() {
     assert_eq!(ui.backend().tray_icons[&plain].icon_bytes, None);
 
     // 2. Portable creation carries the RGBA raster through to the backend.
-    let pixels: Vec<u8> = vec![0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255, 255, 0, 255, 128];
+    let pixels: Vec<u8> = vec![
+        0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255, 255, 0, 255, 128,
+    ];
     let icon = ui
         .create_tray_icon_with_icon("With icon", pixels.clone())
         .expect("create tray with icon pixels");
@@ -3422,7 +3486,10 @@ fn functional_tray_icon_bytes_reach_the_backend() {
     let replacement = vec![9u8; 4 * 16];
     ui.set_tray_icon_icon(icon, Some(replacement.clone()))
         .expect("replace tray icon pixels");
-    assert_eq!(ui.tray_icon(icon).unwrap().icon_bytes, Some(replacement.clone()));
+    assert_eq!(
+        ui.tray_icon(icon).unwrap().icon_bytes,
+        Some(replacement.clone())
+    );
     assert_eq!(
         ui.backend().tray_icons[&icon].icon_bytes,
         Some(replacement.clone())
@@ -3438,7 +3505,10 @@ fn functional_tray_icon_bytes_reach_the_backend() {
     let second = ui
         .create_tray_icon_with_icon("Second", pixels.clone())
         .expect("create second icon");
-    assert_eq!(ui.backend().tray_icons[&second].icon_bytes, Some(pixels.clone()));
+    assert_eq!(
+        ui.backend().tray_icons[&second].icon_bytes,
+        Some(pixels.clone())
+    );
     assert_eq!(ui.backend().tray_icons[&icon].icon_bytes, None);
 }
 

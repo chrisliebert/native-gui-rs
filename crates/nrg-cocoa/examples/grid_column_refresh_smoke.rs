@@ -16,10 +16,14 @@ fn main() {
         ui.set_data_grid_rows(grid, &rows)
             .expect("replace grid rows");
         let native_columns = columns.max(1);
-        let cell = ui.backend()
+        let cell = ui
+            .backend()
             .native_grid_cell_contract(grid, 0, native_columns - 1)
             .expect("native grid cell");
-        assert!(cell.single_line, "fixed-height grid cells must stay on one line");
+        assert!(
+            cell.single_line,
+            "fixed-height grid cells must stay on one line"
+        );
         assert!(!cell.wraps, "wrapped text must not disappear below the row");
         assert!(cell.truncates_tail, "overflow must show a tail ellipsis");
         readbacks.push((

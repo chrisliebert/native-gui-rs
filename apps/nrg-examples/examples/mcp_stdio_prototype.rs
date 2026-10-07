@@ -187,7 +187,10 @@ fn run_example_parity() -> Result<String, String> {
     let dir = if manifest_examples.exists() {
         manifest_examples
     } else {
-        repo_root().join("apps").join("nrg-examples").join("examples")
+        repo_root()
+            .join("apps")
+            .join("nrg-examples")
+            .join("examples")
     };
     let entries =
         std::fs::read_dir(&dir).map_err(|err| format!("read {}: {err}", dir.display()))?;

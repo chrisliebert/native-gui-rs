@@ -817,12 +817,7 @@ mod tests {
     fn recent_files_round_trip_through_versioned_json() {
         let dir = temp_dir();
         let file = RecentFiles::default_path(&dir);
-        assert_eq!(
-            file,
-            dir.join("nrg")
-                .join("notepad")
-                .join("recent.json")
-        );
+        assert_eq!(file, dir.join("nrg").join("notepad").join("recent.json"));
         let mut recent = RecentFiles::default();
         recent.record(Path::new("/tmp/one.txt"));
         recent.record(Path::new("/tmp/two.txt"));

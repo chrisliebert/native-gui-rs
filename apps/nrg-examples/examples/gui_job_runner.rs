@@ -28,9 +28,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use job_runner::{
-    build_job_runner_ui, default_demo_jobs, refresh_job_runner_ui, JobRunner,
-};
+use job_runner::{build_job_runner_ui, default_demo_jobs, refresh_job_runner_ui, JobRunner};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -44,8 +42,7 @@ use nrg::{Ui, UiEvent};
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    let backend =
-        platform_backend::make_backend("NativeGuiRsJobRunner").expect("create backend");
+    let backend = platform_backend::make_backend("NativeGuiRsJobRunner").expect("create backend");
     let mut ui = Ui::new(backend);
     let proxy = ui.task_proxy();
 

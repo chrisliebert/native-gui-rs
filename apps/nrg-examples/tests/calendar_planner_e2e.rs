@@ -13,9 +13,7 @@ mod calendar_planner_core;
 use std::time::Duration;
 
 use calendar_planner_core::CalendarPlanner;
-use nrg::e2e::{
-    BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
-};
+use nrg::e2e::{BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry};
 use nrg::{ContainerDirection, GuiError, GuiResult, UiEvent, WidgetId, WidgetKind};
 
 struct PlannerAppState {
@@ -53,16 +51,10 @@ impl PlannerAppState {
             .set_date_value(date_picker, planner.selected_date())?;
         ctx.driver.ui_mut().attach(root, date_picker)?;
 
-        let title_input = ctx
-            .driver
-            .ui_mut()
-            .create(WidgetKind::TextInput, None)?;
+        let title_input = ctx.driver.ui_mut().create(WidgetKind::TextInput, None)?;
         ctx.driver.ui_mut().attach(root, title_input)?;
 
-        let notes_input = ctx
-            .driver
-            .ui_mut()
-            .create(WidgetKind::TextInput, None)?;
+        let notes_input = ctx.driver.ui_mut().create(WidgetKind::TextInput, None)?;
         ctx.driver.ui_mut().attach(root, notes_input)?;
 
         let rows_list = ctx.driver.ui_mut().create(WidgetKind::DataList, None)?;
@@ -137,7 +129,9 @@ impl PlannerAppState {
     }
 
     fn change_date(&mut self, ctx: &mut ScenarioContext, iso_date: &str) -> GuiResult<()> {
-        ctx.driver.ui_mut().set_date_value(self.date_picker, iso_date)?;
+        ctx.driver
+            .ui_mut()
+            .set_date_value(self.date_picker, iso_date)?;
         self.planner
             .set_selected_date(iso_date)
             .map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -165,9 +159,7 @@ impl PlannerAppState {
                     }
                 }
                 UiEvent::SelectionChanged {
-                    widget_id,
-                    index,
-                    ..
+                    widget_id, index, ..
                 } => {
                     if *widget_id == self.rows_list {
                         if let Some(idx) = index {

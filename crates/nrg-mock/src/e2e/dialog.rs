@@ -4,12 +4,12 @@
 //! secondary windows, alerts, message boxes, pickers (file, color, font),
 //! and custom modal or modeless dialog surfaces.
 
+use crate::e2e::{CaptureImage, CaptureTarget, Driver, E2eBackend, Element, Locator};
 use crate::MockBackend;
 use nrg_core::error::{GuiError, GuiResult};
 use nrg_core::events::UiEvent;
 use nrg_core::ui::{LoopFlow, Ui};
 use nrg_core::widgets::{WidgetId, WidgetKind};
-use crate::e2e::{CaptureImage, CaptureTarget, Driver, E2eBackend, Element, Locator};
 
 /// Returns `true` if `kind` represents a standard dialog widget.
 pub fn is_dialog(kind: WidgetKind) -> bool {
@@ -76,7 +76,10 @@ impl DialogHandle {
 
     /// Reads the title or caption of this dialog.
     pub fn title<B: E2eBackend, H>(&self, driver: &Driver<B, H>) -> GuiResult<String> {
-        let spec = driver.ui.widget(self.widget_id).ok_or(GuiError::WidgetNotFound(self.widget_id.0))?;
+        let spec = driver
+            .ui
+            .widget(self.widget_id)
+            .ok_or(GuiError::WidgetNotFound(self.widget_id.0))?;
         if let Some(text) = &spec.text {
             return Ok(text.clone());
         }
@@ -209,13 +212,13 @@ impl DialogHandle {
                         .as_ref()
                         .map(|d| d.initial.clone())
                         .unwrap_or_else(|| nrg_core::FontDescriptor::new("sans-serif", 12.0));
-                    let effects = data
-                        .as_ref()
-                        .map(|d| d.effects)
-                        .unwrap_or_default();
+                    let effects = data.as_ref().map(|d| d.effects).unwrap_or_default();
                     let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();
                     if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
-                        mock.inject_font_dialog_result(self.widget_id, Some((desc.clone(), effects)));
+                        mock.inject_font_dialog_result(
+                            self.widget_id,
+                            Some((desc.clone(), effects)),
+                        );
                         mock.events.push_back(UiEvent::FontSelected {
                             widget_id: self.widget_id,
                             selection: Some((desc, effects)),
@@ -225,11 +228,12 @@ impl DialogHandle {
             }
             WidgetKind::AlertDialog | WidgetKind::FileChooserDialog | WidgetKind::Window => {
                 // Look for positive confirmation buttons
-                let confirm_labels = ["OK", "Ok", "Save", "Submit", "Yes", "Accept", "Confirm", "Open"];
+                let confirm_labels = [
+                    "OK", "Ok", "Save", "Submit", "Yes", "Accept", "Confirm", "Open",
+                ];
                 let mut clicked = false;
                 for label in &confirm_labels {
-                    let btn_loc = Locator::text(*label)
-                        .child_of(Locator::id(self.widget_id));
+                    let btn_loc = Locator::text(*label).child_of(Locator::id(self.widget_id));
                     if let Ok(Some(btn)) = driver.find(&btn_loc) {
                         btn.click(driver)?;
                         clicked = true;
@@ -238,7 +242,8 @@ impl DialogHandle {
                 }
                 if !clicked {
                     // Try by generic button inside dialog
-                    let any_btn = Locator::kind(WidgetKind::Button).in_window(Locator::id(self.widget_id));
+                    let any_btn =
+                        Locator::kind(WidgetKind::Button).in_window(Locator::id(self.widget_id));
                     if let Ok(buttons) = driver.find_all(&any_btn) {
                         for btn in buttons {
                             if let Ok(txt) = btn.text(driver) {
@@ -306,11 +311,12 @@ impl DialogHandle {
                 }
             }
             _ => {
-                let cancel_labels = ["Cancel", "cancel", "No", "no", "Close", "close", "Discard", "Abort"];
+                let cancel_labels = [
+                    "Cancel", "cancel", "No", "no", "Close", "close", "Discard", "Abort",
+                ];
                 let mut clicked = false;
                 for label in &cancel_labels {
-                    let btn_loc = Locator::text(*label)
-                        .child_of(Locator::id(self.widget_id));
+                    let btn_loc = Locator::text(*label).child_of(Locator::id(self.widget_id));
                     if let Ok(Some(btn)) = driver.find(&btn_loc) {
                         btn.click(driver)?;
                         clicked = true;
@@ -318,7 +324,8 @@ impl DialogHandle {
                     }
                 }
                 if !clicked {
-                    let any_btn = Locator::kind(WidgetKind::Button).in_window(Locator::id(self.widget_id));
+                    let any_btn =
+                        Locator::kind(WidgetKind::Button).in_window(Locator::id(self.widget_id));
                     if let Ok(buttons) = driver.find_all(&any_btn) {
                         for btn in buttons {
                             if let Ok(txt) = btn.text(driver) {
@@ -346,7 +353,10 @@ impl DialogHandle {
     }
 
     /// Captures a screenshot of this dialog window.
-    pub fn screenshot<B: E2eBackend, H>(&self, driver: &mut Driver<B, H>) -> GuiResult<CaptureImage> {
+    pub fn screenshot<B: E2eBackend, H>(
+        &self,
+        driver: &mut Driver<B, H>,
+    ) -> GuiResult<CaptureImage> {
         driver.screenshot(CaptureTarget::Window(self.widget_id))
     }
 

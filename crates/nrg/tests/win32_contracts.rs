@@ -64,8 +64,7 @@ fn e2e_win32_button_uses_native_click_and_refuses_unmapped_actions() {
 #[test]
 fn win32_native_contract_invariants() {
     let mut ui = Ui::new(
-        Win32Backend::new("com.nrg.tests.win32_contracts")
-            .expect("initialize Win32 backend"),
+        Win32Backend::new("com.nrg.tests.win32_contracts").expect("initialize Win32 backend"),
     );
 
     let window = ui

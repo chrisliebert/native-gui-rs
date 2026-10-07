@@ -630,8 +630,7 @@ fn main() {
     );
 
     // Message presentation (about):
-    file_manager_ops::show_message(&mut ui, &dialog, "About", "nrg 1.0.0 · MIT")
-        .expect("message");
+    file_manager_ops::show_message(&mut ui, &dialog, "About", "nrg 1.0.0 · MIT").expect("message");
     assert!(dialog.is_visible());
     assert_eq!(ui.focused(), Some(dialog.ok));
     assert_eq!(

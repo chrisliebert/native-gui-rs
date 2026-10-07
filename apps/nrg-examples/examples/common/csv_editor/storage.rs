@@ -1089,17 +1089,11 @@ mod tests {
 
         let large_id = RecordId::new(1 << 32); // 4 billion records
         assert_eq!(large_id.get(), 4_294_967_296);
-        assert_eq!(
-            large_id.checked_next().unwrap().get(),
-            4_294_967_297
-        );
+        assert_eq!(large_id.checked_next().unwrap().get(), 4_294_967_297);
 
         // Index byte offset checked multiplications
         let ok_id = RecordId::new(u64::MAX / 8);
-        assert_eq!(
-            record_index_byte_offset(ok_id).unwrap(),
-            (u64::MAX / 8) * 8
-        );
+        assert_eq!(record_index_byte_offset(ok_id).unwrap(), (u64::MAX / 8) * 8);
 
         let overflow_id = RecordId::new((u64::MAX / 8) + 1);
         assert!(matches!(
@@ -1114,4 +1108,3 @@ mod tests {
         ));
     }
 }
-

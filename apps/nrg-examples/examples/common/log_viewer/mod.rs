@@ -351,7 +351,9 @@ impl TailSource {
         let (mut file, metadata) = regular_file(&path)?;
         let prefix = prefix(&mut file, PREFIX_BYTES)?;
         let identity = if verify {
-            FileIdentity::from_file(&file).ok().filter(|id| id.is_supported())
+            FileIdentity::from_file(&file)
+                .ok()
+                .filter(|id| id.is_supported())
         } else {
             None
         };
@@ -412,7 +414,9 @@ impl TailSource {
             self.oversized = false;
             self.created = created;
             if self.verify_identity {
-                self.identity = FileIdentity::from_file(&candidate).ok().filter(|id| id.is_supported());
+                self.identity = FileIdentity::from_file(&candidate)
+                    .ok()
+                    .filter(|id| id.is_supported());
             }
             self.prefix = prefix(&mut candidate, PREFIX_BYTES)?;
             self.file = candidate;

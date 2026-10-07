@@ -512,11 +512,7 @@ fn main() {
         depth
     }
 
-    fn rebuild_tree(
-        ui: &mut Ui<impl nrg::Backend>,
-        tree_list: WidgetId,
-        doc: &DesignDocument,
-    ) {
+    fn rebuild_tree(ui: &mut Ui<impl nrg::Backend>, tree_list: WidgetId, doc: &DesignDocument) {
         let rows: Vec<String> = doc
             .nodes
             .iter()
@@ -1506,8 +1502,9 @@ fn main() {
                     // switches in place, the choice persists under app-data,
                     // and the shell re-renders the strings it can rename.
                     // Submenu titles wait for `Ui::set_submenu_text`.
-                    let Some((tag, endonym)) =
-                        nrg_builder::wysiwyg::strings::SHIPPED_LOCALES.get(index).copied()
+                    let Some((tag, endonym)) = nrg_builder::wysiwyg::strings::SHIPPED_LOCALES
+                        .get(index)
+                        .copied()
                     else {
                         let _ = ui.set_text(status, "unknown locale");
                         continue;

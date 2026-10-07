@@ -24,12 +24,12 @@ use windows::Win32::Graphics::Gdi::{
     DeleteObject, EndPaint, EnumDisplayMonitors, FillRect, GetCurrentObject, GetDC, GetDIBits,
     GetMonitorInfoW, GetObjectW, GetStockObject, GetTextExtentPoint32W, GetWindowDC,
     InvalidateRect, LineTo, MapWindowPoints, MonitorFromWindow, MoveToEx, Polygon, Rectangle,
-    ReleaseDC, ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor,
-    StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-    CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT, DEFAULT_PITCH,
-    DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ, HMONITOR, LOGFONTW,
-    MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, NULL_BRUSH, OBJ_FONT, OUT_DEFAULT_PRECIS,
-    PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
+    ReleaseDC, ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode,
+    SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
+    BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT,
+    DEFAULT_PITCH, DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ,
+    HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, NULL_BRUSH,
+    OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
     GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
@@ -48,9 +48,7 @@ use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
 use windows::Win32::System::Ole::{SafeArrayCreateVector, SafeArrayDestroy, SafeArrayPutElement};
-use windows::Win32::System::SystemServices::{
-    SS_CENTER, SS_ENDELLIPSIS, SS_LEFT, SS_RIGHT,
-};
+use windows::Win32::System::SystemServices::{SS_CENTER, SS_ENDELLIPSIS, SS_LEFT, SS_RIGHT};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::System::Variant::{
     VariantClear, VARIANT, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_EMPTY, VT_I4, VT_UNKNOWN,
@@ -85,19 +83,16 @@ use windows::Win32::UI::Accessibility::{
     IScrollItemProvider_Impl, ISelectionItemProvider, ISelectionItemProvider_Impl,
     ISelectionProvider, ISelectionProvider_Impl, NavigateDirection, NavigateDirection_FirstChild,
     NavigateDirection_LastChild, NavigateDirection_NextSibling, NavigateDirection_Parent,
-    NavigateDirection_PreviousSibling, UIA_AutomationIdPropertyId, UIA_DataItemControlTypeId,
-    UIA_ExpandCollapsePatternId, UIA_InvokePatternId, UIA_IsScrollItemPatternAvailablePropertyId,
-    UIA_IsSelectionItemPatternAvailablePropertyId, UIA_IsSelectionPatternAvailablePropertyId,
-    UIA_RangeValuePatternId, UIA_ScrollItemPatternId, UIA_SelectionItemIsSelectedPropertyId,
-    UIA_SelectionItemPatternId, UIA_SelectionPatternId, UIA_TogglePatternId, UiaAppendRuntimeId,
-    UiaClientsAreListening, UiaDisconnectProvider, UiaRaiseAutomationPropertyChangedEvent, UiaRect,
-    NotifyWinEvent, NotificationKind_Other, NotificationProcessing_ImportantAll,
-    UIA_AutomationFocusChangedEventId, UIA_EVENT_ID, UIA_LiveRegionChangedEventId,
-    UIA_RangeValueValuePropertyId, UIA_ValueValuePropertyId,
-    UiaRaiseAutomationEvent, UiaRaiseNotificationEvent,
-};
-use windows::Win32::UI::WindowsAndMessaging::{
-    EVENT_OBJECT_VALUECHANGE, EVENT_OBJECT_FOCUS, EVENT_OBJECT_SELECTION, EVENT_SYSTEM_ALERT,
+    NavigateDirection_PreviousSibling, NotificationKind_Other, NotificationProcessing_ImportantAll,
+    NotifyWinEvent, UIA_AutomationFocusChangedEventId, UIA_AutomationIdPropertyId,
+    UIA_DataItemControlTypeId, UIA_ExpandCollapsePatternId, UIA_InvokePatternId,
+    UIA_IsScrollItemPatternAvailablePropertyId, UIA_IsSelectionItemPatternAvailablePropertyId,
+    UIA_IsSelectionPatternAvailablePropertyId, UIA_LiveRegionChangedEventId,
+    UIA_RangeValuePatternId, UIA_RangeValueValuePropertyId, UIA_ScrollItemPatternId,
+    UIA_SelectionItemIsSelectedPropertyId, UIA_SelectionItemPatternId, UIA_SelectionPatternId,
+    UIA_TogglePatternId, UIA_ValueValuePropertyId, UiaAppendRuntimeId, UiaClientsAreListening,
+    UiaDisconnectProvider, UiaRaiseAutomationEvent, UiaRaiseAutomationPropertyChangedEvent,
+    UiaRaiseNotificationEvent, UiaRect, UIA_EVENT_ID,
 };
 use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, GetSaveFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT,
@@ -107,28 +102,28 @@ use windows::Win32::UI::Controls::{
     ImageList_Add, ImageList_Create, ImageList_Destroy, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
     BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, BUTTON_IMAGELIST,
     BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME,
-    DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE, DTS_SHORTDATEFORMAT, GDT_VALID, HIMAGELIST, ILC_COLOR32,
-    ILC_MASK, I_IMAGENONE, NMHDR, NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED,
-    ODS_FOCUS, ODS_SELECTED, ODT_BUTTON, ODT_STATIC, TBBUTTON, TBM_SETLINESIZE, TBM_SETPOS,
-    TBM_SETRANGE, TBN_DROPDOWN, TBN_GETINFOTIPW, TBN_HOTITEMCHANGE, TBSTATE_CHECKED,
-    TBSTATE_ENABLED, TBSTATE_HIDDEN, TBSTATE_INDETERMINATE, TBSTYLE_FLAT, TBSTYLE_LIST,
-    TBSTYLE_TOOLTIPS, TBS_HORZ, TB_ADDBUTTONS, TB_ADDSTRINGW, TB_AUTOSIZE, TB_BUTTONCOUNT,
-    TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON, TB_DELETEBUTTON, TB_HITTEST, TB_SETIMAGELIST, TCIF_TEXT,
-    TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT, TCM_INSERTITEMW,
-    TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW,
-    TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
-    TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32,
-    UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
-    GDTR_MAX, GDTR_MIN, MCM_GETCURSEL, MCM_SETCURSEL, MCM_SETFIRSTDAYOFWEEK, MCM_SETRANGE,
-    MCN_SELCHANGE, MCN_SELECT, MONTHCAL_CLASSW, NMSELCHANGE,
+    DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE, DTS_SHORTDATEFORMAT, GDTR_MAX, GDTR_MIN, GDT_VALID,
+    HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, MCM_GETCURSEL, MCM_SETCURSEL,
+    MCM_SETFIRSTDAYOFWEEK, MCM_SETRANGE, MCN_SELCHANGE, MCN_SELECT, MONTHCAL_CLASSW, NMHDR,
+    NMSELCHANGE, NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED,
+    ODT_BUTTON, ODT_STATIC, TBBUTTON, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBN_DROPDOWN,
+    TBN_GETINFOTIPW, TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN,
+    TBSTATE_INDETERMINATE, TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TBS_HORZ, TB_ADDBUTTONS,
+    TB_ADDSTRINGW, TB_AUTOSIZE, TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON,
+    TB_DELETEBUTTON, TB_HITTEST, TB_SETIMAGELIST, TCIF_TEXT, TCITEMW, TCM_DELETEITEM,
+    TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT, TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW,
+    TCN_SELCHANGE, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS,
+    TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
+    UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS,
+    UDS_SETBUDDYINT, UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Controls::{
     LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
-    LVIR_BOUNDS, LVIS_FOCUSED, LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS,
-    LVM_GETITEMCOUNT, LVM_GETITEMRECT, LVM_GETITEMTEXTW, LVM_GETNEXTITEM, LVM_GETTOPINDEX,
-    LVM_HITTEST, LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SCROLL, LVM_SETEXTENDEDLISTVIEWSTYLE,
-    LVM_SETITEMSTATE, LVM_SETITEMTEXTW, LVNI_SELECTED, LVN_ITEMCHANGED, LVS_EX_FULLROWSELECT,
-    LVS_REPORT, LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMLISTVIEW, NM_DBLCLK,
+    LVIR_BOUNDS, LVIS_FOCUSED, LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETITEMCOUNT,
+    LVM_GETITEMRECT, LVM_GETITEMTEXTW, LVM_GETNEXTITEM, LVM_GETTOPINDEX, LVM_HITTEST,
+    LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SCROLL, LVM_SETEXTENDEDLISTVIEWSTYLE, LVM_SETITEMSTATE,
+    LVM_SETITEMTEXTW, LVNI_SELECTED, LVN_ITEMCHANGED, LVS_EX_FULLROWSELECT, LVS_REPORT,
+    LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMLISTVIEW, NM_DBLCLK,
 };
 use windows::Win32::UI::Input::Ime::{
     ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR, GCS_RESULTSTR,
@@ -164,6 +159,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT,
     WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW,
     WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EVENT_OBJECT_FOCUS, EVENT_OBJECT_SELECTION, EVENT_OBJECT_VALUECHANGE, EVENT_SYSTEM_ALERT,
 };
 
 use nrg_core::access::{AccessibilityState, AccessibleAction, AccessibleRole};
@@ -841,7 +839,6 @@ fn utf16_units_for_byte_offset(text: &str, byte_offset: usize) -> usize {
     };
     text[..valid_end].chars().map(char::len_utf16).sum()
 }
-
 
 /// `WM_DPICHANGED` itself; module scope so `window_proc` and the runtime
 /// tests share one definition.
@@ -5758,9 +5755,16 @@ impl Backend for Win32Backend {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
             // SAFETY: `hwnd` is the live native handle of a widget this backend registered on the UI thread, and both messages are synchronous with the output buffer owned by this call and outliving the `WM_GETTEXT` that fills it.
             unsafe {
-                let len = SendMessageW(hwnd, WM_GETTEXTLENGTH, Some(WPARAM(0)), Some(LPARAM(0))).0 as usize;
+                let len = SendMessageW(hwnd, WM_GETTEXTLENGTH, Some(WPARAM(0)), Some(LPARAM(0))).0
+                    as usize;
                 let mut buf = vec![0u16; len + 1];
-                let copied = SendMessageW(hwnd, WM_GETTEXT, Some(WPARAM(buf.len())), Some(LPARAM(buf.as_mut_ptr() as _))).0 as usize;
+                let copied = SendMessageW(
+                    hwnd,
+                    WM_GETTEXT,
+                    Some(WPARAM(buf.len())),
+                    Some(LPARAM(buf.as_mut_ptr() as _)),
+                )
+                .0 as usize;
                 buf.truncate(copied);
                 return Ok(Some(String::from_utf16_lossy(&buf)));
             }
@@ -5793,7 +5797,12 @@ impl Backend for Win32Backend {
             unsafe {
                 if let Some(spec) = self.widgets.get(&widget_id) {
                     if spec.kind == WidgetKind::Checkbox {
-                        SendMessageW(hwnd, BM_SETCHECK, Some(WPARAM(BST_CHECKED)), Some(LPARAM(0)));
+                        SendMessageW(
+                            hwnd,
+                            BM_SETCHECK,
+                            Some(WPARAM(BST_CHECKED)),
+                            Some(LPARAM(0)),
+                        );
                     } else {
                         SendMessageW(hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
                     }
@@ -6122,7 +6131,7 @@ impl Backend for Win32Backend {
                         640,
                         480,
                     )
-                },
+                }
                 WidgetKind::VulkanCanvas => (
                     w!("STATIC"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER,
@@ -6285,20 +6294,23 @@ impl Backend for Win32Backend {
                     alignment: spec.label_alignment,
                     wrap: spec.label_wrap,
                 };
-                let rendered =
-                    match render_label_text(hwnd, label_text, label_state.width, label_state.wrap)
-                    {
-                        Ok(rendered) => rendered,
-                        Err(error) => {
-                            self.widgets.remove(&spec.id);
-                            return match DestroyWindow(hwnd) {
-                                Ok(()) => Err(error),
-                                Err(cleanup) => Err(GuiError::Backend(format!(
-                                    "{error}; failed to destroy incomplete label: {cleanup}"
-                                ))),
-                            };
-                        }
-                    };
+                let rendered = match render_label_text(
+                    hwnd,
+                    label_text,
+                    label_state.width,
+                    label_state.wrap,
+                ) {
+                    Ok(rendered) => rendered,
+                    Err(error) => {
+                        self.widgets.remove(&spec.id);
+                        return match DestroyWindow(hwnd) {
+                            Ok(()) => Err(error),
+                            Err(cleanup) => Err(GuiError::Backend(format!(
+                                "{error}; failed to destroy incomplete label: {cleanup}"
+                            ))),
+                        };
+                    }
+                };
                 let rendered_w = to_wide(&rendered);
                 if let Err(error) = SetWindowTextW(hwnd, PCWSTR(rendered_w.as_ptr())) {
                     self.widgets.remove(&spec.id);
@@ -6399,12 +6411,15 @@ impl Backend for Win32Backend {
             if spec.kind == WidgetKind::Calendar {
                 if let Some(date) = spec.calendar_selected_dates.first() {
                     let _ = apply_calendar_date(hwnd, *date);
-                    self.calendar_visible_months.insert(spec.id, (date.year, date.month));
+                    self.calendar_visible_months
+                        .insert(spec.id, (date.year, date.month));
                 } else if let Some(date) = read_calendar_date(hwnd) {
-                    self.calendar_visible_months.insert(spec.id, (date.year, date.month));
+                    self.calendar_visible_months
+                        .insert(spec.id, (date.year, date.month));
                 }
                 if spec.calendar_min_date.is_some() || spec.calendar_max_date.is_some() {
-                    let _ = apply_calendar_bounds(hwnd, spec.calendar_min_date, spec.calendar_max_date);
+                    let _ =
+                        apply_calendar_bounds(hwnd, spec.calendar_min_date, spec.calendar_max_date);
                 }
                 if spec.calendar_first_day_of_week != CalendarFirstDayOfWeek::LocaleDefault {
                     let _ = apply_calendar_first_day_of_week(hwnd, spec.calendar_first_day_of_week);
@@ -7634,7 +7649,12 @@ impl Backend for Win32Backend {
             self.apply_tab_selection(widget_id, index);
             let _ = self.layout_tab_pages(widget_id);
         }
-        notify_win_event(EVENT_OBJECT_SELECTION, widget.hwnd, OBJID_CLIENT.0, (index + 1) as i32);
+        notify_win_event(
+            EVENT_OBJECT_SELECTION,
+            widget.hwnd,
+            OBJID_CLIENT.0,
+            (index + 1) as i32,
+        );
         uia_notify_selection_changed(widget.hwnd);
         Ok(())
     }
@@ -7697,7 +7717,12 @@ impl Backend for Win32Backend {
                 list_view_select_indices(widget.hwnd, indices);
             }
             let child_id = indices.first().map(|&i| (i + 1) as i32).unwrap_or(0);
-            notify_win_event(EVENT_OBJECT_SELECTION, widget.hwnd, OBJID_CLIENT.0, child_id);
+            notify_win_event(
+                EVENT_OBJECT_SELECTION,
+                widget.hwnd,
+                OBJID_CLIENT.0,
+                child_id,
+            );
             uia_notify_selection_changed(widget.hwnd);
             return Ok(());
         }
@@ -7724,7 +7749,12 @@ impl Backend for Win32Backend {
             }
         }
         let child_id = indices.first().map(|&i| (i + 1) as i32).unwrap_or(0);
-        notify_win_event(EVENT_OBJECT_SELECTION, widget.hwnd, OBJID_CLIENT.0, child_id);
+        notify_win_event(
+            EVENT_OBJECT_SELECTION,
+            widget.hwnd,
+            OBJID_CLIENT.0,
+            child_id,
+        );
         uia_notify_selection_changed(widget.hwnd);
         Ok(())
     }
@@ -8213,8 +8243,7 @@ impl Backend for Win32Backend {
                     .0;
                     if result == 0 {
                         return Err(GuiError::Backend(
-                            "LVM_GETITEMRECT failed while checking the last visible row"
-                                .to_owned(),
+                            "LVM_GETITEMRECT failed while checking the last visible row".to_owned(),
                         ));
                     }
                     let mut client = RECT::default();
@@ -8486,7 +8515,11 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[nrg_core::TreeItem]) -> GuiResult<()> {
+    fn set_tree_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[nrg_core::TreeItem],
+    ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -8754,7 +8787,8 @@ impl Backend for Win32Backend {
                     .as_ref()
                     .map(|theme| theme.mode)
                     .unwrap_or(ThemeMode::Light);
-                let raster = nrg_core::artprov::render_stock_icon(role, IconSize::Small, mode, scale);
+                let raster =
+                    nrg_core::artprov::render_stock_icon(role, IconSize::Small, mode, scale);
                 button_icon_list(&raster)
             })
             .transpose()?;
@@ -10157,9 +10191,7 @@ fn apply_calendar_date(calendar_hwnd: HWND, date: CalendarDate) -> GuiResult<()>
         )
     };
     if ret.0 == 0 {
-        return Err(GuiError::Backend(
-            "Failed to set calendar date".to_owned(),
-        ));
+        return Err(GuiError::Backend("Failed to set calendar date".to_owned()));
     }
     Ok(())
 }
@@ -12339,7 +12371,10 @@ impl Win32Backend {
                     let current_state = (mode, hc);
                     if self.last_system_theme != Some(current_state) {
                         self.last_system_theme = Some(current_state);
-                        return Some(UiEvent::ThemeChanged { mode, high_contrast: hc });
+                        return Some(UiEvent::ThemeChanged {
+                            mode,
+                            high_contrast: hc,
+                        });
                     }
                 }
                 return None;
@@ -12379,10 +12414,7 @@ impl Win32Backend {
                         notify_win_event(EVENT_OBJECT_FOCUS, msg.hwnd, OBJID_CLIENT.0, 0);
                         uia_notify_focus_changed(msg.hwnd);
                     }
-                    return Some(UiEvent::FocusChanged {
-                        widget_id,
-                        focused,
-                    });
+                    return Some(UiEvent::FocusChanged { widget_id, focused });
                 }
                 return None;
             }
@@ -12546,7 +12578,12 @@ impl Win32Backend {
                             let index = index as usize;
                             self.widget_selected_indices.insert(widget_id, index);
                             self.apply_tab_selection(widget_id, index);
-                            notify_win_event(EVENT_OBJECT_SELECTION, tab_hwnd, OBJID_CLIENT.0, (index + 1) as i32);
+                            notify_win_event(
+                                EVENT_OBJECT_SELECTION,
+                                tab_hwnd,
+                                OBJID_CLIENT.0,
+                                (index + 1) as i32,
+                            );
                             uia_notify_selection_changed(tab_hwnd);
                             return Some(UiEvent::SelectionChanged {
                                 widget_id,
@@ -12606,7 +12643,12 @@ impl Win32Backend {
                                             &state.selection,
                                         ),
                                     });
-                                notify_win_event(EVENT_OBJECT_SELECTION, msg.hwnd, OBJID_CLIENT.0, (msg.wParam.0 + 1) as i32);
+                                notify_win_event(
+                                    EVENT_OBJECT_SELECTION,
+                                    msg.hwnd,
+                                    OBJID_CLIENT.0,
+                                    (msg.wParam.0 + 1) as i32,
+                                );
                                 uia_notify_selection_changed(msg.hwnd);
                                 return Some(UiEvent::SelectionChanged {
                                     widget_id,
@@ -12615,7 +12657,12 @@ impl Win32Backend {
                                 });
                             }
                         }
-                        notify_win_event(EVENT_OBJECT_SELECTION, msg.hwnd, OBJID_CLIENT.0, (msg.wParam.0 + 1) as i32);
+                        notify_win_event(
+                            EVENT_OBJECT_SELECTION,
+                            msg.hwnd,
+                            OBJID_CLIENT.0,
+                            (msg.wParam.0 + 1) as i32,
+                        );
                         uia_notify_selection_changed(msg.hwnd);
                         return Some(UiEvent::SelectionChanged {
                             widget_id,
@@ -12631,9 +12678,10 @@ impl Win32Backend {
                         if !ptr.is_null() {
                             return Some(UiEvent::GridSelectionChanged {
                                 widget_id,
-                                selected_ranges: nrg_core::backend_support::grid_selection::ordered_cells(
-                                    &(*ptr).selection,
-                                ),
+                                selected_ranges:
+                                    nrg_core::backend_support::grid_selection::ordered_cells(
+                                        &(*ptr).selection,
+                                    ),
                             });
                         }
                         return None;
@@ -13064,7 +13112,12 @@ impl Win32Backend {
                     let index =
                         SendMessageW(source_hwnd, CB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0
                             as i32;
-                    notify_win_event(EVENT_OBJECT_SELECTION, source_hwnd, OBJID_CLIENT.0, (index + 1).max(0));
+                    notify_win_event(
+                        EVENT_OBJECT_SELECTION,
+                        source_hwnd,
+                        OBJID_CLIENT.0,
+                        (index + 1).max(0),
+                    );
                     uia_notify_selection_changed(source_hwnd);
                     Some(UiEvent::SelectionChanged {
                         widget_id,
@@ -14127,8 +14180,7 @@ unsafe extern "system" fn grid_editor_subclass_proc(
             );
         }
 
-        let original =
-            windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NRG_ORIG_PROC"));
+        let original = windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NRG_ORIG_PROC"));
         if original.0.is_null() {
             return windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(
                 hwnd, msg, wparam, lparam,
@@ -14950,7 +15002,8 @@ unsafe extern "system" fn data_grid_window_proc(
                 let x = ((lparam.0 as u32) & 0xFFFF) as i32;
                 let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
                 let (r, c) = data_grid_cell_at(hwnd, state, x, y);
-                if let Some(nrg_core::widgets::GridCellEditor::Text) = state.model.get_editor(r, c) {
+                if let Some(nrg_core::widgets::GridCellEditor::Text) = state.model.get_editor(r, c)
+                {
                     // The editor overlays the painted cell, so its geometry uses
                     // the same effective metrics as the paint pass (B-501).
                     use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
@@ -15239,7 +15292,9 @@ const SFF_SELECTION: usize = 0x8000;
 struct EDITSTREAM {
     dwCookie: usize,
     dwError: u32,
-    pfnCallback: Option<unsafe extern "system" fn(dwCookie: usize, pbBuff: *mut u8, cb: i32, pcb: *mut i32) -> u32>,
+    pfnCallback: Option<
+        unsafe extern "system" fn(dwCookie: usize, pbBuff: *mut u8, cb: i32, pcb: *mut i32) -> u32,
+    >,
 }
 
 struct StreamCookie<'a> {
@@ -15381,7 +15436,9 @@ pub(crate) unsafe fn capture_hwnd_rgba(
             GetDC(Some(hwnd))
         };
         if src_dc.0.is_null() {
-            return Err(GuiError::Backend("failed to get DC for window capture".into()));
+            return Err(GuiError::Backend(
+                "failed to get DC for window capture".into(),
+            ));
         }
 
         let mem_dc = CreateCompatibleDC(Some(src_dc));
@@ -15418,7 +15475,9 @@ pub(crate) unsafe fn capture_hwnd_rgba(
             let _ = DeleteObject(bitmap.into());
             let _ = DeleteDC(mem_dc);
             let _ = ReleaseDC(Some(hwnd), src_dc);
-            return Err(GuiError::Backend("BitBlt failed during window capture".into()));
+            return Err(GuiError::Backend(
+                "BitBlt failed during window capture".into(),
+            ));
         }
 
         let mut info = BITMAPINFO::default();
@@ -17706,8 +17765,11 @@ mod tests {
         let rows: Vec<Vec<String>> = (0..12)
             .map(|index| vec![format!("Row {index}"), format!("#{index}")])
             .collect();
-        ui.set_data_grid_model(grid, Box::new(nrg_core::widgets::SimpleDataGridModel { rows }))
-            .expect("model should apply");
+        ui.set_data_grid_model(
+            grid,
+            Box::new(nrg_core::widgets::SimpleDataGridModel { rows }),
+        )
+        .expect("model should apply");
         ui.show(window).expect("show should succeed");
 
         let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
@@ -18226,7 +18288,8 @@ mod tests {
             nrg_core::advanced::AdvancedFamily::PropertyGrid,
         );
         assert!(matches!(unknown, Err(GuiError::WidgetNotFound(_))));
-        let styled = ui.host_advanced_control(window, nrg_core::advanced::AdvancedFamily::StyledText);
+        let styled =
+            ui.host_advanced_control(window, nrg_core::advanced::AdvancedFamily::StyledText);
         assert!(matches!(styled, Err(GuiError::UnsupportedCapability(_))));
     }
 
@@ -20227,9 +20290,7 @@ mod tests {
             .create(WidgetKind::Window, Some("Tabs widget example"))
             .expect("window");
         let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
-        let container = ui
-            .create(WidgetKind::Container, None)
-            .expect("container");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
         ui.set_container_direction(container, ContainerDirection::Vertical)
             .expect("direction");
         let tab_one = ui
@@ -20279,8 +20340,13 @@ mod tests {
         let assert_headers = || {
             // SAFETY: live HWNDs on the UI thread; scalar queries only.
             unsafe {
-                let count =
-                    SendMessageW(tabs_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                let count = SendMessageW(
+                    tabs_hwnd,
+                    TCM_GETITEMCOUNT,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(0)),
+                )
+                .0;
                 assert_eq!(count, 2, "one strip item per attached page");
             }
             assert_eq!(read_label(0), "One", "first header shows its label");
@@ -20317,11 +20383,8 @@ mod tests {
             );
         };
 
-        ui.set_tab_items(
-            tabs,
-            &["One".to_owned(), "Two".to_owned()],
-        )
-        .expect("tab items");
+        ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])
+            .expect("tab items");
         ui.set_selected_index(tabs, 0).expect("select 0");
         assert_headers();
 
@@ -23049,7 +23112,10 @@ mod tests {
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { backend.map_message_to_event(&broadcast) },
-            Some(UiEvent::ThemeChanged { mode: current, high_contrast: backend.system_high_contrast() })
+            Some(UiEvent::ThemeChanged {
+                mode: current,
+                high_contrast: backend.system_high_contrast()
+            })
         );
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
@@ -23063,7 +23129,10 @@ mod tests {
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
             unsafe { backend.map_message_to_event(&broadcast) },
-            Some(UiEvent::ThemeChanged { mode: current, high_contrast: current_hc })
+            Some(UiEvent::ThemeChanged {
+                mode: current,
+                high_contrast: current_hc
+            })
         );
     }
 
@@ -23735,8 +23804,12 @@ mod tests {
             .create(WidgetKind::Window, Some("A11y dynamic window"))
             .expect("window");
         let slider = ui.create(WidgetKind::Slider, None).expect("slider");
-        let input = ui.create(WidgetKind::TextInput, Some("Initial")).expect("input");
-        let button = ui.create(WidgetKind::Button, Some("Click me")).expect("button");
+        let input = ui
+            .create(WidgetKind::TextInput, Some("Initial"))
+            .expect("input");
+        let button = ui
+            .create(WidgetKind::Button, Some("Click me"))
+            .expect("button");
 
         ui.attach(window, slider).expect("attach slider");
         ui.attach(window, input).expect("attach input");
@@ -23814,7 +23887,12 @@ mod tests {
         ui.attach(window, button).expect("attach button");
         ui.show(window).expect("show window");
 
-        let hwnd = ui.backend().widgets.get(&button).expect("button widget").hwnd;
+        let hwnd = ui
+            .backend()
+            .widgets
+            .get(&button)
+            .expect("button widget")
+            .hwnd;
 
         // Exercise NotifyWinEvent hooks directly across all event categories
         notify_win_event(EVENT_OBJECT_VALUECHANGE, hwnd, OBJID_CLIENT.0, 0);
@@ -23848,15 +23926,23 @@ mod tests {
             .create(WidgetKind::Window, Some("RichText Images Smoke"))
             .expect("window");
         let rich_text = ui
-            .create(WidgetKind::RichText, Some("Initial text in rich edit control"))
+            .create(
+                WidgetKind::RichText,
+                Some("Initial text in rich edit control"),
+            )
             .expect("rich_text");
         ui.attach(window, rich_text).expect("attach");
         ui.show(window).expect("show");
 
         let img = RichTextImage::new(7, "nonexistent_diagram.png", Some(300));
-        assert!(ui.widget(rich_text).expect("widget").rich_text_images.is_empty());
+        assert!(ui
+            .widget(rich_text)
+            .expect("widget")
+            .rich_text_images
+            .is_empty());
 
-        ui.set_rich_text_images(rich_text, &[img.clone()]).expect("set images");
+        ui.set_rich_text_images(rich_text, &[img.clone()])
+            .expect("set images");
 
         let spec = ui.widget(rich_text).expect("widget");
         assert_eq!(spec.rich_text_images.len(), 1);
@@ -23864,34 +23950,33 @@ mod tests {
         assert_eq!(spec.rich_text_images[0].max_width, Some(300));
 
         assert_eq!(
-            ui.backend().rich_text_images.get(&rich_text).map(|v| v.len()),
+            ui.backend()
+                .rich_text_images
+                .get(&rich_text)
+                .map(|v| v.len()),
             Some(1)
         );
 
         // Reject on widget kind that does not support RichTextImages
-        let button = ui.create(WidgetKind::Button, Some("Click")).expect("button");
+        let button = ui
+            .create(WidgetKind::Button, Some("Click"))
+            .expect("button");
         let err = ui.set_rich_text_images(button, &[img]).unwrap_err();
-        assert_eq!(
-            err,
-            GuiError::UnsupportedWidget("set_rich_text_images")
-        );
+        assert_eq!(err, GuiError::UnsupportedWidget("set_rich_text_images"));
 
         // Also test streaming a real PNG file into RichEdit
         let tmp_png = std::env::temp_dir().join("nrg_test_inline_img.png");
         let png_bytes: [u8; 67] = [
-            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-            0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-            0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
-            0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
-            0x54, 0x78, 0x9c, 0x63, 0xf8, 0x0f, 0x00, 0x01,
-            0x01, 0x01, 0x00, 0x18, 0xdd, 0x8d, 0xb0, 0x00,
-            0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
-            0x42, 0x60, 0x82,
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
+            0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78,
+            0x9c, 0x63, 0xf8, 0x0f, 0x00, 0x01, 0x01, 0x01, 0x00, 0x18, 0xdd, 0x8d, 0xb0, 0x00,
+            0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
         ];
         let _ = std::fs::write(&tmp_png, png_bytes);
         let real_img = RichTextImage::new(0, tmp_png.to_str().unwrap(), Some(50));
-        ui.set_rich_text_images(rich_text, &[real_img]).expect("set real image");
+        ui.set_rich_text_images(rich_text, &[real_img])
+            .expect("set real image");
         let _ = std::fs::remove_file(&tmp_png);
 
         ui.remove(rich_text).ok();
@@ -23948,4 +24033,3 @@ mod tests {
         ui.remove(window).ok();
     }
 }
-

@@ -13,9 +13,7 @@ mod wizard_core;
 
 use std::time::Duration;
 
-use nrg::e2e::{
-    BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
-};
+use nrg::e2e::{BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry};
 use nrg::{ContainerDirection, GuiResult, UiEvent, WidgetId, WidgetKind};
 use wizard_core::{Page, Plan, WizardState};
 
@@ -205,10 +203,9 @@ impl WizardAppState {
         ctx.driver
             .ui_mut()
             .set_enabled(self.next_btn, self.state.can_advance() && !finished)?;
-        ctx.driver.ui_mut().set_enabled(
-            self.back_btn,
-            current_page != Page::Details && !finished,
-        )?;
+        ctx.driver
+            .ui_mut()
+            .set_enabled(self.back_btn, current_page != Page::Details && !finished)?;
         ctx.driver
             .ui_mut()
             .set_enabled(self.cancel_btn, !finished)?;
@@ -244,9 +241,7 @@ impl WizardAppState {
                     }
                 }
                 UiEvent::SelectionChanged {
-                    widget_id,
-                    index,
-                    ..
+                    widget_id, index, ..
                 } => {
                     if *widget_id == self.plan_list {
                         if let Some(idx) = index {
@@ -423,12 +418,16 @@ fn test_wizard_e2e_flow() {
     };
     let mut registry = ScenarioRegistry::new().with_config(config);
     registry.register(
-        Scenario::new("wizard_free_plan_flow", run_wizard_free_plan_scenario)
-            .with_description("Wizard Free plan: details, plan selection, skip billing, review, commit"),
+        Scenario::new("wizard_free_plan_flow", run_wizard_free_plan_scenario).with_description(
+            "Wizard Free plan: details, plan selection, skip billing, review, commit",
+        ),
     );
     registry.register(
-        Scenario::new("wizard_paid_plan_flow", run_wizard_paid_plan_billing_scenario)
-            .with_description("Wizard Paid plan: details, Pro plan, card entry, review, commit"),
+        Scenario::new(
+            "wizard_paid_plan_flow",
+            run_wizard_paid_plan_billing_scenario,
+        )
+        .with_description("Wizard Paid plan: details, Pro plan, card entry, review, commit"),
     );
     registry.register(
         Scenario::new("wizard_cancellation_flow", run_wizard_cancellation_scenario)

@@ -165,8 +165,13 @@ fn main() {
     assert!(sheet.message().contains("3 cells selected"));
     assert!(sheet.message().contains("A3:C3"));
     let copied = sheet.selected_tsv().expect("selection has cells");
-    ui.backend_mut().set_clipboard_text(&copied).expect("copy TSV");
-    assert_eq!(ui.backend_mut().clipboard_text().expect("read clipboard"), Some(copied));
+    ui.backend_mut()
+        .set_clipboard_text(&copied)
+        .expect("copy TSV");
+    assert_eq!(
+        ui.backend_mut().clipboard_text().expect("read clipboard"),
+        Some(copied)
+    );
 
     // 10. Activating the totals row explains that it is computed.
     scenarios += 1;

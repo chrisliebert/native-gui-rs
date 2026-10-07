@@ -10,7 +10,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use design_export::{preview_project, preview_rust, write, write_with, ExportFs, ExportKind};
 use nrg::backend::mock::MockBackend;
 use nrg::{Color, ContainerDirection, Ui, WidgetKind};
-use nrg_builder::wysiwyg::document::{DesignDocument, DesignNode, Direction, LayoutProps, NodeId, Rgb};
+use nrg_builder::wysiwyg::document::{
+    DesignDocument, DesignNode, Direction, LayoutProps, NodeId, Rgb,
+};
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(1);
 
@@ -188,7 +190,10 @@ fn document() -> DesignDocument {
 fn temp_dir(tag: &str) -> PathBuf {
     let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo_root = manifest_dir.parent().and_then(|p| p.parent()).unwrap_or(manifest_dir);
+    let repo_root = manifest_dir
+        .parent()
+        .and_then(|p| p.parent())
+        .unwrap_or(manifest_dir);
     let path = repo_root
         .join("target")
         .join(format!("design-export-{tag}-{}-{id}", std::process::id()));
@@ -417,7 +422,10 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
     let dir = temp_dir("generated-run");
     let project = dir.join("generated_app");
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo_root = manifest_dir.parent().and_then(|p| p.parent()).unwrap_or(manifest_dir);
+    let repo_root = manifest_dir
+        .parent()
+        .and_then(|p| p.parent())
+        .unwrap_or(manifest_dir);
     let checkout = repo_root.join("crates").join("nrg");
     let export = preview_project(&document(), &project, &checkout)
         .expect("project preview uses the current checkout");
@@ -445,7 +453,8 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         .unwrap()
         .contents;
     assert!(generated_source.contains("#[cfg(feature = \"mock\")]"));
-    assert!(generated_source.contains("#[cfg(all(target_os = \"macos\", feature = \"cocoa-backend\"))]"));
+    assert!(generated_source
+        .contains("#[cfg(all(target_os = \"macos\", feature = \"cocoa-backend\"))]"));
     let readme = &export
         .files
         .iter()

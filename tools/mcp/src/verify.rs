@@ -979,8 +979,7 @@ pub fn run_process_with_env(
     for (k, v) in envs {
         cmd.env(k, v);
     }
-    let mut child = match cmd.spawn()
-    {
+    let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(err) => {
             return Ok(ProcessOutcome {
@@ -1274,8 +1273,7 @@ fn validate_scenario_name(name: &str, allow_colon: bool) -> Result<(), ToolError
         ));
     }
     for ch in name.chars() {
-        let ok =
-            ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' || (allow_colon && ch == ':');
+        let ok = ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' || (allow_colon && ch == ':');
         if !ok {
             return Err(ToolError::InvalidArguments(format!(
                 "scenario filter contains disallowed character: {ch:?}"
@@ -1312,33 +1310,33 @@ pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
     let timeout_secs = timeout_argument(arguments)?.unwrap_or(300);
     let tail_lines = tail_argument(arguments)?;
 
-    let (suite_label, mut args): (&str, Vec<String>) = match suite.trim().to_ascii_lowercase().as_str()
-    {
-        "lib" => (
-            "lib",
-            vec![
-                "test".to_owned(),
-                "--features".to_owned(),
-                "e2e".to_owned(),
-                "--lib".to_owned(),
-            ],
-        ),
-        "reference" | "reference_suites" | "integration" => (
-            "reference",
-            vec![
-                "test".to_owned(),
-                "--features".to_owned(),
-                "e2e".to_owned(),
-                "--test".to_owned(),
-                "e2e_reference_suites".to_owned(),
-            ],
-        ),
-        other => {
-            return Err(ToolError::InvalidArguments(format!(
-                "invalid suite '{other}': expected 'lib' or 'reference'"
-            )))
-        }
-    };
+    let (suite_label, mut args): (&str, Vec<String>) =
+        match suite.trim().to_ascii_lowercase().as_str() {
+            "lib" => (
+                "lib",
+                vec![
+                    "test".to_owned(),
+                    "--features".to_owned(),
+                    "e2e".to_owned(),
+                    "--lib".to_owned(),
+                ],
+            ),
+            "reference" | "reference_suites" | "integration" => (
+                "reference",
+                vec![
+                    "test".to_owned(),
+                    "--features".to_owned(),
+                    "e2e".to_owned(),
+                    "--test".to_owned(),
+                    "e2e_reference_suites".to_owned(),
+                ],
+            ),
+            other => {
+                return Err(ToolError::InvalidArguments(format!(
+                    "invalid suite '{other}': expected 'lib' or 'reference'"
+                )))
+            }
+        };
 
     if let Some(sc) = &scenario {
         validate_scenario_name(sc, true)?;
@@ -1524,7 +1522,9 @@ pub fn e2e_artifacts(repo_root: &Path, arguments: &Value) -> ToolResult {
         if !path.is_file() {
             return None;
         }
-        std::fs::read_to_string(&path).ok().map(|text| read_capped(&text))
+        std::fs::read_to_string(&path)
+            .ok()
+            .map(|text| read_capped(&text))
     };
     let error = read_preview("error.txt");
     let (events_tail, events_truncated) = match read_preview("events.log") {
@@ -1757,7 +1757,10 @@ mod tests {
         ]);
         let lanes = lane_ids_of(&payload);
         assert!(lanes.contains(&"e2e_lib_tests".to_owned()), "{lanes:?}");
-        assert!(lanes.contains(&"e2e_examples_check".to_owned()), "{lanes:?}");
+        assert!(
+            lanes.contains(&"e2e_examples_check".to_owned()),
+            "{lanes:?}"
+        );
         assert!(
             lanes.contains(&"e2e_reference_suites".to_owned()),
             "{lanes:?}"
@@ -1778,7 +1781,10 @@ mod tests {
             .find(|lane| lane["id"] == "gtk_e2e_contract")
             .expect("gtk contract lane");
         assert_eq!(contract["platforms"], "linux");
-        assert_eq!(contract["available_on_this_host"], cfg!(target_os = "linux"));
+        assert_eq!(
+            contract["available_on_this_host"],
+            cfg!(target_os = "linux")
+        );
     }
 
     #[test]
@@ -1975,9 +1981,7 @@ mod tests {
         for id in lane_ids() {
             let lane = resolve_lane(&repo(), id).expect("lane resolves");
             assert!(
-                lane.program == "cargo"
-                    || lane.program == "python"
-                    || lane.program == "xvfb-run",
+                lane.program == "cargo" || lane.program == "python" || lane.program == "xvfb-run",
                 "{id} uses unexpected program {}",
                 lane.program
             );
@@ -2152,7 +2156,10 @@ mock_notepad FAIL — 1 scenario(s) failed
 
         // 5. e2e_tree requires scenario
         let missing_tree_sc = e2e_tree(&repo, &json!({}));
-        assert!(matches!(missing_tree_sc, Err(ToolError::InvalidArguments(_))));
+        assert!(matches!(
+            missing_tree_sc,
+            Err(ToolError::InvalidArguments(_))
+        ));
 
         // 6. e2e_run rejects an unknown suite before spawning anything
         let bad_suite = e2e_run(&repo, &json!({ "suite": "nightly" }));
@@ -2179,7 +2186,11 @@ mock_notepad FAIL — 1 scenario(s) failed
         let root = std::env::temp_dir().join(format!("ngrs-mcp-artifacts-{}", std::process::id()));
         let dir = root.join("target").join("nrg-e2e").join("demo_flow");
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("error.txt"), "Error: boom\n\nSteps executed (1):\n1. open\n").unwrap();
+        std::fs::write(
+            dir.join("error.txt"),
+            "Error: boom\n\nSteps executed (1):\n1. open\n",
+        )
+        .unwrap();
         std::fs::write(dir.join("events.log"), "[000] a\n[001] b\n[002] c\n").unwrap();
         std::fs::write(dir.join("widget_tree.txt"), "Window\n").unwrap();
         std::fs::write(dir.join("screenshot.png"), [0u8, 1, 2]).unwrap();
@@ -2219,8 +2230,14 @@ mock_notepad FAIL — 1 scenario(s) failed
             .collect();
         // Runnable cargo filter names, including the reference suite tests.
         assert!(tests.contains(&"e2e_reference_notepad_suite"), "{tests:?}");
-        assert!(tests.contains(&"e2e_reference_todo_board_suite"), "{tests:?}");
-        assert!(tests.contains(&"e2e_reference_dialog_flows_suite"), "{tests:?}");
+        assert!(
+            tests.contains(&"e2e_reference_todo_board_suite"),
+            "{tests:?}"
+        );
+        assert!(
+            tests.contains(&"e2e_reference_dialog_flows_suite"),
+            "{tests:?}"
+        );
         // Registry names live per suite.
         let reference = payload["suites"]
             .as_array()
@@ -2238,9 +2255,9 @@ mock_notepad FAIL — 1 scenario(s) failed
         assert!(registry.contains(&"todo_board_e2e_flow"), "{registry:?}");
         assert!(registry.contains(&"dialog_flows_e2e"), "{registry:?}");
         // The scanner never invents names containing whitespace or punctuation.
-        assert!(tests
-            .iter()
-            .all(|name| name.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_')));
+        assert!(tests.iter().all(|name| name
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '_')));
     }
 
     #[test]

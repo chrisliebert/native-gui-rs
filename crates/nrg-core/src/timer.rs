@@ -310,12 +310,11 @@ mod tests {
     fn timer_spec_and_native_capability_gates_are_explicit() {
         let mut ui = Ui::new(MockBackend::default());
         let widget = ui.create(WidgetKind::Button, Some("timed")).unwrap();
-        assert!(
-            ui.start_timer(timer(1, Some(0), true))
-                .unwrap_err()
-                .to_string()
-                .contains("non-zero interval")
-        );
+        assert!(ui
+            .start_timer(timer(1, Some(0), true))
+            .unwrap_err()
+            .to_string()
+            .contains("non-zero interval"));
 
         ui.backend_mut()
             .set_timer_capabilities(TimerCapabilities::none());

@@ -938,10 +938,12 @@ impl FileProperties {
                 } else {
                     format!("{} ({} bytes)", human_size(p.size), p.size)
                 };
-                let mod_str = p.modified
+                let mod_str = p
+                    .modified
                     .map(format_epoch_seconds)
                     .unwrap_or_else(|| "—".to_string());
-                let cr_str = p.created
+                let cr_str = p
+                    .created
                     .map(format_epoch_seconds)
                     .unwrap_or_else(|| "—".to_string());
                 let mut lines = vec![

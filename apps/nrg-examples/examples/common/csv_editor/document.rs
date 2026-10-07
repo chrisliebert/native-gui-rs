@@ -187,7 +187,9 @@ impl CsvEditorDocument {
 
     pub fn index_all(&mut self, cancellation: &CancellationToken) -> Result<(), DocumentError> {
         while !self.is_complete() {
-            cancellation.check().map_err(super::parser::ParseError::from)?;
+            cancellation
+                .check()
+                .map_err(super::parser::ParseError::from)?;
             match self.source_index_step(1024, cancellation)? {
                 IndexStatus::Complete { .. } => break,
                 IndexStatus::Provisional { .. } => {}
@@ -494,11 +496,9 @@ impl IndexingJob {
                 is_complete: false,
                 is_provisional: true,
             }),
-            IndexStatus::Failed { reason, .. } => {
-                Err(DocumentError::Parse(super::parser::ParseError::IndexFailed(
-                    reason,
-                )))
-            }
+            IndexStatus::Failed { reason, .. } => Err(DocumentError::Parse(
+                super::parser::ParseError::IndexFailed(reason),
+            )),
         }
     }
 
@@ -531,7 +531,8 @@ mod tests {
 
     fn create_test_doc(content: &str) -> (CsvEditorDocument, ScratchSpace, std::path::PathBuf) {
         let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("nrg-test-doc-{}-{id}.csv", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("nrg-test-doc-{}-{id}.csv", std::process::id()));
         let mut file = File::create(&path).expect("create test file");
         file.write_all(content.as_bytes()).expect("write content");
         drop(file);
@@ -588,12 +589,16 @@ mod tests {
         assert!(err.is_err());
 
         // Existing indexed records remain valid and readable after cancellation
-        let r5 = doc.record(RecordId::new(5), &CancellationToken::new()).unwrap();
+        let r5 = doc
+            .record(RecordId::new(5), &CancellationToken::new())
+            .unwrap();
         assert_eq!(r5.fields[1], "item-5");
 
         // Resume indexing with a new uncancelled job
         let resume_job = IndexingJob::new(25);
-        let p_final = resume_job.run_to_completion(&mut doc).expect("complete indexing");
+        let p_final = resume_job
+            .run_to_completion(&mut doc)
+            .expect("complete indexing");
         assert!(p_final.is_complete);
         assert_eq!(p_final.indexed_records, 61); // 1 header + 60 rows
         assert_eq!(doc.indexed_records(), 61);
@@ -656,4 +661,3 @@ mod tests {
         let _ = fs::remove_file(path);
     }
 }
-
