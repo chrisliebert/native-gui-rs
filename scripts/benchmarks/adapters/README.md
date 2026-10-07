@@ -13,6 +13,12 @@ markers or writing output. Synthetic presentation is labeled
 `synthetic-fixture`, never compositor-confirmed/external evidence, so these
 fixtures cannot enter scored native results (B-1067).
 
+The [shared Rust W1 core](../task-core/README.md) (B-1069) supplies typed form
+computation for native-adapter development. Its diagnostic process matches
+every frozen checkpoint against this package's independent Python oracle.
+It does not provide native controls, file durability or measurement evidence;
+the five form entrypoints remain fixture-only until those are implemented.
+
 ## Intended Frameworks and Native Dependencies
 
 | Framework | Backend | Renderer | Linux System Dependencies | UI Implementation Path | Missing Capability Cells |
