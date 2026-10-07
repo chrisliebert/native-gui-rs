@@ -61,7 +61,15 @@ The format is based on Keep a Changelog.
   finishes indexing first, as filter/sort/validate/export already did (B-1038).
 - macOS capture lane: a region-grab fallback could save another app's pixels
   when the example window was covered; it now runs only while the example is
-  confirmed frontmost (B-1038).
+  confirmed frontmost (B-1038). A failed capture now gets one clean relaunch,
+  and `--step <id>` re-captures a single tour step.
+- CSV Workbench opened at the Cocoa default 800x600 while its layout was
+  computed for 1040x720, clipping the toolbar, inspector and status line; the
+  app now sizes its window explicitly (library fix tracked as B-1055).
+- CSV Workbench validation counted blanks up to three times and applied the
+  date rule to numeric columns (127 "issues" on a 120-row amount column); it
+  now counts blanks once and applies only the type the column fits, reporting
+  e.g. "4 data check issue(s) on column 6 (3 blank, 1 not a number)" (B-1038).
 - The rendered starter template explicitly selects `mock` and `routes` with
   defaults disabled, preserving its cfg-free native/headless entry point after
   module slicing. Tutorial, installation and book manifests now match the
