@@ -39,7 +39,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 7.4 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 9.0 | polished* |
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 15.1 | polished* |
-| 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 9.7 | polished* |
+| 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 10.0 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 5.6 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.7 | polished* |
 | 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 6.4 | polished* |
@@ -130,6 +130,10 @@ Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
 above.
+
+CSV Workbench menu maintenance (2026-10-07, B-1056): Chapter 13 documents
+File/Edit/View commands, native file-chooser activation, guarded Close, and
+Mock menu/button equivalence. Re-measured Chapter 13: 2,987 words / 10.0 pages.
 
 Data-visualization maintenance (2026-10-07, B-1044): Chapters 24/26 share
 five evidence-grounded charts with the docs. Their page estimates and the

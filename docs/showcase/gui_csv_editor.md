@@ -126,7 +126,7 @@ Deals sorted by stage, the column of the selected cell.
 
 **Trigger:** Validate · **Step id:** `validate`
 
-Required, number, and date checks on the amount column flag the blank and TBD amounts.
+Validate counts blanks once and applies the type the column fits (number here), flagging the 3 blank amounts and the TBD one.
 
 | Windows | macOS | Linux |
 |---|---|---|

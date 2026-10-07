@@ -2,6 +2,17 @@
 
 ## Maintenance updates
 
+### CSV Workbench menu bar (2026-10-07 UTC, B-1056)
+
+- Chapter 13 documents the File/Edit/View menu bar, shared command handlers,
+  chooser-based open/export, native shortcut conventions, and guarded Close.
+- Refreshed Chapter 13's outline estimate: 2,987 words / 10.0 pages.
+- Verification: 37 action-tour/Mock tests pass, including menu/button visible
+  state equivalence, chooser activation, and clean/dirty/cancelled close;
+  `cargo test`, `cargo check --examples`, the Cocoa CSV example check, and
+  `python scripts/check_book.py --pages` pass. Native menu interaction is not
+  runtime-verified by these compile and Mock checks.
+
 ### Evidence-grounded data visualizations (2026-10-07 UTC, B-1044)
 
 - Trigger: request to make the docs and book easier to read with data visuals.

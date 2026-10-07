@@ -268,7 +268,9 @@ the same binaries serve as executable documentation of what each application doe
    through it, and observe which Mock-shaped assumption breaks. This is why the
    project forbids silent no-ops.
 
-*Sources:* `crates/nrg-mock/src/lib.rs`, `crates/nrg/tests/functional_flow.rs`, `docs/quality/test-plan.md`,
+*Sources:* `crates/nrg-mock/src/lib.rs`, `crates/nrg-core/src/windowing.rs`,
+`crates/nrg-core/src/drag.rs`, `crates/nrg-core/src/timer.rs`,
+`crates/nrg/tests/functional_flow.rs`, `docs/quality/test-plan.md`,
 `examples/mock_demo.rs`, `examples/mock_widget_*.rs`, `examples/mock_*.rs`.
 
 **Next:** [Chapter 19 — Win32: Real Controls on Windows](ch-19-win32-backend.md) →
