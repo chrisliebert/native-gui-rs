@@ -319,6 +319,8 @@ pub enum WidgetProperty {
     RichTextRuns,
     /// Inline images in rich text (`RichText`, MD-005, B-800).
     RichTextImages,
+    /// Monospace (code/fixed-pitch) font rendering (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
+    Monospace,
 }
 
 impl WidgetProperty {
@@ -380,6 +382,7 @@ impl WidgetProperty {
         WidgetProperty::RichTextRuns,
         WidgetProperty::PlaceholderText,
         WidgetProperty::RichTextImages,
+        WidgetProperty::Monospace,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -480,6 +483,12 @@ impl WidgetProperty {
                 &[WidgetKind::RichText]
             }
             WidgetProperty::PlaceholderText => &[WidgetKind::TextInput],
+            WidgetProperty::Monospace => &[
+                WidgetKind::TextArea,
+                WidgetKind::TextInput,
+                WidgetKind::Label,
+                WidgetKind::RichText,
+            ],
         }
     }
 
@@ -543,6 +552,7 @@ impl WidgetProperty {
             WidgetProperty::RichTextRuns => "set_rich_text_runs",
             WidgetProperty::PlaceholderText => "set_placeholder_text",
             WidgetProperty::RichTextImages => "set_rich_text_images",
+            WidgetProperty::Monospace => "set_monospace",
         }
     }
 
@@ -2143,6 +2153,8 @@ pub struct WidgetSpec {
     pub rich_text_runs: Vec<TextRun>,
     /// Inline images for rich text widgets (MD-005, B-800).
     pub rich_text_images: Vec<RichTextImage>,
+    /// Monospace font rendering for text-bearing widgets (B-1054).
+    pub monospace: bool,
 }
 
 impl WidgetSpec {
@@ -2217,6 +2229,7 @@ impl WidgetSpec {
             rich_text_runs: Vec::new(),
             rich_text_images: Vec::new(),
             placeholder_text: None,
+            monospace: false,
         }
     }
 
@@ -2576,6 +2589,12 @@ impl WidgetSpec {
     /// Sets the placeholder/hint text (`TextInput`, B-806).
     pub fn with_placeholder_text(mut self, text: impl Into<String>) -> Self {
         self.placeholder_text = Some(text.into());
+        self
+    }
+
+    /// Sets monospace font rendering metadata (B-1054).
+    pub fn with_monospace(mut self, monospace: bool) -> Self {
+        self.monospace = monospace;
         self
     }
 }
@@ -3178,6 +3197,7 @@ mod tests {
             WidgetProperty::RichTextRuns => 53,
             WidgetProperty::PlaceholderText => 54,
             WidgetProperty::RichTextImages => 55,
+            WidgetProperty::Monospace => 56,
         }
     }
 
