@@ -5697,10 +5697,8 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![table, setTarget: bridge];
                 let _: () = msg_send![table, setAction: sel!(nrgHandleClick:)];
                 let _: () = msg_send![table, setDoubleAction: sel!(nrgHandleActivation:)];
+                let _: () = msg_send![table, reloadData];
                 if spec.kind == WidgetKind::TreeView {
-                    // Creation-time expansion ran before the data source existed;
-                    // expand again now that the outline can see its nodes (B-650).
-                    let _: () = msg_send![table, reloadData];
                     let _: () = msg_send![table, expandItem: nil, expandChildren: YES];
                 }
                 Ok(Some(bridge))
@@ -14060,6 +14058,18 @@ mod tests {
         // SAFETY: The test runs on the main thread and inspects the live button view.
         let pos: u64 = unsafe { msg_send![entry.view, imagePosition] };
         assert_eq!(pos, 2, "button imagePosition must be NSImageLeft (2)");
+
+        // Test ListView population
+        let list_id = WidgetId(888);
+        let list_spec = WidgetSpec::new(list_id, WidgetKind::ListView);
+        backend.create_widget(&list_spec).expect("create list view");
+        backend
+            .set_data_list_items(list_id, &["Item 1".to_owned(), "Item 2".to_owned()])
+            .expect("set list items");
+        let table = collection_view(list_id).expect("table view exists");
+        // SAFETY: The test runs on the main thread and inspects the live table view.
+        let rows_after: i64 = unsafe { msg_send![table, numberOfRows] };
+        assert_eq!(rows_after, 2, "table must have 2 rows");
     }
 }
 
