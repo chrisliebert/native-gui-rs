@@ -162,10 +162,18 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::DragStarted { widget_id, .. }
         | UiEvent::Dropped { widget_id, .. }
         | UiEvent::DragSessionStarted { widget_id, .. }
-        | UiEvent::DragEntered { target: widget_id, .. }
-        | UiEvent::DragMoved { target: widget_id, .. }
-        | UiEvent::DragExited { target: widget_id, .. }
-        | UiEvent::DragDropped { target: widget_id, .. }
+        | UiEvent::DragEntered {
+            target: widget_id, ..
+        }
+        | UiEvent::DragMoved {
+            target: widget_id, ..
+        }
+        | UiEvent::DragExited {
+            target: widget_id, ..
+        }
+        | UiEvent::DragDropped {
+            target: widget_id, ..
+        }
         | UiEvent::FilesDropped { widget_id, .. }
         | UiEvent::UrlsDropped { widget_id, .. }
         | UiEvent::TextDropped { widget_id, .. }
@@ -173,6 +181,8 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::CloseRequested { widget_id }
         | UiEvent::WindowClosed { widget_id }
         | UiEvent::PopupDismissed { widget_id, .. }
+        | UiEvent::MotionTicked { widget_id, .. }
+        | UiEvent::MotionFinished { widget_id, .. }
         | UiEvent::PointerDown { widget_id, .. }
         | UiEvent::PointerMove { widget_id, .. }
         | UiEvent::PointerUp { widget_id, .. }
@@ -308,6 +318,43 @@ mod tests {
             routes.translate(&UiEvent::ThemeChanged {
                 mode: crate::ThemeMode::Dark,
                 high_contrast: false,
+            }),
+            None
+        );
+    }
+
+    #[test]
+    fn motion_lifecycle_events_route_to_their_widget() {
+        let mut routes = Routes::new();
+        routes.on_event(WidgetId(42), |event| match event {
+            UiEvent::MotionTicked {
+                motion,
+                widget_id,
+                progress,
+            } => Some((motion.0, widget_id.0, *progress)),
+            UiEvent::MotionFinished { motion, widget_id } => Some((motion.0, widget_id.0, 1.0)),
+            _ => None,
+        });
+
+        assert_eq!(
+            routes.translate(&UiEvent::MotionTicked {
+                motion: crate::MotionId(7),
+                widget_id: WidgetId(42),
+                progress: 0.5,
+            }),
+            Some((7, 42, 0.5))
+        );
+        assert_eq!(
+            routes.translate(&UiEvent::MotionFinished {
+                motion: crate::MotionId(7),
+                widget_id: WidgetId(42),
+            }),
+            Some((7, 42, 1.0))
+        );
+        assert_eq!(
+            routes.translate(&UiEvent::MotionFinished {
+                motion: crate::MotionId(7),
+                widget_id: WidgetId(43),
             }),
             None
         );
