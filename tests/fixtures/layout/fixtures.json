@@ -1,0 +1,911 @@
+{
+  "version": "1.0.0",
+  "epic": "B-1080",
+  "item": "B-1087",
+  "title": "NRG Independent Geometry Layout Corpus",
+  "oracle": "taffy-0.14.0",
+  "tolerance_logical_px": 0.01,
+  "physical_pixel_rounding_rule": "round_to_nearest_integer",
+  "physical_pixel_tolerance": 1,
+  "fixtures_count": 54,
+  "categories": [
+    "Sizing",
+    "Flex",
+    "Wrapping",
+    "Grid",
+    "Text",
+    "Lifecycle",
+    "Error"
+  ],
+  "fixtures": [
+    {
+      "id": "FIX-SIZ-001",
+      "category": "Sizing",
+      "name": "Fixed width/height leaf node",
+      "description": "Fixed width/height leaf node (100x50) in 400x300 container",
+      "expected": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 100.0,
+        "height": 50.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-SIZ-002",
+      "category": "Sizing",
+      "name": "Percentage width/height in definite container",
+      "description": "Percentage width/height (50% x 50%) in 400x300 container",
+      "expected": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 200.0,
+        "height": 150.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-SIZ-003",
+      "category": "Sizing",
+      "name": "Auto dimensions with intrinsic measurement",
+      "description": "Auto dimensions with intrinsic measurement from measure_text",
+      "expected": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 120.0,
+        "height": 24.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-SIZ-004",
+      "category": "Sizing",
+      "name": "min_size floor clamping",
+      "description": "min_size floor higher than requested size (min 150x70 vs requested 100x50)",
+      "expected": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 150.0,
+        "height": 70.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-SIZ-005",
+      "category": "Sizing",
+      "name": "max_size ceiling clamping",
+      "description": "max_size ceiling lower than requested size (max 80x40 vs requested 100x50)",
+      "expected": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 80.0,
+        "height": 40.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-SIZ-006",
+      "category": "Sizing",
+      "name": "min_size > max_size conflict resolution",
+      "description": "Conflict: min_size (120) > max_size (80). min_size wins per CSS spec",
+      "expected": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 120.0,
+        "height": 120.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-SIZ-007",
+      "category": "Sizing",
+      "name": "Aspect ratio calculation",
+      "description": "Aspect ratio 16:9 with fixed width 160 computes height 90",
+      "expected": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 160.0,
+        "height": 90.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-SIZ-008",
+      "category": "Sizing",
+      "name": "Percentage in indefinite parent",
+      "description": "Percentage dimension inside indefinite (auto-sized) parent resolves to Auto",
+      "expected": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 0.0,
+        "height": 0.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-SIZ-009",
+      "category": "Sizing",
+      "name": "Negative margin offset",
+      "description": "Negative margin (-10px) offset in flex row shifts element / overlaps sibling",
+      "expected": {
+        "x": 40.0,
+        "y": 0.0,
+        "width": 50.0,
+        "height": 50.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-001",
+      "category": "Flex",
+      "name": "Flex row with gap",
+      "description": "Row with 3 fixed items (50px each) and gap 10px in 300px container",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 50.0, "height": 50.0 },
+          { "x": 60.0, "y": 0.0, "width": 50.0, "height": 50.0 },
+          { "x": 120.0, "y": 0.0, "width": 50.0, "height": 50.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-002",
+      "category": "Flex",
+      "name": "Flex column with gap",
+      "description": "Column with 3 fixed items (30px each) and gap 5px in 200px container",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 30.0, "height": 30.0 },
+          { "x": 0.0, "y": 35.0, "width": 30.0, "height": 30.0 },
+          { "x": 0.0, "y": 70.0, "width": 30.0, "height": 30.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-003",
+      "category": "Flex",
+      "name": "Proportional flex grow distribution",
+      "description": "Row with flex_grow: 1.0 and flex_grow: 2.0 sharing 300px free space",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 100.0, "height": 50.0 },
+          { "x": 100.0, "y": 0.0, "width": 200.0, "height": 50.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-004",
+      "category": "Flex",
+      "name": "Proportional flex shrink absorption",
+      "description": "Row overflow: total width 400px in 300px container, equal flex_shrink: 1.0",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 150.0, "height": 50.0 },
+          { "x": 150.0, "y": 0.0, "width": 150.0, "height": 50.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-005",
+      "category": "Flex",
+      "name": "Zero flex shrink clamp",
+      "description": "flex_shrink: 0.0 prevents item from shrinking below basis",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 200.0, "height": 50.0 },
+          { "x": 200.0, "y": 0.0, "width": 100.0, "height": 50.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-006",
+      "category": "Flex",
+      "name": "RowReverse flow direction",
+      "description": "flex_direction: RowReverse orders items right-to-left",
+      "expected": {
+        "items": [
+          { "x": 250.0, "y": 0.0, "width": 50.0, "height": 50.0 },
+          { "x": 200.0, "y": 0.0, "width": 50.0, "height": 50.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-007",
+      "category": "Flex",
+      "name": "ColumnReverse flow direction",
+      "description": "flex_direction: ColumnReverse orders items bottom-to-top",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 160.0, "width": 50.0, "height": 40.0 },
+          { "x": 0.0, "y": 120.0, "width": 50.0, "height": 40.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-008",
+      "category": "Flex",
+      "name": "SpaceBetween justification",
+      "description": "justify_content: SpaceBetween across 3 items in 300px container",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 50.0, "height": 50.0 },
+          { "x": 125.0, "y": 0.0, "width": 50.0, "height": 50.0 },
+          { "x": 250.0, "y": 0.0, "width": 50.0, "height": 50.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-009",
+      "category": "Flex",
+      "name": "Center justification",
+      "description": "justify_content: Center centers items as a block within container",
+      "expected": {
+        "items": [
+          { "x": 100.0, "y": 0.0, "width": 50.0, "height": 50.0 },
+          { "x": 150.0, "y": 0.0, "width": 50.0, "height": 50.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-010",
+      "category": "Flex",
+      "name": "Cross-axis align_items Center",
+      "description": "Cross-axis align_items: Center in 100px height container centers 40px item at y=30",
+      "expected": {
+        "x": 0.0,
+        "y": 30.0,
+        "width": 50.0,
+        "height": 40.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-011",
+      "category": "Flex",
+      "name": "align_self override",
+      "description": "Child align_self: End overrides parent align_items: Start in 100px container",
+      "expected": {
+        "x": 0.0,
+        "y": 60.0,
+        "width": 50.0,
+        "height": 40.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-FLX-012",
+      "category": "Flex",
+      "name": "Asymmetric padding insets",
+      "description": "Asymmetric padding [top: 10, right: 20, bottom: 30, left: 40] insets content box",
+      "expected": {
+        "x": 40.0,
+        "y": 10.0,
+        "width": 50.0,
+        "height": 50.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-WRP-001",
+      "category": "Wrapping",
+      "name": "Multi-line flex row wrapping",
+      "description": "Multi-line flex row wrapping when child exceeds container width",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 90.0, "height": 40.0 },
+          { "x": 100.0, "y": 0.0, "width": 90.0, "height": 40.0 },
+          { "x": 0.0, "y": 50.0, "width": 90.0, "height": 40.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-WRP-002",
+      "category": "Wrapping",
+      "name": "Multi-line flex column wrapping",
+      "description": "Multi-line flex column wrapping when children exceed container height",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 50.0, "height": 40.0 },
+          { "x": 0.0, "y": 40.0, "width": 50.0, "height": 40.0 },
+          { "x": 50.0, "y": 0.0, "width": 50.0, "height": 40.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-WRP-003",
+      "category": "Wrapping",
+      "name": "WrapReverse line distribution",
+      "description": "flex_wrap: WrapReverse stacks lines in reverse cross-axis direction",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 40.0, "width": 90.0, "height": 40.0 },
+          { "x": 0.0, "y": 0.0, "width": 90.0, "height": 40.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-WRP-004",
+      "category": "Wrapping",
+      "name": "Multi-line SpaceBetween cross distribution",
+      "description": "Multi-line align_content: SpaceBetween distributes lines along cross axis",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 80.0, "height": 40.0 },
+          { "x": 0.0, "y": 160.0, "width": 80.0, "height": 40.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-WRP-005",
+      "category": "Wrapping",
+      "name": "Fractional breakpoint determinism",
+      "description": "Fractional breakpoint boundary test (100.01px vs 100.00px)",
+      "expected": {
+        "wrap_at_100_01": true,
+        "no_wrap_at_100_00": true
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-WRP-006",
+      "category": "Wrapping",
+      "name": "Nested flex containers wrapping independently",
+      "description": "Nested flex containers wrapping independently reflow correctly",
+      "expected": {
+        "nested_reflow": true
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-GRD-001",
+      "category": "Grid",
+      "name": "3-column grid fixed track widths",
+      "description": "3-column grid with fixed track widths (100px, 150px, 50px)",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 100.0, "height": 40.0 },
+          { "x": 100.0, "y": 0.0, "width": 150.0, "height": 40.0 },
+          { "x": 250.0, "y": 0.0, "width": 50.0, "height": 40.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-GRD-002",
+      "category": "Grid",
+      "name": "Grid fractional units 1fr 2fr",
+      "description": "Grid tracks with fractional units: 1fr, 2fr in 300px allocated 100px and 200px",
+      "expected": {
+        "items": [
+          { "x": 0.0, "y": 0.0, "width": 100.0, "height": 40.0 },
+          { "x": 100.0, "y": 0.0, "width": 200.0, "height": 40.0 }
+        ]
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-GRD-003",
+      "category": "Grid",
+      "name": "Grid Auto track sizing",
+      "description": "Grid tracks with Auto sizing match largest child content",
+      "expected": {
+        "track_width": 140.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-GRD-004",
+      "category": "Grid",
+      "name": "Grid MinMax track sizing",
+      "description": "Grid tracks with MinMax(50px, 1fr) never drop below 50px floor",
+      "expected": {
+        "min_bound": 50.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-GRD-005",
+      "category": "Grid",
+      "name": "Multi-column span",
+      "description": "Multi-column span (grid_column: span 2) across 2 100px tracks yields 200px width",
+      "expected": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 200.0,
+        "height": 40.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-GRD-006",
+      "category": "Grid",
+      "name": "Explicit grid cell placement",
+      "description": "Explicit cell placement at row 2, col 3 placed at designated coordinate",
+      "expected": {
+        "x": 200.0,
+        "y": 50.0,
+        "width": 100.0,
+        "height": 50.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-GRD-007",
+      "category": "Grid",
+      "name": "Grid row and column gaps",
+      "description": "Row gap and column gap in grid layout applied between tracks, not outside",
+      "expected": {
+        "col_2_x": 110.0,
+        "row_2_y": 60.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-GRD-008",
+      "category": "Grid",
+      "name": "Nested flexbox inside grid cell",
+      "description": "Nested flexbox container inside grid cell resolved within grid allocated rectangle",
+      "expected": {
+        "inner_x": 0.0,
+        "inner_width": 50.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-TXT-001",
+      "category": "Text",
+      "name": "Single-line label unconstrained measurement",
+      "description": "Single-line label text measurement under unconstrained space matches measured text",
+      "expected": {
+        "width": 120.0,
+        "height": 20.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-TXT-002",
+      "category": "Text",
+      "name": "Multi-line label wrapping",
+      "description": "Multi-line label wrapping under constrained width expands height",
+      "expected": {
+        "width": 100.0,
+        "height": 40.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-TXT-003",
+      "category": "Text",
+      "name": "Empty text string dimensions",
+      "description": "Empty text string collapses width to 0",
+      "expected": {
+        "width": 0.0,
+        "height": 20.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-TXT-004",
+      "category": "Text",
+      "name": "Text in row parent vs column parent",
+      "description": "Text node in row parent preserves natural width",
+      "expected": {
+        "width": 120.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-TXT-005",
+      "category": "Text",
+      "name": "Repeated measurement cache hit",
+      "description": "Repeated measurement caching: unchanged constraints produce zero backend calls",
+      "expected": {
+        "ffi_calls_after_cache": 0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-LFC-001",
+      "category": "Lifecycle",
+      "name": "Display::None collapses geometry",
+      "description": "Widget with Display::None (hidden) outputs 0x0 size and is excluded from flow",
+      "expected": {
+        "width": 0.0,
+        "height": 0.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-LFC-002",
+      "category": "Lifecycle",
+      "name": "Dynamic show/hide reflow",
+      "description": "Dynamic show/hide transition reflows sibling positions automatically",
+      "expected": {
+        "sibling_repositioned": true
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-LFC-003",
+      "category": "Lifecycle",
+      "name": "Reparenting child widget",
+      "description": "Reparenting child to new container updates tree without orphan nodes",
+      "expected": {
+        "reparented_clean": true
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-LFC-004",
+      "category": "Lifecycle",
+      "name": "Detaching child widget",
+      "description": "Detaching child widget (Ui::remove) releases detached subtree nodes cleanly",
+      "expected": {
+        "detached_nodes_released": true
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-LFC-005",
+      "category": "Lifecycle",
+      "name": "Window resize root invalidation",
+      "description": "Window resize invalidation on layout root recomputes whole tree at new dimensions",
+      "expected": {
+        "root_recomputed": true
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-LFC-006",
+      "category": "Lifecycle",
+      "name": "Zero viewport dimension safety",
+      "description": "Zero viewport dimension (0.0, 0.0) tolerated safely without panic, emitting 0x0",
+      "expected": {
+        "width": 0.0,
+        "height": 0.0
+      },
+      "invariants": {
+        "finite": true,
+        "non_negative": true,
+        "deterministic": true,
+        "tolerance": 0.01
+      }
+    },
+    {
+      "id": "FIX-ERR-001",
+      "category": "Error",
+      "name": "Dimension set to NaN",
+      "description": "Dimension set to NaN returns GuiError::InvalidNumericInput",
+      "expected": {
+        "error": "InvalidNumericInput"
+      },
+      "invariants": {
+        "finite": false,
+        "refused_cleanly": true
+      }
+    },
+    {
+      "id": "FIX-ERR-002",
+      "category": "Error",
+      "name": "Dimension set to Infinity",
+      "description": "Dimension set to +Infinity or -Infinity returns GuiError::InvalidNumericInput",
+      "expected": {
+        "error": "InvalidNumericInput"
+      },
+      "invariants": {
+        "finite": false,
+        "refused_cleanly": true
+      }
+    },
+    {
+      "id": "FIX-ERR-003",
+      "category": "Error",
+      "name": "Negative dimension in layout setter",
+      "description": "Negative width or height passed to layout setter returns GuiError::InvalidLayoutGeometry",
+      "expected": {
+        "error": "InvalidLayoutGeometry"
+      },
+      "invariants": {
+        "refused_cleanly": true
+      }
+    },
+    {
+      "id": "FIX-ERR-004",
+      "category": "Error",
+      "name": "Cyclic parentage attempt",
+      "description": "Cyclic parentage attempt (attach parent to child) returns cycle error",
+      "expected": {
+        "error": "BackendCycle"
+      },
+      "invariants": {
+        "refused_cleanly": true
+      }
+    },
+    {
+      "id": "FIX-ERR-005",
+      "category": "Error",
+      "name": "Unsupported display mode Block",
+      "description": "Unsupported display mode Display::Block returns GuiError::UnsupportedLayoutMode",
+      "expected": {
+        "error": "UnsupportedLayoutMode"
+      },
+      "invariants": {
+        "refused_cleanly": true
+      }
+    },
+    {
+      "id": "FIX-ERR-006",
+      "category": "Error",
+      "name": "Grid dense packing requested",
+      "description": "Grid dense packing requested returns GuiError::UnsupportedLayoutMode",
+      "expected": {
+        "error": "UnsupportedLayoutMode"
+      },
+      "invariants": {
+        "refused_cleanly": true
+      }
+    },
+    {
+      "id": "FIX-ERR-007",
+      "category": "Error",
+      "name": "CSS subgrid requested",
+      "description": "CSS subgrid requested returns GuiError::UnsupportedLayoutMode",
+      "expected": {
+        "error": "UnsupportedLayoutMode"
+      },
+      "invariants": {
+        "refused_cleanly": true
+      }
+    },
+    {
+      "id": "FIX-ERR-008",
+      "category": "Error",
+      "name": "Stale WidgetId queried",
+      "description": "Stale WidgetId queried for layout returns GuiError::WidgetNotFound",
+      "expected": {
+        "error": "WidgetNotFound"
+      },
+      "invariants": {
+        "refused_cleanly": true
+      }
+    }
+  ]
+}

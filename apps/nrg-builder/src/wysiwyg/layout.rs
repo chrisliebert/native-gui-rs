@@ -153,56 +153,38 @@ pub fn apply_editor_layout<B: Backend>(
     })
 }
 
+/// Sets the expandable root layout style on the container widget (B-1084).
 fn set_root_layout_style<B: Backend>(ui: &mut Ui<B>, widget: WidgetId) -> GuiResult<()> {
-    let node = *ui
-        .taffy_nodes
-        .get(&widget)
-        .ok_or(GuiError::WidgetNotFound(widget.0))?;
-    let mut style = ui
-        .taffy
-        .style(node)
-        .map_err(|error| GuiError::Backend(format!("editor layout: {error}")))?
-        .clone();
+    let mut style = ui.layout_style(widget)?;
     // Percent axes mark computed native geometry as expandable, not a size floor.
-    style.size = taffy::geometry::Size {
-        width: taffy::style::Dimension::percent(1.0),
-        height: taffy::style::Dimension::percent(1.0),
+    style.size = nrg::layout::Size {
+        width: nrg::layout::Dimension::percent(1.0),
+        height: nrg::layout::Dimension::percent(1.0),
     };
-    style.min_size = taffy::geometry::Size {
-        width: taffy::style::LengthPercentageAuto::length(0.0),
-        height: taffy::style::LengthPercentageAuto::length(0.0),
+    style.min_size = nrg::layout::Size {
+        width: nrg::layout::Dimension::length(0.0),
+        height: nrg::layout::Dimension::length(0.0),
     };
     style.flex_grow = 1.0;
     style.flex_shrink = 1.0;
-    ui.taffy
-        .set_style(node, style)
-        .map_err(|error| GuiError::Backend(format!("editor layout: {error}")))
+    ui.set_layout_style(widget, style)
 }
 
+/// Sets fixed-size layout style with non-shrinking flex properties and optional gap (B-1084).
 fn set_fixed_layout_style<B: Backend>(
     ui: &mut Ui<B>,
     widget: WidgetId,
     gap: Option<i32>,
 ) -> GuiResult<()> {
-    let node = *ui
-        .taffy_nodes
-        .get(&widget)
-        .ok_or(GuiError::WidgetNotFound(widget.0))?;
-    let mut style = ui
-        .taffy
-        .style(node)
-        .map_err(|error| GuiError::Backend(format!("editor layout: {error}")))?
-        .clone();
+    let mut style = ui.layout_style(widget)?;
     style.flex_shrink = 0.0;
     if let Some(gap) = gap {
-        style.gap = taffy::geometry::Size {
-            width: taffy::style::LengthPercentage::length(gap as f32),
-            height: taffy::style::LengthPercentage::length(gap as f32),
+        style.gap = nrg::layout::Size {
+            width: nrg::layout::LengthPercentage::length(gap as f32),
+            height: nrg::layout::LengthPercentage::length(gap as f32),
         };
     }
-    ui.taffy
-        .set_style(node, style)
-        .map_err(|error| GuiError::Backend(format!("editor layout: {error}")))
+    ui.set_layout_style(widget, style)
 }
 
 /// Computed bounds and offsets for the left-column list controls.
@@ -447,18 +429,18 @@ mod tests {
         // A 600px native window has 573px content after its 27px menu.
         for height in [600, 573, 453, 573] {
             apply_editor_layout(&mut ui, widgets, 960, height).unwrap();
-            let style = ui.taffy.style(ui.taffy_nodes[&widgets.column]).unwrap();
-            assert_eq!(style.size.width, taffy::style::Dimension::percent(1.0));
-            assert_eq!(style.size.height, taffy::style::Dimension::percent(1.0));
+            let style = ui.layout_style(widgets.column).unwrap();
+            assert_eq!(style.size.width, nrg::layout::Dimension::percent(1.0));
+            assert_eq!(style.size.height, nrg::layout::Dimension::percent(1.0));
             assert_eq!(style.flex_grow, 1.0);
             assert_eq!(style.flex_shrink, 1.0);
             assert_eq!(
                 style.min_size.height,
-                taffy::style::LengthPercentageAuto::length(0.0)
+                nrg::layout::Dimension::length(0.0)
             );
             assert_eq!(
                 style.min_size.width,
-                taffy::style::LengthPercentageAuto::length(0.0)
+                nrg::layout::Dimension::length(0.0)
             );
             assert_eq!(ui.widget(widgets.column).unwrap().size, Some((960, height)));
             assert!(

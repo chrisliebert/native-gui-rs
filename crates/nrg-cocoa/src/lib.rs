@@ -9733,9 +9733,9 @@ impl nrg_core::ui::TextMeasure for MacosBackend {
     fn measure_text(
         &self,
         widget_id: nrg_core::widgets::WidgetId,
-        known_dimensions: taffy::geometry::Size<Option<f32>>,
-        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
-    ) -> Option<taffy::geometry::Size<f32>> {
+        known_dimensions: nrg_core::layout::Size<Option<f32>>,
+        available_space: nrg_core::layout::Size<nrg_core::layout::AvailableSpace>,
+    ) -> Option<nrg_core::layout::Size<f32>> {
         let _ = (widget_id, known_dimensions, available_space);
         None
     }

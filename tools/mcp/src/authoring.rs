@@ -773,7 +773,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
                 "Column"
             };
             lines.push(format!(
-                ".flex_direction(nrg::taffy::style::FlexDirection::{variant})"
+                ".flex_direction(nrg::layout::FlexDirection::{variant})"
             ));
         }
         if let Some(gap) = node.attrs.gap {

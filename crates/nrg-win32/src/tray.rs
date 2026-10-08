@@ -34,8 +34,8 @@ use std::sync::OnceLock;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{GetLastError, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    CreateBitmap, CreateDIBSection, DeleteObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-    DIB_RGB_COLORS, HBITMAP, HGDIOBJ,
+    CreateBitmap, CreateDIBSection, DeleteObject, GetObjectW, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
+    BI_RGB, DIB_RGB_COLORS, HBITMAP, HGDIOBJ,
 };
 use windows::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_STATE, NIF_TIP, NIM_ADD, NIM_DELETE,
@@ -44,9 +44,9 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateIconIndirect, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow, FindWindowW,
-    GetCursorPos, IsWindow, LoadIconW, PostMessageW, RegisterWindowMessageW, SetForegroundWindow,
-    TrackPopupMenuEx, HICON, HMENU, ICONINFO, IDI_APPLICATION, MSG, TPM_NONOTIFY, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, WM_NULL, WS_EX_TOOLWINDOW, WS_POPUP,
+    GetCursorPos, GetIconInfo, IsWindow, LoadIconW, PostMessageW, RegisterWindowMessageW,
+    SetForegroundWindow, TrackPopupMenuEx, HICON, HMENU, ICONINFO, IDI_APPLICATION, MSG,
+    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_NULL, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 use nrg_core::error::{GuiError, GuiResult};
@@ -96,6 +96,7 @@ pub struct NativeTrayState {
 /// The shell owns a copy of whatever `HICON` the backend hands it, so the
 /// backend keeps the handle (and, for icons it rasterized itself, the bitmaps
 /// behind it) alive until the icon is deleted from the shell.
+#[derive(Debug)]
 pub(crate) struct TrayIconArt {
     handle: HICON,
     /// `Some` when this backend created the handle from raw bytes and is
@@ -122,7 +123,7 @@ impl TrayIconArt {
     /// portable [`TrayIconSpec`] carries no separate dimensions, so the edge
     /// length is derived from the buffer and anything that is not a whole
     /// square of pixels is rejected with the contract's typed error.
-    fn from_rgba(bytes: &[u8]) -> GuiResult<Self> {
+    pub(crate) fn from_rgba(bytes: &[u8]) -> GuiResult<Self> {
         if bytes.len() % 4 != 0 {
             return Err(GuiError::Backend("Invalid tray icon dimensions".to_owned()));
         }
@@ -220,7 +221,7 @@ impl TrayIconArt {
     }
 
     /// The icon handle handed to the shell.
-    fn handle(&self) -> HICON {
+    pub(crate) fn handle(&self) -> HICON {
         self.handle
     }
 }
@@ -303,6 +304,57 @@ impl Win32Backend {
         self.tray_icons
             .get(&id)
             .map_or(false, |icon| icon.registered)
+    }
+
+    /// Raw icon bytes stored for the given tray icon, if present (GTK / Cocoa parity).
+    pub fn tray_icon_bytes(&self, id: TrayIconId) -> Option<Option<Vec<u8>>> {
+        self.tray_icons
+            .get(&id)
+            .map(|icon| icon.state.icon_bytes.clone())
+    }
+
+    /// Native handle of the icon backing the given tray icon, if present.
+    pub fn tray_icon_handle(&self, id: TrayIconId) -> Option<HICON> {
+        self.tray_icons
+            .get(&id)
+            .and_then(|icon| icon.art.as_ref().map(TrayIconArt::handle))
+    }
+
+    /// Reads back the native pixels of a registered tray icon as straight-alpha RGBA (CAP-006, B-1007).
+    ///
+    /// Mirrors Cocoa's `tray_icon_native_state` readback for verifying that pixel
+    /// bytes reach the underlying native Win32 icon.
+    pub fn tray_icon_native_pixels(
+        &self,
+        id: TrayIconId,
+    ) -> Option<GuiResult<(u32, u32, Vec<u8>)>> {
+        let icon = self.tray_icons.get(&id)?;
+        let art = icon.art.as_ref()?;
+        let handle = art.handle();
+        // SAFETY: `handle` is a live HICON held by this backend; `GetIconInfo` allocates bitmap handles which are deleted immediately, and `icon_to_rgba` safely inspects and converts the bitmaps to RGBA without retaining pointers.
+        unsafe {
+            let mut info = ICONINFO::default();
+            if GetIconInfo(handle, &mut info).is_err() {
+                return Some(Err(GuiError::Backend("GetIconInfo failed".to_owned())));
+            }
+            let mut bmp = BITMAP::default();
+            let got_bmp = GetObjectW(
+                HGDIOBJ(info.hbmColor.0),
+                std::mem::size_of::<BITMAP>() as i32,
+                Some(&mut bmp as *mut _ as *mut std::ffi::c_void),
+            );
+            if !info.hbmColor.0.is_null() {
+                let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
+            }
+            if !info.hbmMask.0.is_null() {
+                let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
+            }
+            if got_bmp == 0 {
+                return Some(Err(GuiError::Backend("GetObjectW failed".to_owned())));
+            }
+            let side = bmp.bmWidth as u32;
+            Some(crate::icon_to_rgba(handle, side))
+        }
     }
 
     pub(crate) fn create_tray_icon_impl(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
@@ -436,6 +488,47 @@ impl Win32Backend {
                 }
             }
         }
+        Ok(())
+    }
+
+    pub(crate) fn set_tray_icon_icon_impl(
+        &mut self,
+        id: TrayIconId,
+        icon_bytes: Option<Vec<u8>>,
+    ) -> GuiResult<()> {
+        if !self.tray_icons.contains_key(&id) {
+            return Err(GuiError::WidgetNotFound(id.0));
+        }
+
+        // Decode first: a refused payload leaves both the live icon and the
+        // mirrored `icon_bytes` exactly as they were (transactional refusal).
+        let new_art = match icon_bytes.as_deref() {
+            Some(bytes) => Some(TrayIconArt::from_rgba(bytes)?),
+            None => TrayIconArt::stock(),
+        };
+
+        let Some(icon) = self.tray_icons.get_mut(&id) else {
+            return Err(GuiError::WidgetNotFound(id.0));
+        };
+
+        if icon.registered {
+            if let Some(host) = self.tray_host {
+                let payload = icon_update_payload(
+                    host,
+                    id,
+                    new_art.as_ref().map(TrayIconArt::handle),
+                );
+                // SAFETY: `payload` addresses the registered icon on the live host window; `Shell_NotifyIconW` synchronously copies the icon handle and retains no pointer into the struct.
+                unsafe {
+                    let _ = Shell_NotifyIconW(NIM_MODIFY, &payload);
+                }
+            }
+        }
+
+        // Swap the art; dropping `old_art` destroys the previous HICON and its backing bitmaps if owned.
+        let old_art = std::mem::replace(&mut icon.art, new_art);
+        drop(old_art);
+        icon.state.icon_bytes = icon_bytes;
         Ok(())
     }
 
@@ -745,6 +838,21 @@ fn state_payload(host: HWND, id: TrayIconId, visible: bool) -> NOTIFYICONDATAW {
     }
 }
 
+/// `NIM_MODIFY` payload that updates only the icon art.
+fn icon_update_payload(host: HWND, id: TrayIconId, icon: Option<HICON>) -> NOTIFYICONDATAW {
+    let mut payload = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: host,
+        uID: id.0 as u32,
+        hIcon: icon.unwrap_or(HICON(null_mut())),
+        ..Default::default()
+    };
+    if icon.is_some() {
+        payload.uFlags |= NIF_ICON;
+    }
+    payload
+}
+
 /// `NIM_DELETE` payload: only the window and id address the icon.
 fn address_payload(host: HWND, id: TrayIconId) -> NOTIFYICONDATAW {
     NOTIFYICONDATAW {
@@ -873,5 +981,158 @@ mod tests {
         std::env::set_var("NRG_FORCE_SYSTEM_TRAY", "1");
         assert!(Win32Backend::tray_icon_supported());
         std::env::remove_var("NRG_FORCE_SYSTEM_TRAY");
+    }
+
+    #[test]
+    fn tray_icon_art_raster_pixels_reach_native_icon_and_refuse_invalid() {
+        // 2x2 square straight-alpha RGBA raster:
+        // (0,0) Red,   (1,0) Green
+        // (0,1) Blue,  (1,1) White
+        let raster_bytes = vec![
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        ];
+        let art = TrayIconArt::from_rgba(&raster_bytes).expect("valid raster should decode");
+        assert!(!art.handle().is_invalid());
+
+        // Read back the pixels from the native HICON to prove the pixels reached the native image.
+        // SAFETY: `art.handle()` is a valid live HICON; `icon_to_rgba` allocates GDI resources and cleans them up before returning.
+        let (width, height, readback) = unsafe {
+            crate::icon_to_rgba(art.handle(), 2).expect("icon_to_rgba readback")
+        };
+        assert_eq!((width, height), (2, 2));
+        assert_eq!(readback, raster_bytes);
+
+        // An undecodable payload (not a multiple of 4 bytes) is refused with typed GuiError::Backend.
+        let invalid_len = TrayIconArt::from_rgba(&[1, 2, 3, 4, 5, 6, 7]);
+        assert!(
+            matches!(invalid_len, Err(GuiError::Backend(_))),
+            "7-byte payload must be rejected, got {invalid_len:?}"
+        );
+
+        // A non-square payload (8 bytes = 2 pixels) is also refused.
+        let non_square = TrayIconArt::from_rgba(&[0; 8]);
+        assert!(
+            matches!(non_square, Err(GuiError::Backend(_))),
+            "non-square payload must be rejected, got {non_square:?}"
+        );
+    }
+
+    #[test]
+    fn tray_icon_set_icon_swaps_pixels_transactionally_and_restores_default() {
+        if !Win32Backend::tray_icon_supported() {
+            return;
+        }
+
+        let mut backend = Win32Backend::new("NgrsTrayPixelTest").expect("create backend");
+        let initial_red = [255, 0, 0, 255].repeat(4); // 2x2 red
+        let spec = TrayIconSpec {
+            id: TrayIconId(101),
+            tooltip: "Initial Tray".to_owned(),
+            menu: None,
+            visible: true,
+            icon_bytes: Some(initial_red.clone()),
+        };
+        backend.create_tray_icon_impl(&spec).expect("create tray icon");
+
+        // 1. Initial state has red pixels
+        assert_eq!(
+            backend.tray_icon_bytes(TrayIconId(101)),
+            Some(Some(initial_red.clone()))
+        );
+        let (w, h, px) = backend
+            .tray_icon_native_pixels(TrayIconId(101))
+            .expect("has native pixels")
+            .expect("read native pixels");
+        assert_eq!((w, h), (2, 2));
+        assert_eq!(px, initial_red);
+
+        // 2. Swap pixels to blue
+        let blue = [0, 0, 255, 255].repeat(4); // 2x2 blue
+        backend
+            .set_tray_icon_icon_impl(TrayIconId(101), Some(blue.clone()))
+            .expect("swap icon pixels to blue");
+        assert_eq!(
+            backend.tray_icon_bytes(TrayIconId(101)),
+            Some(Some(blue.clone()))
+        );
+        let (w, h, px) = backend
+            .tray_icon_native_pixels(TrayIconId(101))
+            .expect("has native pixels")
+            .expect("read native pixels");
+        assert_eq!((w, h), (2, 2));
+        assert_eq!(px, blue);
+
+        // 3. Undecodable payload is refused transactionally without modifying existing icon
+        let refusal =
+            backend.set_tray_icon_icon_impl(TrayIconId(101), Some(vec![1, 2, 3, 4, 5, 6, 7]));
+        assert!(
+            matches!(refusal, Err(GuiError::Backend(_))),
+            "undecodable payload must be refused transactionally"
+        );
+        assert_eq!(
+            backend.tray_icon_bytes(TrayIconId(101)),
+            Some(Some(blue.clone()))
+        );
+        let (w, h, px) = backend
+            .tray_icon_native_pixels(TrayIconId(101))
+            .expect("has native pixels")
+            .expect("read native pixels");
+        assert_eq!((w, h), (2, 2));
+        assert_eq!(px, blue);
+
+        // 4. `None` restores the default platform icon
+        backend
+            .set_tray_icon_icon_impl(TrayIconId(101), None)
+            .expect("restore default icon");
+        assert_eq!(backend.tray_icon_bytes(TrayIconId(101)), Some(None));
+        assert!(backend.tray_icon_handle(TrayIconId(101)).is_some());
+
+        // 5. Unknown icon id returns WidgetNotFound
+        let missing = backend.set_tray_icon_icon_impl(TrayIconId(9999), None);
+        assert!(matches!(missing, Err(GuiError::WidgetNotFound(9999))));
+
+        // Clean up
+        backend
+            .destroy_tray_icon_impl(TrayIconId(101))
+            .expect("destroy icon");
+    }
+
+    #[test]
+    fn tray_icon_ui_contract_set_tray_icon_icon() {
+        if !Win32Backend::tray_icon_supported() {
+            return;
+        }
+
+        let backend = Win32Backend::new("NgrsTrayUiContract").expect("create backend");
+        let mut ui = nrg_core::Ui::new(backend);
+        let red = [255, 0, 0, 255].repeat(4);
+        let id = match ui.create_tray_icon_with_icon("Ui Tray Test", red.clone()) {
+            Ok(id) => id,
+            Err(GuiError::UnsupportedCapability(_)) => return,
+            Err(error) => panic!("unexpected tray creation failure: {error:?}"),
+        };
+
+        assert_eq!(ui.tray_icon(id).unwrap().icon_bytes, Some(red.clone()));
+        assert_eq!(ui.backend().tray_icon_bytes(id), Some(Some(red.clone())));
+
+        // Update to blue
+        let blue = [0, 0, 255, 255].repeat(4);
+        ui.set_tray_icon_icon(id, Some(blue.clone()))
+            .expect("update to blue");
+        assert_eq!(ui.tray_icon(id).unwrap().icon_bytes, Some(blue.clone()));
+        assert_eq!(ui.backend().tray_icon_bytes(id), Some(Some(blue.clone())));
+
+        // Refusal preserves state in both Ui spec and backend
+        let refusal = ui.set_tray_icon_icon(id, Some(vec![1, 2, 3, 4, 5, 6, 7]));
+        assert!(matches!(refusal, Err(GuiError::Backend(_))));
+        assert_eq!(ui.tray_icon(id).unwrap().icon_bytes, Some(blue.clone()));
+        assert_eq!(ui.backend().tray_icon_bytes(id), Some(Some(blue.clone())));
+
+        // None clears pixels in both Ui spec and backend
+        ui.set_tray_icon_icon(id, None).expect("clear pixels");
+        assert_eq!(ui.tray_icon(id).unwrap().icon_bytes, None);
+        assert_eq!(ui.backend().tray_icon_bytes(id), Some(None));
+
+        ui.destroy_tray_icon(id).expect("destroy tray icon");
     }
 }

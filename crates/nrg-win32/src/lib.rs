@@ -173,10 +173,11 @@ use nrg_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
     ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId,
-    RichTextImage, TextRun, TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind,
-    WidgetProperty, WidgetSpec,
+    RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy, TrayIconId,
+    TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
+mod timer;
 mod tray;
 
 pub use crate::tray::NativeTrayState;
@@ -1322,6 +1323,8 @@ pub struct Win32Backend {
     /// Hidden top-level host window that receives the shell's tray callbacks
     /// and the `TaskbarCreated` broadcast (B-979); created on first use.
     tray_host: Option<HWND>,
+    /// Native timer engine managing one-shot and repeating timers (CAP-010, B-1049).
+    timer_engine: timer::TimerEngine,
 }
 
 /// Native state of one `WidgetKind::Toolbar` widget (NPC-008a).
@@ -1506,6 +1509,7 @@ impl Win32Backend {
                 posted_accessible_notifications: Vec::new(),
                 tray_icons: HashMap::new(),
                 tray_host: None,
+                timer_engine: timer::TimerEngine::new(),
             })
         }
     }
@@ -5717,13 +5721,151 @@ impl Drop for Win32Backend {
     }
 }
 
+impl Win32Backend {
+    /// Returns true if the widget is `ancestor` or a descendant of `ancestor`.
+    pub fn is_widget_descendant_or_self(&self, widget: WidgetId, ancestor: WidgetId) -> bool {
+        Self::is_descendant_or_self_with_parents(&self.widget_parents, widget, ancestor)
+    }
+
+    fn is_descendant_or_self_with_parents(
+        parents: &HashMap<WidgetId, WidgetId>,
+        widget: WidgetId,
+        ancestor: WidgetId,
+    ) -> bool {
+        let mut curr = Some(widget);
+        while let Some(id) = curr {
+            if id == ancestor {
+                return true;
+            }
+            curr = parents.get(&id).copied();
+        }
+        false
+    }
+
+    /// Cancels widget-scoped timers matching the target widget (or its descendants),
+    /// purging any matching pending events.
+    pub(crate) fn cancel_widget_timers(&mut self, target_widget: WidgetId, hiding: bool) {
+        let widget_parents = &self.widget_parents;
+        let cancelled = self.timer_engine.cancel_widget_timers(|scope, policy| {
+            Self::is_descendant_or_self_with_parents(widget_parents, scope, target_widget)
+                && (!hiding || policy == TimerStopPolicy::RemoveOrHide)
+        });
+        for timer_id in cancelled {
+            self.pending_events.retain(
+                |event| !matches!(event, UiEvent::TimerFired { timer: id, .. } if *id == timer_id),
+            );
+        }
+    }
+
+    /// Services due timers, pushing generated `TimerFired` events to `pending_events`.
+    pub(crate) fn service_due_timers(&mut self) -> GuiResult<()> {
+        let events = self.timer_engine.service_due_timers()?;
+        for ev in events {
+            self.pending_events.push_back(ev);
+        }
+        Ok(())
+    }
+
+    /// Reports native timer capabilities, supporting `NRG_DISABLE_TIMERS=1` override.
+    pub fn timer_capabilities_impl(&self) -> TimerCapabilities {
+        if std::env::var("NRG_DISABLE_TIMERS").map_or(false, |val| val == "1") {
+            TimerCapabilities::none()
+        } else {
+            TimerCapabilities {
+                timers: true,
+                widget_timers: true,
+            }
+        }
+    }
+
+    /// Reports native timer capabilities, supporting `NRG_DISABLE_TIMERS=1` override.
+    pub fn timer_capabilities(&self) -> TimerCapabilities {
+        self.timer_capabilities_impl()
+    }
+
+    /// Starts a standalone one-shot or repeating timer.
+    pub fn start_timer_impl(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
+        let caps = self.timer_capabilities_impl();
+        if !caps.timers {
+            return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
+        }
+        self.timer_engine.start_timer(timer, spec)
+    }
+
+    /// Starts a standalone one-shot or repeating timer.
+    pub fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
+        self.start_timer_impl(timer, spec)
+    }
+
+    /// Starts a timer bound to a widget lifecycle.
+    pub fn start_widget_timer_impl(
+        &mut self,
+        timer: TimerId,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<()> {
+        let caps = self.timer_capabilities_impl();
+        if !caps.timers {
+            return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
+        }
+        if !caps.widget_timers {
+            return Err(GuiError::UnsupportedCapability("widget_timer".to_owned()));
+        }
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.timer_engine
+            .start_widget_timer(timer, widget_id, spec, stop_policy)
+    }
+
+    /// Starts a timer bound to a widget lifecycle.
+    pub fn start_widget_timer(
+        &mut self,
+        timer: TimerId,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<()> {
+        self.start_widget_timer_impl(timer, widget_id, spec, stop_policy)
+    }
+
+    /// Cancels a live timer id.
+    pub fn cancel_timer_impl(&mut self, timer: TimerId) -> GuiResult<()> {
+        self.timer_engine.cancel_timer(timer)?;
+        self.pending_events
+            .retain(|event| !matches!(event, UiEvent::TimerFired { timer: id, .. } if *id == timer));
+        Ok(())
+    }
+
+    /// Cancels a live timer id.
+    pub fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
+        self.cancel_timer_impl(timer)
+    }
+
+    /// Returns true if the timer id is active.
+    pub fn has_timer(&self, timer: TimerId) -> bool {
+        self.timer_engine.has_timer(timer)
+    }
+
+    /// Returns the number of active timers.
+    pub fn timer_count(&self) -> usize {
+        self.timer_engine.timer_count()
+    }
+
+    /// Returns the deadline for the given timer id, if active.
+    pub fn timer_deadline(&self, timer: TimerId) -> Option<std::time::Instant> {
+        self.timer_engine.timer_deadline(timer)
+    }
+}
+
 impl nrg_core::ui::TextMeasure for Win32Backend {
     fn measure_text(
         &self,
         widget_id: nrg_core::widgets::WidgetId,
-        known_dimensions: taffy::geometry::Size<Option<f32>>,
-        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
-    ) -> Option<taffy::geometry::Size<f32>> {
+        known_dimensions: nrg_core::layout::Size<Option<f32>>,
+        available_space: nrg_core::layout::Size<nrg_core::layout::AvailableSpace>,
+    ) -> Option<nrg_core::layout::Size<f32>> {
         let _ = (widget_id, known_dimensions, available_space);
         None
     }
@@ -9318,6 +9460,7 @@ impl Backend for Win32Backend {
                 let _ = InvalidateRect(Some(buddy), None, true);
             }
         }
+        self.cancel_widget_timers(widget_id, true);
         Ok(())
     }
 
@@ -9472,6 +9615,7 @@ impl Backend for Win32Backend {
                 let _ = DestroyWindow(buddy);
             }
         }
+        self.cancel_widget_timers(widget_id, false);
         Ok(())
     }
 
@@ -10013,6 +10157,10 @@ impl Backend for Win32Backend {
     }
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
+        self.service_due_timers()?;
+        if let Some(event) = self.pending_events.pop_front() {
+            return Ok(event);
+        }
         loop {
             // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
             unsafe {
@@ -10042,9 +10190,16 @@ impl Backend for Win32Backend {
                 if let Some(event) = self.map_message_to_event(&msg) {
                     return Ok(event);
                 }
+                if let Some(event) = self.pending_events.pop_front() {
+                    return Ok(event);
+                }
                 // INPUT-001b: a popup this message closed resolves its
                 // completion session before the next message is pumped.
                 if let Some(event) = self.poll_completion_sessions() {
+                    return Ok(event);
+                }
+                self.service_due_timers()?;
+                if let Some(event) = self.pending_events.pop_front() {
                     return Ok(event);
                 }
             }
@@ -10077,8 +10232,35 @@ impl Backend for Win32Backend {
         self.set_tray_icon_visible_impl(id, visible)
     }
 
+    fn set_tray_icon_icon(&mut self, id: TrayIconId, icon_bytes: Option<Vec<u8>>) -> GuiResult<()> {
+        self.set_tray_icon_icon_impl(id, icon_bytes)
+    }
+
+    fn timer_capabilities(&self) -> TimerCapabilities {
+        self.timer_capabilities_impl()
+    }
+
+    fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
+        self.start_timer_impl(timer, spec)
+    }
+
+    fn start_widget_timer(
+        &mut self,
+        timer: TimerId,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<()> {
+        self.start_widget_timer_impl(timer, widget_id, spec, stop_policy)
+    }
+
+    fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
+        self.cancel_timer_impl(timer)
+    }
+
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
-        // Queued responses (e.g. from modal confirm dialogs) come first.
+        self.service_due_timers()?;
+        // Queued responses (e.g. from modal confirm dialogs or timer events) come first.
         if let Some(event) = self.pending_events.pop_front() {
             return Ok(Some(event));
         }
@@ -10106,6 +10288,9 @@ impl Backend for Win32Backend {
             DispatchMessageW(&msg);
 
             if let Some(event) = self.map_message_to_event(&msg) {
+                return Ok(Some(event));
+            }
+            if let Some(event) = self.pending_events.pop_front() {
                 return Ok(Some(event));
             }
             // INPUT-001b: a popup this message closed resolves its
@@ -10438,7 +10623,7 @@ unsafe fn load_shell_stock_icon(
 }
 
 /// Converts an `HICON` into straight-alpha RGBA at the requested edge size.
-unsafe fn icon_to_rgba(hicon: HICON, requested: u32) -> GuiResult<(u32, u32, Vec<u8>)> {
+pub(crate) unsafe fn icon_to_rgba(hicon: HICON, requested: u32) -> GuiResult<(u32, u32, Vec<u8>)> {
     // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
     unsafe {
         let mut info = ICONINFO::default();
@@ -12406,9 +12591,25 @@ impl Win32Backend {
             const LBN_SELCHANGE: u16 = 1;
             const LBN_DBLCLK: u16 = 3;
             const EN_CHANGE: u16 = 0x0300;
+            const WM_TIMER: u32 = 0x0113;
+            const WM_SHOWWINDOW: u32 = 0x0018;
 
             if msg.message == WM_TASK_WAKE {
                 return Some(UiEvent::TasksPending);
+            }
+
+            if msg.message == WM_TIMER {
+                let _ = self.service_due_timers();
+                if let Some(event) = self.pending_events.pop_front() {
+                    return Some(event);
+                }
+                return None;
+            }
+
+            if msg.message == WM_SHOWWINDOW && msg.wParam.0 == 0 {
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    self.cancel_widget_timers(widget_id, true);
+                }
             }
 
             // B-979: the tray host window's bridged callback and
@@ -12458,6 +12659,7 @@ impl Win32Backend {
 
             if msg.message == WM_DESTROY {
                 if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    self.cancel_widget_timers(widget_id, false);
                     return Some(UiEvent::WindowClosed { widget_id });
                 }
             }
