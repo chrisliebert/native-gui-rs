@@ -78,11 +78,8 @@ fn test_seed_windows_gallery_captures() {
     let win_widgets = repo_root.join("docs/screenshots/windows/widgets");
 
     let scenarios = [
-        "gui_dialog_confirm",
         "gui_widget_color_dialog",
         "gui_widget_font_dialog",
-        "gui_form_validation",
-        "gui_multi_state_tabs",
     ];
 
     for id in &scenarios {

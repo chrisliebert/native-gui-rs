@@ -21,6 +21,12 @@ pub enum GuiError {
         operation: &'static str,
         code: Option<u32>,
     },
+    /// Invalid numeric input encountered in layout calculations or constraints (NaN, infinite).
+    InvalidNumericInput,
+    /// Invalid layout geometry (negative dimensions where forbidden, etc.).
+    InvalidLayoutGeometry,
+    /// Unsupported layout mode or feature.
+    UnsupportedLayoutMode(&'static str),
 }
 
 impl GuiError {
@@ -58,6 +64,9 @@ impl Display for GuiError {
                     write!(f, "OS resources exhausted during {operation}")
                 }
             }
+            GuiError::InvalidNumericInput => write!(f, "Invalid numeric input in layout"),
+            GuiError::InvalidLayoutGeometry => write!(f, "Invalid layout geometry constraints"),
+            GuiError::UnsupportedLayoutMode(mode) => write!(f, "Unsupported layout mode: {mode}"),
         }
     }
 }

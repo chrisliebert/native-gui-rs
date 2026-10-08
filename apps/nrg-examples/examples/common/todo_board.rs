@@ -15,7 +15,7 @@ use nrg::{
     Backend, Bindings, Color, GuiError, GuiResult, MenuItemId, Routes, Theme, ThemeMode,
     ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
 };
-use taffy::style::FlexDirection;
+use nrg::layout::FlexDirection;
 
 /// Workflow columns, left to right.
 ///

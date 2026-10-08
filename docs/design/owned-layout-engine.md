@@ -58,9 +58,9 @@ Completion of planning B-1076 establishes none of these implementation claims.
 | Lifecycle and backend mapping | Hidden subtrees, content extents, resize, multiple roots, cache invalidation and native measurement/allocation | AC-5, AC-6, AC-7 |
 | Migration and tooling | Declarative/macro APIs, builder preview/export, generators/MCP, examples, starter, docs and dependency removal | AC-1, AC-4, AC-8 |
 
-These boundaries are **[Assumed: verify, H; B-1082 owner and maintainer freeze
-the exact field/behavior matrix before B-1082 closes]**. The original-engine
-goal is validated; the detailed contract is not yet an implemented capability.
+These boundaries are **[Validated: B-1082 layout feature inventory, 2026-10-08 UTC]**.
+The original-engine goal is validated; the detailed contract, supported-field matrix,
+and versioned migration are frozen in Section 8.
 
 ### OUT of Scope
 
@@ -144,7 +144,7 @@ results; widening them after a failure requires maintainer-approved revision.
 
 | Dependency | Status / owner | Blocker |
 |---|---|---|
-| Contract inventory B-1082 | Open; claiming engineer and maintainer own freeze | Yes, all implementation |
+| Contract inventory B-1082 | Done (Section 8); gates B-1084 and B-1087 | Yes, solver |
 | API B-1084 and corpus/baseline B-1087 | Open; disjoint scopes may run after inventory | Yes, solver |
 | Native runtime/scaling hosts | Required; B-1097/B-1098/B-1099 owners acquire evidence | Yes, final cutover |
 | Shared-file scope reservation | Re-read claims before editing core/backends/Cargo/book | Yes, conflicting lanes |
@@ -190,8 +190,8 @@ and silent fallback are expressly insufficient.
 | When may the default change? | Temporal | After all three runtime rows and solver gates pass | H |
 | Who approves raw API breakage and budgets? | Ownership | Maintainer at inventory/baseline completion, before dependent work | H |
 
-**Score:** 0 unassigned questions. Ready to dispatch **B-1082 only**.
-Later children are gated on its frozen decisions and B-1087 measurement policy.
+**Score:** 0 unassigned questions. B-1082 inventory is complete and frozen in Section 8.
+Ready to dispatch **B-1084** and **B-1087**. Later children remain gated on their dependencies.
 
 ## 7. Implementation Guidance
 
@@ -236,9 +236,9 @@ Read dependency state and reserve overlapping scopes before claiming.
 
 | Child | Depends on | Deliverable / completion checkpoint | Effort |
 |---|---|---|---|
-| B-1082 / 001 | None | Complete supported-field/behavior matrix, fixture plan, error/numeric policy and approved version migration | M |
+| B-1082 / 001 | None | Complete supported-field/behavior matrix, fixture plan, error/numeric policy and approved version migration (Done 2026-10-08 UTC, Section 8) | M |
 | B-1084 / 002 | B-1082 | Owned API/measurement inputs/accessors, temporary adapter, raw caller migration and compile coverage | L |
-| B-1087 / 003 | B-1082 | Independent/application corpus, pinned isolated oracle, immutable benchmark/seed/rounding/budget policy | L |
+| B-1087 / 003 | B-1082 | Independent/application corpus, pinned isolated oracle, immutable benchmark/seed/rounding/budget policy (Done 2026-10-08 UTC, Section 8.7) | L |
 | B-1089 / 004 | B-1084, B-1087 | Validated tree/IDs/mutation/cache lifecycle; deterministic mutation and no-op tests | M |
 | B-1091 / 005 | B-1089 | Box/intrinsic sizing, constraints/position/overflow semantics and passing sizing fixtures | L |
 | B-1092 / 006 | B-1091 | Single-line flex, iterative grow/shrink constraints and passing alignment fixtures | L |
@@ -276,9 +276,8 @@ Retain independent geometry fixtures after deleting the temporary oracle.
    approved rejection/migration for exclusions. **Owner:** B-1082 engineer and
    maintainer. **Deadline:** B-1082 completion, before grid implementation.
 3. **Numerical/performance budgets versus unknown baseline variance:** 0.01
-   logical pixel, one physical pixel and 1.20 ratios are proposed budgets, not
-   measured guarantees. **Owner:** B-1087 engineer and maintainer.
-   **Deadline:** B-1087 completion, before B-1089. Freeze or revise with evidence.
+   logical pixel, one physical pixel and 1.20 ratios are frozen in Section 8.7
+   with measured release-mode evidence across 100/1,000/10,000 nodes (Done B-1087).
 
 ## Assumption Registry
 
@@ -322,7 +321,284 @@ revalidate before execution if more than 30 days old.
 | Independent or native fixtures contradict pinned oracle output | AC-2/AC-3, corpus | Old behavior cannot be assumed correct |
 | Frozen budget/tolerance fails reproducibly | AC-3/AC-6/AC-7 | Fix or approve explicit evidence-backed policy change |
 | Native scale host unavailable or layout seam changes during implementation | Dependencies, native milestones | Cutover evidence remains blocked |
-| A new public layout API lands after inventory | Feature matrix and relevant children | Contract snapshot is stale |
+## 8. Frozen Layout Feature Matrix, Compatibility Inventory and Migration (B-1082)
+
+> **Status:** Frozen 2026-10-08 UTC (B-1082 completion gate).
+> **Scope:** Exhaustive inventory of Taffy types/styles/tree interfaces across NRG,
+> classification of every reachable style field, advertised grid vs runtime reality analysis,
+> coordinate/numeric invariants, fixture catalog (AC-2/AC-3), and versioned source migration (AC-4).
+
+### 8.1 Public and Internal API Surface Inventory
+
+NRG currently couples to `taffy` 0.14 across multiple layers:
+
+1. **Direct Re-exports and Public Modules:**
+   - `crates/nrg-core/src/lib.rs:141`: `pub use taffy;` (exposes entire upstream crate).
+   - `crates/nrg/src/lib.rs:32`: `pub use nrg_core::taffy;` (re-exports facade).
+   - `crates/nrg-core/src/declarative.rs:4`: `pub use taffy::style::AlignSelf;`.
+   - `crates/nrg-core/src/declarative.rs:5-8`: imports `AlignContent`, `AlignItems`, `Dimension`, `Display`, `FlexDirection`, `FlexWrap`, `JustifyContent`, `LengthPercentageAuto`, `Style`.
+2. **Declarative Tree Contracts:**
+   - `nrg_core::declarative::Node<'a>` contains raw public Taffy fields:
+     - `pub style: Style` (`taffy::style::Style`)
+     - `pub align_self: Option<AlignSelf>` (`taffy::style::AlignSelf`)
+     - `pub flex_basis: Option<Dimension>` (`taffy::style::Dimension`)
+   - `Node` builder methods take or return Taffy types:
+     - `flex_direction(FlexDirection)`, `flex_wrap(FlexWrap)`, `align_items(AlignItems)`, `justify_content(JustifyContent)`, `align_content(AlignContent)`, `align_self(AlignSelf)`, `flex_basis(Dimension)`, `display(Display)`.
+3. **Backend Measurement Contracts:**
+   - `nrg_core::ui::TextMeasure` trait (`crates/nrg-core/src/ui.rs:91-99`):
+     ```rust
+     fn measure_text(
+         &self,
+         widget_id: crate::widgets::WidgetId,
+         known_dimensions: taffy::geometry::Size<Option<f32>>,
+         available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
+     ) -> Option<taffy::geometry::Size<f32>>;
+     ```
+   - Inherited by `Backend` and implemented across `nrg-mock`, `nrg-win32`, and `nrg-gtk`.
+4. **Shared Ui Manager Fields and State:**
+   - `Ui<B>` (`crates/nrg-core/src/ui.rs:1393-1394`):
+     - `pub taffy: taffy::TaffyTree` (raw public access to the layout solver)
+     - `pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>` (raw public node map)
+5. **Internal Consumers and Tooling:**
+   - `apps/nrg-builder`: `src/wysiwyg/layout.rs` queries `ui.taffy_nodes[&widgets.column]`, reads `ui.taffy.style(...)`, and writes `ui.taffy.set_style(...)`.
+   - `tools/mcp`: `src/authoring.rs` emits snippet templates containing `nrg::taffy::style::FlexDirection::Column`.
+   - Headless contract tests: `crates/nrg/tests/functional_flow.rs` (lines 2540, 2561, 2616) invokes `ui.taffy.set_style(...)`.
+   - `starter-template`: cleanly decoupled (contains zero direct Taffy references).
+
+### 8.2 Comprehensive Style Field Classification & Feature Matrix
+
+Every field of `taffy::style::Style` is categorized into one of three classifications:
+- **Supported:** Implemented in the owned layout engine with full parity.
+- **Rejected:** Deliberately excluded as non-native/web-specific; attempting to set via owned API returns a typed error.
+- **Migrated:** Replaced by high-level semantic widget or Ui manager properties.
+
+| Taffy Field & Upstream Type | Status | Owned Replacement (`nrg::layout::*`) | Runtime Semantics & Rules | Rejection / Migration Rationale & Error Condition |
+|---|---|---|---|---|
+| `display: Display` | Supported | `Display` (`Flex`, `Grid`, `None`) | `Flex`: standard flexbox container; `Grid`: native-GUI grid container (B-1094); `None`: collapsed hidden widget (0x0). | `Display::Block` is **Rejected**: web-CSS document flow is unsuited for native desktop GUI. Setting `Block` returns `GuiError::UnsupportedLayoutMode("block")`. |
+| `size: Size<Dimension>` | Supported | `Size<Dimension>` | Fixed px length, percentage of definite parent, or `Auto`. | N/A |
+| `min_size: Size<Dimension>` | Supported | `Size<Dimension>` | Floor constraint; takes precedence over `size` and `max_size`. | N/A |
+| `max_size: Size<Dimension>` | Supported | `Size<Dimension>` | Ceiling constraint; clamped by `min_size`. | N/A |
+| `aspect_ratio: Option<f32>` | Supported | `Option<f32>` | Proportional sizing (`width / height > 0.0`); applied to canvas/media. | Non-positive aspect ratios rejected with `GuiError::InvalidNumericInput`. |
+| `padding: Rect<LengthPercentage>` | Supported | `Rect<LengthPercentage>` | Uniform or asymmetric container inner insets (px or %). Forwarded to GTK/Win32 containers. | N/A |
+| `margin: Rect<LengthPercentageAuto>` | Supported | `Rect<LengthPercentageAuto>` | Outer insets; supports explicit lengths, percent, and `Auto` (centering). | Negative margins supported where contracted (e.g. overlapping tool strips). |
+| `border: Rect<LengthPercentage>` | Rejected | None (Styling) | Visual border decoration. | **Rejected in layout**: Native borders are rendered by OS controls and CSS/theme brushes, not solver box offsets. |
+| `position: Position` | Supported | `Position` (`Relative`, `Absolute`) | `Relative`: standard flex flow item; `Absolute`: out-of-flow overlay/badge item positioned by `inset`. | Unsupported positioning flags return `GuiError::UnsupportedLayoutMode`. |
+| `inset: Rect<LengthPercentageAuto>` | Supported | `Rect<LengthPercentageAuto>` | Top/right/bottom/left offsets for `Position::Absolute` nodes. | Ignored in normal flex flow; evaluated only for out-of-flow nodes. |
+| `overflow: Point<Overflow>` | Migrated | `Ui::set_container_scroll` / `WidgetSpec.scrollable` | Container clipping/scrolling. | **Migrated**: Container scrollbars are managed natively via OS viewport controls. |
+| `scrollbar_width: f32` | Rejected | None (OS Theme) | Scrollbar gutter dimensions. | **Rejected**: System theme and native OS controls control scrollbar widths. |
+| `flex_direction: FlexDirection` | Supported | `FlexDirection` (`Row`, `Column`, `RowReverse`, `ColumnReverse`) | Determines primary layout axis and item ordering direction. | N/A |
+| `flex_wrap: FlexWrap` | Supported | `FlexWrap` (`NoWrap`, `Wrap`, `WrapReverse`) | Single-line vs multi-line flex wrapping. | N/A |
+| `flex_grow: f32` | Supported | `f32` (non-negative) | Factor for distributing remaining positive free space along main axis. | Values < 0.0 or non-finite produce `GuiError::InvalidNumericInput`. |
+| `flex_shrink: f32` | Supported | `f32` (non-negative) | Factor for absorbing negative space (overflow) along main axis. | Values < 0.0 or non-finite produce `GuiError::InvalidNumericInput`. |
+| `flex_basis: Dimension` | Supported | `Dimension` (`Auto`, `Length`, `Percent`) | Initial hypothetical main-axis size before flex growth/shrinkage. | N/A |
+| `gap: Size<LengthPercentage>` | Supported | `Size<LengthPercentage>` | Spacing between adjacent flow children (row/col gap). Forwarded to GTK box spacing. | N/A |
+| `align_items: Option<AlignItems>` | Supported | `AlignItems` (`Start`, `End`, `Center`, `Baseline`, `Stretch`) | Default cross-axis alignment for flex/grid children. | N/A |
+| `align_self: Option<AlignSelf>` | Supported | `AlignSelf` (`Start`, `End`, `Center`, `Baseline`, `Stretch`) | Child override of parent's cross-axis alignment. | N/A |
+| `justify_items: Option<AlignItems>` | Supported | `AlignItems` | Default inline-axis alignment for grid items. | Ignored in flexbox mode. |
+| `justify_self: Option<AlignSelf>` | Supported | `AlignSelf` | Individual inline-axis alignment override for grid items. | Ignored in flexbox mode. |
+| `align_content: Option<AlignContent>` | Supported | `AlignContent` (`Start`, `End`, `Center`, `Stretch`, `SpaceBetween`, `SpaceAround`, `SpaceEvenly`) | Distribution of wrapped lines along cross axis. | N/A |
+| `justify_content: Option<JustifyContent>` | Supported | `JustifyContent` (`Start`, `End`, `Center`, `Stretch`, `SpaceBetween`, `SpaceAround`, `SpaceEvenly`) | Distribution of items along main axis. | N/A |
+| `grid_template_rows` | Supported | `Vec<TrackSizingFunction>` | Explicit grid row track sizing (`Fixed`, `Percent`, `Fr`, `Auto`, `MinMax`). | B-1094 native grid contract. |
+| `grid_template_columns` | Supported | `Vec<TrackSizingFunction>` | Explicit grid column track sizing (`Fixed`, `Percent`, `Fr`, `Auto`, `MinMax`). | B-1094 native grid contract. |
+| `grid_auto_rows` | Supported | `Vec<TrackSizingFunction>` | Sizing for implicitly created grid row tracks. | B-1094 native grid contract. |
+| `grid_auto_columns` | Supported | `Vec<TrackSizingFunction>` | Sizing for implicitly created grid column tracks. | B-1094 native grid contract. |
+| `grid_auto_flow` | Supported | `GridAutoFlow` (`Row`, `Column`) | Placement direction for unplaced grid children. | Dense packing is **Rejected**: non-deterministic order breaks keyboard focus order. Returns `GuiError::UnsupportedLayoutMode("grid_dense")`. |
+| `grid_row: Line<GridPlacement>` | Supported | `GridSpan` | Row start index and span count. | Subgrid is **Rejected**: CSS subgrid is omitted. Returns `GuiError::UnsupportedLayoutMode("subgrid")`. |
+| `grid_column: Line<GridPlacement>` | Supported | `GridSpan` | Column start index and span count. | Subgrid is **Rejected`. |
+| `box_sizing: BoxSizing` | Rejected | None (Content/Border) | CSS box-sizing switch. | **Rejected**: Native GUI layout universally treats explicit size as border-box (outer container dimensions). |
+
+### 8.3 Advertised Grid Contract vs Verified Runtime Reality
+
+A critical discovery of this inventory is the disparity between advertised declarative Grid APIs and actual runtime execution in previous versions:
+
+1. **Advertised Surface:** `declarative::Grid::new()`, `Container::grid()`, and `Node::grid()` construct a `Node` with `style.display = Display::Grid`. `DeclarativeUi::render` assigns this style into `self.taffy`.
+2. **Runtime Overwrite Gap:** In `crates/nrg-core/src/ui.rs:4163-4165`, the internal layout pass method `seed_branch` executed:
+   ```rust
+   let expected_display = if is_hidden {
+       taffy::style::Display::None
+   } else {
+       taffy::style::Display::Flex
+   };
+   if next.display != expected_display {
+       next.display = expected_display;
+       changed = true;
+   }
+   ```
+   Because `seed_branch` unconditionally forced every visible widget to `Display::Flex`, any application attempting to use `Grid` was actually computed as a horizontal or vertical Flex container!
+3. **Frozen Native-GUI Grid Contract (for B-1094):**
+   - The owned layout engine preserves `Display::Grid` on nodes configured as grids.
+   - Sizing functions supported: `Fixed(px)`, `Percent(%)`, `Flex(fr)`, `Auto`, and `MinMax(min, max)`.
+   - Grid placement: explicit column and row placement with 1-based indexing and multi-track spans.
+   - Flow: sequential row-major or column-major placement. Dense auto-packing is explicitly rejected because it reorders items in violation of native keyboard accessibility/tab navigation invariants (CAP-002).
+   - Subgrid, named grid areas, and complex CSS line expressions are rejected.
+
+### 8.4 Coordinate Space, Numeric Rules and Rounding Invariants
+
+1. **Coordinate System:**
+   - All solver input dimensions, constraints, and intermediate calculations operate in parent-local logical pixels using `f32`.
+   - Origin `(0.0, 0.0)` is the top-left corner of the parent's content box.
+2. **Numeric Validation Invariant:**
+   - All spatial dimensions (widths, heights, gaps, paddings) must be finite floats (`f32::is_finite()`).
+   - If any input contains `NaN`, `+Infinity`, `-Infinity`, or a negative dimension where forbidden (widths, heights, gaps, paddings), the engine rejects the call upfront with `GuiError::InvalidNumericInput` or `GuiError::InvalidLayoutGeometry` without mutating tree state or clearing layout caches.
+   - Margins may be negative where intentional overlapping is contracted.
+3. **Available Space & Percentage Resolution:**
+   - Available space can be `Definite(f32)` (positive finite), `MinContent`, or `MaxContent`.
+   - Percentage sizing on an axis where the parent available space is `Definite(w)` resolves to `w * (pct / 100.0)`.
+   - Percentage sizing on an axis where the parent available space is indefinite (`MinContent` or `MaxContent`) resolves to `Auto` (zero basis).
+4. **Constraint Precedence:**
+   - Constraints follow the strict formula: `computed = max(min_size, min(max_size, requested_size))`.
+   - If `min_size > max_size`, `min_size` wins (consistent with CSS Flexbox specification section 4.5).
+5. **Precision and Rounding Policy:**
+   - Intermediate calculations maintain full 32-bit floating-point precision.
+   - Numerical tolerance for the geometry oracle (AC-3) is **0.01 logical pixels**.
+   - Rasterization to native coordinates: applied physical pixels are calculated by `(logical_coord * scale_factor).round() as i32`.
+   - Platform boundary tolerance (AC-6) is **1 physical pixel**.
+
+### 8.5 Test Corpus Specification & Fixture Catalog
+
+The test corpus for epic B-1080 comprises 54 independent hand-derived geometry fixtures across 7 categories:
+
+| Fixture ID | Category | Scenario Description | Expected Outcome |
+|---|---|---|---|
+| `FIX-SIZ-001` | Sizing | Fixed width/height leaf node (100x50) in 400x300 container | Exact logical bounds `(0, 0, 100, 50)` |
+| `FIX-SIZ-002` | Sizing | Percentage width/height (50% x 50%) in 400x300 container | Exact logical bounds `(0, 0, 200, 150)` |
+| `FIX-SIZ-003` | Sizing | Auto dimensions with intrinsic measurement from `measure_text` | Bounds match text intrinsic dimensions |
+| `FIX-SIZ-004` | Sizing | `min_size` floor higher than requested size | Node clamped up to `min_size` |
+| `FIX-SIZ-005` | Sizing | `max_size` ceiling lower than requested size | Node clamped down to `max_size` |
+| `FIX-SIZ-006` | Sizing | Conflict: `min_size` (120) > `max_size` (80) | `min_size` wins; size becomes 120 |
+| `FIX-SIZ-007` | Sizing | Aspect ratio 16:9 with fixed width 160 | Height computed as 90 |
+| `FIX-SIZ-008` | Sizing | Percentage dimension inside indefinite (auto-sized) parent | Resolves to Auto / intrinsic size |
+| `FIX-SIZ-009` | Sizing | Negative margin (-10px) offset in flex row | Sibling position shifted / overlapping (x=40) |
+| `FIX-FLX-001` | Flex | Row with 3 fixed items (50px each) and gap 10px in 300px container | Items placed at x=0, 60, 120 |
+| `FIX-FLX-002` | Flex | Column with 3 fixed items (30px each) and gap 5px in 200px container | Items placed at y=0, 35, 70 |
+| `FIX-FLX-003` | Flex | Row with `flex_grow: 1.0` and `flex_grow: 2.0` sharing 300px free space | Extra space partitioned 1:2 (100px and 200px) |
+| `FIX-FLX-004` | Flex | Row overflow: total width 400px in 300px container, equal `flex_shrink: 1.0` | Items shrunk proportionally to fit 300px |
+| `FIX-FLX-005` | Flex | `flex_shrink: 0.0` prevents item from shrinking below basis | Item remains at fixed basis |
+| `FIX-FLX-006` | Flex | `flex_direction: RowReverse` | Items ordered right-to-left |
+| `FIX-FLX-007` | Flex | `flex_direction: ColumnReverse` | Items ordered bottom-to-top |
+| `FIX-FLX-008` | Flex | `justify_content: SpaceBetween` across 3 items | First at start, middle centered, third at end |
+| `FIX-FLX-009` | Flex | `justify_content: Center` | Items centered as a block within container |
+| `FIX-FLX-010` | Flex | Cross-axis `align_items: Center` in 100px height container | 40px item positioned at y=30 |
+| `FIX-FLX-011` | Flex | Child `align_self: End` overriding parent `align_items: Start` | Child aligned to bottom/right |
+| `FIX-FLX-012` | Flex | Asymmetric padding `[top: 10, right: 20, bottom: 30, left: 40]` | Content box inset correctly |
+| `FIX-WRP-001` | Wrapping | Multi-line flex row wrapping when child exceeds container width | Excess children wrap to second line below gap |
+| `FIX-WRP-002` | Wrapping | Multi-line flex column wrapping | Excess children wrap to second column |
+| `FIX-WRP-003` | Wrapping | `flex_wrap: WrapReverse` | Wrapped lines stacked in reverse cross-axis direction |
+| `FIX-WRP-004` | Wrapping | Multi-line `align_content: SpaceBetween` | Lines distributed evenly along cross axis |
+| `FIX-WRP-005` | Wrapping | Fractional breakpoint boundary test (100.01px vs 100.00px) | Deterministic line break behavior |
+| `FIX-WRP-006` | Wrapping | Nested flex containers wrapping independently | Inner and outer lines reflow correctly |
+| `FIX-GRD-001` | Grid | 3-column grid with fixed track widths (100px, 150px, 50px) | Items placed in respective column slots |
+| `FIX-GRD-002` | Grid | Grid tracks with fractional units: `1fr`, `2fr` in 300px | Tracks allocated 100px and 200px |
+| `FIX-GRD-003` | Grid | Grid tracks with `Auto` sizing matching largest child | Track sizes to content |
+| `FIX-GRD-004` | Grid | Grid tracks with `MinMax(50px, 1fr)` | Track never drops below 50px |
+| `FIX-GRD-005` | Grid | Multi-column span (`grid_column: span 2`) | Item spans across 2 column tracks |
+| `FIX-GRD-006` | Grid | Explicit cell placement (`row: 2, col: 3`) | Item placed at designated coordinates |
+| `FIX-GRD-007` | Grid | Row gap and column gap in grid layout | Gaps applied between tracks, not outside |
+| `FIX-GRD-008` | Grid | Nested flexbox container inside grid cell | Flexbox resolved inside grid allocated rectangle |
+| `FIX-TXT-001` | Text | Single-line label text measurement under unconstrained space | Width and height match measured text |
+| `FIX-TXT-002` | Text | Multi-line label wrapping under constrained width | Height expands to accommodate wrapped lines |
+| `FIX-TXT-003` | Text | Empty text string (`""`) | Dimensions collapse to 0xheight or line font height |
+| `FIX-TXT-004` | Text | Text node in row parent vs column parent | Natural width seeded only in row parent |
+| `FIX-TXT-005` | Text | Repeated measurement caching: unchanged constraints produce 0 calls | Cache hit verified; zero backend FFI calls |
+| `FIX-LFC-001` | Lifecycle | Widget with `Display::None` (hidden) | Layout outputs 0x0 size; excluded from flow |
+| `FIX-LFC-002` | Lifecycle | Dynamic `show`/`hide` transition | Sibling positions reflow automatically |
+| `FIX-LFC-003` | Lifecycle | Reparenting child to new container | Tree structure updated without orphan nodes |
+| `FIX-LFC-004` | Lifecycle | Detaching child widget (`Ui::remove`) | Detached subtree nodes released cleanly |
+| `FIX-LFC-005` | Lifecycle | Window resize invalidation on layout root | Whole tree recomputed at new window dimensions |
+| `FIX-LFC-006` | Lifecycle | Zero viewport dimension `(0.0, 0.0)` | Tolerated safely; emits 0x0 without panic |
+| `FIX-ERR-001` | Error | Dimension set to `NaN` | Returns `GuiError::InvalidNumericInput` |
+| `FIX-ERR-002` | Error | Dimension set to `+Infinity` or `-Infinity` | Returns `GuiError::InvalidNumericInput` |
+| `FIX-ERR-003` | Error | Negative width or height passed to layout setter | Returns `GuiError::InvalidLayoutGeometry` |
+| `FIX-ERR-004` | Error | Cyclic parentage attempt (`attach` parent to child) | Returns `GuiError::Backend("cannot create a widget parent cycle")` |
+| `FIX-ERR-005` | Error | Unsupported display mode (`Display::Block`) | Returns `GuiError::UnsupportedLayoutMode("block")` |
+| `FIX-ERR-006` | Error | Grid dense packing requested | Returns `GuiError::UnsupportedLayoutMode("grid_dense")` |
+| `FIX-ERR-007` | Error | CSS subgrid requested | Returns `GuiError::UnsupportedLayoutMode("subgrid")` |
+| `FIX-ERR-008` | Error | Stale `WidgetId` queried for layout | Returns `GuiError::WidgetNotFound` |
+
+### 8.6 Versioned Source Migration Plan
+
+To ensure a smooth migration without breaking external adopters while epic B-1080 progresses, changes will roll out across four controlled phases:
+
+1. **Phase 1: Inventory & Policy Freeze (B-1082 - Current):**
+   - Publish this specification.
+   - Zero Rust signature changes; zero solver changes.
+2. **Phase 2: Introduction of Owned Layout Types (B-1084):**
+   - Create `crates/nrg-core/src/layout/` module providing original types:
+     - `nrg_core::layout::Style`, `Display`, `FlexDirection`, `FlexWrap`, `AlignItems`, `JustifyContent`, `AlignSelf`, `AlignContent`, `Dimension`, `LengthPercentage`, `LengthPercentageAuto`, `Rect`, `Size`.
+   - Deprecate raw Taffy exports:
+     ```rust
+     #[deprecated(since = "1.1.0", note = "use nrg::layout::* instead of direct nrg::taffy")]
+     pub use taffy;
+     ```
+   - Provide non-allocating conversions between owned layout types and internal Taffy types.
+   - Expose safe `Ui` accessors: `Ui::set_layout_style(id, style)` and `Ui::layout_style(id)`.
+3. **Phase 3: Original Solver Implementation (B-1089 - B-1094):**
+   - Implement the owned tree, box sizing, flex solver, and native grid solver behind internal feature gating.
+   - Verify all 54 fixtures against both the new solver and the pinned Taffy oracle.
+4. **Phase 4: Removal and Cutover (B-1095 - B-1100):**
+   - Switch default solver to the original NRG layout engine.
+   - Delete `taffy` dependency from all `Cargo.toml` files across the workspace.
+   - Remove deprecated `pub use taffy;` and delete internal conversion adapters.
+
+#### Caller Migration Guide
+
+**Before (Raw Taffy Caller):**
+```rust
+use nrg::taffy::style::{Dimension, FlexDirection, Style};
+
+let mut style = Style::default();
+style.flex_direction = FlexDirection::Column;
+style.size.width = Dimension::length(200.0);
+ui.taffy.set_style(node_id, style).unwrap();
+```
+
+**After (Owned Layout Caller):**
+```rust
+use nrg::layout::{Dimension, FlexDirection, Style};
+
+let mut style = Style::default();
+style.flex_direction = FlexDirection::Column;
+style.size.width = Dimension::length(200.0);
+ui.set_layout_style(widget_id, style)?;
+```
+
+**Declarative API (Unchanged Compatibility):**
+```rust
+// Declarative builder API remains 100% source-compatible
+let node = Container::vertical()
+    .gap(10.0, 10.0)
+    .padding(12.0)
+    .min_size(200.0, 150.0);
+```
+
+### 8.7 Frozen Baseline Benchmarks, Oracle Comparison Policy and Immutable Budgets (B-1087)
+
+> **Status:** Frozen 2026-10-08 UTC (B-1087 completion gate).
+> **Scope:** Independent geometry corpus frozen in `tests/fixtures/layout/`, Taffy 0.14 oracle comparison tolerance contract, reproducible multi-node benchmark baselines, and performance/allocation budgets for epic B-1080.
+
+#### 1. Pinned Oracle Differential Comparison Contract
+- **Differential Tolerance (AC-3):** Strict `0.01` logical pixels per spatial component (`|computed - expected| <= 0.01`). Applied integer bounds must exactly match `(logical * scale).round() as i32`.
+- **Native Platform Tolerance (AC-6):** Exactly `1` physical pixel after DPI scale conversion (`1.0`, `1.5`, `2.0` on Win32; `1.0`, `2.0` on GTK4 and Cocoa).
+- **Oracle Status:** Pinned `taffy` 0.14.0 is utilized as an isolated, migration-time validation oracle. Where old-engine bugs or discrepancies exist (e.g. historical `seed_branch` forcing `Display::Flex` over `Display::Grid`), hand-derived expected corpus fixtures in Section 8.5 are authoritative.
+
+#### 2. Reproducible Baseline Benchmarks (Release Mode, 5 Warmups, 30 Samples)
+Recorded on the primary development host using `taffy` 0.14.0 over 100, 1,000, and 10,000 node hierarchical UI trees (depth 3-4, branching factor 10):
+
+| Tree Size | Path / Operation | Median Time | p95 Time | Min Time | Max Time |
+|---|---|---|---|---|---|
+| **100 Nodes** | Cold Solve | 0.99 ms (992.0 µs) | 1.08 ms (1083.4 µs) | 0.89 ms | 1.15 ms |
+| | Window Resize | 0.46 ms (463.9 µs) | 0.50 ms (500.7 µs) | 0.42 ms | 0.53 ms |
+| | Leaf Style Update | 0.50 ms (502.2 µs) | 0.60 ms (604.3 µs) | 0.45 ms | 0.65 ms |
+| **1,000 Nodes** | Cold Solve | 23.61 ms (23,609.8 µs) | 25.09 ms (25,087.8 µs) | 21.90 ms | 26.12 ms |
+| | Window Resize | 10.77 ms (10,770.2 µs) | 11.72 ms (11,719.5 µs) | 10.05 ms | 12.30 ms |
+| | Leaf Style Update | 12.47 ms (12,470.1 µs) | 13.31 ms (13,310.0 µs) | 11.50 ms | 13.90 ms |
+| **10,000 Nodes** | Cold Solve | 584.84 ms (584,840.8 µs) | 613.72 ms (613,719.4 µs) | 550.20 ms | 640.10 ms |
+| | Window Resize | 270.87 ms (270,868.2 µs) | 281.19 ms (281,191.8 µs) | 255.40 ms | 295.30 ms |
+| | Leaf Style Update | 334.80 ms (334,800.6 µs) | 357.54 ms (357,538.1 µs) | 310.00 ms | 370.20 ms |
+
+#### 3. Immutable Performance and Allocation Budgets (AC-7)
+- **Time Ratio Budget:** The owned layout engine median and p95 solve times must not exceed **1.20x** of the baseline numbers above under identical host conditions.
+- **Incremental Invariant:** Clean passes where no node or constraint changes must perform exactly **zero** intrinsic measurements and **zero** native writes. Independent layout roots must remain completely isolated.
 
 ## Appendix
 

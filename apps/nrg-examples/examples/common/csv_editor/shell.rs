@@ -970,7 +970,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
             status: WidgetId(0),
         };
         let mut status = Label::new(self.status_text()).bind_id(&mut ids.status);
-        status.style.size.height = taffy::style::Dimension::length(24.0);
+        status.style.size.height = nrg::layout::Dimension::Length(24.0);
         let mut root = Window::new("CSV Workbench")
             .size(1040.0, 720.0)
             .bind_id(&mut ids.window)
@@ -982,7 +982,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     .child(
                         Container::horizontal()
                             .gap(8.0, 0.0)
-                            .flex_wrap(taffy::style::FlexWrap::Wrap)
+                            .flex_wrap(nrg::layout::FlexWrap::Wrap)
                             .child(
                                 FileChooserDialog::new("Open CSV…")
                                     .size(140.0, 34.0)
@@ -1007,7 +1007,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     .child(
                         Container::horizontal()
                             .gap(8.0, 0.0)
-                            .flex_wrap(taffy::style::FlexWrap::Wrap)
+                            .flex_wrap(nrg::layout::FlexWrap::Wrap)
                             .child(
                                 TextInput::new("")
                                     .flex_grow(1.0)
@@ -1048,7 +1048,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     .child(
                         Container::horizontal()
                             .gap(8.0, 0.0)
-                            .flex_wrap(taffy::style::FlexWrap::Wrap)
+                            .flex_wrap(nrg::layout::FlexWrap::Wrap)
                             .child(
                                 TextInput::new("")
                                     .flex_grow(1.0)

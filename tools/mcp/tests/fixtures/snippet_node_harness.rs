@@ -20,7 +20,7 @@ pub fn build(ui: &mut Ui<MockBackend>) -> (WidgetId, WidgetId, WidgetId, usize) 
         .bind_id(&mut remember);
     let node_panel = nrg::declarative::Node::new(nrg::WidgetKind::Container)
         .size(320.0, 200.0)
-        .flex_direction(nrg::taffy::style::FlexDirection::Column)
+        .flex_direction(nrg::layout::FlexDirection::Column)
         .gap(4.0, 4.0)
         .padding(8.0)
         .child(node_status)

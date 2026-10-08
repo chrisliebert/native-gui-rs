@@ -704,7 +704,7 @@ fn set_data_list_widget_items(
     }
 
     for item in items {
-        let content = new_row_content(&[item.clone()], &[], &[], drop.as_ref());
+        let content = new_row_content(std::slice::from_ref(item), &[], &[], drop.as_ref());
         list.append(&content);
     }
 }
@@ -760,10 +760,10 @@ fn splice_list_rows(
     if new_middle > old_middle {
         // Insert the run behind the rewritten rows, before the retained
         // suffix.
-        let mut position = (prefix + reused) as i32;
-        for cells in &rows[prefix + reused..prefix + new_middle] {
+        for (position, cells) in
+            ((prefix + reused) as i32..).zip(&rows[prefix + reused..prefix + new_middle])
+        {
             list.insert(&new_row_content(cells, columns, groups, drop), position);
-            position += 1;
         }
     } else if old_middle > new_middle {
         // Drop the surplus run from the old middle; each removal shifts the
@@ -1091,41 +1091,149 @@ fn selected_indices_of(widget: Option<&gtk::Widget>) -> Vec<usize> {
         .unwrap_or_default()
 }
 
+fn map_gtk_key_token(token: &str) -> Option<String> {
+    match token {
+        "enter" | "return" => Some("Return".to_owned()),
+        "esc" | "escape" => Some("Escape".to_owned()),
+        "tab" => Some("Tab".to_owned()),
+        "space" => Some("space".to_owned()),
+        "del" | "delete" => Some("Delete".to_owned()),
+        "up" => Some("Up".to_owned()),
+        "down" => Some("Down".to_owned()),
+        "left" => Some("Left".to_owned()),
+        "right" => Some("Right".to_owned()),
+        "home" => Some("Home".to_owned()),
+        "end" => Some("End".to_owned()),
+        "pageup" | "page_up" => Some("Page_Up".to_owned()),
+        "pagedown" | "page_down" => Some("Page_Down".to_owned()),
+        "insert" | "ins" => Some("Insert".to_owned()),
+        "backspace" => Some("BackSpace".to_owned()),
+        "plus" => Some("plus".to_owned()),
+        "minus" => Some("minus".to_owned()),
+        "equal" | "equals" => Some("equal".to_owned()),
+        "grave" => Some("grave".to_owned()),
+        "asciitilde" | "tilde" => Some("asciitilde".to_owned()),
+        "backslash" => Some("backslash".to_owned()),
+        "slash" => Some("slash".to_owned()),
+        "semicolon" => Some("semicolon".to_owned()),
+        "apostrophe" | "quote" => Some("apostrophe".to_owned()),
+        "comma" => Some("comma".to_owned()),
+        "period" | "dot" => Some("period".to_owned()),
+        // B-982: map bare punctuation characters to GDK key names so
+        // `gtk_accelerator_parse` does not reject them.
+        "`" => Some("grave".to_owned()),
+        "~" => Some("asciitilde".to_owned()),
+        "-" => Some("minus".to_owned()),
+        "=" => Some("equal".to_owned()),
+        "+" => Some("plus".to_owned()),
+        "[" => Some("bracketleft".to_owned()),
+        "]" => Some("bracketright".to_owned()),
+        "\\" => Some("backslash".to_owned()),
+        ";" => Some("semicolon".to_owned()),
+        "'" => Some("apostrophe".to_owned()),
+        "," => Some("comma".to_owned()),
+        "." => Some("period".to_owned()),
+        "/" => Some("slash".to_owned()),
+        "!" => Some("exclam".to_owned()),
+        "@" => Some("at".to_owned()),
+        "#" => Some("numbersign".to_owned()),
+        "$" => Some("dollar".to_owned()),
+        "%" => Some("percent".to_owned()),
+        "^" => Some("asciicircum".to_owned()),
+        "&" => Some("ampersand".to_owned()),
+        "*" => Some("asterisk".to_owned()),
+        "(" => Some("parenleft".to_owned()),
+        ")" => Some("parenright".to_owned()),
+        "_" => Some("underscore".to_owned()),
+        "{" => Some("braceleft".to_owned()),
+        "}" => Some("braceright".to_owned()),
+        "|" => Some("bar".to_owned()),
+        ":" => Some("colon".to_owned()),
+        "\"" => Some("quotedbl".to_owned()),
+        "<" => Some("less".to_owned()),
+        ">" => Some("greater".to_owned()),
+        "?" => Some("question".to_owned()),
+        _ if token.len() == 1 => {
+            let ch = token.chars().next()?;
+            if ch.is_ascii_alphanumeric() {
+                Some(token.to_ascii_uppercase())
+            } else {
+                None
+            }
+        }
+        _ => {
+            let upper = token.to_ascii_uppercase();
+            let number = upper.strip_prefix('F')?;
+            let value = number.parse::<u8>().ok()?;
+            if (1..=24).contains(&value) {
+                Some(upper)
+            } else {
+                None
+            }
+        }
+    }
+}
+
 fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
+    let trimmed = shortcut.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
     let mut primary = false;
     let mut shift = false;
     let mut alt = false;
     let mut key: Option<String> = None;
 
-    for token in shortcut
-        .split('+')
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
+    let (modifier_tokens, key_token): (Vec<&str>, Option<&str>) = if trimmed == "+" {
+        (Vec::new(), Some("+"))
+    } else if trimmed.ends_with('+') {
+        let before = trimmed[..trimmed.len() - 1].trim_end();
+        let stripped = if before.ends_with('+') {
+            &before[..before.len() - 1]
+        } else {
+            before
+        };
+        (
+            stripped
+                .split('+')
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .collect(),
+            Some("+"),
+        )
+    } else {
+        let mut tokens: Vec<&str> = trimmed
+            .split('+')
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .collect();
+        let last = tokens.pop();
+        (tokens, last)
+    };
+
+    for token in modifier_tokens {
         match token.to_ascii_lowercase().as_str() {
             "ctrl" | "control" | "cmd" | "command" => primary = true,
             "shift" => shift = true,
             "alt" | "option" => alt = true,
             other => {
-                let parsed = match other {
-                    "enter" | "return" => "Return".to_owned(),
-                    "esc" | "escape" => "Escape".to_owned(),
-                    "tab" => "Tab".to_owned(),
-                    "space" => "space".to_owned(),
-                    "del" | "delete" => "Delete".to_owned(),
-                    _ if other.len() == 1 => other.to_ascii_uppercase(),
-                    _ => {
-                        let upper = other.to_ascii_uppercase();
-                        let number = upper.strip_prefix('F')?;
-                        let value = number.parse::<u8>().ok()?;
-                        if (1..=24).contains(&value) {
-                            upper
-                        } else {
-                            return None;
-                        }
-                    }
-                };
-                key = Some(parsed);
+                if key.is_none() {
+                    key = map_gtk_key_token(other);
+                } else {
+                    return None;
+                }
+            }
+        }
+    }
+
+    if let Some(kt) = key_token {
+        if key.is_none() {
+            match kt.to_ascii_lowercase().as_str() {
+                "ctrl" | "control" | "cmd" | "command" => primary = true,
+                "shift" => shift = true,
+                "alt" | "option" => alt = true,
+                _ => key = map_gtk_key_token(kt),
             }
         }
     }
@@ -2336,6 +2444,8 @@ pub struct GtkBackend {
     window_content_layers: HashMap<WidgetId, gtk::Fixed>,
     /// Explicit positions kept separate from flow layout in `GtkBox` parents.
     widget_positions: HashMap<WidgetId, (i32, i32)>,
+    /// Minimum size floor per widget (B-1013).
+    pub min_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Flow children of a positioning container that the shared layout pinned
     /// into the fixed layer (B-970). Their computed size is applied as a
     /// request because a `GtkFixed` parent never stretches a child.
@@ -2475,6 +2585,7 @@ impl GtkBackend {
             window_hosts: HashMap::new(),
             window_content_layers: HashMap::new(),
             widget_positions: HashMap::new(),
+            min_sizes: HashMap::new(),
             layout_placed: HashSet::new(),
             layout_sizes: HashMap::new(),
             radio_groups: HashMap::new(),
@@ -3150,7 +3261,7 @@ impl GtkBackend {
     pub fn tray_icon_is_registered(&self, id: TrayIconId) -> bool {
         self.tray_icons
             .get(&id)
-            .map_or(false, |icon| icon.reg_id.is_some())
+            .is_some_and(|icon| icon.reg_id.is_some())
     }
 
     fn create_tray_icon_impl(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
@@ -4006,9 +4117,9 @@ impl nrg_core::ui::TextMeasure for GtkBackend {
     fn measure_text(
         &self,
         widget_id: nrg_core::widgets::WidgetId,
-        known_dimensions: taffy::geometry::Size<Option<f32>>,
-        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
-    ) -> Option<taffy::geometry::Size<f32>> {
+        known_dimensions: nrg_core::layout::Size<Option<f32>>,
+        available_space: nrg_core::layout::Size<nrg_core::layout::AvailableSpace>,
+    ) -> Option<nrg_core::layout::Size<f32>> {
         let _ = (widget_id, known_dimensions, available_space);
         None
     }
@@ -6650,6 +6761,23 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if width == 0 && height == 0 {
+            self.min_sizes.remove(&widget_id);
+            widget.widget().set_size_request(-1, -1);
+        } else {
+            self.min_sizes
+                .insert(widget_id, (width.max(0), height.max(0)));
+            widget
+                .widget()
+                .set_size_request(width.max(0), height.max(0));
+        }
+        Ok(())
+    }
+
     fn set_layout_size(
         &mut self,
         widget_id: WidgetId,
@@ -8239,6 +8367,7 @@ impl Backend for GtkBackend {
         self.widgets.remove(&widget_id);
         self.close_guards.borrow_mut().remove(&widget_id);
         self.widget_positions.remove(&widget_id);
+        self.min_sizes.remove(&widget_id);
         if let Some(parent) = parent_fixed {
             self.refresh_fixed_content_extent(&parent);
         }
@@ -9695,7 +9824,10 @@ mod tests {
             assert!(picture.can_shrink(), "an empty picture stays shrinkable");
         }
 
-        let source = format!("{}/examples/assets/image.png", env!("CARGO_MANIFEST_DIR"));
+        let source = format!(
+            "{}/../../apps/nrg-examples/examples/assets/image.png",
+            env!("CARGO_MANIFEST_DIR")
+        );
         backend.set_image_source(image, &source).unwrap();
         {
             let NativeWidget::Image(picture) = backend.widgets.get(&image).unwrap() else {
@@ -9753,7 +9885,10 @@ mod tests {
             backend.add_child(row, tile).unwrap();
             tiles.push(tile);
         }
-        let source = format!("{}/examples/assets/image.png", env!("CARGO_MANIFEST_DIR"));
+        let source = format!(
+            "{}/../../apps/nrg-examples/examples/assets/image.png",
+            env!("CARGO_MANIFEST_DIR")
+        );
         for tile in &tiles {
             backend.set_image_source(*tile, &source).unwrap();
         }
@@ -13474,6 +13609,43 @@ mod tests {
         backend.set_text(id, "Updated text").expect("set text");
         let (start, end) = view.buffer().bounds();
         assert_eq!(view.buffer().text(&start, &end, true), "Updated text");
+    }
+
+    /// B-982: punctuation tokens map to GDK key names and Ctrl++ parses as plus key.
+    #[test]
+    fn to_gtk_accelerator_maps_punctuation_and_plus() {
+        assert_eq!(to_gtk_accelerator("Ctrl+`"), Some("<Primary>grave".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+~"), Some("<Primary>asciitilde".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+-"), Some("<Primary>minus".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+="), Some("<Primary>equal".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl++"), Some("<Primary>plus".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+Shift++"), Some("<Primary><Shift>plus".to_owned()));
+        assert_eq!(to_gtk_accelerator("+"), Some("plus".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+["), Some("<Primary>bracketleft".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+]"), Some("<Primary>bracketright".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+\\"), Some("<Primary>backslash".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+;"), Some("<Primary>semicolon".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+'"), Some("<Primary>apostrophe".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+,"), Some("<Primary>comma".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+."), Some("<Primary>period".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+/"), Some("<Primary>slash".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+S"), Some("<Primary>S".to_owned()));
+        assert_eq!(to_gtk_accelerator("Alt+F4"), Some("<Alt>F4".to_owned()));
+    }
+
+    /// B-1013: Backend::set_min_size sets size request, records floor, and (0, 0) resets it.
+    #[test]
+    fn set_min_size_records_floor_and_resets() {
+        let mut backend = backend();
+        let button = create(&mut backend, 91013, WidgetKind::Button, Some("MinBtn"));
+        backend.set_min_size(button, 200, 100).unwrap();
+        assert_eq!(backend.min_sizes.get(&button), Some(&(200, 100)));
+        backend.set_min_size(button, 0, 0).unwrap();
+        assert_eq!(backend.min_sizes.get(&button), None);
+        assert!(matches!(
+            backend.set_min_size(WidgetId(999999), 10, 10),
+            Err(GuiError::WidgetNotFound(999999))
+        ));
     }
 }
 
