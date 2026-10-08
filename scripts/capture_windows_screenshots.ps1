@@ -452,6 +452,7 @@ $WidgetExamples = @(
 $AppExamples = @(
     'gui_todo_board',
     'gui_file_manager',
+    'gui_batch_renamer',
     'gui_notepad',
     'gui_calculator',
     'gui_wysiwyg_editor',
@@ -691,6 +692,16 @@ foreach ($ex in $TargetExamples) {
         $envRestore['APPDATA'] = $env:APPDATA
         $env:NGRS_FILE_MANAGER_FOLDER = $fixture
         $env:APPDATA = $scratchAppData
+    }
+    elseif ($ex -eq 'gui_batch_renamer') {
+        $fixture = Join-Path $RootDir "target\capture-samples\batch-renamer-fixture"
+        if (Test-Path $fixture) { Remove-Item -Path $fixture -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $fixture | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $fixture "invoice.txt"), "Synthetic invoice fixture.`n")
+        [System.IO.File]::WriteAllText((Join-Path $fixture "photo.txt"), "Synthetic photo fixture.`n")
+        [System.IO.File]::WriteAllText((Join-Path $fixture "report.txt"), "Synthetic report fixture.`n")
+        $envRestore['NGRS_BATCH_RENAMER_FOLDER'] = $env:NGRS_BATCH_RENAMER_FOLDER
+        $env:NGRS_BATCH_RENAMER_FOLDER = $fixture
     }
 
     Write-Host "  Launching $ex..."
