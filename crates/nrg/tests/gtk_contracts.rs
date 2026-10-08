@@ -5,7 +5,9 @@ use nrg::backend::linux_gtk::GtkBackend;
 use nrg::declarative::{
     Button, Container, DeclarativeUi, Label, TextArea, Window as DeclarativeWindow,
 };
-use nrg::{AccessibleNotification, Backend, Color, GuiError, Ui, WidgetId, WidgetKind};
+use nrg::{
+    AccessibleNotification, Backend, Color, GuiError, TrayIconId, Ui, WidgetId, WidgetKind,
+};
 
 #[test]
 fn gtk_native_contracts() {
@@ -26,6 +28,8 @@ fn gtk_native_contracts() {
     println!("gtk_progress_bar_allocation_is_not_degenerate_b969: passed");
     gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970();
     println!("gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970: passed");
+    gtk_system_tray_contracts();
+    println!("gtk_system_tray_contracts: passed");
     gtk_native_contract_invariants();
 }
 
@@ -1008,4 +1012,127 @@ fn gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970() {
     ui.remove(marker).ok();
     ui.remove(root).ok();
     ui.remove(window).ok();
+}
+
+/// CAP-006 (B-958, B-987): Linux GTK StatusNotifierItem system tray contract.
+///
+/// Mirrors the structure of `win32_system_tray_contract` in `crates/nrg/tests/win32_contracts.rs`.
+/// The refusal path is deterministic on any Linux host by toggling `NRG_DISABLE_SYSTEM_TRAY=1`.
+/// The active lifecycle runs when a StatusNotifierItem host is present, and gracefully returns
+/// `GuiError::UnsupportedCapability("status_notifier_item")` in headless environments without an SNI host.
+fn gtk_system_tray_contracts() {
+    let _ = gtk::init();
+    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_tray"));
+
+    // Phase 1: the capability gate refuses cleanly when the tray is disabled,
+    // and reports the typed UnsupportedCapability("status_notifier_item").
+    std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", "1");
+    assert!(!GtkBackend::tray_icon_supported());
+    let refused = ui.create_tray_icon("Disabled");
+    std::env::remove_var("NRG_DISABLE_SYSTEM_TRAY");
+    assert_eq!(
+        refused,
+        Err(GuiError::UnsupportedCapability(
+            "status_notifier_item".to_owned()
+        ))
+    );
+    assert_eq!(ui.backend().tray_icon_count(), 0);
+    assert!(!ui.backend().has_tray_icon(TrayIconId(1)));
+
+    // Phase 2: active lifecycle when supported (or return if running headless without SNI host)
+    if !GtkBackend::tray_icon_supported() {
+        return;
+    }
+    let tray_id = match ui.create_tray_icon("NRG GTK Tray Contract") {
+        Ok(id) => id,
+        Err(GuiError::UnsupportedCapability(_)) => return,
+        Err(error) => panic!("unexpected GTK tray registration failure: {error:?}"),
+    };
+    assert!(ui.backend().has_tray_icon(tray_id));
+    assert_eq!(
+        ui.backend().tray_icon_tooltip(tray_id).as_deref(),
+        Some("NRG GTK Tray Contract")
+    );
+    assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(None));
+    assert_eq!(ui.backend().tray_icon_visible(tray_id), Some(true));
+
+    // The tray icon is a Ui-level service: it never enters the widget tree.
+    assert_eq!(ui.widget_count(), 0);
+
+    ui.set_tray_icon_tooltip(tray_id, "Syncing 42%")
+        .expect("update tooltip");
+    assert_eq!(
+        ui.backend().tray_icon_tooltip(tray_id).as_deref(),
+        Some("Syncing 42%")
+    );
+
+    let menu = ui.create_menu().expect("create tray menu");
+    let _item = ui.add_menu_item(menu, "Exit").expect("add menu item");
+    ui.set_tray_icon_menu(tray_id, Some(menu))
+        .expect("attach menu");
+    assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(Some(menu)));
+    ui.set_tray_icon_menu(tray_id, None).expect("detach menu");
+    assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(None));
+
+    ui.set_tray_icon_visible(tray_id, false).expect("hide icon");
+    assert_eq!(ui.backend().tray_icon_visible(tray_id), Some(false));
+    ui.set_tray_icon_visible(tray_id, true).expect("show icon");
+    assert_eq!(ui.backend().tray_icon_visible(tray_id), Some(true));
+
+    // Updates for an icon the backend does not hold are typed refusals.
+    assert!(matches!(
+        ui.set_tray_icon_tooltip(TrayIconId(424_242), "missing"),
+        Err(GuiError::WidgetNotFound(424_242))
+    ));
+    assert!(matches!(
+        ui.set_tray_icon_menu(TrayIconId(424_242), None),
+        Err(GuiError::WidgetNotFound(424_242))
+    ));
+    assert!(matches!(
+        ui.set_tray_icon_visible(TrayIconId(424_242), true),
+        Err(GuiError::WidgetNotFound(424_242))
+    ));
+
+    // Destruction removes the shell registration and the native record.
+    ui.destroy_tray_icon(tray_id).expect("destroy tray icon");
+    assert!(!ui.backend().has_tray_icon(tray_id));
+    assert_eq!(ui.backend().tray_icon_count(), 0);
+    assert!(!ui.backend().tray_icon_is_registered(tray_id));
+    let _ = ui.destroy_menu(menu);
+}
+
+#[allow(dead_code)]
+trait GtkTrayContractExt {
+    fn tray_icon_supported() -> bool;
+}
+
+impl GtkTrayContractExt for GtkBackend {
+    fn tray_icon_supported() -> bool {
+        use gtk::glib::prelude::*;
+        if std::env::var("NRG_DISABLE_SYSTEM_TRAY").is_ok() {
+            return false;
+        }
+        if std::env::var("NRG_FORCE_STATUS_NOTIFIER_HOST").is_ok() {
+            return true;
+        }
+        let Ok(conn) =
+            gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE)
+        else {
+            return false;
+        };
+        let Ok(owner) = conn.call_sync(
+            Some("org.freedesktop.DBus"),
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "GetNameOwner",
+            Some(&("org.kde.StatusNotifierWatcher",).to_variant()),
+            gtk::glib::VariantTy::new("(s)").ok(),
+            gtk::gio::DBusCallFlags::NONE,
+            500,
+            gtk::gio::Cancellable::NONE,
+        ) else {
+            return false;
+        };
+        !owner.to_string().is_empty()
+    }
 }

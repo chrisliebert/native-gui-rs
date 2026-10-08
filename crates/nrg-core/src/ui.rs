@@ -93,9 +93,9 @@ pub trait TextMeasure {
     fn measure_text(
         &self,
         widget_id: crate::widgets::WidgetId,
-        known_dimensions: taffy::geometry::Size<Option<f32>>,
-        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
-    ) -> Option<taffy::geometry::Size<f32>>;
+        known_dimensions: crate::layout::Size<Option<f32>>,
+        available_space: crate::layout::Size<crate::layout::AvailableSpace>,
+    ) -> Option<crate::layout::Size<f32>>;
 }
 
 /// The input path actually exercised by an operation.
@@ -2777,6 +2777,65 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         Ok(self.preferred_widths.get(&widget_id).copied())
+    }
+
+    /// Sets the layout style on a widget using nrg-owned layout types (B-1084 / B-1080).
+    ///
+    /// Validates all numeric constraints (finite numbers, non-negative factors and dimensions)
+    /// before applying the style and schedules an incremental layout invalidation pass.
+    pub fn set_layout_style(
+        &mut self,
+        widget_id: WidgetId,
+        style: crate::layout::Style,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        let Some(&node) = self.taffy_nodes.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        style.validate()?;
+        let taffy_style: taffy::style::Style = (&style).into();
+        self.taffy
+            .set_style(node, taffy_style)
+            .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
+        self.invalidate_layout(widget_id);
+        Ok(())
+    }
+
+    /// Returns the current layout style of a widget as an nrg-owned [`crate::layout::Style`] (B-1084 / B-1080).
+    pub fn layout_style(&self, widget_id: WidgetId) -> GuiResult<crate::layout::Style> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        let Some(&node) = self.taffy_nodes.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let ts = self
+            .taffy
+            .style(node)
+            .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
+        crate::layout::Style::try_from(ts)
+    }
+
+    /// Returns the computed layout rectangle for a widget in parent-local coordinates (B-1084 / B-1080).
+    pub fn layout_rect(&self, widget_id: WidgetId) -> GuiResult<crate::layout::LayoutRect> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        let Some(&node) = self.taffy_nodes.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let layout = self
+            .taffy
+            .layout(node)
+            .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
+        Ok(crate::layout::LayoutRect {
+            x: layout.location.x,
+            y: layout.location.y,
+            width: layout.size.width,
+            height: layout.size.height,
+        })
     }
 
     /// Sets the minimum dimensions for a top-level window (B-820).
@@ -5861,7 +5920,8 @@ mod tests {
 
     #[test]
     fn backend_inventory_matches_declarations_and_group_totals() {
-        let source = include_str!("ui.rs");
+        let raw_source = include_str!("ui.rs");
+        let source = raw_source.replace("\r\n", "\n");
         let body = |declaration| {
             source
                 .split_once(declaration)
@@ -10951,9 +11011,9 @@ mod tests {
         fn measure_text(
             &self,
             widget_id: crate::widgets::WidgetId,
-            known_dimensions: taffy::geometry::Size<Option<f32>>,
-            available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
-        ) -> Option<taffy::geometry::Size<f32>> {
+            known_dimensions: crate::layout::Size<Option<f32>>,
+            available_space: crate::layout::Size<crate::layout::AvailableSpace>,
+        ) -> Option<crate::layout::Size<f32>> {
             self.inner
                 .measure_text(widget_id, known_dimensions, available_space)
         }

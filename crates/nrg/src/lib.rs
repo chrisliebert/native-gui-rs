@@ -29,6 +29,10 @@ pub mod app;
 pub mod prelude;
 
 pub use app::{App, AppFlow};
+#[deprecated(
+    since = "1.1.0",
+    note = "use nrg::layout::* instead of direct nrg::taffy; scheduled for removal in 2.0.0 (B-1100)"
+)]
 pub use nrg_core::taffy;
 #[cfg(feature = "mock")]
 pub use nrg_mock::MockUiExt;

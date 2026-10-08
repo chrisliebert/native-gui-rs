@@ -595,10 +595,8 @@ foreach ($ex in $TargetExamples) {
 
     # E2E Scenario-driven capture (B-764): delegate dialog & multi-state flows to nrg-e2e
     $e2eScenarios = @(
-        'gui_dialog_confirm',
         'gui_widget_color_dialog',
-        'gui_widget_font_dialog',
-        'gui_form_validation'
+        'gui_widget_font_dialog'
     )
     if ($ex -in $e2eScenarios) {
         Write-Host "  Executing E2E scenario capture for $ex..."

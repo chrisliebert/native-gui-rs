@@ -78,6 +78,7 @@ pub mod focus;
 #[cfg(feature = "i18n")]
 pub mod i18n;
 pub mod image_resource;
+pub mod layout;
 pub mod menus;
 pub mod motion;
 pub mod pickers;
@@ -138,6 +139,10 @@ pub use properties::{
 };
 #[cfg(feature = "routes")]
 pub use routes::Routes;
+#[deprecated(
+    since = "1.1.0",
+    note = "use nrg_core::layout::* instead of direct taffy re-exports; scheduled for removal in 2.0.0 (B-1100)"
+)]
 pub use taffy;
 pub use theme::{
     HighContrastPreset, Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride,

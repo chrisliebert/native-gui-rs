@@ -1,10 +1,10 @@
 #![allow(clippy::new_ret_no_self)]
 
 use crate::{Backend, Color, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
-pub use taffy::style::AlignSelf;
-use taffy::style::{
+pub use crate::layout::AlignSelf;
+pub use crate::layout::{
     AlignContent, AlignItems, Dimension, Display, FlexDirection, FlexWrap, JustifyContent,
-    LengthPercentageAuto, Style,
+    LengthPercentage, LengthPercentageAuto, Rect, Size, Style,
 };
 
 /// A declarative representation of a UI widget tree.
@@ -88,15 +88,13 @@ impl<'a> Node<'a> {
             self.direction = Some(ContainerDirection::Vertical);
         }
         if self.gap.is_some() {
-            let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
-                _ => 0,
-            };
             let flow_gap = match direction {
                 FlexDirection::Column | FlexDirection::ColumnReverse => {
-                    length(self.style.gap.height)
+                    self.style.gap.height.to_i32_pixels()
                 }
-                FlexDirection::Row | FlexDirection::RowReverse => length(self.style.gap.width),
+                FlexDirection::Row | FlexDirection::RowReverse => {
+                    self.style.gap.width.to_i32_pixels()
+                }
             };
             self.gap = Some(flow_gap);
         }
@@ -161,9 +159,9 @@ impl<'a> Node<'a> {
             }
         };
         self.gap = Some(flow_gap.max(0.0).round() as i32);
-        self.style.gap = taffy::geometry::Size {
-            width: taffy::style::LengthPercentage::length(width),
-            height: taffy::style::LengthPercentage::length(height),
+        self.style.gap = Size {
+            width: LengthPercentage::length(width),
+            height: LengthPercentage::length(height),
         };
         self
     }
@@ -175,21 +173,21 @@ impl<'a> Node<'a> {
     /// during [`DeclarativeUi::render`].
     pub fn padding(mut self, val: f32) -> Self {
         self.padding = Some(val.max(0.0).round() as i32);
-        self.style.padding = taffy::geometry::Rect {
-            left: taffy::style::LengthPercentage::length(val),
-            right: taffy::style::LengthPercentage::length(val),
-            top: taffy::style::LengthPercentage::length(val),
-            bottom: taffy::style::LengthPercentage::length(val),
+        self.style.padding = Rect {
+            left: LengthPercentage::length(val),
+            right: LengthPercentage::length(val),
+            top: LengthPercentage::length(val),
+            bottom: LengthPercentage::length(val),
         };
         self
     }
 
     pub fn margin(mut self, val: f32) -> Self {
-        self.style.margin = taffy::geometry::Rect {
-            left: taffy::style::LengthPercentageAuto::length(val),
-            right: taffy::style::LengthPercentageAuto::length(val),
-            top: taffy::style::LengthPercentageAuto::length(val),
-            bottom: taffy::style::LengthPercentageAuto::length(val),
+        self.style.margin = Rect {
+            left: LengthPercentageAuto::length(val),
+            right: LengthPercentageAuto::length(val),
+            top: LengthPercentageAuto::length(val),
+            bottom: LengthPercentageAuto::length(val),
         };
         self
     }
@@ -204,28 +202,28 @@ impl<'a> Node<'a> {
     /// Sets the minimum width in logical pixels (equivalent to `wxWindow::SetMinSize` / `wxSizer::SetItemMinSize`).
     pub fn min_width(mut self, width: f32) -> Self {
         self.min_width = Some(width);
-        self.style.min_size.width = LengthPercentageAuto::length(width);
+        self.style.min_size.width = Dimension::Length(width);
         self
     }
 
     /// Sets the maximum width in logical pixels (equivalent to `wxWindow::SetMaxSize`).
     pub fn max_width(mut self, width: f32) -> Self {
         self.max_width = Some(width);
-        self.style.max_size.width = LengthPercentageAuto::length(width);
+        self.style.max_size.width = Dimension::Length(width);
         self
     }
 
     /// Sets the minimum height in logical pixels (equivalent to `wxWindow::SetMinSize` / `wxSizer::SetItemMinSize`).
     pub fn min_height(mut self, height: f32) -> Self {
         self.min_height = Some(height);
-        self.style.min_size.height = LengthPercentageAuto::length(height);
+        self.style.min_size.height = Dimension::Length(height);
         self
     }
 
     /// Sets the maximum height in logical pixels (equivalent to `wxWindow::SetMaxSize`).
     pub fn max_height(mut self, height: f32) -> Self {
         self.max_height = Some(height);
-        self.style.max_size.height = LengthPercentageAuto::length(height);
+        self.style.max_size.height = Dimension::Length(height);
         self
     }
 
@@ -233,8 +231,8 @@ impl<'a> Node<'a> {
     pub fn min_size(mut self, width: f32, height: f32) -> Self {
         self.min_width = Some(width);
         self.min_height = Some(height);
-        self.style.min_size.width = LengthPercentageAuto::length(width);
-        self.style.min_size.height = LengthPercentageAuto::length(height);
+        self.style.min_size.width = Dimension::Length(width);
+        self.style.min_size.height = Dimension::Length(height);
         self
     }
 
@@ -242,8 +240,8 @@ impl<'a> Node<'a> {
     pub fn max_size(mut self, width: f32, height: f32) -> Self {
         self.max_width = Some(width);
         self.max_height = Some(height);
-        self.style.max_size.width = LengthPercentageAuto::length(width);
-        self.style.max_size.height = LengthPercentageAuto::length(height);
+        self.style.max_size.width = Dimension::Length(width);
+        self.style.max_size.height = Dimension::Length(height);
         self
     }
 
@@ -374,8 +372,8 @@ pub trait DeclarativeUi {
 }
 
 fn native_window_size(style: &Style) -> GuiResult<Option<(i32, i32)>> {
-    let dimension = |value: Dimension| match value.expand() {
-        taffy::style::ExpandedDimension::Length(length) => {
+    let dimension = |value: Dimension| match value {
+        Dimension::Length(length) => {
             let rounded = f64::from(length.round());
             if !rounded.is_finite() || rounded < 1.0 || rounded > f64::from(i32::MAX) {
                 return Err(crate::GuiError::Backend(
@@ -416,21 +414,15 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
 
         // B-808: forward declarative spacing to backend container properties.
         // GTK flow containers lay children out natively in a GtkBox ignoring
-        // computed Taffy coordinates for flow children; Win32 and Mock also track
+        // computed layout coordinates for flow children; Win32 and Mock also track
         // container_gap and container_padding on their specs. Forwarding ensures
         // declarative Node .padding() and .gap() reach the native container
         // controls (Ui::set_container_gap and Ui::set_container_padding).
         if matches!(node.kind, WidgetKind::Container | WidgetKind::GroupBox) {
             let flow_gap = match node.direction {
                 Some(ContainerDirection::Vertical) => {
-                    let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                        taffy::style::ExpandedLengthPercentage::Length(px) => {
-                            px.max(0.0).round() as i32
-                        }
-                        _ => 0,
-                    };
                     node.gap.or_else(|| {
-                        let h = length(node.style.gap.height);
+                        let h = node.style.gap.height.to_i32_pixels();
                         if h > 0 {
                             Some(h)
                         } else {
@@ -439,14 +431,8 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
                     })
                 }
                 Some(ContainerDirection::Horizontal) => {
-                    let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                        taffy::style::ExpandedLengthPercentage::Length(px) => {
-                            px.max(0.0).round() as i32
-                        }
-                        _ => 0,
-                    };
                     node.gap.or_else(|| {
-                        let w = length(node.style.gap.width);
+                        let w = node.style.gap.width.to_i32_pixels();
                         if w > 0 {
                             Some(w)
                         } else {
@@ -456,14 +442,8 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
                 }
                 None => match node.style.flex_direction {
                     FlexDirection::Column | FlexDirection::ColumnReverse => {
-                        let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                            taffy::style::ExpandedLengthPercentage::Length(px) => {
-                                px.max(0.0).round() as i32
-                            }
-                            _ => 0,
-                        };
                         node.gap.or_else(|| {
-                            let h = length(node.style.gap.height);
+                            let h = node.style.gap.height.to_i32_pixels();
                             if h > 0 {
                                 Some(h)
                             } else {
@@ -472,14 +452,8 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
                         })
                     }
                     _ => {
-                        let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                            taffy::style::ExpandedLengthPercentage::Length(px) => {
-                                px.max(0.0).round() as i32
-                            }
-                            _ => 0,
-                        };
                         node.gap.or_else(|| {
-                            let w = length(node.style.gap.width);
+                            let w = node.style.gap.width.to_i32_pixels();
                             if w > 0 {
                                 Some(w)
                             } else {
@@ -491,14 +465,8 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
             };
 
             let flow_padding = node.padding.or_else(|| {
-                let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                    taffy::style::ExpandedLengthPercentage::Length(px) => {
-                        px.max(0.0).round() as i32
-                    }
-                    _ => 0,
-                };
-                let top = length(node.style.padding.top);
-                let left = length(node.style.padding.left);
+                let top = node.style.padding.top.to_i32_pixels();
+                let left = node.style.padding.left.to_i32_pixels();
                 if top > 0 {
                     Some(top)
                 } else if left > 0 {
@@ -521,16 +489,16 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
             node.style.align_self = Some(align);
         }
         if let Some(mw) = node.min_width {
-            node.style.min_size.width = LengthPercentageAuto::length(mw);
+            node.style.min_size.width = Dimension::length(mw);
         }
         if let Some(mw) = node.max_width {
-            node.style.max_size.width = LengthPercentageAuto::length(mw);
+            node.style.max_size.width = Dimension::length(mw);
         }
         if let Some(mh) = node.min_height {
-            node.style.min_size.height = LengthPercentageAuto::length(mh);
+            node.style.min_size.height = Dimension::length(mh);
         }
         if let Some(mh) = node.max_height {
-            node.style.max_size.height = LengthPercentageAuto::length(mh);
+            node.style.max_size.height = Dimension::length(mh);
         }
         if let Some(shrink) = node.flex_shrink {
             node.style.flex_shrink = shrink;
@@ -552,25 +520,19 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
             let _ = self.set_min_size(id, min_w, min_h);
         }
 
-        // Apply flexbox style
-        if let Some(&taffy_node) = self.taffy_nodes.get(&id) {
-            let _ = self.taffy.set_style(taffy_node, node.style.clone());
-        }
+        // Apply layout style
+        let _ = self.set_layout_style(id, node.style.clone());
 
-        // Asymmetric padding: if the Taffy style specified asymmetric sides on an
+        // Asymmetric padding: if the layout style specified asymmetric sides on an
         // auto-sized container, mirror the full rect to GTK flow padding as well.
         let auto_sized = node.style.size.width.is_auto() && node.style.size.height.is_auto();
         if auto_sized && matches!(node.kind, WidgetKind::Container | WidgetKind::GroupBox) {
-            let length = |value: taffy::style::LengthPercentage| match value.expand() {
-                taffy::style::ExpandedLengthPercentage::Length(px) => px.max(0.0).round() as i32,
-                _ => 0,
-            };
             let style = &node.style;
             let padding = [
-                length(style.padding.top),
-                length(style.padding.right),
-                length(style.padding.bottom),
-                length(style.padding.left),
+                style.padding.top.to_i32_pixels(),
+                style.padding.right.to_i32_pixels(),
+                style.padding.bottom.to_i32_pixels(),
+                style.padding.left.to_i32_pixels(),
             ];
             let is_asymmetric =
                 padding[0] != padding[1] || padding[0] != padding[2] || padding[0] != padding[3];
@@ -1549,7 +1511,7 @@ mod tests {
     fn flex_wrap_reflows_children_on_resize() {
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use taffy::style::FlexWrap;
+        use crate::layout::FlexWrap;
 
         let mut ui = Ui::new(MockBackend::default());
         let mut chip_a = WidgetId(0);
@@ -1612,7 +1574,7 @@ mod tests {
     fn justify_content_and_align_items_shape_the_row() {
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use taffy::style::{AlignItems, JustifyContent};
+        use crate::layout::{AlignItems, JustifyContent};
 
         let mut ui = Ui::new(MockBackend::default());
         let mut container = WidgetId(0);
@@ -1763,7 +1725,7 @@ mod tests {
     fn declarative_node_flex_direction_updates_flow_gap() {
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use taffy::style::FlexDirection;
+        use crate::layout::FlexDirection;
 
         let mut ui = Ui::new(MockBackend::default());
         let mut col_id = WidgetId(0);
@@ -1796,12 +1758,12 @@ mod tests {
         );
     }
 
-    /// B-790: `align_self`, `flex_shrink`, and `flex_basis` roundtrip into Taffy style.
+    /// B-790: `align_self`, `flex_shrink`, and `flex_basis` roundtrip into layout style.
     #[test]
     fn declarative_node_align_self_and_flex_properties_roundtrip() {
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use taffy::style::{AlignSelf, Dimension};
+        use crate::layout::{AlignSelf, Dimension};
 
         let mut ui = Ui::new(MockBackend::default());
         let mut child_id = WidgetId(0);
@@ -1818,32 +1780,31 @@ mod tests {
 
         let _ = ui.render(&mut app).expect("render flex child tree");
 
-        let taffy_node = *ui.taffy_nodes.get(&child_id).expect("taffy node exists");
-        let style = ui.taffy.style(taffy_node).expect("taffy style").clone();
+        let style = ui.layout_style(child_id).expect("layout style exists");
 
         assert_eq!(
             style.align_self,
             Some(AlignSelf::END),
-            "align_self is applied to taffy style"
+            "align_self is applied to layout style"
         );
         assert_eq!(
             style.flex_shrink, 0.25,
-            "flex_shrink is applied to taffy style"
+            "flex_shrink is applied to layout style"
         );
         assert_eq!(
             style.flex_basis,
             Dimension::length(80.0),
-            "flex_basis is applied to taffy style"
+            "flex_basis is applied to layout style"
         );
     }
 
-    /// B-790: `min_width`, `max_width`, `min_height`, and `max_height` configure Taffy
+    /// B-790: `min_width`, `max_width`, `min_height`, and `max_height` configure layout
     /// styles and forward minimums to `Ui::set_min_size`.
     #[test]
     fn declarative_node_min_max_size_and_set_min_size_forwarding() {
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use taffy::style::LengthPercentageAuto;
+        use crate::layout::Dimension;
 
         let mut ui = Ui::new(MockBackend::default());
         let mut child1_id = WidgetId(0);
@@ -1881,21 +1842,19 @@ mod tests {
             "child2 min size forwarded to Ui::set_min_size"
         );
 
-        // Verification on Taffy style for child 1
-        let t1 = *ui.taffy_nodes.get(&child1_id).expect("t1 exists");
-        let s1 = ui.taffy.style(t1).expect("s1 exists").clone();
-        assert_eq!(s1.min_size.width, LengthPercentageAuto::length(120.0));
-        assert_eq!(s1.min_size.height, LengthPercentageAuto::length(60.0));
-        assert_eq!(s1.max_size.width, LengthPercentageAuto::length(300.0));
-        assert_eq!(s1.max_size.height, LengthPercentageAuto::length(200.0));
+        // Verification on layout style for child 1
+        let s1 = ui.layout_style(child1_id).expect("s1 exists");
+        assert_eq!(s1.min_size.width, Dimension::length(120.0));
+        assert_eq!(s1.min_size.height, Dimension::length(60.0));
+        assert_eq!(s1.max_size.width, Dimension::length(300.0));
+        assert_eq!(s1.max_size.height, Dimension::length(200.0));
 
-        // Verification on Taffy style for child 2
-        let t2 = *ui.taffy_nodes.get(&child2_id).expect("t2 exists");
-        let s2 = ui.taffy.style(t2).expect("s2 exists").clone();
-        assert_eq!(s2.min_size.width, LengthPercentageAuto::length(80.0));
-        assert_eq!(s2.min_size.height, LengthPercentageAuto::length(40.0));
-        assert_eq!(s2.max_size.width, LengthPercentageAuto::length(250.0));
-        assert_eq!(s2.max_size.height, LengthPercentageAuto::length(150.0));
+        // Verification on layout style for child 2
+        let s2 = ui.layout_style(child2_id).expect("s2 exists");
+        assert_eq!(s2.min_size.width, Dimension::length(80.0));
+        assert_eq!(s2.min_size.height, Dimension::length(40.0));
+        assert_eq!(s2.max_size.width, Dimension::length(250.0));
+        assert_eq!(s2.max_size.height, Dimension::length(150.0));
     }
 
     /// B-790: `Spacer` and `Grid` helpers construct valid layout nodes, and expanding spacers
@@ -1904,7 +1863,7 @@ mod tests {
     fn declarative_spacer_and_grid_helpers() {
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use taffy::style::{Dimension, Display};
+        use crate::layout::{Dimension, Display};
 
         // Static node construction assertions
         let stretch = Spacer::new();
@@ -1977,7 +1936,7 @@ mod tests {
     fn declarative_align_self_positions_child_on_cross_axis() {
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use taffy::style::AlignSelf;
+        use crate::layout::AlignSelf;
 
         let mut ui = Ui::new(MockBackend::default());
         let mut top_id = WidgetId(0);
