@@ -2,6 +2,20 @@
 
 ## Maintenance updates
 
+### Original owned layout engine plan (2026-10-08 UTC, B-1076/B-1080)
+
+- Chapters 8/35 and their source map distinguish the current Taffy engine
+  from planned M20: original owned algorithms/types, independent geometry
+  and performance gates, separate native runtime evidence and versioned
+  raw-API migration before complete dependency removal.
+- No solver, public API, support claim or dependency changed. Fourteen
+  dependency-gated children are recorded; inventory B-1082 starts first.
+- Book/link, backlog, mojibake and whitespace checks pass; backlog warnings
+  concern existing long cells/archive duplicates, not this epic.
+- Re-measured Chapter 8: 5,060 words / 16.9 pages; Chapter 35: 2,379 words /
+  7.9 pages. Part II: 126.4 pages; Part VI: 17.3 pages; book: 118,579 words /
+  395.3 pages. Documentation-only work needs no Rust execution.
+
 ### Shared Rust form computation (2026-10-07 UTC, B-1069)
 
 - Chapter 26 and its source map now point to the standalone W1 Rust core.
