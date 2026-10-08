@@ -160,9 +160,7 @@ pub use widgets::{
     TextRun, TextStyle, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 #[cfg(feature = "window-state")]
-pub use window_state::{
-    clamp_to_displays, RectGeometry, WindowGeometry, WindowShowState,
-};
+pub use window_state::{clamp_to_displays, RectGeometry, WindowGeometry, WindowShowState};
 #[cfg(all(feature = "window-state", feature = "serde"))]
 pub use window_state::{
     get_window_state_path, load_window_geometry_from_path, save_window_geometry_to_path,

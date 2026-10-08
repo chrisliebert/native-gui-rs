@@ -2,6 +2,18 @@
 
 ## Maintenance updates
 
+### Serde as an opt-in feature (2026-10-08 UTC, B-1101)
+
+- Chapters 4, 15, 16, and 28 plus Appendix C now describe Serde and JSON
+  window-state persistence as opt-in; Chapter 16 clarifies that the helpers are
+  explicit calls, not automatic window lifecycle behavior. Updated the source
+  map and refreshed page counts: 7.6, 7.7, 6.5, 9.3, and 2.9 pages respectively.
+- `scripts/check_book.py --pages` reports 0 issues. No-Serde and explicit-Serde
+  window-state tests pass (5/5 and 7/7), the isolated consumer feature-graph
+  test passes, and `cargo check -p nrg-examples --examples` passes. The full
+  Mock suite remains blocked by the CRLF-sensitive backend inventory test in
+  `crates/nrg-core/src/ui.rs` (B-1101 work did not touch that file).
+
 ### Original owned layout engine plan (2026-10-08 UTC, B-1076/B-1080)
 
 - Chapters 8/35 and their source map distinguish the current Taffy engine
