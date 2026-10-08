@@ -18597,7 +18597,16 @@ mod tests {
 
         // SAFETY: The target HWND is live on the UI thread; synchronous WM_LBUTTONDOWN parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
-            let press = 10usize | (10usize << 16);
+            const LB_GETITEMRECT: u32 = 0x0198;
+            let mut item_rect = RECT::default();
+            let _ = SendMessageW(
+                grid_hwnd,
+                LB_GETITEMRECT,
+                Some(WPARAM(1)),
+                Some(LPARAM(&mut item_rect as *mut _ as isize)),
+            );
+            let press = (item_rect.left.max(0) as usize + 10)
+                | ((item_rect.top.max(0) as usize + 5) << 16);
             let _ = SendMessageW(
                 grid_hwnd,
                 WM_LBUTTONDOWN,
