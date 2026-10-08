@@ -17,7 +17,6 @@
 
 #![allow(dead_code)]
 
-use std::ffi::CString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};

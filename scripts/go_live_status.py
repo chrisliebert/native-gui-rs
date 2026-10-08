@@ -110,7 +110,7 @@ def tracked_files(root: Path) -> list[str]:
         ).stdout.decode("utf-8", "replace")
         files = [f for f in out.split("\0") if f]
     except (OSError, subprocess.CalledProcessError):
-        files = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file() and ".git" not in p.parts]
+        files = [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and ".git" not in p.parts]
     return sorted(f for f in files if (root / f).is_file())
 
 
@@ -239,7 +239,7 @@ def do_export(root: Path, dest: Path) -> int:
         overlay = root / OVERLAY_DIR / repo
         if overlay.is_dir():
             shutil.copytree(overlay, out, dirs_exist_ok=True)
-        files = [str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()]
+        files = [p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()]
         hits = scan(out, files)
         total = sum(sum(v.values()) for v in hits.values())
         worst = max(worst, total)
@@ -298,7 +298,7 @@ def phase_quarantine(root: Path, files) -> list[dict]:
         for old, _ in PRIVATE_MOVES:
             needle = old if "." in Path(old).name else old + "/"
             if re.search(rf"(?<![\w.-]){re.escape(needle)}", text):
-                stale.append(f"{wf.relative_to(root)} -> {needle}")
+                stale.append(f"{wf.relative_to(root).as_posix()} -> {needle}")
     out.append(check("public CI no longer references moved paths", not stale, f"{len(stale)} references", stale))
     return out
 
@@ -451,7 +451,7 @@ def evaluate(root: Path, offline: bool = False) -> dict:
     files = tracked_files(root)
     pub = [] if lab else public_files(root, files)
     overlays = [] if lab else [
-        str(f.relative_to(root)) for repo in PUBLIC_REPOS
+        f.relative_to(root).as_posix() for repo in PUBLIC_REPOS
         for f in (root / OVERLAY_DIR / repo).rglob("*") if f.is_file()
     ]
     pub = sorted(set(pub) | set(overlays))
