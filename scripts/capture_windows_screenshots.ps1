@@ -46,7 +46,11 @@ param(
     # opens is saved beside the cell as <example>_preview.png. Examples
     # without a preview menu item are skipped; a failed preview never fails
     # the cell capture.
-    [switch]$Preview
+    [switch]$Preview,
+
+    # B-1042: capture action showcase tour steps
+    [switch]$Showcase,
+    [string[]]$Step = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -492,26 +496,37 @@ $DemoExamples = @(
     'gui_multi_state_tabs'
 )
 
+$RootDir = Split-Path -Parent $PSScriptRoot
+Set-Location $RootDir
+
 $TargetExamples = @()
 
 if ($Example.Count -gt 0) {
     $TargetExamples += $Example
+} elseif ($Showcase) {
+    Get-ChildItem -Path (Join-Path $RootDir "apps\nrg-examples\examples") -Filter "gui_*.rs" | ForEach-Object {
+        $content = [System.IO.File]::ReadAllText($_.FullName)
+        if ($content -match "showcase::mode_from_env") {
+            $TargetExamples += $_.BaseName
+        }
+    }
 } else {
     if ($Category -eq 'All' -or $Category -eq 'Widgets') { $TargetExamples += $WidgetExamples }
     if ($Category -eq 'All' -or $Category -eq 'Apps') { $TargetExamples += $AppExamples }
     if ($Category -eq 'All' -or $Category -eq 'Demos') { $TargetExamples += $DemoExamples }
 }
 
-$RootDir = Split-Path -Parent $PSScriptRoot
-Set-Location $RootDir
-
 $BaseOutDir = Join-Path $RootDir $OutputDir
 $WidgetsOutDir = Join-Path $BaseOutDir "widgets"
 $AppsOutDir = Join-Path $BaseOutDir "apps"
+$ShowcaseOutDir = Join-Path $BaseOutDir "showcase"
 
 New-Item -ItemType Directory -Force -Path $BaseOutDir | Out-Null
 New-Item -ItemType Directory -Force -Path $WidgetsOutDir | Out-Null
 New-Item -ItemType Directory -Force -Path $AppsOutDir | Out-Null
+if ($Showcase) {
+    New-Item -ItemType Directory -Force -Path $ShowcaseOutDir | Out-Null
+}
 
 Write-Host "========================================================" -ForegroundColor Cyan
 Write-Host " nrg Windows Screenshot Capture Tool" -ForegroundColor Cyan
@@ -704,61 +719,102 @@ foreach ($ex in $TargetExamples) {
         $env:NGRS_BATCH_RENAMER_FOLDER = $fixture
     }
 
-    Write-Host "  Launching $ex..."
-    # Example binaries embed an execution-level `asInvoker` manifest (root
-    # build.rs), so UAC installer detection cannot treat keyword-bearing names
-    # such as "gui_event_dispatch" ("patch") as installers and the original
-    # path launches in this unelevated context. Nothing is ever elevated and no
-    # security setting is changed; a launch refusal is a hard failure (B-222
-    # removed the former neutral-name-copy workaround).
-    $proc = $null
-    $launchError = $null
-    try {
-        $proc = Start-Process -FilePath $exePath -PassThru
-    }
-    catch {
-        $launchError = $_.Exception.Message
-    }
-    if ($null -ne $proc) {
-        $script:LaunchedExamples.Add($proc)
+    $steps = @('')
+    if ($Showcase) {
+        $steps = @()
+        $pinfo = New-Object System.Diagnostics.ProcessStartInfo
+        $pinfo.FileName = (Resolve-Path $exePath).Path
+        $pinfo.EnvironmentVariables['NGRS_SHOWCASE_LIST'] = '1'
+        $pinfo.UseShellExecute = $false
+        $pinfo.RedirectStandardOutput = $true
+        $listProc = [System.Diagnostics.Process]::Start($pinfo)
+        $output = $listProc.StandardOutput.ReadToEnd()
+        $listProc.WaitForExit()
+        foreach ($line in ($output -split "`r?`n")) {
+            $s = $line.Trim()
+            if ([string]::IsNullOrEmpty($s)) { continue }
+            if ($Step.Count -gt 0 -and ($s -notin $Step)) { continue }
+            $steps += $s
+        }
+        if ($steps.Count -eq 0) {
+            Write-Host "  [SKIP] $ex : no showcase tour steps found" -ForegroundColor DarkGray
+            Restore-CaptureEnv $envRestore
+            if ($ex -eq 'gui_file_manager') {
+                Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            continue
+        }
+        $exShowcaseDir = Join-Path $ShowcaseOutDir $ex
+        if (-not (Test-Path $exShowcaseDir)) {
+            New-Item -ItemType Directory -Force -Path $exShowcaseDir | Out-Null
+        }
     }
 
-    if ($null -eq $proc) {
-        Restore-CaptureEnv $envRestore
-        Write-Host "  [FAIL] Could not launch $ex : $launchError" -ForegroundColor Red
-        $FailCount++
-        continue
-    }
-
-    try {
-        # Locate the example's own top-level window. The foreground window is
-        # never used: it may belong to the editor or another application.
-        $expectedClass = if ($ex -eq 'gui_artprov') { 'NativeGuiRsArtprov' } else { '' }
-        $hWnd = [IntPtr]::Zero
-        $deadline = (Get-Date).AddSeconds($WindowTimeout)
-        while ((Get-Date) -lt $deadline) {
-            Start-Sleep -Milliseconds 250
-            $proc.Refresh()
-            if ($proc.HasExited) { break }
-            $hWnd = [Win32Capture]::FindWindowForProcess([uint32]$proc.Id, $expectedClass)
-            if ($hWnd -ne [IntPtr]::Zero) { break }
+    foreach ($stepId in $steps) {
+        $stepEnvRestore = @{}
+        if ($Showcase -and -not [string]::IsNullOrEmpty($stepId)) {
+            $stepEnvRestore['NGRS_SHOWCASE_STEP'] = $env:NGRS_SHOWCASE_STEP
+            $env:NGRS_SHOWCASE_STEP = $stepId
+            $destPath = Join-Path $ShowcaseOutDir (Join-Path $ex "$stepId.png")
+            Write-Host "  Launching $ex (step $stepId)..."
+        } else {
+            $subfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
+            $destPath = Join-Path $subfolder "$ex.png"
+            Write-Host "  Launching $ex..."
         }
 
-        if ($hWnd -eq [IntPtr]::Zero) {
-            Write-Host "  [FAIL] No visible example window appeared within $WindowTimeout s" -ForegroundColor Red
+        # Example binaries embed an execution-level `asInvoker` manifest (root
+        # build.rs), so UAC installer detection cannot treat keyword-bearing names
+        # such as "gui_event_dispatch" ("patch") as installers and the original
+        # path launches in this unelevated context. Nothing is ever elevated and no
+        # security setting is changed; a launch refusal is a hard failure (B-222
+        # removed the former neutral-name-copy workaround).
+        $proc = $null
+        $launchError = $null
+        try {
+            $proc = Start-Process -FilePath $exePath -PassThru
+        }
+        catch {
+            $launchError = $_.Exception.Message
+        }
+        if ($null -ne $proc) {
+            $script:LaunchedExamples.Add($proc)
+        }
+
+        if ($null -eq $proc) {
+            Restore-CaptureEnv $stepEnvRestore
+            Write-Host "  [FAIL] Could not launch $ex : $launchError" -ForegroundColor Red
             $FailCount++
             continue
         }
 
-        # Let the UI settle before capturing.
-        Start-Sleep -Seconds $Delay
-        if ($extraSettle -gt 0) {
-            Start-Sleep -Seconds $extraSettle
-        }
+        try {
+            # Locate the example's own top-level window. The foreground window is
+            # never used: it may belong to the editor or another application.
+            $expectedClass = if ($ex -eq 'gui_artprov') { 'NativeGuiRsArtprov' } else { '' }
+            $hWnd = [IntPtr]::Zero
+            $deadline = (Get-Date).AddSeconds($WindowTimeout)
+            while ((Get-Date) -lt $deadline) {
+                Start-Sleep -Milliseconds 250
+                $proc.Refresh()
+                if ($proc.HasExited) { break }
+                $hWnd = [Win32Capture]::FindWindowForProcess([uint32]$proc.Id, $expectedClass)
+                if ($hWnd -ne [IntPtr]::Zero) { break }
+            }
 
-        $subfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
-        $destPath = Join-Path $subfolder "$ex.png"
-        $captured = $false
+            if ($hWnd -eq [IntPtr]::Zero) {
+                Write-Host "  [FAIL] No visible example window appeared within $WindowTimeout s" -ForegroundColor Red
+                $FailCount++
+                continue
+            }
+
+            # Let the UI settle before capturing.
+            Start-Sleep -Seconds $Delay
+            if ($extraSettle -gt 0) {
+                Start-Sleep -Seconds $extraSettle
+            }
+
+            $captured = $false
 
         if (-not $FullScreen) {
             # Window rectangles are DPI-virtualized unless the thread is made
@@ -918,13 +974,15 @@ foreach ($ex in $TargetExamples) {
             }
             [void]$script:LaunchedExamples.Remove($proc)
         }
-        # Restore any per-example capture-hook environment (B-363).
-        Restore-CaptureEnv $envRestore
-        # The file-manager fixture is scratch state; leave no trace
-        # (GALLERY-016 / B-366).
-        if ($ex -eq 'gui_file_manager') {
-            Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
-        }
+        Restore-CaptureEnv $stepEnvRestore
+    }
+    }
+    # Restore any per-example capture-hook environment (B-363).
+    Restore-CaptureEnv $envRestore
+    # The file-manager fixture is scratch state; leave no trace
+    # (GALLERY-016 / B-366).
+    if ($ex -eq 'gui_file_manager') {
+        Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 }
