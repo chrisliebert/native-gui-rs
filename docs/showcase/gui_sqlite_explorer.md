@@ -40,7 +40,7 @@ The users table on first launch, with the table list, schema details, and the fi
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/overview.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/overview.png" width="480" alt="SQLite Explorer: Database overview (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_sqlite_explorer/overview.png"><img src="../screenshots/windows/showcase/gui_sqlite_explorer/overview.png" width="480" alt="SQLite Explorer: Database overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/overview.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/overview.png" width="480" alt="SQLite Explorer: Database overview (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="browse-table"></a>
 

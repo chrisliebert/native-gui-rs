@@ -461,6 +461,104 @@ mod win32_evidence {
         // 6. Clean shutdown
         ui.remove(window).expect("clean shutdown on Win32");
     }
+
+    #[test]
+    fn test_wysiwyg_layout_geometry() {
+        let backend = Win32Backend::new("nrg.test.wysiwyg_layout").expect("win32 backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("WYSIWYG")).unwrap();
+        let column = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(column, ContainerDirection::Vertical).unwrap();
+
+        let toolbar = ui.create(WidgetKind::Toolbar, None).unwrap();
+        let open_button = ui.create(WidgetKind::FileChooserDialog, Some("Open")).unwrap();
+        let rust_export_folder = ui.create(WidgetKind::FileChooserDialog, Some("Rust")).unwrap();
+        let project_export_folder = ui.create(WidgetKind::FileChooserDialog, Some("Project")).unwrap();
+
+        let tab_strip = ui.create(WidgetKind::Tabs, None).unwrap();
+        let split = ui.create_with(WidgetKind::SplitPane, |spec| {
+            spec.split_ratio = Some(nrg_builder::wysiwyg::layout::SPLIT_RATIO);
+        }).unwrap();
+        let left_col = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(left_col, ContainerDirection::Vertical).unwrap();
+        let palette = ui.create(WidgetKind::DataList, None).unwrap();
+        let tree_list = ui.create(WidgetKind::DataList, None).unwrap();
+        let recents_list = ui.create(WidgetKind::DataList, None).unwrap();
+
+        let center = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(center, ContainerDirection::Vertical).unwrap();
+        let canvas_viewport = ui.create(WidgetKind::Container, None).unwrap();
+        let canvas = ui.create(WidgetKind::Canvas, None).unwrap();
+
+        let inspector = ui.create(WidgetKind::Label, Some("Inspector")).unwrap();
+        let inspector_input = ui.create(WidgetKind::TextInput, None).unwrap();
+        let inspector_apply = ui.create(WidgetKind::Button, Some("Apply")).unwrap();
+        let inspector_toggle = ui.create(WidgetKind::Button, Some("Toggle")).unwrap();
+        let status = ui.create(WidgetKind::Label, Some("Ready")).unwrap();
+
+        ui.attach(window, column).unwrap();
+        ui.attach(column, toolbar).unwrap();
+        ui.attach(column, open_button).unwrap();
+        ui.hide(open_button).unwrap();
+        ui.attach(column, rust_export_folder).unwrap();
+        ui.hide(rust_export_folder).unwrap();
+        ui.attach(column, project_export_folder).unwrap();
+        ui.hide(project_export_folder).unwrap();
+        ui.attach(column, tab_strip).unwrap();
+        ui.attach(column, split).unwrap();
+        ui.attach(split, left_col).unwrap();
+        ui.attach(left_col, palette).unwrap();
+        ui.attach(left_col, tree_list).unwrap();
+        ui.attach(left_col, recents_list).unwrap();
+        ui.attach(split, center).unwrap();
+        ui.attach(center, canvas_viewport).unwrap();
+        ui.attach(canvas_viewport, canvas).unwrap();
+        ui.attach(center, inspector).unwrap();
+        ui.attach(center, inspector_input).unwrap();
+        ui.attach(center, inspector_apply).unwrap();
+        ui.attach(center, inspector_toggle).unwrap();
+        ui.attach(column, status).unwrap();
+
+        ui.set_layout_root(window).unwrap();
+        ui.set_size(window, 960, 600).unwrap();
+
+        use nrg::Backend;
+        eprintln!("natural_size(tab_strip): {:?}", ui.backend().natural_size(tab_strip));
+        eprintln!("min_tabs_height: {:?}", ui.min_tabs_height(tab_strip));
+        let editor_widgets = nrg_builder::wysiwyg::layout::EditorWidgets {
+            window,
+            column,
+            toolbar,
+            tabs: tab_strip,
+            split,
+            left: left_col,
+            palette,
+            tree: tree_list,
+            recents: recents_list,
+            center,
+            canvas_viewport,
+            canvas,
+            inspector,
+            input: inspector_input,
+            apply: inspector_apply,
+            toggle: inspector_toggle,
+            status,
+        };
+        nrg_builder::wysiwyg::layout::apply_editor_layout(&mut ui, editor_widgets, 960, 600).unwrap();
+        ui.show(window).unwrap();
+
+        let tabs_spec = ui.widget(tab_strip).unwrap();
+        assert!(
+            tabs_spec.size.is_some_and(|(_, h)| h <= 36),
+            "Tabs natural height must not exceed tab strip height (B-1062)"
+        );
+        let split_spec = ui.widget(split).unwrap();
+        assert!(
+            split_spec.size.is_some_and(|(_, h)| h >= 480),
+            "Split pane must expand without blank gutter (B-1062)"
+        );
+    }
 }
 
 #[cfg(not(all(target_os = "windows", feature = "windows-backend")))]
