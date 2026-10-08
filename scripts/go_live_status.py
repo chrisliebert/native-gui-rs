@@ -110,7 +110,7 @@ def tracked_files(root: Path) -> list[str]:
         ).stdout.decode("utf-8", "replace")
         files = [f for f in out.split("\0") if f]
     except (OSError, subprocess.CalledProcessError):
-        files = [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and ".git" not in p.parts]
+        files = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file() and ".git" not in p.parts]
     return sorted(f for f in files if (root / f).is_file())
 
 
@@ -239,7 +239,7 @@ def do_export(root: Path, dest: Path) -> int:
         overlay = root / OVERLAY_DIR / repo
         if overlay.is_dir():
             shutil.copytree(overlay, out, dirs_exist_ok=True)
-        files = [p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()]
+        files = [str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()]
         hits = scan(out, files)
         total = sum(sum(v.values()) for v in hits.values())
         worst = max(worst, total)
@@ -298,7 +298,7 @@ def phase_quarantine(root: Path, files) -> list[dict]:
         for old, _ in PRIVATE_MOVES:
             needle = old if "." in Path(old).name else old + "/"
             if re.search(rf"(?<![\w.-]){re.escape(needle)}", text):
-                stale.append(f"{wf.relative_to(root).as_posix()} -> {needle}")
+                stale.append(f"{wf.relative_to(root)} -> {needle}")
     out.append(check("public CI no longer references moved paths", not stale, f"{len(stale)} references", stale))
     return out
 
@@ -451,7 +451,7 @@ def evaluate(root: Path, offline: bool = False) -> dict:
     files = tracked_files(root)
     pub = [] if lab else public_files(root, files)
     overlays = [] if lab else [
-        f.relative_to(root).as_posix() for repo in PUBLIC_REPOS
+        str(f.relative_to(root)) for repo in PUBLIC_REPOS
         for f in (root / OVERLAY_DIR / repo).rglob("*") if f.is_file()
     ]
     pub = sorted(set(pub) | set(overlays))
@@ -566,7 +566,7 @@ def self_test() -> int:
         report = evaluate(root, offline=True)
         expect(report["current_phase"] == 1 and report["mode"] == "monorepo", f"phase: {report['current_phase']}")
         scrub = {c["name"]: c for c in report["phases"][1]["checks"]}
-        expect(any("overlays/nrg/CHANGELOG.md" in f for f in scrub["no 'backlog-id' references in public files"]["files"]),
+        expect(any("overlays/nrg/CHANGELOG.md" in f.replace("\\", "/") for f in scrub["no 'backlog-id' references in public files"]["files"]),
                "overlay files must be leak-scanned")
 
         (root / ".gitmodules").write_text('[submodule "nrg"]\n\tpath = nrg\n\turl = x\n')
