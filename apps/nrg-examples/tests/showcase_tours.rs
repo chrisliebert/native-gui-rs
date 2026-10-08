@@ -383,7 +383,7 @@ fn showcase_catalog_matches_tours() {
     }
     let actual = std::fs::read_to_string(&path).unwrap_or_default();
     assert!(
-        actual == expected,
+        actual.replace("\r\n", "\n") == expected.replace("\r\n", "\n"),
         "docs/screenshots/showcase.json is stale; re-run with NRG_SHOWCASE_BLESS=1"
     );
 }

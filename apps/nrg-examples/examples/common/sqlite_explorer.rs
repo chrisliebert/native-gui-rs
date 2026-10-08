@@ -2186,8 +2186,13 @@ impl SqliteExplorerApp {
         }
 
         let bytes = writer.into_inner().map_err(|err| err.to_string())?;
-        let path =
-            std::env::temp_dir().join(format!("nrg-sqlite-explorer-{}.csv", std::process::id()));
+        static EXPORT_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let count = EXPORT_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "nrg-sqlite-explorer-{}-{}.csv",
+            std::process::id(),
+            count
+        ));
         fs::write(&path, &bytes).map_err(|err| err.to_string())?;
         Ok((path, order.len()))
     }
@@ -2849,10 +2854,16 @@ mod tests {
             },
         )
         .unwrap();
-        let sorted = fs::read_to_string(&path).expect("re-export exists");
+        let status2 = label_text(&ui, ids.status_label);
+        let path2 = status2
+            .strip_prefix("Exported 5 rows to ")
+            .expect("status reports the export path")
+            .to_string();
+        let sorted = fs::read_to_string(&path2).expect("re-export exists");
         assert_ne!(sorted, ascending, "export follows the active sort order");
         assert_eq!(sorted.lines().count(), 6);
 
-        fs::remove_file(&path).expect("clean up the export");
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&path2);
     }
 }
