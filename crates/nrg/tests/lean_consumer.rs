@@ -95,10 +95,16 @@ fn no_default_consumer_does_not_pull_mock_or_core_modules() {
 
     let full = tree(Some("full"));
     assert!(full.contains("nrg-mock v"), "{full}");
-    assert!(full.contains("serde"), "{full}");
+    assert!(!full.contains("serde"), "{full}");
+    let serde = tree(Some("serde"));
+    assert!(serde.contains("serde"), "{serde}");
     assert!(core_features(None).is_empty());
     assert_eq!(core_features(Some("mock")), ["displays"]);
     let full_features = core_features(Some("full"));
+    assert!(
+        !full_features.iter().any(|feature| feature == "serde"),
+        "serde must remain opt-in: {full_features:?}"
+    );
     for module in [
         "i18n",
         "window-state",
@@ -113,6 +119,11 @@ fn no_default_consumer_does_not_pull_mock_or_core_modules() {
             "missing {module}: {full_features:?}"
         );
     }
+    let serde_features = core_features(Some("serde"));
+    assert!(
+        serde_features.iter().any(|feature| feature == "serde"),
+        "explicit serde feature was not forwarded: {serde_features:?}"
+    );
 }
 
 #[cfg(target_os = "macos")]

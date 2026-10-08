@@ -8,6 +8,20 @@ A polished desktop application remembers where the user put it. When launched, i
 
 This guide demonstrates how to persist window geometry on exit and restore it on launch using `nrg`'s built-in, platform-agnostic [`WindowGeometry`](../../crates/nrg-core/src/window_state.rs) engine and [`DisplayInfo`](../../crates/nrg-core/src/displays.rs) query APIs.
 
+## Feature Requirement
+
+The default `full` feature does not enable JSON support. Add `serde` to the
+`nrg` dependency features to use `get_window_state_path`,
+`save_window_geometry_to_path`, and `load_window_geometry_from_path`:
+
+```toml
+nrg = { version = "1", features = ["serde"] }
+```
+
+The geometry types and display-clamping helpers remain available with
+`window-state` alone; the JSON persistence helpers are compiled only when
+`serde` is enabled.
+
 ---
 
 ## Core Concepts

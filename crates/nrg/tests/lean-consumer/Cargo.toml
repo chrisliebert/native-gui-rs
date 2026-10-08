@@ -13,6 +13,7 @@ nrg = { path = "../..", default-features = false }
 
 [features]
 default = []
+serde = ["nrg/serde"]
 mock = ["nrg/mock"]
 full = ["nrg/full"]
 cocoa-backend = ["nrg/cocoa-backend"]
