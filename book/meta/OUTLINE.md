@@ -34,7 +34,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 12.2 | polished* |
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.7 | polished* |
-| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 16.6 | polished* |
+| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 16.9 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 9.7 | polished* |
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 7.4 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 9.0 | polished* |
@@ -86,7 +86,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 8.6 | current |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.6 | current |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.9 | current |
 
 ## Appendices
 
@@ -133,6 +133,10 @@ and Mock RGBA resources and motion in Chapters 17/18 and Appendix B
 Fixture-only task benchmark admission was clarified in Chapter 26 (B-1067).
 The shared Rust W1 form computation and independent checkpoint acceptance
 were added there in B-1069; native adapters remain separate work.
+Owned layout planning (2026-10-08, B-1076/B-1080) adds M20's planned
+replacement and migration gates to Chapters 8/35 without changing current
+Taffy behavior. Re-measured: Chapter 8 5,060 words / 16.9 pages; Chapter 35
+2,379 words / 7.9 pages; book 118,579 words / 395.3 pages.
 Per-chapter rows
 and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
@@ -152,13 +156,13 @@ Part IV and book totals were re-measured after the additions.
 |---|---|---|
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 38.1 |
-| Part II | 138 | 126.2 |
+| Part II | 138 | 126.4 |
 | Part III | 104 | 74.7 |
 | Part IV | 68 | 64.5 |
 | Part V | 74 | 42.2 |
-| Part VI | 26 | 17.0 |
+| Part VI | 26 | 17.3 |
 | Appendices | 35 | 24.3 |
-| **Total** | **523** | **394.8** |
+| **Total** | **523** | **395.3** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

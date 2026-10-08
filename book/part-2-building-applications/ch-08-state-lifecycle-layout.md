@@ -150,6 +150,14 @@ runtime evidence remain B-1055.
 
 ### The engine
 
+> **Honesty.** You still use Taffy in the current implementation. The
+> [owned layout engine plan](../../docs/design/owned-layout-engine.md)
+> (M20, B-1080) schedules original NRG algorithms and owned public types,
+> not a vendored fork. Its contract inventory, independent geometry and
+> performance gates, and Win32/GTK4/Cocoa runtime checks precede dependency
+> removal. Direct Taffy style/tree callers need a versioned migration;
+> planning does not change the API or establish replacement parity.
+
 The library embeds [Taffy](https://github.com/DioxusLabs/taffy), a flexbox-style
 layout engine with a Rust API. Each `WidgetSpec` that participates in layout gets a
 Taffy node; `Ui::compute_layout(root, width, height)` resolves the tree to concrete

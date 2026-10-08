@@ -7,6 +7,10 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Planned original NRG-owned layout engine epic (B-1080, M20): dependency-ordered
+  API, solver, independent correctness/performance and native runtime gates,
+  followed by complete Taffy removal and versioned migration. Planning only;
+  the current engine and dependency are unchanged.
 - Action showcase tours and sandbox fixtures for utility applications (SHOWCASE-004, B-1041): declarative action tours and deterministic sandboxed fixture trees under `apps/nrg-examples/examples/assets/showcase/utility_fixtures/` and `apps/nrg-examples/examples/common/showcase_utils.rs` covering File Manager, Batch Renamer, Photo Gallery, Folder Watcher, and Download Manager with headless verification in `tests/showcase_utility_tours.rs` (170/170 passing).
 - Color and Font Dialog example layout authoring (B-1071): added explicit window dimensions (420x220), vertical container direction, and padding/gap styles to `gui_widget_color_dialog.rs` and `gui_widget_font_dialog.rs` to prevent zero-height Taffy layout collapse in unconstrained containers.
 - Cocoa timer scheduling and widget lifecycle cancellation (CAP-010, B-1049): implemented `timer_capabilities`, `start_timer`, `start_widget_timer`, and `cancel_timer` on `MacosBackend` in `crates/nrg-cocoa/src/lib.rs`. Supports one-shot and repeating timers with deadline ordering and missed-tick coalescing, integrates timer timeouts directly into AppKit's `nextEventMatchingMask:untilDate:` run loop pump, and enforces automatic cancellation on widget removal (`TimerStopPolicy::Remove`) and widget hide (`TimerStopPolicy::RemoveOrHide`). Added unit tests in `nrg-cocoa` (56/56 passing).
