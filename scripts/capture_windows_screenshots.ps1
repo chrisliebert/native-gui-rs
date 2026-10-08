@@ -548,7 +548,7 @@ function Save-PrintWindowCapture {
     # bitmap with the host's thread context, exactly like the main capture's
     # blank-copy fallback does.
     $nativeRect = New-Object RECT
-    if (-not [Win32Capture]::GetWindowRect($hWnd, [ref]$nativeRect)) { return $false }
+    if (-not [Win32Capture]::GetExtendedFrameBounds($hWnd, [ref]$nativeRect)) { return $false }
     $width = $nativeRect.Right - $nativeRect.Left
     $height = $nativeRect.Bottom - $nativeRect.Top
     if ($width -le 50 -or $height -le 50) { return $false }
@@ -582,8 +582,7 @@ foreach ($ex in $TargetExamples) {
         'gui_dialog_confirm',
         'gui_widget_color_dialog',
         'gui_widget_font_dialog',
-        'gui_form_validation',
-        'gui_multi_state_tabs'
+        'gui_form_validation'
     )
     if ($ex -in $e2eScenarios) {
         Write-Host "  Executing E2E scenario capture for $ex..."
@@ -807,7 +806,7 @@ foreach ($ex in $TargetExamples) {
                         [Win32Capture]::SetThreadDpiAwarenessContext($prevContext) | Out-Null
                     }
                     $nativeRect = New-Object RECT
-                    [Win32Capture]::GetWindowRect($hWnd, [ref]$nativeRect) | Out-Null
+                    [Win32Capture]::GetExtendedFrameBounds($hWnd, [ref]$nativeRect) | Out-Null
                     $bmp = New-Object System.Drawing.Bitmap ($nativeRect.Right - $nativeRect.Left), ($nativeRect.Bottom - $nativeRect.Top)
                     $graphics = [System.Drawing.Graphics]::FromImage($bmp)
                     $hdc = $graphics.GetHdc()

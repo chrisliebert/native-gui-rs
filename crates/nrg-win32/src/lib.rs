@@ -9680,10 +9680,10 @@ impl Backend for Win32Backend {
 
     /// EVENT-009 (B-526): the display scale of the monitor hosting the
     /// widget's window, as an effective-DPI-over-96 factor. Win32 pointer
-    /// events carry physical pixels under Per-Monitor v2, so the app divides
-    /// by this through `Ui::logical_pointer_projection` to recover the
-    /// logical coordinates Taffy lays out against. A missing widget (or a
-    /// DPI read that fails) falls back to `1.0`, the identity.
+    /// events carry physical pixels under Per-Monitor v2; `Ui` automatically
+    /// divides by this scale factor during pointer event dispatch so handlers
+    /// receive logical coordinates matching Taffy layout space. A missing
+    /// widget (or a DPI read that fails) falls back to `1.0`, the identity.
     fn widget_scale_factor(&self, widget_id: WidgetId) -> f64 {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return 1.0;

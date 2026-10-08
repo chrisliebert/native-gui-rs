@@ -9,7 +9,7 @@
 
 #![allow(dead_code)]
 
-use crate::showcase::{Exclusion, Expect, Input, Step, Tour};
+use crate::showcase::{Expect, Input, Step, Tour};
 
 #[path = "file_manager_core.rs"]
 pub mod file_manager_core;
@@ -81,7 +81,7 @@ fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
 // 1. File Manager Showcase
 // ============================================================================
 
-use file_manager_core::{Entry, FileManagerModel, RealFs};
+use file_manager_core::{FileManagerModel, RealFs};
 
 #[derive(Clone, Debug)]
 pub struct FileManagerIds {
@@ -491,7 +491,7 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
 // 3. Photo Gallery Showcase
 // ============================================================================
 
-use photo_gallery::library::{Photo, PhotoId};
+use photo_gallery::library::Photo;
 use photo_gallery::ratings::RatingsStore;
 use photo_gallery::state::{Filter, GalleryModel, RatingLookup, SortKey};
 
