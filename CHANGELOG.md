@@ -6,6 +6,11 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Changed
+- Serde and `serde_json` are no longer enabled by the default `full` feature.
+  Enable `serde` explicitly for serialization derives and JSON window-state
+  helpers; the geometry model and display-clamping APIs remain available without it.
+
 ### Added
 - Planned original NRG-owned layout engine epic (B-1080, M20): dependency-ordered
   API, solver, independent correctness/performance and native runtime gates,

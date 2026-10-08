@@ -50,7 +50,7 @@ objc2 = { workspace = true }
 # A no-default consumer selects modules and a backend explicitly.
 default = ["full"]
 full = [
-    "serde", "i18n", "window-state", "bindings", "routes", "async",
+    "i18n", "window-state", "bindings", "routes", "async",
     "displays", "declarative", "mock",
 ]
 developer = ["full", "e2e", "advanced-controls"]

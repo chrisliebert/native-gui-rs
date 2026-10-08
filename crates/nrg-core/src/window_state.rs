@@ -3,11 +3,15 @@
 //! Provides data structures and multi-monitor clamping algorithms for persisting
 //! and restoring window positions, sizes, and maximized states across application sessions.
 
+#[cfg(feature = "serde")]
 use std::fs::{self, File};
+#[cfg(feature = "serde")]
 use std::io::Write;
+#[cfg(feature = "serde")]
 use std::path::{Path, PathBuf};
 
 use crate::displays::DisplayInfo;
+#[cfg(feature = "serde")]
 use crate::error::{GuiError, GuiResult};
 
 /// Window display state (normal, maximized, minimized, or fullscreen).
@@ -211,6 +215,9 @@ pub fn clamp_to_displays(
 }
 
 /// Resolves standard path for window state JSON under an application directory.
+///
+/// Available when the `serde` feature is enabled.
+#[cfg(feature = "serde")]
 pub fn get_window_state_path(app_data_root: &Path, app_name: &str, window_name: &str) -> PathBuf {
     app_data_root
         .join(app_name)
@@ -218,6 +225,9 @@ pub fn get_window_state_path(app_data_root: &Path, app_name: &str, window_name: 
 }
 
 /// Saves window geometry atomically to disk via write-and-rename.
+///
+/// Available when the `serde` feature is enabled.
+#[cfg(feature = "serde")]
 pub fn save_window_geometry_to_path(
     target_path: &Path,
     geometry: &WindowGeometry,
@@ -229,13 +239,8 @@ pub fn save_window_geometry_to_path(
 
     let temp_path = target_path.with_extension(format!("tmp.{}", std::process::id()));
 
-    #[cfg(feature = "serde")]
     let json_data = serde_json::to_string_pretty(geometry)
         .map_err(|e| GuiError::Backend(format!("Failed to serialize window geometry: {e}")))?;
-    #[cfg(not(feature = "serde"))]
-    let json_data = String::new();
-    #[cfg(not(feature = "serde"))]
-    let _ = geometry;
 
     {
         let mut file = File::create(&temp_path)
@@ -255,6 +260,8 @@ pub fn save_window_geometry_to_path(
 /// Loads window geometry from disk, validating against connected displays.
 ///
 /// Falls back safely to default geometry if file is missing, corrupt, or invalid.
+/// Available when the `serde` feature is enabled.
+#[cfg(feature = "serde")]
 pub fn load_window_geometry_from_path(
     target_path: &Path,
     displays: &[DisplayInfo],
@@ -263,20 +270,15 @@ pub fn load_window_geometry_from_path(
         return WindowGeometry::default();
     }
 
-    #[cfg_attr(not(feature = "serde"), allow(unused_variables))]
     let content = match fs::read_to_string(target_path) {
         Ok(c) => c,
         Err(_) => return WindowGeometry::default(),
     };
 
-    #[cfg(feature = "serde")]
     let parsed: WindowGeometry = match serde_json::from_str(&content) {
         Ok(g) => g,
         Err(_) => return WindowGeometry::default(),
     };
-    #[cfg(not(feature = "serde"))]
-    let parsed = WindowGeometry::default();
-
     if parsed.schema_version != 1 {
         return WindowGeometry::default();
     }
@@ -396,6 +398,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn atomic_save_and_load_round_trip() {
         let temp_dir = std::env::temp_dir().join(format!("ngrs_test_geom_{}", std::process::id()));
         let state_path = temp_dir.join("test_window_state.json");

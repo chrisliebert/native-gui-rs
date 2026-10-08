@@ -261,8 +261,9 @@ rules govern it.
 per-platform crate (`crates/nrg-gtk`, `crates/nrg-win32`, `crates/nrg-cocoa`), whose
 platform dependencies are themselves target-gated in its own manifest. Enabling two
 native features in one build is never valid. The Mock crate and the shared model are
-always compiled, which is why the default build (`default = ["serde"]`) still
-produces a working library — one that runs headlessly.
+always compiled, which is why the default build (`default = ["full"]`) still
+produces a working library — one that runs headlessly. `full` does not enable
+Serde; serialization and JSON window-state persistence are opt-in through `serde`.
 
 The separate `e2e` feature adds no native dependencies. Pair it with a backend
 feature to use that adapter. GTK has initial click/type/check and live-readback
@@ -273,8 +274,9 @@ events. Hardware input, capture, and dialog automation remain separate gates.
 **Backends are optional crates, not vendored code.** `gtk4`, `windows`,
 `objc2`/`objc2-foundation`/`objc2-app-kit`, and `ash` (for the Vulkan demo) are
 optional dependencies of their own adapter crates and are never pulled into a
-default build, which carries only `nrg-core`, `nrg-mock`, `serde`, `serde_json`, and
-`taffy`. Your application pays for exactly the platform it targets.
+default build. The default facade graph includes `nrg-core`, `nrg-mock`, and
+`taffy`; `serde` and `serde_json` enter the graph only when you enable `serde`.
+Your application pays for exactly the platform and optional integrations it targets.
 
 **Application code is compiled once, conceptually.** The `App<B>` pattern means the
 same source is compiled per target rather than rewritten per target. Where truly

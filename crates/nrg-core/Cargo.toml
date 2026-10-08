@@ -28,9 +28,10 @@ nrg-mock = { path = "../nrg-mock" }
 [features]
 default = ["full"]
 full = [
-    "serde", "i18n", "window-state", "bindings", "routes", "async",
+    "i18n", "window-state", "bindings", "routes", "async",
     "displays", "declarative",
 ]
+# Serialization derives and JSON persistence; intentionally not part of `full`.
 serde = ["dep:serde", "dep:serde_json"]
 i18n = []
 window-state = ["displays"]
