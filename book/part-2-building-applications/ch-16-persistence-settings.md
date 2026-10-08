@@ -8,6 +8,10 @@ chapter covers the library's persistence surface (`app_data_dir`), the durable-s
 patterns this repository settled on across four applications, and how preferences
 apps are structured.
 
+The core window-geometry JSON helpers are optional: enable the `serde` feature on
+`nrg` to use them. The default `full` feature keeps the geometry types and display
+clamping but does not compile in Serde or the JSON save/load helpers.
+
 **In this chapter:**
 
 - Where application data belongs: `Ui::app_data_dir()` and why CWD-relative paths

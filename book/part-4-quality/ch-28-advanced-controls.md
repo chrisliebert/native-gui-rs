@@ -359,7 +359,7 @@ When the book or docs describe an advanced family, three labels carry all the
 precision:
 
 1. **Gated**: behind an independent feature; a default build carries none of it
-   (the base dependency set stays `serde`, `serde_json`, `taffy`).
+   (the base dependency set stays `taffy`; Serde is opt-in).
 2. **Lane matrix**: which lanes have passed the family's manifest scenarios — Mock
    and Win32 for the hosting spike today; GTK pending; Cocoa per its own lane.
 3. **Engine identity**: `EngineInfo` — null until an engine exists, and reported per

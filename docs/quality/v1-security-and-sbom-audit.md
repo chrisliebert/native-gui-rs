@@ -25,7 +25,7 @@ This document establishes the comprehensive **Security, Software Bill of Materia
 - **Public API Safety**: 100% safe Rust. Zero raw pointers, OS handles, or unsafe invariants leak into public structs or traits.
 - **Shared Core Footprint**: 0 `unsafe` blocks across all platform-agnostic models (`crates/nrg-core/src/lib.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/properties.rs`, `crates/nrg-core/src/declarative.rs`, `crates/nrg-core/src/state.rs`, `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/async_ui.rs`).
 - **Memory Management**: Linear $O(N)$ teardown guarantees, deterministic native handle deallocation, and safe atomic resource swaps (e.g. B-556 brush swap order).
-- **Supply Chain Minimization**: Only 3 direct runtime dependencies in the default core (`taffy`, `serde`, `serde_json`). No bundled C/C++ runtime libraries or embedded browser engines.
+- **Supply Chain Minimization**: The default facade graph excludes serialization dependencies; `serde` and `serde_json` are opt-in through the `serde` feature. No bundled C/C++ runtime libraries or embedded browser engines.
 
 ---
 
@@ -41,8 +41,11 @@ flowchart TD
     
     subgraph CoreDeps ["Shared Core Dependencies (Default)"]
         NRG --> Taffy["taffy v0.14.0 (Pure Rust Flexbox/Grid)"]
-        NRG --> Serde["serde v1.0.229 (Derive)"]
-        NRG --> SerdeJson["serde_json v1.0.151 (State/Persistence)"]
+    end
+
+    subgraph Serialization ["Optional serde Feature"]
+        NRG -.-> Serde["serde v1.0.229 (Derive)"]
+        NRG -.-> SerdeJson["serde_json v1.0.151 (State/Persistence)"]
     end
 
     subgraph Win32Deps ["Windows Feature (windows-backend)"]
@@ -72,8 +75,8 @@ flowchart TD
 | Package | Version | Scope / Feature Gate | License | Purpose & Upstream Source |
 |---|---|---|---|---|
 | `taffy` | `0.14.0` | Direct (Core, Default) | MIT / Apache-2.0 | Pure-Rust flexbox and CSS grid layout computation engine. |
-| `serde` | `1.0.229` | Direct (Core, Default) | MIT / Apache-2.0 | Serialization framework for widget properties, declarative trees, and theme tokens. |
-| `serde_json` | `1.0.151` | Direct (Core, Default) | MIT / Apache-2.0 | JSON serialization for window state persistence (`CAP-025`) and declarative layouts. |
+| `serde` | `1.0.229` | Feature: `serde` (Optional) | MIT / Apache-2.0 | Serialization framework for widget properties, declarative trees, and theme tokens. |
+| `serde_json` | `1.0.151` | Feature: `serde` (Optional) | MIT / Apache-2.0 | JSON serialization for opt-in window-state persistence (`CAP-025`) and declarative layouts. |
 | `windows` | `0.62.2` | Feature: `windows-backend` (Windows only) | MIT / Apache-2.0 | Official Microsoft Win32 API bindings (Common Controls, GDI, DWM, Ole/COM, UIA). |
 | `windows-core` | `0.62.2` | Feature: `windows-backend` (Windows only) | MIT / Apache-2.0 | Core COM and HRESULT types for Microsoft Windows bindings. |
 | `gtk4` | `0.11.4` | Feature: `gtk-backend` (Linux only) | MIT / Apache-2.0 | Safe Rust bindings to GTK4 desktop widget library (`gtk-rs`). |
@@ -500,7 +503,7 @@ Before tagging the final `v1.0.0` release commit, the following security checks 
 - [x] **Miri UB Oracle Verification**: `cargo miri test --lib` passes with 0 failures on shared core and Mock backend (`safety-miri` CI job).
 - [x] **FFI Safety Audit**: All 588 Win32 and 137 Cocoa unsafe blocks audited and verified against lifetime, ownership, and swap invariants.
 - [x] **Atomic Resource Swaps**: Create-then-swap pattern verified on all GDI brush, font, and window property allocations (B-556).
-- [x] **Dependency Minimization**: Default library graph contains only 3 pure-Rust dependencies (`taffy`, `serde`, `serde_json`).
+- [x] **Dependency Minimization**: Default library graph excludes `serde` and `serde_json`; both are opt-in through the `serde` feature.
 - [x] **C-Compiler Dependency Isolation**: Criterion benchmark harnesses isolated behind the host-only `bench` feature.
 - [x] **Vulnerability Database Hygiene**: Zero unpatched vulnerabilities reported in project dependencies.
 

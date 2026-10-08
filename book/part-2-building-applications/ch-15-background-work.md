@@ -257,8 +257,9 @@ the design:
 - **The platform loops are blocking.** Win32's `GetMessageW` and GTK's main context
   are the event sources; they are not `Future`s and cannot be made one without a
   wrapper runtime.
-- **The shared model stays dependency-light.** `serde`, `serde_json`, `taffy` — that
-  is the whole default dependency set. A runtime would ride into every build.
+- **The shared model stays dependency-light.** The default build does not include
+  Serde; the core's layout dependency is `taffy`. A runtime would ride into every
+  build.
 - **Threads plus a bounded queue are enough.** The guarantees above (FIFO, bounded,
   closed-means-stop) cover the entire UI-worker interaction surface. Applications
   that want async can compose their own runtime *above* the proxy — spawn tasks in

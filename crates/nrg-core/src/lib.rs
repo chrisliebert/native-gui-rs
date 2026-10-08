@@ -48,12 +48,14 @@
 //!
 //! # Module features
 //!
-//! Defaults select `full`, preserving the complete API. A no-default consumer
-//! keeps the widget model, `Ui`, layout, accessibility, focus, and backend
-//! contract while selecting module features explicitly. Display capability
-//! reporting and pointer-scale projection remain part of that contract;
-//! `displays` enables enumeration types/methods and display-change events.
-//! The `mock` feature exposes the embedded test backend and implies `displays`.
+//! Defaults select `full`, enabling the core modules and Mock backend.
+//! Serialization support is opt-in through `serde`; window-state JSON helpers
+//! require both `window-state` and `serde`. A no-default consumer keeps the
+//! widget model, `Ui`, layout, accessibility, focus, and backend contract
+//! while selecting module features explicitly. Display capability reporting
+//! and pointer-scale projection remain part of that contract; `displays`
+//! enables enumeration types/methods and display-change events. The `mock`
+//! feature exposes the embedded test backend and implies `displays`.
 
 pub mod access;
 pub mod advanced;
@@ -159,8 +161,11 @@ pub use widgets::{
 };
 #[cfg(feature = "window-state")]
 pub use window_state::{
-    clamp_to_displays, get_window_state_path, load_window_geometry_from_path,
-    save_window_geometry_to_path, RectGeometry, WindowGeometry, WindowShowState,
+    clamp_to_displays, RectGeometry, WindowGeometry, WindowShowState,
+};
+#[cfg(all(feature = "window-state", feature = "serde"))]
+pub use window_state::{
+    get_window_state_path, load_window_geometry_from_path, save_window_geometry_to_path,
 };
 pub use windowing::{
     AnchorEdge, PopupDismissReason, ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy,

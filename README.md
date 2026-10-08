@@ -56,7 +56,9 @@ native backend feature when you are ready to open a window.
 Defaults select `full`, including Mock and the optional core modules. For a lean
 consumer, use `--no-default-features` and select a backend explicitly (`mock`,
 `gtk`, `win32`, or `cocoa`) plus only the modules you use, such as `routes` or
-`bindings`. No native backend is enabled by default.
+`bindings`. Serde support, including JSON window-state persistence, is opt-in
+through the `serde` feature (`--features serde`); it is not part of the default
+dependency graph. No native backend is enabled by default.
 
 ## What you get
 
