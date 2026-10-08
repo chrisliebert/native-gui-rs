@@ -34,7 +34,7 @@ The sniffed import proposal: detected delimiter, header row, and a preview page 
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/open-preview.png"><img src="../screenshots/macos/showcase/gui_csv_editor/open-preview.png" width="480" alt="CSV Workbench: Open a CSV and preview the import (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_csv_editor/open-preview.png"><img src="../screenshots/windows/showcase/gui_csv_editor/open-preview.png" width="480" alt="CSV Workbench: Open a CSV and preview the import (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_csv_editor/open-preview.png"><img src="../screenshots/macos/showcase/gui_csv_editor/open-preview.png" width="480" alt="CSV Workbench: Open a CSV and preview the import (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="confirm-import"></a>
 

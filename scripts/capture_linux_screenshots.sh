@@ -29,6 +29,8 @@ STARTUP_DELAY="2.0"
 FEATURE="gtk-backend"
 CATEGORY="all"
 PREVIEW=0
+SHOWCASE=0
+declare -a SHOWCASE_STEPS=()
 declare -a EXAMPLE_FILTERS=()
 XVFB_ARGS=(-a -s "-screen 0 1440x900x24")
 
@@ -47,6 +49,13 @@ Options:
   --preview                            Also open the builder preview through the View menu
                                        and capture it as <example>_preview.png (B-577;
                                        requires xdotool and a preview-capable example)
+  --showcase                           Capture every action of each example's
+                                       showcase tour (NGRS_SHOWCASE_STEP) into
+                                       <output-dir>/showcase/<example>/<step>.png;
+                                       without --example, every example that
+                                       defines a tour
+  --step <id>                          Re-capture only this tour step (repeatable;
+                                       implies --showcase)
   --xvfb-args <args>                   Args passed to xvfb-run when re-executing headless
   -h, --help                           Show this help message
 
@@ -95,6 +104,19 @@ while [[ $# -gt 0 ]]; do
       PREVIEW=1
       shift
       ;;
+    --showcase)
+      SHOWCASE=1
+      shift
+      ;;
+    --step)
+      if [[ $# -lt 2 ]]; then
+        echo "--step requires a tour step id" >&2
+        exit 1
+      fi
+      SHOWCASE=1
+      SHOWCASE_STEPS+=("$2")
+      shift 2
+      ;;
     --xvfb-args)
       read -r -a XVFB_ARGS <<< "$2"
       shift 2
@@ -139,6 +161,9 @@ fi
 
 mkdir -p "${OUTPUT_DIR}/widgets"
 mkdir -p "${OUTPUT_DIR}/apps"
+if [[ "${SHOWCASE}" -eq 1 ]]; then
+  mkdir -p "${OUTPUT_DIR}/showcase"
+fi
 mkdir -p "${LOG_DIR}"
 
 export GTK_THEME="${GTK_THEME:-Adwaita}"
@@ -234,6 +259,15 @@ else
       fi
     done
   fi
+fi
+
+if [[ "${SHOWCASE}" -eq 1 && "${#EXAMPLE_FILTERS[@]}" -eq 0 ]]; then
+  # Tour-enabled examples are the ones whose entry point reads the showcase mode (common/showcase.rs).
+  examples=()
+  for path in "${EXAMPLES_DIR}"/gui_*.rs; do
+    grep -q "showcase::mode_from_env" "${path}" || continue
+    examples+=("$(basename "${path}" .rs)")
+  done
 fi
 
 if [[ "${#examples[@]}" -eq 0 ]]; then
@@ -566,53 +600,85 @@ for example in "${examples[@]}"; do
     continue
   fi
 
-  prepare_profile
-  fixture_env=()
-  if [[ "${example}" == "gui_file_manager" ]]; then
-    prepare_file_manager_fixture
-    fixture_env+=("NGRS_FILE_MANAGER_FOLDER=${profile_dir}/home")
-  elif [[ "${example}" == "gui_batch_renamer" ]]; then
-    prepare_batch_renamer_fixture
-    fixture_env+=("NGRS_BATCH_RENAMER_FOLDER=${profile_dir}/rename-fixture")
-  elif [[ "${example}" == "gui_photo_gallery" ]]; then
-    prepare_gallery_fixture
-    fixture_env+=("NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}")
+  # In showcase mode every tour step is its own launch, started in
+  # that action's result state; otherwise one launch with no step.
+  steps=("")
+  if [[ "${SHOWCASE}" == "1" ]]; then
+    steps=()
+    while IFS= read -r step_id; do
+      [[ -z "${step_id}" ]] && continue
+      if [[ "${#SHOWCASE_STEPS[@]}" -gt 0 ]]; then
+        wanted=0
+        for only in "${SHOWCASE_STEPS[@]}"; do
+          [[ "${only}" == "${step_id}" ]] && wanted=1
+        done
+        [[ "${wanted}" == "1" ]] || continue
+      fi
+      steps+=("${step_id}")
+    done < <(NGRS_SHOWCASE_LIST=1 "${exe}" 2>/dev/null)
+    if [[ "${#steps[@]}" -eq 0 ]]; then
+      echo "[skip] ${example}: no showcase tour (NGRS_SHOWCASE_LIST printed nothing)"
+      continue
+    fi
+    mkdir -p "${OUTPUT_DIR}/showcase/${example}"
   fi
 
-  # Launch the binary directly so its PID owns the window we capture. The
-  # subshell keeps the working directory at the repo root and 'exec' keeps the
-  # PID identical to the example process.
-  echo "[run] ${exe}"
-  (
-    cd "${ROOT_DIR}"
-    export NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
-    exec env "${profile_env[@]}" "${fixture_env[@]}" "${exe}"
-  ) >"${log_file}" 2>&1 &
-  app_pid=$!
+  for step_id in "${steps[@]}"; do
+    if [[ -n "${step_id}" ]]; then
+      dest_file="${OUTPUT_DIR}/showcase/${example}/${step_id}.png"
+      showcase_env=("NGRS_SHOWCASE_STEP=${step_id}")
+    else
+      showcase_env=()
+    fi
 
-  if ! wid="$(wait_for_window "${app_pid}")"; then
-    echo "[fail] ${example}: no visible example window within ${WINDOW_TIMEOUT}s (see ${log_file})"
-    failures=$((failures + 1))
-    cleanup_run
-    continue
-  fi
+    prepare_profile
+    fixture_env=()
+    if [[ "${example}" == "gui_file_manager" ]]; then
+      prepare_file_manager_fixture
+      fixture_env+=("NGRS_FILE_MANAGER_FOLDER=${profile_dir}/home")
+    elif [[ "${example}" == "gui_batch_renamer" ]]; then
+      prepare_batch_renamer_fixture
+      fixture_env+=("NGRS_BATCH_RENAMER_FOLDER=${profile_dir}/rename-fixture")
+    elif [[ "${example}" == "gui_photo_gallery" ]]; then
+      prepare_gallery_fixture
+      fixture_env+=("NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}")
+    fi
 
-  sleep "${STARTUP_DELAY}"
+    # Launch the binary directly so its PID owns the window we capture. The
+    # subshell keeps the working directory at the repo root and 'exec' keeps the
+    # PID identical to the example process.
+    echo "[run] ${exe}${step_id:+ (step ${step_id})}"
+    (
+      cd "${ROOT_DIR}"
+      export NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
+      exec env "${profile_env[@]}" "${fixture_env[@]}" "${showcase_env[@]}" "${exe}"
+    ) >"${log_file}" 2>&1 &
+    app_pid=$!
 
-  if capture_window "${wid}" "${dest_file}"; then
-    echo "[ok] ${dest_file} (window ${wid})"
-  else
-    echo "[fail] ${example}: capture of window ${wid} failed"
-    failures=$((failures + 1))
-  fi
+    if ! wid="$(wait_for_window "${app_pid}")"; then
+      echo "[fail] ${example}${step_id:+ (${step_id})}: no visible example window within ${WINDOW_TIMEOUT}s (see ${log_file})"
+      failures=$((failures + 1))
+      cleanup_run
+      continue
+    fi
 
-  if [[ "${PREVIEW}" -eq 1 ]]; then
-    if ! capture_preview "${example}" "${app_pid}" "${wid}" "${dest_file}"; then
+    sleep "${STARTUP_DELAY}"
+
+    if capture_window "${wid}" "${dest_file}"; then
+      echo "[ok] ${dest_file} (window ${wid})"
+    else
+      echo "[fail] ${example}${step_id:+ (${step_id})}: capture of window ${wid} failed"
       failures=$((failures + 1))
     fi
-  fi
 
-  cleanup_run
+    if [[ "${PREVIEW}" -eq 1 && -z "${step_id}" ]]; then
+      if ! capture_preview "${example}" "${app_pid}" "${wid}" "${dest_file}"; then
+        failures=$((failures + 1))
+      fi
+    fi
+
+    cleanup_run
+  done
 done
 
 # Update cross-platform matrix gallery and manifest
