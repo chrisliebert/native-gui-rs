@@ -46,7 +46,7 @@ as `UiEvent::Task` values. That is the entire concurrency story — no runtime, 
 executor, no `Send` widget handles.
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 let label = ui.create(WidgetKind::Label, Some("idle"))?;
 let proxy = ui.task_proxy();                       // Send handle for workers
@@ -238,7 +238,7 @@ a platform watcher behind the same `WatcherSource` trait when you want immediacy
 The B-712 foundation in `examples/common/log_viewer/` tests bounded entry
 storage and worker queues, explicit drop counts, partial UTF-8 lines,
 generation rejection, pause/resume and cancellation with real temporary
-files. `apps/nrg-examples/tests/log_viewer.rs` includes a 10,000-entry burst and Mock selection
+files. `apps/native-gui-examples/tests/log_viewer.rs` includes a 10,000-entry burst and Mock selection
 and clipboard workflows.
 
 This is not yet a native live-tail application. A top-row anchor cannot tell
@@ -295,8 +295,8 @@ the design:
    idle timer → serialize → background write → status on failure. Keep widget
    access entirely on the UI thread.
 
-*Sources:* `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` (`task_proxy`, `drain_task_commands`),
-`crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs` (wake hooks), `examples/gui_background_tasks.rs`,
+*Sources:* `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` (`task_proxy`, `drain_task_commands`),
+`crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs` (wake hooks), `examples/gui_background_tasks.rs`,
 `examples/mock_background_tasks.rs`, `examples/gui_process_monitor.rs`,
 `examples/mock_process_monitor.rs`.
 

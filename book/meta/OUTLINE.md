@@ -103,7 +103,7 @@ Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829)
 platform-specific contributor setup guidance,
 GTK Calendar documentation (B-722/B-725), GTK worker-task wake behavior (B-686),
 Cocoa unsafe-site checker documentation (B-687), the CAP-026 implementation-status reconciliation,
-proposed nrg Assurance service-model,
+proposed Native GUI Assurance service-model,
 founder operating-plan, and donation-guidance updates,
 the visual widget-reference polish and Cocoa evidence
 refresh (B-695), the Cocoa and test-matrix synchronization (B-665),

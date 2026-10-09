@@ -1,8 +1,8 @@
 # Doctoral Defense Examination — *The Native Contract*
 
-## Manuscript: *The Native Contract — Building cross-platform desktop applications in Rust with nrg*
+## Manuscript: *The Native Contract — Building cross-platform desktop applications in Rust with Native GUI*
 
-**Candidate:** The nrg book maintainers
+**Candidate:** The Native GUI book maintainers
 **Date of Defense:** September 14, 2026
 **Institution:** Department of Computer Science, Systems Programming Division
 **Degree Sought:** Doctor of Philosophy in Computer Science (Technical Documentation track)
@@ -24,7 +24,7 @@
 
 ## I. Manuscript Abstract
 
-> This manuscript documents `nrg`, a compile-time backend-polymorphic GUI
+> This manuscript documents `Native GUI`, a compile-time backend-polymorphic GUI
 > library for Rust, as a maintained technical book. The central claim is that a
 > library whose architecture is an explicit contract deserves documentation shaped
 > by that contract: the book teaches the shared model first, opens the seam second,
@@ -36,7 +36,7 @@
 > `meta/STYLE.md` conventions, `meta/SOURCES.md` chapter-to-source mapping, and
 > `meta/polish-log.md` revision history including a completed 20-pass cadence). It is
 > plain Markdown, mdBook-compatible in layout, and versioned against the library
-> snapshot it documents (`nrg 0.1.1`).
+> snapshot it documents (`Native GUI 0.1.1`).
 >
 > Every chapter carries a problem statement, a Summary, verifiable Try-it exercises,
 > and a Sources line. Capability claims are graded with the repository's evidence
@@ -159,10 +159,10 @@ maintenance cost without reader benefit at this scale.
 
 **Q4.1 (Prof. Tanaka).** Is the library's public surface fully represented?
 
-**Assessment.** The board audited `crates/nrg/src/lib.rs` exports against chapter coverage:
+**Assessment.** The board audited `crates/native-gui/src/lib.rs` exports against chapter coverage:
 widgets, events, menus, error, app, routes, bindings, state, declarative, focus,
 access, theme, artprov, async, properties, advanced — all covered. One module is
-*absent from the manuscript entirely*: **`crates/nrg-core/src/i18n.rs`** (CAP-003; locale fallback
+*absent from the manuscript entirely*: **`crates/native-gui-core/src/i18n.rs`** (CAP-003; locale fallback
 chains, CLDR-lite plurals, portable number/date formatting, runtime locale switch,
 plus the `mock_i18n` walkthrough). *Finding BD-04 (Major):* a public capability with
 a shipped example that the book never mentions. **Remediation R-2** adds a
@@ -206,7 +206,7 @@ sentence now matches reality.
 | BD-01 | Major | Scope | Draft at ≈220 pp of the ≈500-page first-edition target | `meta/OUTLINE.md` totals | R-9 + B-377 (expansion program) |
 | BD-02 | Major | Verification | ~150 Rust samples never compiled; drift risk | `meta/STYLE.md` sample rules | R-6 policy + B-378 (harness spike) |
 | BD-03 | Major | Format claim | `mdbook serve book` claim unexecutable (no `book.toml`) | `book/README.md` | **Applied** (R-1) |
-| BD-04 | Major | Coverage | `crates/nrg-core/src/i18n.rs` + `mock_i18n` absent from the manuscript | `crates/nrg/src/lib.rs` exports | **Applied** (R-2) |
+| BD-04 | Major | Coverage | `crates/native-gui-core/src/i18n.rs` + `mock_i18n` absent from the manuscript | `crates/native-gui/src/lib.rs` exports | **Applied** (R-2) |
 | BD-05 | Major | Tooling | No automated book checks or CI wiring | repo checker precedent | **Applied** (R-3) |
 | BD-06 | Minor | Evidence | Working-set figures read as two claims across ch. 1/26 | ch. 1, ch. 26 | **Applied** (R-4) |
 | BD-07 | Minor | Pedagogy | Two part intros materially thinner than peers | Part I/VI intros | **Applied** (R-5) |

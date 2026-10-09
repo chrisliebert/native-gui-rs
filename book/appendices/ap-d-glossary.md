@@ -4,7 +4,7 @@ Terms used across the book, the repository, and the backlog. Where a term has a
 canonical definition in code or docs, the source is named.
 
 **App core** — The backend-agnostic module holding an application's state and rules
-(`examples/common/<app>_core.rs`), with no `nrg` dependency. See the core +
+(`examples/common/<app>_core.rs`), with no `Native GUI` dependency. See the core +
 shell + twin pattern (Chapter 6).
 
 **App shell** — The thin native entry point (`gui_<app>.rs`) that builds widgets and
@@ -14,7 +14,7 @@ translates events; contains no business rules.
 (Win32, GTK4, Cocoa, Mock). "Lane" is the project's word for the same concept in
 process contexts ("the GTK lane").
 
-**Bindings** — `crates/nrg-core/src/bindings.rs`: change-only widget writers (`text`, `checked`,
+**Bindings** — `crates/native-gui-core/src/bindings.rs`: change-only widget writers (`text`, `checked`,
 `value`, `enabled`, `rows`) with write/skip counters. One-way (model → widget) by
 design (Chapter 7).
 
@@ -87,7 +87,7 @@ blocked `wait_event` when a worker posts (`B-149`) (Chapter 15).
 **Zero-write idle** — The invariant that an idle render performs no widget writes;
 asserted in tests (`B-016`) (Chapters 8, 27).
 
-*Sources:* `crates/nrg/src/lib.rs` exports, `docs/README.md`, `AGENTS.md`, `docs/backlog.md`,
+*Sources:* `crates/native-gui/src/lib.rs` exports, `docs/README.md`, `AGENTS.md`, `docs/backlog.md`,
 plus the chapters named inline.
 
 **See also:** Appendix E (further reading), Appendix C (the matrices).

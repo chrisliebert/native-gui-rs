@@ -168,7 +168,7 @@ the existing Cancel action. See the concrete flow in
 
 The colour picker (`ColorDialog`) and font picker (`FontDialog`) families are the
 next native productivity controls on the roadmap (`docs/roadmaps/widget-expansion-roadmap.md`
-sections 12–14). Their *data* layer landed first, in `crates/nrg-core/src/pickers.rs`, because
+sections 12–14). Their *data* layer landed first, in `crates/native-gui-core/src/pickers.rs`, because
 preferences must validate and round-trip identically on every lane no matter which
 native dialog eventually presents them:
 
@@ -332,7 +332,7 @@ tokens, not as dialog choreography.
   tokens match answers to requests; the call never blocks.
 - Prompts use a create-once window with `TextInput` + buttons; show/hide, don't
   create/destroy per use.
-- The `ColorDialog`/`FontDialog` data foundation (`crates/nrg-core/src/pickers.rs`) round-trips and
+- The `ColorDialog`/`FontDialog` data foundation (`crates/native-gui-core/src/pickers.rs`) round-trips and
   validates preferences (`Rgba`, `FontDescriptor`, `FontEffects`, the 16-entry
   palette cap, the shared size clamp); both widgets also ship with the
   preview/accept/cancel event contract and a deterministic Mock, while the native
@@ -354,8 +354,8 @@ tokens, not as dialog choreography.
    `gui_file_manager.rs`) and describe in one sentence how the two-confirm sequence
    maps onto the token mechanism.
 
-*Sources:* `crates/nrg-core/src/ui.rs` (`show_confirm_dialog`, close guard, choosers, alerts),
-`crates/nrg-core/src/events.rs` (`DialogResponse`, `CloseRequested`), `examples/gui_widget_file_chooser_dialog.rs`,
+*Sources:* `crates/native-gui-core/src/ui.rs` (`show_confirm_dialog`, close guard, choosers, alerts),
+`crates/native-gui-core/src/events.rs` (`DialogResponse`, `CloseRequested`), `examples/gui_widget_file_chooser_dialog.rs`,
 `examples/gui_widget_alert_dialog.rs`, `examples/common/file_manager_ops.rs`,
 `docs/reference/widget-reference.md`.
 

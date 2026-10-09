@@ -2,7 +2,7 @@
 
 Desktop applications handle user-controlled files, text, persisted settings, and
 native operating-system resources. This chapter gives you a practical way to
-reason about those boundaries when building with *nrg*: what the
+reason about those boundaries when building with *Native GUI*: what the
 shared Rust model can guarantee, what remains the application's responsibility,
 and where a native backend or the host operating system changes the threat
 model.
@@ -202,6 +202,6 @@ library.
    example and identify which messages may be dropped and which must complete.
 
 *Sources:* `docs/quality/v1-security-and-sbom-audit.md`,
-`docs/quality/safety-evidence.md`, `scripts/safety_evidence.sh`, `crates/nrg-core/src/ui.rs`,
-`crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/declarative.rs`, `crates/nrg-core/src/async_ui.rs`,
+`docs/quality/safety-evidence.md`, `scripts/safety_evidence.sh`, `crates/native-gui-core/src/ui.rs`,
+`crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/declarative.rs`, `crates/native-gui-core/src/async_ui.rs`,
 `examples/common/file_manager_core.rs`.

@@ -81,37 +81,37 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo nextest run --profile ci
 
-      # B-880: `crates/native-gui-core` is not in the workspace `default-members`, so
+      # B-880: `crates/nrg-core` is not in the workspace `default-members`, so
       # `cargo nextest run` (and plain `cargo test`) never compile its own test
       # targets — the in-crate `#[cfg(test)]` modules silently rotted after the
-      # Mock backend moved out to `native-gui-mock`. Type-check every native-gui-core target
+      # Mock backend moved out to `nrg-mock`. Type-check every nrg-core target
       # (unit, integration, and example) with every feature, so the
       # feature-gated modules (`property-grid`, ...) cannot go dark again.
-      - name: Check native-gui-core test targets (B-880)
+      - name: Check nrg-core test targets (B-880)
         if: matrix.backend == 'mock'
-        run: cargo check -p native-gui-core --all-targets --all-features
+        run: cargo check -p nrg-core --all-targets --all-features
 
-      # B-912: `crates/native-gui-core` is excluded from default-members, so `cargo
+      # B-912: `crates/nrg-core` is excluded from default-members, so `cargo
       # test` / nextest never execute its 333 unit + 9 doctest = 342 tests.
       # The existing check (B-880) only compiles. Add explicit test execution
       # on all three OS runners (Mock cells cover the full suite; native cells
       # add cross-compilation coverage for doctests and cfg(test) modules).
-      - name: Run native-gui-core tests (B-912)
+      - name: Run nrg-core tests (B-912)
         if: matrix.backend == 'mock' || matrix.backend == 'gtk' || matrix.backend == 'win32' || matrix.backend == 'cocoa'
-        run: cargo test -p native-gui-core --all-features
+        run: cargo test -p nrg-core --all-features
 
-      # B-887: `apps/native-gui-builder` is a workspace member but not a
+      # B-887: `apps/nrg-builder` is a workspace member but not a
       # `default-members` entry, so `cargo nextest run` and `cargo clippy
       # --all-targets` never compile it -- commit 9c14dea shipped a builder
-      # that failed with 9x E0433 and only an accidental `native-gui-examples`
+      # that failed with 9x E0433 and only an accidental `nrg-examples`
       # dependency edge exposed it. Check the crate's targets explicitly.
-      - name: Check native-gui-builder targets (B-887)
+      - name: Check nrg-builder targets (B-887)
         if: matrix.backend == 'mock'
-        run: cargo check -p native-gui-builder --all-targets
+        run: cargo check -p nrg-builder --all-targets
 
-      - name: Run native-gui-builder tests (B-930)
+      - name: Run nrg-builder tests (B-930)
         if: matrix.backend == 'mock'
-        run: cargo test -p native-gui-builder
+        run: cargo test -p nrg-builder
 
       # Backlog B-328 / DEFENSE-003: the cores under `examples/common/` carry
       # their own unit tests (wysiwyg editor, file manager, paint engine, photo
@@ -143,7 +143,7 @@ jobs:
         if: matrix.backend != 'mock' && matrix.backend != 'gtk'
         run: cargo nextest run --profile ci --no-default-features --features ${{ matrix.features }}
 
-      # B-865: `crates/native-gui-win32` is not in the workspace `default-members`, so
+      # B-865: `crates/nrg-win32` is not in the workspace `default-members`, so
       # `cargo nextest run` (and the Mock cells' plain `cargo test`) never
       # compile or execute its unit tests. Run them explicitly on the Windows
       # cell. They stay out of `default-members` because the crate is
@@ -151,7 +151,7 @@ jobs:
       # windows, GDI brushes, and `WindowFromPoint` hit-testing.
       - name: Run Win32 backend unit tests (B-865)
         if: matrix.backend == 'win32'
-        run: cargo test -p native-gui-win32 --lib
+        run: cargo test -p nrg-win32 --lib
 
       # RBE-002 / B-463: the Cocoa cell's headless suite (widget-creation
       # metadata, setter kind-guards, and Objective-C target/delegate to
@@ -447,8 +447,8 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Cache cargo artifacts
         uses: Swatinem/rust-cache@v2
-      - name: Test native-gui-mcp (protocol, tools, parsing, concurrency)
-        run: cargo test -p native-gui-mcp
+      - name: Test ngrs-mcp (protocol, tools, parsing, concurrency)
+        run: cargo test -p ngrs-mcp
       - name: Smoke the stdio session end to end
         run: python3 scripts/mcp_stdio_smoke.py
       - name: Validate the shared backlog through the MCP tool
@@ -457,7 +457,7 @@ jobs:
           import json, subprocess, sys
 
           result = subprocess.run(
-              ["cargo", "run", "--quiet", "-p", "native-gui-mcp", "--", "--tool", "backlog_validate"],
+              ["cargo", "run", "--quiet", "-p", "ngrs-mcp", "--", "--tool", "backlog_validate"],
               capture_output=True,
               text=True,
               check=True,

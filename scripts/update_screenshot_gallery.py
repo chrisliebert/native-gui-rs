@@ -29,8 +29,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 DOCS_DIR = ROOT_DIR / "docs"
 SCREENSHOTS_DIR = DOCS_DIR / "screenshots"
 EXAMPLES_DIR = (
-    (ROOT_DIR / "apps" / "nrg-examples" / "examples")
-    if (ROOT_DIR / "apps" / "nrg-examples" / "examples").is_dir()
+    (ROOT_DIR / "apps" / "native-gui-examples" / "examples")
+    if (ROOT_DIR / "apps" / "native-gui-examples" / "examples").is_dir()
     else (ROOT_DIR / "examples")
 )
 
@@ -790,10 +790,10 @@ def generate_gallery_section(manifest: Dict[str, Any], section: str) -> str:
         twin = mock_twin_for(ex_id)
         label = entry["title"] if category == "application" else f"`{ex_id}`"
         # Links are emitted into docs/examples-index.md, so the relative depth
-        # is ../apps/nrg-examples/examples/... . The root `examples/` is an
+        # is ../apps/native-gui-examples/examples/... . The root `examples/` is an
         # untracked junction, so emitting a root-relative link would break on a
         # clean clone (B-864, regressing B-863).
-        source = f"[{label}](../apps/nrg-examples/examples/{ex_id}.rs)"
+        source = f"[{label}](../apps/native-gui-examples/examples/{ex_id}.rs)"
         if category == "application":
             row = [source, f"`{ex_id}`", f"`{twin}`" if twin else "—"]
         else:
@@ -845,7 +845,7 @@ SHOWCASE_DIR = DOCS_DIR / "showcase"
 GENERATED_NOTE = (
     "> **Generated file — never hand-edit.** Regenerate with "
     "`python scripts/update_screenshot_gallery.py`; the action list comes from "
-    "`docs/screenshots/showcase.json`, which `apps/nrg-examples/tests/showcase_tours.rs` keeps in sync."
+    "`docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync."
 )
 
 
@@ -873,7 +873,7 @@ def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
         "",
         GENERATED_NOTE,
         "",
-        "How it works: each app declares a *tour* (`apps/nrg-examples/examples/common/showcase_<app>.rs`),",
+        "How it works: each app declares a *tour* (`apps/native-gui-examples/examples/common/showcase_<app>.rs`),",
         "an ordered list of steps that dispatch the same `UiEvent`s a user would. The headless suite",
         "replays every step on Mock, checks its expected result, and fails when a menu item or button",
         "has no step. Native lanes replay one step per launch (`NGRS_SHOWCASE_STEP=<id>`) and capture it:",
@@ -895,7 +895,7 @@ def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
             "",
             GENERATED_NOTE,
             "",
-            f"Example: [`{app_id}`](../../apps/nrg-examples/examples/{app_id}.rs). "
+            f"Example: [`{app_id}`](../../apps/native-gui-examples/examples/{app_id}.rs). "
             f"Start any action directly with `NGRS_SHOWCASE_STEP=<id> cargo run --features <backend> --example {app_id}`.",
             "",
             f"**Sample data.** {app['sample_data']}",
@@ -1014,7 +1014,7 @@ def verify_gallery_and_manifest(
                 if entry.get("category") in INDEX_SECTIONS.values()
             )
             resolved_source_links = 0
-            for rel_path in re.findall(r"\]\((\.\./apps/nrg-examples/examples/[^)\s]+\.rs)\)", text):
+            for rel_path in re.findall(r"\]\((\.\./apps/(?:nrg|native-gui)-examples/examples/[^)\s]+\.rs)\)", text):
                 resolved_source_links += 1
                 if not (examples_index_md_path.parent / rel_path).resolve().is_file():
                     errors.append(f"Examples index references a missing example: {rel_path}")

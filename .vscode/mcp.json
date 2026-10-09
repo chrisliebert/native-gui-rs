@@ -8,7 +8,7 @@
     "nrg": {
       "type": "stdio",
       "command": "cargo",
-      "args": ["run", "--quiet", "-p", "ngrs-mcp"],
+      "args": ["run", "--quiet", "-p", "native-gui-mcp"],
       "cwd": "${workspaceFolder}"
     }
   }

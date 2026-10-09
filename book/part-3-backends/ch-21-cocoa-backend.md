@@ -5,7 +5,7 @@ chapter treats that as the engineering fact it is. What exists: a working `Macos
 behind the `cocoa-backend` Cargo feature running on real Mac hardware (71 of the 73
 matrix examples have window-scoped Retina captures after B-976; the two Vulkan
 cells are explicitly unsupported), powered by a modern
-`objc2` runtime (B-632), live AppKit contract tests (`crates/nrg/tests/cocoa_contracts.rs`), an automatic
+`objc2` runtime (B-632), live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), an automatic
 container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
 that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
 What remains in development: direct GPU surfaces,
@@ -44,20 +44,20 @@ not show.**
 
 ```mermaid
 flowchart TD
-    subgraph Shared["Backend Agnostic Model (crates/nrg-core)"]
+    subgraph Shared["Backend Agnostic Model (crates/native-gui-core)"]
         UI["Ui<MacosBackend>"]
         SPEC["WidgetSpec & WidgetKind"]
         EVQ["UiEvent Queue"]
     end
 
-    subgraph CocoaLane["Cocoa Backend (crates/nrg-cocoa/src/lib.rs)"]
+    subgraph CocoaLane["Cocoa Backend (crates/native-gui-cocoa/src/lib.rs)"]
         MB["MacosBackend"]
         PUMP["pump_native_events()"]
         BRIDGED["Thread-Local BRIDGED_EVENTS"]
         BRIDGES["ObjC Bridges:
         - NRGActionTarget
-        - NRGWindowDelegate
-        - NRGTableBridge
+        - NativeGuiWindowDelegate
+        - NativeGuiTableBridge
         - NRGAppearanceObserver"]
     end
 
@@ -68,7 +68,7 @@ flowchart TD
         - NSWindow, NSButton, NSTextField
         - NSSlider, NSStepper, NSProgressIndicator
         - NSScrollView + NSTableView / NSOutlineView
-        - NRGCanvasView (drawRect:)"]
+        - NativeGuiCanvasView (drawRect:)"]
         NOTIF["NSDistributedNotificationCenter"]
     end
 
@@ -90,10 +90,10 @@ The operational reality of the backend is summarized in Table 21.1:
 
 | Aspect | State | Backlog Anchor |
 |---|---|---|
-| Backend module | `crates/nrg-cocoa/src/lib.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
+| Backend module | `crates/native-gui-cocoa/src/lib.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
 | Dependencies | `objc2 = "0.6.4"`, `objc2-foundation = "0.3.2"`, `objc2-app-kit = "0.3.2"` (migrated in `B-632`; deprecated `cocoa`/`objc` removed) | `B-150`, `B-632` |
 | Widget coverage | Cocoa core and collection controls map to native views; support remains capability-specific, with current gaps listed in the testing matrix | `MATRIX-007`, `B-719` |
-| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/nrg/tests/cocoa_contracts.rs`), and 71/73 screenshot examples captured | `MATRIX-007`, `B-645`, `B-976` |
+| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), and 71/73 screenshot examples captured | `MATRIX-007`, `B-645`, `B-976` |
 | Parity gate | Core verified on Apple Silicon; two Vulkan cells remain unsupported, and screenshot presence does not prove all shared capabilities | `MATRIX-007`, `B-976`, `B-719` |
 | Documentation | `docs/platforms/macos.md` (normative spec, AppKit mappings, test plan, bounty ledger) | `B-152` |
 
@@ -124,7 +124,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 
 | `WidgetKind` | Native AppKit Control | Key Configuration & Selectors | Operational Notes |
 |---|---|---|---|
-| `Window` | `NSWindow` | `initWithContentRect:styleMask:backing:defer:` (`Titled`, `Closable`, `Miniaturizable`, `Resizable`) | Sets `setReleasedWhenClosed:NO`; wires `NRGWindowDelegate` for close and resize notifications. |
+| `Window` | `NSWindow` | `initWithContentRect:styleMask:backing:defer:` (`Titled`, `Closable`, `Miniaturizable`, `Resizable`) | Sets `setReleasedWhenClosed:NO`; wires `NativeGuiWindowDelegate` for close and resize notifications. |
 | `Container` | `NSView`; wrapped by `NSScrollView` when scrolling is enabled | `setDocumentView:`, axis-specific scroller policies | Keeps the container as the document view; its extent follows child frames while the shared top-left frame model is retained. |
 | `Button` | `NSButton` | `setBezelStyle:NSRoundedBezelStyle` | Wires `NRGActionTarget` with `nrgHandleAction:` to emit `UiEvent::Clicked`. |
 | `Checkbox` | `NSButton` | `setButtonType:NSButtonTypeSwitch` (3) | Translates boolean state to `NSControlStateValueOn` (1) / `Off` (0). |
@@ -137,7 +137,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `ProgressBar` | `NSProgressIndicator` | `setIndeterminate:NO`, `setMinValue:0.0`, `setMaxValue:100.0` | Determinate progress bar; animated via `setDoubleValue:`. |
 | `ComboBox` | `NSComboBox` | `setNumberOfVisibleItems:10`, `addItemWithObjectValue:` | Dropdown combo selector; populates items from `data_list_items`. |
 | `Tabs` | `NSTabView` | `addTabViewItem:`, `selectTabViewItemAtIndex:` | Tabbed notebook; child containers added via `attach_view` become page views. The selected index is bounds-checked against `numberOfTabViewItems` before the send, because an out-of-range index raises an uncatchable `NSRangeException` (B-1017); if you set a page index, attach that page first. |
-| `Image` | `NRGImageView` (`NSImageView`) | `setImageScaling:`, custom `drawRect:` for `Cover`, `addGestureRecognizer:` | Custom subclass with click/double-click gesture recognizers; `Cover` uses a centered source crop. |
+| `Image` | `NativeGuiImageView` (`NSImageView`) | `setImageScaling:`, custom `drawRect:` for `Cover`, `addGestureRecognizer:` | Custom subclass with click/double-click gesture recognizers; `Cover` uses a centered source crop. |
 | `DatePicker` | `NSDatePicker` | `setDateValue:`, `NSDateFormatter ("yyyy-MM-dd")` | Calendar/text date input formatted according to ISO 8601 strings. |
 | `LinkLabel` | `NSButton` | `setBordered:NO`, `setAttributedTitle:` | Unbordered button with link color and underline (B-651); clicks resolve URL from registry and emit `UiEvent::LinkActivated`. |
 | `Separator` | `NSBox` | `setBoxType:NSBoxSeparator` (2) | Standard horizontal dividing rule. |
@@ -146,11 +146,11 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `FileChooserDialog` | `NSButton` → `NSOpenPanel` | `runModal`, `setCanChooseFiles:`, `setCanChooseDirectories:` | Button triggers modal `NSOpenPanel` / `NSSavePanel`; emits `SelectionChanged`. |
 | `AlertDialog` | `NSButton` → `NSAlert` | `setAlertStyle:`, `addButtonWithTitle:`, `runModal` | Button triggers modal alert dialog; styled according to `AlertLevel`. |
 | `Toolbar` | `NSView` + `NSToolbar` | `[window setToolbar:]`, `NSToolbarDelegate` | Window-owned toolbar; view serves as layout anchor, and tool icons use the shared Cocoa stock-art resolver (SF Symbols with named-image fallbacks); text-only tools get a titled bezel (B-651). |
-| `Canvas` | `NRGCanvasView` (`NSView`) | `isFlipped:YES`, `drawRect:`, `acceptsFirstResponder:YES` | Custom retained-mode drawing view; renders `CanvasScene` and `CanvasSurface`. |
-| `ListView` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Single-column list with selection and drag/drop support. |
-| `DataList` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
+| `Canvas` | `NativeGuiCanvasView` (`NSView`) | `isFlipped:YES`, `drawRect:`, `acceptsFirstResponder:YES` | Custom retained-mode drawing view; renders `CanvasScene` and `CanvasSurface`. |
+| `ListView` | `NSScrollView` + `NSTableView` | Driven by `NativeGuiTableBridge` (`NSTableViewDataSource`) | Single-column list with selection and drag/drop support. |
+| `DataList` | `NSScrollView` + `NSTableView` | Driven by `NativeGuiTableBridge` (`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
 | `DataGrid` | `NSScrollView` + `NSTableView` | `setGridStyleMask:NS_TABLE_GRID_LINES`, `setHasHorizontalScroller:YES` | Tabular data grid with string matrix or virtual `DataGridModel`. |
-| `TreeView` | `NSScrollView` + `NSOutlineView` | Driven by `NRGTableBridge` (`NSOutlineViewDataSource`) | Hierarchical outline view with expandable tree nodes and node identities; indented `text` builds the tree when no `tree_items` are given, and the outline starts fully expanded (B-650). |
+| `TreeView` | `NSScrollView` + `NSOutlineView` | Driven by `NativeGuiTableBridge` (`NSOutlineViewDataSource`) | Hierarchical outline view with expandable tree nodes and node identities; indented `text` builds the tree when no `tree_items` are given, and the outline starts fully expanded (B-650). |
 | `VulkanCanvas` | *None* | *Returns typed error* | Reports no `vulkan_surface` capability and returns `Err(GuiError::UnsupportedCapability("vulkan_surface"))`; native fallback and Metal remain planned. |
 | `ColorDialog` | `NSButton` + shared `NSColorPanel` | Button target-action opens the panel; panel `changeColor:` | Push button that opens the shared color panel. Emits live `ColorChanged`, then exactly one `ColorSelected` when the panel closes (`Some` if edited, else `None`) (B-691). |
 | `FontDialog` | `NSButton` + shared `NSFontPanel` | Button target-action opens the panel; `changeFont:` | Push button that opens the shared font panel. Emits live `FontChanged` (size clamped), then exactly one `FontSelected` when the panel closes (B-691). |
@@ -177,17 +177,17 @@ classes via `objc::declare::ClassDecl`.
      looks up registered target URLs and emits `UiEvent::LinkActivated`. For file dialogs,
      launches `NSOpenPanel` and emits `UiEvent::SelectionChanged`.
    - `nrgHandleImageActivated:(id)sender`: Invoked by a double-click gesture recognizer on an
-     `NRGImageView`, emitting `UiEvent::Activated { widget_id, index: None }`.
+     `NativeGuiImageView`, emitting `UiEvent::Activated { widget_id, index: None }`.
    - `validateToolbarItem:(id)item -> BOOL`: Evaluates dynamic toolbar item enablement based on
      the internal `ToolbarWiring` registry.
 
-2. **`NRGWindowDelegate`**:
+2. **`NativeGuiWindowDelegate`**:
    Inherits from `NSObject`. Conforms to `NSWindowDelegate`:
    - `windowWillClose:(id)notification`: Reads `nrgWidgetId` ivar and posts `UiEvent::WindowClosed`.
    - `windowDidResize:(id)notification`: Reads the new window content frame bounds and posts
      `UiEvent::WindowResized { widget_id, width, height }`.
 
-3. **`NRGTableBridge`**:
+3. **`NativeGuiTableBridge`**:
    The workhorse for collection widgets (`ListView`, `DataList`, `DataGrid`, `TreeView`).
    Implements both `NSTableViewDataSource` / `NSTableViewDelegate` and
    `NSOutlineViewDataSource` / `NSOutlineViewDelegate`:
@@ -198,7 +198,7 @@ classes via `objc::declare::ClassDecl`.
    - `outlineView:numberOfChildrenOfItem:` / `outlineView:child:ofItem:` / `outlineView:isItemExpandable:`:
      Walks flattened hierarchical tree forests.
    - `tableView:pasteboardWriterForRow:` / `acceptDrop:`: Implements inter-row drag and drop via
-     custom `rs.nrg.table-row` pasteboard items.
+     custom `rs.nativegui.table-row` pasteboard items.
 
 4. **`NRGAppearanceObserver`**:
    Observes distributed system notifications (`AppleInterfaceThemeChangedNotification`). Reads
@@ -321,7 +321,7 @@ leaks or catastrophic segmentation faults.
 
 In AppKit, `NSControl::setTarget:`, `NSWindow::setDelegate:`, `NSTableView::setDataSource:`, and
 `NSTableView::setDelegate:` **do not retain** their assigned objects. They store weak or raw
-pointers. If the Rust backend creates an `NRGActionTarget` or `NRGTableBridge` and immediately
+pointers. If the Rust backend creates an `NRGActionTarget` or `NativeGuiTableBridge` and immediately
 allows it to fall out of scope, AppKit is left holding a dangling pointer. The next user click
 will invoke a method on freed memory, crashing the process with `EXC_BAD_ACCESS`.
 
@@ -420,9 +420,9 @@ fn apply_frame(&mut self, widget_id: WidgetId) {
 
 ### 6.2 Flipped Canvas Views
 
-For the retained vector `Canvas` (`NRGCanvasView`), computing Y-inversion for every primitive
+For the retained vector `Canvas` (`NativeGuiCanvasView`), computing Y-inversion for every primitive
 path, line, and bezier arc would introduce substantial runtime overhead and complicate text
-rendering. Instead, `NRGCanvasView` overrides AppKit's `isFlipped` selector:
+rendering. Instead, `NativeGuiCanvasView` overrides AppKit's `isFlipped` selector:
 
 ```rust
 extern "C" fn canvas_is_flipped(_this: &Object, _cmd: Sel) -> BOOL {
@@ -444,7 +444,7 @@ vertically rather than side-by-side, empty scrollable views visually dissolved a
 window background, and compound controls like spin boxes lacked an input field.
 
 The backend resolves these gaps with a set of modular convergence mechanisms implemented in
-`crates/nrg-cocoa/src/lib.rs`:
+`crates/native-gui-cocoa/src/lib.rs`:
 
 ### 7.1 Automatic Container Flow Layout (`plan_flow`)
 
@@ -513,7 +513,7 @@ To restore native affordances:
 - The backend configures `[scroll_view setBorderType:NSBezelBorder]` across all collection scroll
   views and multi-line text areas. This applies the standard subtle macOS inset border used in
   native AppKit applications.
-- For `Canvas` (`NRGCanvasView`), drawing a hard bezel would interfere with custom drawing contexts.
+- For `Canvas` (`NativeGuiCanvasView`), drawing a hard bezel would interfere with custom drawing contexts.
   Instead, the backend applies an `NSShadow` soft document page drop shadow, adopting macOS
   Preview's document idiom to delineate canvas boundaries without mutating a single pixel of the
   underlying drawing buffer.
@@ -559,7 +559,7 @@ text instead of an explicit `TreeItem` graph:
 ### 7.7 Shared Taffy Layout Invariants (B-657)
 
 In parallel with Cocoa-specific fixes, Wave 6 established two core invariants in the shared Taffy
-layout engine (`crates/nrg-core/src/ui.rs`):
+layout engine (`crates/native-gui-core/src/ui.rs`):
 - **Dynamic Visibility Pruning**: When a widget is hidden (`Ui::hide` or `set_visible(false)`),
   its style in Taffy is updated to `display: Display::None`, and `Ui::compute_layout` clamps its
   bounding box to `(0, 0)`. Hidden controls consume zero layout volume and cause zero displacement
@@ -595,14 +595,14 @@ objc2-app-kit = { version = "0.3.2", features = [
 2. **Automatic ARC Integration**: Modern `Retained<T>` references replace manual `retain`/`release`
    memory management. Reference counts are tracked by Rust's RAII drop semantics, preventing
    leaks and dangling pointers across FFI boundaries.
-3. **Zero Shared API Leakage**: The migration is strictly internal to `crates/nrg-cocoa/src/lib.rs`.
+3. **Zero Shared API Leakage**: The migration is strictly internal to `crates/native-gui-cocoa/src/lib.rs`.
    The `Ui<B>` manager, `WidgetSpec`, and public application surfaces remain 100% backend-agnostic.
 4. **Rust 2024 Readiness**: Eliminates deprecated macro expansions and lint warnings, compiling
    with clean zero-warning builds under `cargo clippy --all-targets --features cocoa-backend -- -D warnings`.
 
 ### 8.2 Reviewing unsafe AppKit boundaries
 
-Each `unsafe` block and `unsafe impl` in `crates/nrg-cocoa/src/lib.rs` has an adjacent
+Each `unsafe` block and `unsafe impl` in `crates/native-gui-cocoa/src/lib.rs` has an adjacent
 `// SAFETY:` comment. The focused `scripts/check_safety_comments.py` checker enforces
 that placement and self-tests its detection rules; it does not prove the argument
 correct. Review each call against its actual invariants: main-thread affinity, object
@@ -736,7 +736,7 @@ cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D 
   guarantees type safety, correct signatures, and SDK symbol resolution.
 - **`L1`/`L2` CI Headless**: Runs on GitHub Actions `macos-latest` runners (`MATRIX-007`). Runs
   headless tests, verifies class declarations, and exercises memory bridges.
-- **`L3` Live Contract Verification**: Runs on live macOS hardware via `crates/nrg/tests/cocoa_contracts.rs`,
+- **`L3` Live Contract Verification**: Runs on live macOS hardware via `crates/native-gui/tests/cocoa_contracts.rs`,
   asserting live `NSView` geometry, refusal taxonomy, outline hierarchies, and native affordances.
 - **`L4` Hardware & Screenshot Smoke**: Requires a physical Mac display or virtual window session
   (`scripts/capture_macos_screenshots.sh`). 71 of the 73 examples have verified
@@ -749,12 +749,12 @@ in PR descriptions and backlog claims.
 
 ## Summary
 
-- The Cocoa backend (`crates/nrg-cocoa/src/lib.rs`) implements real AppKit controls behind the
+- The Cocoa backend (`crates/native-gui-cocoa/src/lib.rs`) implements real AppKit controls behind the
   optional `cocoa-backend` Cargo feature, powered by modern `objc2`.
 - Cocoa maps core and collection controls to authentic AppKit views; support is
   capability-specific, and unsupported surfaces remain explicit in `MATRIX-007`.
-- Event handling uses four registered Objective-C classes (`NRGActionTarget`, `NRGWindowDelegate`,
-  `NRGTableBridge`, `NRGAppearanceObserver`) that stage callbacks into a thread-local queue to
+- Event handling uses four registered Objective-C classes (`NRGActionTarget`, `NativeGuiWindowDelegate`,
+  `NativeGuiTableBridge`, `NRGAppearanceObserver`) that stage callbacks into a thread-local queue to
   prevent re-entrancy deadlocks.
 - All target and delegate references in AppKit are weak; `MacosBackend` explicitly manages and
   retains bridge objects in `NativeWidget` and `CollectionEntry`.
@@ -775,7 +775,7 @@ in PR descriptions and backlog claims.
 
 1. Run `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` on your host.
    Observe the clean compiler output and verify that all symbols resolve under modern `objc2`.
-2. In `crates/nrg-cocoa/src/lib.rs`, inspect `plan_flow` and `plan_split`. Trace how `FLOW_GAP` and
+2. In `crates/native-gui-cocoa/src/lib.rs`, inspect `plan_flow` and `plan_split`. Trace how `FLOW_GAP` and
    `dividerThickness` maintain consistent spacing across container reflows and split resizing.
 3. On a macOS host (or in CI under `MATRIX-007`), run `cargo test --features cocoa-backend --test cocoa_contracts`.
    Examine how `native_frame`, `native_link_styled`, and `native_has_boundary` probe live AppKit
@@ -783,8 +783,8 @@ in PR descriptions and backlog claims.
 
 ---
 
-*Sources:* `crates/nrg-cocoa/src/lib.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
-`docs/decisions/cap-026-gpu-surface-contract.md`, `crates/nrg/tests/cocoa_contracts.rs`,
+*Sources:* `crates/native-gui-cocoa/src/lib.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
+`docs/decisions/cap-026-gpu-surface-contract.md`, `crates/native-gui/tests/cocoa_contracts.rs`,
 `docs/quality/testing-matrix.md`, `.github/skills/macos-verify/SKILL.md`, `docs/backlog.md`
 (`MATRIX-007`, `B-150`, `B-152`, `B-178`, `B-179`, `B-190`, `B-440`, `B-463`, `B-632`,
 `B-645`, `B-650`, `B-651`, `B-652`, `B-653`, `B-654`, `B-655`, `B-656`, `B-657`).

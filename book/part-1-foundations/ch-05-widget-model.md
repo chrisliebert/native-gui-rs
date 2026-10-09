@@ -34,7 +34,7 @@ process (Chapter 23) rather than by accretion.
 | Tool strips | `Toolbar` |
 | Dialogs | `FileChooserDialog`, `AlertDialog`, `ColorDialog`, `FontDialog` |
 
-![Inventory of nrg widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)
+![Inventory of Native GUI widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)
 *Figure 5.1: The core widget vocabulary rendered as native OS controls (blog/widget-vocabulary).*
 
 For current per-kind options and captioned native previews, use the
@@ -53,7 +53,7 @@ default, and the accessibility defaults. `WidgetKind` derives `Serialize` and
 format (Chapter 32) stores kinds by these exact names.
 
 ```rust
-use nrg::WidgetKind;
+use native_gui::WidgetKind;
 
 let kinds = [WidgetKind::Button, WidgetKind::DataList, WidgetKind::Canvas];
 for kind in kinds {
@@ -103,7 +103,7 @@ implements the mapping.
 Two construction idioms exist. The fluent builders shine in tests and descriptions:
 
 ```rust
-use nrg::{Color, WidgetId, WidgetKind, WidgetSpec};
+use native_gui::{Color, WidgetId, WidgetKind, WidgetSpec};
 
 let spec = WidgetSpec::new(WidgetId(7), WidgetKind::DataList)
     .with_text("Recent files")
@@ -210,7 +210,7 @@ of them follows the same four-step shape. This is not a style preference; it is 
 mechanism that keeps four backends in step.
 
 ```rust
-// The shape, from crates/nrg-core/src/ui.rs:
+// The shape, from crates/native-gui-core/src/ui.rs:
 // 1. Find the widget                    → WidgetNotFound if absent
 // 2. Check the kind supports the setter → UnsupportedWidget("<op>") if not
 // 3. Update the shared spec field
@@ -292,18 +292,18 @@ deterministic Mock reference, and its `New`/`Open`/`Save` rows demonstrate the t
 display modes against real provider art.
 
 Step 2 reads the allowed kinds from one table, `WidgetProperty::applicable_kinds()`
-in `crates/nrg-core/src/widgets.rs` (B-380). The setter never spells out a `matches!` list of its
+in `crates/native-gui-core/src/widgets.rs` (B-380). The setter never spells out a `matches!` list of its
 own, and neither does a backend:
 
 ```rust
-// crates/nrg-core/src/ui.rs — the guard is a table lookup, not a kind list
+// crates/native-gui-core/src/ui.rs — the guard is a table lookup, not a kind list
 pub fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
     let spec = self.require_property(widget_id, WidgetProperty::SelectedIndex)?;
     spec.selected_index = Some(index);
     self.backend.set_selected_index(widget_id, index)
 }
 
-// crates/nrg-core/src/widgets.rs — the single source of truth (excerpt)
+// crates/native-gui-core/src/widgets.rs — the single source of truth (excerpt)
 WidgetProperty::SelectedIndex => &[
     WidgetKind::Tabs,
     WidgetKind::ComboBox,
@@ -317,7 +317,7 @@ What the pattern buys you:
 - **Fail fast, fail typed.** Calling `set_range` on a `Label` returns
   `UnsupportedWidget("set_range")` — you learn immediately, in tests, not visually
   on one platform months later.
-- **One table, every guard.** The applicability table in `crates/nrg-core/src/widgets.rs` is the only
+- **One table, every guard.** The applicability table in `crates/native-gui-core/src/widgets.rs` is the only
   place the allowed kinds live; `Ui` and each backend ask it
   (`WidgetSpec::ensure_property` or a native-widget helper) instead of repeating
   `matches!` lists, and the guard-matrix test keeps the two in lockstep (Chapter 24).
@@ -351,7 +351,7 @@ positional identity everywhere — is now part of the event model you inherit.
 Three defaults adapt automatically to the kind, and you should know they exist before
 you override them.
 
-- **Focusability.** `crates/nrg-core/src/focus.rs` defines which kinds participate in keyboard focus
+- **Focusability.** `crates/native-gui-core/src/focus.rs` defines which kinds participate in keyboard focus
   by default (buttons, inputs, lists yes; labels and separators no). The
   `WidgetSpec.focusable` field overrides per widget; `Ui::set_focusable` forwards the
   override so native traversal honors it. Chapter 9 covers the focus system.
@@ -389,7 +389,7 @@ form shows the whole vocabulary cooperating — labels for static text, inputs f
 values, toggles for booleans, a picker for enumerations, a container for structure:
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 fn build_settings<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = ui.create(WidgetKind::Window, Some("Preferences"))?;
@@ -472,7 +472,7 @@ container placement fields — and nothing platform-specific has been typed yet.
    reference) whether each is safe. (There may be none — the rule is exactly that
    strict.)
 
-*Sources:* `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` (create/attach/lifecycle/setters),
-`crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/access.rs`, `docs/reference/widget-reference.md`.
+*Sources:* `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs` (create/attach/lifecycle/setters),
+`crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/access.rs`, `docs/reference/widget-reference.md`.
 
 **Next:** [Part II — Building Applications](../part-2-building-applications/00-part-intro.md) →

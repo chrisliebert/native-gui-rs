@@ -50,7 +50,7 @@ round-trips, and *no claim of a full tree widget*.
 
 ## Step 1 — The shared model
 
-`crates/nrg-core/src/widgets.rs` gains the vocabulary. For the tree port: a public `TreeItem` type
+`crates/native-gui-core/src/widgets.rs` gains the vocabulary. For the tree port: a public `TreeItem` type
 and a `WidgetSpec` field.
 
 ```rust
@@ -85,7 +85,7 @@ Add the setter with the four-step pattern (Chapter 5): look up, guard the kind,
 update the field, forward.
 
 ```rust
-// crates/nrg-core/src/ui.rs
+// crates/native-gui-core/src/ui.rs
 pub fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
     let spec = self.require_property(widget_id, WidgetProperty::TreeItems)?;
     spec.tree_items = items.to_vec();
@@ -125,7 +125,7 @@ Mock's implementation is usually trivial — that is by design (the hard part is
 lanes):
 
 ```rust
-// crates/nrg-mock/src/lib.rs
+// crates/native-gui-mock/src/lib.rs
 fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
     // kind guard again (defense in depth), then store into the spec
 }
@@ -189,11 +189,11 @@ python scripts/check_example_coverage.py
 
 Three additions, all mandatory:
 
-1. **The canary.** `crates/nrg/tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show`
+1. **The canary.** `crates/native-gui/tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show`
    enumerates *every* `WidgetKind`; a new kind that is not added there fails the
    suite. This is the single most effective guard in the repository — forgetting a
    kind is a compile-or-test failure, not a discovery months later.
-2. **Model tests** (`crates/nrg-core/src/ui.rs` inline): positive path + `WidgetNotFound` +
+2. **Model tests** (`crates/native-gui-core/src/ui.rs` inline): positive path + `WidgetNotFound` +
    `UnsupportedWidget`, using `MockBackend::default()`.
 3. **Functional test for the new behavior**, e.g.
    `functional_tree_items_populate_on_mock`, exercising the real pipeline.
@@ -269,8 +269,8 @@ documentation language differ.
    and Chapter 13 of this book. Find one place where the first-cut caveat is missing;
    fix it via the book-update workflow.
 
-*Sources:* `.github/skills/add-widget/SKILL.md`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`,
-`crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`, `crates/nrg/tests/functional_flow.rs`, `crates/nrg/tests/gtk_contracts.rs`,
+*Sources:* `.github/skills/add-widget/SKILL.md`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`,
+`crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui/tests/functional_flow.rs`, `crates/native-gui/tests/gtk_contracts.rs`,
 `scripts/check_example_coverage.py`,
 `docs/roadmaps/widget-expansion-roadmap.md`, `docs/reference/widget-reference.md`.
 

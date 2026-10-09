@@ -28,9 +28,9 @@ coverage ledger) defines the editor in four layers, and the implementation follo
 them exactly:
 
 ```text
-apps/nrg-builder/src/wysiwyg/    the reusable core (the `nrg_builder` library)
+apps/native-gui-builder/src/wysiwyg/    the reusable core (the `nrg_builder` library)
     document.rs     DesignDocument, DesignNode, props, invariants
-    json.rs         versioned .ngrs-design.json load/save with validation
+    json.rs         versioned .native-gui-design.json load/save with validation
     commands.rs     Command enum, apply/invert, history
     interaction.rs  the pointer/keyboard state machine
     layout.rs       left-column proportional bounds & responsive reflow geometry
@@ -150,14 +150,14 @@ Desktop visual designers demand flexible multi-pane environments. The builder's 
 
 In early revisions of complex application shells, placing multiple collection controls into a single native container caused subtle, cross-platform visual collision bugs. Native container implementations on Win32, GTK4, and AppKit make different assumptions about parent scroll boundaries, child frame origins, and automatic layout passes. Statically hardcoding pixel heights or relying on loose vertical flow led to controls overlapping each other's headers, clipping bottom items, or failing to expand when the user maximized the window.
 
-To eliminate this fragility and keep platform work in the library rather than scattered across example event handlers, the project decoupled left-column geometry into a dedicated layout module (`apps/nrg-builder/src/wysiwyg/layout.rs`, B-660).
+To eliminate this fragility and keep platform work in the library rather than scattered across example event handlers, the project decoupled left-column geometry into a dedicated layout module (`apps/native-gui-builder/src/wysiwyg/layout.rs`, B-660).
 
 ### Proportional Bounds and Non-Overlapping Math
 
 Rather than assigning fixed pixel heights, `nrg_builder::wysiwyg::layout` defines fixed proportional ratios that divide the available vertical container height:
 
 ```rust
-// From apps/nrg-builder/src/wysiwyg/layout.rs (B-660)
+// From apps/native-gui-builder/src/wysiwyg/layout.rs (B-660)
 pub const PALETTE_HEIGHT_RATIO: f32 = 0.45;
 pub const TREE_HEIGHT_RATIO: f32 = 0.35;
 pub const RECENTS_HEIGHT_RATIO: f32 = 0.20;
@@ -168,7 +168,7 @@ pub const LEFT_COL_GAP: i32 = 6;
 The `LeftColLayout` struct computes exact, non-overlapping bounds by reserving space for vertical gaps between panes and applying safe minimum height floors (`.max(60)` for the total available area, `.max(20)` for recents):
 
 ```rust
-// From apps/nrg-builder/src/wysiwyg/layout.rs
+// From apps/native-gui-builder/src/wysiwyg/layout.rs
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LeftColLayout {
     pub palette_height: i32,
@@ -282,7 +282,7 @@ allocations the panes scroll instead of rescaling design coordinates.
 
 You use the shared Ui sizing/scrolling methods and public Taffy tree; the
 example contains no platform layout workaround. Mock regressions in
-`apps/nrg-examples/tests/dialog_layout_regression.rs` include an actual notebook page, root
+`apps/native-gui-examples/tests/dialog_layout_regression.rs` include an actual notebook page, root
 growth/shrink policy and status bounds. A separate GTK4 capture verifies the
 960x600 native window, complete footer and seeded preview. Win32 and Cocoa
 runtime adoption evidence still requires their native hosts.
@@ -299,10 +299,10 @@ cause and identifies residual paths and cleanup failures (B-747), rather than
 implying that rollback completed.
 
 A generated project contains its manifest, run instructions, saved design and
-a `main.rs` source file. Its `nrg` dependency names the current checkout explicitly:
+a `main.rs` source file. Its `Native GUI` dependency names the current checkout explicitly:
 moving the project requires updating that path. Default features run the
 generated tree on Mock; native commands select the host's backend feature.
-`apps/nrg-examples/tests/design_export.rs` validates save/reopen, tree/property projection,
+`apps/native-gui-examples/tests/design_export.rs` validates save/reopen, tree/property projection,
 undo/redo and errors, and compiles and runs an actual generated project.
 
 > **Honesty.** A runnable export is not full-fidelity projection of every JSON
@@ -379,7 +379,7 @@ harder," it was converting the class into a convention.
 5. Run `cargo test --test dialog_layout_regression` to see how the proportional left-column layout math handles edge cases (such as constrained vertical heights) and prevents overlapping bounding boxes without requiring an active display server.
 
 *Sources:* `docs/design/wysiwyg-editor-design.md`, `docs/design/wysiwyg-coverage.md`,
-`apps/nrg-builder/src/wysiwyg/*` (including `layout.rs`), `examples/gui_wysiwyg_editor.rs`,
-`examples/mock_wysiwyg_editor.rs`, `apps/nrg-examples/tests/dialog_layout_regression.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`, `B-660`).
+`apps/native-gui-builder/src/wysiwyg/*` (including `layout.rs`), `examples/gui_wysiwyg_editor.rs`,
+`examples/mock_wysiwyg_editor.rs`, `apps/native-gui-examples/tests/dialog_layout_regression.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`, `B-660`).
 
 **Next:** [Chapter 33 — Migrating from Webview Shells and Toolkits](ch-33-migrating-from-webviews.md) →

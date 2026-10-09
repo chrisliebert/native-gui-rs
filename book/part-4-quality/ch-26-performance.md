@@ -19,7 +19,7 @@ your own application.
 
 ## The four suites
 
-`crates/nrg/benches/` holds Criterion benchmarks over MockBackend — headless, deterministic,
+`crates/native-gui/benches/` holds Criterion benchmarks over MockBackend — headless, deterministic,
 CI-able:
 
 | Benchmark | Measures | Why it exists |
@@ -85,7 +85,7 @@ hosts and dates, and both regenerate with the scripts below. Chapter 1 puts thos
 beside the comparator frameworks;
 this chapter is about how to trust them.
 
-![Bare-window release executables: nrg 0.67 MiB, egui 3.67 MiB, iced 8.88 MiB, and Tauri 6.70 MiB.](../../docs/visualizations/release-executable-size.svg)
+![Bare-window release executables: Native GUI 0.67 MiB, egui 3.67 MiB, iced 8.88 MiB, and Tauri 6.70 MiB.](../../docs/visualizations/release-executable-size.svg)
 *Figure 26.3: Single release executable sizes from [comparison.json](../../docs/benchmarks/comparison.json), Windows 11 ARM64, 2026-09-25. Zero-based linear MiB scale; runtime prerequisites such as WebView2 are excluded, so these bars are not total installation sizes.*
 
 Protocol rules that make such numbers fair game:
@@ -118,7 +118,7 @@ builds them; plus separate webview comparator cells for Electron) and rewrites
 On the reference host, read the medians alongside all five launches rather
 than hiding the sample spread behind a single bar:
 
-![Five launch samples per framework with median markers: nrg 443.5 ms, egui 1738.6 ms, iced 2011.2 ms, and Tauri 686.9 ms.](../../docs/visualizations/startup-samples.svg)
+![Five launch samples per framework with median markers: Native GUI 443.5 ms, egui 1738.6 ms, iced 2011.2 ms, and Tauri 686.9 ms.](../../docs/visualizations/startup-samples.svg)
 *Figure 26.4: Bare-window time-to-window samples and medians from [comparison.json](../../docs/benchmarks/comparison.json), Windows 11 ARM64, 2026-09-25. Horizontal positions measure milliseconds; vertical offsets only separate dots. Tauri's visible shell is not proof that its web content is ready.*
 
 The raw samples span 960.5–7064 ms for iced and 1148.4–3933.1 ms for egui.
@@ -135,7 +135,7 @@ What the document *refuses* to claim is as instructive as what it reports:
 - **No sub-200 ms ranking.** On a host under concurrent load, time-to-window medians
   moved by hundreds of milliseconds between runs; differences under ~200 ms are
   declared unproven until a quiesced runner reproduces them. (While the latest run
-  shows nrg at 443.5 ms versus Tauri at 686.9 ms, both webview shells show
+  shows Native GUI at 443.5 ms versus Tauri at 686.9 ms, both webview shells show
   windows before embedded content finishes loading, and a busy host still demands
   caution before claiming rank.)
 - **One host, one run.** "Engineering numbers meant to be compared, not a published
@@ -186,9 +186,9 @@ navigation, persistence and observer evidence remain adapter work.
 
 For Tauri, you include the production frontend and attributable webview renderer,
 GPU and utility services, not just the Rust host. The controlled adapter shares
-Rust computation with nrg and uses bounded batched transfers of visible rows.
+Rust computation with Native GUI and uses bounded batched transfers of visible rows.
 IPC stage timings explain cost; compare complete worker-to-visible work rather
-than calling nrg's absent webview seam a zero-cost IPC implementation.
+than calling Native GUI's absent webview seam a zero-cost IPC implementation.
 
 Beyond launch, you measure input response during live log ingestion, idle CPU
 and wakeups in focused/unfocused/minimized states, payload-delivery throughput
@@ -216,7 +216,7 @@ separate. Mock and Xvfb correctness checks cannot prove display presentation lat
 
 > **Honesty.** This suite is planned. The existing bare-window comparison and
 > Mock benchmarks do not establish any completed-task advantage over another
-> framework. A successful epic can publish nrg losses or inconclusive results.
+> framework. A successful epic can publish Native GUI losses or inconclusive results.
 
 The performance documents grade results against **budgets**, not vibes: a bench
 suite has an expected envelope, and a run outside it is a verdict ("within/over
@@ -314,7 +314,7 @@ lane. A number without provenance is an anecdote, however precise it looks.
    re-runs per frame) and write the budget you would add for it — envelope or slope
    — and the test that would enforce it.
 
-*Sources:* `crates/nrg/benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
+*Sources:* `crates/native-gui/benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
 `docs/benchmarks/comparison.json`, `docs/visualizations/release-executable-size.svg`,
 `docs/visualizations/startup-samples.svg`, `docs/visualizations/layout-time.svg`,
 `docs/visualizations/widget-graph-memory.svg`,

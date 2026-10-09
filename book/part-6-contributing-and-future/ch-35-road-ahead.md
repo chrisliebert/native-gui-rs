@@ -161,16 +161,16 @@ notices and assess the separate licenses of dependencies, native toolkits, and
 platform assets. MIT licensing of the library does not relicense OS artwork or
 provide legal clearance for your distribution.
 
-The proposed [Native GUI Assurance offer](../../docs/business/native-gui-assurance.md) separates
+The proposed [nrg Assurance offer](../../docs/business/nrg-assurance.md) separates
 that permission from paid engineering assistance. Its four offers are a
 Readiness Review, Team support, Release support, and Sponsored Engineering.
 You buy an agreed service scope, not permission to develop or distribute an app.
 Your MIT rights continue if a service subscription ends. For the current public
 summary, GitHub installation route, and support-status links, see the
-[Native GUI press release](../../docs/business/press-release.md) and
+[nrg press release](../../docs/business/press-release.md) and
 [README](../../README.md). Donation checkout remains unverified.
 
-For adoption planning, require a coverage record that names the Native GUI release,
+For adoption planning, require a coverage record that names the nrg release,
 features, OS versions, architectures, required workflows, contacts, and available
 engineering capacity. An initial-response commitment is not a promised fix.
 Release assistance does not establish all-platform parity, indefinite maintenance,
@@ -180,17 +180,17 @@ for upstream MIT publication, subject to review and contributor rights.
 
 > **Honesty.** Assurance is a proposed commercial service, not evidence of staffed
 > support or an active SLA. Prices remain quote-based. The
-> [sales playbook](../../docs/business/native-gui-assurance-sales-playbook.md#publication-gates)
+> [sales playbook](../../docs/business/nrg-assurance-sales-playbook.md#publication-gates)
 > requires delivery capacity, reviewed contracts, and working inquiry processes
 > before commercial launch. Older software-tier proposals do not define its terms.
 
-The [marketing kit](../../docs/business/native-gui-assurance-marketing-kit.md) supplies
+The [marketing kit](../../docs/business/nrg-assurance-marketing-kit.md) supplies
 exploratory and approved-launch copy separately. Neither copy nor a service
 subscription changes a capability's evidence level in the testing matrix.
 
-The founder-led [operating plan](../../docs/business/native-gui-assurance-business-plan.md)
-names Chris Liebert as the commercial contact via the GitHub issues tracker:
-[GitHub Issues](https://github.com/chrisliebert/native-gui-rs/issues). It separates pricing from
+The founder-led [operating plan](../../docs/business/nrg-assurance-business-plan.md)
+names Chris Liebert as the commercial contact:
+[nrglife825@gmail.com](mailto:nrglife825@gmail.com). It separates pricing from
 developer-seat licensing and budgets actual delivery capacity before selling
 support. An inquiry is not an accepted engagement.
 
@@ -298,9 +298,9 @@ know exactly what that contract is, what it covers, and what it does not.
 `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `docs/quality/testing-matrix.md`,
-`docs/business/native-gui-assurance.md`, `docs/business/native-gui-assurance-marketing-kit.md`,
-`docs/business/native-gui-assurance-sales-playbook.md`,
-`docs/business/native-gui-assurance-business-plan.md`,
+`docs/business/nrg-assurance.md`, `docs/business/nrg-assurance-marketing-kit.md`,
+`docs/business/nrg-assurance-sales-playbook.md`,
+`docs/business/nrg-assurance-business-plan.md`,
 `docs/business/donations-and-sponsorship.md`, `README.md`, `.github/FUNDING.yml`,
 `prd.md`, `CHANGELOG.md`, `docs/backlog.md`. Tracker rows behind this chapter:
 `GH-001`…`GH-019+` (the `prd.md` story set), `M1` (macOS parity), `M14` (window state),

@@ -9,7 +9,7 @@ patterns this repository settled on across four applications, and how preference
 apps are structured.
 
 The core window-geometry JSON helpers are optional: enable the `serde` feature on
-`nrg` to use them. The default `full` feature keeps the geometry types and display
+`Native GUI` to use them. The default `full` feature keeps the geometry types and display
 clamping but does not compile in Serde or the JSON save/load helpers.
 
 **In this chapter:**
@@ -34,7 +34,7 @@ convenience:
 
 ```rust
 let dir = ui.app_data_dir()?;            // PathBuf
-let mine = dir.join("nrg").join("my-app");
+let mine = dir.join("Native GUI").join("my-app");
 std::fs::create_dir_all(&mine).ok();
 let board_file = mine.join("board.json");
 ```
@@ -47,7 +47,7 @@ let board_file = mine.join("board.json");
   (`functional_app_data_dir_is_temp_dir_on_mock`).
 
 Two habits from the repository's conventions: namespace under a vendor directory
-(`nrg/<app>/`) rather than dumping into the root, and let the platform
+(`Native GUI/<app>/`) rather than dumping into the root, and let the platform
 choose the root — never invent one.
 
 > **Platform note.** The returned directory is not guaranteed to exist on every
@@ -135,7 +135,7 @@ recorded in the notepad review, `N-06`).
 ### The todo board
 
 `examples/common/todo_board.rs` + `gui_todo_board.rs` persist a kanban board to
-`<data_dir>/nrg/todo-board/kanban_tasks.json`. The headless twin
+`<data_dir>/Native GUI/todo-board/kanban_tasks.json`. The headless twin
 (`mock_todo_board`) covers the full round trip *and* the failure paths, including
 save-error surfacing (`B-020`'s first draft of this pattern) and idle-render zero
 writes (`B-016`). Read it as one file when you implement autosave; it is the
@@ -211,12 +211,12 @@ you *skipped*; migrate one step at a time and the chain stays trivial.
 The CSV workbench foundation (`examples/common/csv_editor/`, B-701) separates
 bounded buffered source reads from a disk-backed offset index and quota-managed
 scratch files. Checked 64-bit offsets, cancellation and observable source changes
-have deterministic tests in `apps/nrg-examples/tests/csv_storage.rs`. The phase-1 parser (B-702)
+have deterministic tests in `apps/native-gui-examples/tests/csv_storage.rs`. The phase-1 parser (B-702)
 streams through `csv-core` with bounded preview/sniffing and disk-backed logical
 record offsets. You confirm ambiguous delimiter/header choices explicitly;
 invalid UTF-8, malformed quoting and oversized fields/records produce located
 errors and an incomplete browsing state, not a complete editable import.
-`apps/nrg-examples/tests/csv_parser.rs` covers real-file cases including BOM/newline metadata,
+`apps/native-gui-examples/tests/csv_parser.rs` covers real-file cases including BOM/newline metadata,
 ragged widths, leading zeros, cancellation and page-boundary records.
 
 Phase 2 (B-703) adds `CsvEditorDocument`: it keeps the parsed source immutable,
@@ -266,11 +266,11 @@ identity rather than offering an unverified Undo.
    its stable record IDs, undo, and redo. Then identify which open CSV phases still
    block the model from becoming a saved native application.
 
-*Sources:* `crates/nrg-core/src/ui.rs` (`app_data_dir`), `examples/common/todo_board.rs`,
+*Sources:* `crates/native-gui-core/src/ui.rs` (`app_data_dir`), `examples/common/todo_board.rs`,
 `examples/common/file_manager_bookmarks.rs`, `examples/gui_preferences.rs`,
 `examples/common/calendar_planner_core.rs`, `examples/gui_calendar_planner.rs`,
 `examples/mock_calendar_planner.rs`, `examples/mock_todo_board.rs`,
-`examples/common/csv_editor/**`, `apps/nrg-examples/tests/csv_storage.rs`, `apps/nrg-examples/tests/csv_parser.rs`,
-`apps/nrg-examples/tests/csv_document.rs`, `docs/guides/backend-development.md` (Mock data dir).
+`examples/common/csv_editor/**`, `apps/native-gui-examples/tests/csv_storage.rs`, `apps/native-gui-examples/tests/csv_parser.rs`,
+`apps/native-gui-examples/tests/csv_document.rs`, `docs/guides/backend-development.md` (Mock data dir).
 
 **Next:** [Part III — The Backends](../part-3-backends/00-part-intro.md) →

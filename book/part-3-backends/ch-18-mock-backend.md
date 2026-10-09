@@ -19,7 +19,7 @@ and the project's single most load-bearing quality instrument.
 
 ## What Mock is
 
-`crates/nrg-mock/src/lib.rs` implements the same `Backend` trait as Win32 and GTK4 — all of
+`crates/native-gui-mock/src/lib.rs` implements the same `Backend` trait as Win32 and GTK4 — all of
 it, with no display server, no toolkit, and no unsafe. The facade's `full`
 default selects `mock`, so default tests exercise a real backend, not a stub.
 A no-default consumer explicitly selects `mock` when it needs this lane.
@@ -82,12 +82,12 @@ removal purges pending events; hiding preserves motion. Native motion remains
 unsupported (`ui_motion`), and animated-image playback remains B-1051.
 
 You advance Mock time explicitly, without sleeping. This verified fragment
-mirrors `crates/nrg-core/src/timer.rs`:
+mirrors `crates/native-gui-core/src/timer.rs`:
 
 ```rust
 use std::time::Duration;
-use nrg::{TimerSpec, Ui, UiEvent};
-use nrg::backend::mock::MockBackend;
+use native_gui::{TimerSpec, Ui, UiEvent};
+use native_gui::backend::mock::MockBackend;
 
 let mut ui = Ui::new(MockBackend::default());
 let timer = ui.start_timer(TimerSpec {
@@ -117,7 +117,7 @@ Three levels of testing use Mock, and each has a canonical shape in this reposit
 
 ### Level 1: unit tests on the shared model
 
-Inline `#[cfg(test)]` modules in `crates/nrg-core/src/widgets.rs` and `crates/nrg-core/src/ui.rs` use
+Inline `#[cfg(test)]` modules in `crates/native-gui-core/src/widgets.rs` and `crates/native-gui-core/src/ui.rs` use
 `MockBackend::default()` to exercise setters, guards, and state:
 
 ```rust
@@ -143,7 +143,7 @@ Every setter in the library has tests shaped like this, including negative cases
 
 ### Level 2: functional flows
 
-`crates/nrg/tests/functional_flow.rs` builds graphs and exercises lifecycle semantics: create,
+`crates/native-gui/tests/functional_flow.rs` builds graphs and exercises lifecycle semantics: create,
 attach, show, remove, hide, enable — plus the canary test that must enumerate *every*
 `WidgetKind` variant (`functional_all_widget_kinds_create_attach_show`). The canary
 matters: adding a widget kind without wiring it through the functional suite fails
@@ -285,9 +285,9 @@ the same binaries serve as executable documentation of what each application doe
    through it, and observe which Mock-shaped assumption breaks. This is why the
    project forbids silent no-ops.
 
-*Sources:* `crates/nrg-mock/src/lib.rs`, `crates/nrg-core/src/windowing.rs`,
-`crates/nrg-core/src/drag.rs`, `crates/nrg-core/src/timer.rs`,
-`crates/nrg/tests/functional_flow.rs`, `docs/quality/test-plan.md`,
+*Sources:* `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-core/src/windowing.rs`,
+`crates/native-gui-core/src/drag.rs`, `crates/native-gui-core/src/timer.rs`,
+`crates/native-gui/tests/functional_flow.rs`, `docs/quality/test-plan.md`,
 `examples/mock_demo.rs`, `examples/mock_widget_*.rs`, `examples/mock_*.rs`.
 
 **Next:** [Chapter 19 — Win32: Real Controls on Windows](ch-19-win32-backend.md) →

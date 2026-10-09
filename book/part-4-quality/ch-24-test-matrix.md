@@ -27,7 +27,7 @@ The library organizes all testing into a five-level evidence ladder. Each level 
 flowchart TD
     L0["L0: Compile Validity<br/><i>cargo check --features</i><br/>Proves: Type system & platform bindings"]
     L1["L1: Unit Semantics<br/><i>cargo test (MockBackend)</i><br/>Proves: State models, setters, kind guards"]
-    L2["L2: Functional Flows<br/><i>crates/nrg/tests/functional_flow.rs & mock_*</i><br/>Proves: Multi-widget trees, dispatch, actions"]
+    L2["L2: Functional Flows<br/><i>crates/native-gui/tests/functional_flow.rs & mock_*</i><br/>Proves: Multi-widget trees, dispatch, actions"]
     L3["L3: Native Smoke<br/><i>Xvfb / Windows runners</i><br/>Proves: Real OS controls, handles, pump survival"]
     L4["L4: Visual Evidence<br/><i>capture_*.sh & manifest.json</i><br/>Proves: True rasterized pixel output"]
 
@@ -67,7 +67,7 @@ cargo test --features e2e e2e::tests
 xvfb-run -a cargo test --features gtk-backend -- --nocapture
 ```
 
-`gtk-backend` now enables `e2e` for both `nrg` and `nrg-examples`, so this
+`gtk-backend` now enables `e2e` for both `Native GUI` and `native-gui-examples`, so this
 single command executes GTK native contracts plus every E2E suite in one run.
 The GTK CI cell runs this contract explicitly. You run both native invariants
 and E2E assertions inside `gtk_native_contracts` on one test thread, so GTK
@@ -75,10 +75,10 @@ initialization does not race for its main context. The E2E helper prints
 `e2e_native_actions_use_signals_and_live_readback: passed`; its name is not a
 standalone test filter.
 
-These commands are also exposed to agent tooling as allowlisted `ngrs-mcp`
+These commands are also exposed to agent tooling as allowlisted `native-gui-mcp`
 lanes — `e2e_lib_tests`, `e2e_reference_suites`, `e2e_examples_check`, and the
 Linux-only `gtk_e2e_contract` — which `verification_plan` selects for changes to
-`crates/nrg-mock/src/e2e.rs`, `crates/nrg-mock/src/e2e/**`, `crates/nrg/tests/e2e_gallery_scenarios.rs`, and `crates/nrg/tests/gtk_contracts.rs`.
+`crates/native-gui-mock/src/e2e.rs`, `crates/native-gui-mock/src/e2e/**`, `crates/native-gui/tests/e2e_gallery_scenarios.rs`, and `crates/native-gui/tests/gtk_contracts.rs`.
 
 Keep the Mock and GTK results separate. Neither proves hardware input,
 screenshots, dialog ownership, visual assertions, or watchdog isolation.
@@ -135,7 +135,7 @@ The matrix records three deliberate architectural scope boundaries:
 - **macOS Cocoa Progression (`MATRIX-007`)**: The Cocoa lane has advanced across all levels `L0` through `L4` following bare-metal Apple Silicon verification (`B-645`) and Wave 5/6 AppKit convergence (`B-650`..`B-657`). In CI and local verification, `MATRIX-007` exercises:
   1. `L0` cross-compilation via `cargo check --target aarch64-apple-darwin` with zero warnings under modern `objc2` (`B-632`);
   2. `L1` unit semantics and `L2` functional flows across 339 library tests;
-  3. `L3` live AppKit contract testing in `crates/nrg/tests/cocoa_contracts.rs`, which validates runtime invariants on live `NSView` instances without mocking: transactional refusal taxonomy (`UnsupportedWidget` on buttons, `Backend` error on inverted slider ranges), tree cycle rejection, cascading window destruction, automatic container flow frames (`plan_flow`), link styling and SF Symbols toolbar mapping, separator aspect filling, split pane ratios (`plan_split`), and surface boundary persistence (`NSBezelBorder` and `NSShadow`);
+  3. `L3` live AppKit contract testing in `crates/native-gui/tests/cocoa_contracts.rs`, which validates runtime invariants on live `NSView` instances without mocking: transactional refusal taxonomy (`UnsupportedWidget` on buttons, `Backend` error on inverted slider ranges), tree cycle rejection, cascading window destruction, automatic container flow frames (`plan_flow`), link styling and SF Symbols toolbar mapping, separator aspect filling, split pane ratios (`plan_split`), and surface boundary persistence (`NSBezelBorder` and `NSShadow`);
   4. `L4` visual ground truth: 56 of 58 native examples captured as window-scoped Retina PNGs in `docs/screenshots/macos/`, with only Vulkan-dependent examples (`gui_widget_vulkan_canvas`, `gui_vulkan_paint`) cleanly returning `UnsupportedWidget` (CAP-026).
 
 ---
@@ -211,7 +211,7 @@ To understand how the matrix governs day-to-day development, let us trace a real
 
 ```mermaid
 flowchart TD
-    Step1["Step 1: L1 Unit Semantics<br/>Define enum in crates/nrg-core/src/widgets.rs<br/>Test spec storage & setters in crates/nrg-core/src/ui.rs<br/>Run: cargo test"]
+    Step1["Step 1: L1 Unit Semantics<br/>Define enum in crates/native-gui-core/src/widgets.rs<br/>Test spec storage & setters in crates/native-gui-core/src/ui.rs<br/>Run: cargo test"]
     Step2["Step 2: L2 Functional Flow<br/>Add ProgressBar indeterminate assertion<br/>Verify mode transitions & task loops<br/>Run: cargo test --test functional_flow"]
     Step3["Step 3: L0 Cross-Platform Compile<br/>Implement Win32, GTK, Cocoa mappings<br/>Run: cargo check across all 3 backend flags"]
     Step4["Step 4: L3 Native Smoke<br/>Run gui_widget_progress_bar on Xvfb/Win32<br/>Verify PBS_MARQUEE / pulse animation startup"]
@@ -224,7 +224,7 @@ flowchart TD
 
 ### Step 1: `L1` Unit Semantics (Mock Backend)
 
-Before touching platform code, we define the portable model in `crates/nrg-core/src/widgets.rs`:
+Before touching platform code, we define the portable model in `crates/native-gui-core/src/widgets.rs`:
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -235,7 +235,7 @@ pub enum ProgressMode {
 }
 ```
 
-We add `progress_mode: ProgressMode` to `WidgetSpec`, expose `Ui::set_progress_mode(&mut self, id, mode)`, and write an `L1` unit test in `crates/nrg-core/src/widgets.rs`:
+We add `progress_mode: ProgressMode` to `WidgetSpec`, expose `Ui::set_progress_mode(&mut self, id, mode)`, and write an `L1` unit test in `crates/native-gui-core/src/widgets.rs`:
 
 ```rust
 #[test]
@@ -267,7 +267,7 @@ Execution takes 4 ms. Semantics are verified before native code is written.
 
 ### Step 2: `L2` Functional Flows and Walkthroughs
 
-Next, we extend `crates/nrg/tests/functional_flow.rs` to verify that `ProgressBar` with `ProgressMode::Indeterminate` survives container reparenting, window hide/show cycles, and mock event loops. We also verify the mock twin walkthrough:
+Next, we extend `crates/native-gui/tests/functional_flow.rs` to verify that `ProgressBar` with `ProgressMode::Indeterminate` survives container reparenting, window hide/show cycles, and mock event loops. We also verify the mock twin walkthrough:
 
 ```bash
 cargo test --test functional_flow
@@ -279,9 +279,9 @@ Both run headlessly on any operating system.
 ### Step 3: `L0` Multi-Platform Compilation
 
 We now implement the native backend mappings:
-- **Win32 (`crates/nrg-win32/src/lib.rs`)**: Dynamically toggles the `PBS_MARQUEE` window style via `SetWindowLongPtrW` and sends `PBM_SETMARQUEE` messages to start/stop the ComCtl32 animation timer.
-- **GTK4 (`crates/nrg-gtk/src/lib.rs`)**: Configures `gtk::ProgressBar` pulse behavior and attaches a GLib animation tick callback.
-- **Cocoa (`crates/nrg-cocoa/src/lib.rs`)**: Calls `[indicator setIndeterminate:YES]` and `[indicator startAnimation:nil]`.
+- **Win32 (`crates/native-gui-win32/src/lib.rs`)**: Dynamically toggles the `PBS_MARQUEE` window style via `SetWindowLongPtrW` and sends `PBM_SETMARQUEE` messages to start/stop the ComCtl32 animation timer.
+- **GTK4 (`crates/native-gui-gtk/src/lib.rs`)**: Configures `gtk::ProgressBar` pulse behavior and attaches a GLib animation tick callback.
+- **Cocoa (`crates/native-gui-cocoa/src/lib.rs`)**: Calls `[indicator setIndeterminate:YES]` and `[indicator startAnimation:nil]`.
 
 We then verify compile validity across every platform target:
 ```bash
@@ -390,7 +390,7 @@ $$ \operatorname{Area}(\operatorname{Box}(u)) = \operatorname{Width}(u) \times \
 and node $u$ contributes zero displacement to any adjacent sibling $w \in \operatorname{Siblings}(u)$ along the container's primary layout axis:
 $$ \operatorname{Offset}_{\text{axis}}(w) = \sum_{k < w, \, \mathcal{V}(k) = \text{true}} \left(\operatorname{Size}_{\text{axis}}(k) + \operatorname{Gap}\right) $$
 
-*Proof and Realization (B-657):* In `crates/nrg-core/src/ui.rs`, `Ui::is_effectively_hidden` recursively evaluates the ancestor chain. When $\mathcal{V}(u) = \text{false}$, Taffy sets `display: Display::None`. By CSS flexbox specification, nodes with `Display::None` generate no layout box and contribute zero dimension to the parent flex stream. In `Ui::compute_layout`, effective visibility clamps dimensions to $(0, 0)$ and suppresses child frame emission, eliminating ghost spacing and sibling displacement.
+*Proof and Realization (B-657):* In `crates/native-gui-core/src/ui.rs`, `Ui::is_effectively_hidden` recursively evaluates the ancestor chain. When $\mathcal{V}(u) = \text{false}$, Taffy sets `display: Display::None`. By CSS flexbox specification, nodes with `Display::None` generate no layout box and contribute zero dimension to the parent flex stream. In `Ui::compute_layout`, effective visibility clamps dimensions to $(0, 0)$ and suppresses child frame emission, eliminating ghost spacing and sibling displacement.
 
 ### Theorem 2: Disjoint Multi-Root Layout Isolation
 
@@ -421,7 +421,7 @@ $$ t_1 \prec_{\text{enqueue}} t_2 \implies t_1 \prec_{\text{dispatch}} t_2 $$
 AppKit default views place $(0, 0)$ at the bottom-left with $Y$ increasing upward, contrasting with Win32, GTK4, and standard screen geometry ($y=0$ at top-left, increasing downward).
 
 **Invariant 4.1 (Uniform Coordinate Homomorphism):**
-All container views and custom controls created by `nrg` on macOS (`NRGContainerView`, `NRGWindowView`, `NRGImageView`, `NRGCanvasView`) implement `isFlipped -> YES`. Consequently:
+All container views and custom controls created by `Native GUI` on macOS (`NativeGuiContainerView`, `NativeGuiWindowView`, `NativeGuiImageView`, `NativeGuiCanvasView`) implement `isFlipped -> YES`. Consequently:
 $$ \mathbf{x}_{\text{AppKit}} = (x, y), \quad \text{where } (0, 0) \text{ is Top-Left and } y \text{ increases downwards} $$
 This guarantees that container hierarchies remain strictly homomorphic across Win32, GTK4, Cocoa, and Mock backends without per-widget Cartesian coordinate flips or child inversion bugs.
 
@@ -482,7 +482,7 @@ When a matrix cell turns red, avoid random code edits. Follow the architectural 
 ```mermaid
 flowchart TD
     Q1{"Did cargo test fail on Mock?"}
-    Q1 -- Yes --> A1["Semantic Bug in the shared model (nrg-core)<br/>Fix domain logic in the shared model.<br/>Zero platform dependencies needed."]
+    Q1 -- Yes --> A1["Semantic Bug in the shared model (native-gui-core)<br/>Fix domain logic in the shared model.<br/>Zero platform dependencies needed."]
     Q1 -- No --> Q2{"Did cargo check fail with backend feature?"}
     Q2 -- Yes --> A2["Backend FFI / Type Error<br/>Fix API call in the backend crate's lib.rs.<br/>Platform binding signature drift."]
     Q2 -- No --> Q3{"Did L3 native smoke fail (exit != 124)?"}
@@ -492,7 +492,7 @@ flowchart TD
 
 *Figure 24.5: The four-step triage ladder. Localize the failure to its lowest possible level before inspecting native code.*
 
-1. **Test the Shared Model (`L1`–`L2`)**: Run `cargo test`. If this fails, the defect is in platform-agnostic business logic, validation rules, or widget state storage. Fix it in `crates/nrg-core` using the Mock backend.
+1. **Test the Shared Model (`L1`–`L2`)**: Run `cargo test`. If this fails, the defect is in platform-agnostic business logic, validation rules, or widget state storage. Fix it in `crates/native-gui-core` using the Mock backend.
 2. **Test Platform Compilation (`L0`)**: Run `cargo check --features <backend> --lib`. If this fails, a native struct, method signature, or FFI call is misaligned with the platform API.
 3. **Test Native Window Smoke (`L3`)**: If the code compiles and passes mock tests but fails during smoke execution, examine OS window creation:
    - On Windows: check `RegisterClassExW`, `CreateWindowExW` styles, and window message handling loops.
@@ -518,7 +518,7 @@ When introducing a new operating system target, containerized runtime, or distin
 
 - The **Evidence Ladder** grades claims across five strict levels: `L0` (Compile), `L1` (Unit Semantics), `L2` (Mock Functional Flows), `L3` (Native Backend Smoke), and `L4` (Visual Ground Truth).
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
-- `MATRIX-007` records live AppKit contract tests in `crates/nrg/tests/cocoa_contracts.rs` and 56/61 Cocoa screenshot examples captured; two Vulkan cells are unsupported and three newer captures remain pending.
+- `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 56/61 Cocoa screenshot examples captured; two Vulkan cells are unsupported and three newer captures remain pending.
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
 - The 2026-10-02 Doctoral Review Board Examination established formal proofs for four runtime invariants: dynamic visibility monotonicity (Taffy `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, and uniform top-left coordinate isomorphism via `isFlipped`.
@@ -529,7 +529,7 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ## Try it
 
-1. **Trace an API Mutation**: Add a new property `WidgetSpec.placeholder_text` to `WidgetKind::TextArea`. Follow the worked example in this chapter: write an `L1` test in `crates/nrg-core/src/widgets.rs`, verify it with `cargo test`, implement the native mapping in `crates/nrg-win32/src/lib.rs` or `crates/nrg-gtk/src/lib.rs`, and verify `L0` compile validity across all feature flags.
+1. **Trace an API Mutation**: Add a new property `WidgetSpec.placeholder_text` to `WidgetKind::TextArea`. Follow the worked example in this chapter: write an `L1` test in `crates/native-gui-core/src/widgets.rs`, verify it with `cargo test`, implement the native mapping in `crates/native-gui-win32/src/lib.rs` or `crates/native-gui-gtk/src/lib.rs`, and verify `L0` compile validity across all feature flags.
 2. **Execute Live Contract Invariants**: On macOS or under CI, run `cargo test --features cocoa-backend --test cocoa_contracts`. Observe how transactional refusals, tree cycle rejection, automatic container flows, split-pane ratios, and surface boundaries are validated on real AppKit controls.
 3. **Run the Cheap Gates**: Execute the three standard workstation gates in sequence and record total execution time:
    ```bash
@@ -542,6 +542,6 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/nrg/tests/gtk_contracts.rs`, `crates/nrg/tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
+*Sources:* `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

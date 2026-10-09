@@ -1,6 +1,6 @@
 # Chapter 17 — The Backend Contract
 
-This is the chapter the book is named for. The `Backend` trait in `crates/nrg-core/src/ui.rs` is the
+This is the chapter the book is named for. The `Backend` trait in `crates/native-gui-core/src/ui.rs` is the
 complete list of promises a platform makes to every application built on this
 library — and, read in reverse, the complete checklist for anyone implementing a new
 lane. This chapter walks the trait method-group by method-group, states the rules
@@ -66,7 +66,7 @@ and `ui_motion` refusals. Allocating pixels does not implement drag previews
 or animated-image playback.
 
 Below, each group with its purpose and the guarantees that matter. Signatures are
-abbreviated; `crates/nrg-core/src/ui.rs` is the reference for the exact list at the tracked version.
+abbreviated; `crates/native-gui-core/src/ui.rs` is the reference for the exact list at the tracked version.
 
 The thirteen subsystems and the eight sections that teach them:
 
@@ -386,7 +386,7 @@ skill's checklist (Chapter 23) is the per-widget version of the same process.
 ## The method inventory, compressed
 
 The authoritative group table is attached to `Backend` in
-`crates/nrg-core/src/ui.rs`: seventeen groups, 144 declared methods plus the
+`crates/native-gui-core/src/ui.rs`: seventeen groups, 144 declared methods plus the
 associated native-handle type and inherited text measurement. Its printed
 counter anchors real declarations, not occurrences inside its own documentation.
 `backend_inventory_matches_declarations_and_group_totals` checks both the
@@ -425,17 +425,17 @@ second, manually numbered list in the book.
 
 ## Try it
 
-1. Open `crates/nrg-core/src/ui.rs` and count the trait methods with default bodies. Sort five of
+1. Open `crates/native-gui-core/src/ui.rs` and count the trait methods with default bodies. Sort five of
    them into the three-flavor table without peeking at this chapter.
 2. Trace `set_selected_indices` from `Ui` through the Win32 and GTK implementations
-   in one of the backend crates (`crates/nrg-mock`, `crates/nrg-win32`, `crates/nrg-gtk`, `crates/nrg-cocoa`). Identify the kind guard, the state update, and the native call
+   in one of the backend crates (`crates/native-gui-mock`, `crates/native-gui-win32`, `crates/native-gui-gtk`, `crates/native-gui-cocoa`). Identify the kind guard, the state update, and the native call
    in each.
 3. Sketch (on paper) the arms a `create_widget` match needs for the 32 `WidgetKind`
    variants on a toolkit of your choice. Then compare against the GTK mapping table
    in the `add-widget` skill and count what you forgot.
 
-*Sources:* `crates/nrg-core/src/ui.rs` (`pub trait Backend`), `crates/nrg-core/src/error.rs`,
-`crates/nrg-core/src/windowing.rs`, `crates/nrg-core/src/drag.rs`, `crates/nrg-core/src/timer.rs`,
+*Sources:* `crates/native-gui-core/src/ui.rs` (`pub trait Backend`), `crates/native-gui-core/src/error.rs`,
+`crates/native-gui-core/src/windowing.rs`, `crates/native-gui-core/src/drag.rs`, `crates/native-gui-core/src/timer.rs`,
 `docs/guides/backend-development.md`, `docs/roadmaps/widget-expansion-roadmap.md`.
 
 **Next:** [Chapter 18 — The Mock Backend](ch-18-mock-backend.md) →

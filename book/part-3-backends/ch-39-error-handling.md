@@ -1,6 +1,6 @@
 # Chapter 39 — Error Handling and the GuiError Taxonomy
 
-In desktop GUI software, errors cannot simply terminate the process with a `panic!` or write a stack trace to standard error. If an application crashes when a user clicks a button or opens a file, unsaved document data is destroyed. At the same time, native desktop development encounters diverse failure modes: an operating system running out of GDI handles, a backend lacking a specific platform feature (such as native stock art or accessibility bridges), a programmer referencing a destroyed widget ID, or an underlying window creation call failing. *nrg* provides a structured, exhaustive error model centered around `GuiResult<T>` and the `GuiError` enum. This chapter details the error taxonomy, distinguishes typed capability refusals from runtime failures, and provides actionable handling patterns for production applications.
+In desktop GUI software, errors cannot simply terminate the process with a `panic!` or write a stack trace to standard error. If an application crashes when a user clicks a button or opens a file, unsaved document data is destroyed. At the same time, native desktop development encounters diverse failure modes: an operating system running out of GDI handles, a backend lacking a specific platform feature (such as native stock art or accessibility bridges), a programmer referencing a destroyed widget ID, or an underlying window creation call failing. *Native GUI* provides a structured, exhaustive error model centered around `GuiResult<T>` and the `GuiError` enum. This chapter details the error taxonomy, distinguishes typed capability refusals from runtime failures, and provides actionable handling patterns for production applications.
 
 **In this chapter:**
 - **The error architecture.** The role of `GuiError` and `GuiResult<T>` across the shared model and the backend seam.
@@ -14,10 +14,10 @@ In desktop GUI software, errors cannot simply terminate the process with a `pani
 
 ## 1. The Error Architecture: Predictability over Panics
 
-In *nrg*, no method on `Ui<B>` or `Backend` should panic under normal or erroneous operation. Every operation that can fail returns `GuiResult<T>`, which is a type alias for `Result<T, GuiError>`:
+In *Native GUI*, no method on `Ui<B>` or `Backend` should panic under normal or erroneous operation. Every operation that can fail returns `GuiResult<T>`, which is a type alias for `Result<T, GuiError>`:
 
 ```rust
-// In crates/nrg-core/src/error.rs
+// In crates/native-gui-core/src/error.rs
 pub type GuiResult<T> = Result<T, GuiError>;
 ```
 
@@ -34,7 +34,7 @@ By enforcing `GuiResult` across the public API, the library guarantees that fail
 
 ## 2. The Complete `GuiError` Taxonomy
 
-The `GuiError` enum in `crates/nrg-core/src/error.rs` contains six variants. The following table provides the authoritative reference for each:
+The `GuiError` enum in `crates/native-gui-core/src/error.rs` contains six variants. The following table provides the authoritative reference for each:
 
 | Variant | Payload | When Returned | Recommended Handling |
 |---|---|---|---|
@@ -49,7 +49,7 @@ The `GuiError` enum in `crates/nrg-core/src/error.rs` contains six variants. The
 
 ## 3. The Three Categories of Failures
 
-To handle errors effectively, you must understand the three distinct tiers of failure in *nrg*:
+To handle errors effectively, you must understand the three distinct tiers of failure in *Native GUI*:
 
 ```mermaid
 flowchart TD
@@ -65,7 +65,7 @@ flowchart TD
     V2 --> A2[Degrade Gracefully at Runtime]
     V3 --> A3[Surface to User & Safeguard Data]
 ```
-*Figure 39.1: The three categories of errors in nrg.*
+*Figure 39.1: The three categories of errors in Native GUI.*
 
 ### Category 1: Structural Invariant Errors (`WidgetNotFound`, `InvalidParentChild`, `UnsupportedWidget`)
 
@@ -75,9 +75,9 @@ These errors should be caught during development and automated tests (such as he
 
 ### Category 2: Typed Capability Refusals (`UnsupportedCapability`)
 
-A core tenet of *nrg* is that **unsupported work refuses by name rather than failing silently**. In many multi-platform toolkits, calling a feature unsupported on the current OS (such as setting an accessible description or attaching a stock icon) silently does nothing.
+A core tenet of *Native GUI* is that **unsupported work refuses by name rather than failing silently**. In many multi-platform toolkits, calling a feature unsupported on the current OS (such as setting an accessible description or attaching a stock icon) silently does nothing.
 
-In *nrg*, if a backend does not implement a capability, it explicitly returns `GuiError::UnsupportedCapability(String)`:
+In *Native GUI*, if a backend does not implement a capability, it explicitly returns `GuiError::UnsupportedCapability(String)`:
 
 ```rust
 // Attempting to set an icon on a platform where the native provider is unavailable
@@ -111,7 +111,7 @@ Windows desktop developers are familiar with the **GDI Handle Limit**. By defaul
 
 If an application continuously creates widgets or bitmaps without deleting old ones (for example, rebuilding an entire 500-item list on every keystroke rather than reusing widgets), the operating system's internal handle table fills up. When this happens, `CreateWindowExW` or `CreateSolidBrush` returns NULL, and `GetLastError()` returns `ERROR_NO_SYSTEM_RESOURCES` (error code 1450).
 
-In *nrg*, this surfaces as `GuiError::ResourceExhausted`:
+In *Native GUI*, this surfaces as `GuiError::ResourceExhausted`:
 
 ```rust
 // Checking for resource pressure
@@ -226,4 +226,4 @@ fn test_widget_not_found_on_deleted_element() {
 
 ---
 
-*Sources:* `crates/nrg-core/src/error.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`.
+*Sources:* `crates/native-gui-core/src/error.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`.

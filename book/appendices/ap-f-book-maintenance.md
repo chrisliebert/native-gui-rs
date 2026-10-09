@@ -27,7 +27,7 @@ Run it after any **user-visible** change (new widget, API/behavior change, capab
 status change, example rework, roadmap shift):
 
 1. **Map the change to chapters** through `meta/SOURCES.md` (use the high-traffic
-   table for wide-reaching files like `crates/nrg-core/src/ui.rs`).
+   table for wide-reaching files like `crates/native-gui-core/src/ui.rs`).
 2. **Re-read `meta/STYLE.md`** — voice, terminology, callouts, sample rules.
 3. **Update the affected chapters**: prose, tables, samples (verified against
    `crates/`), capability status (mirror `docs/quality/testing-matrix.md` and the backlog —
@@ -66,7 +66,7 @@ decision should add both commands only after at least one standalone sample exis
 
 ## History: the first draft and the 20-pass cadence
 
-The first draft was written against `nrg 0.1.1` (2026-09-14) and then
+The first draft was written against `Native GUI 0.1.1` (2026-09-14) and then
 polished through twenty recorded passes (`meta/polish-log.md`, passes 1–20), each
 with a single focus — structure, terminology, voice, sample accuracy, cross-refs,
 diagrams, chapter endings, fact-checking, platform notes, backend depth, testing

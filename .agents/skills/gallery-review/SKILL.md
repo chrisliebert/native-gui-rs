@@ -1,6 +1,6 @@
 ---
 name: gallery-review
-description: 'Review the Native GUI screenshot gallery end to end: verify the generated manifest/gallery output, visually sweep every captured platform lane for defective captures (blank, contaminated, clipped, missing native affordances, stale), re-capture suspects into a scratch directory to separate stale assets from current-code bugs, and file evidence-backed rows in `docs/backlog.md`. Use for "review the gallery", "analyze the screenshots", screenshot QA/triage, or before release/marketing material embeds captures.'
+description: 'Review the nrg screenshot gallery end to end: verify the generated manifest/gallery output, visually sweep every captured platform lane for defective captures (blank, contaminated, clipped, missing native affordances, stale), re-capture suspects into a scratch directory to separate stale assets from current-code bugs, and file evidence-backed rows in `docs/backlog.md`. Use for "review the gallery", "analyze the screenshots", screenshot QA/triage, or before release/marketing material embeds captures.'
 argument-hint: '(none — sweeps every captured lane; optionally name an example or lane)'
 ---
 
@@ -34,7 +34,7 @@ python scripts/update_screenshot_gallery.py --stats          # per-lane coverage
 
 `--verify` regenerates the manifest/gallery from disk, then checks that every referenced capture exists and meets the size rules. A PASS only proves references resolve — **it says nothing about image content**, which is why Step 3 exists.
 
-You can run the same mechanical check through `native-gui-mcp`: `cargo run -p native-gui-mcp -- --tool gallery_verify` (capped output; the same script behind it).
+You can run the same mechanical check through `ngrs-mcp`: `cargo run -p ngrs-mcp -- --tool gallery_verify` (capped output; the same script behind it).
 
 If the run produced a timestamp-only diff (no capture changed), restore the churn so the review stays read-only:
 
