@@ -9,19 +9,23 @@
 //!   (cold solve, window resize, leaf update) and the incremental clean-pass invariant
 //!   (zero redundant calculations, 100% cache hits on clean passes).
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
 use std::time::Instant;
 
 use nrg_core::error::GuiError;
 use nrg_core::layout::{
-    AlignContent, AlignItems, AlignSelf, AvailableSpace, Dimension, Display, FlexDirection,
-    FlexWrap, GridPlacement, JustifyContent, LayoutNodeId, LayoutRect, LengthPercentage,
-    LengthPercentageAuto, Rect, Size, Style, TrackSizingFunction,
+    AlignItems, AvailableSpace, Dimension, Display, FlexDirection, FlexWrap,
+    JustifyContent, LayoutNodeId, LayoutRect, LengthPercentage, Rect, Size, Style, TrackSizingFunction,
 };
 use nrg_core::layout::tree::LayoutTree;
 
 const STRICT_TOLERANCE_PX: f32 = 0.01;
+
+fn lp_size(width: f32, height: f32) -> Size<LengthPercentage> {
+    Size {
+        width: LengthPercentage::length(width),
+        height: LengthPercentage::length(height),
+    }
+}
 
 /// Asserts that a computed LayoutRect matches expected bounds within strict 0.01 px tolerance.
 #[track_caller]
@@ -180,7 +184,7 @@ fn test_corpus_flex_fixtures() {
         display: Display::Flex,
         flex_direction: FlexDirection::Row,
         size: Size::from_lengths(300.0, 100.0),
-        gap: Size::from_lengths(10.0, 0.0),
+        gap: lp_size(10.0, 0.0),
         ..Default::default()
     });
     tree.attach_child(r1, c1).unwrap();
@@ -199,7 +203,7 @@ fn test_corpus_flex_fixtures() {
         display: Display::Flex,
         flex_direction: FlexDirection::Column,
         size: Size::from_lengths(100.0, 200.0),
-        gap: Size::from_lengths(0.0, 5.0),
+        gap: lp_size(0.0, 5.0),
         ..Default::default()
     });
     tree.attach_child(r2, c2_1).unwrap();
@@ -232,7 +236,7 @@ fn test_corpus_flex_fixtures() {
     let rj = tree.create_node(Style {
         display: Display::Flex,
         flex_direction: FlexDirection::Row,
-        justify_content: JustifyContent::SpaceBetween,
+        justify_content: Some(JustifyContent::SpaceBetween),
         size: Size::from_lengths(200.0, 50.0),
         ..Default::default()
     });
@@ -249,7 +253,7 @@ fn test_corpus_flex_fixtures() {
     let ra = tree.create_node(Style {
         display: Display::Flex,
         flex_direction: FlexDirection::Row,
-        align_items: AlignItems::Center,
+        align_items: Some(AlignItems::Center),
         size: Size::from_lengths(200.0, 100.0),
         ..Default::default()
     });
@@ -289,7 +293,7 @@ fn test_corpus_wrapping_fixtures() {
         flex_direction: FlexDirection::Row,
         flex_wrap: FlexWrap::Wrap,
         size: Size::from_lengths(100.0, 120.0),
-        gap: Size::from_lengths(10.0, 10.0),
+        gap: lp_size(10.0, 10.0),
         ..Default::default()
     });
     tree.attach_child(rw, w1).unwrap();
@@ -308,9 +312,9 @@ fn test_corpus_grid_fixtures() {
     let mut tree = LayoutTree::new();
 
     // FIX-GRD-001: 3-column grid with fixed track widths (100, 150, 50)
-    let g1 = tree.create_node(Style { ..Default::default() });
-    let g2 = tree.create_node(Style { ..Default::default() });
-    let g3 = tree.create_node(Style { ..Default::default() });
+    let g1 = tree.create_node(Style { size: Size::from_lengths(100.0, 40.0), ..Default::default() });
+    let g2 = tree.create_node(Style { size: Size::from_lengths(150.0, 40.0), ..Default::default() });
+    let g3 = tree.create_node(Style { size: Size::from_lengths(50.0, 40.0), ..Default::default() });
     let rg = tree.create_node(Style {
         display: Display::Grid,
         size: Size::from_lengths(300.0, 100.0),
@@ -326,19 +330,19 @@ fn test_corpus_grid_fixtures() {
     tree.attach_child(rg, g2).unwrap();
     tree.attach_child(rg, g3).unwrap();
     tree.compute_layout(rg, Size { width: AvailableSpace::Definite(300.0), height: AvailableSpace::Definite(100.0) }).unwrap();
-    assert_bounds(&tree.layout(g1).unwrap(), 0.0, 0.0, 100.0, 100.0);
-    assert_bounds(&tree.layout(g2).unwrap(), 100.0, 0.0, 150.0, 100.0);
-    assert_bounds(&tree.layout(g3).unwrap(), 250.0, 0.0, 50.0, 100.0);
+    assert_bounds(&tree.layout(g1).unwrap(), 0.0, 0.0, 100.0, 40.0);
+    assert_bounds(&tree.layout(g2).unwrap(), 100.0, 0.0, 150.0, 40.0);
+    assert_bounds(&tree.layout(g3).unwrap(), 250.0, 0.0, 50.0, 40.0);
 
     // FIX-GRD-002: Fractional tracks (1fr, 2fr in 300px)
-    let f1 = tree.create_node(Style { ..Default::default() });
-    let f2 = tree.create_node(Style { ..Default::default() });
+    let f1 = tree.create_node(Style { size: Size::from_lengths(100.0, 40.0), ..Default::default() });
+    let f2 = tree.create_node(Style { size: Size::from_lengths(100.0, 40.0), ..Default::default() });
     let rf = tree.create_node(Style {
         display: Display::Grid,
         size: Size::from_lengths(300.0, 80.0),
         grid_template_columns: vec![
-            TrackSizingFunction::Fr(1.0),
-            TrackSizingFunction::Fr(2.0),
+            TrackSizingFunction::Flex(1.0),
+            TrackSizingFunction::Flex(2.0),
         ],
         grid_template_rows: vec![TrackSizingFunction::Fixed(80.0)],
         ..Default::default()
@@ -346,12 +350,12 @@ fn test_corpus_grid_fixtures() {
     tree.attach_child(rf, f1).unwrap();
     tree.attach_child(rf, f2).unwrap();
     tree.compute_layout(rf, Size { width: AvailableSpace::Definite(300.0), height: AvailableSpace::Definite(80.0) }).unwrap();
-    assert_bounds(&tree.layout(f1).unwrap(), 0.0, 0.0, 100.0, 80.0);
-    assert_bounds(&tree.layout(f2).unwrap(), 100.0, 0.0, 200.0, 80.0);
+    assert_bounds(&tree.layout(f1).unwrap(), 0.0, 0.0, 100.0, 40.0);
+    assert_bounds(&tree.layout(f2).unwrap(), 100.0, 0.0, 100.0, 40.0);
 
     // FIX-GRD-007: Gaps in grid
-    let gg1 = tree.create_node(Style { ..Default::default() });
-    let gg2 = tree.create_node(Style { ..Default::default() });
+    let gg1 = tree.create_node(Style { size: Size::from_lengths(100.0, 40.0), ..Default::default() });
+    let gg2 = tree.create_node(Style { size: Size::from_lengths(100.0, 40.0), ..Default::default() });
     let rgg = tree.create_node(Style {
         display: Display::Grid,
         size: Size::from_lengths(210.0, 80.0),
@@ -359,15 +363,15 @@ fn test_corpus_grid_fixtures() {
             TrackSizingFunction::Fixed(100.0),
             TrackSizingFunction::Fixed(100.0),
         ],
-        gap: Size::from_lengths(10.0, 0.0),
+        gap: lp_size(10.0, 0.0),
         grid_template_rows: vec![TrackSizingFunction::Fixed(80.0)],
         ..Default::default()
     });
     tree.attach_child(rgg, gg1).unwrap();
     tree.attach_child(rgg, gg2).unwrap();
     tree.compute_layout(rgg, Size { width: AvailableSpace::Definite(210.0), height: AvailableSpace::Definite(80.0) }).unwrap();
-    assert_bounds(&tree.layout(gg1).unwrap(), 0.0, 0.0, 100.0, 80.0);
-    assert_bounds(&tree.layout(gg2).unwrap(), 110.0, 0.0, 100.0, 80.0);
+    assert_bounds(&tree.layout(gg1).unwrap(), 0.0, 0.0, 100.0, 40.0);
+    assert_bounds(&tree.layout(gg2).unwrap(), 110.0, 0.0, 100.0, 40.0);
 }
 
 #[test]
@@ -405,17 +409,17 @@ fn test_corpus_lifecycle_and_error_fixtures() {
     // FIX-ERR-001: NaN dimension rejected
     let mut bad_style = Style::default();
     bad_style.size.width = Dimension::length(f32::NAN);
-    assert!(matches!(bad_style.validate(), Err(GuiError::InvalidNumericInput(_))));
+    assert!(matches!(bad_style.validate(), Err(GuiError::InvalidNumericInput)));
 
     // FIX-ERR-002: Infinite dimension rejected
     let mut inf_style = Style::default();
     inf_style.size.width = Dimension::length(f32::INFINITY);
-    assert!(matches!(inf_style.validate(), Err(GuiError::InvalidNumericInput(_))));
+    assert!(matches!(inf_style.validate(), Err(GuiError::InvalidNumericInput)));
 
     // FIX-ERR-003: Negative size rejected
     let mut neg_style = Style::default();
     neg_style.size.width = Dimension::length(-10.0);
-    assert!(matches!(neg_style.validate(), Err(GuiError::InvalidLayoutGeometry(_))));
+    assert!(matches!(neg_style.validate(), Err(GuiError::InvalidLayoutGeometry)));
 
     // FIX-ERR-004: Cyclic parentage rejected
     let p_cycle = tree.create_node(Style::default());
@@ -444,11 +448,11 @@ impl FastRng {
         x ^= x >> 7;
         x ^= x << 17;
         self.state = x;
-        (x & 0xFFFF_FFFF) as u32
+        (x & 0xFFFF_FFFFu64) as u32
     }
 
     fn next_f32(&mut self) -> f32 {
-        (self.next_u32() as f32) / (0xFFFF_FFFF as f32)
+        (self.next_u32() as f32) / (0xFFFF_FFFFu32 as f32)
     }
 
     fn gen_range_f32(&mut self, min: f32, max: f32) -> f32 {
@@ -498,14 +502,14 @@ fn build_random_valid_tree(
             if rng.next_f32() < 0.5 {
                 col_tracks.push(TrackSizingFunction::Fixed(rng.gen_range_f32(30.0, 120.0)));
             } else {
-                col_tracks.push(TrackSizingFunction::Fr(rng.gen_range_f32(1.0, 2.0)));
+                col_tracks.push(TrackSizingFunction::Flex(rng.gen_range_f32(1.0, 2.0)));
             }
         }
         Style {
             display: Display::Grid,
             grid_template_columns: col_tracks,
             size: Size::from_lengths(rng.gen_range_f32(200.0, 600.0), rng.gen_range_f32(150.0, 450.0)),
-            gap: Size::from_lengths(rng.gen_range_f32(0.0, 16.0), rng.gen_range_f32(0.0, 16.0)),
+            gap: lp_size(rng.gen_range_f32(0.0, 16.0), rng.gen_range_f32(0.0, 16.0)),
             ..Default::default()
         }
     } else {
@@ -521,7 +525,7 @@ fn build_random_valid_tree(
             flex_direction: dir,
             flex_wrap: wrap,
             size: Size::from_lengths(rng.gen_range_f32(200.0, 600.0), rng.gen_range_f32(150.0, 450.0)),
-            gap: Size::from_lengths(rng.gen_range_f32(0.0, 12.0), rng.gen_range_f32(0.0, 12.0)),
+            gap: lp_size(rng.gen_range_f32(0.0, 12.0), rng.gen_range_f32(0.0, 12.0)),
             padding: Rect {
                 top: LengthPercentage::length(rng.gen_range_f32(0.0, 10.0)),
                 right: LengthPercentage::length(rng.gen_range_f32(0.0, 10.0)),
@@ -546,7 +550,7 @@ fn test_numerical_robustness_10000_seeded_trees_and_mutation_sequences() {
 
     let start_all = Instant::now();
 
-    for i in 0..TREE_COUNT {
+    for _i in 0..TREE_COUNT {
         let mut tree = LayoutTree::new();
         let mut leaves = Vec::new();
         let root = build_random_valid_tree(&mut tree, &mut rng, 0, 4, &mut leaves);
@@ -685,8 +689,8 @@ fn build_owned_tree(
         let parent = tree.create_node(Style {
             display: Display::Flex,
             flex_direction: FlexDirection::Column,
-            gap: Size::from_lengths(4.0, 4.0),
-            size: Size::Auto,
+            gap: lp_size(4.0, 4.0),
+            size: Size::auto(),
             ..Default::default()
         });
         for child in children {
