@@ -8,11 +8,11 @@
   Mock; native providers and drag previews remain unavailable.
   Section 2 is the historical design audit; preview APIs there remain proposals.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`dnd` remainder, `dragimag`; summary rows
-  at lines 81/95 and detail rows at 136/138), `crates/nrg-core/src/ui.rs` (drag/drop accessors, clipboard),
-  `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/widgets.rs` (`RowDrag`, `file_drop_target`), `crates/nrg-core/src/error.rs`,
-  `crates/nrg-gtk/src/lib.rs` (DragSource/DropTarget wiring), `crates/nrg-win32/src/lib.rs`
-  (in-app drag bridge, `WM_DROPFILES`), `crates/nrg-cocoa/src/lib.rs` (NSTableBridge drag,
-  file-drop stub), `crates/nrg-mock/src/lib.rs` (row-drag state, B-520 modal loop), `docs/backlog.md`
+  at lines 81/95 and detail rows at 136/138), `crates/native-gui-core/src/ui.rs` (drag/drop accessors, clipboard),
+  `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/widgets.rs` (`RowDrag`, `file_drop_target`), `crates/native-gui-core/src/error.rs`,
+  `crates/native-gui-gtk/src/lib.rs` (DragSource/DropTarget wiring), `crates/native-gui-win32/src/lib.rs`
+  (in-app drag bridge, `WM_DROPFILES`), `crates/native-gui-cocoa/src/lib.rs` (NSTableBridge drag,
+  file-drop stub), `crates/native-gui-mock/src/lib.rs` (row-drag state, B-520 modal loop), `docs/backlog.md`
   (B-047, B-052, B-053, B-125, B-153, B-162, B-175, B-520).
 
 ## 1. Problem statement
@@ -34,7 +34,7 @@ material; the row extends B-047/B-153.
 
 **Honesty finding from the audit (must be fixed within this contract):**
 `MacosCocoaBackend::set_file_drop_target` currently accepts `enabled` and returns `Ok(())`
-without any OS wiring or typed refusal (`crates/nrg-cocoa/src/lib.rs`, the `set_file_drop_target`
+without any OS wiring or typed refusal (`crates/native-gui-cocoa/src/lib.rs`, the `set_file_drop_target`
 implementation) - a silent no-op that contradicts the library's no-silent-approximation rule.
 Either the Cocoa file-drop bridge is implemented in the implementation phases, or this method
 must return a typed `UnsupportedCapability` identifier until it is.
@@ -49,15 +49,15 @@ is the historical design baseline.
 
 | Area | Exists today | Where |
 |---|---|---|
-| Row drag payloads | `UiEvent::DragStarted`/`Dropped`; `WidgetSpec.row_drag_source`/`row_drop_target`; `Backend::set_row_drag` + `Ui::set_row_drag` (kind-guarded) | `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` |
-| GTK row drag | `gtk::DragSource` with a `ContentProvider::for_value(STRING)` carrying serialized indices; per-row `gtk::DropTarget` (`Type::STRING`) emitting `Dropped`, attached when items are populated (`row_drop_targets` set, `splice_data_list_widget_items`) | `crates/nrg-gtk/src/lib.rs` |
-| Win32 row drag | mouse-threshold in-app drag -> `DragStarted`; `WM_BRIDGED_DROP` + `LB_ITEMFROMPOINT` -> `Dropped` (no OLE session) | `crates/nrg-win32/src/lib.rs` |
-| Cocoa row drag | real `NSTableBridge` drag source/target (`NS_DRAG_OPERATION_MOVE`, registered drag type) -> `DragStarted`/`Dropped` | `crates/nrg-cocoa/src/lib.rs` |
-| OS file drops | `UiEvent::FilesDropped`; `set_file_drop_target`; Win32 `DragAcceptFiles`/`WM_DROPFILES`; GTK URI-string `DropTarget`; Cocoa silent stub | `crates/nrg-core/src/ui.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` |
-| Text transfer substrate | `Ui::{copy_to_clipboard, paste_from_clipboard}`, `Backend::{set_clipboard_text, clipboard_text}` (GTK real OS clipboard, Win32 `CF_UNICODETEXT`, Mock buffer) | `crates/nrg-core/src/ui.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*`, B-052/B-053 |
-| Typed image resources | **Not shipped for widgets.** `Image` takes a path string (`set_image_source`); `artprov` documents "until typed image resources accept pixels directly"; B-125 (DRAW-007) owns `CanvasImageId`/handle - still open | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/artprov.rs`, `docs/backlog.md` B-125 |
-| Nested-pump model | Mock `run_modal_loop` / `ModalLoopOutcome` (B-520) models OS drag sessions and nested pumps deterministically | `crates/nrg-mock/src/lib.rs` |
-| Mock drag state | `set_row_drag` stores flags on the spec; file-drop flag stored; no payload/session events beyond tests pushing them | `crates/nrg-mock/src/lib.rs` |
+| Row drag payloads | `UiEvent::DragStarted`/`Dropped`; `WidgetSpec.row_drag_source`/`row_drop_target`; `Backend::set_row_drag` + `Ui::set_row_drag` (kind-guarded) | `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs` |
+| GTK row drag | `gtk::DragSource` with a `ContentProvider::for_value(STRING)` carrying serialized indices; per-row `gtk::DropTarget` (`Type::STRING`) emitting `Dropped`, attached when items are populated (`row_drop_targets` set, `splice_data_list_widget_items`) | `crates/native-gui-gtk/src/lib.rs` |
+| Win32 row drag | mouse-threshold in-app drag -> `DragStarted`; `WM_BRIDGED_DROP` + `LB_ITEMFROMPOINT` -> `Dropped` (no OLE session) | `crates/native-gui-win32/src/lib.rs` |
+| Cocoa row drag | real `NSTableBridge` drag source/target (`NS_DRAG_OPERATION_MOVE`, registered drag type) -> `DragStarted`/`Dropped` | `crates/native-gui-cocoa/src/lib.rs` |
+| OS file drops | `UiEvent::FilesDropped`; `set_file_drop_target`; Win32 `DragAcceptFiles`/`WM_DROPFILES`; GTK URI-string `DropTarget`; Cocoa silent stub | `crates/native-gui-core/src/ui.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` |
+| Text transfer substrate | `Ui::{copy_to_clipboard, paste_from_clipboard}`, `Backend::{set_clipboard_text, clipboard_text}` (GTK real OS clipboard, Win32 `CF_UNICODETEXT`, Mock buffer) | `crates/native-gui-core/src/ui.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*`, B-052/B-053 |
+| Typed image resources | **Not shipped for widgets.** `Image` takes a path string (`set_image_source`); `artprov` documents "until typed image resources accept pixels directly"; B-125 (DRAW-007) owns `CanvasImageId`/handle - still open | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/artprov.rs`, `docs/backlog.md` B-125 |
+| Nested-pump model | Mock `run_modal_loop` / `ModalLoopOutcome` (B-520) models OS drag sessions and nested pumps deterministically | `crates/native-gui-mock/src/lib.rs` |
+| Mock drag state | `set_row_drag` stores flags on the spec; file-drop flag stored; no payload/session events beyond tests pushing them | `crates/native-gui-mock/src/lib.rs` |
 
 **Gap summary:** no text payload model, no custom-MIME model, no drag-preview resource, no
 enter/move/leave session events, no drop-effect feedback, no cross-application text drag on any

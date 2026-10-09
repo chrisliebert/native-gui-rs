@@ -142,7 +142,7 @@ As a developer, I want a WYSIWYG visual designer so I can build widget layouts b
 
 ### Acceptance criteria
 
-- A local desktop editor app, built on nrg itself, opens on each supported OS.
+- A local desktop editor app, built on Native GUI itself, opens on each supported OS.
 - Widgets drag onto a canvas from a palette and snap into containers.
 - A property inspector edits widget metadata (`WidgetSpec` fields) with live preview.
 - Designs save and load as the same JSON format the core library round-trips, and import into app code without changes.

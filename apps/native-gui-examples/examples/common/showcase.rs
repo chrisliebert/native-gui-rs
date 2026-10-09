@@ -13,7 +13,7 @@
 //!   capture lane saves one PNG per action under
 //!   `docs/screenshots/<platform>/showcase/<app>/<id>.png`.
 //!   `NATIVE_GUI_SHOWCASE_LIST=1` prints the step ids and exits.
-//! - **Headless e2e.** `apps/nrg-examples/tests/showcase_tours.rs` replays every
+//! - **Headless e2e.** `apps/native-gui-examples/tests/showcase_tours.rs` replays every
 //!   step on the Mock backend and checks its visible expectation. It also checks
 //!   that every menu item and button is reached by some step or excluded with a
 //!   stated reason.

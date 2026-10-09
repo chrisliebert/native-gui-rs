@@ -1,7 +1,7 @@
 # v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit
 
 > Document Version: 1.0.0  
-> Evaluation Target: `nrg` (`nrg`) v1.0 GA  
+> Evaluation Target: `Native GUI` (`native-gui`) v1.0 GA  
 > Reference Tracking: `B-627`, `GH-008`, `RBE-001`, `RBE-004`  
 > Canonical Architecture Reference: [Architecture Invariants](../reference/architecture.md)  
 > Security Audit Reference: [v1.0 Security, SBOM, and Unsafe Code Audit](v1-security-and-sbom-audit.md)  
@@ -14,12 +14,12 @@
 
 Desktop GUI frameworks face distinct security and reliability challenges. While traditional backend services defend against network payloads, desktop GUI runtimes must maintain stability in the face of untrusted layout documents, adversarial window state descriptors, malformed graphic assets, and asynchronous event floods injected from host input hardware, accessibility clients, or background task threads.
 
-This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `nrg` (`nrg`). It systematically audits the resilience of the library across four critical attack vectors:
+This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `native-gui` (`nrg`). It systematically audits the resilience of the library across four critical attack vectors:
 
 1. **Layout Hierarchy Generation & Taffy Solver**: Robustness against non-finite floating point numbers (`NaN`, `+Inf`, `-Inf`), cyclical container hierarchies, negative margins, and pathological flexbox/grid layout trees designed to trigger unbounded recursion or numerical divergence.
-2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`apps/nrg-builder/src/wysiwyg/json.rs`, `crates/nrg-core/src/window_state.rs`, `crates/nrg-core/src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.
-3. **Untrusted Image Headers, EXIF Metadata & Decompression Bombs**: Zero-panic header parsing, EXIF tag traversal (`0x0112`), dimension probing without raster decompression, and decompression bomb detection heuristics in `apps/nrg-examples/examples/common/photo_gallery/thumbs.rs` and `apps/nrg-examples/examples/common/paint_core.rs`.
-4. **Event Flooding, Synthetic Inputs & Asynchronous Channel Backpressure**: Saturation defenses against rapid mouse/keyboard synthetic event injection, echo loop suppression during programmatic mutations, and bounded channel backpressure in the multi-threaded `UiProxy` command pipeline (`crates/nrg-core/src/async_ui.rs`).
+2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`apps/native-gui-builder/src/wysiwyg/json.rs`, `crates/native-gui-core/src/window_state.rs`, `crates/native-gui-core/src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.
+3. **Untrusted Image Headers, EXIF Metadata & Decompression Bombs**: Zero-panic header parsing, EXIF tag traversal (`0x0112`), dimension probing without raster decompression, and decompression bomb detection heuristics in `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs` and `apps/native-gui-examples/examples/common/paint_core.rs`.
+4. **Event Flooding, Synthetic Inputs & Asynchronous Channel Backpressure**: Saturation defenses against rapid mouse/keyboard synthetic event injection, echo loop suppression during programmatic mutations, and bounded channel backpressure in the multi-threaded `UiProxy` command pipeline (`crates/native-gui-core/src/async_ui.rs`).
 
 ```mermaid
 flowchart TD
@@ -65,20 +65,20 @@ Desktop graphical applications operate across trust boundaries that are frequent
 
 ### 2.1 Threat Taxonomy
 
-| Threat Identifier | Attack Vector | Target Subsystem | Impact if Unmitigated | Architectural Mitigation in `nrg` |
+| Threat Identifier | Attack Vector | Target Subsystem | Impact if Unmitigated | Architectural Mitigation in `native-gui` |
 |---|---|---|---|---|
 | **THREAT-LAY-01** | `NaN` / `+Inf` coordinate injection | `taffy` flexbox engine via `WidgetSpec` / `DeclarativeUi` | Floating point exception, infinite layout loop, panics in dimension calculation | Pre-layout number sanitation, finite dimension clamping, fallback to `0.0` DIPs |
 | **THREAT-LAY-02** | Cyclic container attachment | `Ui::attach` / `DeclarativeUi::render` | Stack overflow via infinite tree traversal recursion | Cycle detection on node insertion, strict parent-child hierarchy validation |
 | **THREAT-LAY-03** | Deeply nested container bombs | `Ui::attach` hierarchy chain | Thread stack exhaustion during recursive layout or destruction | Linearized iterative traversal or bounded recursion depth check ($N \le 10,000$) |
 | **THREAT-JSON-01** | Malformed JSON syntax / recursion bomb | `serde_json` deserialization in WYSIWYG / settings | CPU exhaustion, parser stack overflow | Streaming validation, recursion limits, path-addressed syntax error isolation |
 | **THREAT-JSON-02** | Duplicate or zero `NodeId`s | `DesignDocument` / `PropertyModel` | Undefined widget lookups, state aliasing, orphaned native controls | Strict hash-set uniqueness verification, non-zero ID enforcement |
-| **THREAT-JSON-03** | Parent reference cycles in JSON | `apps/nrg-builder/src/wysiwyg/document.rs` | Infinite loop during layout preview rendering or serialization | Bounded-hop cycle traversal oracle ($hops \le |nodes|$) |
+| **THREAT-JSON-03** | Parent reference cycles in JSON | `apps/native-gui-builder/src/wysiwyg/document.rs` | Infinite loop during layout preview rendering or serialization | Bounded-hop cycle traversal oracle ($hops \le |nodes|$) |
 | **THREAT-IMG-01** | Truncated / corrupt image headers | `probe_image_dimensions_from_bytes` | Panic on out-of-bounds byte slicing | Safe slice bounds checking, fail-closed `ThumbnailError::InvalidHeader` |
 | **THREAT-IMG-02** | Decompression bomb (billion-pixel image) | `validate_dimensions` in photo gallery | Out-of-memory crash (OOM panic) during allocation of decode buffer | Ratio heuristics: total pixels vs. file size check, `HARD_DIMENSION_CEILING = 16,384` |
 | **THREAT-IMG-03** | Malformed EXIF orientation tags | `extract_exif_orientation_from_bytes` | Out-of-bounds pointer reads in TIFF IFD offset tables | Zero-panic TIFF parser, bounded directory offsets, fallback to `ExifOrientation::Normal` |
 | **THREAT-EVT-01** | High-frequency synthetic event injection | `Ui::dispatch_event` / platform event queue | Main thread latency spikes, unbounded event queue memory growth | Single-threaded synchronous dispatch, non-blocking polling, queue draining |
 | **THREAT-EVT-02** | Re-entrant callback echo storm | `UiEvent` listener mutating emitting widget | Stack overflow via mutual recursion between event and setter | `&mut Ui` exclusive compile-time borrow semantics, native echo suppression |
-| **THREAT-EVT-03** | Asynchronous worker flooding | `UiProxy` command channel (`crates/nrg-core/src/async_ui.rs`) | Memory exhaustion of unbounded IPC queues, UI thread starvation | Bounded sync channel (`DEFAULT_TASK_QUEUE_CAPACITY = 256`), lossy/lossless drop policy |
+| **THREAT-EVT-03** | Asynchronous worker flooding | `UiProxy` command channel (`crates/native-gui-core/src/async_ui.rs`) | Memory exhaustion of unbounded IPC queues, UI thread starvation | Bounded sync channel (`DEFAULT_TASK_QUEUE_CAPACITY = 256`), lossy/lossless drop policy |
 
 ---
 
@@ -129,7 +129,7 @@ Container hierarchies must form directed acyclic graphs (trees rooted at a `Wind
 - **Destruction Cascades**: In `Ui::remove(widget_id)`, teardown traverses descendant trees in post-order ($O(N)$ depth-first). A cycle in the tree would cause infinite recursion and stack overflow.
 - **Audit Verification**:
   - The shared core maintains explicit parent-to-child and child-to-parent mappings.
-  - Cycle detection tests in `crates/nrg/tests/functional_flow.rs` confirm that cyclic attachment attempts return `GuiError::InvalidHierarchy` or are rejected before corrupting internal maps.
+  - Cycle detection tests in `crates/native-gui/tests/functional_flow.rs` confirm that cyclic attachment attempts return `GuiError::InvalidHierarchy` or are rejected before corrupting internal maps.
   - Maximum hierarchy depth is naturally bounded by available stack and memory, scaling linearly up to 10,000 nodes without degradation.
 
 ### 3.4 Idempotency & Repeatability Verification
@@ -144,10 +144,10 @@ Executing `compute_layout` multiple times consecutively against an identical wid
 // Fuzz target: fuzz_targets/fuzz_taffy_layout.rs
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use nrg::backend::MockBackend;
-use nrg::declarative::{Container, DeclarativeUi, Node};
-use nrg::widgets::{ContainerDirection, WidgetKind};
-use nrg::Ui;
+use native_gui::backend::MockBackend;
+use native_gui::declarative::{Container, DeclarativeUi, Node};
+use native_gui::widgets::{ContainerDirection, WidgetKind};
+use native_gui::Ui;
 use taffy::style::{AlignItems, Dimension, FlexDirection, FlexWrap, JustifyContent};
 
 #[derive(arbitrary::Arbitrary, Debug)]
@@ -229,7 +229,7 @@ fuzz_target!(|ops: Vec<LayoutOp>| {
 
 ### 4.1 Schema Definition & Strict Parsing
 
-The declarative JSON format for the WYSIWYG editor (`apps/nrg-builder/src/wysiwyg/json.rs`) and persistence subsystems defines a rigorous schema with explicit limits:
+The declarative JSON format for the WYSIWYG editor (`apps/native-gui-builder/src/wysiwyg/json.rs`) and persistence subsystems defines a rigorous schema with explicit limits:
 - `SCHEMA_NAME = "ngrs-design"`
 - `SCHEMA_VERSION = 1`
 - `MAX_NODES = 10,000`
@@ -295,7 +295,7 @@ An adversary crafts a JSON file where node A's parent is B, and B's parent is A:
 ```
 - **Defense Implementation**:
   ```rust
-  // apps/nrg-builder/src/wysiwyg/document.rs
+  // apps/native-gui-builder/src/wysiwyg/document.rs
   for node in &doc.nodes {
       let mut hops = 0usize;
       let mut cursor = Some(node.id);
@@ -323,7 +323,7 @@ Within any sibling group (nodes sharing the same parent), `z` indices must be st
 
 ### 4.4 Persistence State Parsing Robustness
 
-In `crates/nrg-core/src/window_state.rs` (CAP-025 / B-601), window geometry is persisted to disk and reloaded on launch. An untrusted user or malware could corrupt the geometry file with out-of-bounds coordinates (e.g. $X = 10,000,000, Y = -5,000,000$).
+In `crates/native-gui-core/src/window_state.rs` (CAP-025 / B-601), window geometry is persisted to disk and reloaded on launch. An untrusted user or malware could corrupt the geometry file with out-of-bounds coordinates (e.g. $X = 10,000,000, Y = -5,000,000$).
 - **Mitigation**: The `clamp_to_displays` multi-monitor oracle validates every loaded `WindowGeometry`. If the window's bounding box does not intersect any active display monitor with at least minimum visible area (100x100 DIPs), it is automatically clamped to the primary display's safe work area.
 
 ### 4.5 Fuzz Target Design: `fuzz_declarative_json`
@@ -362,13 +362,13 @@ Image decoding is historically one of the most prolific sources of remote code e
 
 `nrg` adopts a hardened security posture:
 1. **Zero Native C Codecs**: The core library does not link against native C graphics libraries.
-2. **Pure-Rust Decoder Isolation**: Image manipulation utilities in `apps/nrg-examples/examples/common/photo_gallery/thumbs.rs` and `apps/nrg-examples/examples/common/paint_core.rs` use the pure-Rust `image` crate (v0.25.10).
+2. **Pure-Rust Decoder Isolation**: Image manipulation utilities in `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs` and `apps/native-gui-examples/examples/common/paint_core.rs` use the pure-Rust `image` crate (v0.25.10).
 3. **Header-Only Probe Isolation**: Natural dimensions and orientation metadata are extracted strictly from image headers without decompressing scanlines into memory.
 
 ### 5.2 Header-Only Dimension Extraction (`probe_image_dimensions_from_bytes`)
 
 ```rust
-// apps/nrg-examples/examples/common/photo_gallery/thumbs.rs
+// apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs
 pub fn probe_image_dimensions_from_bytes(bytes: &[u8]) -> Result<(u32, u32), ThumbnailError> {
     // PNG check: 8-byte magic + IHDR chunk (13 bytes)
     if bytes.len() >= 24 && &bytes[0..8] == b"\x89PNG\r\n\x1a\n" && &bytes[12..16] == b"IHDR" {
@@ -391,7 +391,7 @@ pub fn probe_image_dimensions_from_bytes(bytes: &[u8]) -> Result<(u32, u32), Thu
 Decompression bombs (e.g., a 10 KB file specifying a $100,000 \times 100,000$ RGBA bitmap) require $\sim 40\text{ GB}$ of RAM to decode, easily crashing an application or operating system via out-of-memory termination.
 
 ```rust
-// apps/nrg-examples/examples/common/photo_gallery/thumbs.rs
+// apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs
 pub const HARD_DIMENSION_CEILING: u32 = 16_384;
 pub const DECOMPRESSION_BOMB_MAX_PIXELS: u64 = 50_000_000;
 pub const DECOMPRESSION_BOMB_MIN_FILE_SIZE: u64 = 100 * 1024;
@@ -424,7 +424,7 @@ pub fn validate_dimensions(
 EXIF metadata is stored inside JPEG APP1 segments using the TIFF header structure. Malformed TIFF structures with circular IFD pointers or out-of-bounds offsets frequently crash naive parsers.
 
 ```rust
-// apps/nrg-examples/examples/common/photo_gallery/thumbs.rs
+// apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs
 pub fn extract_exif_orientation_from_bytes(bytes: &[u8]) -> ExifOrientation {
     // Guaranteed zero-panic: returns ExifOrientation::Normal on missing,
     // malformed, or truncated headers.
@@ -477,7 +477,7 @@ fuzz_target!(|data: &[u8]| {
 
 ### 6.1 Event Dispatch Pipeline & Re-Entrancy Invariants
 
-Event dispatch in `nrg` is mediated by `Ui::dispatch_event` and high-level runners (`Ui::run_until_closed_with`, `Ui::dispatch_events_with`).
+Event dispatch in `native-gui` is mediated by `Ui::dispatch_event` and high-level runners (`Ui::run_until_closed_with`, `Ui::dispatch_events_with`).
 
 ```mermaid
 flowchart TD
@@ -491,7 +491,7 @@ flowchart TD
         Handler --> EarlyExit{"LoopFlow::Exit?"}
     end
 
-    subgraph Background_Workers ["Asynchronous Tasks (crates/nrg-core/src/async_ui.rs)"]
+    subgraph Background_Workers ["Asynchronous Tasks (crates/native-gui-core/src/async_ui.rs)"]
         Worker1["Worker Thread A"] -->|post(Lossy)| SyncChan["Bounded Channel (256 Slots)"]
         Worker2["Worker Thread B"] -->|send_lossless(Lossless)| SyncChan
     end
@@ -509,7 +509,7 @@ When an application updates a widget programmatically (e.g. `ui.set_text(input, 
 
 ### 6.3 Asynchronous Channel Architecture (`UiProxy`)
 
-Background threads interact with the UI exclusively through `UiProxy` (`crates/nrg-core/src/async_ui.rs`), which encapsulates a bounded synchronization channel:
+Background threads interact with the UI exclusively through `UiProxy` (`crates/native-gui-core/src/async_ui.rs`), which encapsulates a bounded synchronization channel:
 - `DEFAULT_TASK_QUEUE_CAPACITY = 256`
 - Memory per slot: ~128 bytes (`TaskCommand` enum).
 - Maximum queue footprint: $256 \times 128\text{ B} \approx 32\text{ KiB}$. An aggressive worker thread cannot exhaust heap memory by posting millions of commands.
@@ -535,10 +535,10 @@ A worker thread might post a command targeting widget $W$ while the UI thread is
 // Fuzz target: fuzz_targets/fuzz_event_dispatch.rs
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use nrg::backend::MockBackend;
-use nrg::events::UiEvent;
-use nrg::widgets::{WidgetId, WidgetKind};
-use nrg::Ui;
+use native_gui::backend::MockBackend;
+use native_gui::events::UiEvent;
+use native_gui::widgets::{WidgetId, WidgetKind};
+use native_gui::Ui;
 
 fuzz_target!(|events: Vec<UiEvent>| {
     let mut ui = Ui::new(MockBackend::default());

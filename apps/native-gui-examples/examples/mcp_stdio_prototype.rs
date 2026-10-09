@@ -13,7 +13,7 @@
 //! This is a spike artifact, not a supported server: it is intentionally not
 //! wired into the example runners, exposes no mutating tools, and pins a
 //! protocol revision instead of negotiating through an SDK. The production
-//! home for this protocol core is the `ngrs-mcp` crate (backlog B-281,
+//! home for this protocol core is the `native-gui-mcp` crate (backlog B-281,
 //! `tools/mcp/`); keep this example green as the historical spike record.
 //!
 //! Run the server (MCP stdio): `cargo run --example mcp_stdio_prototype`
@@ -29,7 +29,7 @@ use serde_json::{json, Value};
 /// Pinned MCP revision for the prototype. The production server should
 /// negotiate this through the SDK instead of hard-coding it.
 const PROTOCOL_VERSION: &str = "2025-06-18";
-const SERVER_NAME: &str = "nrg-mcp-prototype";
+const SERVER_NAME: &str = "native-gui-mcp-prototype";
 const DEFAULT_QUERY_LIMIT: usize = 50;
 
 fn repo_root() -> PathBuf {
@@ -189,7 +189,7 @@ fn run_example_parity() -> Result<String, String> {
     } else {
         repo_root()
             .join("apps")
-            .join("nrg-examples")
+            .join("native-gui-examples")
             .join("examples")
     };
     let entries =

@@ -42,7 +42,7 @@ $$\operatorname{Verified}(c) \iff \operatorname{Artifact}(c)\ \text{exists at } 
 
 ## F1 (P1) — B-899 falsified: the anti-vacuity guard is inert, and the invariant it claims still fails
 
-**Observation.** B-899 required that feature-gated suites stop reporting a silent, vacuous pass. The landed change adds one "anti-vacuity fallback" test to `apps/nrg-examples/tests/picker_e2e.rs`:
+**Observation.** B-899 required that feature-gated suites stop reporting a silent, vacuous pass. The landed change adds one "anti-vacuity fallback" test to `apps/native-gui-examples/tests/picker_e2e.rs`:
 
 ```rust
 #![cfg(feature = "e2e")]            // line 6 — the whole crate
@@ -62,9 +62,9 @@ The guard is placed **inside** the file it is meant to protect and **behind the 
 
 | Suite | Command | Observed |
 |---|---|---|
-| `picker_e2e` | `cargo test -p nrg-examples --test picker_e2e` | `running 0 tests` / `test result: ok. 0 passed` |
-| `e2e_reference_suites` | `cargo test -p nrg-examples --test e2e_reference_suites` | `running 0 tests` / `test result: ok. 0 passed` |
-| `win32_contracts` | `cargo test -p nrg --test win32_contracts` | `running 0 tests` / `test result: ok. 0 passed` |
+| `picker_e2e` | `cargo test -p native-gui-examples --test picker_e2e` | `running 0 tests` / `test result: ok. 0 passed` |
+| `e2e_reference_suites` | `cargo test -p native-gui-examples --test e2e_reference_suites` | `running 0 tests` / `test result: ok. 0 passed` |
+| `win32_contracts` | `cargo test -p native-gui --test win32_contracts` | `running 0 tests` / `test result: ok. 0 passed` |
 
 Two of those three files are named explicitly in the B-899 item and received no treatment at all. The row's own verification path (`cargo test --features e2e --test picker_e2e`) exercises only the feature-on branch, where the guard is provably dead code, so it could not have detected this.
 
@@ -88,7 +88,7 @@ At `HEAD` none of that is present:
 **Observation.** `--scan-last` defaults to `1` (`check_content_shrink.py:345`), and `scripts/check_all.py:42` invokes the guard with **no arguments**; CI follows the same shape. Incident 8 landed as two commits 28 seconds apart (`ce52c09` at 02:00:31Z, `d49815b` at 02:00:59Z). Observed in this session:
 
 - default invocation (depth 1) → flagged only `d49815b` (2 files);
-- `--scan-last 6` → additionally flagged `ce52c09` (8 files, including `crates/nrg-cocoa/src/lib.rs` 11847→82 and `scripts/visual_regression.py` 1062→33).
+- `--scan-last 6` → additionally flagged `ce52c09` (8 files, including `crates/native-gui-cocoa/src/lib.rs` 11847→82 and `scripts/visual_regression.py` 1062→33).
 
 Once the newest commit is triaged into the allowlist, the default path no longer surfaces the earlier commit at all — it simply reports `OK: 1 commit(s) scanned`. A guard whose coverage is a function of how fast the writer commits provides no bound on the damage it can miss. Remediation **B-902**.
 
@@ -105,7 +105,7 @@ The tree passed both guards at 01:59:23Z and was gutted by 02:01:00Z. Detection 
 # Part III: Review Board Cross-Examination
 
 **Prof. Rostova (I1).** *"You claim non-vacuity. Show me the predicate. Is it evaluated in both branches of the feature gate, or only the branch you ran?"*
-The candidate concedes: the predicate was placed in a translation unit that the gate deletes. The correct constructions are a `[[test]]` target with `required-features = ["e2e"]` (cargo then reports the skip explicitly), or an unconditional sibling test target that asserts the gate. `crates/nrg/Cargo.toml` already uses `required-features` for the bench and `cocoa_contracts` targets, so the pattern exists in-repo and was simply not applied to the two files the row named.
+The candidate concedes: the predicate was placed in a translation unit that the gate deletes. The correct constructions are a `[[test]]` target with `required-features = ["e2e"]` (cargo then reports the skip explicitly), or an unconditional sibling test target that asserts the gate. `crates/native-gui/Cargo.toml` already uses `required-features` for the bench and `cocoa_contracts` targets, so the pattern exists in-repo and was simply not applied to the two files the row named.
 
 **Dr. Chen (I2).** *"A suppression that is commit-wide converts a precise safety signal into a blanket. What is its blast radius on the commit you just allow-listed?"*
 `d49815b` is now allow-listed as a whole commit; had it also contained legitimate work — as `d8e9baf` did — that work would be permanently excused from the shrink check. This is exactly the attenuation defect B-898 was filed to fix, and it remains live at `HEAD`. The board notes the mitigation currently in force is textual (the allowlist entry records both halves and states it is not proof of safety), not structural.
@@ -122,7 +122,7 @@ It says verification evidence must be a command plus its observable, and that bo
 
 | Priority | Row | File targets | Measurable success criterion |
 |---|---|---|---|
-| **P1** | **B-900** — make feature-gated suites non-vacuous | `apps/nrg-examples/Cargo.toml`, `crates/nrg/Cargo.toml`, `apps/nrg-examples/tests/{picker_e2e,e2e_reference_suites}.rs`, `crates/nrg/tests/win32_contracts.rs` | `cargo test -p nrg-examples --test picker_e2e` and its two siblings no longer print `running 0 tests; ok` — they either declare `required-features` (cargo reports the skip) or fail loudly; a test asserts the gate. |
+| **P1** | **B-900** — make feature-gated suites non-vacuous | `apps/native-gui-examples/Cargo.toml`, `crates/native-gui/Cargo.toml`, `apps/native-gui-examples/tests/{picker_e2e,e2e_reference_suites}.rs`, `crates/native-gui/tests/win32_contracts.rs` | `cargo test -p native-gui-examples --test picker_e2e` and its two siblings no longer print `running 0 tests; ok` — they either declare `required-features` (cargo reports the skip) or fail loudly; a test asserts the gate. |
 | **P1** | **B-901** — implement per-path allowlisting or retract the claim | `scripts/check_content_shrink.py`, `scripts/content-shrink-allowlist.txt` | Allowlist entries accept `<sha> <path> <reason>` and suppress only that path; a fixture proves a mixed commit is flagged for its unflagged path; `--self-test` covers it. |
 | **P2** | **B-902** — widen the default scan window | `scripts/check_content_shrink.py`, `scripts/check_all.py` | Default depth (or `check_all.py`'s invocation) covers at least the commits since the last green run; documented and self-tested. |
 | **P2** | **B-903** — index the defense record | `docs/defense/README.md`, `docs/README.md` | `2026-10-05` and `2026-10-05b` both appear in the chronology table and the hub list. **Resolved during this examination.** |
@@ -137,7 +137,7 @@ The examination above was conducted while the destructive writer was believed qu
 
 | Commit | Time (UTC) | Message | What actually landed |
 |---|---|---|---|
-| `33aa0f4` | 02:06:02 | "ci: expand cross-platform backend and visual regression coverage" | Swept this cycle's Phase 0 repair into itself (+11802/−45 `crates/nrg-cocoa/src/lib.rs`, +474/−22 `ci.yml`, +2/−0 allowlist, …). Because the writer commits the whole worktree, the repair is now durable in history. |
+| `33aa0f4` | 02:06:02 | "ci: expand cross-platform backend and visual regression coverage" | Swept this cycle's Phase 0 repair into itself (+11802/−45 `crates/native-gui-cocoa/src/lib.rs`, +474/−22 `ci.yml`, +2/−0 allowlist, …). Because the writer commits the whole worktree, the repair is now durable in history. |
 | `5ae6d6a` | 02:07:56 | "docs(book): reorganize chapters and streamline section titles" | Gutted 7 book files (`ch-21` 712→27, `ch-26` 289→18, `defense-critical-review` 292→51, `ch-07` 354→28, `OUTLINE.md` 158→68, `ch-02` 184→40, `README.md` 139→11); rewrote `SUMMARY.md` (−40/+31) so `check_book.py` reported 11 unreferenced chapters; added a fabricated, unreferenced `book/appendices/ap-g-formal-contracts.md` whose Rust block contains a `// ... other methods` placeholder; replaced `docs/backlog.md` 766→20 lines with a stale seven-column stub. |
 | `a3e00fb` | 02:11:17 | "docs(book): expand README into a complete reader guide" | Commits the worktree again; the restored book files and this document were staged into it. |
 

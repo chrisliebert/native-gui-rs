@@ -25,7 +25,7 @@ The candidate system, `nrg`, provides a shared, backend-agnostic GUI architectur
 ### The Board's Adversarial Inquest
 The Examination Board convened to stress-test the theoretical and empirical foundations of this thesis. Key tensions evaluated:
 1. **Re-Entrant Modal Loops vs. Cooperative Task Queues:** Native modal loops (Win32 `GetMessage` pumps, AppKit `runModalForWindow:`) hijack the thread's call stack. How does `nrg` ensure that asynchronous background tasks posted through `UiProxy` do not suffer starvation or out-of-order execution during modal sessions?
-2. **Formal Bisimulation Gap:** Does the synchronous in-memory model in `crates/nrg-mock/tests/modal_loops.rs` bisimulate native asynchronous window manager messages (DWM, AppKit Window Server, Wayland compositors)?
+2. **Formal Bisimulation Gap:** Does the synchronous in-memory model in `crates/native-gui-mock/tests/modal_loops.rs` bisimulate native asynchronous window manager messages (DWM, AppKit Window Server, Wayland compositors)?
 3. **Transient Popup and Sheet Destruction Invariants:** What ensures parent-child window close ordering and prevents dangling native window handles under abnormal termination?
 
 ---
@@ -45,7 +45,7 @@ The Examination Board convened to stress-test the theoretical and empirical foun
 
 ### Round 1: Re-Entrant Message Pumps and Task Queue Starvation
 **Prof. Vance:**  
-"In `crates/nrg-core/src/async_ui.rs`, background tasks post closures to `UiProxy` which are drained in `Ui::run` or `Ui::wait_event`. However, when a native modal dialog opens on Win32, the OS takes over the thread in an internal modal loop (`DialogBoxParamW` or nested `GetMessage`/`DispatchMessage`). On macOS, `[NSApplication runModalForWindow:]` similarly spins a nested runloop.
+"In `crates/native-gui-core/src/async_ui.rs`, background tasks post closures to `UiProxy` which are drained in `Ui::run` or `Ui::wait_event`. However, when a native modal dialog opens on Win32, the OS takes over the thread in an internal modal loop (`DialogBoxParamW` or nested `GetMessage`/`DispatchMessage`). On macOS, `[NSApplication runModalForWindow:]` similarly spins a nested runloop.
 
 If your main thread is trapped inside an AppKit or Win32 native modal loop, your top-level `Ui::run` event pump is suspended on the call stack. How do your asynchronous task queue closures get dispatched? If they are not dispatched, background tasks suffer latency starvation. If you hook native timer callbacks to pump the task queue inside the modal loop, what prevents re-entrant state mutations from clobbering widgets that the modal dialog was meant to isolate?"
 
@@ -85,14 +85,14 @@ Thus, $\pi_{\text{Ui}}$ observes zero state mutation on the owner window across 
 **Dr. Sarah Chen:**  
 "On macOS, `NSWindow` ownership is notoriously subtle. If `WindowOptions::Popup` creates a transient, borderless `NSPanel` or popover attached as a child window (`addChildWindow:ordered:`), closing the parent window before the child window can cause an orphaned window leak, or worse, an AppKit crash when the parent deallocates its child list.
 
-Furthermore, in `crates/nrg-cocoa/src/lib.rs`, `MacosBackend::remove` tears down view hierarchies. If a parent window is removed via `Ui::remove(parent_id)` while a modal sheet or popup child is attached:
-1. In what exact order does `nrg-cocoa` dismantle the AppKit native objects?
+Furthermore, in `crates/native-gui-cocoa/src/lib.rs`, `MacosBackend::remove` tears down view hierarchies. If a parent window is removed via `Ui::remove(parent_id)` while a modal sheet or popup child is attached:
+1. In what exact order does `native-gui-cocoa` dismantle the AppKit native objects?
 2. How do you ensure `[childWindow orderOut:nil]` and `[parentWindow removeChildWindow:childWindow]` execute before the parent `NSWindow` is released?"
 
 **Candidate Rebuttal:**  
-"The `nrg-core` widget hierarchy enforces a strict Directed Acyclic Forest (single parentage invariant). In `Ui::remove`, tree teardown executes in **bottom-up post-order traversal**:
+"The `native-gui-core` widget hierarchy enforces a strict Directed Acyclic Forest (single parentage invariant). In `Ui::remove`, tree teardown executes in **bottom-up post-order traversal**:
 1. All descendants of a node are recursively removed and unattached before the parent node's native resources are dismantled.
-2. In `crates/nrg-cocoa/src/lib.rs`, `remove` explicitly unlinks child orders, dismisses active toolbars, detaches delegates, and calls `[parent removeChildWindow:child]` followed by `release_object(child)`.
+2. In `crates/native-gui-cocoa/src/lib.rs`, `remove` explicitly unlinks child orders, dismisses active toolbars, detaches delegates, and calls `[parent removeChildWindow:child]` followed by `release_object(child)`.
 3. In CAP-008 Phase 2, `MacosBackend` will track transient popups in a dedicated `popups: HashMap<WidgetId, PopupWindowEntry>` map. Closing the parent automatically dismisses and deallocates all child popups transactionally before the parent window is closed."
 
 ---
@@ -104,7 +104,7 @@ Furthermore, in `crates/nrg-cocoa/src/lib.rs`, `MacosBackend::remove` tears down
 If a VoiceOver user navigates through your modal window, what prevents them from moving the VoiceOver cursor out onto the darkened, inactive owner window behind it?"
 
 **Candidate Rebuttal:**  
-"In `nrg`, accessibility metadata is unified under `nrg_core::WidgetProperty::AccessibleName` and platform-specific role bridges:
+"In `nrg`, accessibility metadata is unified under `native_gui_core::WidgetProperty::AccessibleName` and platform-specific role bridges:
 1. In Cocoa, presenting a modal window or sheet posts `NSAccessibilityFocusedUIElementChangedNotification` to the root view of the modal window. Concurrently, setting the parent window's modal session causes AppKit's accessibility server to mark the parent window as non-accessible (`NSAccessibilityRole: AXGroup` with `accessibilityElement = NO`), effectively hiding its controls from VoiceOver traversal.
 2. On Win32, UI Automation automatically bounds focus when `WS_DISABLED` is asserted on the owner window via `EnableWindow(owner, FALSE)`.
 3. In Phase 2 implementation, we will verify this with automated screen-reader inspection hooks in the E2E adapter suite."
@@ -133,10 +133,10 @@ All unconsumed parked events are restored without reordering or loss.
 ## 5. Committee Verdict & Work Orders
 
 ### Formal Recommendation: ACCEPT WITH MODIFICATIONS
-The synthetic examination committee finds the architectural foundations of `nrg`'s modal loops and window management sound, and approves advancement of CAP-008 Phase 2 native support subject to the following work orders:
+The synthetic examination committee finds the architectural foundations of `native-gui`'s modal loops and window management sound, and approves advancement of CAP-008 Phase 2 native support subject to the following work orders:
 
 1. **WO-MODAL-001 (Cocoa Native Modal Loop Bridge):** Implement `MacosBackend` modal sessions using non-blocking AppKit runloop integration (`runModalSession:`) or sheet presentations rather than blocking `runModalForWindow:`, preserving `UiProxy` FIFO task drainage.
-2. **WO-MODAL-002 (Transient Popup Dismissal Ordering):** Enforce bottom-up child window detachment in `crates/nrg-cocoa/src/lib.rs` upon parent window destruction, preventing AppKit child-window deallocation panics.
+2. **WO-MODAL-002 (Transient Popup Dismissal Ordering):** Enforce bottom-up child window detachment in `crates/native-gui-cocoa/src/lib.rs` upon parent window destruction, preventing AppKit child-window deallocation panics.
 3. **WO-MODAL-003 (Owner Disabling & Focus Trapping):** Ensure Win32 `EnableWindow` and Cocoa sheet presentation synchronously restrict input targeting to the modal subtree.
 
 ---

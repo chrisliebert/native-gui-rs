@@ -5,7 +5,7 @@ Cross-checks ``scripts/benchmarks/adapters/common.py`` against the frozen
 constants and ground-truth fixtures in
 ``docs/prds/competitive-task-benchmarks/contract-v1.json`` (the additive
 ``w2_large_grid`` section, BENCH-001/1.1.0). The Rust suite
-(``crates/nrg/tests/benchmark_contracts.rs``) recomputes the same canonical
+(``crates/native-gui/tests/benchmark_contracts.rs``) recomputes the same canonical
 trace fingerprint and export sentinel independently, so a divergence between
 the Python and Rust generators fails one of the two suites.
 

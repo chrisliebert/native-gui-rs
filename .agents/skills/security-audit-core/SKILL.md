@@ -1,12 +1,12 @@
 ---
 name: security-audit-core
-description: 'Perform a focused security, hygiene, and integrity audit of the nrg core library and backends: enforce SAFETY comments on all unsafe blocks/impls, run the full hygiene matrix (check_all.py), verify claims/evidence, corruption/shrink guards, FFI boundaries, and absence of secrets/network in core; produce remediation rows in docs/backlog.md.'
+description: 'Perform a focused security, hygiene, and integrity audit of the Native GUI core library and backends: enforce SAFETY comments on all unsafe blocks/impls, run the full hygiene matrix (check_all.py), verify claims/evidence, corruption/shrink guards, FFI boundaries, and absence of secrets/network in core; produce remediation rows in docs/backlog.md.'
 argument-hint: '[scope, e.g. "full core + backends", "win32 unsafe sweep", "post-FFI change"]'
 ---
 
 # Security Audit — Core Library Skill
 
-Executes a disciplined, repeatable security, hygiene, and provenance audit of the shared core (`crates/nrg-core`, `crates/nrg`) and the four backends (Mock is always present; native backends are feature- and cfg-gated). The audit is additive to the normal dev-cycle; it is the required gate after any change that touches `unsafe`, FFI, dependency surfaces, or generated artifacts.
+Executes a disciplined, repeatable security, hygiene, and provenance audit of the shared core (`crates/native-gui-core`, `crates/nrg`) and the four backends (Mock is always present; native backends are feature- and cfg-gated). The audit is additive to the normal dev-cycle; it is the required gate after any change that touches `unsafe`, FFI, dependency surfaces, or generated artifacts.
 
 ## When to Use
 
@@ -54,11 +54,11 @@ Executes a disciplined, repeatable security, hygiene, and provenance audit of th
 5. **Core library surface (no secrets, no network, gated features)**
    - Grep the core + backends for `std::env::var`, `reqwest`, `ureq`, `tokio::net`, credential strings, hard-coded keys, etc. (none are allowed in core).
    - Verify feature gates: native backends must not compile without their feature; Mock must remain the default.
-   - Run: `cargo test -p nrg-core --all-features` and the per-backend cross-target checks that the host supports.
+   - Run: `cargo test -p native-gui-core --all-features` and the per-backend cross-target checks that the host supports.
 
 6. **Dependency & FFI hygiene**
-   - `cargo tree -p nrg --duplicates` (look for multiple versions of the same crate).
-   - For any new `unsafe` or FFI call, ensure a matching contract test exists (see `crates/nrg/tests/*_contracts.rs`).
+   - `cargo tree -p native-gui --duplicates` (look for multiple versions of the same crate).
+   - For any new `unsafe` or FFI call, ensure a matching contract test exists (see `crates/native-gui/tests/*_contracts.rs`).
    - Rebuild with the exact CI feature sets that the hygiene job uses.
 
 7. **File remediation rows**

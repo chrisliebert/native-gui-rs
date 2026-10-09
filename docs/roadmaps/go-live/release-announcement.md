@@ -1,4 +1,4 @@
-# nrg Release Announcement Plan
+# Native GUI Release Announcement Plan
 
 > **Status:** Planning baseline (2026-10-05) · **Trigger:** Phase 7 flip (repos public)
 > and Phase 8 publish (1.0.0 on crates.io)
@@ -18,9 +18,9 @@
 
 Two coupled events, announced as one story:
 
-1. **nrg is public** — the `nrg`, `nrg-apps`, `nrg-tools`, and `nrg-template` repos are
+1. **nrg is public** — the `native-gui`, `native-gui-apps`, `nrg-tools`, and `nrg-template` repos are
    live on GitHub under the organization selected and recorded for go-live.
-2. **nrg 1.0.0 is on crates.io** — `cargo add nrg` now works from the registry (the
+2. **nrg 1.0.0 is on crates.io** — `cargo add native-gui` now works from the registry (the
    headline change from the current install-from-git instruction).
 
 The narrative: *"Write once. Ship native. Test anywhere."* — a shared, backend-agnostic
@@ -37,16 +37,16 @@ broken** after the repo split. Fix these first (workstream 2.5):
 
 | Asset | Problem | Fix |
 |---|---|---|
-| [`press-release.md`](../../../docs/business/press-release.md) line 11 | `cargo add nrg --git https://github.com/chrisliebert/nrg --no-default-features` | Change to `cargo add nrg` (crates.io) — the whole point of the launch |
-| [`press-release.md`](../../../docs/business/press-release.md) line 18 | Links to `docs/screenshots` and `docs/business/nrg-assurance.md` | Screenshots move to `nrg-apps`; `docs/business/` is **private** (lab-only). Re-point to the public gallery in `nrg-apps` and remove the Assurance link from the public press release (it is a private business doc) |
+| [`press-release.md`](../../../docs/business/press-release.md) line 11 | `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs --no-default-features` | Change to `cargo add native-gui` (crates.io) — the whole point of the launch |
+| [`press-release.md`](../../../docs/business/press-release.md) line 18 | Links to `docs/screenshots` and `docs/business/native-gui-assurance.md` | Screenshots move to `native-gui-apps`; `docs/business/` is **private** (lab-only). Re-point to the public gallery in `native-gui-apps` and remove the Assurance link from the public press release (it is a private business doc) |
 | [`press-release.md`](../../../docs/business/press-release.md) line 23 | "ADOPTERS.md (now includes internal tools and flagship examples)" | Reconcile with the honest `ADOPTERS.md` (workstream 2.3); do not list internal examples as external adopters |
 | [`marketing-launch-kit.md`](../../../docs/business/marketing-launch-kit.md) | "canonical crate `nrg` 1.0, formerly nrg" (redundant/awkward); "0.67 MiB binary, 2.44 MiB private commit" | Clean the naming; verify the size figures against the current [`tools/size-probe`](../../../tools/size-probe) baseline before quoting them |
 | [`launch-blog-post.md`](../../../docs/business/launch-blog-post.md) | Marked "Historical draft (2026-09-17)", predates nrg branding | Rewrite as the current launch post, or write a fresh one (see §4) |
-| [`blog/README.md`](../../../blog/README.md) + `blog/posts/` | September 2026 posts marked historical snapshots; `blog/` moves to `private/blog/` in Phase 1 | The public launch post should live in the **public** `nrg` repo (or `nrg-apps`), not the private `blog/` |
+| [`blog/README.md`](../../../blog/README.md) + `blog/posts/` | September 2026 posts marked historical snapshots; `blog/` moves to `private/blog/` in Phase 1 | The public launch post should live in the **public** `nrg` repo (or `native-gui-apps`), not the private `blog/` |
 
 **Key constraint:** `docs/business/` is quarantined to the private lab in Phase 1. The
 public announcement assets (press release, launch post, social copy) must therefore be
-**re-authored into the public surface** (the `nrg` repo or `nrg-apps`), not linked from
+**re-authored into the public surface** (the `native-gui` repo or `native-gui-apps`), not linked from
 the private business folder.
 
 ---
@@ -70,12 +70,12 @@ the private business folder.
          deterministic CI tests, advanced controls roadmap.
       4. The ask: contributors for macOS parity, Canvas evidence, conformance tests;
          design partners / sponsors for the Advanced Controls roadmap.
-      5. Try it: `cargo add nrg` + a one-line example.
+      5. Try it: `cargo add native-gui` + a one-line example.
 - [ ] **LinkedIn post** (from the marketing kit, updated): the native-desktop-UX
-      positioning + the `cargo add nrg` CTA + sponsor/contributor ask.
+      positioning + the `cargo add native-gui` CTA + sponsor/contributor ask.
 - [ ] **Rust community:** post to the relevant Rust forum / subreddit (follow each
       community's self-promotion rules); link the crates.io page and the public repo.
-- [ ] **crates.io:** confirm the `nrg` crate page renders (description, README, license,
+- [ ] **crates.io:** confirm the `native-gui` crate page renders (description, README, license,
       repository link, docs.rs link).
 - [ ] **Hacker News / Lobsters:** if appropriate, a "Show HN: nrg — native desktop GUIs
       for Rust" post (time for the audience; be prepared to engage).
@@ -85,7 +85,7 @@ the private business folder.
 - [ ] One deep-dive post: **Mock backend testing** (the strongest differentiator) or
       **Vulkan canvas integration**.
 - [ ] One deep-dive post: **PropertyGrid design** and the retained Canvas architecture.
-- [ ] Before/after demo GIFs from the examples (from the public gallery in `nrg-apps`).
+- [ ] Before/after demo GIFs from the examples (from the public gallery in `native-gui-apps`).
 
 ### Week 3
 
@@ -108,7 +108,7 @@ Write a new launch post for the **public** surface (not the private `blog/`). St
 3. **The surprisingly powerful part** — the Mock backend: 100% reproducible tests of
    layouts, events, dialogs, data grids, canvas, and background jobs in standard CI,
    with no display server.
-4. **The screenshot tour** — link the public gallery (in `nrg-apps`).
+4. **The screenshot tour** — link the public gallery (in `native-gui-apps`).
 5. **A small API with real leverage** — the `Ui`/`Backend` seam; a short code sample.
 6. **What's in 1.0.0** — the evidenced capability set (widget count reconciled per
    workstream 2.1; backends and their maturity stated honestly).
@@ -116,7 +116,7 @@ Write a new launch post for the **public** surface (not the private `blog/`). St
    WebView) and the WYSIWYG builder, framed as a public, community-driven effort.
 8. **How to help** — contribute (macOS parity, Canvas, conformance tests), sponsor, or
    adopt.
-9. **Install** — `cargo add nrg`.
+9. **Install** — `cargo add native-gui`.
 
 **Tone:** confident but honest. No "production-grade" claims that the evidence ledger
 does not support. Name the macOS backend's actual status (in development / parity
@@ -136,13 +136,13 @@ before it appears in any announcement:
 - [ ] Mock backend test coverage (the "100% reproducible" claim — back it with the test
       matrix).
 - [ ] License statement matches the maintainer's recorded choice and the published crate metadata.
-- [ ] `cargo add nrg` works from crates.io (true after Phase 8).
+- [ ] `cargo add native-gui` works from crates.io (true after Phase 8).
 
 ---
 
 ## 6. Contact & funding
 
-- **Contact:** the press release uses `nrglife825@gmail.com`. Confirm this is the
+- **Contact:** the press release uses `https://github.com/chrisliebert/native-gui-rs/issues`. Confirm this is the
   intended public contact (vs a project domain) before launch; counsel to confirm the
   funding/sponsorship terms (see [`legal-review-package.md`](legal-review-package.md) §4).
 - **Funding button:** verify GitHub Sponsors is onboarded so the button works on day

@@ -25,7 +25,7 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(check_dx_metrics)
 
 CLEAN_MAIN = """\
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 fn main() -> GuiResult<()> {
     app::run("Demo", Demo::default())
@@ -67,7 +67,7 @@ class EntryPointTests(unittest.TestCase):
 
 class TutorialTests(unittest.TestCase):
     def test_code_line_count_ignores_blank_separators(self) -> None:
-        sample = "use nrg::prelude::*;\n\n\nfn main() {}\n"
+        sample = "use native_gui::prelude::*;\n\n\nfn main() {}\n"
         self.assertEqual(check_dx_metrics.count_code_lines(sample), 2)
 
     def test_sample_within_budget_passes(self) -> None:

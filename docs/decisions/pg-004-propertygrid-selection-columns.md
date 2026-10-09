@@ -2,8 +2,8 @@
 
 - **Backlog row:** B-075 (PG-004), lane L7 (adv-propertygrid) of the 2026-09-28 wave.
 - **Status:** **Design contract landed 2026-09-28 — implementation NOT started.** This document is the normative specification and acceptance contract that the P6–P8 PropertyGrid implementation rows must satisfy.
-- **Scope:** Capability groups P6 ("Selection"), P7 ("Columns and splitters"), and P8 ("Sort, filter, and batch") of the PropertyGrid advanced control family (`docs/roadmaps/advanced-controls-five-year-plan.md`), building upon the shared model in `crates/nrg-core/src/properties.rs` (PG-001/PG-002, B-072/B-073) and the native editor contract in `docs/decisions/pg-003-native-property-grid-editors.md` (PG-003, B-074).
-- **Sources read:** `docs/roadmaps/advanced-controls-five-year-plan.md` (P6–P8 manifest), `crates/nrg-core/src/properties.rs` (`PropertyId`, `PropertyValue`, `PropertyModel`, `ProjectionMode`, `PropertyRow`, `PropertyEvent`), `crates/nrg-core/src/widgets.rs` (`RowKey`, `RowSet`, `set_rows_keyed`, `ColumnSpec`), `crates/nrg-core/src/ui.rs`, `docs/quality/advanced-controls-test-plan.md` (Cases PG-P6-001..005, PG-P7-001..005, PG-P8-001..007), `docs/spikes/advanced-control-architecture-rfc.md` (ADV-002, `BatchScope`), `docs/decisions/pg-003-native-property-grid-editors.md`.
+- **Scope:** Capability groups P6 ("Selection"), P7 ("Columns and splitters"), and P8 ("Sort, filter, and batch") of the PropertyGrid advanced control family (`docs/roadmaps/advanced-controls-five-year-plan.md`), building upon the shared model in `crates/native-gui-core/src/properties.rs` (PG-001/PG-002, B-072/B-073) and the native editor contract in `docs/decisions/pg-003-native-property-grid-editors.md` (PG-003, B-074).
+- **Sources read:** `docs/roadmaps/advanced-controls-five-year-plan.md` (P6–P8 manifest), `crates/native-gui-core/src/properties.rs` (`PropertyId`, `PropertyValue`, `PropertyModel`, `ProjectionMode`, `PropertyRow`, `PropertyEvent`), `crates/native-gui-core/src/widgets.rs` (`RowKey`, `RowSet`, `set_rows_keyed`, `ColumnSpec`), `crates/native-gui-core/src/ui.rs`, `docs/quality/advanced-controls-test-plan.md` (Cases PG-P6-001..005, PG-P7-001..005, PG-P8-001..007), `docs/spikes/advanced-control-architecture-rfc.md` (ADV-002, `BatchScope`), `docs/decisions/pg-003-native-property-grid-editors.md`.
 
 ---
 
@@ -26,11 +26,11 @@ This document specifies the exact shared vocabulary, invariants, event sequences
 
 | Area | Current State | Where |
 |---|---|---|
-| Single selection | `PropertyModel::selected() -> Option<PropertyId>`, `set_selected(Option<PropertyId>)`. Emits `PropertyEvent::SelectionChanged`. | `crates/nrg-core/src/properties.rs` |
-| Projections | `ProjectionMode::Categorized` (hierarchical with category headers) and `ProjectionMode::CategoryFree` (flat). | `crates/nrg-core/src/properties.rs` |
-| Row representation | `PropertyRow` exposes `id`, `depth`, `kind`, `label`, `editor`, `value`, `enabled`, `read_only`, `modified`, `selected`, `validation`. | `crates/nrg-core/src/properties.rs` |
+| Single selection | `PropertyModel::selected() -> Option<PropertyId>`, `set_selected(Option<PropertyId>)`. Emits `PropertyEvent::SelectionChanged`. | `crates/native-gui-core/src/properties.rs` |
+| Projections | `ProjectionMode::Categorized` (hierarchical with category headers) and `ProjectionMode::CategoryFree` (flat). | `crates/native-gui-core/src/properties.rs` |
+| Row representation | `PropertyRow` exposes `id`, `depth`, `kind`, `label`, `editor`, `value`, `enabled`, `read_only`, `modified`, `selected`, `validation`. | `crates/native-gui-core/src/properties.rs` |
 | Batch architecture | `BatchScope` concept defined in ADV-002 RFC for advanced controls. | `docs/spikes/advanced-control-architecture-rfc.md` |
-| Keyed collection precedent | `set_rows_keyed` (B-396) preserves selection and scroll anchor by application key across diffs. | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` |
+| Keyed collection precedent | `set_rows_keyed` (B-396) preserves selection and scroll anchor by application key across diffs. | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs` |
 | Native editor lifecycle | Inline editor flyweight hosting, commit/cancel triggers, and focus-preserving validation rollback. | `docs/decisions/pg-003-native-property-grid-editors.md` |
 
 ### Gaps Closed by this PG-004 Contract

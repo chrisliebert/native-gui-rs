@@ -2,7 +2,7 @@
 
 - **Backlog row:** B-124 (DRAW-006), Lane L3 (draw-design-a) of the 2026-09-28 concurrent backlog wave.
 - **Status:** **Design contract landed 2026-09-28 — implementation pending.** This decision document defines the cross-backend parity specifications, native surface bindings, damage clipping, coordinate alignment, FFI panic safety, lifecycle teardown, and the L3 test suite across GTK4 Cairo, Win32 Direct2D, and Cocoa Core Graphics.
-- **Sources read:** `docs/design/canvas-api-rfc.md` (B-120), `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (Backend behavior, Phase 1, Testing Strategy), `docs/decisions/draw-004-canvas-recorder-core.md`, `docs/decisions/draw-005-win32-modern-renderer.md`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`, `docs/quality/test-plan.md` (L3 Canvas lifecycle).
+- **Sources read:** `docs/design/canvas-api-rfc.md` (B-120), `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (Backend behavior, Phase 1, Testing Strategy), `docs/decisions/draw-004-canvas-recorder-core.md`, `docs/decisions/draw-005-win32-modern-renderer.md`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `docs/quality/test-plan.md` (L3 Canvas lifecycle).
 
 ---
 
@@ -10,7 +10,7 @@
 
 DRAW-006 establishes the **native baseline renderer parity** contract for `WidgetKind::Canvas`.
 
-The core principle of `nrg` is that applications write UI logic once, using native OS controls everywhere. For custom 2D graphics, this requires that a single immutable `CanvasScene` (composed of canonical `CanvasCommand` display lists from DRAW-004) renders identically on:
+The core principle of `native-gui` is that applications write UI logic once, using native OS controls everywhere. For custom 2D graphics, this requires that a single immutable `CanvasScene` (composed of canonical `CanvasCommand` display lists from DRAW-004) renders identically on:
 - **Linux (GTK4):** Cairo 2D vector context (`cairo_t`) + Pango.
 - **Windows (Win32):** Direct2D 1.1 hardware render target (`ID2D1HwndRenderTarget`) + DirectWrite + WIC (selected in DRAW-005).
 - **macOS (Cocoa):** Flipped AppKit view (`NRGCanvasView`) + Core Graphics (`CGContextRef`) + Core Text.

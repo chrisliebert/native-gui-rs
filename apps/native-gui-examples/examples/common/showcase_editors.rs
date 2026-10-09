@@ -44,7 +44,7 @@ use native_gui::{
 /// Sample document for Notepad: multi-paragraph technical document with
 /// keywords ('native', 'platform', 'cross-platform', 'Rust') for find/replace.
 pub fn sample_notepad_text() -> &'static str {
-    "Welcome to nrg Notepad!\n\n\
+    "Welcome to Native GUI Notepad!\n\n\
      nrg is a cross-platform native GUI library written in Rust. One shared widget API \
      compiles down to native Win32 on Windows, GTK4 on Linux, and Cocoa on macOS controls, \
      along with a headless Mock backend for test automation and CI.\n\n\
@@ -54,7 +54,7 @@ pub fn sample_notepad_text() -> &'static str {
      - Robust undo and redo history for text editing workflows\n\
      - Incremental find and replace with case sensitivity and wrap-around scanning\n\
      - Recents tracking with persistent MRU storage in the platform app-data path\n\n\
-     Every native example in nrg is built on the shared abstraction without platform hacks."
+     Every native example in Native GUI is built on the shared abstraction without platform hacks."
 }
 
 /// Sample Markdown document for MarkPad: headings, styled runs (bold, italic, code),
@@ -85,7 +85,7 @@ pub fn sample_markdown() -> &'static str {
      }\n\
      ```\n\n\
      ---\n\
-     *Thank you for building with nrg!*"
+     *Thank you for building with Native GUI!*"
 }
 
 /// Sample design document for WYSIWYG editor: populated dialog form with

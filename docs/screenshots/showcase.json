@@ -231,7 +231,7 @@
       "title": "CSV Workbench"
     }
   ],
-  "generated_by": "apps/nrg-examples/tests/showcase_tours.rs",
+  "generated_by": "apps/native-gui-examples/tests/showcase_tours.rs",
   "schema": 1,
   "screenshot_path": "docs/screenshots/<platform>/showcase/<app>/<step>.png"
 }

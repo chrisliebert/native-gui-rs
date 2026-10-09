@@ -1,6 +1,6 @@
 # NRG Independent Layout Geometry Corpus (B-1087 / B-1080)
 
-This directory contains the frozen, independent geometry test corpus and oracle validation contract for the NRG original layout engine migration (Epic `B-1080`, Item `B-1087`).
+This directory contains the frozen, independent geometry test corpus and oracle validation contract for the Native GUI original layout engine migration (Epic `B-1080`, Item `B-1087`).
 
 ## Purpose
 

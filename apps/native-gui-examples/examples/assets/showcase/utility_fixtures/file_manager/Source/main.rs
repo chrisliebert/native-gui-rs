@@ -1,4 +1,4 @@
 fn main() {
-    println!("Native GUI in Rust with nrg!");
+    println!("Native GUI in Rust with Native GUI!");
 }
 

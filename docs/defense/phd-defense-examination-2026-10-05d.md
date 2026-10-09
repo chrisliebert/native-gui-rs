@@ -9,7 +9,7 @@
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** 2026-10-05  
-**Context:** Convened under Dev-Cycle Iteration 1 at HEAD `9c913d6` to stress-test the architectural extraction of the `apps/nrg-builder` WYSIWYG editor crate, its compilation boundaries, manifest explicitness, and the non-vacuity of its public interface tests.
+**Context:** Convened under Dev-Cycle Iteration 1 at HEAD `9c913d6` to stress-test the architectural extraction of the `apps/native-gui-builder` WYSIWYG editor crate, its compilation boundaries, manifest explicitness, and the non-vacuity of its public interface tests.
 
 ---
 
@@ -28,7 +28,7 @@
 
 ## 1.1 Thesis Assertions
 
-1. **Thesis T1 (Crate Boundary Invariance):** The extraction of `nrg-builder` into a workspace member crate preserves both bin and lib targets without breaking consumer compilation.
+1. **Thesis T1 (Crate Boundary Invariance):** The extraction of `native-gui-builder` into a workspace member crate preserves both bin and lib targets without breaking consumer compilation.
 2. **Thesis T2 (Verification Non-Vacuity):** Public exports in workspace crates are accompanied by non-trivial regression and contract tests that execute in CI.
 3. **Thesis T3 (Manifest Hygiene):** Cargo manifests explicitly declare targets without relying on fragile heuristic fallbacks.
 
@@ -37,8 +37,8 @@
 | Metric | Target | Observed at Baseline | Status |
 |---|---|---|---|
 | Cargo Workspace Tests | `cargo test` | 302 passed | Green |
-| Win32 Unit Tests | `cargo test -p nrg-win32 --lib` | 81 passed | Green |
-| Builder Tests | `cargo test -p nrg-builder` | 96 lib tests passed | Vacuous Smoke Test in lib |
+| Win32 Unit Tests | `cargo test -p native-gui-win32 --lib` | 81 passed | Green |
+| Builder Tests | `cargo test -p native-gui-builder` | 96 lib tests passed | Vacuous Smoke Test in lib |
 | Example Checks | `cargo check --examples` | 0 errors | Green |
 | Backlog Hygiene | `python scripts/check_backlog.py` | 1 warning (B-906) | Needs Retirement |
 
@@ -47,13 +47,13 @@
 # Part II: Adversarial Board Interrogation
 
 ### Prof. Richter (Chair):
-"The working group recently extracted `apps/nrg-builder` as an independent workspace crate. Yet inspecting `apps/nrg-builder/Cargo.toml` reveals an explicit `[[bin]]` declaration but no `[lib]` section. While Cargo defaults to searching for `src/lib.rs`, omitting `[lib]` in a multi-target crate creates ambiguity and leads to compiler warnings regarding unused symbols in binary compilation. What is the justification for this omission?"
+"The working group recently extracted `apps/native-gui-builder` as an independent workspace crate. Yet inspecting `apps/native-gui-builder/Cargo.toml` reveals an explicit `[[bin]]` declaration but no `[lib]` section. While Cargo defaults to searching for `src/lib.rs`, omitting `[lib]` in a multi-target crate creates ambiguity and leads to compiler warnings regarding unused symbols in binary compilation. What is the justification for this omission?"
 
 ### Candidate Response:
 "The crate was extracted from the monolithic example tree under rapid refactoring. We agree that manifest explicitness is required for reliable toolchain consumption."
 
 ### Prof. Rostova (Formal Methods):
-"In `apps/nrg-builder/src/lib.rs`, the test `library_smoke` consists literally of `assert!(true)`. This is a textbook tautology that asserts no invariants and exercises no code. How can the working group claim library contract integrity when the primary smoke test is entirely vacuous?"
+"In `apps/native-gui-builder/src/lib.rs`, the test `library_smoke` consists literally of `assert!(true)`. This is a textbook tautology that asserts no invariants and exercises no code. How can the working group claim library contract integrity when the primary smoke test is entirely vacuous?"
 
 ### Candidate Response:
 "The placeholder was intended as a scaffold. We must replace it with a comprehensive integration test suite verifying `EditorShell` lifecycle, template catalogs, and layout validation."
@@ -67,8 +67,8 @@
 
 | Finding | Severity | Description | Remediation Row |
 |---|---|---|---|
-| **F1** | **P1** | Vacuous smoke test (`assert!(true)`) in `apps/nrg-builder/src/lib.rs`. | `B-926` |
-| **F2** | **P2** | Implicit `[lib]` target in `apps/nrg-builder/Cargo.toml` and unused imports in `src/main.rs`. | `B-927` |
+| **F1** | **P1** | Vacuous smoke test (`assert!(true)`) in `apps/native-gui-builder/src/lib.rs`. | `B-926` |
+| **F2** | **P2** | Implicit `[lib]` target in `apps/native-gui-builder/Cargo.toml` and unused imports in `src/main.rs`. | `B-927` |
 | **F3** | **P3** | Phantom reference warning for `B-906` in `scripts/check_backlog.py`. | `B-928` |
 
 ---

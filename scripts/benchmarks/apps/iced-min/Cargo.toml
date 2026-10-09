@@ -1,6 +1,6 @@
 # Minimal comparator app for the BIZ-003 benchmark suite (B-194).
 # Standalone crate: the empty [workspace] table keeps it out of the
-# nrg workspace so `cargo test`/`cargo check --examples` never build
+# Native GUI workspace so `cargo test`/`cargo check --examples` never build
 # it. Build with `cargo build --release` from this directory.
 [package]
 name = "iced-min"

@@ -1662,7 +1662,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     fn temp_root(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("ngrs-thumbs-{tag}-{}", std::process::id()))
+        std::env::temp_dir().join(format!("native-gui-thumbs-{tag}-{}", std::process::id()))
     }
 
     fn photo_at(path: &Path, size: u64, modified: Option<u64>) -> Photo {

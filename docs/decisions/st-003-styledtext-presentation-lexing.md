@@ -55,7 +55,7 @@ Enabling soft word-wrap on long documents without line-height caching causes Sci
 
 ## 3. Core Domain Model & Public API Contract
 
-The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and are re-exported through `nrg::styled_text::*`.
+The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and are re-exported through `native_gui::styled_text::*`.
 
 ### 3.1 Group S6: EOL, Tabs, Indentation, and Whitespace
 

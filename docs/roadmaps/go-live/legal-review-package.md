@@ -1,4 +1,4 @@
-# nrg Legal Review Package
+# Native GUI Legal Review Package
 
 > **Status:** Planning baseline (2026-10-05) · **Audience:** qualified legal counsel
 >
@@ -13,7 +13,7 @@
 
 ## 0. Scope and posture
 
-- **Core Library** (the `nrg` crate: Win32, GTK4, Cocoa, Mock backends, shared
+- **Core Library** (the `native-gui` crate: Win32, GTK4, Cocoa, Mock backends, shared
   `Ui`/`Backend` API, examples, and public docs) is currently licensed **MIT**. Before
   the first public snapshot, the maintainer must decide whether to keep MIT-only or
   adopt `MIT OR Apache-2.0`; counsel should review the selected license and confirm
@@ -35,7 +35,7 @@
 
 | # | Gap | Current state | Required action | Owner |
 |---|---|---|---|---|
-| L-01 | **Core license text** | [`LICENSE`](../../../LICENSE) currently contains the MIT text and "Copyright (c) 2026 nrg contributors" | Counsel confirms the license file(s) match the maintainer's recorded MIT-only or `MIT OR Apache-2.0` choice, use standard text, and identify contributors appropriately | counsel |
+| L-01 | **Core license text** | [`LICENSE`](../../../LICENSE) currently contains the MIT text and "Copyright (c) 2026 Native GUI contributors" | Counsel confirms the license file(s) match the maintainer's recorded MIT-only or `MIT OR Apache-2.0` choice, use standard text, and identify contributors appropriately | counsel |
 | L-02 | **Contributor License Agreement (CLA)** | Only a **summary** in [`EULA-DRAFT.md`](../../../docs/business/EULA-DRAFT.md) Appendix A; no standalone CLA | Counsel drafts a standalone CLA (individual + corporate) that the public `nrg` repo will require for external PRs (Option A makes external contributions the norm) | counsel |
 | L-03 | **Core-license vs Premium boundary** | EULA Preamble states the boundary, but the public README/`LICENSE` do not explain it | Counsel reviews the public-facing wording so a reader cannot confuse the selected open-source core license with the Premium offering; confirm no public file implies Premium is required | counsel |
 | L-04 | **`SECURITY.md`** | Absent | Counsel reviews the vulnerability disclosure policy (contact, scope, safe-harbor language, response SLA) for the public repos | counsel + maintainer |
@@ -50,7 +50,7 @@
 |---|---|---|---|---|
 | L-09 | **EULA placeholders** | [`EULA-DRAFT.md`](../../../docs/business/EULA-DRAFT.md) §12.1 `[STATE/JURISDICTION]`, §12.2 `[ARBITRATION BODY]` + `[CITY, STATE]`, §12.7/§13 `legal@[domain]`, `[URL]` | Counsel fills all placeholders and finalizes the EULA | counsel |
 | L-10 | **EULA enforceability** | Draft marked "NOT a binding legal document" | Counsel reviews the full EULA (definitions, license grant, restrictions, warranty disclaimer, liability cap, term/termination, export, US Gov) for enforceability in the chosen jurisdiction | counsel |
-| L-11 | **nrg Assurance services agreement** | [`nrg-assurance.md`](../../../docs/business/nrg-assurance.md) is a services offering, separate from the EULA | Counsel drafts a separate services agreement/SOW (the EULA explicitly disclaims covering Assurance) | counsel |
+| L-11 | **Native GUI Assurance services agreement** | [`native-gui-assurance.md`](../../../docs/business/native-gui-assurance.md) is a services offering, separate from the EULA | Counsel drafts a separate services agreement/SOW (the EULA explicitly disclaims covering Assurance) | counsel |
 | L-12 | **Compliance Packs** | EULA §3.5 lists IEC 62304, Section 508/WCAG, Gov/Defense/ITAR packs | Counsel reviews the claims made about these packs so they are not over-stated (ties to risk R-05) | counsel |
 | L-13 | **Seat/subscription counting** | EULA §1 defines "Seat"; FAQ asks how seat counting works | Counsel confirms the seat-counting and transfer terms are clear and enforceable | counsel |
 
@@ -81,7 +81,7 @@ standalone CLA with:
 
 ### 2.2 `SECURITY.md` (draft skeleton)
 
-- **Scope:** the `nrg` crate and its public dependencies; explicitly exclude Premium
+- **Scope:** the `native-gui` crate and its public dependencies; explicitly exclude Premium
   Software (governed by the EULA).
 - **Reporting:** a dedicated security contact (not the public issue tracker); encrypted
   reporting option (PGP key).
@@ -117,7 +117,7 @@ standalone CLA with:
 
 - **Core license:** confirm the `LICENSE` file(s) reflect the maintainer's recorded
   choice (MIT-only or `MIT OR Apache-2.0`) and use the standard text. The copyright
-  line "nrg contributors" is acceptable for a multi-contributor project but counsel
+  line "Native GUI contributors" is acceptable for a multi-contributor project but counsel
   should confirm whether a specific entity should be named.
 - **Version:** [`Cargo.toml`](../../../Cargo.toml) is `1.0.0`; [`CHANGELOG.md`](../../../CHANGELOG.md)
   is not reconciled (see [`go-live-plan.md`](go-live-plan.md) workstream 2.1). Counsel
@@ -150,7 +150,7 @@ To keep the launch unblocked, the following are **out of scope** for the Phase 7
 and belong to the later commercial offering:
 
 - Finalizing the full EULA (L-09, L-10) — the MIT core launches without it.
-- The nrg Assurance services agreement (L-11).
+- The Native GUI Assurance services agreement (L-11).
 - Compliance Pack claims (L-12).
 - Seat/subscription counting (L-13).
 
@@ -180,7 +180,7 @@ MIT, and the paid tiers are simply not yet offered.
 - [`LICENSE`](../../../LICENSE) — current core license; confirm it matches the
   maintainer's recorded choice before the public snapshot.
 - [`docs/business/EULA-DRAFT.md`](../../../docs/business/EULA-DRAFT.md) — commercial EULA draft (Preamble, §1 Definitions, §12 Governing Law/Dispute, §13 Contact, Appendix A CLA summary, Appendix B FAQ).
-- [`docs/business/nrg-assurance.md`](../../../docs/business/nrg-assurance.md) — services offering (separate from the EULA).
+- [`docs/business/native-gui-assurance.md`](../../../docs/business/native-gui-assurance.md) — services offering (separate from the EULA).
 - [`docs/business/donations-and-sponsorship.md`](../../../docs/business/donations-and-sponsorship.md) — funding setup.
 - [`.github/FUNDING.yml`](../../../.github/FUNDING.yml) — funding button wiring.
 - [`risk-assessment.md`](risk-assessment.md) — R-03 (legal exposure), R-05 (overstated claims), R-07 (attack surface), R-10 (funding 404).

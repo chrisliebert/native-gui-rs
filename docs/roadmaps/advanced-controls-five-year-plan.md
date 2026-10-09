@@ -38,9 +38,9 @@ The repository records one Rust engineer plus a part-time reviewer. At the stand
 
 ### Current-state evidence
 
-- The shared model has no StyledText, PropertyGrid, or WebView kind today; it does have `TextArea`, `DataGrid`, `TreeView`, and retained `Canvas` foundations ([widgets.rs](../../crates/nrg-core/src/widgets.rs)).
-- The `Backend` trait is a broad mandatory contract. Adding hundreds of advanced-control methods directly would create churn for every backend and downstream implementation ([ui.rs](../../crates/nrg-core/src/ui.rs)).
-- The event model handles value, selection, pointer, keyboard, dialog, and drag events, but has no general asynchronous operation result, capability report, or cancellable policy-decision protocol ([events.rs](../../crates/nrg-core/src/events.rs)).
+- The shared model has no StyledText, PropertyGrid, or WebView kind today; it does have `TextArea`, `DataGrid`, `TreeView`, and retained `Canvas` foundations ([widgets.rs](../../crates/native-gui-core/src/widgets.rs)).
+- The `Backend` trait is a broad mandatory contract. Adding hundreds of advanced-control methods directly would create churn for every backend and downstream implementation ([ui.rs](../../crates/native-gui-core/src/ui.rs)).
+- The event model handles value, selection, pointer, keyboard, dialog, and drag events, but has no general asynchronous operation result, capability report, or cancellable policy-decision protocol ([events.rs](../../crates/native-gui-core/src/events.rs)).
 - The WYSIWYG example already has a typed document model, validation rules, command history, and an inspector assembled from primitive widgets. It is the first credible PropertyGrid adopter ([wysiwyg-editor-design.md](../design/wysiwyg-editor-design.md)).
 - macOS parity remains a prerequisite. No advanced control is portable until its Cocoa path passes the same conformance suite as Mock, GTK, and Win32 ([product-improvements-roadmap.md](product-improvements-roadmap.md)).
 
@@ -474,7 +474,7 @@ Power users can reasonably define equivalence as raw Scintilla or every wx prope
 ### Repository evidence
 
 - [PRD](../../prd.md), especially team composition and macOS-first sequencing - T1 internal source, reviewed 2026-09-12.
-- [Widget model](../../crates/nrg-core/src/widgets.rs), [backend contract](../../crates/nrg-core/src/ui.rs), and [event model](../../crates/nrg-core/src/events.rs) - T1 current implementation, reviewed 2026-09-12.
+- [Widget model](../../crates/native-gui-core/src/widgets.rs), [backend contract](../../crates/native-gui-core/src/ui.rs), and [event model](../../crates/native-gui-core/src/events.rs) - T1 current implementation, reviewed 2026-09-12.
 - [WYSIWYG editor design](../design/wysiwyg-editor-design.md) - T1 internal design and adopter evidence, reviewed 2026-09-12.
 - [Product improvements roadmap](product-improvements-roadmap.md), [widget expansion roadmap](widget-expansion-roadmap.md), and [backlog](../backlog.md) - T1 planning/implementation history, reviewed 2026-09-12.
 - [Brand guidelines](../business/brand-guidelines.md) - T1 current positioning, reviewed 2026-09-12.

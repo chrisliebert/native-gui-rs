@@ -630,7 +630,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
         let _ = ui.set_tooltip(ids.search, "Filter by name, description, or widget kind");
         let _ = ui.set_accessible_name(ids.search, "Search examples");
         let _ = ui.set_tooltip(ids.launch, "Build and run this example with cargo");
-        let _ = ui.set_accessible_name(ids.mark, "nrg logo");
+        let _ = ui.set_accessible_name(ids.mark, "Native GUI logo");
 
         self.proxy = Some(ui.task_proxy());
         self.refresh_chips(ui);

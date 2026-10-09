@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L2 npc-008c-cocoa-toolbar
-- **Scope:** `crates/nrg-cocoa/src/lib.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`
+- **Scope:** `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`
 
 ---
 
@@ -58,13 +58,13 @@ This guarantees no dangling delegate callbacks occur after widget disposal.
 
 AppKit identifies toolbar items via string keys. To prevent collisions across multiple toolbars and ensure stateless reconstruction, identifiers are minted as:
 ```
-ngrs.tool.<widget_id>.<tool_id>
+native_gui.tool.<widget_id>.<tool_id>
 ```
-For example, tool ID 4 on toolbar widget 12 receives identifier `ngrs.tool.12.4`. Standard separators utilize AppKit's intrinsic identifier `NSToolbarSeparatorItemIdentifier`.
+For example, tool ID 4 on toolbar widget 12 receives identifier `native_gui.tool.12.4`. Standard separators utilize AppKit's intrinsic identifier `NSToolbarSeparatorItemIdentifier`.
 
-### 3.2 The NGRSToolbarDelegate Contract
+### 3.2 The NativeGuiToolbarDelegate Contract
 
-A registered Objective-C delegate class `NGRSToolbarDelegate` implements the formal `NSToolbarDelegate` methods:
+A registered Objective-C delegate class `NativeGuiToolbarDelegate` implements the formal `NSToolbarDelegate` methods:
 
 | Delegate Method | Return Value / Behavior |
 |---|---|

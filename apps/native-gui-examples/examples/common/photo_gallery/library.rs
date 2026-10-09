@@ -468,7 +468,7 @@ mod tests {
 
     #[test]
     fn real_scan_walks_a_temp_tree_deterministically() {
-        let root = std::env::temp_dir().join(format!("ngrs-gallery-scan-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("native-gui-gallery-scan-{}", std::process::id()));
         let nested = root.join("nested");
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&nested).expect("fixture dirs");

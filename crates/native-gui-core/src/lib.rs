@@ -1,4 +1,4 @@
-//! `nrg` (Native Rust GUI, pronounced *"energy"*) provides a high-energy, cross-platform
+//! `native-gui` provides a cross-platform native GUI library for Rust desktop applications provides a high-energy, cross-platform
 //! GUI abstraction with direct native OS backends (Win32, GTK4, Cocoa).
 //!
 //! # Pure Native Power. Zero Webview Waste.
@@ -19,7 +19,7 @@
 //! - theme tokens and light/dark modes (`Theme`, `Ui::set_theme`, `Ui::set_theme_override`)
 //!
 //! The application bootstrap (`app::run`, `app::App`) and the
-//! developer-experience prelude (`native_gui::prelude`) live in the `nrg` facade
+//! developer-experience prelude (`native_gui::prelude`) live in the `native-gui` facade
 //! crate, which re-exports this one.
 //!
 //! # Quick start (mock backend)
@@ -32,9 +32,9 @@
 //! let backend = MockBackend::default();
 //! let mut ui = Ui::new(backend);
 //!
-//! let window = ui.create(WidgetKind::Window, Some("NRG Demo"))?;
+//! let window = ui.create(WidgetKind::Window, Some("Native GUI Demo"))?;
 //! let container = ui.create(WidgetKind::Container, None)?;
-//! let label = ui.create(WidgetKind::Label, Some("Hello from NRG!"))?;
+//! let label = ui.create(WidgetKind::Label, Some("Hello from Native GUI!"))?;
 //!
 //! ui.set_container_direction(container, ContainerDirection::Vertical)?;
 //! ui.attach(window, container)?;
@@ -184,19 +184,19 @@ pub use windowing::{
 // ---------------------------------------------------------------------------
 //
 // Unit tests in `ui.rs`, `declarative.rs`, `bindings.rs`, and `advanced.rs` use
-// the shared Mock backend. A direct dependency on `nrg-mock` does not work for
+// the shared Mock backend. A direct dependency on `native-gui-mock` does not work for
 // `#[cfg(test)]` because tests compile as a distinct crate. We therefore embed
-// `nrg-mock/src/lib.rs` under this crate's identity (via `extern crate self as native_gui_core`
+// `native-gui-mock/src/lib.rs` under this crate's identity (via `extern crate self as native_gui_core`
 // and the `test_support` module). The module is `#[cfg(test)]`-gated only.
 //
-// See `crates/nrg-core/Cargo.toml` dev-dependency note and the CI step that
-// runs `cargo check -p nrg-core --all-targets`.
+// See `crates/native-gui-core/Cargo.toml` dev-dependency note and the CI step that
+// runs `cargo check -p native-gui-core --all-targets`.
 #[cfg(any(test, feature = "mock"))]
 extern crate self as native_gui_core;
 
 #[cfg(any(test, feature = "mock"))]
 #[doc(hidden)]
-// The included source is `nrg-mock`'s, so its `#[cfg(feature = "e2e")]` gates
+// The included source is `native-gui-mock`'s, so its `#[cfg(feature = "e2e")]` gates
 // are never expected in this crate's feature set; they stay disabled here.
 #[allow(unexpected_cfgs)]
 #[path = "../../native-gui-mock/src/lib.rs"]

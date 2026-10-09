@@ -17,11 +17,11 @@ mod gtk_shell_tests {
         gtk4::init().expect("GTK test display must be available");
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let path =
-            std::env::temp_dir().join(format!("nrg-csv-gtk-shell-{}-{id}.csv", std::process::id()));
+            std::env::temp_dir().join(format!("native-gui-csv-gtk-shell-{}-{id}.csv", std::process::id()));
         fs::write(&path, "name,qty\napples,2\npears,3\n").expect("write CSV fixture");
 
         let backend = GtkBackend::new(&format!(
-            "dev.nrg.tests.csveditor.p{}.n{}",
+            "dev.native_gui.tests.csveditor.p{}.n{}",
             std::process::id(),
             id
         ));
@@ -127,7 +127,7 @@ mod mock_interaction_tests {
     fn mock_shell_sorts_numeric_column_by_value_not_lexicographically() {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let path =
-            std::env::temp_dir().join(format!("nrg-csv-mock-sort-{}-{id}.csv", std::process::id()));
+            std::env::temp_dir().join(format!("native-gui-csv-mock-sort-{}-{id}.csv", std::process::id()));
         fs::write(&path, "name,qty\napples,10\npears,2\nbananas,9\n").expect("write CSV fixture");
 
         let backend = MockBackend::default();
@@ -240,7 +240,7 @@ mod mock_interaction_tests {
     fn mock_shell_rectangular_selection_highlights_match_copied_cells() {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let path =
-            std::env::temp_dir().join(format!("nrg-csv-mock-rect-sel-{}-{id}.csv", std::process::id()));
+            std::env::temp_dir().join(format!("native-gui-csv-mock-rect-sel-{}-{id}.csv", std::process::id()));
         fs::write(&path, "colA,colB,colC\n1,2,3\n4,5,6\n7,8,9\n").expect("write CSV fixture");
 
         let backend = MockBackend::default();
@@ -331,7 +331,7 @@ mod mock_interaction_tests {
     fn mock_ragged_file_col_count_matches_materialized_width() {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let path =
-            std::env::temp_dir().join(format!("nrg-csv-mock-ragged-{}-{id}.csv", std::process::id()));
+            std::env::temp_dir().join(format!("native-gui-csv-mock-ragged-{}-{id}.csv", std::process::id()));
         // First row (header) has 2 columns; data row 1 has 4 columns; data row 2 has 3 columns
         fs::write(&path, "col1,col2\n10,20,30,40\n50,60,70\n").expect("write ragged CSV fixture");
 

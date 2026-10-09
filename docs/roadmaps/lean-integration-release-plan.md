@@ -10,7 +10,7 @@ Mock (B-1033). Do not treat the illustrative family feature graph in section 3
 as implemented; B-1023 still owns that cross-backend phase.
 
 **Final isolated module footprint (2026-10-07, B-1022):** identical
-three-widget Mock workload in `crates/nrg/tests/lean-consumer`, Apple Silicon,
+three-widget Mock workload in `crates/native-gui/tests/lean-consumer`, Apple Silicon,
 `release-small` (`s`, fat LTO, one codegen unit, abort, stripped):
 
 | Selected modules | Binary bytes |
@@ -102,7 +102,7 @@ Size and speed pull against each other. For a GUI, the hot paths are layout and 
 - **Apps:** `release-small` with `opt-level = "s"`.
 - **Measurement:** the size lane records both `release-small` and `release-fast` numbers, and runs the benches under both. A regression above 10% on either axis needs a decision.
 
-**`panic = "abort"`** is safe for nrg apps:
+**`panic = "abort"`** is safe for Native GUI apps:
 - Native callbacks already must not unwind across FFI.
 - On GTK, glib already aborts on a panic inside a callback.
 - The guide will state that this disables `catch_unwind` recovery.
@@ -150,9 +150,9 @@ full = ["serde", "window-state", "i18n", "async", "routes", "declarative", "art-
 developer = ["full", "e2e", "advanced-controls"]
 ```
 
-### 3.3 Widget-family features (the nrg-side lever)
+### 3.3 Widget-family features (the Native GUI-side lever)
 
-This follows the pattern `windows-rs` and `objc2-app-kit` already use in nrg's own dependency list: **one feature per API family, so you pay only for what you name.**
+This follows the pattern `windows-rs` and `objc2-app-kit` already use in Native GUI's own dependency list: **one feature per API family, so you pay only for what you name.**
 
 - `WidgetKind` variants and their `Ui::set_*` accessors get `#[cfg(feature = "widgets-…")]`.
 - Every backend's per-kind `match` arm and helpers are gated the same way. A disabled family's code is then never compiled, so it does not depend on the linker removing it.
@@ -192,16 +192,16 @@ This is the standard multi-crate workspace used by `bevy`, `wgpu`, `iced`, and `
 nrg/                                one GitHub repo
 ├── Cargo.toml                      [workspace] + [workspace.package] + [workspace.dependencies]
 ├── crates/
-│   ├── nrg/            published   facade: `pub use nrg_core::*` + feature-selected backend re-exports
-│   ├── nrg-core/       published   Ui, Backend trait, widgets, events, layout, theme, access, focus
-│   ├── nrg-gtk/        published   GtkBackend        (deps: gtk4, gdk4-*)
-│   ├── nrg-win32/      published   Win32Backend      (deps: windows, windows-core)
-│   ├── nrg-cocoa/      published   MacosBackend      (deps: objc2*)
-│   ├── nrg-mock/       published   MockBackend + e2e (test-only for downstream)
+│   ├── nrg/            published   facade: `pub use native_gui_core::*` + feature-selected backend re-exports
+│   ├── native-gui-core/       published   Ui, Backend trait, widgets, events, layout, theme, access, focus
+│   ├── native-gui-gtk/        published   GtkBackend        (deps: gtk4, gdk4-*)
+│   ├── native-gui-win32/      published   Win32Backend      (deps: windows, windows-core)
+│   ├── native-gui-cocoa/      published   MacosBackend      (deps: objc2*)
+│   ├── native-gui-mock/       published   MockBackend + e2e (test-only for downstream)
 │   └── nrg-macros/     published   `ui!` if it becomes a proc-macro
 ├── apps/
-│   ├── nrg-builder/    published   visual builder binary crate (decision D5)
-│   └── nrg-examples/   publish = false: every gui_*/mock_* example + image/ureq/pulldown-cmark/csv/… deps
+│   ├── native-gui-builder/    published   visual builder binary crate (decision D5)
+│   └── native-gui-examples/   publish = false: every gui_*/mock_* example + image/ureq/pulldown-cmark/csv/… deps
 ├── tools/
 │   ├── mcp/            publish = false
 │   ├── size-probe/     publish = false   (section 6)
@@ -212,20 +212,20 @@ nrg/                                one GitHub repo
 ### 4.1 What the split buys
 
 - **Packaging is correct by construction.** `cargo package` ships only the crate's own directory. The facade tarball holds `src/` plus a README; it cannot accidentally include 200 examples, the book, or assets. The `include` allowlist problem disappears.
-- **Dependency isolation.** Example-only dependencies live in `apps/nrg-examples`, so they never enter the library's `[dev-dependencies]`. The B-452 constraint ("no C-compiling dev-deps in the shared graph") then holds structurally.
-- **Faster, parallel builds.** `nrg-core` compiles once and backends compile in parallel. Touching the GTK backend no longer recompiles Win32-gated code paths or the examples' heavy dependencies.
-- **Enforced boundaries.** Backends can only use `nrg-core`'s public API.
+- **Dependency isolation.** Example-only dependencies live in `apps/native-gui-examples`, so they never enter the library's `[dev-dependencies]`. The B-452 constraint ("no C-compiling dev-deps in the shared graph") then holds structurally.
+- **Faster, parallel builds.** `native-gui-core` compiles once and backends compile in parallel. Touching the GTK backend no longer recompiles Win32-gated code paths or the examples' heavy dependencies.
+- **Enforced boundaries.** Backends can only use `native-gui-core`'s public API.
   - Measured coupling: backends already import public items (`crate::widgets`, `ui::TextMeasure`, `artprov`, `menus`, `advanced`, `properties`, `pickers`), and `ui.rs` has only 4 `pub(crate)` items.
-  - Anything backends need but apps should not see goes into a documented `nrg_core::backend_support` module marked `#[doc(hidden)]`.
-- **Third-party backends become possible** against `nrg-core` alone.
+  - Anything backends need but apps should not see goes into a documented `native_gui_core::backend_support` module marked `#[doc(hidden)]`.
+- **Third-party backends become possible** against `native-gui-core` alone.
 
 ### 4.2 What it does not buy
 
 No binary-size change by itself (section 1.1). Its cost is a one-time large, serialized move:
 - `git mv` keeps history;
 - `crate::` paths are rewritten;
-- doctests and `apps/nrg-examples/examples/common` paths are updated;
-- the `ngrs-mcp` lanes, scripts, skills, and book source map are retargeted.
+- doctests and `apps/native-gui-examples/examples/common` paths are updated;
+- the `native-gui-mcp` lanes, scripts, skills, and book source map are retargeted.
 
 ### 4.3 Downstream experience stays one line
 
@@ -236,7 +236,7 @@ nrg = { version = "1", default-features = false, features = ["gtk", "widgets-tex
 nrg = { version = "1", default-features = false, features = ["win32", "widgets-text"] }
 ```
 
-The facade maps `gtk`, `win32`, and `cocoa` to optional dependencies on the backend crates, and re-exports one `nrg::NativeBackend` alias for the enabled backend. The current `gtk-backend`, `windows-backend`, and `cocoa-backend` names stay as aliases for one release.
+The facade maps `gtk`, `win32`, and `cocoa` to optional dependencies on the backend crates, and re-exports one `native_gui::NativeBackend` alias for the enabled backend. The current `gtk-backend`, `windows-backend`, and `cocoa-backend` names stay as aliases for one release.
 
 ## 5. Sequencing (all before the first crates.io publish unless noted)
 
@@ -271,13 +271,13 @@ Budget targets, to be re-baselined after each step and committed in B-826:
 |---|---|---|
 | D1 | Default features | **Full library** (`default = ["full"]`); minimal = `default-features = false` |
 | D2 | `#[non_exhaustive]` on `UiEvent`/`WidgetKind`/`GuiError` | **Yes**, before first publish |
-| D3 | Publish the `native-gui-rs` shim | **No.** Delete `crates/nrg_shim` and `crates/native-gui-rs` after migrating `apps/nrg-examples/tests/csv_interaction.rs` and B-705 off the `native_gui_rs` alias |
-| D4 | `crates/nrg-core/src/theme_listener.rs` | **Decided 2026-10-03: deleted.** The four presets now ship as `HighContrastPreset` + `Theme::high_contrast` in `theme.rs` (B-831, done). High-contrast detection follows as B-832 |
-| D5 | Builder as its own crate | **Yes**: `apps/nrg-builder`, in this repository |
+| D3 | Publish the `native-gui-rs` shim | **No.** Delete `crates/nrg_shim` and `crates/native-gui-rs` after migrating `apps/native-gui-examples/tests/csv_interaction.rs` and B-705 off the `native_gui_rs` alias |
+| D4 | `crates/native-gui-core/src/theme_listener.rs` | **Decided 2026-10-03: deleted.** The four presets now ship as `HighContrastPreset` + `Theme::high_contrast` in `theme.rs` (B-831, done). High-contrast detection follows as B-832 |
+| D5 | Builder as its own crate | **Yes**: `apps/native-gui-builder`, in this repository |
 | D6 | Repository strategy | **One repository, multi-crate Cargo workspace.** The git-submodule proposal from revision 2 is withdrawn |
 | D7 | Default build profile in docs | **Decided 2026-10-03:** `release-small` with `opt-level="s"`; `release-fast` documented alongside; nightly ultra as opt-in. Both profiles are defined in the workspace `Cargo.toml` |
 
-### 7.1 Background on `crates/nrg-core/src/theme_listener.rs` (D4)
+### 7.1 Background on `crates/native-gui-core/src/theme_listener.rs` (D4)
 
 **Outcome (2026-10-03):** the module is deleted and the presets are salvaged into `theme.rs` (B-831). Detection is B-832. The notes below record the reasoning.
 

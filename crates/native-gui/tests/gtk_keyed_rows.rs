@@ -67,7 +67,7 @@ fn rows(keys: impl IntoIterator<Item = u64>) -> Vec<RowSet> {
 #[test]
 fn keyed_rows_anchor_and_clear_on_gtk() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_keyed_rows_smoke"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_keyed_rows_smoke"));
 
     let window = ui
         .create(WidgetKind::Window, Some("GTK keyed rows smoke"))

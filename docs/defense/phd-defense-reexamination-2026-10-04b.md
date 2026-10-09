@@ -17,9 +17,9 @@
 
 This re-examination is scoped to the **wave-23 delta** landed on 2026-10-04 between ~07:33 and ~08:16 UTC, i.e. after both predecessor proceedings:
 
-- B-862 — Win32 `gui_widget_tabs` header loss, root-caused to the shared layout pass clobbering tab-page geometry; guard added in `crates/nrg-win32/src/lib.rs`.
+- B-862 — Win32 `gui_widget_tabs` header loss, root-caused to the shared layout pass clobbering tab-page geometry; guard added in `crates/native-gui-win32/src/lib.rs`.
 - B-863 / B-864 — pre-split `examples/` path migration in live docs, plus the screenshot-gallery generator emission/verifier repair.
-- B-865 — revival of the dark `crates/nrg-win32` test suite; four genuine production defects fixed via `NRG_*` window-property normalization (owner-draw painting, file-chooser mode branch, toolbar context, `LB_ITEMFROMPOINT` hit-testing).
+- B-865 — revival of the dark `crates/native-gui-win32` test suite; four genuine production defects fixed via `NRG_*` window-property normalization (owner-draw painting, file-chooser mode branch, toolbar context, `LB_ITEMFROMPOINT` hit-testing).
 - B-867 / B-868 — window-property prefix corrections across live docs and book chapters.
 - B-869 — newly filed Cocoa/ObjC class-name drift row (discovered by the wave's final lane).
 
@@ -35,7 +35,7 @@ This re-examination is scoped to the **wave-23 delta** landed on 2026-10-04 betw
 |---|---|---|
 | L0 | `cargo check --examples` | **PASS** (exit 0) |
 | L1–L2 | `cargo test` (workspace, default members) | **PASS** — all suites, 0 failed |
-| L1–L2 | `cargo test -p nrg-win32 --lib` | **PASS** — 77 passed, 0 failed |
+| L1–L2 | `cargo test -p native-gui-win32 --lib` | **PASS** — 77 passed, 0 failed |
 | L1–L2 | `python scripts/check_mojibake.py` / `check_claims.py` / `check_example_coverage.py` / `check_book.py` | **PASS** (268 files / 33 claims / 0 issues / 0 issues) |
 | L1–L2 | `python scripts/check_backlog.py` | **PASS** (244 rows at examination time, 0 issues) |
 | L4 | `python scripts/update_screenshot_gallery.py --verify` | **PASS** |
@@ -59,7 +59,7 @@ The executable layer is green. The examination therefore turns on the descriptiv
 
 ### F1 — Source-level class-name drift survives inside the Cocoa backend (P2)
 
-The B-869 row correctly enumerates drifted `NGRSCanvasView` / `NGRSMetalView` / `NGRSTableBridge` references across ~20 live documentation files. The examination found the drift also exists **inside the backend source**: `crates/nrg-cocoa/src/lib.rs` doc-comments at lines 4189, 4203, 4229, 4326, 4344, 4365, 4382, 4433, 4474 and 4484 call the table bridge `NGRSTableBridge`, while the only registered bridge class is `NRGTableBridge` (`class_get`/`ClassDecl::new` at 4896–4900; the file header at line 56 uses the correct name). The authoritative registration list (24 classes) confirms only `NGRSDisplayObserver`, `NGRSCompletionDelegate` and `NGRSToolbarDelegate` are genuinely `NGRS`-named.
+The B-869 row correctly enumerates drifted `NGRSCanvasView` / `NGRSMetalView` / `NativeGuiTableBridge` references across ~20 live documentation files. The examination found the drift also exists **inside the backend source**: `crates/native-gui-cocoa/src/lib.rs` doc-comments at lines 4189, 4203, 4229, 4326, 4344, 4365, 4382, 4433, 4474 and 4484 call the table bridge `NativeGuiTableBridge`, while the only registered bridge class is `NRGTableBridge` (`class_get`/`ClassDecl::new` at 4896–4900; the file header at line 56 uses the correct name). The authoritative registration list (24 classes) confirms only `NGRSDisplayObserver`, `NGRSCompletionDelegate` and `NativeGuiToolbarDelegate` are genuinely `NGRS`-named.
 
 **Remediation:** recorded as a scope extension of B-869 (the row's fix must cover the source comment sites; the three genuine `NGRS` classes must stay as-is).
 
@@ -79,7 +79,7 @@ The B-864 repair fixed the emission site *and* the verifier regex for `docs/exam
 - **Win32 window-property pairing (B-865/B-867/B-868).** An independent extraction of every `SetPropW` / `GetPropW` / `RemovePropW` call site found 26 distinct `NRG_*` property tokens with **0 set-but-never-read** and **0 read-but-never-set**. Color properties (`NRG_BG_COLOR`, `NRG_FG_COLOR`) flow through helper wrappers, so their direct-call counts understate usage; the surrounding code (lines ~2880–3055) was spot-checked. No window-property `NGRS_` literal remains in live code — the only `NGRS`-prefixed survivors are macro-internal identifiers (`__ngrs_ui_*`), legitimate `NGRS_*` environment variables, and test temp-file names.
 - **Regression value of the B-865 tests.** `file_chooser_mode_round_trips_and_selects_the_folder_picker` reads `NRG_FILE_CHOOSER_MODE` — the exact property the click path decodes — and asserts the branch selector; `themed_window_direct_static_borrows_the_window_brush` asserts brush identity through `WM_CTLCOLORSTATIC` and the DC background; `background_color_paints_owner_draw_buttons` and the `list_box_item_from_point` tests exercise the fixed paths against live HWNDs. The tests would fail on the pre-fix name drift, so they pin production behavior rather than the rename itself.
 - **B-862 tab geometry.** `is_tab_page` is parent-exact (`widget_parents` → `Tabs`); `layout_tab_pages` re-derives strip-relative geometry from the client rect; `reflow_from` reasserts every tab control's page placement after every reflow. Two contract tests cover pages attached before and after the strip exists. No path was found where the shared layout pass can still move a page over the strip.
-- **B-863 / B-864 sweep integrity.** `../examples/` remains only inside dated backlog rows (historical records, correctly preserved). Both the generator emission site and its verifier now use `../apps/nrg-examples/examples/`, and the link loop resolved 72 links on the last generator run (sibling measurement, consistent with the index content).
+- **B-863 / B-864 sweep integrity.** `../examples/` remains only inside dated backlog rows (historical records, correctly preserved). Both the generator emission site and its verifier now use `../apps/native-gui-examples/examples/`, and the link loop resolved 72 links on the last generator run (sibling measurement, consistent with the index content).
 - **Baseline.** The full L0–L4 matrix above ran on the post-wave-23 tree; no pre-existing red cell was inherited.
 
 ---

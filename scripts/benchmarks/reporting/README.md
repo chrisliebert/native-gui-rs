@@ -13,7 +13,7 @@ python -B scripts/benchmarks/reporting/report.py \
   --markdown /path/to/immutable-bundle/report.md
 # Drift gate: verify the pinned contract digests without running a report.
 python -B scripts/benchmarks/reporting/report.py --check-contract
-python -B crates/nrg/tests/benchmarks/reporting/test_report.py
+python -B crates/native-gui/tests/benchmarks/reporting/test_report.py
 ```
 
 Outputs must be new, distinct paths; existing files are never overwritten. Keep
@@ -51,7 +51,7 @@ message is what a report run prints when it refuses a drifted contract. Pinned
 digests prove artifact integrity, not reviewer authenticity.
 
 Both in-tree Python suites resolve the repository root from their workspace
-location at `crates/nrg/tests/benchmarks/<suite>/` using
+location at `crates/native-gui/tests/benchmarks/<suite>/` using
 `Path(__file__).resolve().parents[5]`. Run them directly from the repository;
 no relocated copy or import-path workaround is needed.
 
@@ -61,10 +61,10 @@ no relocated copy or import-path workaround is needed.
 a modification of shared schemas or the parallel runner's interface**. A later
 runner export/conversion must provide these fields without inventing evidence.
 The executable synthetic builder in
-[test_report.py](../../../crates/nrg/tests/benchmarks/reporting/test_report.py)
+[test_report.py](../../../crates/native-gui/tests/benchmarks/reporting/test_report.py)
 illustrates the full shape. Its numbers, host, admissions and calibration are
 synthetic, not runtime evidence. The immutable
-[fixture specification](../../../crates/nrg/tests/benchmarks/reporting/fixture-v1.json)
+[fixture specification](../../../crates/native-gui/tests/benchmarks/reporting/fixture-v1.json)
 has a pinned checksum in the tests.
 
 The validator's exact key sets are defined in [report.py](report.py). JSON

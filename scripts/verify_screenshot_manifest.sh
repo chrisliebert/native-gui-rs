@@ -18,8 +18,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="${NGRS_MANIFEST:-${ROOT_DIR}/docs/screenshots/widgets/manifest.json}"
 GALLERY_DOC="${NGRS_GALLERY:-${ROOT_DIR}/docs/screenshot-gallery.md}"
 if [[ -z "${NGRS_EXAMPLES_DIR:-}" ]]; then
-  if [[ -d "${ROOT_DIR}/apps/nrg-examples/examples" ]]; then
-    EXAMPLES_DIR="${ROOT_DIR}/apps/nrg-examples/examples"
+  if [[ -d "${ROOT_DIR}/apps/native-gui-examples/examples" ]]; then
+    EXAMPLES_DIR="${ROOT_DIR}/apps/native-gui-examples/examples"
   else
     EXAMPLES_DIR="${ROOT_DIR}/examples"
   fi

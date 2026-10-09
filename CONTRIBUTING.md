@@ -1,4 +1,4 @@
-# Contributing to nrg
+# Contributing to Native GUI
 
 Thank you for helping improve nrg.
 
@@ -16,7 +16,7 @@ These are typically:
 - Simple bug fixes or API cleanups
 - Adding new properties to existing widgets (e.g., adding `set_text_color` to `Label`)
 - Porting an existing widget from one backend to another
-- Writing a new example in the `apps/nrg-examples/examples/` directory
+- Writing a new example in the `apps/native-gui-examples/examples/` directory
 
 Leave a comment on the issue saying you'd like to work on it, and the maintainers will help guide you!
 
@@ -163,7 +163,7 @@ stored evidence.
 1. Open or reference an issue describing scope and expected behavior.
 2. If introducing a widget or cross-platform API, update the [widget expansion roadmap](docs/roadmaps/widget-expansion-roadmap.md) first.
 3. Implement behavior in at least Mock plus one native backend, then complete parity.
-4. Add or update examples under apps/nrg-examples/examples/.
+4. Add or update examples under apps/native-gui-examples/examples/.
 5. Add tests under tests/ and run cargo test.
 6. Update README.md and docs/ when user-facing behavior changes.
 7. For user-visible changes, update the book (`book/`) via the `book-update` skill:
@@ -174,7 +174,7 @@ stored evidence.
 
 ## The widget model is closed — extend it on purpose
 
-`WidgetKind` (`crates/nrg-core/src/widgets.rs`) is a deliberately closed enum — 31 variants today,
+`WidgetKind` (`crates/native-gui-core/src/widgets.rs`) is a deliberately closed enum — 31 variants today,
 listed in `ALL_KINDS` — and the Mock oracle is only sound because that set is finite
 and known (the book's Closed-World Soundness Theorem, Chapter 5). Adding or extending
 a widget does not break that assumption; bypassing the model does.
@@ -195,7 +195,7 @@ a widget does not break that assumption; bypassing the model does.
   no Mock analogue, so they silently leave the proven envelope.
 - **The escape hatch is explicit and non-portable.** When a control genuinely cannot
   be expressed in the portable model, use the advanced-control substrate
-  (`crates/nrg-core/src/advanced.rs`, Chapter 28): the `host_advanced_control` hook, its capability
+  (`crates/native-gui-core/src/advanced.rs`, Chapter 28): the `host_advanced_control` hook, its capability
   records, and feature-gated extension traits such as `PropertyGridBackend`. These are
   opt-in and typed — a lane without the family returns
   `GuiError::UnsupportedCapability` rather than approximating — and the book documents
@@ -210,7 +210,7 @@ cross-compile checks you can run without a Mac.
 
 - **Keep the trait inventory current.** Adding, removing, or renaming a
   `Backend` method updates the inventory doc comment in
-  `crates/nrg-core/src/ui.rs` (item count and method-group table) in the same
+  `crates/native-gui-core/src/ui.rs` (item count and method-group table) in the same
   commit; the maintenance one-liner there prints the expected count.
 
 ## Local validation
@@ -276,4 +276,4 @@ unrelated native builds; validate any changed commands or examples separately.
 
 ## Community and sponsorship
 
-If your company depends on nrg, consider sponsoring maintenance and roadmap work. See docs/business/marketing-launch-kit.md for sponsor messaging and positioning collateral.
+If your company depends on Native GUI, consider sponsoring maintenance and roadmap work. See docs/business/marketing-launch-kit.md for sponsor messaging and positioning collateral.

@@ -1473,7 +1473,7 @@ fn functional_urls_and_text_dropped_round_trips_on_mock() {
 
     let urls = vec![
         "https://example.com/spec.md".to_string(),
-        "https://crates.io/crates/nrg".to_string(),
+        "https://crates.io/crates/native-gui".to_string(),
     ];
     ui.backend_mut().push_event(UiEvent::UrlsDropped {
         widget_id: rich_text,

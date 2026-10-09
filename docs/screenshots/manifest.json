@@ -1771,7 +1771,7 @@
       "id": "gui_wysiwyg_editor",
       "title": "WYSIWYG Designer",
       "category": "application",
-      "description": "Visual UI designer built directly on nrg with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization.",
+      "description": "Visual UI designer built directly on Native GUI with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization.",
       "widget_doc": "design/wysiwyg-editor-design.md",
       "platforms": {
         "windows": {

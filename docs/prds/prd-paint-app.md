@@ -15,7 +15,7 @@ User story IDs continue the canonical scheme in `prd.md` (`GH-001`–`GH-019`), 
 
 This epic delivers a **Paint application** in the spirit of Microsoft Paint: open an existing image, edit it with familiar tools, and save the result — on genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn widget chrome.
 
-The product is deliberately **raster-first**: the document is an RGBA8 pixel buffer, exactly like MS Paint's canvas, and every tool mutates pixels through a backend-agnostic engine in `apps/nrg-examples/examples/common/` (`paint_core.rs`). Rendering and input ride on the library's Canvas program (`docs/design/canvas-api-rfc.md`): the document is displayed as a Canvas image resource and edited through Canvas pointer events, with the image never re-uploaded wholesale during a stroke — only committed changes and damage rectangles are.
+The product is deliberately **raster-first**: the document is an RGBA8 pixel buffer, exactly like MS Paint's canvas, and every tool mutates pixels through a backend-agnostic engine in `apps/native-gui-examples/examples/common/` (`paint_core.rs`). Rendering and input ride on the library's Canvas program (`docs/design/canvas-api-rfc.md`): the document is displayed as a Canvas image resource and edited through Canvas pointer events, with the image never re-uploaded wholesale during a stroke — only committed changes and damage rectangles are.
 
 The application ships as a paired native and headless example (`gui_paint` + `mock_paint`). The engine, tools, history, file I/O, and the complete open-edit-save loop are unit-testable and CI-testable through the Mock backend with no display, because all pixel semantics live in the shared core and not in backend code.
 
@@ -346,9 +346,9 @@ Acceptance criteria:
 ### 7.1 Module layout
 
 ```
-apps/nrg-examples/examples/common/paint_core.rs   — RGBA document, tools, stroke sessions, history, raster ops, file I/O
-apps/nrg-examples/examples/gui_paint.rs           — native shell (toolbar, palette, canvas surface, shortcuts)  [PA-101]
-apps/nrg-examples/examples/mock_paint.rs          — headless open-edit-save walkthrough (default features)      [PA-100]
+apps/native-gui-examples/examples/common/paint_core.rs   — RGBA document, tools, stroke sessions, history, raster ops, file I/O
+apps/native-gui-examples/examples/gui_paint.rs           — native shell (toolbar, palette, canvas surface, shortcuts)  [PA-101]
+apps/native-gui-examples/examples/mock_paint.rs          — headless open-edit-save walkthrough (default features)      [PA-100]
 ```
 
 The shell owns no pixel logic: it translates events into engine calls and renders the engine's result.

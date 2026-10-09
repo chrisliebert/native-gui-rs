@@ -519,6 +519,6 @@ Test definitions below implement the requirements of `docs/quality/advanced-cont
 ## 8. Rollout & Integration Milestones
 
 1. **Phase 1 (Presentation & Event Models):** Add `EndOfLineMode`, `IndentationSpec`, `ViewSpec`, `StyleSpec`, `LexerKind`, and `StyledTextEvent` to `src/styled_text/`.
-2. **Phase 2 (Mock Reference Engine):** Implement Mock presentation models, byte styling array, and incremental lexer in `crates/nrg-mock/src/lib.rs`.
+2. **Phase 2 (Mock Reference Engine):** Implement Mock presentation models, byte styling array, and incremental lexer in `crates/native-gui-mock/src/lib.rs`.
 3. **Phase 3 (Unit & Conformance Tests):** Add ST-S6-001 through ST-S10-010 test suite under `tests/styled_text_presentation.rs`.
 4. **Phase 4 (Native Backend Bridges):** Connect Scintilla Lexilla on Windows/macOS and GtkSourceView 5 on Linux GTK4.

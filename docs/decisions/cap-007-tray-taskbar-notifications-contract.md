@@ -7,9 +7,9 @@
   the roadmaps belong to other lanes this wave). No API named here exists in `src/` yet unless
   section 2 says it does.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`taskbar`, `taskbarbutton`, `sound`;
-  summary row at line 93 and detail rows at lines 181/189/190), `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`,
-  `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-core/src/menus.rs`, `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/artprov.rs`,
-  `crates/nrg-core/src/displays.rs`, `crates/nrg-mock/src/lib.rs`, `docs/backlog.md` (B-160, B-159, B-158, B-149,
+  summary row at line 93 and detail rows at lines 181/189/190), `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`,
+  `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-core/src/menus.rs`, `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/artprov.rs`,
+  `crates/native-gui-core/src/displays.rs`, `crates/native-gui-mock/src/lib.rs`, `docs/backlog.md` (B-160, B-159, B-158, B-149,
   B-161, B-163).
 
 ## 1. Problem statement
@@ -37,12 +37,12 @@ tray/notification lifecycle and how it tears down.
 
 | Area | Exists today | Where |
 |---|---|---|
-| Window widget + lifecycle | `WidgetKind::Window`, `Ui::{create, show, hide, remove, set_enabled}` | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` |
-| Menus (reused by tray) | `MenuId`, `MenuItemId`, `Ui::attach_menu_to_window`, `Ui::attach_context_menu`, `UiEvent::MenuItemSelected` | `crates/nrg-core/src/menus.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs` |
-| Image rasters (reused by tray/notifications) | `StockIcon` (RGBA8 raster), `ArtCapabilities`, `WidgetKind::Image` | `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/widgets.rs` |
-| Async readiness substrate | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}` (B-149) | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` |
-| Capability reporting precedent | `DisplayCapabilities`/`DisplayInfo` (B-158), `ArtCapabilities`, `GuiError::UnsupportedCapability(String)` with identifiers like `"display_metrics"`, `"image_fit_none"`, `"toolbar_vertical"` | `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/error.rs` |
-| Error contract | `GuiError::{WidgetNotFound, UnsupportedWidget, UnsupportedCapability, Backend, ResourceExhausted}` | `crates/nrg-core/src/error.rs` |
+| Window widget + lifecycle | `WidgetKind::Window`, `Ui::{create, show, hide, remove, set_enabled}` | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs` |
+| Menus (reused by tray) | `MenuId`, `MenuItemId`, `Ui::attach_menu_to_window`, `Ui::attach_context_menu`, `UiEvent::MenuItemSelected` | `crates/native-gui-core/src/menus.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs` |
+| Image rasters (reused by tray/notifications) | `StockIcon` (RGBA8 raster), `ArtCapabilities`, `WidgetKind::Image` | `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/widgets.rs` |
+| Async readiness substrate | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}` (B-149) | `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` |
+| Capability reporting precedent | `DisplayCapabilities`/`DisplayInfo` (B-158), `ArtCapabilities`, `GuiError::UnsupportedCapability(String)` with identifiers like `"display_metrics"`, `"image_fit_none"`, `"toolbar_vertical"` | `crates/native-gui-core/src/displays.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/error.rs` |
+| Error contract | `GuiError::{WidgetNotFound, UnsupportedWidget, UnsupportedCapability, Backend, ResourceExhausted}` | `crates/native-gui-core/src/error.rs` |
 
 **Gaps this contract closes (none of these exist):** a system tray icon; a tray context menu;
 tray click events; native OS notifications; a notification-sound capability; Windows taskbar
@@ -51,12 +51,12 @@ grep of `src/` for `tray|taskbar|notification|notify|balloon|toast|sound|audio|b
 unrelated hits (GTK `connect_notify` scale-factor callbacks, Win32 `WM_NOTIFY`/`TPM_NONOTIFY`
 message constants, the `LBS_NOTIFY` list style, the `SS_NOTIFY` static style, and the Mock's
 "sound" comment about its flat FIFO pump) - **no tray, taskbar, notification, or sound API exists
-in `src/` or `apps/nrg-examples/examples/`**.
+in `src/` or `apps/native-gui-examples/examples/`**.
 
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
 Shared vocabulary in a new portable module (proposal: `src/tray.rs`, mirroring
-`crates/nrg-core/src/displays.rs`; the exact module name is an implementation-phase decision):
+`crates/native-gui-core/src/displays.rs`; the exact module name is an implementation-phase decision):
 
 ```rust
 pub struct TrayCapabilities {           // honest per-backend report; defaults all-false
@@ -204,7 +204,7 @@ resource owned by the `Ui` instance (section 4.1).
      `remove_tray_icon` or on `Ui` teardown;
   2. `Ui` teardown **always** removes the tray icon first, before windows, so no orphaned OS
      tray icon survives a dropped `Ui` (the same discipline as the B-520 modal-loop teardown in
-     `crates/nrg-mock/src/lib.rs`);
+     `crates/native-gui-mock/src/lib.rs`);
   3. a tray icon that fails to register with the OS (e.g. the notification area is full) reports
      `ResourceExhausted { operation: "tray_icon", .. }` and leaves no half-registered icon;
   4. removing the icon clears any pending `TrayClicked` events for it (no event names a removed

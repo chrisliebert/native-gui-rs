@@ -1,4 +1,4 @@
-# Critical Analysis of the nrg v1.0 PRD (Defense Review)
+# Critical Analysis of the Native GUI v1.0 PRD (Defense Review)
 
 > [!NOTE]
 > **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.

@@ -9,7 +9,7 @@
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** 2026-10-05  
-**Context:** Convened under Dev-Cycle Iteration 2 at HEAD `9c913d6` to audit the verification fidelity of recently closed backlog claims, CI test execution liveness across workspace members, and package manifest parity in `apps/nrg-builder`. This is the 17th formal examination proceeding.
+**Context:** Convened under Dev-Cycle Iteration 2 at HEAD `9c913d6` to audit the verification fidelity of recently closed backlog claims, CI test execution liveness across workspace members, and package manifest parity in `apps/native-gui-builder`. This is the 17th formal examination proceeding.
 
 ---
 
@@ -38,9 +38,9 @@
 |---|---|---|---|
 | L0 | `cargo check --examples` | Exit 0 | Clean |
 | L1/L2 | `cargo test` | Exit 0 (302 passed) | Green |
-| L1/L2 | `cargo test -p nrg-builder` | 96 lib tests passed; **`library_contract` ran 0 tests** | **Falsified**: `tests/library_contract.rs` is an empty 0-byte file |
-| L3 | `cargo test -p nrg-win32 --lib` | 81 passed | Green |
-| CI | `.github/workflows/ci.yml` | Line 110 runs `cargo check -p nrg-builder --all-targets` | **Incomplete**: `cargo test -p nrg-builder` is never executed in CI |
+| L1/L2 | `cargo test -p native-gui-builder` | 96 lib tests passed; **`library_contract` ran 0 tests** | **Falsified**: `tests/library_contract.rs` is an empty 0-byte file |
+| L3 | `cargo test -p native-gui-win32 --lib` | 81 passed | Green |
+| CI | `.github/workflows/ci.yml` | Line 110 runs `cargo check -p native-gui-builder --all-targets` | **Incomplete**: `cargo test -p native-gui-builder` is never executed in CI |
 | Hygiene | `python scripts/check_all.py` | 22/22 passed | Green |
 
 ---
@@ -48,8 +48,8 @@
 # Part II: Adversarial Examination Board Interrogation
 
 ### Prof. Rostova (Formal Methods):
-"In Dev-Cycle Iteration 1, row `B-926` was closed with the specific claim that `apps/nrg-builder/tests/library_contract.rs` was created containing 4 public integration tests exercising `EditorShell`, template catalogs, Mock preview, and localized strings.
-However, empirical inspection of the working tree reveals that `apps/nrg-builder/tests/library_contract.rs` is literally a 0-byte file. Running `cargo test -p nrg-builder` reveals:
+"In Dev-Cycle Iteration 1, row `B-926` was closed with the specific claim that `apps/native-gui-builder/tests/library_contract.rs` was created containing 4 public integration tests exercising `EditorShell`, template catalogs, Mock preview, and localized strings.
+However, empirical inspection of the working tree reveals that `apps/native-gui-builder/tests/library_contract.rs` is literally a 0-byte file. Running `cargo test -p native-gui-builder` reveals:
 ```
 Running tests\library_contract.rs ... running 0 tests / ok. 0 passed
 ```
@@ -61,19 +61,19 @@ The test suite is entirely empty! How does the candidate reconcile the recorded 
 ### Dr. Chen (Industry Platform Architect):
 "Even if `tests/library_contract.rs` were implemented, let us inspect `.github/workflows/ci.yml`. Step B-887 at line 108 executes:
 ```yaml
-- name: Check nrg-builder targets (B-887)
-  run: cargo check -p nrg-builder --all-targets
+- name: Check native-gui-builder targets (B-887)
+  run: cargo check -p native-gui-builder --all-targets
 ```
-Notice that this runs `cargo check`, which performs type-checking but **executes zero tests**. The 96 unit tests in `apps/nrg-builder/src/lib.rs` and any new integration tests in `tests/` are completely omitted from CI execution. If a runtime logic regression is introduced into `nrg_builder`, CI will remain green. Why is `cargo test -p nrg-builder` not executed on the Mock CI cells?"
+Notice that this runs `cargo check`, which performs type-checking but **executes zero tests**. The 96 unit tests in `apps/native-gui-builder/src/lib.rs` and any new integration tests in `tests/` are completely omitted from CI execution. If a runtime logic regression is introduced into `nrg_builder`, CI will remain green. Why is `cargo test -p native-gui-builder` not executed on the Mock CI cells?"
 
 ### Candidate Response:
-"Step B-887 was originally introduced as a minimal compilation check when `nrg-builder` was first extracted. Now that `nrg-builder` has an explicit `[lib]` target and comprehensive unit and integration suites, running `cargo test -p nrg-builder` in CI is essential. We will update `.github/workflows/ci.yml` accordingly."
+"Step B-887 was originally introduced as a minimal compilation check when `native-gui-builder` was first extracted. Now that `native-gui-builder` has an explicit `[lib]` target and comprehensive unit and integration suites, running `cargo test -p native-gui-builder` in CI is essential. We will update `.github/workflows/ci.yml` accordingly."
 
 ### Prof. Richter (Chair):
-"Finally, inspecting `apps/nrg-builder/Cargo.toml` shows minimal package metadata compared to other workspace crates: it lacks `description`, and does not inherit `license.workspace = true`, `edition.workspace = true`, or `rust-version.workspace = true`. A professional workspace should maintain consistent metadata across all published and internal crates."
+"Finally, inspecting `apps/native-gui-builder/Cargo.toml` shows minimal package metadata compared to other workspace crates: it lacks `description`, and does not inherit `license.workspace = true`, `edition.workspace = true`, or `rust-version.workspace = true`. A professional workspace should maintain consistent metadata across all published and internal crates."
 
 ### Candidate Response:
-"We agree. Aligning package metadata in `apps/nrg-builder/Cargo.toml` will ensure workspace consistency."
+"We agree. Aligning package metadata in `apps/native-gui-builder/Cargo.toml` will ensure workspace consistency."
 
 ---
 
@@ -83,9 +83,9 @@ The board establishes three prioritized work orders:
 
 | Item | Priority | Target Subsystem | Action Plan | Success Criteria |
 |---|---|---|---|---|
-| **B-929** | **P1** | `apps/nrg-builder/tests/library_contract.rs` | Implement genuine integration test suite exercising public `nrg_builder` APIs: `EditorShell` lifecycle, `validate_structure` / `validate_node`, `TemplateCatalog` soundness, and localized strings. | `cargo test -p nrg-builder --test library_contract` executes >= 4 passing tests. |
-| **B-930** | **P2** | `.github/workflows/ci.yml` | Add `cargo test -p nrg-builder` to CI Mock testing cells alongside `cargo check -p nrg-builder --all-targets`. | CI workflow explicitly executes builder unit and integration tests. |
-| **B-931** | **P3** | `apps/nrg-builder/Cargo.toml` | Align package metadata (`description`, `license.workspace`, `edition.workspace`, `rust-version.workspace`). | `cargo check -p nrg-builder` clean; metadata consistent with workspace standards. |
+| **B-929** | **P1** | `apps/native-gui-builder/tests/library_contract.rs` | Implement genuine integration test suite exercising public `nrg_builder` APIs: `EditorShell` lifecycle, `validate_structure` / `validate_node`, `TemplateCatalog` soundness, and localized strings. | `cargo test -p native-gui-builder --test library_contract` executes >= 4 passing tests. |
+| **B-930** | **P2** | `.github/workflows/ci.yml` | Add `cargo test -p native-gui-builder` to CI Mock testing cells alongside `cargo check -p native-gui-builder --all-targets`. | CI workflow explicitly executes builder unit and integration tests. |
+| **B-931** | **P3** | `apps/native-gui-builder/Cargo.toml` | Align package metadata (`description`, `license.workspace`, `edition.workspace`, `rust-version.workspace`). | `cargo check -p native-gui-builder` clean; metadata consistent with workspace standards. |
 
 ---
 

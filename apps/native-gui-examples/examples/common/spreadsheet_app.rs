@@ -303,7 +303,7 @@ mod tests {
         use std::time::{Duration, Instant};
 
         gtk4::init().unwrap();
-        let mut ui = Ui::new(GtkBackend::new("org.nrg.spreadsheet.selection.test"));
+        let mut ui = Ui::new(GtkBackend::new("org.native_gui.spreadsheet.selection.test"));
         let mut app = SpreadsheetApp::new();
         let window = app.build(&mut ui).unwrap();
         ui.show(window).unwrap();

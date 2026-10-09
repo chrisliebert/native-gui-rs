@@ -29,7 +29,7 @@ This tutorial uses desktop filesystem paths, native desktop controls, and standa
 This is the whole app — one `main`, no `#[cfg]`, no direct backend setup:
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 #[derive(Clone)]
 enum Msg {
@@ -82,7 +82,7 @@ moving parts:
   `Msg::Quit` instead of matching every `UiEvent` variant and comparing
   widget ids.
 
-Run the checked-in copy of this listing (`apps/nrg-examples/examples/first_app.rs`, identical
+Run the checked-in copy of this listing (`apps/native-gui-examples/examples/first_app.rs`, identical
 apart from a headless guard in `main`):
 
 ```bash
@@ -100,7 +100,7 @@ the resolved Git revision:
 
 ```toml
 [dependencies]
-nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["mock", "routes"] }
+nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["mock", "routes"] }
 
 [features]
 default = []
@@ -117,11 +117,11 @@ waits for a window that cannot appear — exactly what `first_app` does.
 
 The [`starter-template/`](../../starter-template) supplies the same app structure
 and scaffolding. Check its dependency name and imports before copying it: a
-template from before the `nrg` package rename may still use `nrg`.
-When switching its dependency to `nrg`, also change the import from
-`nrg::prelude::*` to `nrg::prelude::*` and retarget the forwarded
+template from before the `native-gui` package rename may still use `nrg`.
+When switching its dependency to `native-gui`, also change the import from
+`native_gui::prelude::*` to `native_gui::prelude::*` and retarget the forwarded
 backend features as shown above.
-Within this checkout, `nrg = { path = "../crates/nrg", default-features = false, features = ["mock", "routes"] }` replaces
+Within this checkout, `nrg = { path = "../crates/native-gui", default-features = false, features = ["mock", "routes"] }` replaces
 the Git dependency when the new crate is a direct child of the repository.
 Use the appropriate relative path if you place it elsewhere.
 
@@ -138,7 +138,7 @@ scroll state). `Bindings` remembers the last value written per widget and
 skips unchanged writes:
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 let mut bindings = Bindings::new();
 
@@ -162,7 +162,7 @@ after changing widgets outside the binding set.
 directly:
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 let mut ui = Ui::new(MockBackend::default());
 
@@ -185,7 +185,7 @@ cargo run --features windows-backend --example gui_multi_widget
 Create a window and root container, then split content into a vertical and a horizontal section.
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 let mut ui = Ui::new(backend);
 
@@ -241,7 +241,7 @@ Common shortcut formats: `Ctrl+Q`, `Ctrl+Shift+S`, `Alt+F4`, `F5`.
 ## Step 5: Add native dialogs
 
 ```rust
-use nrg::AlertLevel;
+use native_gui::AlertLevel;
 
 let file_picker = ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))?;
 let info_alert = ui.create(WidgetKind::AlertDialog, Some("Operation completed"))?;
@@ -333,7 +333,7 @@ layer of documentation:
 cargo run --features gtk-backend --example gui_widget_data_grid
 cargo run --example mock_widget_data_grid
 
-# The editor built on nrg itself.
+# The editor built on Native GUI itself.
 cargo run --features gtk-backend --example gui_wysiwyg_editor
 cargo run --example mock_wysiwyg_editor
 
@@ -349,21 +349,21 @@ commands belong to compile, Mock, native-smoke, and screenshot validation.
 
 ## Complete runnable references
 
-- First app from this tutorial: `apps/nrg-examples/examples/first_app.rs`
+- First app from this tutorial: `apps/native-gui-examples/examples/first_app.rs`
 - Project scaffold built on the same APIs: [`starter-template/`](../../starter-template)
-- Background color demo (all widget kinds): `apps/nrg-examples/examples/gui_widget_background_colors.rs`
-- Multi-widget baseline demo: `apps/nrg-examples/examples/gui_multi_widget.rs`
-- Vulkan canvas host demo: `apps/nrg-examples/examples/gui_widget_vulkan_canvas.rs`
-- Spin-control demo (checkbox + speed): `apps/nrg-examples/examples/gui_spin_control.rs`
-- DataList widget demo: `apps/nrg-examples/examples/gui_widget_data_list.rs`
-- DataGrid widget demo: `apps/nrg-examples/examples/gui_widget_data_grid.rs`
-- File chooser dialog widget demo: `apps/nrg-examples/examples/gui_widget_file_chooser_dialog.rs`
-- Alert dialog widget demo: `apps/nrg-examples/examples/gui_widget_alert_dialog.rs`
-- Event dispatch flow: `apps/nrg-examples/examples/gui_event_dispatch.rs`
-- Native menu flow: `apps/nrg-examples/examples/gui_menu_example.rs`
-- Paint app shell pair: `apps/nrg-examples/examples/gui_paint.rs` + `apps/nrg-examples/examples/mock_paint.rs`
-- Container directions side-by-side: `apps/nrg-examples/examples/gui_widget_container_directions.rs`
-- Headless widget coverage: `crates/nrg/tests/functional_flow.rs` (Mock backend)
+- Background color demo (all widget kinds): `apps/native-gui-examples/examples/gui_widget_background_colors.rs`
+- Multi-widget baseline demo: `apps/native-gui-examples/examples/gui_multi_widget.rs`
+- Vulkan canvas host demo: `apps/native-gui-examples/examples/gui_widget_vulkan_canvas.rs`
+- Spin-control demo (checkbox + speed): `apps/native-gui-examples/examples/gui_spin_control.rs`
+- DataList widget demo: `apps/native-gui-examples/examples/gui_widget_data_list.rs`
+- DataGrid widget demo: `apps/native-gui-examples/examples/gui_widget_data_grid.rs`
+- File chooser dialog widget demo: `apps/native-gui-examples/examples/gui_widget_file_chooser_dialog.rs`
+- Alert dialog widget demo: `apps/native-gui-examples/examples/gui_widget_alert_dialog.rs`
+- Event dispatch flow: `apps/native-gui-examples/examples/gui_event_dispatch.rs`
+- Native menu flow: `apps/native-gui-examples/examples/gui_menu_example.rs`
+- Paint app shell pair: `apps/native-gui-examples/examples/gui_paint.rs` + `apps/native-gui-examples/examples/mock_paint.rs`
+- Container directions side-by-side: `apps/native-gui-examples/examples/gui_widget_container_directions.rs`
+- Headless widget coverage: `crates/native-gui/tests/functional_flow.rs` (Mock backend)
 
 ### Thumbnail grids and background work
 
@@ -386,9 +386,9 @@ Designs saved by the WYSIWYG editor use a versioned `.ngrs-design.json` schema.
 Any app can load one through the backend-agnostic editor core:
 
 ```rust
-//! The editor core is the reusable `nrg-builder` workspace library; depend on
-//! it (`nrg-builder = { path = "../nrg-builder" }`) and use its `wysiwyg` module.
-use nrg_builder::wysiwyg::json;
+//! The editor core is the reusable `native-gui-builder` workspace library; depend on
+//! it (`native-gui-builder = { path = "../native-gui-builder" }`) and use its `wysiwyg` module.
+use native_gui_builder::wysiwyg::json;
 
 fn load_design(path: &std::path::Path) {
     let source = std::fs::read_to_string(path).expect("read design");
@@ -411,9 +411,9 @@ returned `DesignDocument` through the shared preview pipeline:
 
 ```rust
 let source = std::fs::read_to_string("design.ngrs-design.json")?;
-let document = nrg_builder::wysiwyg::json::load(&source)
+let document = native_gui_builder::wysiwyg::json::load(&source)
     .map_err(|errors| errors.into_iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))?;
-let widget_ids = nrg_builder::wysiwyg::preview::apply_preview(&mut ui, &document)?;
+let widget_ids = native_gui_builder::wysiwyg::preview::apply_preview(&mut ui, &document)?;
 println!("imported {} node(s)", widget_ids.len());
 ```
 
