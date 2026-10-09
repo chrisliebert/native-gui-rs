@@ -1745,4 +1745,15 @@ Containment applied:
 - **Record rules followed:** No git writes; backlog edit only for the wave section; re-read before any claim (none performed); newest dispatch section read first.
 - **Backlog after:** 0 active rows. All host-dispatchable work on this host is complete. Next dispatchable work requires a different host (Linux for GTK, macOS for Cocoa) or new open rows.
 
+## Concurrent workstream dispatch (2026-10-09, Wave 27)
 
+- **Mode:** rolling drain per dispatch-wave SKILL. Concurrency limit: 5 lanes on Windows x86_64 host.
+- **Preconditions:** `python scripts/check_backlog.py` passes (0 issues). `git status` clean.
+- **Lane Map:**
+  - **L1 win32-dialogs (B-1118):** `crates/native-gui-win32/src/lib.rs`, `crates/native-gui/tests/win32_contracts.rs`. Implement ChooseColorW / ChooseFontW native pickers for ColorDialog and FontDialog modal controls.
+  - **L2 bench-native-gui (B-1117):** `scripts/benchmarks/apps/native-gui-form/`. Implement real Native GUI W1 settings-form controls and presentation over shared Rust workload core.
+  - **L3 bench-egui (B-1113):** `scripts/benchmarks/apps/egui-form/`. Implement real egui/eframe controls and navigation over shared Rust workload core.
+  - **L4 bench-iced (B-1114):** `scripts/benchmarks/apps/iced-form/`. Implement real iced controls and message loop over shared Rust workload core.
+  - **L5 bench-slint (B-1115):** `scripts/benchmarks/apps/slint-form/`. Implement real Slint markup and property bindings over shared Rust workload core.
+- **Refill queue:** B-1116 (fltk-form benchmark adapter), B-1110 (Win32 ColorDialog/FontDialog native gallery capture unblocked after B-1118).
+- **Gated rows:** Linux GTK visual/capture items (B-970, B-438, B-1063, B-993, B-1098), macOS Cocoa runtime items (B-1099, B-776), operator-gated repo/git cutovers (B-1086, B-1090), and parent epics (B-753, B-1037, B-1077, B-1080).
