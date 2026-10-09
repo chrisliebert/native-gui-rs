@@ -632,13 +632,13 @@ mod tests {
         let rendered = render(
             &mut localizer,
             keys::STATUS_SAVED,
-            &[("path", "/designs/report.ngrs-design.json")],
+            &[("path", "/designs/report.native-gui-design.json")],
         );
         // `isolate_text` isolates both directions (LTR isolate for LTR), so
         // the path keeps its reading order inside any localized sentence.
         assert!(rendered.starts_with("Saved "), "{rendered}");
         assert!(rendered.contains('\u{2066}') && rendered.contains('\u{2069}'));
-        assert!(rendered.contains("/designs/report.ngrs-design.json"));
+        assert!(rendered.contains("/designs/report.native-gui-design.json"));
 
         // An RTL locale resolves the same message through the fallback chain
         // (Arabic has no builder catalog yet) and switches to the RTL
@@ -648,13 +648,13 @@ mod tests {
         let rendered = render(
             &mut localizer,
             keys::STATUS_SAVED,
-            &[("path", "/designs/report.ngrs-design.json")],
+            &[("path", "/designs/report.native-gui-design.json")],
         );
         assert!(
             rendered.contains('\u{2067}') && rendered.contains('\u{2069}'),
             "RTL values use the RTL isolate: {rendered}"
         );
-        assert!(rendered.contains("/designs/report.ngrs-design.json"));
+        assert!(rendered.contains("/designs/report.native-gui-design.json"));
     }
 
     #[test]

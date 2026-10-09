@@ -1172,11 +1172,11 @@ fn main() {
     let mut tabs = vec![file_manager_core::TabState::new(FileManagerModel::new(
         Box::new(RealFs::new()),
     ))];
-    // Capture-tooling hook (GALLERY-016, B-366): `NGRS_FILE_MANAGER_FOLDER`
+    // Capture-tooling hook (GALLERY-016, B-366): `NATIVE_GUI_FILE_MANAGER_FOLDER`
     // makes the first tab start in a synthetic fixture tree instead of the
     // machine's real home directory, so documented re-captures never commit
     // personal filesystem state and stay reproducible across machines.
-    if let Some(dir) = std::env::var_os("NGRS_FILE_MANAGER_FOLDER")
+    if let Some(dir) = std::env::var_os("NATIVE_GUI_FILE_MANAGER_FOLDER")
         .map(PathBuf::from)
         .filter(|path| path.is_dir())
     {

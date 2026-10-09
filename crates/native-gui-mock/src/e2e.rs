@@ -2261,13 +2261,13 @@ where
     /// Compares a captured screenshot against a golden baseline file on disk.
     ///
     /// The baseline is looked up in `tests/e2e-baselines/[backend]/[baseline_name].png`
-    /// (or custom path from `NRG_E2E_BASELINES_DIR`).
+    /// (or custom path from `NATIVE_GUI_E2E_BASELINES_DIR`).
     ///
-    /// If `NRG_E2E_UPDATE_BASELINES=1` is set in the environment, the current screenshot
+    /// If `NATIVE_GUI_E2E_UPDATE_BASELINES=1` is set in the environment, the current screenshot
     /// will overwrite or initialize the baseline image and return a passing result.
     ///
     /// If the comparison fails (mismatch exceeds `max_mismatch_percent`), diff and actual
-    /// PNG artifacts are automatically saved to `target/nrg-e2e/diffs/[backend]/` and
+    /// PNG artifacts are automatically saved to `target/native-gui-e2e/diffs/[backend]/` and
     /// an error describing the percentage and diff bounds is returned.
     pub fn assert_screenshot_matches(
         &mut self,
@@ -2278,13 +2278,13 @@ where
         let actual = self.screenshot(target.clone())?;
         let backend_name = self.backend_name();
 
-        let base_dir = std::env::var("NRG_E2E_BASELINES_DIR")
+        let base_dir = std::env::var("NATIVE_GUI_E2E_BASELINES_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|_| std::path::PathBuf::from("tests/e2e-baselines"));
         let backend_dir = base_dir.join(backend_name);
         let baseline_path = backend_dir.join(format!("{baseline_name}.png"));
 
-        let update_env = std::env::var("NRG_E2E_UPDATE_BASELINES")
+        let update_env = std::env::var("NATIVE_GUI_E2E_UPDATE_BASELINES")
             .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
             .unwrap_or(false);
 
@@ -2309,7 +2309,7 @@ where
 
         if !baseline_path.exists() {
             return Err(GuiError::Backend(format!(
-                "e2e.visual: baseline image not found at '{}'. Run with NRG_E2E_UPDATE_BASELINES=1 to record it.",
+                "e2e.visual: baseline image not found at '{}'. Run with NATIVE_GUI_E2E_UPDATE_BASELINES=1 to record it.",
                 baseline_path.display()
             )));
         }
@@ -2320,7 +2320,7 @@ where
 
         if !result.passed {
             let diff_dir = options.diff_output_dir.clone().unwrap_or_else(|| {
-                std::path::PathBuf::from("target/nrg-e2e/diffs").join(backend_name)
+                std::path::PathBuf::from("target/native-gui-e2e/diffs").join(backend_name)
             });
             let _ = std::fs::create_dir_all(&diff_dir);
             let diff_file = diff_dir.join(format!("{baseline_name}_diff.png"));
@@ -3353,19 +3353,19 @@ mod tests {
 
     #[test]
     fn visual_golden_baseline_lifecycle_and_intentional_failure() {
-        let scratch_dir = std::env::temp_dir().join(format!("nrg_e2e_test_{}", std::process::id()));
+        let scratch_dir = std::env::temp_dir().join(format!("native_gui_e2e_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&scratch_dir);
         let _ = std::fs::create_dir_all(&scratch_dir);
 
-        let orig_baseline_env = std::env::var("NRG_E2E_BASELINES_DIR").ok();
-        let orig_update_env = std::env::var("NRG_E2E_UPDATE_BASELINES").ok();
+        let orig_baseline_env = std::env::var("NATIVE_GUI_E2E_BASELINES_DIR").ok();
+        let orig_update_env = std::env::var("NATIVE_GUI_E2E_UPDATE_BASELINES").ok();
 
-        std::env::set_var("NRG_E2E_BASELINES_DIR", &scratch_dir);
+        std::env::set_var("NATIVE_GUI_E2E_BASELINES_DIR", &scratch_dir);
 
         let (mut driver, win, button) = driver();
 
         // 1. Missing baseline fails when update env is false
-        std::env::remove_var("NRG_E2E_UPDATE_BASELINES");
+        std::env::remove_var("NATIVE_GUI_E2E_UPDATE_BASELINES");
         let miss_err = driver.assert_screenshot_matches(
             CaptureTarget::Window(win),
             "sample_win",
@@ -3373,15 +3373,15 @@ mod tests {
         );
         assert!(miss_err.is_err(), "missing baseline should fail");
 
-        // 2. Setting NRG_E2E_UPDATE_BASELINES=1 writes the baseline and passes
-        std::env::set_var("NRG_E2E_UPDATE_BASELINES", "1");
+        // 2. Setting NATIVE_GUI_E2E_UPDATE_BASELINES=1 writes the baseline and passes
+        std::env::set_var("NATIVE_GUI_E2E_UPDATE_BASELINES", "1");
         let record_res = driver.assert_screenshot_matches(
             CaptureTarget::Window(win),
             "sample_win",
             &ImageDiffOptions::default(),
         );
         assert!(record_res.is_ok(), "recording baseline should succeed");
-        std::env::remove_var("NRG_E2E_UPDATE_BASELINES");
+        std::env::remove_var("NATIVE_GUI_E2E_UPDATE_BASELINES");
 
         // Baseline file must now exist
         let baseline_file = scratch_dir.join("mock").join("sample_win.png");
@@ -3413,14 +3413,14 @@ mod tests {
 
         // Clean up environment
         if let Some(val) = orig_baseline_env {
-            std::env::set_var("NRG_E2E_BASELINES_DIR", val);
+            std::env::set_var("NATIVE_GUI_E2E_BASELINES_DIR", val);
         } else {
-            std::env::remove_var("NRG_E2E_BASELINES_DIR");
+            std::env::remove_var("NATIVE_GUI_E2E_BASELINES_DIR");
         }
         if let Some(val) = orig_update_env {
-            std::env::set_var("NRG_E2E_UPDATE_BASELINES", val);
+            std::env::set_var("NATIVE_GUI_E2E_UPDATE_BASELINES", val);
         } else {
-            std::env::remove_var("NRG_E2E_UPDATE_BASELINES");
+            std::env::remove_var("NATIVE_GUI_E2E_UPDATE_BASELINES");
         }
         let _ = std::fs::remove_dir_all(&scratch_dir);
     }
@@ -3524,13 +3524,13 @@ mod tests {
             .expect_dialog(&Locator::kind(WidgetKind::FileChooserDialog))
             .expect("expect chooser");
         chooser_handle
-            .choose_file(&mut driver, "C:/projects/nrg/test.txt")
+            .choose_file(&mut driver, "C:/projects/native-gui-rs/test.txt")
             .expect("choose file");
         assert_eq!(
             *events.borrow(),
             vec![UiEvent::TextChanged {
                 widget_id: chooser,
-                text: "C:/projects/nrg/test.txt".into()
+                text: "C:/projects/native-gui-rs/test.txt".into()
             }]
         );
         events.borrow_mut().clear();
@@ -3674,7 +3674,7 @@ mod tests {
 
     #[test]
     fn harness_scenario_execution_and_artifacts() {
-        let test_dir = std::env::temp_dir().join(format!("nrg-e2e-test-{}", std::process::id()));
+        let test_dir = std::env::temp_dir().join(format!("native-gui-e2e-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&test_dir);
 
         let config = HarnessConfig {

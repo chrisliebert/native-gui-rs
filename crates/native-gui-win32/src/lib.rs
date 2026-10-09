@@ -431,9 +431,9 @@ fn toolbar_button_state(tool: &toolbar::ToolSpec) -> u8 {
 /// `apply_toolbar_items`, with one entry per button (empty entries keep the
 /// control's default label tooltip). Returns `true` when a tip was written.
 unsafe fn fill_toolbar_tooltip(info: &mut NMTBGETINFOTIPW) -> bool {
-    // SAFETY: The notification is borrowed for this callback; NRG_TOOLBAR_TIPS is the live toolbar-owned Vec, and pszText/cchTextMax are checked before the bounded UTF-16 copy.
+    // SAFETY: The notification is borrowed for this callback; NATIVE_GUI_TOOLBAR_TIPS is the live toolbar-owned Vec, and pszText/cchTextMax are checked before the bounded UTF-16 copy.
     unsafe {
-        let prop = GetPropW(info.hdr.hwndFrom, w!("NRG_TOOLBAR_TIPS"));
+        let prop = GetPropW(info.hdr.hwndFrom, w!("NATIVE_GUI_TOOLBAR_TIPS"));
         if prop.0.is_null() || info.pszText.is_null() || info.cchTextMax <= 0 {
             return false;
         }
@@ -502,16 +502,16 @@ unsafe fn apply_link_style(hwnd: HWND) {
                 Some(WPARAM(font.0 as usize)),
                 Some(LPARAM(1)),
             );
-            let _ = SetPropW(hwnd, w!("NRG_LINK_FONT"), Some(HANDLE(font.0)));
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_LINK_FONT"), Some(HANDLE(font.0)));
         }
 
         // The marker carries the window handle itself: `GetPropW` only needs a
         // non-null value to tell link statics apart in `WM_CTLCOLORSTATIC`.
-        let _ = SetPropW(hwnd, w!("NRG_LINK"), Some(HANDLE(hwnd.0)));
+        let _ = SetPropW(hwnd, w!("NATIVE_GUI_LINK"), Some(HANDLE(hwnd.0)));
         let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
         let _ = SetPropW(
             hwnd,
-            w!("NRG_LINK_PROC"),
+            w!("NATIVE_GUI_LINK_PROC"),
             Some(HANDLE(original as usize as *mut core::ffi::c_void)),
         );
         SetWindowLongPtrW(
@@ -540,7 +540,7 @@ unsafe extern "system" fn link_static_proc(
             return LRESULT(1);
         }
 
-        let original = GetPropW(hwnd, w!("NRG_LINK_PROC"));
+        let original = GetPropW(hwnd, w!("NATIVE_GUI_LINK_PROC"));
         if original.0.is_null() {
             return DefWindowProcW(hwnd, msg, wparam, lparam);
         }
@@ -1401,7 +1401,7 @@ impl Win32Backend {
                 }
             }
 
-            let grid_class_name_w = to_wide("NrgDataGrid");
+            let grid_class_name_w = to_wide("NativeGuiDataGrid");
             let grid_wc = WNDCLASSW {
                 hCursor: cursor,
                 hInstance: hinstance.into(),
@@ -1415,7 +1415,7 @@ impl Win32Backend {
             if grid_atom == 0 {
                 let err = GetLastError();
                 if err.0 != 1410 {
-                    return Err(windows_error("RegisterClassW (NrgDataGrid)", err.0));
+                    return Err(windows_error("RegisterClassW (NativeGuiDataGrid)", err.0));
                 }
             }
 
@@ -1437,7 +1437,7 @@ impl Win32Backend {
             if tray_atom == 0 {
                 let err = GetLastError();
                 if err.0 != 1410 {
-                    return Err(windows_error("RegisterClassW (NrgTrayHost)", err.0));
+                    return Err(windows_error("RegisterClassW (NativeGuiTrayHost)", err.0));
                 }
             }
 
@@ -1578,9 +1578,9 @@ impl Win32Backend {
                 continue;
             };
 
-            // SAFETY: The live HWND's NRG_IME_COMPOSING property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+            // SAFETY: The live HWND's NATIVE_GUI_IME_COMPOSING property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
             unsafe {
-                if !GetPropW(hwnd, w!("NRG_IME_COMPOSING")).0.is_null() {
+                if !GetPropW(hwnd, w!("NATIVE_GUI_IME_COMPOSING")).0.is_null() {
                     state.session = None;
                     continue;
                 }
@@ -1802,7 +1802,7 @@ impl Win32Backend {
         labels.push(0);
         tips.push(0);
 
-        // SAFETY: The live HWND's NRG_TOOLBAR_TIPS property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NATIVE_GUI_TOOLBAR_TIPS property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             let existing =
                 SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
@@ -1854,13 +1854,13 @@ impl Win32Backend {
 
             // Replace the tooltip table answered by `window_proc`'s
             // `TBN_GETINFOTIPW` handling.
-            let previous = GetPropW(hwnd, w!("NRG_TOOLBAR_TIPS"));
+            let previous = GetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_TIPS"));
             if !previous.0.is_null() {
                 drop(Box::from_raw(previous.0 as *mut Vec<u16>));
-                let _ = RemovePropW(hwnd, w!("NRG_TOOLBAR_TIPS"));
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_TOOLBAR_TIPS"));
             }
             let boxed = Box::into_raw(Box::new(tips));
-            let _ = SetPropW(hwnd, w!("NRG_TOOLBAR_TIPS"), Some(HANDLE(boxed as *mut _)));
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_TIPS"), Some(HANDLE(boxed as *mut _)));
         }
 
         self.toolbars.insert(
@@ -2701,7 +2701,7 @@ unsafe extern "system" fn window_proc(
             // the app answers through `set_close_guard` + `remove` and the window
             // stays alive in the meantime. Unguarded windows fall through to the
             // default handling (destroy + `WM_DESTROY`).
-            if !GetPropW(hwnd, w!("NRG_CLOSE_GUARD")).0.is_null() {
+            if !GetPropW(hwnd, w!("NATIVE_GUI_CLOSE_GUARD")).0.is_null() {
                 let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CLOSE_REQUEST, WPARAM(0), LPARAM(0));
                 return LRESULT(0);
             }
@@ -2712,7 +2712,7 @@ unsafe extern "system" fn window_proc(
             if lparam.0 as i32 == OBJID_CLIENT.0 {
                 if let Some(snapshot) = read_a11y_snapshot(hwnd) {
                     let accessible: IAccessible =
-                        NrgAccessible::from_snapshot(snapshot, hwnd).into();
+                        NativeGuiAccessible::from_snapshot(snapshot, hwnd).into();
                     return LresultFromObject(&IAccessible::IID, wparam, &accessible);
                 }
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -2748,7 +2748,7 @@ unsafe extern "system" fn window_proc(
             // control modes. Programmatic changes carry the silent marker, so
             // setters stay echo-free (the `LISTBOX` path never echoes either).
             if is_list_view_control(header.hwndFrom)
-                && GetPropW(header.hwndFrom, w!("NRG_LISTVIEW_SILENT"))
+                && GetPropW(header.hwndFrom, w!("NATIVE_GUI_LISTVIEW_SILENT"))
                     .0
                     .is_null()
             {
@@ -2996,7 +2996,7 @@ unsafe extern "system" fn window_proc(
 
             if msg == WM_KILLFOCUS {
                 // Popup focus dismissal (B-1046)
-                let dismiss_prop = GetPropW(hwnd, w!("NRG_POPUP_DISMISS_FOCUS"));
+                let dismiss_prop = GetPropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"));
                 if !dismiss_prop.0.is_null() {
                     let _ = ShowWindow(hwnd, SW_HIDE);
                     let _ = PostMessageW(
@@ -3016,7 +3016,7 @@ unsafe extern "system" fn window_proc(
             // a menu attached through `attach_context_menu` keep the native popup
             // path below.
             let child = HWND(wparam.0 as *mut _);
-            if !child.0.is_null() && !GetPropW(child, w!("NRG_TOOLBAR_TIPS")).0.is_null() {
+            if !child.0.is_null() && !GetPropW(child, w!("NATIVE_GUI_TOOLBAR_TIPS")).0.is_null() {
                 let _ = PostMessageW(
                     Some(hwnd),
                     WM_BRIDGED_TOOLBAR_CONTEXT,
@@ -3028,7 +3028,7 @@ unsafe extern "system" fn window_proc(
             // Pop up the menu attached via `attach_context_menu`. The chosen
             // command is bridged through WM_BRIDGED_COMMAND so the backend maps
             // it to `UiEvent::MenuItemSelected` like any other menu selection.
-            let prop = GetPropW(hwnd, w!("NRG_CONTEXT_MENU"));
+            let prop = GetPropW(hwnd, w!("NATIVE_GUI_CONTEXT_MENU"));
             if !prop.0.is_null() {
                 let menu = HMENU(prop.0);
                 let x = ((lparam.0 as u32) & 0xFFFF) as i32;
@@ -3075,16 +3075,16 @@ unsafe extern "system" fn window_proc(
             // The child control about to paint is in lParam; answer with its
             // background brush when `set_background_color` attached one.
             let child = HWND(lparam.0 as *mut _);
-            let prop = GetPropW(child, w!("NRG_BG_BRUSH"));
+            let prop = GetPropW(child, w!("NATIVE_GUI_BG_BRUSH"));
 
             // Theme application (CAP-004b) records the resolved text and surface
             // colors as window props; per-widget overrides replace them.
             {
                 let hdc = HDC(wparam.0 as *mut _);
-                if let Some(foreground) = read_color_prop(child, w!("NRG_FG_COLOR")) {
+                if let Some(foreground) = read_color_prop(child, w!("NATIVE_GUI_FG_COLOR")) {
                     let _ = SetTextColor(hdc, foreground);
                 }
-                if let Some(surface) = read_color_prop(child, w!("NRG_BG_COLOR")) {
+                if let Some(surface) = read_color_prop(child, w!("NATIVE_GUI_BG_COLOR")) {
                     let _ = SetBkColor(hdc, surface);
                 }
             }
@@ -3100,7 +3100,7 @@ unsafe extern "system" fn window_proc(
             if msg == WM_CTLCOLORSTATIC {
                 // `LinkLabel` statics mark themselves so their text paints in
                 // the standard link blue instead of the system text color.
-                let link = GetPropW(child, w!("NRG_LINK"));
+                let link = GetPropW(child, w!("NATIVE_GUI_LINK"));
                 if !link.0.is_null() {
                     let hdc = HDC(wparam.0 as *mut _);
                     let _ = SetTextColor(hdc, COLORREF(0x00CC6600));
@@ -3129,13 +3129,13 @@ unsafe extern "system" fn window_proc(
                     // fallback (the parent paints behind the control).
                     let mut ancestor = GetParent(child).unwrap_or_default();
                     while !ancestor.0.is_null() {
-                        let ancestor_brush = GetPropW(ancestor, w!("NRG_BG_BRUSH"));
+                        let ancestor_brush = GetPropW(ancestor, w!("NATIVE_GUI_BG_BRUSH"));
                         if !ancestor_brush.0.is_null() {
                             // Static text paints its box with the DC background
                             // color, so match it to the borrowed brush (B-253);
                             // the default white would box the glyphs and make
                             // themed labels illegible.
-                            if let Some(color) = read_color_prop(ancestor, w!("NRG_BG_COLOR")) {
+                            if let Some(color) = read_color_prop(ancestor, w!("NATIVE_GUI_BG_COLOR")) {
                                 let hdc = HDC(wparam.0 as *mut _);
                                 let _ = SetBkColor(hdc, color);
                             }
@@ -3184,7 +3184,7 @@ unsafe extern "system" fn window_proc(
         if msg == WM_ERASEBKGND {
             // Themed windows fill with their attached brush instead of the
             // class stock background (CAP-004b); controls keep the default path.
-            let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
+            let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             if !prop.0.is_null() {
                 let hdc = HDC(wparam.0 as *mut _);
                 let mut rect = RECT::default();
@@ -3199,9 +3199,9 @@ unsafe extern "system" fn window_proc(
             // stored scene; both are attached as window properties by
             // `set_canvas_surface`/`set_canvas_scene`. The built-in demo cube is
             // a property too, so a later paint cannot erase it (B-457).
-            let surface_prop = GetPropW(hwnd, w!("NRG_CANVAS_SURFACE"));
-            let scene_prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
-            let demo_prop = GetPropW(hwnd, w!("NRG_DEMO_CUBE"));
+            let surface_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SURFACE"));
+            let scene_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
+            let demo_prop = GetPropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             if !surface_prop.0.is_null() || !scene_prop.0.is_null() || !demo_prop.0.is_null() {
                 let mut ps = PAINTSTRUCT::default();
                 let hdc = BeginPaint(hwnd, &mut ps);
@@ -3228,29 +3228,29 @@ unsafe extern "system" fn window_proc(
         if msg == WM_DESTROY {
             // Release the background brush attached by `set_background_color`
             // and clear the slot so no stale handle can be read back (B-556).
-            let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
+            let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             if !prop.0.is_null() {
                 let _ = DeleteObject(HGDIOBJ(prop.0));
-                let _ = RemovePropW(hwnd, w!("NRG_BG_BRUSH"));
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             }
             // Theme application attaches the packed surface/text colors as
             // window props; they carry no allocation of their own.
-            let _ = RemovePropW(hwnd, w!("NRG_BG_COLOR"));
-            let _ = RemovePropW(hwnd, w!("NRG_FG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FG_COLOR"));
             // Release the canvas scene attached by `set_canvas_scene`.
-            let scene_prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
+            let scene_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
             if !scene_prop.0.is_null() {
                 drop(Box::from_raw(scene_prop.0 as *mut CanvasScene));
             }
             // Release the raster surface attached by `set_canvas_surface`.
-            let surface_prop = GetPropW(hwnd, w!("NRG_CANVAS_SURFACE"));
+            let surface_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SURFACE"));
             if !surface_prop.0.is_null() {
                 drop(Box::from_raw(surface_prop.0 as *mut CanvasSurfaceProp));
             }
             // The demo-cube flag carries no allocation of its own.
-            let _ = RemovePropW(hwnd, w!("NRG_DEMO_CUBE"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             // Release the toolbar tooltip table attached by `apply_toolbar_items`.
-            let tips_prop = GetPropW(hwnd, w!("NRG_TOOLBAR_TIPS"));
+            let tips_prop = GetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_TIPS"));
             if !tips_prop.0.is_null() {
                 drop(Box::from_raw(tips_prop.0 as *mut Vec<u16>));
             }
@@ -3338,27 +3338,27 @@ unsafe fn write_a11y_snapshot(hwnd: HWND, snapshot: A11ySnapshot) {
     unsafe {
         drop_a11y_snapshot(hwnd);
         let boxed = Box::into_raw(Box::new(snapshot));
-        let _ = SetPropW(hwnd, w!("NRG_A11Y"), Some(HANDLE(boxed as *mut _)));
+        let _ = SetPropW(hwnd, w!("NATIVE_GUI_A11Y"), Some(HANDLE(boxed as *mut _)));
     }
 }
 
 /// Releases the accessibility snapshot stored on `hwnd`.
 unsafe fn drop_a11y_snapshot(hwnd: HWND) {
-    // SAFETY: NRG_A11Y is a private property on the live HWND; its Box is installed, borrowed, removed and reconstructed only through the paired ownership helpers.
+    // SAFETY: NATIVE_GUI_A11Y is a private property on the live HWND; its Box is installed, borrowed, removed and reconstructed only through the paired ownership helpers.
     unsafe {
-        let prop = GetPropW(hwnd, w!("NRG_A11Y"));
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_A11Y"));
         if !prop.0.is_null() {
             drop(Box::from_raw(prop.0 as *mut A11ySnapshot));
-            let _ = RemovePropW(hwnd, w!("NRG_A11Y"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_A11Y"));
         }
     }
 }
 
 /// Clones the accessibility snapshot stored on `hwnd`, when present.
 unsafe fn read_a11y_snapshot(hwnd: HWND) -> Option<A11ySnapshot> {
-    // SAFETY: NRG_A11Y is a private property on the live HWND; its Box is installed, borrowed, removed and reconstructed only through the paired ownership helpers.
+    // SAFETY: NATIVE_GUI_A11Y is a private property on the live HWND; its Box is installed, borrowed, removed and reconstructed only through the paired ownership helpers.
     unsafe {
-        let prop = GetPropW(hwnd, w!("NRG_A11Y"));
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_A11Y"));
         if prop.0.is_null() {
             None
         } else {
@@ -3374,7 +3374,7 @@ unsafe fn update_a11y_snapshot(
     kind: WidgetKind,
     update: impl FnOnce(&mut A11ySnapshot),
 ) {
-    // SAFETY: NRG_A11Y is a private property on the live HWND; its Box is installed, borrowed, removed and reconstructed only through the paired ownership helpers.
+    // SAFETY: NATIVE_GUI_A11Y is a private property on the live HWND; its Box is installed, borrowed, removed and reconstructed only through the paired ownership helpers.
     unsafe {
         let mut snapshot = read_a11y_snapshot(hwnd).unwrap_or_else(|| fallback_snapshot(kind));
         update(&mut snapshot);
@@ -3387,15 +3387,15 @@ unsafe fn update_a11y_snapshot(
 /// `FocusChanged` events (B-224), and raw keys, committed characters, and
 /// the IME composition lifecycle answer as the CAP-002c keyboard events.
 /// The previous procedure is parked in a window property, so the subclass
-/// composes with the other standard-control subclasses (`NRG_ORIG_PROC` for
-/// Enter handling, `NRG_LINK_PROC` for the link cursor).
+/// composes with the other standard-control subclasses (`NATIVE_GUI_ORIG_PROC` for
+/// Enter handling, `NATIVE_GUI_LINK_PROC` for the link cursor).
 unsafe fn install_control_subclass(hwnd: HWND) {
-    // SAFETY: hwnd is a live standard control on the UI thread; its current WNDPROC is saved in NRG_ORIG_PROC before installing the ABI-compatible subclass callback.
+    // SAFETY: hwnd is a live standard control on the UI thread; its current WNDPROC is saved in NATIVE_GUI_ORIG_PROC before installing the ABI-compatible subclass callback.
     unsafe {
         let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
         let _ = SetPropW(
             hwnd,
-            w!("NRG_A11Y_ORIG_PROC"),
+            w!("NATIVE_GUI_A11Y_ORIG_PROC"),
             Some(HANDLE(original as usize as *mut core::ffi::c_void)),
         );
         SetWindowLongPtrW(
@@ -3439,7 +3439,7 @@ unsafe extern "system" fn control_subclass_proc(
 
         if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
             if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-                let accessible: IAccessible = NrgAccessible::from_snapshot(snapshot, hwnd).into();
+                let accessible: IAccessible = NativeGuiAccessible::from_snapshot(snapshot, hwnd).into();
                 return LresultFromObject(&IAccessible::IID, wparam, &accessible);
             }
         }
@@ -3471,10 +3471,10 @@ unsafe extern "system" fn control_subclass_proc(
             // INPUT-001b: the completion bridge observes the shell popup rather
             // than consuming keys, so it records when a composition owns the
             // keyboard and stays silent until the composition ends (CAP-002c).
-            let _ = SetPropW(hwnd, w!("NRG_IME_COMPOSING"), Some(HANDLE(hwnd.0)));
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_IME_COMPOSING"), Some(HANDLE(hwnd.0)));
         }
         if msg == WM_IME_ENDCOMPOSITION {
-            let _ = RemovePropW(hwnd, w!("NRG_IME_COMPOSING"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_IME_COMPOSING"));
         }
         if msg == WM_IME_STARTCOMPOSITION
             || msg == WM_IME_COMPOSITION
@@ -3506,7 +3506,7 @@ unsafe extern "system" fn control_subclass_proc(
                 let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
             }
         }
-        if msg == WM_LBUTTONDOWN && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
+        if msg == WM_LBUTTONDOWN && !GetPropW(hwnd, w!("NATIVE_GUI_DRAG_SOURCE")).0.is_null() {
             // Row drag arming (FS-311/B-485): remember where the press landed.
             // The drag only starts once the pointer moves past the system drag
             // threshold, so a plain click or double-click keeps its native
@@ -3514,17 +3514,17 @@ unsafe extern "system" fn control_subclass_proc(
             let packed = ((lparam.0 as u32) & 0xFFFF) | (((lparam.0 as u32) >> 16) & 0xFFFF) << 16;
             let _ = SetPropW(
                 hwnd,
-                w!("NRG_DRAG_PRESS"),
+                w!("NATIVE_GUI_DRAG_PRESS"),
                 Some(HANDLE(packed as usize as *mut core::ffi::c_void)),
             );
-            let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_ACTIVE"));
         }
         if msg == WM_MOUSEMOVE
-            && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null()
-            && !GetPropW(hwnd, w!("NRG_DRAG_PRESS")).0.is_null()
-            && GetPropW(hwnd, w!("NRG_DRAG_ACTIVE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_DRAG_SOURCE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_DRAG_PRESS")).0.is_null()
+            && GetPropW(hwnd, w!("NATIVE_GUI_DRAG_ACTIVE")).0.is_null()
         {
-            let press = GetPropW(hwnd, w!("NRG_DRAG_PRESS")).0 as usize;
+            let press = GetPropW(hwnd, w!("NATIVE_GUI_DRAG_PRESS")).0 as usize;
             let press_x = ((press & 0xFFFF) as u16) as i16 as i32;
             let press_y = (((press >> 16) & 0xFFFF) as u16) as i16 as i32;
             let current_x = (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32;
@@ -3535,18 +3535,18 @@ unsafe extern "system" fn control_subclass_proc(
                 || (current_y - press_y).abs() > threshold_y
             {
                 // Mark the drag before bridging so further moves stay silent.
-                let _ = SetPropW(hwnd, w!("NRG_DRAG_ACTIVE"), Some(HANDLE(hwnd.0)));
+                let _ = SetPropW(hwnd, w!("NATIVE_GUI_DRAG_ACTIVE"), Some(HANDLE(hwnd.0)));
                 let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DRAG_START, wparam, lparam);
             }
         }
-        if msg == WM_LBUTTONUP && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
+        if msg == WM_LBUTTONUP && !GetPropW(hwnd, w!("NATIVE_GUI_DRAG_SOURCE")).0.is_null() {
             // A release only completes a drag when the pointer actually crossed
             // the threshold; the drop target is resolved in screen space because
             // the release goes to the captured drag source, not to the control
             // under the pointer (cross-control drops: grid -> tree/places).
-            let dragging = !GetPropW(hwnd, w!("NRG_DRAG_ACTIVE")).0.is_null();
-            let _ = RemovePropW(hwnd, w!("NRG_DRAG_PRESS"));
-            let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
+            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_DRAG_ACTIVE")).0.is_null();
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_PRESS"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_ACTIVE"));
             if dragging {
                 let mut point = POINT {
                     x: (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32,
@@ -3565,11 +3565,11 @@ unsafe extern "system" fn control_subclass_proc(
                 );
             }
         }
-        if msg == WM_CAPTURECHANGED && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
+        if msg == WM_CAPTURECHANGED && !GetPropW(hwnd, w!("NATIVE_GUI_DRAG_SOURCE")).0.is_null() {
             // The press was lost (another window took capture): disarm without
             // bridging a drop.
-            let _ = RemovePropW(hwnd, w!("NRG_DRAG_PRESS"));
-            let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_PRESS"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_ACTIVE"));
         }
         if msg == WM_DESTROY {
             drop_uia_provider(hwnd);
@@ -3581,7 +3581,7 @@ unsafe extern "system" fn control_subclass_proc(
             // `VulkanCanvas` is a standard STATIC control, so its own paint would
             // erase the built-in demo cube; when the window carries the flag,
             // replay the cube here instead (B-457).
-            let demo_prop = GetPropW(hwnd, w!("NRG_DEMO_CUBE"));
+            let demo_prop = GetPropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             if !demo_prop.0.is_null() {
                 let mut ps = PAINTSTRUCT::default();
                 let hdc = BeginPaint(hwnd, &mut ps);
@@ -3593,7 +3593,7 @@ unsafe extern "system" fn control_subclass_proc(
             }
         }
 
-        let original = GetPropW(hwnd, w!("NRG_A11Y_ORIG_PROC"));
+        let original = GetPropW(hwnd, w!("NATIVE_GUI_A11Y_ORIG_PROC"));
         if original.0.is_null() {
             return DefWindowProcW(hwnd, msg, wparam, lparam);
         }
@@ -3798,13 +3798,13 @@ fn direction_gap(navdir: u32, from: &RECT, to: &RECT) -> Option<i64> {
 /// back to walking window handles and location to the window rect, so the
 /// replacement never loses the navigation the system object would provide.
 #[windows::core::implement(IAccessible)]
-struct NrgAccessible {
+struct NativeGuiAccessible {
     snapshot: A11ySnapshot,
     hwnd: isize,
     standard: Option<IAccessible>,
 }
 
-impl NrgAccessible {
+impl NativeGuiAccessible {
     fn from_snapshot(snapshot: A11ySnapshot, hwnd: HWND) -> Self {
         Self {
             snapshot,
@@ -3911,7 +3911,7 @@ impl NrgAccessible {
 }
 
 #[allow(non_snake_case)]
-impl IAccessible_Impl for NrgAccessible_Impl {
+impl IAccessible_Impl for NativeGuiAccessible_Impl {
     fn accParent(&self) -> windows::core::Result<IDispatch> {
         // Prefer the parent window's own accessible object (queried through
         // its `WM_GETOBJECT`). The harness-owned standard object resolves
@@ -4302,7 +4302,7 @@ impl IAccessible_Impl for NrgAccessible_Impl {
 }
 
 #[allow(non_snake_case)]
-impl IDispatch_Impl for NrgAccessible_Impl {
+impl IDispatch_Impl for NativeGuiAccessible_Impl {
     fn GetTypeInfoCount(&self) -> windows::core::Result<u32> {
         Ok(0)
     }
@@ -4431,14 +4431,14 @@ fn variant_bstr(value: &str) -> VARIANT {
     IRawElementProviderFragmentRoot,
     ISelectionProvider
 )]
-struct NrgUiaProvider {
+struct NativeGuiUiaProvider {
     /// Snapshot captured when `WM_GETOBJECT` answered, used when the live
     /// window property is gone (the widget was removed).
     snapshot: A11ySnapshot,
     hwnd: isize,
 }
 
-impl NrgUiaProvider {
+impl NativeGuiUiaProvider {
     fn from_snapshot(snapshot: A11ySnapshot, hwnd: HWND) -> Self {
         Self {
             snapshot,
@@ -4462,29 +4462,29 @@ impl NrgUiaProvider {
 /// Retrieves the cached root UI Automation provider for `hwnd`, or creates and caches
 /// one if an accessibility snapshot is attached (DEFENSE-007b, part e).
 fn get_or_create_uia_provider(hwnd: HWND) -> Option<IRawElementProviderSimple> {
-    // SAFETY: The live HWND's NRG_UIA_PROVIDER property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+    // SAFETY: The live HWND's NATIVE_GUI_UIA_PROVIDER property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
     unsafe {
-        let prop = GetPropW(hwnd, w!("NRG_UIA_PROVIDER"));
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_UIA_PROVIDER"));
         if !prop.0.is_null() {
             let provider_ref = &*(prop.0 as *const IRawElementProviderSimple);
             return Some(provider_ref.clone());
         }
         let snapshot = read_a11y_snapshot(hwnd)?;
         let provider: IRawElementProviderSimple =
-            NrgUiaProvider::from_snapshot(snapshot, hwnd).into();
+            NativeGuiUiaProvider::from_snapshot(snapshot, hwnd).into();
         let boxed = Box::into_raw(Box::new(provider.clone()));
-        let _ = SetPropW(hwnd, w!("NRG_UIA_PROVIDER"), Some(HANDLE(boxed as *mut _)));
+        let _ = SetPropW(hwnd, w!("NATIVE_GUI_UIA_PROVIDER"), Some(HANDLE(boxed as *mut _)));
         Some(provider)
     }
 }
 
 /// Disconnects and releases the cached UI Automation provider for `hwnd` (DEFENSE-007b, part e).
 fn drop_uia_provider(hwnd: HWND) {
-    // SAFETY: The live HWND's NRG_UIA_PROVIDER property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+    // SAFETY: The live HWND's NATIVE_GUI_UIA_PROVIDER property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
     unsafe {
-        let prop = GetPropW(hwnd, w!("NRG_UIA_PROVIDER"));
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_UIA_PROVIDER"));
         if !prop.0.is_null() {
-            let _ = RemovePropW(hwnd, w!("NRG_UIA_PROVIDER"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_UIA_PROVIDER"));
             let boxed = Box::from_raw(prop.0 as *mut IRawElementProviderSimple);
             let _ = UiaDisconnectProvider(&*boxed);
             drop(boxed);
@@ -4605,7 +4605,7 @@ fn uia_notify_text_changed(hwnd: HWND, text: &str) {
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
+impl IRawElementProviderSimple_Impl for NativeGuiUiaProvider_Impl {
     fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
         // Server-side provider hosted in an HWND. Non-grid classes answer
         // from window state (properties, focus, visibility) that is safe to
@@ -5002,9 +5002,9 @@ unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
 /// Raw `CanvasScene` pointer for `hwnd`, when the window carries one
 /// (DEFENSE-007b canvas item providers read the scene through it).
 unsafe fn canvas_scene_ptr(hwnd: HWND) -> Option<*const CanvasScene> {
-    // SAFETY: NRG_CANVAS_SCENE is a private property on this live HWND and points to backend-owned CanvasScene storage; the pointer is returned only while the UI-thread window property is present.
+    // SAFETY: NATIVE_GUI_CANVAS_SCENE is a private property on this live HWND and points to backend-owned CanvasScene storage; the pointer is returned only while the UI-thread window property is present.
     unsafe {
-        let prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
         if prop.0.is_null() {
             None
         } else {
@@ -5014,12 +5014,12 @@ unsafe fn canvas_scene_ptr(hwnd: HWND) -> Option<*const CanvasScene> {
 }
 
 unsafe fn canvas_primitive_count(hwnd: HWND) -> usize {
-    // SAFETY: NRG_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
+    // SAFETY: NATIVE_GUI_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
     unsafe { canvas_scene_ptr(hwnd).map_or(0, |ptr| (*ptr).primitives.len()) }
 }
 
 unsafe fn canvas_primitive_name(hwnd: HWND, index: usize) -> String {
-    // SAFETY: NRG_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
+    // SAFETY: NATIVE_GUI_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
     unsafe {
         let Some(ptr) = canvas_scene_ptr(hwnd) else {
             return format!("Primitive {}", index + 1);
@@ -5064,7 +5064,7 @@ unsafe fn canvas_primitive_control_type(hwnd: HWND, index: usize) -> UIA_CONTROL
 }
 
 unsafe fn canvas_primitive_bounds(hwnd: HWND, index: usize) -> Option<(i32, i32, i32, i32)> {
-    // SAFETY: NRG_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
+    // SAFETY: NATIVE_GUI_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
     unsafe {
         let ptr = canvas_scene_ptr(hwnd)?;
         let scene = &*ptr;
@@ -5109,7 +5109,7 @@ unsafe fn canvas_primitive_screen_rect(hwnd: HWND, index: usize) -> Option<RECT>
 }
 
 unsafe fn canvas_primitive_at_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
-    // SAFETY: NRG_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
+    // SAFETY: NATIVE_GUI_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
     unsafe {
         let ptr = canvas_scene_ptr(hwnd)?;
         let count = (*ptr).primitives.len();
@@ -5124,20 +5124,20 @@ unsafe fn canvas_primitive_at_point(hwnd: HWND, x: i32, y: i32) -> Option<usize>
     }
 }
 
-impl NrgUiaProvider {
+impl NativeGuiUiaProvider {
     /// The UIA fragment for one `DataGrid` row.
     fn row_fragment(&self, row: usize) -> IRawElementProviderFragment {
-        NrgUiaGridRow::new(self.handle(), row).into()
+        NativeGuiUiaGridRow::new(self.handle(), row).into()
     }
 
     /// The UIA fragment for one `Canvas` primitive.
     fn canvas_fragment(&self, index: usize) -> IRawElementProviderFragment {
-        NrgUiaCanvasPrimitive::new(self.handle(), index).into()
+        NativeGuiUiaCanvasPrimitive::new(self.handle(), index).into()
     }
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderFragment_Impl for NrgUiaProvider_Impl {
+impl IRawElementProviderFragment_Impl for NativeGuiUiaProvider_Impl {
     fn Navigate(
         &self,
         direction: NavigateDirection,
@@ -5206,7 +5206,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaProvider_Impl {
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderFragmentRoot_Impl for NrgUiaProvider_Impl {
+impl IRawElementProviderFragmentRoot_Impl for NativeGuiUiaProvider_Impl {
     fn ElementProviderFromPoint(
         &self,
         x: f64,
@@ -5254,7 +5254,7 @@ impl IRawElementProviderFragmentRoot_Impl for NrgUiaProvider_Impl {
 }
 
 #[allow(non_snake_case)]
-impl ISelectionProvider_Impl for NrgUiaProvider_Impl {
+impl ISelectionProvider_Impl for NativeGuiUiaProvider_Impl {
     fn GetSelection(&self) -> windows::core::Result<*mut SAFEARRAY> {
         let hwnd = self.handle();
         let rows =
@@ -5271,7 +5271,7 @@ impl ISelectionProvider_Impl for NrgUiaProvider_Impl {
             ));
         }
         for (index, row) in rows.iter().enumerate() {
-            let provider: IUnknown = NrgUiaGridRow::new(hwnd, *row).into();
+            let provider: IUnknown = NativeGuiUiaGridRow::new(hwnd, *row).into();
             let raw = provider.as_raw();
             let element = index as i32;
             // `SafeArrayPutElement` takes the interface pointer itself for
@@ -5311,12 +5311,12 @@ impl ISelectionProvider_Impl for NrgUiaProvider_Impl {
     ISelectionItemProvider,
     IScrollItemProvider
 )]
-struct NrgUiaGridRow {
+struct NativeGuiUiaGridRow {
     grid: isize,
     row: usize,
 }
 
-impl NrgUiaGridRow {
+impl NativeGuiUiaGridRow {
     fn new(grid: HWND, row: usize) -> Self {
         Self {
             grid: grid.0 as isize,
@@ -5329,12 +5329,12 @@ impl NrgUiaGridRow {
     }
 
     /// The grid element provider this row hangs from.
-    fn grid_root_provider(&self) -> NrgUiaProvider {
+    fn grid_root_provider(&self) -> NativeGuiUiaProvider {
         let snapshot =
         // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe { read_a11y_snapshot(self.handle()) }
             .unwrap_or_else(|| fallback_snapshot(WidgetKind::DataGrid));
-        NrgUiaProvider::from_snapshot(snapshot, self.handle())
+        NativeGuiUiaProvider::from_snapshot(snapshot, self.handle())
     }
 
     /// Replaces the grid selection with this row and reports the change the
@@ -5399,7 +5399,7 @@ impl NrgUiaGridRow {
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderSimple_Impl for NrgUiaGridRow_Impl {
+impl IRawElementProviderSimple_Impl for NativeGuiUiaGridRow_Impl {
     fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
         // Server-side provider; rows read the grid model, which the UI
         // thread owns, so UIA keeps its queries on the UI thread.
@@ -5457,7 +5457,7 @@ impl IRawElementProviderSimple_Impl for NrgUiaGridRow_Impl {
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderFragment_Impl for NrgUiaGridRow_Impl {
+impl IRawElementProviderFragment_Impl for NativeGuiUiaGridRow_Impl {
     fn Navigate(
         &self,
         direction: NavigateDirection,
@@ -5467,7 +5467,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaGridRow_Impl {
         }
         if direction == NavigateDirection_PreviousSibling {
             if self.row > 0 {
-                return Ok(NrgUiaGridRow::new(self.handle(), self.row - 1).into());
+                return Ok(NativeGuiUiaGridRow::new(self.handle(), self.row - 1).into());
             }
             return uia_null_interface();
         }
@@ -5476,7 +5476,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaGridRow_Impl {
             // SAFETY: This COM/UIA method runs with a live provider/interface reference; outputs are initialized for the declared ABI and returned interfaces/arrays follow COM ownership.
             unsafe { grid_row_count(self.handle()) }
             {
-                return Ok(NrgUiaGridRow::new(self.handle(), self.row + 1).into());
+                return Ok(NativeGuiUiaGridRow::new(self.handle(), self.row + 1).into());
             }
             return uia_null_interface();
         }
@@ -5531,7 +5531,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaGridRow_Impl {
 }
 
 #[allow(non_snake_case)]
-impl ISelectionItemProvider_Impl for NrgUiaGridRow_Impl {
+impl ISelectionItemProvider_Impl for NativeGuiUiaGridRow_Impl {
     fn Select(&self) -> windows::core::Result<()> {
         // SAFETY: The root provider and target HWND remain alive for synchronous hit testing; returned UIA fragments are COM-owned references.
         unsafe { self.select_row() };
@@ -5563,7 +5563,7 @@ impl ISelectionItemProvider_Impl for NrgUiaGridRow_Impl {
 }
 
 #[allow(non_snake_case)]
-impl IScrollItemProvider_Impl for NrgUiaGridRow_Impl {
+impl IScrollItemProvider_Impl for NativeGuiUiaGridRow_Impl {
     fn ScrollIntoView(&self) -> windows::core::Result<()> {
         // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe { scroll_grid_row_into_view(self.handle(), self.row) };
@@ -5575,12 +5575,12 @@ impl IScrollItemProvider_Impl for NrgUiaGridRow_Impl {
 /// primitive appears as a virtual fragment under the canvas element, announces
 /// its name and control type, and serves bounding rect and fragment navigation.
 #[windows::core::implement(IRawElementProviderSimple, IRawElementProviderFragment)]
-struct NrgUiaCanvasPrimitive {
+struct NativeGuiUiaCanvasPrimitive {
     canvas: isize,
     index: usize,
 }
 
-impl NrgUiaCanvasPrimitive {
+impl NativeGuiUiaCanvasPrimitive {
     fn new(canvas: HWND, index: usize) -> Self {
         Self {
             canvas: canvas.0 as isize,
@@ -5593,17 +5593,17 @@ impl NrgUiaCanvasPrimitive {
     }
 
     /// The canvas element provider this primitive hangs from.
-    fn canvas_root_provider(&self) -> NrgUiaProvider {
+    fn canvas_root_provider(&self) -> NativeGuiUiaProvider {
         let snapshot =
         // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe { read_a11y_snapshot(self.handle()) }
             .unwrap_or_else(|| fallback_snapshot(WidgetKind::Canvas));
-        NrgUiaProvider::from_snapshot(snapshot, self.handle())
+        NativeGuiUiaProvider::from_snapshot(snapshot, self.handle())
     }
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderSimple_Impl for NrgUiaCanvasPrimitive_Impl {
+impl IRawElementProviderSimple_Impl for NativeGuiUiaCanvasPrimitive_Impl {
     fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
         Ok(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading)
     }
@@ -5658,7 +5658,7 @@ impl IRawElementProviderSimple_Impl for NrgUiaCanvasPrimitive_Impl {
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderFragment_Impl for NrgUiaCanvasPrimitive_Impl {
+impl IRawElementProviderFragment_Impl for NativeGuiUiaCanvasPrimitive_Impl {
     fn Navigate(
         &self,
         direction: NavigateDirection,
@@ -5668,7 +5668,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaCanvasPrimitive_Impl {
         }
         if direction == NavigateDirection_PreviousSibling {
             if self.index > 0 {
-                return Ok(NrgUiaCanvasPrimitive::new(self.handle(), self.index - 1).into());
+                return Ok(NativeGuiUiaCanvasPrimitive::new(self.handle(), self.index - 1).into());
             }
             return uia_null_interface();
         }
@@ -5677,7 +5677,7 @@ impl IRawElementProviderFragment_Impl for NrgUiaCanvasPrimitive_Impl {
             // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
             unsafe { canvas_primitive_count(self.handle()) }
             {
-                return Ok(NrgUiaCanvasPrimitive::new(self.handle(), self.index + 1).into());
+                return Ok(NativeGuiUiaCanvasPrimitive::new(self.handle(), self.index + 1).into());
             }
             return uia_null_interface();
         }
@@ -5794,9 +5794,9 @@ impl Win32Backend {
         Ok(())
     }
 
-    /// Reports native timer capabilities, supporting `NRG_DISABLE_TIMERS=1` override.
+    /// Reports native timer capabilities, supporting `NATIVE_GUI_DISABLE_TIMERS=1` override.
     pub fn timer_capabilities_impl(&self) -> TimerCapabilities {
-        if std::env::var("NRG_DISABLE_TIMERS").map_or(false, |val| val == "1") {
+        if std::env::var("NATIVE_GUI_DISABLE_TIMERS").map_or(false, |val| val == "1") {
             TimerCapabilities::none()
         } else {
             TimerCapabilities {
@@ -5806,7 +5806,7 @@ impl Win32Backend {
         }
     }
 
-    /// Reports native timer capabilities, supporting `NRG_DISABLE_TIMERS=1` override.
+    /// Reports native timer capabilities, supporting `NATIVE_GUI_DISABLE_TIMERS=1` override.
     pub fn timer_capabilities(&self) -> TimerCapabilities {
         self.timer_capabilities_impl()
     }
@@ -6466,7 +6466,7 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 WidgetKind::DataGrid => (
-                    w!("NrgDataGrid"),
+                    w!("NativeGuiDataGrid"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WS_HSCROLL,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
@@ -6716,7 +6716,7 @@ impl Backend for Win32Backend {
                 // `paint_image_asset` reads the fit mode from this property.
                 let _ = SetPropW(
                     hwnd,
-                    w!("NRG_IMAGE_FIT"),
+                    w!("NATIVE_GUI_IMAGE_FIT"),
                     Some(HANDLE(image_fit_code(spec.image_fit) as usize as *mut _)),
                 );
             }
@@ -6750,7 +6750,7 @@ impl Backend for Win32Backend {
                     {
                         let boxed = Box::into_raw(Box::new(scene.clone()));
                         let _ =
-                            SetPropW(hwnd, w!("NRG_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
+                            SetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
                     }
                 }
                 if let Some(surface) = &spec.canvas_surface {
@@ -6758,7 +6758,7 @@ impl Backend for Win32Backend {
                     let boxed = Box::into_raw(Box::new(CanvasSurfaceProp::new(surface)));
                     let _ = SetPropW(
                         hwnd,
-                        w!("NRG_CANVAS_SURFACE"),
+                        w!("NATIVE_GUI_CANVAS_SURFACE"),
                         Some(HANDLE(boxed as *mut _)),
                     );
                 }
@@ -6834,7 +6834,7 @@ impl Backend for Win32Backend {
                 // The click path reads the mode from this property (PG-103).
                 let _ = SetPropW(
                     hwnd,
-                    w!("NRG_FILE_CHOOSER_MODE"),
+                    w!("NATIVE_GUI_FILE_CHOOSER_MODE"),
                     Some(HANDLE(
                         file_chooser_mode_code(spec.file_chooser_mode) as usize as *mut _,
                     )),
@@ -7011,9 +7011,9 @@ impl Backend for Win32Backend {
         // Store the menu handle as a window prop so the shared `window_proc`
         // can pop it up on WM_CONTEXTMENU without global state.
 
-        // SAFETY: The live HWND's NRG_CONTEXT_MENU property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
+        // SAFETY: The live HWND's NATIVE_GUI_CONTEXT_MENU property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
-            let _ = SetPropW(widget.hwnd, w!("NRG_CONTEXT_MENU"), Some(HANDLE(menu.0)));
+            let _ = SetPropW(widget.hwnd, w!("NATIVE_GUI_CONTEXT_MENU"), Some(HANDLE(menu.0)));
         }
         self.context_menus.insert(widget_id, menu_id);
         Ok(())
@@ -7047,17 +7047,17 @@ impl Backend for Win32Backend {
         };
         let hwnd = widget.hwnd;
         if guarded {
-            // SAFETY: The live HWND's NRG_CLOSE_GUARD property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
+            // SAFETY: The live HWND's NATIVE_GUI_CLOSE_GUARD property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
             unsafe {
                 // Presence of the property is the guard (the WM_CLOSE paths
                 // test `is_null`), so store the real window handle instead
                 // of a fabricated sentinel pointer.
-                let _ = SetPropW(hwnd, w!("NRG_CLOSE_GUARD"), Some(HANDLE(hwnd.0)));
+                let _ = SetPropW(hwnd, w!("NATIVE_GUI_CLOSE_GUARD"), Some(HANDLE(hwnd.0)));
             }
         } else {
-            // SAFETY: The live HWND's NRG_CLOSE_GUARD property is removed before its owned value is reclaimed, preventing stale reads or double release.
+            // SAFETY: The live HWND's NATIVE_GUI_CLOSE_GUARD property is removed before its owned value is reclaimed, preventing stale reads or double release.
             unsafe {
-                let _ = RemovePropW(hwnd, w!("NRG_CLOSE_GUARD"));
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_CLOSE_GUARD"));
             }
         }
         Ok(())
@@ -7754,7 +7754,7 @@ impl Backend for Win32Backend {
             // SAFETY: The HWND and font are live; apply_control_font sends WM_SETFONT and SetPropW stores it.
             unsafe {
                 apply_control_font(hwnd, font);
-                let _ = SetPropW(hwnd, w!("NRG_CONTROL_FONT"), Some(HANDLE(font.0)));
+                let _ = SetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"), Some(HANDLE(font.0)));
             }
         } else {
             self.apply_default_font(widget_id, hwnd)?;
@@ -8083,11 +8083,11 @@ impl Backend for Win32Backend {
             // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
                 if self.row_drag_sources.contains(&widget_id) {
-                    let _ = SetPropW(hwnd, w!("NRG_DRAG_SOURCE"), Some(HANDLE(hwnd.0)));
+                    let _ = SetPropW(hwnd, w!("NATIVE_GUI_DRAG_SOURCE"), Some(HANDLE(hwnd.0)));
                 } else {
-                    let _ = RemovePropW(hwnd, w!("NRG_DRAG_SOURCE"));
-                    let _ = RemovePropW(hwnd, w!("NRG_DRAG_PRESS"));
-                    let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
+                    let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_SOURCE"));
+                    let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_PRESS"));
+                    let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_ACTIVE"));
                 }
             }
         }
@@ -8992,11 +8992,11 @@ impl Backend for Win32Backend {
             }
         }
 
-        // SAFETY: The live HWND's NRG_FG_COLOR property is removed before its owned value is reclaimed, preventing stale reads or double release.
+        // SAFETY: The live HWND's NATIVE_GUI_FG_COLOR property is removed before its owned value is reclaimed, preventing stale reads or double release.
         unsafe {
             detach_background_brush(hwnd);
-            let _ = RemovePropW(hwnd, w!("NRG_FG_COLOR"));
-            let _ = RemovePropW(hwnd, w!("NRG_CONTROL_FONT"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
         }
 
         // Fall back to the active theme (or to the system message font) so
@@ -9044,7 +9044,7 @@ impl Backend for Win32Backend {
         unsafe {
             let _ = SetPropW(
                 hwnd,
-                w!("NRG_IMAGE_FIT"),
+                w!("NATIVE_GUI_IMAGE_FIT"),
                 Some(HANDLE(image_fit_code(fit) as usize as *mut _)),
             );
             let _ = InvalidateRect(Some(hwnd), None, true);
@@ -9064,11 +9064,11 @@ impl Backend for Win32Backend {
 
         let hwnd = widget.hwnd;
 
-        // SAFETY: The live HWND's NRG_FILE_CHOOSER_MODE property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
+        // SAFETY: The live HWND's NATIVE_GUI_FILE_CHOOSER_MODE property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
             let _ = SetPropW(
                 hwnd,
-                w!("NRG_FILE_CHOOSER_MODE"),
+                w!("NATIVE_GUI_FILE_CHOOSER_MODE"),
                 Some(HANDLE(file_chooser_mode_code(mode) as usize as *mut _)),
             );
         }
@@ -9338,7 +9338,7 @@ impl Backend for Win32Backend {
             // real handle instead of a fabricated pointer (B-347 pattern).
             let _ = SetPropW(
                 widget.hwnd,
-                w!("NRG_DEMO_CUBE"),
+                w!("NATIVE_GUI_DEMO_CUBE"),
                 Some(HANDLE(widget.hwnd.0)),
             );
             draw_colored_cube_gdi(widget.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -9471,16 +9471,16 @@ impl Backend for Win32Backend {
         let hwnd = widget.hwnd;
         self.canvas_scenes.insert(widget_id, scene.clone());
 
-        // SAFETY: The live HWND's NRG_CANVAS_SCENE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NATIVE_GUI_CANVAS_SCENE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             // The native window owns the painted scene through a property so
             // `window_proc` can replay it during `WM_PAINT`.
-            let existing = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
+            let existing = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
             if !existing.0.is_null() {
                 drop(Box::from_raw(existing.0 as *mut CanvasScene));
             }
             let boxed = Box::into_raw(Box::new(scene.clone()));
-            let _ = SetPropW(hwnd, w!("NRG_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
             let _ = InvalidateRect(Some(hwnd), None, true);
         }
         Ok(())
@@ -9498,18 +9498,18 @@ impl Backend for Win32Backend {
         let hwnd = widget.hwnd;
         self.canvas_surfaces.insert(widget_id, surface.clone());
 
-        // SAFETY: The live HWND's NRG_CANVAS_SURFACE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NATIVE_GUI_CANVAS_SURFACE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             // The native window owns the display bitmap through a property so
             // `window_proc` can blit it during `WM_PAINT`.
-            let existing = GetPropW(hwnd, w!("NRG_CANVAS_SURFACE"));
+            let existing = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SURFACE"));
             if !existing.0.is_null() {
                 drop(Box::from_raw(existing.0 as *mut CanvasSurfaceProp));
             }
             let boxed = Box::into_raw(Box::new(CanvasSurfaceProp::new(surface)));
             let _ = SetPropW(
                 hwnd,
-                w!("NRG_CANVAS_SURFACE"),
+                w!("NATIVE_GUI_CANVAS_SURFACE"),
                 Some(HANDLE(boxed as *mut _)),
             );
             let _ = InvalidateRect(Some(hwnd), None, true);
@@ -9647,30 +9647,30 @@ impl Backend for Win32Backend {
             }
         }
 
-        // SAFETY: The live HWND's NRG_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NATIVE_GUI_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             // The grid paint reads its UI font back through this prop
             // (B-500); drop it with the window so a stale handle can never
             // be selected.
-            let _ = RemovePropW(hwnd, w!("NRG_CONTROL_FONT"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
             // Child controls do not run `window_proc`, so release their
             // background brush and clear the slot here before the window
             // dies (B-556, matching `detach_background_brush`).
-            let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
+            let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             if !prop.0.is_null() {
                 let _ = DeleteObject(HGDIOBJ(prop.0));
-                let _ = RemovePropW(hwnd, w!("NRG_BG_BRUSH"));
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             }
-            let _ = RemovePropW(hwnd, w!("NRG_BG_COLOR"));
-            let _ = RemovePropW(hwnd, w!("NRG_FG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FG_COLOR"));
             // Link statics own an underlined font created by
             // `apply_link_style`.
-            let link_font = GetPropW(hwnd, w!("NRG_LINK_FONT"));
+            let link_font = GetPropW(hwnd, w!("NATIVE_GUI_LINK_FONT"));
             if !link_font.0.is_null() {
                 let _ = DeleteObject(HGDIOBJ(link_font.0));
             }
             // Image statics own a decoded bitmap parked in a window prop.
-            let asset_prop = GetPropW(hwnd, w!("NRG_IMAGE_ASSET"));
+            let asset_prop = GetPropW(hwnd, w!("NATIVE_GUI_IMAGE_ASSET"));
             if !asset_prop.0.is_null() {
                 let asset = Box::from_raw(asset_prop.0 as *mut ImageAsset);
                 let _ = DeleteObject(HGDIOBJ(asset.bitmap.0));
@@ -10366,7 +10366,7 @@ impl Backend for Win32Backend {
     /// Creates a native notification-area icon (CAP-006, B-979).
     ///
     /// Refusals are typed: a host without a notification area (or with
-    /// `NRG_DISABLE_SYSTEM_TRAY` set) returns
+    /// `NATIVE_GUI_DISABLE_SYSTEM_TRAY` set) returns
     /// [`GuiError::UnsupportedCapability`] for `"shell_notify_icon"`, exactly
     /// like the GTK backend's StatusNotifierItem gate.
     fn create_tray_icon(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
@@ -10950,7 +10950,7 @@ unsafe fn read_icon_bitmap_bgra(bitmap: HBITMAP, width: u32, height: u32) -> Gui
 }
 
 /// Decoded raster owned by an image widget: the GDI bitmap plus the source
-/// pixel dimensions, parked in an `NRG_IMAGE_ASSET` window property so
+/// pixel dimensions, parked in an `NATIVE_GUI_IMAGE_ASSET` window property so
 /// `window_proc` can paint it without backend state.
 struct ImageAsset {
     bitmap: HBITMAP,
@@ -11033,19 +11033,19 @@ unsafe fn apply_image_source(hwnd: HWND, path: &str) -> GuiResult<()> {
     unsafe {
         let asset = decode_image(path)?;
 
-        let old = GetPropW(hwnd, w!("NRG_IMAGE_ASSET"));
+        let old = GetPropW(hwnd, w!("NATIVE_GUI_IMAGE_ASSET"));
         if !old.0.is_null() {
             let previous = Box::from_raw(old.0 as *mut ImageAsset);
             let _ = DeleteObject(HGDIOBJ(previous.bitmap.0));
         }
         let boxed = Box::into_raw(Box::new(asset));
-        let _ = SetPropW(hwnd, w!("NRG_IMAGE_ASSET"), Some(HANDLE(boxed as *mut _)));
+        let _ = SetPropW(hwnd, w!("NATIVE_GUI_IMAGE_ASSET"), Some(HANDLE(boxed as *mut _)));
         let _ = InvalidateRect(Some(hwnd), None, true);
         Ok(())
     }
 }
 
-/// Encodes an `ImageFit` for the `NRG_IMAGE_FIT` window property.
+/// Encodes an `ImageFit` for the `NATIVE_GUI_IMAGE_FIT` window property.
 fn image_fit_code(fit: ImageFit) -> u32 {
     match fit {
         ImageFit::Contain => 0,
@@ -11055,7 +11055,7 @@ fn image_fit_code(fit: ImageFit) -> u32 {
     }
 }
 
-/// Decodes an `NRG_IMAGE_FIT` window-property value (unknown -> `Contain`).
+/// Decodes an `NATIVE_GUI_IMAGE_FIT` window-property value (unknown -> `Contain`).
 fn image_fit_from_code(code: usize) -> ImageFit {
     match code {
         1 => ImageFit::Cover,
@@ -11146,7 +11146,7 @@ unsafe fn paint_image_asset(hdc: HDC, item_hwnd: HWND, rect: &RECT) {
     unsafe {
         let _ = FillRect(hdc, rect, HBRUSH(GetStockObject(WHITE_BRUSH).0));
 
-        let prop = GetPropW(item_hwnd, w!("NRG_IMAGE_ASSET"));
+        let prop = GetPropW(item_hwnd, w!("NATIVE_GUI_IMAGE_ASSET"));
         if prop.0.is_null() {
             return;
         }
@@ -11163,7 +11163,7 @@ unsafe fn paint_image_asset(hdc: HDC, item_hwnd: HWND, rect: &RECT) {
 
         let width = rect.right - rect.left;
         let height = rect.bottom - rect.top;
-        let fit = image_fit_from_code(GetPropW(item_hwnd, w!("NRG_IMAGE_FIT")).0 as usize);
+        let fit = image_fit_from_code(GetPropW(item_hwnd, w!("NATIVE_GUI_IMAGE_FIT")).0 as usize);
         if let Some(geometry) = image_fit_geometry(width, height, asset.width, asset.height, fit) {
             let _ = SetStretchBltMode(hdc, HALFTONE);
             let _ = StretchBlt(
@@ -11639,15 +11639,15 @@ unsafe fn attach_background_brush(hwnd: HWND, color: Color) -> GuiResult<()> {
         if brush.0.is_null() {
             return Err(creation_failure("CreateSolidBrush", GetLastError().0));
         }
-        let old = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
-        if let Err(error) = SetPropW(hwnd, w!("NRG_BG_BRUSH"), Some(HANDLE(brush.0))) {
+        let old = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
+        if let Err(error) = SetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"), Some(HANDLE(brush.0))) {
             let _ = DeleteObject(HGDIOBJ(brush.0));
             return Err(windows_error_from("SetPropW", &error));
         }
         if !old.0.is_null() {
             let _ = DeleteObject(HGDIOBJ(old.0));
         }
-        set_color_prop(hwnd, w!("NRG_BG_COLOR"), color);
+        set_color_prop(hwnd, w!("NATIVE_GUI_BG_COLOR"), color);
         Ok(())
     }
 }
@@ -11657,12 +11657,12 @@ unsafe fn attach_background_brush(hwnd: HWND, color: Color) -> GuiResult<()> {
 unsafe fn detach_background_brush(hwnd: HWND) {
     // SAFETY: The HWND is live; the private brush property is removed before deleting its owned brush handle.
     unsafe {
-        let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
         if !prop.0.is_null() {
             let _ = DeleteObject(HGDIOBJ(prop.0));
-            let _ = RemovePropW(hwnd, w!("NRG_BG_BRUSH"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
         }
-        let _ = RemovePropW(hwnd, w!("NRG_BG_COLOR"));
+        let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_COLOR"));
     }
 }
 
@@ -11712,7 +11712,7 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
         let hwnd = item.hwndItem;
         let mut rect = item.rcItem;
 
-        let stored = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
+        let stored = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
         let brush = if stored.0.is_null() {
             HBRUSH(GetStockObject(WHITE_BRUSH).0)
         } else {
@@ -11744,7 +11744,7 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
         let color = if (item.itemState.0 & ODS_DISABLED.0) != 0 {
             COLORREF(0x0080_8080)
         } else {
-            read_color_prop(hwnd, w!("NRG_FG_COLOR")).unwrap_or(COLORREF(0x0000_0000))
+            read_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR")).unwrap_or(COLORREF(0x0000_0000))
         };
         let _ = SetTextColor(hdc, color);
 
@@ -11774,7 +11774,7 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
 unsafe fn attach_foreground_color(hwnd: HWND, color: Color) {
     // SAFETY: The HWND is live and the integer color property stores no allocated pointer.
     unsafe {
-        set_color_prop(hwnd, w!("NRG_FG_COLOR"), color);
+        set_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR"), color);
     }
 }
 
@@ -12124,7 +12124,7 @@ impl CanvasSurfaceProp {
 }
 
 /// Blits the composited surface into `hdc` at 1:1. Called from `WM_PAINT` for
-/// windows carrying the `NRG_CANVAS_SURFACE` property.
+/// windows carrying the `NATIVE_GUI_CANVAS_SURFACE` property.
 unsafe fn paint_canvas_surface(hdc: HDC, surface: &CanvasSurfaceProp) {
     // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
     unsafe {
@@ -12160,7 +12160,7 @@ unsafe fn paint_canvas_surface(hdc: HDC, surface: &CanvasSurfaceProp) {
 
 /// Replays a `CanvasScene` into `hdc` with GDI, in top-left scene
 /// coordinates. Called from `window_proc`'s `WM_PAINT` handling for windows
-/// carrying the `NRG_CANVAS_SCENE` property (see `set_canvas_scene`).
+/// carrying the `NATIVE_GUI_CANVAS_SCENE` property (see `set_canvas_scene`).
 ///
 /// Scenes containing `CanvasPrimitive::Image` are rejected before they are
 /// stored, because GDI cannot decode image files. When a raster surface was
@@ -12322,7 +12322,7 @@ impl Win32Backend {
                 IsWindowVisible(old_hwnd).as_bool(),
                 SendMessageW(old_hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))),
                 read_a11y_snapshot(old_hwnd),
-                GetPropW(old_hwnd, w!("NRG_BG_BRUSH")),
+                GetPropW(old_hwnd, w!("NATIVE_GUI_BG_BRUSH")),
             )
         };
 
@@ -12382,7 +12382,7 @@ impl Win32Backend {
             widget.hwnd = new_hwnd;
         }
 
-        // SAFETY: The live HWND's NRG_BG_BRUSH property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
+        // SAFETY: The live HWND's NATIVE_GUI_BG_BRUSH property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
             if font.0 != 0 {
                 apply_control_font(new_hwnd, HFONT(font.0 as *mut core::ffi::c_void));
@@ -12392,10 +12392,10 @@ impl Win32Backend {
             }
             install_control_subclass(new_hwnd);
             if !brush.0.is_null() {
-                let _ = SetPropW(new_hwnd, w!("NRG_BG_BRUSH"), Some(brush));
+                let _ = SetPropW(new_hwnd, w!("NATIVE_GUI_BG_BRUSH"), Some(brush));
             }
             if self.row_drag_sources.contains(&widget_id) {
-                let _ = SetPropW(new_hwnd, w!("NRG_DRAG_SOURCE"), Some(HANDLE(new_hwnd.0)));
+                let _ = SetPropW(new_hwnd, w!("NATIVE_GUI_DRAG_SOURCE"), Some(HANDLE(new_hwnd.0)));
             }
             if self.file_drop_targets.contains(&widget_id) {
                 DragAcceptFiles(new_hwnd, true);
@@ -12545,13 +12545,13 @@ impl Win32Backend {
             }
         }
 
-        // SAFETY: The live HWND's NRG_CONTROL_FONT property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
+        // SAFETY: The live HWND's NATIVE_GUI_CONTROL_FONT property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
             apply_control_font(hwnd, font);
             // Custom-painted windows (DataGrid) read the font back through
             // this prop because `WM_SETFONT` has no default handling for
             // them (B-500).
-            let _ = SetPropW(hwnd, w!("NRG_CONTROL_FONT"), Some(HANDLE(font.0)));
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"), Some(HANDLE(font.0)));
         }
         Ok(())
     }
@@ -12569,12 +12569,12 @@ impl Win32Backend {
             }
         }
 
-        // SAFETY: The live HWND's NRG_CONTROL_FONT property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
+        // SAFETY: The live HWND's NATIVE_GUI_CONTROL_FONT property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
             apply_control_font(hwnd, font);
             // Same stored-font prop as the themed path (B-500): the grid
             // paint selects it into the DC.
-            let _ = SetPropW(hwnd, w!("NRG_CONTROL_FONT"), Some(HANDLE(font.0)));
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"), Some(HANDLE(font.0)));
         }
         Ok(())
     }
@@ -12832,7 +12832,7 @@ impl Win32Backend {
                 // A guarded window does not close on WM_CLOSE (PA-101f): the
                 // bridged request carries `CloseRequested` while the window stays
                 // alive.
-                if !GetPropW(msg.hwnd, w!("NRG_CLOSE_GUARD")).0.is_null() {
+                if !GetPropW(msg.hwnd, w!("NATIVE_GUI_CLOSE_GUARD")).0.is_null() {
                     return None;
                 }
                 if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
@@ -13503,7 +13503,7 @@ impl Win32Backend {
                 }
                 WidgetKind::FileChooserDialog if notification_code == BN_CLICKED => {
                     let mode = file_chooser_mode_from_code(
-                        GetPropW(source_hwnd, w!("NRG_FILE_CHOOSER_MODE")).0 as usize,
+                        GetPropW(source_hwnd, w!("NATIVE_GUI_FILE_CHOOSER_MODE")).0 as usize,
                     );
                     let selected = choose_file_with_dialog(source_hwnd, mode);
                     Some(UiEvent::SelectionChanged {
@@ -13744,11 +13744,11 @@ unsafe fn read_ime_result(hwnd: HWND) -> Option<String> {
 unsafe fn store_ime_result(hwnd: HWND, text: String) {
     // SAFETY: The IME context or per-HWND result property is paired with this live text control; queried byte lengths bound buffers and stored Box ownership is transferred/reclaimed exactly once.
     unsafe {
-        let mut prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
+        let mut prop = GetPropW(hwnd, w!("NATIVE_GUI_IME_RESULT"));
         if prop.0.is_null() {
             let queue = Box::into_raw(Box::new(VecDeque::<String>::new()));
-            let _ = SetPropW(hwnd, w!("NRG_IME_RESULT"), Some(HANDLE(queue as *mut _)));
-            prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_IME_RESULT"), Some(HANDLE(queue as *mut _)));
+            prop = GetPropW(hwnd, w!("NATIVE_GUI_IME_RESULT"));
             if prop.0.is_null() {
                 // The property could not be attached; reclaim the queue.
                 drop(Box::from_raw(queue));
@@ -13764,14 +13764,14 @@ unsafe fn store_ime_result(hwnd: HWND, text: String) {
 unsafe fn take_ime_result(hwnd: HWND) -> Option<String> {
     // SAFETY: The IME context or per-HWND result property is paired with this live text control; queried byte lengths bound buffers and stored Box ownership is transferred/reclaimed exactly once.
     unsafe {
-        let prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_IME_RESULT"));
         if prop.0.is_null() {
             return None;
         }
         let queue = &mut *(prop.0 as *mut VecDeque<String>);
         let text = queue.pop_front();
         if queue.is_empty() {
-            let _ = RemovePropW(hwnd, w!("NRG_IME_RESULT"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_IME_RESULT"));
             drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
         }
         text
@@ -13782,10 +13782,10 @@ unsafe fn take_ime_result(hwnd: HWND) -> Option<String> {
 unsafe fn drop_ime_result(hwnd: HWND) {
     // SAFETY: The IME context or per-HWND result property is paired with this live text control; queried byte lengths bound buffers and stored Box ownership is transferred/reclaimed exactly once.
     unsafe {
-        let prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_IME_RESULT"));
         if !prop.0.is_null() {
             drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
-            let _ = RemovePropW(hwnd, w!("NRG_IME_RESULT"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_IME_RESULT"));
         }
     }
 }
@@ -14118,9 +14118,9 @@ unsafe fn apply_list_view_rows(hwnd: HWND, rows: &[Vec<String>]) {
 unsafe fn mark_list_view_silent(hwnd: HWND, apply: impl FnOnce()) {
     // SAFETY: The list HWND is live; the suppression property is set during the closure and restored after its synchronous updates.
     unsafe {
-        let _ = SetPropW(hwnd, w!("NRG_LISTVIEW_SILENT"), Some(HANDLE(hwnd.0)));
+        let _ = SetPropW(hwnd, w!("NATIVE_GUI_LISTVIEW_SILENT"), Some(HANDLE(hwnd.0)));
         apply();
-        let _ = RemovePropW(hwnd, w!("NRG_LISTVIEW_SILENT"));
+        let _ = RemovePropW(hwnd, w!("NATIVE_GUI_LISTVIEW_SILENT"));
     }
 }
 
@@ -14539,7 +14539,7 @@ impl IEnumString_Impl for CompletionEnumerator_Impl {
 /// Subclasses a text input so pressing Enter emits `TextSubmitted` through
 /// `WM_BRIDGED_TEXT_SUBMIT` while all other messages pass through untouched.
 unsafe fn install_text_input_subclass(hwnd: HWND) {
-    // SAFETY: hwnd is a live edit control on the UI thread; its current WNDPROC is saved in NRG_ORIG_PROC before installing the ABI-compatible text-input callback.
+    // SAFETY: hwnd is a live edit control on the UI thread; its current WNDPROC is saved in NATIVE_GUI_ORIG_PROC before installing the ABI-compatible text-input callback.
     unsafe {
         let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
         SetWindowLongPtrW(
@@ -14549,7 +14549,7 @@ unsafe fn install_text_input_subclass(hwnd: HWND) {
         );
         let _ = SetPropW(
             hwnd,
-            w!("NRG_ORIG_PROC"),
+            w!("NATIVE_GUI_ORIG_PROC"),
             Some(HANDLE(original as usize as *mut core::ffi::c_void)),
         );
     }
@@ -14571,7 +14571,7 @@ unsafe extern "system" fn edit_subclass_proc(
             return LRESULT(0);
         }
 
-        let original = GetPropW(hwnd, w!("NRG_ORIG_PROC"));
+        let original = GetPropW(hwnd, w!("NATIVE_GUI_ORIG_PROC"));
         if original.0.is_null() {
             return DefWindowProcW(hwnd, msg, wparam, lparam);
         }
@@ -14629,7 +14629,7 @@ unsafe extern "system" fn grid_editor_subclass_proc(
             );
         }
 
-        let original = windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NRG_ORIG_PROC"));
+        let original = windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NATIVE_GUI_ORIG_PROC"));
         if original.0.is_null() {
             return windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(
                 hwnd, msg, wparam, lparam,
@@ -14663,7 +14663,7 @@ unsafe fn install_data_grid_subclass(hwnd: HWND) {
         );
         let _ = SetPropW(
             hwnd,
-            w!("NRG_ORIG_PROC"),
+            w!("NATIVE_GUI_ORIG_PROC"),
             Some(HANDLE(original as usize as *mut core::ffi::c_void)),
         );
     }
@@ -14693,7 +14693,7 @@ unsafe extern "system" fn data_grid_subclass_proc(
             }
         }
 
-        let original = GetPropW(hwnd, w!("NRG_ORIG_PROC"));
+        let original = GetPropW(hwnd, w!("NATIVE_GUI_ORIG_PROC"));
         if original.0.is_null() {
             return DefWindowProcW(hwnd, msg, wparam, lparam);
         }
@@ -14797,7 +14797,7 @@ unsafe fn top_level_window(mut hwnd: HWND) -> HWND {
     }
 }
 
-/// Encodes a `FileChooserMode` for the `NRG_FILE_CHOOSER_MODE` property.
+/// Encodes a `FileChooserMode` for the `NATIVE_GUI_FILE_CHOOSER_MODE` property.
 fn file_chooser_mode_code(mode: FileChooserMode) -> u32 {
     match mode {
         FileChooserMode::OpenFile => 0,
@@ -14806,7 +14806,7 @@ fn file_chooser_mode_code(mode: FileChooserMode) -> u32 {
     }
 }
 
-/// Decodes an `NRG_FILE_CHOOSER_MODE` value (unknown -> `OpenFile`).
+/// Decodes an `NATIVE_GUI_FILE_CHOOSER_MODE` value (unknown -> `OpenFile`).
 fn file_chooser_mode_from_code(code: usize) -> FileChooserMode {
     match code {
         1 => FileChooserMode::PickFolder,
@@ -15025,7 +15025,7 @@ unsafe extern "system" fn data_grid_window_proc(
             if lparam.0 as i32 == OBJID_CLIENT.0 {
                 if let Some(snapshot) = read_a11y_snapshot(hwnd) {
                     let accessible: IAccessible =
-                        NrgAccessible::from_snapshot(snapshot, hwnd).into();
+                        NativeGuiAccessible::from_snapshot(snapshot, hwnd).into();
                     return LresultFromObject(&IAccessible::IID, wparam, &accessible);
                 }
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -15034,7 +15034,7 @@ unsafe extern "system" fn data_grid_window_proc(
             if lparam.0 as i32 == UiaRootObjectId {
                 if let Some(snapshot) = read_a11y_snapshot(hwnd) {
                     let provider: IRawElementProviderSimple =
-                        NrgUiaProvider::from_snapshot(snapshot, hwnd).into();
+                        NativeGuiUiaProvider::from_snapshot(snapshot, hwnd).into();
                     return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
                 }
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -15175,7 +15175,7 @@ unsafe extern "system" fn data_grid_window_proc(
                 // typography, or the system message font) into the DC for the
                 // whole cell loop; a widget that was never themed falls back to
                 // a freshly built message font.
-                let stored_font = GetPropW(hwnd, w!("NRG_CONTROL_FONT"));
+                let stored_font = GetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
                 let mut owned_ui_font: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
                 let previous_ui_font = if !stored_font.0.is_null() {
                     windows::Win32::Graphics::Gdi::SelectObject(
@@ -15518,7 +15518,7 @@ unsafe extern "system" fn data_grid_window_proc(
                         );
                         let _ = SetPropW(
                             edit_hwnd,
-                            w!("NRG_ORIG_PROC"),
+                            w!("NATIVE_GUI_ORIG_PROC"),
                             Some(windows::Win32::Foundation::HANDLE(
                                 original as usize as *mut core::ffi::c_void,
                             )),
@@ -16061,7 +16061,7 @@ mod tests {
     #[test]
     fn native_stock_icons_resolve_system_art_and_reject_unmapped_roles() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsArtprovSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiArtprovSmoke").expect("backend");
         let ui = Ui::new(backend);
 
         let capabilities = ui.art_capabilities();
@@ -16126,7 +16126,7 @@ mod tests {
     #[test]
     fn auto_layout_packs_nested_containers_inside_their_boxes() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsLayoutSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiLayoutSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -16251,7 +16251,7 @@ mod tests {
     #[test]
     fn automatic_layout_honors_min_size_floor() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsMinSizeFloor").expect("backend");
+        let backend = Win32Backend::new("NativeGuiMinSizeFloor").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -16346,7 +16346,7 @@ mod tests {
     #[test]
     fn split_pane_ratio_sets_the_first_pane_share() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsSplitRatioSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiSplitRatioSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -16451,7 +16451,7 @@ mod tests {
         const LB_GETTOPINDEX: u32 = 0x018E;
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsKeyedListSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiKeyedListSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -16546,7 +16546,7 @@ mod tests {
         };
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsKeyedGridSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiKeyedGridSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -16636,7 +16636,7 @@ mod tests {
         const LB_GETTOPINDEX: u32 = 0x018E;
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsKeyedApplySmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiKeyedApplySmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -16710,7 +16710,7 @@ mod tests {
         const LB_GETCURSEL: u32 = 0x0188;
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsColumnedListSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiColumnedListSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -16870,7 +16870,7 @@ mod tests {
         const WM_NOTIFY: u32 = 0x004E;
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsColumnedEventsSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiColumnedEventsSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -16996,8 +16996,8 @@ mod tests {
         // pieces.
         ui.set_row_drag(list, true, false).expect("drag source");
         assert!(
-            // SAFETY: The live HWND's NRG_DRAG_SOURCE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-            unsafe { !GetPropW(list_hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() },
+            // SAFETY: The live HWND's NATIVE_GUI_DRAG_SOURCE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+            unsafe { !GetPropW(list_hwnd, w!("NATIVE_GUI_DRAG_SOURCE")).0.is_null() },
             "the report view carries the drag-source marker"
         );
         ui.set_selected_index(list, 1).expect("select");
@@ -17056,7 +17056,7 @@ mod tests {
     #[test]
     fn runtime_layout_stacks_containers_and_honors_explicit_overrides() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsLayoutOverridesSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiLayoutOverridesSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -17188,7 +17188,7 @@ mod tests {
     #[test]
     fn runtime_gap_and_padding_space_the_flow_container() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsGapPaddingSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiGapPaddingSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -17275,7 +17275,7 @@ mod tests {
     #[test]
     fn lone_flow_child_keeps_its_size_with_anchored_siblings() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsAnchoredSiblingsSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiAnchoredSiblingsSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -17351,7 +17351,7 @@ mod tests {
     #[test]
     fn display_metrics_enumerate_primary_and_window_monitor() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsDisplayMetricsSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiDisplayMetricsSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -17424,7 +17424,7 @@ mod tests {
     #[test]
     fn dpi_change_bridge_maps_to_display_changed() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsDpiChangeSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiDpiChangeSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui.create(WidgetKind::Window, Some("Dpi")).expect("window");
@@ -17519,7 +17519,7 @@ mod tests {
     #[test]
     fn bridged_resize_maps_to_window_resized_and_reflows() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsResizeSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiResizeSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -17632,7 +17632,7 @@ mod tests {
         use windows::Win32::UI::WindowsAndMessaging::IsWindow;
 
         const WM_CLOSE: u32 = 0x0010;
-        let backend = Win32Backend::new("NgrsCloseGuardSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiCloseGuardSmoke").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("Guard"))
@@ -17694,7 +17694,7 @@ mod tests {
         // SAFETY: COM is initialized for this backend thread and the recorded result ensures CoUninitialize is paired only after successful initialization.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
-        let backend = Win32Backend::new("NgrsA11ySmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiA11ySmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -17796,7 +17796,7 @@ mod tests {
         // SAFETY: The test keeps its HWND and COM provider references alive through this synchronous call; ABI outputs are initialized locally and any model-derived index is checked before access.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
-        let backend = Win32Backend::new("NgrsA11yNavSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiA11yNavSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -17926,7 +17926,7 @@ mod tests {
         // SAFETY: COM is initialized for this backend thread and the recorded result ensures CoUninitialize is paired only after successful initialization.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
-        let backend = Win32Backend::new("NgrsUiaSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiUiaSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -18200,7 +18200,7 @@ mod tests {
         // SAFETY: The VARIANT VARTYPE is checked before reading its BSTR payload, and the resulting text is copied into owned Rust String storage.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
-        let backend = Win32Backend::new("NgrsUiaGridSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiUiaGridSmoke").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("UIA grid smoke"))
@@ -18396,7 +18396,7 @@ mod tests {
         // SAFETY: COM is initialized for this backend thread and the recorded result ensures CoUninitialize is paired only after successful initialization.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
-        let backend = Win32Backend::new("NgrsUiaCanvasSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiUiaCanvasSmoke").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("UIA canvas smoke"))
@@ -18541,7 +18541,7 @@ mod tests {
     #[test]
     fn uia_provider_caching_and_disconnect() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsUiaCacheSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiUiaCacheSmoke").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("UIA cache smoke"))
@@ -18570,7 +18570,7 @@ mod tests {
 
         let prop =
         // SAFETY: The test keeps its HWND and COM provider references alive through this synchronous call; ABI outputs are initialized locally and any model-derived index is checked before access.
-        unsafe { GetPropW(container_hwnd, w!("NRG_UIA_PROVIDER")) };
+        unsafe { GetPropW(container_hwnd, w!("NATIVE_GUI_UIA_PROVIDER")) };
         assert!(
             !prop.0.is_null(),
             "provider pointer should be stored on the window property"
@@ -18578,8 +18578,8 @@ mod tests {
 
         drop_uia_provider(container_hwnd);
         let prop_after =
-        // SAFETY: The live HWND's NRG_UIA_PROVIDER property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe { GetPropW(container_hwnd, w!("NRG_UIA_PROVIDER")) };
+        // SAFETY: The live HWND's NATIVE_GUI_UIA_PROVIDER property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(container_hwnd, w!("NATIVE_GUI_UIA_PROVIDER")) };
         assert!(
             prop_after.0.is_null(),
             "drop_uia_provider should clear the window property"
@@ -18638,7 +18638,7 @@ mod tests {
             ActivateActCtx, CreateActCtxW, ACTCTXW,
         };
 
-        let manifest_path = std::env::temp_dir().join(format!("ngrs_{name}.manifest"));
+        let manifest_path = std::env::temp_dir().join(format!("native_gui_{name}.manifest"));
         let manifest = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <dependency>
@@ -18678,7 +18678,7 @@ mod tests {
         use native_gui_core::properties::{PropertyEditor, PropertyModel, PropertyValue};
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsAdvSpike").expect("backend");
+        let backend = Win32Backend::new("NativeGuiAdvSpike").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("Advanced spike"))
@@ -18747,7 +18747,7 @@ mod tests {
     #[test]
     fn hidden_children_free_their_layout_slot_and_restore_on_show() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsHideSpike").expect("backend");
+        let backend = Win32Backend::new("NativeGuiHideSpike").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("Hide spike"))
@@ -18819,7 +18819,7 @@ mod tests {
     #[test]
     fn file_manager_shell_layout_keeps_anchored_rows_apart() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsFmProbe").expect("backend");
+        let backend = Win32Backend::new("NativeGuiFmProbe").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -18962,7 +18962,7 @@ mod tests {
         const WM_LBUTTONUP: u32 = 0x0202;
         const LBN_DBLCLK: u16 = 3;
 
-        let backend = Win32Backend::new("NgrsRowDragSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiRowDragSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -19146,7 +19146,7 @@ mod tests {
         };
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsGridMetrics").expect("backend");
+        let backend = Win32Backend::new("NativeGuiGridMetrics").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("Metrics spike"))
@@ -19250,7 +19250,7 @@ mod tests {
             }
         }
 
-        let backend = Win32Backend::new("NgrsGridHitTestSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiGridHitTestSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -19427,7 +19427,7 @@ mod tests {
         let _guard = native_test_guard();
         const WM_LBUTTONDOWN: u32 = 0x0201;
 
-        let backend = Win32Backend::new("NgrsGridMetricCache").expect("backend");
+        let backend = Win32Backend::new("NativeGuiGridMetricCache").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("Grid metric cache"))
@@ -19605,7 +19605,7 @@ mod tests {
 
         let _guard = native_test_guard();
 
-        let backend = Win32Backend::new("NgrsGridBandPaint").expect("backend");
+        let backend = Win32Backend::new("NativeGuiGridBandPaint").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("Grid band paint"))
@@ -19807,7 +19807,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
-        let backend = Win32Backend::new("NgrsDataGridRowsSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiDataGridRowsSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -19864,7 +19864,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
 
-        let backend = Win32Backend::new("NgrsFocusSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiFocusSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -19956,7 +19956,7 @@ mod tests {
         const WM_CHAR: u32 = 0x0102;
         const VK_A: usize = 0x41;
 
-        let backend = Win32Backend::new("NgrsKeyboardSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiKeyboardSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -20063,7 +20063,7 @@ mod tests {
         const VK_A: usize = 0x41;
         const VK_K: usize = 0x4B;
 
-        let backend = Win32Backend::new("NgrsAccelSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiAccelSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -20136,7 +20136,7 @@ mod tests {
         const WM_KEYDOWN: u32 = 0x0100;
         const VK_DELETE: usize = 0x2E;
 
-        let backend = Win32Backend::new("NgrsEditStrokeSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiEditStrokeSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -20218,7 +20218,7 @@ mod tests {
         let _guard = native_test_guard();
         const EM_GETSEL: u32 = 0x00B0;
 
-        let backend = Win32Backend::new("NgrsTextSelectionSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiTextSelectionSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -20292,7 +20292,7 @@ mod tests {
         /// `GCS_COMPSTR`: the message carries a preedit update.
         const GCS_COMPSTR_FLAG: u32 = 0x0008;
 
-        let backend = Win32Backend::new("NgrsImeSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiImeSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -20381,7 +20381,7 @@ mod tests {
         /// `GCS_RESULTSTR`: the message carries the committed string.
         const GCS_RESULTSTR_FLAG: u32 = 0x0800;
 
-        let backend = Win32Backend::new("NgrsImeCommitSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiImeCommitSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -20466,7 +20466,7 @@ mod tests {
         /// `GCS_RESULTSTR`: the message carries the committed string.
         const GCS_RESULTSTR_FLAG: u32 = 0x0800;
 
-        let backend = Win32Backend::new("NgrsImeDedupSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiImeDedupSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -20564,7 +20564,7 @@ mod tests {
 
         const WM_NOTIFY: u32 = 0x004E;
 
-        let backend = Win32Backend::new("NgrsTabStripSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiTabStripSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -20741,7 +20741,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::UI::Controls::TCM_GETITEMW;
 
-        let backend = Win32Backend::new("NgrsTabsContract").expect("backend");
+        let backend = Win32Backend::new("NativeGuiTabsContract").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -20871,7 +20871,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::UI::Controls::TCM_GETITEMW;
 
-        let backend = Win32Backend::new("NgrsTabsLabelsFirst").expect("backend");
+        let backend = Win32Backend::new("NativeGuiTabsLabelsFirst").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -20960,7 +20960,7 @@ mod tests {
         let _guard = native_test_guard();
         const WM_NOTIFY: u32 = 0x004E;
 
-        let backend = Win32Backend::new("NgrsDatePickerSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiDatePickerSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -21052,7 +21052,7 @@ mod tests {
         const WM_COMMAND: u32 = 0x0111;
         const EN_CHANGE: u16 = 0x0300;
 
-        let backend = Win32Backend::new("NgrsTextAreaSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiTextAreaSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -21131,7 +21131,7 @@ mod tests {
         let _guard = native_test_guard();
         const WM_GETFONT: u32 = 0x0031;
 
-        let backend = Win32Backend::new("NgrsDefaultFontSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiDefaultFontSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -21283,7 +21283,7 @@ mod tests {
             }
         }
 
-        let backend = Win32Backend::new("NgrsGdiExhaustionSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiGdiExhaustionSmoke").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("Resource pressure"))
@@ -21298,7 +21298,7 @@ mod tests {
         let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
         let first_brush =
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-        unsafe { GetPropW(window_hwnd, w!("NRG_BG_BRUSH")) };
+        unsafe { GetPropW(window_hwnd, w!("NATIVE_GUI_BG_BRUSH")) };
         assert!(!first_brush.0.is_null(), "the window parks a live brush");
 
         let mut flood = GdiFlood(Vec::new());
@@ -21349,9 +21349,9 @@ mod tests {
         // B-556: the failed replacement leaves the previous brush attached
         // and live - never a freed handle parked in the property.
 
-        // SAFETY: The live HWND's NRG_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NATIVE_GUI_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
-            let parked = GetPropW(window_hwnd, w!("NRG_BG_BRUSH"));
+            let parked = GetPropW(window_hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             assert_eq!(
                 parked.0, first_brush.0,
                 "the failed replacement keeps the previous brush attached"
@@ -21490,7 +21490,7 @@ mod tests {
 
         // (3) The real path: the window's own DPI feeds the same mapping, and
         // the shared Taffy pass applied to real windows is repeatable.
-        let backend = Win32Backend::new("NgrsScalingDriftSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiScalingDriftSmoke").expect("backend");
         let mut ui = Ui::new(backend);
         let mut window = WidgetId(0);
         let mut row = WidgetId(0);
@@ -21677,7 +21677,7 @@ mod tests {
         }
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NrgScalingRealDpiSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiScalingRealDpiSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         // What a thread scoped to unaware still sees (Windows' virtualized
@@ -21775,7 +21775,7 @@ mod tests {
         use windows::Win32::UI::HiDpi::GetDpiForWindow;
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NrgPointerProjectionSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiPointerProjectionSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -21847,7 +21847,7 @@ mod tests {
         }
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsDpiAwarenessSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiDpiAwarenessSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         // `Win32Backend::new` already declared Per-Monitor v2; the thread
@@ -22100,7 +22100,7 @@ mod tests {
     #[test]
     fn text_input_completion_binds_the_shell_autocomplete() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsCompletionSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiCompletionSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -22173,14 +22173,14 @@ mod tests {
 
     /// B-500: the `DataGrid` is a custom-painted window, so `WM_SETFONT`
     /// never reaches its paint. It stores the UI font behind the
-    /// `NRG_CONTROL_FONT` prop (theme typography, or the system message
+    /// `NATIVE_GUI_CONTROL_FONT` prop (theme typography, or the system message
     /// font), and attribute-driven cell fonts derive from that family at the
     /// DPI-scaled size - never a null face and the fixed `size * 4/3` height.
     #[test]
     fn data_grid_cells_take_the_system_message_font() {
         let _guard = native_test_guard();
 
-        let backend = Win32Backend::new("NgrsGridFontSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiGridFontSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -22197,8 +22197,8 @@ mod tests {
         // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
         unsafe { message_logfont() };
         let prop =
-        // SAFETY: The live HWND's NRG_CONTROL_FONT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe { GetPropW(hwnd, w!("NRG_CONTROL_FONT")) };
+        // SAFETY: The live HWND's NATIVE_GUI_CONTROL_FONT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT")) };
         assert!(
             !prop.0.is_null(),
             "the grid stores the UI font its paint selects"
@@ -22281,7 +22281,7 @@ mod tests {
         const WM_COMMAND: u32 = 0x0111;
         const BN_CLICKED: u16 = 0;
 
-        let backend = Win32Backend::new("NgrsLinkLabelSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiLinkLabelSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -22306,7 +22306,7 @@ mod tests {
         // The link font is an underlined variant of the system message font.
         let font_prop =
         // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
-        unsafe { GetPropW(link_hwnd, w!("NRG_LINK_FONT")) };
+        unsafe { GetPropW(link_hwnd, w!("NATIVE_GUI_LINK_FONT")) };
         assert!(
             !font_prop.0.is_null(),
             "link statics own an underlined font"
@@ -22326,13 +22326,13 @@ mod tests {
         assert!(
             !
             // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
-            unsafe { GetPropW(link_hwnd, w!("NRG_LINK")) }.0.is_null(),
+            unsafe { GetPropW(link_hwnd, w!("NATIVE_GUI_LINK")) }.0.is_null(),
             "the blue-text marker is attached"
         );
         assert!(
             !
-            // SAFETY: The live HWND's NRG_LINK_PROC property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-            unsafe { GetPropW(link_hwnd, w!("NRG_LINK_PROC")) }
+            // SAFETY: The live HWND's NATIVE_GUI_LINK_PROC property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+            unsafe { GetPropW(link_hwnd, w!("NATIVE_GUI_LINK_PROC")) }
                 .0
                 .is_null(),
             "the hand-cursor subclass is installed"
@@ -22404,7 +22404,7 @@ mod tests {
     #[test]
     fn file_chooser_mode_round_trips_and_selects_the_folder_picker() {
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsFileChooserSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiFileChooserSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -22417,14 +22417,14 @@ mod tests {
         let hwnd = ui.backend().widgets.get(&chooser).expect("chooser").hwnd;
         let prop =
         // SAFETY: The file_chooser_mode_round_trips_and_selects_the_folder_picker test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
-        unsafe { GetPropW(hwnd, w!("NRG_FILE_CHOOSER_MODE")).0 as usize };
+        unsafe { GetPropW(hwnd, w!("NATIVE_GUI_FILE_CHOOSER_MODE")).0 as usize };
         assert_eq!(file_chooser_mode_from_code(prop), FileChooserMode::OpenFile);
 
         ui.set_file_chooser_mode(chooser, FileChooserMode::PickFolder)
             .expect("set mode");
         let prop =
         // SAFETY: The file_chooser_mode_round_trips_and_selects_the_folder_picker test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
-        unsafe { GetPropW(hwnd, w!("NRG_FILE_CHOOSER_MODE")).0 as usize };
+        unsafe { GetPropW(hwnd, w!("NATIVE_GUI_FILE_CHOOSER_MODE")).0 as usize };
         assert_eq!(
             file_chooser_mode_from_code(prop),
             FileChooserMode::PickFolder
@@ -22519,7 +22519,7 @@ mod tests {
         const STN_CLICKED: u16 = 0; // shares `BN_CLICKED`'s value
         const STN_DBLCLK: u16 = 1;
 
-        let backend = Win32Backend::new("NgrsImageSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiImageSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -22625,13 +22625,13 @@ mod tests {
 
         // PG-102: `set_image_fit` records the fit for the paint path.
         let fit_prop =
-        // SAFETY: The live HWND's NRG_IMAGE_FIT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe { GetPropW(image_hwnd, w!("NRG_IMAGE_FIT")).0 as usize };
+        // SAFETY: The live HWND's NATIVE_GUI_IMAGE_FIT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(image_hwnd, w!("NATIVE_GUI_IMAGE_FIT")).0 as usize };
         assert_eq!(image_fit_from_code(fit_prop), ImageFit::Contain);
         ui.set_image_fit(image, ImageFit::Cover).expect("set fit");
         let fit_prop =
-        // SAFETY: The live HWND's NRG_IMAGE_FIT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe { GetPropW(image_hwnd, w!("NRG_IMAGE_FIT")).0 as usize };
+        // SAFETY: The live HWND's NATIVE_GUI_IMAGE_FIT property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(image_hwnd, w!("NATIVE_GUI_IMAGE_FIT")).0 as usize };
         assert_eq!(image_fit_from_code(fit_prop), ImageFit::Cover);
 
         ui.remove(window).ok();
@@ -22646,7 +22646,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::UI::WindowsAndMessaging::{GetMenuStringW, GetSubMenu, MF_BYPOSITION};
 
-        let backend = Win32Backend::new("NgrsMenuSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiMenuSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -22708,10 +22708,10 @@ mod tests {
         // crate ships no `examples/` directory of its own.
         let asset_path = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../apps/nrg-examples/examples/assets/image.png"
+            "/../../apps/native-gui-examples/examples/assets/image.png"
         );
 
-        let backend = Win32Backend::new("NgrsImageSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiImageSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -22729,7 +22729,7 @@ mod tests {
 
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
-            let prop = GetPropW(image_hwnd, w!("NRG_IMAGE_ASSET"));
+            let prop = GetPropW(image_hwnd, w!("NATIVE_GUI_IMAGE_ASSET"));
             assert!(
                 !prop.0.is_null(),
                 "the decoded bitmap is parked on the control"
@@ -22744,9 +22744,9 @@ mod tests {
             .expect_err("missing files are typed errors");
         assert!(matches!(err, GuiError::Backend(_)));
 
-        // SAFETY: The live HWND's NRG_IMAGE_ASSET property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NATIVE_GUI_IMAGE_ASSET property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
-            let prop = GetPropW(image_hwnd, w!("NRG_IMAGE_ASSET"));
+            let prop = GetPropW(image_hwnd, w!("NATIVE_GUI_IMAGE_ASSET"));
             assert!(
                 !prop.0.is_null(),
                 "the previous asset survives a failed set"
@@ -22765,7 +22765,7 @@ mod tests {
             GetMenuState, MF_BYCOMMAND, MF_DISABLED, MF_GRAYED,
         };
 
-        let backend = Win32Backend::new("NgrsMenuEnableSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiMenuEnableSmoke").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("Menu enable"))
@@ -22831,7 +22831,7 @@ mod tests {
             GetMenuItemCount, GetMenuStringW, GetSubMenu, MF_BYPOSITION,
         };
 
-        let backend = Win32Backend::new("NgrsDynamicMenuSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiDynamicMenuSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -22912,7 +22912,7 @@ mod tests {
             SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
         };
 
-        let backend = Win32Backend::new("NgrsCanvasEvidence").expect("backend");
+        let backend = Win32Backend::new("NativeGuiCanvasEvidence").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -23071,7 +23071,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
-        let backend = Win32Backend::new("NgrsSurfaceSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiSurfaceSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -23141,7 +23141,7 @@ mod tests {
         use windows::Win32::Graphics::Gdi::{GetBkColor, GetPixel, UpdateWindow};
         const WM_CTLCOLORSTATIC: u32 = 0x0138;
 
-        let backend = Win32Backend::new("NgrsThemeStaticSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiThemeStaticSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -23173,9 +23173,9 @@ mod tests {
         let status_hwnd = ui.backend().widgets.get(&status).expect("status").hwnd;
         let panel_hwnd = ui.backend().widgets.get(&panel).expect("panel").hwnd;
 
-        // SAFETY: The live HWND's NRG_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NATIVE_GUI_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
-            let window_brush = GetPropW(window_hwnd, w!("NRG_BG_BRUSH"));
+            let window_brush = GetPropW(window_hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             assert!(
                 !window_brush.0.is_null(),
                 "themed window carries a fill brush"
@@ -23205,7 +23205,7 @@ mod tests {
             );
 
             // A `Background` override answers with its own brush.
-            let panel_brush = GetPropW(panel_hwnd, w!("NRG_BG_BRUSH"));
+            let panel_brush = GetPropW(panel_hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             assert!(
                 !panel_brush.0.is_null(),
                 "the overridden panel carries a brush"
@@ -23254,7 +23254,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
-        let backend = Win32Backend::new("NgrsButtonPaintSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiButtonPaintSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -23317,7 +23317,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
 
-        let backend = Win32Backend::new("NrgBrushSwapSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiBrushSwapSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -23329,7 +23329,7 @@ mod tests {
             .expect("first brush");
         let first =
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-        unsafe { GetPropW(hwnd, w!("NRG_BG_BRUSH")) };
+        unsafe { GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH")) };
 
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
@@ -23344,8 +23344,8 @@ mod tests {
         ui.set_background_color(window, Color::rgb(0xC0, 0x40, 0x10))
             .expect("second brush");
         let second =
-        // SAFETY: The live HWND's NRG_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe { GetPropW(hwnd, w!("NRG_BG_BRUSH")) };
+        // SAFETY: The live HWND's NATIVE_GUI_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        unsafe { GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH")) };
 
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe {
@@ -23373,7 +23373,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
-        let backend = Win32Backend::new("NrgDemoCubeSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiDemoCubeSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -23387,9 +23387,9 @@ mod tests {
 
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
 
-        // SAFETY: The live HWND's NRG_DEMO_CUBE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NATIVE_GUI_DEMO_CUBE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
-            let prop = GetPropW(canvas_hwnd, w!("NRG_DEMO_CUBE"));
+            let prop = GetPropW(canvas_hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             assert!(
                 !prop.0.is_null(),
                 "draw_demo_cube registers the repaint flag"
@@ -23432,7 +23432,7 @@ mod tests {
         let _guard = native_test_guard();
         const WM_GETFONT: u32 = 0x0031;
 
-        let backend = Win32Backend::new("NrgThemeSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiThemeSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -23456,21 +23456,21 @@ mod tests {
         ui.set_theme_mode(ThemeMode::Dark)
             .expect("apply dark theme");
 
-        // SAFETY: The live HWND's NRG_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+        // SAFETY: The live HWND's NATIVE_GUI_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             // The window paints from its attached theme brush; controls
             // answer WM_CTLCOLOR* from the packed text/surface colors.
             assert!(
-                !GetPropW(window_hwnd, w!("NRG_BG_BRUSH")).0.is_null(),
+                !GetPropW(window_hwnd, w!("NATIVE_GUI_BG_BRUSH")).0.is_null(),
                 "themed window must carry a fill brush"
             );
             assert_eq!(
-                read_color_prop(label_hwnd, w!("NRG_FG_COLOR")),
+                read_color_prop(label_hwnd, w!("NATIVE_GUI_FG_COLOR")),
                 Some(colorref(dark.colors.text)),
                 "label foreground follows the theme"
             );
             assert_eq!(
-                read_color_prop(input_hwnd, w!("NRG_BG_COLOR")),
+                read_color_prop(input_hwnd, w!("NATIVE_GUI_BG_COLOR")),
                 Some(colorref(dark.colors.surface)),
                 "input surface follows the theme"
             );
@@ -23492,7 +23492,7 @@ mod tests {
             .expect("foreground override");
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-            unsafe { read_color_prop(label_hwnd, w!("NRG_FG_COLOR")) },
+            unsafe { read_color_prop(label_hwnd, w!("NATIVE_GUI_FG_COLOR")) },
             Some(colorref(accent))
         );
 
@@ -23501,13 +23501,13 @@ mod tests {
             .expect("apply light theme");
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-            unsafe { read_color_prop(input_hwnd, w!("NRG_BG_COLOR")) },
+            unsafe { read_color_prop(input_hwnd, w!("NATIVE_GUI_BG_COLOR")) },
             Some(colorref(light.colors.surface)),
             "theme switch restyles the input surface"
         );
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-            unsafe { read_color_prop(label_hwnd, w!("NRG_FG_COLOR")) },
+            unsafe { read_color_prop(label_hwnd, w!("NATIVE_GUI_FG_COLOR")) },
             Some(colorref(accent)),
             "override survives the theme switch"
         );
@@ -23516,7 +23516,7 @@ mod tests {
         ui.clear_theme_overrides(label).expect("clear overrides");
         assert_eq!(
             // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-            unsafe { read_color_prop(label_hwnd, w!("NRG_FG_COLOR")) },
+            unsafe { read_color_prop(label_hwnd, w!("NATIVE_GUI_FG_COLOR")) },
             Some(colorref(light.colors.text)),
             "cleared override falls back to the theme"
         );
@@ -23542,7 +23542,7 @@ mod tests {
         let _guard = native_test_guard();
         const WM_SETTINGCHANGE: u32 = 0x001A;
 
-        let mut backend = Win32Backend::new("NgrsSystemThemeSmoke").expect("backend");
+        let mut backend = Win32Backend::new("NativeGuiSystemThemeSmoke").expect("backend");
         assert_eq!(backend.theme_capabilities(), ThemeCapabilities::all());
         assert_eq!(backend.system_theme_mode(), read_apps_use_light_theme());
 
@@ -23605,7 +23605,7 @@ mod tests {
         use windows::Win32::Graphics::Gdi::ClientToScreen;
         use windows::Win32::UI::Controls::{TB_GETITEMRECT, TB_GETSTATE, TB_ISBUTTONCHECKED};
 
-        let backend = Win32Backend::new("NgrsToolbarSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiToolbarSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -24009,7 +24009,7 @@ mod tests {
         let _guard = native_test_guard();
         let _v6 = activate_comctl_v6("b586_button_icons");
 
-        let backend = Win32Backend::new("NgrsButtonIcons").expect("backend");
+        let backend = Win32Backend::new("NativeGuiButtonIcons").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("Button icons"))
@@ -24113,7 +24113,7 @@ mod tests {
 
         let _guard = native_test_guard();
 
-        let backend = Win32Backend::new("NgrsToolbarIcons").expect("backend");
+        let backend = Win32Backend::new("NativeGuiToolbarIcons").expect("backend");
         let mut ui = Ui::new(backend);
         let window = ui
             .create(WidgetKind::Window, Some("Toolbar icons"))
@@ -24255,7 +24255,7 @@ mod tests {
         // SAFETY: COM initialization for unit test thread; balanced by CoUninitialize.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
-        let backend = Win32Backend::new("NgrsA11yDynamicNotifications").expect("backend");
+        let backend = Win32Backend::new("NativeGuiA11yDynamicNotifications").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -24333,7 +24333,7 @@ mod tests {
         // SAFETY: COM initialization for unit test thread; balanced by CoUninitialize.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
-        let backend = Win32Backend::new("NgrsA11yHooksSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiA11yHooksSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -24377,7 +24377,7 @@ mod tests {
 
     #[test]
     fn win32_rich_text_images_smoke() {
-        let backend = Win32Backend::new("NgrsRichTextImagesSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiRichTextImagesSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -24444,7 +24444,7 @@ mod tests {
 
     #[test]
     fn win32_in_process_capture_smoke() {
-        let backend = Win32Backend::new("NgrsInProcessCaptureSmoke").expect("backend");
+        let backend = Win32Backend::new("NativeGuiInProcessCaptureSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui

@@ -4,8 +4,8 @@
 //! pause/resume, severity/literal filtering, DataList keyed updates,
 //! detail inspection, and clipboard copy.
 //!
-//! `NGRS_SHOWCASE_LIST=1` prints the documented actions;
-//! `NGRS_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
+//! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
 
 #[path = "common/showcase.rs"]
 #[allow(dead_code)]
@@ -27,7 +27,7 @@ fn main() -> GuiResult<()> {
         eprintln!("Log Viewer requires gtk-backend, windows-backend or cocoa-backend.");
         return Ok(());
     }
-    let file = std::env::var_os("NGRS_LOG_VIEWER_FILE").map(std::path::PathBuf::from);
+    let file = std::env::var_os("NATIVE_GUI_LOG_VIEWER_FILE").map(std::path::PathBuf::from);
     let app = showcase_data_apps::create_showcase_log_viewer(file);
     app::run(
         "Log Viewer",

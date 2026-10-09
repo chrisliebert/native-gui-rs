@@ -25,10 +25,10 @@ pub(crate) const WM_BRIDGED_POPUP_DISMISSED: u32 = 0x8033;
 
 /// Reports extended window capabilities on Win32 (CAP-008, B-1046).
 ///
-/// If `NRG_DISABLE_EXTENDED_WINDOWS=1` is set in the environment, returns `none()`
+/// If `NATIVE_GUI_DISABLE_EXTENDED_WINDOWS=1` is set in the environment, returns `none()`
 /// to enable deterministic testing of capability-gating refusal paths.
 pub fn window_capabilities() -> WindowCapabilities {
-    if std::env::var("NRG_DISABLE_EXTENDED_WINDOWS").map_or(false, |val| val == "1") {
+    if std::env::var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS").map_or(false, |val| val == "1") {
         return WindowCapabilities::none();
     }
     WindowCapabilities {
@@ -159,15 +159,15 @@ pub fn apply_window_options(
 
         // 7. Popup role and focus dismissal tags
         if options.role == WindowRole::Popup {
-            let _ = SetPropW(hwnd, w!("NRG_POPUP_WINDOW"), Some(windows::Win32::Foundation::HANDLE(1 as *mut _)));
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_POPUP_WINDOW"), Some(windows::Win32::Foundation::HANDLE(1 as *mut _)));
             if options.dismiss_on_focus_loss {
-                let _ = SetPropW(hwnd, w!("NRG_POPUP_DISMISS_FOCUS"), Some(windows::Win32::Foundation::HANDLE(1 as *mut _)));
+                let _ = SetPropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"), Some(windows::Win32::Foundation::HANDLE(1 as *mut _)));
             } else {
-                let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(hwnd, w!("NRG_POPUP_DISMISS_FOCUS"));
+                let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"));
             }
         } else {
-            let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(hwnd, w!("NRG_POPUP_WINDOW"));
-            let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(hwnd, w!("NRG_POPUP_DISMISS_FOCUS"));
+            let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(hwnd, w!("NATIVE_GUI_POPUP_WINDOW"));
+            let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"));
         }
     }
 
@@ -288,14 +288,14 @@ mod tests {
         assert!(!caps.show_slide);
 
         // Env override forces typed refusal
-        std::env::set_var("NRG_DISABLE_EXTENDED_WINDOWS", "1");
+        std::env::set_var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS", "1");
         assert_eq!(window_capabilities(), WindowCapabilities::none());
-        std::env::remove_var("NRG_DISABLE_EXTENDED_WINDOWS");
+        std::env::remove_var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS");
     }
 
     #[test]
     fn test_win32_backend_window_options_rejection() {
-        let mut backend = Win32Backend::new("NrgTestWinOptRej").expect("backend");
+        let mut backend = Win32Backend::new("NativeGuiTestWinOptRej").expect("backend");
 
         // 1. Unknown widget returns WidgetNotFound
         let unknown_id = WidgetId(8881);
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn test_win32_backend_window_options_application_and_readback() {
-        let mut backend = Win32Backend::new("NrgTestWinOptApp").expect("backend");
+        let mut backend = Win32Backend::new("NativeGuiTestWinOptApp").expect("backend");
 
         let win_id = WidgetId(8883);
         let win_spec = WidgetSpec::new(win_id, WidgetKind::Window);
@@ -347,7 +347,7 @@ mod tests {
 
     #[test]
     fn test_win32_backend_transient_popup_lifecycle_and_owner_close() {
-        let mut backend = Win32Backend::new("NrgTestWinPopup").expect("backend");
+        let mut backend = Win32Backend::new("NativeGuiTestWinPopup").expect("backend");
 
         let owner_id = WidgetId(8884);
         let owner_spec = WidgetSpec::new(owner_id, WidgetKind::Window);
@@ -388,7 +388,7 @@ mod tests {
 
     #[test]
     fn test_win32_ui_contract_windowing() {
-        let backend = Win32Backend::new("NrgTestUiWin").expect("backend");
+        let backend = Win32Backend::new("NativeGuiTestUiWin").expect("backend");
         let mut ui = Ui::new(backend);
 
         let win = ui.create(WidgetKind::Window, Some("Window Contract")).expect("create");

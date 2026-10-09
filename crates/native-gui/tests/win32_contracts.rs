@@ -125,10 +125,10 @@ fn win32_system_tray_contract() {
 
     // Phase 1: the capability gate refuses cleanly when the tray is disabled,
     // and reports the same typed error name the GTK backend uses for its gate.
-    std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", "1");
+    std::env::set_var("NATIVE_GUI_DISABLE_SYSTEM_TRAY", "1");
     assert!(!Win32Backend::tray_icon_supported());
     let refused = ui.create_tray_icon("Disabled");
-    std::env::remove_var("NRG_DISABLE_SYSTEM_TRAY");
+    std::env::remove_var("NATIVE_GUI_DISABLE_SYSTEM_TRAY");
     assert_eq!(
         refused,
         Err(GuiError::UnsupportedCapability(
@@ -142,14 +142,14 @@ fn win32_system_tray_contract() {
     // rejected with the contract's typed dimension error, before any shell
     // call is made. The capability override keeps this phase independent of a
     // running notification area.
-    std::env::set_var("NRG_FORCE_SYSTEM_TRAY", "1");
+    std::env::set_var("NATIVE_GUI_FORCE_SYSTEM_TRAY", "1");
     let invalid_icon = TrayIconSpec::new(TrayIconId(7), "bytes").with_icon_bytes(vec![1, 2, 3]);
     assert_eq!(
         ui.backend_mut().create_tray_icon(&invalid_icon),
         Err(GuiError::Backend("Invalid tray icon dimensions".to_owned()))
     );
     assert_eq!(ui.backend().tray_icon_count(), 0);
-    std::env::remove_var("NRG_FORCE_SYSTEM_TRAY");
+    std::env::remove_var("NATIVE_GUI_FORCE_SYSTEM_TRAY");
 
     // Phase 3: on a host with a notification area, the full lifecycle mirrors
     // the shared Ui spec into the native record. A shell-less host is allowed

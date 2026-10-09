@@ -696,7 +696,7 @@ mod tests {
     fn save_and_load_round_trip_a_design() {
         let (mut shell, _) = shell_with_button();
         let path = std::env::temp_dir().join(format!(
-            "ngrs-shell-test-{}.ngrs-design.json",
+            "native-gui-shell-test-{}.native-gui-design.json",
             std::process::id()
         ));
         shell.save_to(&path).expect("save");
@@ -731,7 +731,7 @@ mod tests {
         // to share `z: 0`, which made `json::save` — and therefore Save and the
         // journal — refuse the document.
         let path = std::env::temp_dir().join(format!(
-            "ngrs-shell-stack-{}.ngrs-design.json",
+            "native-gui-shell-stack-{}.native-gui-design.json",
             std::process::id()
         ));
         shell.save_to(&path).expect("two sibling placements save");
@@ -750,7 +750,7 @@ mod tests {
 
         // Save is the dirty baseline.
         let path = std::env::temp_dir().join(format!(
-            "ngrs-shell-dirty-{}.ngrs-design.json",
+            "native-gui-shell-dirty-{}.native-gui-design.json",
             std::process::id()
         ));
         shell.save_to(&path).expect("save");
