@@ -61,13 +61,13 @@ EXAMPLES_INDEX_SECTION = "## Authoring styles: before and after"
 
 MAIN_RS = Path("starter-template/src/main.rs")
 MANIFEST = Path("starter-template/Cargo.toml")
-NATIVE_GUI_GIT_URL = "https://github.com/chrisliebert/nrg"
+NATIVE_GUI_GIT_URL = "https://github.com/chrisliebert/native-gui-rs"
 TUTORIAL = Path("docs/guides/tutorial.md")
 COOKBOOK = Path("docs/guides/cookbook.md")
 EXAMPLES_INDEX = Path("docs/examples-index.md")
 
 DEPENDENCY_PIN = re.compile(
-    r'^(?P<pkg>native-gui-rs|nrg)\s*=\s*\{(?P<body>[^}]+)\}',
+    r'^(?P<pkg>native-gui|native-gui-rs|nrg)\s*=\s*\{(?P<body>[^}]+)\}',
     re.MULTILINE,
 )
 
@@ -95,7 +95,7 @@ def scan_entry_point(text: str) -> list[str]:
         if pattern in text:
             issues.append(f"{MAIN_RS}: app core contains {label}")
     if (
-        "use nrg::prelude::*;" not in text
+        "use native_gui::prelude::*;" not in text
         and "use nrg::prelude::*;" not in text
     ):
         issues.append(f"{MAIN_RS}: entry point does not use the DX-008 prelude")
@@ -148,16 +148,16 @@ def scan_manifest(text: str) -> list[str]:
         manifest = tomllib.loads(text)
     except tomllib.TOMLDecodeError as err:
         return [f"{MANIFEST}: invalid TOML: {err}"]
-    dep = manifest.get("dependencies", {}).get("nrg")
+    dep = manifest.get("dependencies", {}).get("native-gui") or manifest.get("dependencies", {}).get("nrg")
     if not isinstance(dep, dict):
-        return [f"{MANIFEST}: nrg must use the GitHub dependency, not a crates.io version"]
+        return [f"{MANIFEST}: native-gui must use the GitHub dependency, not a crates.io version"]
     issues: list[str] = []
     if "version" in dep or "registry" in dep:
-        issues.append(f"{MANIFEST}: nrg is unpublished; remove the crates.io version/registry requirement")
+        issues.append(f"{MANIFEST}: native-gui is unpublished; remove the crates.io version/registry requirement")
     if dep.get("git") != NATIVE_GUI_GIT_URL or "path" in dep:
-        issues.append(f"{MANIFEST}: nrg must use git = \"{NATIVE_GUI_GIT_URL}\"")
+        issues.append(f"{MANIFEST}: native-gui must use git = \"{NATIVE_GUI_GIT_URL}\"")
     if dep.get("default-features") is not False:
-        issues.append(f"{MANIFEST}: nrg must set default-features = false")
+        issues.append(f"{MANIFEST}: native-gui must set default-features = false")
     return issues
 
 
@@ -167,18 +167,15 @@ def render_manifest(text: str, repo_root: Path) -> str:
         parsed_toml = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
         parsed_toml = {}
-    if "native-gui-rs" not in parsed_toml.get("dependencies", {}):
+    if "native-gui" not in parsed_toml.get("dependencies", {}) and "native-gui-rs" not in parsed_toml.get("dependencies", {}):
         issues = scan_manifest(text)
         if issues:
             raise ValueError(" / ".join(issues))
     rendered = text.replace(PROJECT_PLACEHOLDER, PROJECT_NAME)
 
     def local_dependency(pkg: str, dep: dict) -> dict:
-        if pkg == "nrg":
-            target_path = Path(repo_root) / "crates" / "nrg"
-        else:
-            facade_dir = Path(repo_root) / "crates" / "nrg"
-            target_path = facade_dir if facade_dir.is_dir() else Path(repo_root) / "crates" / "nrg"
+        facade_dir = Path(repo_root) / "crates" / "native-gui"
+        target_path = facade_dir if facade_dir.is_dir() else Path(repo_root) / "crates" / "nrg"
         return {
             "path": target_path.resolve().as_posix(),
             **{
@@ -219,7 +216,7 @@ def render_manifest(text: str, repo_root: Path) -> str:
         return f"[dependencies.{pkg}]\n{body}\n\n"
 
     return re.sub(
-        r"^\[dependencies\.(?P<pkg>native-gui-rs|nrg)\][^\S\n]*\n"
+        r"^\[dependencies\.(?P<pkg>native-gui|native-gui-rs|nrg)\][^\S\n]*\n"
         r"(?P<body>.*?)(?=^\[|\Z)",
         _replace_table,
         rendered,
