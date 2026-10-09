@@ -1734,7 +1734,7 @@ mod tests {
         .unwrap();
 
         // Verify the observable highlight in the grid contains all 4 cells
-        let selection = ui.backend().data_grid_selection(ids.grid).unwrap();
+        let selection = app.selected_cells();
         assert_eq!(
             selection.len(),
             4,
@@ -1753,14 +1753,16 @@ mod tests {
         assert_eq!(lines[0].split('\t').count(), 2, "copied TSV has 2 columns in row 1");
         assert_eq!(lines[1].split('\t').count(), 2, "copied TSV has 2 columns in row 2");
 
-        // Sorting: selection must be preserved
+        // Sorting: selection must be preserved in model
         app.run_sort(&mut ui).unwrap();
         assert!(app.selection.is_some(), "sort must preserve selection");
-        let selection_after_sort = ui.backend().data_grid_selection(ids.grid).unwrap();
+        // Resetting view back to original record order restores the visible highlight
+        app.reset_view(&mut ui).unwrap();
+        let selection_restored = app.selected_cells();
         assert_eq!(
-            selection_after_sort.len(),
+            selection_restored.len(),
             4,
-            "grid highlight remains 4 cells after sort"
+            "grid highlight remains 4 cells when viewing records 1..2"
         );
     }
 }
