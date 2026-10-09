@@ -1,0 +1,174 @@
+{
+  "features": [
+    {
+      "feature": "gui_widget_alert_dialog",
+      "screenshot": "screenshots/linux/widgets/gui_widget_alert_dialog.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_background_colors",
+      "screenshot": "screenshots/linux/widgets/gui_widget_background_colors.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_button",
+      "screenshot": "screenshots/linux/widgets/gui_widget_button.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_calendar",
+      "screenshot": "screenshots/linux/widgets/gui_widget_calendar.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_checkbox",
+      "screenshot": "screenshots/linux/widgets/gui_widget_checkbox.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_color_dialog",
+      "screenshot": "screenshots/linux/widgets/gui_widget_color_dialog.png",
+      "status": "pending"
+    },
+    {
+      "feature": "gui_widget_combo_box",
+      "screenshot": "screenshots/linux/widgets/gui_widget_combo_box.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_container",
+      "screenshot": "screenshots/linux/widgets/gui_widget_container.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_container_directions",
+      "screenshot": "screenshots/linux/widgets/gui_widget_container_directions.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_container_scroll",
+      "screenshot": "screenshots/linux/widgets/gui_widget_container_scroll.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_data_grid",
+      "screenshot": "screenshots/linux/widgets/gui_widget_data_grid.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_data_list",
+      "screenshot": "screenshots/linux/widgets/gui_widget_data_list.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_date_picker",
+      "screenshot": "screenshots/linux/widgets/gui_widget_date_picker.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_file_chooser_dialog",
+      "screenshot": "screenshots/linux/widgets/gui_widget_file_chooser_dialog.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_font_dialog",
+      "screenshot": "screenshots/linux/widgets/gui_widget_font_dialog.png",
+      "status": "pending"
+    },
+    {
+      "feature": "gui_widget_group_box",
+      "screenshot": "screenshots/linux/widgets/gui_widget_group_box.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_image",
+      "screenshot": "screenshots/linux/widgets/gui_widget_image.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_label",
+      "screenshot": "screenshots/linux/widgets/gui_widget_label.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_link_label",
+      "screenshot": "screenshots/linux/widgets/gui_widget_link_label.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_list_view",
+      "screenshot": "screenshots/linux/widgets/gui_widget_list_view.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_progress_bar",
+      "screenshot": "screenshots/linux/widgets/gui_widget_progress_bar.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_radio_button",
+      "screenshot": "screenshots/linux/widgets/gui_widget_radio_button.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_separator",
+      "screenshot": "screenshots/linux/widgets/gui_widget_separator.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_slider",
+      "screenshot": "screenshots/linux/widgets/gui_widget_slider.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_spin_box",
+      "screenshot": "screenshots/linux/widgets/gui_widget_spin_box.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_split_pane",
+      "screenshot": "screenshots/linux/widgets/gui_widget_split_pane.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_tabs",
+      "screenshot": "screenshots/linux/widgets/gui_widget_tabs.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_text_area",
+      "screenshot": "screenshots/linux/widgets/gui_widget_text_area.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_text_input",
+      "screenshot": "screenshots/linux/widgets/gui_widget_text_input.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_theme",
+      "screenshot": "screenshots/linux/widgets/gui_widget_theme.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_toolbar",
+      "screenshot": "screenshots/linux/widgets/gui_widget_toolbar.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_tree_view",
+      "screenshot": "screenshots/linux/widgets/gui_widget_tree_view.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_vulkan_canvas",
+      "screenshot": "screenshots/linux/widgets/gui_widget_vulkan_canvas.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_window",
+      "screenshot": "screenshots/linux/widgets/gui_widget_window.png",
+      "status": "captured"
+    }
+  ]
+}
