@@ -408,9 +408,9 @@ mod tests {
         write(&path, &snapshot).expect("write");
 
         let source = std::fs::read_to_string(&path).expect("read");
-        assert!(source.contains("\"native-gui-design-journal\""));
+        assert!(source.contains("\"ngrs-design-journal\""));
         assert!(source.contains("\"version\": 1"));
-        assert!(source.contains("\"native-gui-design\""));
+        assert!(source.contains("\"ngrs-design\""));
 
         let recovery = read(&path).expect("recovery");
         assert!(!recovery.from_backup);
