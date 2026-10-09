@@ -1,4 +1,4 @@
-# Content-mass shrink guard allowlist (scripts/check_content_shrink.py -- B-888)
+﻿# Content-mass shrink guard allowlist (scripts/check_content_shrink.py -- B-888)
 #
 # One incident per line:  <commit-sha>  <reason>
 #
@@ -48,3 +48,4 @@ aa706015d crates/nrg/tests/gtk_contracts.rs 2026-10-05 wave-28 triage: deliberat
 731e020e3 docs/backlog.md 2026-10-07 repaired coordination loss: commit dropped the wave-29 recovery handoff and wave-30 reservations (-47/+9); a34f1447 restored the section. Read-only comparison against 731e020e^ confirms all 36 nonblank dispatch/recovery source lines are present. This records a repaired incident, not approval to delete live coordination.
 a452c111b crates/nrg-win32/src/lib.rs 2026-10-07 incident 13: crates/nrg-win32/src/lib.rs truncated in commit (11582 lines); restored to 24044 lines and committed in a6390a6a via recover_worktree.py
 a452c111b crates/nrg-gtk/src/lib.rs 2026-10-07 incident 13: crates/nrg-gtk/src/lib.rs truncated in commit (12222 lines); restored to 13530 lines and committed in a6390a6a via recover_worktree.py
+efc01aa52  2026-10-09 reviewed rename (docs + crate internals): 'refactor(docs): replace nrg abbreviation with native-gui in filenames' — legitimate mass rename, files restored to correct size from ae07a14b8; recorded so guard fails only on NEW damage
