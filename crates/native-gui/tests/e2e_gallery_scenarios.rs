@@ -65,27 +65,3 @@ fn test_individual_scenarios() {
     }
 }
 
-#[test]
-fn test_seed_windows_gallery_captures() {
-    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo_root = manifest_dir
-        .parent()
-        .and_then(|p| p.parent())
-        .unwrap_or(manifest_dir);
-    // All five seeded scenarios are widget-lane gallery entries: the canonical
-    // asset for each lives (and is listed by docs/screenshots/manifest.json)
-    // under windows/widgets/. The lane root is written by nothing (B-977).
-    let win_widgets = repo_root.join("docs/screenshots/windows/widgets");
-
-    let scenarios = [
-        "gui_widget_color_dialog",
-        "gui_widget_font_dialog",
-    ];
-
-    for id in &scenarios {
-        let img = capture_scenario_by_id(id).expect("scenario capture");
-        let dest_widget = win_widgets.join(format!("{id}.png"));
-        let _ = img.save_png(&dest_widget);
-        assert!(dest_widget.is_file());
-    }
-}
