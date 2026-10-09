@@ -57,7 +57,7 @@ examples/mock_paint.rs              Headless automated test twin exercising 23+ 
 docs/prds/prd-paint-app.md          PRD: requirements, engine architecture, and acceptance gates
 ```
 
-This four-way partitioning mirrors the architectural ethos of `nrg`:
+This four-way partitioning mirrors the architectural ethos of `Native GUI`:
 platform-specific code is confined strictly to the outer shell, application
 behavior lives in pure-Rust data structures, and the boundary between them is
 governed by typed command pipelines and event streams.
@@ -124,7 +124,7 @@ graph TD
         CodecIO["Image Codec Adapter (image crate)"]
     end
 
-    subgraph LibraryBackend ["nrg Runtime"]
+    subgraph LibraryBackend ["Native GUI Runtime"]
         UiDispatch["Ui::dispatch_events"]
         CanvasSceneBridge["CanvasScene (Vector Retained)"]
         CanvasSurfaceBridge["CanvasSurface (Shared RGBA8 Arc)"]
@@ -179,7 +179,7 @@ mice (which emit 500 to 1,000 motion packets per second), allocating and restori
 a 3840×2160 RGBA8 bitmap (33 megabytes per frame) inside an event handler destroys
 the UI thread's frame budget.
 
-`nrg` resolves this dilemma through its **dual-tier canvas architecture**,
+`Native GUI` resolves this dilemma through its **dual-tier canvas architecture**,
 known as **"surface under, scene over"**:
 
 1. **The Lower Tier: `CanvasSurface` (Committed Document).**
@@ -279,7 +279,7 @@ their operational tradeoffs.
   core distribution (for example, Qt's QtGui image format plugins or wxWidgets'
   `wxImage` handlers).
 - **Options Evaluated:**
-  1. *Bundle Image Codecs in `nrg` Core:* Provide `Ui::load_image_file`
+  1. *Bundle Image Codecs in `Native GUI` Core:* Provide `Ui::load_image_file`
      and `Ui::save_image_file` in the primary crate.
   2. *Delegate Codecs to Optional Cargo Features:* Add a `codecs` feature flag to `Cargo.toml`.
   3. *Strict Codec Isolation:* Place codecs solely in application/example code as dev-dependencies.
@@ -329,7 +329,7 @@ $$\text{Patch Size} = (\Delta x_{\max} - \Delta x_{\min} + 1) \times (\Delta y_{
 ### Decision 4: Coordinate Space Reconciliation Across High-DPI
 
 - **Context:** Desktop operating systems scale user interfaces at fractional DPI
-  multipliers (100%, 125%, 150%, 200%). `nrg` UI layout (via Taffy) and
+  multipliers (100%, 125%, 150%, 200%). `Native GUI` UI layout (via Taffy) and
   `UiEvent::Pointer*` positions are delivered in **logical Device-Independent
   Pixels (DIPs)** at a 96-DPI baseline. However, the canvas image document is a
   fixed-resolution **physical pixel array** (e.g., an unscaled 800×600 PNG).
@@ -376,7 +376,7 @@ one pixel away from where the ink actually settles.
 ## 4. What Went Wrong (Historical War Stories)
 
 A library's architecture is shaped not only by its successes, but by the subtle,
-frustrating defects encountered during production development. The `nrg`
+frustrating defects encountered during production development. The `Native GUI`
 backlog documents several critical issues encountered while building and hardening
 the paint application and its drawing backends.
 
@@ -411,7 +411,7 @@ the paint application and its drawing backends.
   control after showing the secondary window. Because the main window had disabled
   its accelerators during modal presentation, keyboard events were swallowed silently.
 - **The Remediation:** String tables were placed behind strict mechanical hygiene
-  tests. The dialog manager in `crates/nrg-win32/src/lib.rs` was refactored to ensure
+  tests. The dialog manager in `crates/native-gui-win32/src/lib.rs` was refactored to ensure
   that modal dialog creation explicitly delegates first-responder status to the
   initial editable child widget. Furthermore, headless test scenarios in `mock_paint.rs`
   were added to assert that mnemonic shortcuts (`Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`)
@@ -486,7 +486,7 @@ choices could be improved in a future revision:
 
 ## 6. Headless Verification: The Mock Paint Twin
 
-A core architectural principle of `nrg` is that **behavioral testing must
+A core architectural principle of `Native GUI` is that **behavioral testing must
 not require a display server**. In `examples/mock_paint.rs`, the entire paint document
 lifecycle is validated using `MockBackend`.
 

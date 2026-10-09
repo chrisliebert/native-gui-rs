@@ -14,7 +14,7 @@ before you commit.
 - What "native controls" means in engineering terms.
 - The measured comparison: binary size, memory, time-to-window.
 - Where webviews and custom renderers are the right choice.
-- What nrg promises — and what it does not.
+- What Native GUI promises — and what it does not.
 
 ## The two extremes
 
@@ -56,7 +56,7 @@ ARM64, 12 logical processors, 2026-09-25):
 
 | Framework | Release exe | Time-to-window (median) | Working set |
 |---|---|---|---|
-| **nrg (Win32)** | **0.67 MiB** | **443.5 ms** | **16.34 MiB** |
+| **Native GUI (Win32)** | **0.67 MiB** | **443.5 ms** | **16.34 MiB** |
 | Tauri 2 (WebView2) | 6.70 MiB | 686.9 ms | 29.18 MiB |
 | egui 0.32 (glow) | 3.67 MiB | 1738.6 ms | 65.08 MiB |
 | iced 0.13 (wgpu) | 8.88 MiB | 2011.2 ms | 129.00 MiB |
@@ -92,7 +92,7 @@ data grid receiving high-frequency updates, you are now running a marshalling
 pipeline inside your UI thread's critical path, and JavaScript garbage collection
 enters your latency budget whether you invited it or not.
 
-In `nrg` there is no second runtime. Your application and the widget model
+In `Native GUI` there is no second runtime. Your application and the widget model
 are in the same process, in the same allocation domain, and `ui.set_text(...)` is a
 direct call into the platform's own API — a Win32 message, a GTK property, an AppKit
 selector. Chapter 26 puts numbers on the framework's own costs; the point here is
@@ -138,7 +138,7 @@ when they are missing:
 To be fair: if you are building a game UI, a node graph, a DAW timeline, or a
 visualization, custom rendering is not a compromise — it is the correct tool. The
 uncanny valley is a problem for *ordinary application surfaces*: windows, forms,
-lists, menus, dialogs. That is the surface `nrg` targets.
+lists, menus, dialogs. That is the surface `Native GUI` targets.
 
 ## What "native controls" means here
 
@@ -157,7 +157,7 @@ automatically; the platform's accessibility tree contains your controls; the
 platform's IME, clipboard, and file dialogs are one call away; and when the platform
 redesigns its look, your application inherits it for free.
 
-![Suite of native applications built with nrg](../../docs/screenshots/blog/desktop-composition.png)
+![Suite of native applications built with Native GUI](../../docs/screenshots/blog/desktop-composition.png)
 *Figure 1.2: Desktop application suite composed entirely of genuine native OS controls across different workload categories (blog/desktop-composition).*
 
 The cost is equally structural, and this book does not hide it: **three toolkits
@@ -169,7 +169,7 @@ behalf. That is what the Backend contract and the parity system (Part III) are f
 
 A fair comparison needs the other column.
 
-| Situation | Better choice than nrg |
+| Situation | Better choice than Native GUI |
 |---|---|
 | You already have a web application and want a shell | Tauri or Electron — your HTML is the product |
 | Rich text layout with complex styling is the core of the UI | The web platform's text engine is superb; a webview may earn its cost |
@@ -180,7 +180,7 @@ A fair comparison needs the other column.
 None of those rows is a flaw in this project. They are the boundary of its claim, and
 a claim without a boundary is marketing.
 
-## What nrg promises
+## What Native GUI promises
 
 The promise the rest of this book examines, in exact terms:
 
@@ -205,7 +205,7 @@ The promise the rest of this book examines, in exact terms:
 ## The name of this book
 
 The book is called *The Native Contract* because the library is, mechanically, a
-contract. `crates/nrg-core/src/ui.rs` declares a trait — `Backend` — whose methods are the promises a
+contract. `crates/native-gui-core/src/ui.rs` declares a trait — `Backend` — whose methods are the promises a
 platform implementation makes to your application: create this widget, set this
 value, deliver these events, return these native handles. Each backend signs the same
 contract; the test matrix checks who has actually kept which clause on which platform.

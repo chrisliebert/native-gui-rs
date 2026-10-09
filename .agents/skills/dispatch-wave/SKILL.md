@@ -43,10 +43,10 @@ The invariant: **no two lanes ever edit the same file.** Partition open rows by 
 
 | Lane (example) | File scope | Verification environment |
 |---|---|---|
-| L1 win32 | `crates/native-gui-win32/src/lib.rs`, Windows capture script/assets | native Windows (`cargo test`, `--features win32`) |
-| L2 gtk | `crates/native-gui-gtk/src/lib.rs`, Linux captures | WSL (`wsl.exe -d Ubuntu-24.04 bash -lc "cd /mnt/c/... && cargo check --features gtk ..."`) |
-| L3 app examples | `apps/native-gui-examples/examples/common/<app>_*.rs`, `apps/native-gui-examples/examples/gui_<app>.rs` | native default + `mock_*` walkthroughs |
-| L4 core | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui/tests/` | native all gates |
+| L1 win32 | `crates/nrg-win32/src/lib.rs`, Windows capture script/assets | native Windows (`cargo test`, `--features win32`) |
+| L2 gtk | `crates/nrg-gtk/src/lib.rs`, Linux captures | WSL (`wsl.exe -d Ubuntu-24.04 bash -lc "cd /mnt/c/... && cargo check --features gtk ..."`) |
+| L3 app examples | `apps/nrg-examples/examples/common/<app>_*.rs`, `apps/nrg-examples/examples/gui_<app>.rs` | native default + `mock_*` walkthroughs |
+| L4 core | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg/tests/` | native all gates |
 | L5 docs/book/CI | `book/**`, `.github/**`, `docs/**` prose, `Cargo.toml` (top-level version fields only) | python checkers + `git diff --check` |
 
 Rules:

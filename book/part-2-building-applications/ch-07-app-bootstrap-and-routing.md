@@ -30,7 +30,7 @@ flowchart LR
 
 *Figure 7.1: Typed routing turns normalized events into application messages; only the `Ui` setters cross back to the backend.*
 
-The `App` trait (`crates/nrg/src/app.rs`) is three methods and one enum — and every one of them earns its place:
+The `App` trait (`crates/native-gui/src/app.rs`) is three methods and one enum — and every one of them earns its place:
 
 ```rust
 pub trait App<B: Backend> {
@@ -98,7 +98,7 @@ and menu item ids in, your own message type out.
 Define your messages first — an ordinary enum, `Clone + 'static`:
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 #[derive(Clone)]
 enum Msg {
@@ -127,7 +127,7 @@ routes.on_event(window, |event| match event {            // lifecycle as a messa
 });
 ```
 
-Three semantics to internalize, each documented in `crates/nrg-core/src/routes.rs`:
+Three semantics to internalize, each documented in `crates/native-gui-core/src/routes.rs`:
 
 - **Ignore-by-default.** An event whose widget or menu id has no route — or whose
   mapper returns `None` — translates to `None` and never reaches your handler. You
@@ -162,7 +162,7 @@ fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
 
 Applications accumulate two event mechanisms: the older callback registration
 (`Ui::on_window_close`, `Ui::on_menu_item_selected`) and routes. The contract between
-them is explicit in `crates/nrg-core/src/routes.rs` and worth memorizing:
+them is explicit in `crates/native-gui-core/src/routes.rs` and worth memorizing:
 
 > Layout-root recompute and focus bookkeeping run first; then the callbacks
 > registered through `Ui::on_*`; then the event is translated. **A callback and a
@@ -205,11 +205,11 @@ already displays is not free: on real toolkits it costs a cross-boundary call an
 worse, can disturb user-visible state — resetting scroll, interrupting hover, or
 breaking an in-progress IME composition in an input.
 
-`Bindings` (DX-005, `crates/nrg-core/src/bindings.rs`) remembers the last value written per widget
+`Bindings` (DX-005, `crates/native-gui-core/src/bindings.rs`) remembers the last value written per widget
 and performs the setter only when the value actually changed:
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 let mut bindings = Bindings::new();
 
@@ -260,7 +260,7 @@ proposals* processed by your core, and write back only what the core decided —
 Every modern example begins with one line:
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 ```
 
 The prelude re-exports the day-to-day vocabulary — `Ui`, `Backend`, `WidgetKind`,
@@ -279,7 +279,7 @@ The canonical structure of a mid-sized application, combining everything in this
 chapter:
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 #[derive(Clone)]
 enum Msg { Load, SaveAs, Quit }
@@ -344,11 +344,11 @@ are this skeleton at scale.
    test without a `Ui`.
 2. Add `Bindings` to the same app and assert (with `writes()`/`skipped()`) that a
    redundant `update` pass performs zero widget writes.
-3. Read `crates/nrg-core/src/routes.rs`'s precedence section and construct a tiny scenario where a
+3. Read `crates/native-gui-core/src/routes.rs`'s precedence section and construct a tiny scenario where a
    close callback and a `WindowClosed` route both fire; order the effects in your
    handler so the callback's work is observable from the route's message.
 
-*Sources:* `crates/nrg/src/app.rs`, `crates/nrg-core/src/routes.rs`, `crates/nrg-core/src/bindings.rs`, `crates/nrg/src/prelude.rs`,
-`crates/nrg-core/src/ui.rs` (runner methods), `examples/first_app.rs`, `examples/dx_api_prototype.rs`.
+*Sources:* `crates/native-gui/src/app.rs`, `crates/native-gui-core/src/routes.rs`, `crates/native-gui-core/src/bindings.rs`, `crates/native-gui/src/prelude.rs`,
+`crates/native-gui-core/src/ui.rs` (runner methods), `examples/first_app.rs`, `examples/dx_api_prototype.rs`.
 
 **Next:** [Chapter 8 — State, Lifecycle, and Layout](ch-08-state-lifecycle-layout.md) →

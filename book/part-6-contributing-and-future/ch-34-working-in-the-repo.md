@@ -71,7 +71,7 @@ reason it exists.
    multiplies the gap; the library absorbs the fix once (Chapter 29 is the case
    study).
 6. **App examples share a backend-agnostic core** in
-   `apps/nrg-examples/examples/common/`, with thin
+   `apps/native-gui-examples/examples/common/`, with thin
    `gui_*` and `mock_*` entry points. *Why:* it is the only structure that keeps
    app logic testable and the examples representative of real library usage (Part V).
 7. **Examples must compile with default features.** CI runs `cargo check
@@ -191,25 +191,25 @@ matrix?). Style debates come last; architecture debates cite the roadmap.
 
 ### Package-aware MCP verification
 
-The [`ngrs-mcp` server](../../tools/mcp/README.md) exposes backlog coordination,
+The [`native-gui-mcp` server](../../tools/mcp/README.md) exposes backlog coordination,
 verification planning, bounded execution and pure authoring helpers. Its
 workspace-path migration (B-1065) reads examples from
-`apps/nrg-examples/examples/`, discovers the E2E driver in `crates/nrg-mock/`
-and reference suites in `apps/nrg-examples/tests/`, and routes changes by their
+`apps/native-gui-examples/examples/`, discovers the E2E driver in `crates/native-gui-mock/`
+and reference suites in `apps/native-gui-examples/tests/`, and routes changes by their
 actual crate or app paths. Retired root `src/`, `examples/` and `tests/`
 directories are not fallback resources. A missing source returns an I/O error,
 not an empty success-shaped catalog.
 
 Choose a package explicitly when reproducing a tool's output. The shared Mock
-lane includes `nrg-core`, which is outside the workspace's default members;
-example execution selects `nrg-examples`. These commands mirror the server's
+lane includes `native-gui-core`, which is outside the workspace's default members;
+example execution selects `native-gui-examples`. These commands mirror the server's
 documented lanes:
 
 ```bash
-cargo test -p nrg-core -p nrg-mock -p nrg -p nrg-examples
-cargo run -p nrg-examples --example mock_notepad
-cargo test -p nrg-mock --features e2e --lib
-cargo test -p nrg-examples --features e2e --test e2e_reference_suites
+cargo test -p native-gui-core -p native-gui-mock -p native-gui -p native-gui-examples
+cargo run -p native-gui-examples --example mock_notepad
+cargo test -p native-gui-mock --features e2e --lib
+cargo test -p native-gui-examples --features e2e --test e2e_reference_suites
 ```
 
 `verification_plan` reports host availability; it does not execute a lane.

@@ -24,7 +24,7 @@ beside ordinary controls.
 A canvas scene is a **logical drawing surface** described as data:
 
 ```rust
-use nrg::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
+use native_gui::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
 
 let mut scene = CanvasScene::new(720.0, 480.0);      // logical size
 scene.primitives.push(CanvasPrimitive::Rect {
@@ -69,7 +69,7 @@ RGBA8 buffer and paints it **beneath** the scene:
 > When replacing a raster scene dynamically (e.g., via a render thread or video decoder), the `CanvasSurface` contract guarantees that invalidation boundaries synchronize explicitly with the host OS compositor (DWM on Windows, Wayland/X11 on Linux, Quartz on macOS). Updates to the shared model generate atomic fence markers, guaranteeing visual monotonicity (no tearing) even when the UI layout thread and the render thread are heavily desynchronized.
 
 ```rust
-use nrg::CanvasSurface;
+use native_gui::CanvasSurface;
 
 let surface = CanvasSurface::from_rgba(width, height, pixels)?;  // validates size
 ui.set_canvas_surface(canvas, &surface)?;
@@ -136,7 +136,7 @@ would write:
 
 All the interesting parts — hit-testing, thresholds, snapping — are core logic with
 unit tests (the editor's `hit_test` and 3 px drag threshold live in
-`apps/nrg-builder/src/wysiwyg/`); the canvas is presentation.
+`apps/native-gui-builder/src/wysiwyg/`); the canvas is presentation.
 
 ## The GPU boundary: `VulkanCanvas`
 
@@ -157,10 +157,10 @@ ui.set_size(canvas, 640, 480)?;
 ui.attach(window, canvas)?;
 
 match ui.vulkan_canvas_handle(canvas)? {
-    nrg::VulkanCanvasHandle::Win32 { hwnd, hinstance } => { /* vk::Win32Surface */ }
-    nrg::VulkanCanvasHandle::X11 { window, display } => { /* vk::XlibSurface */ }
-    nrg::VulkanCanvasHandle::Wayland { surface, display } => { /* vk::WaylandSurface */ }
-    nrg::VulkanCanvasHandle::Mock { token } => { /* no GPU in CI */ }
+    native_gui::VulkanCanvasHandle::Win32 { hwnd, hinstance } => { /* vk::Win32Surface */ }
+    native_gui::VulkanCanvasHandle::X11 { window, display } => { /* vk::XlibSurface */ }
+    native_gui::VulkanCanvasHandle::Wayland { surface, display } => { /* vk::WaylandSurface */ }
+    native_gui::VulkanCanvasHandle::Mock { token } => { /* no GPU in CI */ }
 }
 ```
 
@@ -223,8 +223,8 @@ designed so you never pay one before you need it.
 3. Reproduce the Vulkan demo's handle match and observe the `Mock` variant: run the
    example with default features and find where the token path is taken.
 
-*Sources:* `crates/nrg-core/src/widgets.rs` (`CanvasScene`, `CanvasPrimitive`, `CanvasSurface`),
-`crates/nrg-core/src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`, `vulkan_canvas_handle`),
+*Sources:* `crates/native-gui-core/src/widgets.rs` (`CanvasScene`, `CanvasPrimitive`, `CanvasSurface`),
+`crates/native-gui-core/src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`, `vulkan_canvas_handle`),
 `examples/gui_paint.rs`, `examples/canvas_api_prototype.rs`,
 `docs/design/canvas-api-rfc.md`, `docs/prds/prd-paint-app.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `docs/quality/testing-matrix.md`,

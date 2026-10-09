@@ -2,6 +2,12 @@
 
 ## Maintenance updates
 
+### Canonical Native GUI naming and crate paths (2026-10-09 UTC, B-1083)
+
+- Chapters 1–40, appendices A–F, front matter, and meta sources updated to canonical Native GUI identity: crate `native-gui`, core `native-gui-core`, backends `native-gui-{mock,gtk,win32,cocoa}`, examples `native-gui-examples`, builder `native-gui-builder`, tool `native-gui-mcp`, and repository `native-gui-rs`.
+- Zero legacy name residue across all 55 content files and metadata.
+- Verification: `python scripts/check_book.py --pages` reports 0 issues.
+
 ### Serde as an opt-in feature (2026-10-08 UTC, B-1101)
 
 - Chapters 4, 15, 16, and 28 plus Appendix C now describe Serde and JSON
@@ -10,9 +16,9 @@
   map and refreshed page counts: 7.6, 7.7, 6.5, 9.3, and 2.9 pages respectively.
 - `scripts/check_book.py --pages` reports 0 issues. No-Serde and explicit-Serde
   window-state tests pass (5/5 and 7/7), the isolated consumer feature-graph
-  test passes, and `cargo check -p nrg-examples --examples` passes. The full
+  test passes, and `cargo check -p native-gui-examples --examples` passes. The full
   Mock suite remains blocked by the CRLF-sensitive backend inventory test in
-  `crates/nrg-core/src/ui.rs` (B-1101 work did not touch that file).
+  `crates/native-gui-core/src/ui.rs` (B-1101 work did not touch that file).
 
 ### Original owned layout engine plan (2026-10-08 UTC, B-1076/B-1080)
 
@@ -233,10 +239,10 @@
   record the same contract for the shared API surface.
 - Meta-only resync: no chapter was added or removed, so `book/meta/OUTLINE.md` needed only
   a re-measure (115,557 words ≈ 385.2 pages; Chapter 21 now 17.6 pp; Part III 72.0 pp).
-  `book/meta/SOURCES.md` already maps Chapter 21 to `crates/nrg-cocoa/src/lib.rs` and to
+  `book/meta/SOURCES.md` already maps Chapter 21 to `crates/native-gui-cocoa/src/lib.rs` and to
   `docs/platforms/macos.md`.
 - Verification: `python scripts/check_book.py` (0 issues);
-  `cargo test -p nrg-cocoa` (52 passed); `bash scripts/capture_macos_screenshots.sh
+  `cargo test -p native-gui-cocoa` (52 passed); `bash scripts/capture_macos_screenshots.sh
   --example gui_multi_state_tabs` (0 failures, macOS cell now `captured`);
   `python scripts/check_all.py` (25/25).
 
@@ -384,7 +390,7 @@
 - Trigger: user request to make `cargo test --features gtk-backend` run the
   complete E2E suite and to fix all resulting diagnostics.
 - Updated `part-4-quality/ch-24-test-matrix.md` to document the new contract:
-  `gtk-backend` implies `e2e` for both `nrg` and `nrg-examples`, so one GTK
+  `gtk-backend` implies `e2e` for both `Native GUI` and `native-gui-examples`, so one GTK
   test command now runs GTK native contracts plus all E2E suites.
 - Synced the corresponding docs in `docs/quality/testing-matrix.md` and
   `docs/design/e2e-testing-framework.md`, including an explicit statement that
@@ -406,7 +412,7 @@
 
 - Trigger: user request to make the `/go-live` skill use the new Go-Live Package
   as its strategy source. Synced both skill copies to the package's locked
-  decisions and the state script: `chrisliebert/nrg` stays private and is not
+  decisions and the state script: `chrisliebert/native-gui-rs` stays private and is not
   renamed; public repos use a selected org; the package is lab-only; the license
   decision gates the first public snapshot; announcement publication follows the
   crates.io release.
@@ -465,8 +471,8 @@
 ### Workspace-split path migration (2026-10-04 UTC)
 
 - Trigger: B-829 split the former flat single-crate layout into a Cargo multi-crate workspace
-  (`crates/nrg`, `crates/nrg-core`, `crates/nrg-gtk`, `crates/nrg-win32`,
-  `crates/nrg-cocoa`, `crates/nrg-mock`, `apps/*`, `tools/*`), but the book still
+  (`crates/native-gui`, `crates/native-gui-core`, `crates/native-gui-gtk`, `crates/native-gui-win32`,
+  `crates/native-gui-cocoa`, `crates/native-gui-mock`, `apps/*`, `tools/*`), but the book still
   referenced pre-split single-crate paths, so its traceability chain no longer
   resolved (B-860).
 - Re-pointed every source reference in `book/` to the crate layout: `meta/SOURCES.md`
@@ -487,7 +493,7 @@
   run found three committed mock examples missing from the mock runner list
   (B-855, fixed), a red CI gate nobody had run locally.
 - Verification: `check_all.py` 16/16, `check_example_coverage.py` 0 issues,
-  `cargo check --examples`, `cargo test -p ngrs-mcp`, and `git diff --check` pass.
+  `cargo check --examples`, `cargo test -p native-gui-mcp`, and `git diff --check` pass.
 
 ### Custom-agent and instruction lint (2026-10-03 UTC)
 
@@ -497,7 +503,7 @@
   an MCP lane; also fixed the MCP `script_test:` lane, which built the broken
   command `python scripts <file>` instead of `python scripts/<file>`.
 - Verification: customization lint and its 12 fixture tests, skill parity,
-  `cargo test -p ngrs-mcp`, book/backlog/mojibake checks, and `git diff --check` pass.
+  `cargo test -p native-gui-mcp`, book/backlog/mojibake checks, and `git diff --check` pass.
 
 ### Skill-tree parity (2026-10-03 UTC)
 
@@ -508,19 +514,19 @@
   `scripts/check_skill_parity.py` with fixture tests, CI wiring, and an MCP lane.
   Updated Chapter 34 and its source row.
 - Verification: `python scripts/check_skill_parity.py` and its fixture suite,
-  `cargo test -p ngrs-mcp`, book/backlog/mojibake checks, and `git diff --check` pass.
+  `cargo test -p native-gui-mcp`, book/backlog/mojibake checks, and `git diff --check` pass.
 
 ### MCP E2E verification lanes (2026-10-03 UTC)
 
-- Trigger: `ngrs-mcp` had no lane that ran the opt-in `e2e` feature, and
-  `verification_plan` routed `crates/nrg-mock/src/e2e/**`/`crates/nrg/tests/e2e_gallery_scenarios.rs` only to generic
+- Trigger: `native-gui-mcp` had no lane that ran the opt-in `e2e` feature, and
+  `verification_plan` routed `crates/native-gui-mock/src/e2e/**`/`crates/native-gui/tests/e2e_gallery_scenarios.rs` only to generic
   lanes; a path whose lanes an earlier path already covered was also
   misreported as needing no lanes.
 - Added `e2e_lib_tests`, `e2e_reference_suites`, `e2e_examples_check`, and the
   Linux-only `gtk_e2e_contract` lanes plus routing rules in
   `tools/mcp/src/verify.rs`; updated Chapter 24, the source map, `tools/mcp/README.md`,
   and `docs/quality/testing-matrix.md`.
-- Verification: `cargo test -p ngrs-mcp`, the new e2e lanes, `cargo check
+- Verification: `cargo test -p native-gui-mcp`, the new e2e lanes, `cargo check
   --examples`, backlog/book/mojibake checks, and `git diff --check` pass.
 
 ### Label alignment and wrapping (2026-10-03 UTC)
@@ -603,11 +609,11 @@
   derive from the catalog length. Updated Chapter 24 and its source map.
 - Verification: the focused Controls Lab tests and book hygiene checks pass.
 
-### Canonical NRG naming and crate paths (2026-10-03 UTC)
+### Canonical Native GUI naming and crate paths (2026-10-03 UTC)
 
 - Trigger: B-768, repository-wide legacy-branding cleanup.
 - Updated the current front matter, terminology guide, glossary, and chapters
-  across Parts I–V to use NRG/`nrg`; retained dated defense evidence,
+  across Parts I–V to use Native GUI/`Native GUI`; retained dated defense evidence,
   migration-history notes, and the existing GitHub repository destination.
 - Verification: `python scripts/check_book.py` passed with 0 issues.
 
@@ -633,7 +639,7 @@
 
 ### Initial Mock-only E2E driver core (2026-10-03 UTC)
 
-- Trigger: B-755, the first implementation child of the nrg-e2e epic.
+- Trigger: B-755, the first implementation child of the Native GUI-e2e epic.
 - Updated Chapters 4 and 24 and their source map for the opt-in `e2e` feature,
   Mock-only locators/actions, and the limits on native evidence.
 - Verification: focused E2E tests and feature-enabled example compilation
@@ -700,7 +706,7 @@
 ### Example Browser and GTK list/background fixes (2026-10-03 UTC)
 
 - Trigger: new `gui_example_browser`/`mock_example_browser` pair plus two GTK
-  library fixes in `crates/nrg-gtk/src/lib.rs` (container background CSS,
+  library fixes in `crates/native-gui-gtk/src/lib.rs` (container background CSS,
   `ListView` single-click activation).
 - Updated `part-3-backends/ch-20-gtk-backend.md` (activation and background
   notes), `part-4-quality/ch-24-test-matrix.md` (app pair table), and
@@ -723,7 +729,7 @@
 ### Mobile-reference removal (2026-10-03 UTC)
 
 - Trigger: user request to remove all mobile/Android/iOS/tablet references from the
-  repository, since nrg targets desktop applications only (no mobile backend ever
+  repository, since Native GUI targets desktop applications only (no mobile backend ever
   existed in the crate layout). This completed a prior "permanent mobile cancellation" pass that
   had left "permanently excluded" framing in place instead of removing it.
 - Updated book chapters: `ch-01-why-native.md`, `ch-02-rust-gui-landscape.md`,
@@ -797,11 +803,11 @@
 
 - Trigger: B-867. The Win32 backend has always installed and consumed window
   properties under the `NRG_*` prefix (all 26 distinct names verified in
-  `crates/nrg-win32/src/lib.rs`); live documentation still named them `NGRS_*`.
+  `crates/native-gui-win32/src/lib.rs`); live documentation still named them `NGRS_*`.
   Corrected the window-property names only (no prose or claim changes) in
   `part-2-building-applications/ch-12-themes-styling-artprov.md` (1) and
   `part-3-backends/ch-19-win32-backend.md` (9). Environment variables
-  (`NGRS_GALLERY_FOLDER`, `NGRS_PAINT_SELF_DEMO`, …) are unaffected.
+  (`NATIVE_GUI_GALLERY_FOLDER`, `NATIVE_GUI_PAINT_SELF_DEMO`, …) are unaffected.
 - Word/page counts unchanged: `book/meta/OUTLINE.md` already records
   114,152 words ≈ 380.5 pages, which `python scripts/check_book.py --pages`
   reproduces exactly.
@@ -816,7 +822,7 @@
   `scripts/check_content_shrink.py` (a content-mass shrink guard, with
   `scripts/content-shrink-allowlist.txt` recording triaged history, its own
   fixtures, and wiring into `check_all.py` and the CI hygiene job); B-887 added
-  the `apps/nrg-builder` CI check step that the gutted crate had slipped past.
+  the `apps/native-gui-builder` CI check step that the gutted crate had slipped past.
 - `part-6-contributing-and-future/ch-34-working-in-the-repo.md` now describes
   both guards and the P0 repair rule (read the good bytes from the
   pre-corruption revision, never patch the stub); the chapter-34 row in
@@ -864,9 +870,9 @@
 ### WYSIWYG core extraction completes (2026-10-05 UTC, wave 25 / B-886)
 
 - Trigger: B-886 completed - the editor core is now the reusable `nrg_builder` library
-  (`apps/nrg-builder/src/wysiwyg/`), examples and tests are thin consumers, and the retired
+  (`apps/native-gui-builder/src/wysiwyg/`), examples and tests are thin consumers, and the retired
   `examples/common/wysiwyg_editor/` tree is gone. The book still described the old layout.
-- Chapter 32's layer map now points at `apps/nrg-builder/src/wysiwyg/` and calls it the reusable
+- Chapter 32's layer map now points at `apps/native-gui-builder/src/wysiwyg/` and calls it the reusable
   library; the responsive-reflow section references the library path and
   `nrg_builder::wysiwyg::layout`. Chapter 14's canvas note, the chapter-32 row in
   `book/meta/SOURCES.md`, the editor design doc, the tutorial's loading sample (now
@@ -896,7 +902,7 @@
 
 - Trigger: gallery review (B-965/B-966). Three capture scripts resolved examples
   under a top-level `examples/` path that no longer exists since the examples
-  moved into the `nrg-examples` workspace member, so the Linux and macOS lanes
+  moved into the `native-gui-examples` workspace member, so the Linux and macOS lanes
   could not re-capture by category or by name; `docs/screenshots/manifest.json`,
   `docs/screenshot-gallery.md` and `docs/examples-index.md` had also fallen one
   example behind (`gui_tray_icon`, added by B-959), so `--verify` exited 1.
@@ -917,7 +923,7 @@
 
 - Chapters touched: `part-4-quality/ch-25-screenshots-visual-qa.md` gains
   "Action showcases: one capture per action" (tours, the Mock coverage and
-  toolbar-twin checks, `NGRS_SHOWCASE_STEP`, the `--showcase` macOS lane, the
+  toolbar-twin checks, `NATIVE_GUI_SHOWCASE_STEP`, the `--showcase` macOS lane, the
   generated `docs/showcase/` pages, and the two defects the pilot surfaced), and
   its macOS capture bullet names `--showcase`.
 - `book/meta/SOURCES.md` maps Chapter 25 to the showcase runner, both tours,

@@ -73,7 +73,7 @@ sample images inside the private profile rather than reusing persisted ratings.
 These are capture fixtures, not changes to normal application persistence.
 
 Batch Renamer uses three synthetic regular files from the private profile and
-an explicit `NGRS_BATCH_RENAMER_FOLDER` override. The fixture produces only a
+an explicit `NATIVE_GUI_BATCH_RENAMER_FOLDER` override. The fixture produces only a
 preview; Apply remains blocked by B-739. The designer preview driver uses
 window-relative coordinates and the current Templates menu row. A requested
 preview that fails to open or capture now fails the batch, rather than
@@ -83,7 +83,7 @@ Use a noncanonical output directory for a scoped review:
 
 ```bash
 bash scripts/capture_linux_screenshots.sh \
-  --example gui_file_manager gui_todo_board --output-dir /tmp/nrg-capture-review
+  --example gui_file_manager gui_todo_board --output-dir /tmp/native-gui-capture-review
 bash scripts/capture_linux_screenshots_test.sh
 ```
 
@@ -175,7 +175,7 @@ the pixels an application uploaded. The paint app's CanvasSurface lane (`PA-101c
 bash scripts/capture_linux_canvas_surface_evidence.sh
 ```
 
-Under Xvfb the script runs the deterministic `NGRS_PAINT_SELF_DEMO` fixture, locates
+Under Xvfb the script runs the deterministic `NATIVE_GUI_PAINT_SELF_DEMO` fixture, locates
 the canvas from the self-demo stroke's exact-colour component, compares a
 diagonal-free region against the source asset **pixel for pixel** (a stray editor
 grid, a scaled blit, or a stale surface fails the match), clicks a known image pixel
@@ -261,7 +261,7 @@ The same tour is used in three places:
 | Consumer | What it does |
 |---|---|
 | `tests/showcase_tours.rs` (Mock, L2) | Replays every step, checks its expected text, fails when a menu item, button, or file chooser has no step, and checks that toolbar buttons duplicating a menu command (*twins*) leave identical visible state |
-| Native binaries (L3) | `NGRS_SHOWCASE_LIST=1` prints the step ids; `NGRS_SHOWCASE_STEP=<id>` starts the app already in that step's result state |
+| Native binaries (L3) | `NATIVE_GUI_SHOWCASE_LIST=1` prints the step ids; `NATIVE_GUI_SHOWCASE_STEP=<id>` starts the app already in that step's result state |
 | `capture_macos_screenshots.sh --showcase` | Launches each step and captures it into `docs/screenshots/macos/showcase/<app>/<step>.png` |
 
 The coverage check is what keeps the documentation complete. Adding a menu item

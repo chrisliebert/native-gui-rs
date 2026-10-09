@@ -1,6 +1,6 @@
 ---
 name: test-matrix
-description: 'Figure out and run the Native GUI test matrix for the current platform, then decide the next testing action — all without asking the user. Use for "what should I test next", "run the test matrix", platform/backend detection, Mock/GTK/Win32/Cocoa coverage, test levels L0-L4, CI parity, or deciding the next course of action after a change.'
+description: 'Figure out and run the nrg test matrix for the current platform, then decide the next testing action — all without asking the user. Use for "what should I test next", "run the test matrix", platform/backend detection, Mock/GTK/Win32/Cocoa coverage, test levels L0-L4, CI parity, or deciding the next course of action after a change.'
 argument-hint: '(none — auto-detects platform)'
 ---
 
@@ -60,7 +60,7 @@ if command -v nextest >/dev/null 2>&1; then RUNNER="cargo nextest run --profile 
 
 Stop at the first failure and record it; do not ask before continuing.
 
-The same rules are encoded as data in `native-gui-mcp`: `verification_plan {changed_paths}` returns the applicable lanes for a change set and `run_lane`/`example_run`/`gallery_verify` run them with capped output (`cargo run -p native-gui-mcp -- --tool verification_plan --args-file plan.json`). The commands below stay the source of truth.
+The same rules are encoded as data in `ngrs-mcp`: `verification_plan {changed_paths}` returns the applicable lanes for a change set and `run_lane`/`example_run`/`gallery_verify` run them with capped output (`cargo run -p ngrs-mcp -- --tool verification_plan --args-file plan.json`). The commands below stay the source of truth.
 
 **Mock cell (all OSes)**
 1. `$RUNNER` — L1+L2 (Mock backend; works headless). No feature flag.

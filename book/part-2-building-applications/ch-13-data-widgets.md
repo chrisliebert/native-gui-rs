@@ -81,10 +81,10 @@ real-app adoption in the file manager and photo gallery (`B-571`).
 `TreeView` content is hierarchical:
 
 ```rust
-use nrg::TreeItem;
+use native_gui::TreeItem;
 
 let tree = TreeItem::new("Projects")
-    .with_child(TreeItem::new("nrg").with_child(TreeItem::new("src")))
+    .with_child(TreeItem::new("Native GUI").with_child(TreeItem::new("src")))
     .with_child(TreeItem::new("notes"));
 
 ui.set_tree_items(tree_view, &[tree])?;
@@ -173,7 +173,7 @@ including computed totals. Empty selections and clipboard errors produce a
 status message without overwriting the selection line.
 
 > **Platform note.** GTK mouse gestures and exact clipboard text are verified by
-> the ignored X11 test in `apps/nrg-examples/tests/spreadsheet_selection.rs` (run explicitly under
+> the ignored X11 test in `apps/native-gui-examples/tests/spreadsheet_selection.rs` (run explicitly under
 > Xvfb with xdotool). Win32 is cross-target compile-checked on Linux; its native
 > runtime check remains a Windows-host task. Cocoa still selects whole rows and
 > the shell says so rather than presenting row highlights as cell selection
@@ -411,9 +411,9 @@ all, and the shell's half is three lines that cannot go wrong quietly.
    dispatch one no-op event pass, and assert zero. Then find one place where the
    example currently violates it and fix it.
 
-*Sources:* `crates/nrg-core/src/widgets.rs` (`TreeItem`, `DataGridModel`, `GridCell*`),
-`crates/nrg-core/src/ui.rs` (content/selection/drag APIs), `examples/common/data_grid_demo.rs`,
+*Sources:* `crates/native-gui-core/src/widgets.rs` (`TreeItem`, `DataGridModel`, `GridCell*`),
+`crates/native-gui-core/src/ui.rs` (content/selection/drag APIs), `examples/common/data_grid_demo.rs`,
 `examples/common/file_manager_core.rs`, `examples/gui_widget_data_grid.rs`,
-`examples/common/csv_editor/**`, `apps/nrg-examples/tests/csv_interaction.rs`.
+`examples/common/csv_editor/**`, `apps/native-gui-examples/tests/csv_interaction.rs`.
 
 **Next:** [Chapter 14 — Canvas, Surfaces, and Custom Painting](ch-14-canvas-and-painting.md) →

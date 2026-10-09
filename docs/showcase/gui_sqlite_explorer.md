@@ -1,8 +1,8 @@
 # SQLite Explorer — Action Showcase
 
-> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/nrg-examples/tests/showcase_tours.rs` keeps in sync.
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
 
-Example: [`gui_sqlite_explorer`](../../apps/nrg-examples/examples/gui_sqlite_explorer.rs). Start any action directly with `NGRS_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_sqlite_explorer`.
+Example: [`gui_sqlite_explorer`](../../apps/native-gui-examples/examples/gui_sqlite_explorer.rs). Start any action directly with `NGRS_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_sqlite_explorer`.
 
 **Sample data.** Northwind Outfitters, a six-table retail database: 24 customers, 5 categories, 16 products, 40 orders with 79 priced line items, and a table with hostile identifiers. Orders reference real users and line items use catalogue prices, so joins and sorts return coherent results.
 

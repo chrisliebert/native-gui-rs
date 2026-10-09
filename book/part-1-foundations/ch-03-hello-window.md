@@ -21,7 +21,7 @@ This is the starter-template listing from `starter-template/src/main.rs`, adapte
 for the book as the canonical "first app" of the project:
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 #[derive(Clone)]
 enum Msg {
@@ -120,13 +120,13 @@ For your own application, mirror the starter template's manifest
 
 ```toml
 [dependencies]
-nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["mock", "routes"] }
+native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["mock", "routes"] }
 
 [features]
 default = []
-windows-backend = ["nrg/windows-backend"]
-gtk-backend = ["nrg/gtk-backend"]
-cocoa-backend = ["nrg/cocoa-backend"]
+windows-backend = ["Native GUI/windows-backend"]
+gtk-backend = ["Native GUI/gtk-backend"]
+cocoa-backend = ["Native GUI/cocoa-backend"]
 ```
 
 The backend features resolve to platform-specific dependencies through target gates
@@ -152,7 +152,7 @@ separate profile.
 
 ## What `app::run` does
 
-The bootstrap is small enough to describe completely. In `crates/nrg/src/app.rs`, `run`:
+The bootstrap is small enough to describe completely. In `crates/native-gui/src/app.rs`, `run`:
 
 1. **Selects the backend** with compile-time configuration. On Windows with
    `windows-backend`, it constructs a `Win32Backend` against a window class named
@@ -222,10 +222,10 @@ shows the patterns.
 public primitives you can drive yourself:
 
 ```rust
-use nrg::backend::mock::MockBackend;
-use nrg::{ContainerDirection, Ui, WidgetKind};
+use native_gui::backend::mock::MockBackend;
+use native_gui::{ContainerDirection, Ui, WidgetKind};
 
-fn main() -> nrg::GuiResult<()> {
+fn main() -> native_gui::GuiResult<()> {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
@@ -296,10 +296,10 @@ cargo run --features windows-backend --example first_app   # Windows native
 2. Add a second button that decrements the counter. (Hint: add a `Msg` variant, a
    route, and one more arm in `update`.)
 3. Break it on purpose: return the button id from `build` instead of the window id,
-   run, and read the error `app::run` produces. Then check `crates/nrg/src/app.rs` to find where
+   run, and read the error `app::run` produces. Then check `crates/native-gui/src/app.rs` to find where
    that check lives.
 
-*Sources:* `starter-template/src/main.rs`, `crates/nrg/src/app.rs`, `crates/nrg/src/prelude.rs`,
-`crates/nrg-core/src/error.rs`.
+*Sources:* `starter-template/src/main.rs`, `crates/native-gui/src/app.rs`, `crates/native-gui/src/prelude.rs`,
+`crates/native-gui-core/src/error.rs`.
 
 **Next:** [Chapter 4 — The Architecture: One Model, Four Lanes](ch-04-architecture.md) →

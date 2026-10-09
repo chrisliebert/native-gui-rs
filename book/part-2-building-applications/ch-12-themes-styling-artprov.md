@@ -16,10 +16,10 @@ three, and states exactly where native support stands today.
 - Capability reporting: `ThemeCapabilities` and the `ThemeChanged` event.
 - Per-widget styling that exists today: background colors and platform notes.
 - Stock art: 40 roles, DPI and scale variants, portable vs native tiers.
-- The localization model (`crates/nrg-core/src/i18n.rs`): locales, message catalogs, and fallback chains.
+- The localization model (`crates/native-gui-core/src/i18n.rs`): locales, message catalogs, and fallback chains.
 - Deterministic CLDR plural selection: cardinal and ordinal rules across 6 language families.
 - Bidirectional text (BiDi), RTL directionality, and Unicode directional isolation (`isolate_text`).
-- The text shaping boundary: what `nrg` delegates to DirectWrite, Pango, and CoreText.
+- The text shaping boundary: what `Native GUI` delegates to DirectWrite, Pango, and CoreText.
 - Font fallback chains and glyph coverage without bundled engine bloat.
 
 ## The token model
@@ -27,7 +27,7 @@ three, and states exactly where native support stands today.
 ![Theme tokens applied to native controls on Windows](../../docs/screenshots/windows/widgets/gui_widget_theme.png)
 *Figure 12.1: Theme demonstration rendered through Windows Win32 controls (gui_widget_theme).* 
 
-`crates/nrg-core/src/theme.rs` defines a **fully resolved theme**: no variables, no cascade, no
+`crates/native-gui-core/src/theme.rs` defines a **fully resolved theme**: no variables, no cascade, no
 lookup indirection — just the values your code uses directly.
 
 ```rust
@@ -58,7 +58,7 @@ surface, light text, a brighter accent). Both are `const`-like plain values you 
 construct, compare, and — if your product has a brand palette — clone and modify:
 
 ```rust
-use nrg::{Theme, Color};
+use native_gui::{Theme, Color};
 
 let mut theme = Theme::light();
 theme.colors.accent = Color::rgb(0x7A, 0x1F, 0x89);   // your brand
@@ -142,7 +142,7 @@ ui.set_background_color(header, Color::rgb(0xE8, 0xE8, 0xE8))?;
 This is also the chapter's best example of a *documented platform difference*:
 
 > **Platform note.** Win32 paints child controls via `WM_CTLCOLOR*` handlers that
-> return a brush attached to the control (a `NRG_BG_BRUSH` window property, freed on
+> return a brush attached to the control (a `NATIVE_GUI_BG_BRUSH` window property, freed on
 > destroy), while GTK paints via CSS. The result: identical intent, slightly
 > different results in areas the platform computes itself — borders, focus rings,
 > disabled state tinting. Keep examples and apps tolerant of per-backend rendering
@@ -155,14 +155,14 @@ owns, and verify visually per lane (Chapter 25 is that process).
 
 The repository uses one gear-window mark across its logo assets and Example
 Browser. `docs/screenshots/brand/mark.svg` is the canonical artwork; the
-Example Browser's `examples/assets/nrg_mark.png` is its 96px raster version.
+Example Browser's `examples/assets/native-gui_mark.png` is its 96px raster version.
 
 ![Background colors applied per widget](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)
 *Figure 12.2: Dynamic background color customization across container and control hierarchy on Windows Win32 (gui_widget_background_colors).*
 
 ## Stock art: the icon story
 
-Icons are the second styling question every app hits. `crates/nrg-core/src/artprov.rs` answers it
+Icons are the second styling question every app hits. `crates/native-gui-core/src/artprov.rs` answers it
 with a two-tier provider.
 
 ### The portable tier
@@ -208,7 +208,7 @@ its sharpest:
   maximum platform fidelity, or portable-with-native-fallback.
 
 ```rust
-use nrg::{ArtCapabilities, IconRole, IconSize};
+use native_gui::{ArtCapabilities, IconRole, IconSize};
 
 let art: ArtCapabilities = ui.art_capabilities();
 let icon = if art.native_stock_icons {
@@ -266,7 +266,7 @@ and the backend's own record.
 ## Localization and internationalization
 
 Text reaches users; locales change it. The shared model includes a deliberately
-small localization layer (`crates/nrg-core/src/i18n.rs`, CAP-003) so every application does not
+small localization layer (`crates/native-gui-core/src/i18n.rs`, CAP-003) so every application does not
 invent one:
 
 - **Locale** — `Locale::parse("de_AT")` normalizes to `de-at` (lowercased, `_`→`-`)
@@ -289,7 +289,7 @@ invent one:
   application re-renders the strings it owns from the new lookups.
 
 ```rust
-use nrg::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
+use native_gui::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
 
 let mut catalog = MessageCatalog::new();
 catalog.insert("app.title", "Notizen");
@@ -323,7 +323,7 @@ For global software, it produces grammatically offensive text:
   and other.
 
 To handle these linguistic realities deterministically without pulling in the entire 40 MB
-Unicode CLDR database, `crates/nrg-core/src/i18n.rs` implements a **CLDR-lite plural engine**
+Unicode CLDR database, `crates/native-gui-core/src/i18n.rs` implements a **CLDR-lite plural engine**
 (`PluralCategory::Zero`, `One`, `Two`, `Few`, `Many`, `Other`).
 
 #### Cardinal plural selection rules
@@ -382,7 +382,7 @@ and Urdu (`ur`)—introduce two distinct layout challenges:
 The helper `is_rtl_locale(locale: &Locale) -> bool` inspects the primary language subtag:
 
 ```rust
-use nrg::i18n::{Locale, is_rtl_locale};
+use native_gui::i18n::{Locale, is_rtl_locale};
 
 let ar = Locale::parse("ar-EG");
 let en = Locale::parse("en-US");
@@ -402,13 +402,13 @@ Consider an Arabic status message embedding a Unix file path:
 Without explicit directional isolation, the slashes and ASCII text bleed into the Arabic run,
 reordering the path into `notes.txt/user/home/`.
 
-To solve this, `crates/nrg-core/src/i18n.rs` provides `isolate_text(locale: &Locale, text: &str) -> String`. It wraps
+To solve this, `crates/native-gui-core/src/i18n.rs` provides `isolate_text(locale: &Locale, text: &str) -> String`. It wraps
 the text span in Unicode directional isolates:
 - **First Strong Isolate (FSI, `U+2067`)** or **Left-to-Right Isolate (LRI, `U+2066`)** at the start.
 - **Pop Directional Isolate (PDI, `U+2069`)** at the end.
 
 ```rust
-use nrg::i18n::{Locale, isolate_text};
+use native_gui::i18n::{Locale, isolate_text};
 
 let ar = Locale::parse("ar");
 let filename = "budget_2026.csv";
@@ -443,7 +443,7 @@ and where does the host operating system take responsibility?
 
 ```
 +-------------------------------------------------------------+
-|                    Application & nrg Core                   |
+|                    Application & Native GUI Core                   |
 |  - UTF-8 string memory buffers                              |
 |  - Unicode Normalization (NFC)                              |
 |  - Directional isolates (FSI / LRI / PDI via isolate_text)  |
@@ -467,16 +467,16 @@ and where does the host operating system take responsibility?
 |  - System font fallback cascades (no tofu squares)           |
 +-------------------------------------------------------------+
 ```
-*Figure 12.2: The text shaping boundary between nrg and the host platform engines.*
+*Figure 12.2: The text shaping boundary between Native GUI and the host platform engines.*
 
-#### Why nrg does not link HarfBuzz or ICU4X
+#### Why Native GUI does not link HarfBuzz or ICU4X
 
 Cross-platform UI toolkits written in Rust often bundle libraries like `harfbuzz-sys`,
 `cosmic-text`, or `icu4x`. While bundling ensures identical software rasterization across
 platforms, it introduces severe liabilities for a native-controls architecture:
 
 1. **Binary footprint bloat**: A static build of HarfBuzz and ICU4X data tables adds 15 to 30 MB
-   to the compiled executable. By contrast, an entire `nrg` application compiles to under 1 MB.
+   to the compiled executable. By contrast, an entire `Native GUI` application compiles to under 1 MB.
 2. **Memory duplication**: The host operating system already retains multi-megabyte glyph caches
    and OpenType layout tables in memory. A bundled engine duplicates these tables in user-space
    RAM, bloating resident set size (RSS).
@@ -486,7 +486,7 @@ platforms, it introduces severe liabilities for a native-controls architecture:
    alien-rasterized text destroy the native look and feel.
 
 Therefore, the architectural contract is formal and unambiguous:
-**`nrg` is responsible for text semantics, catalog lookup, and directional isolation;
+**`Native GUI` is responsible for text semantics, catalog lookup, and directional isolation;
 the host operating system is exclusively responsible for glyph shaping, ligatures, and font fallback.**
 
 - On **Windows**, text pushed to native controls (`SetWindowTextW`, `DrawTextW`, or DirectWrite
@@ -505,7 +505,7 @@ the system must locate an installed font that contains the required glyphs.
 
 If font fallback fails, the user sees unrenderable "tofu" boxes (empty squares or question marks).
 
-Because `nrg` relies on native controls and OS typography substrates, your application
+Because `Native GUI` relies on native controls and OS typography substrates, your application
 automatically inherits the host operating system's **system composite font cascade**:
 
 #### Windows fallback cascade
@@ -547,7 +547,7 @@ When configuring custom typography through `FontDescriptor` (or using `FontDialo
 always specify the preferred typeface family name without attempting to force universal coverage:
 
 ```rust
-use nrg::pickers::{FontDescriptor, FontWeight};
+use native_gui::pickers::{FontDescriptor, FontWeight};
 
 // Portable, robust font descriptor:
 let font = FontDescriptor {
@@ -567,7 +567,7 @@ Here is a complete, runnable example demonstrating how to combine `Localizer`, `
 CLDR cardinal plurals, number formatting, and BiDi isolation in a native application:
 
 ```rust
-use nrg::i18n::{
+use native_gui::i18n::{
     format_number, isolate_text, is_rtl_locale,
     Locale, Localizer, MessageCatalog, PluralCategory,
 };
@@ -626,7 +626,7 @@ pub fn render_status_message(l10n: &Localizer, count: i64, bytes: i64, filename:
 ```
 
 > **Honesty.** The portable model (`Locale`, `MessageCatalog`, `Localizer`, `plural_category`,
-> `ordinal_category`, `format_number`, `isolate_text`) is fully implemented in `crates/nrg-core/src/i18n.rs`
+> `ordinal_category`, `format_number`, `isolate_text`) is fully implemented in `crates/native-gui-core/src/i18n.rs`
 > and verified by headless functional tests today. Platform *resource bundle* integration
 > (such as parsing binary `.mo` files or Windows `.rc` string tables) is deliberately not part of
 > the core library; applications parse or link their own resources and populate `MessageCatalog`
@@ -667,7 +667,7 @@ pub fn render_status_message(l10n: &Localizer, count: i64, bytes: i64, filename:
    `change_events`, verify your startup-time `system_theme_mode()` fallback is what
   keeps the app in sync.
 
-*Sources:* `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/i18n.rs`, `crates/nrg-core/src/ui.rs` (theme/art
+*Sources:* `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/i18n.rs`, `crates/native-gui-core/src/ui.rs` (theme/art
 APIs), `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`,
 `examples/mock_artprov.rs`, `examples/common/csv_editor/shell.rs` (button art), `examples/mock_i18n.rs`, `docs/business/brand-guidelines.md`.
 

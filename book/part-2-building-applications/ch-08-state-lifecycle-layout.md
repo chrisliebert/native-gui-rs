@@ -34,11 +34,11 @@ still letting you use all your cores for the work that is not UI.
 
 ## `Signal<T>`: reactive state for the UI thread
 
-`crates/nrg-core/src/state.rs` provides a small observable value: `Signal<T>` holds a value and
+`crates/native-gui-core/src/state.rs` provides a small observable value: `Signal<T>` holds a value and
 notifies subscribers when the value changes.
 
 ```rust
-use nrg::state::Signal;
+use native_gui::state::Signal;
 
 let counter = Signal::new(0i32);
 
@@ -152,7 +152,7 @@ runtime evidence remain B-1055.
 
 > **Honesty.** You still use Taffy in the current implementation. The
 > [owned layout engine plan](../../docs/design/owned-layout-engine.md)
-> (M20, B-1080) schedules original NRG algorithms and owned public types,
+> (M20, B-1080) schedules original Native GUI algorithms and owned public types,
 > not a vendored fork. Its contract inventory, independent geometry and
 > performance gates, and Win32/GTK4/Cocoa runtime checks precede dependency
 > removal. Direct Taffy style/tree callers need a versioned migration;
@@ -193,7 +193,7 @@ will observe:
 
 ### The declarative builder
 
-`crates/nrg-core/src/declarative.rs` is a small builder that turns a whole window into data and
+`crates/native-gui-core/src/declarative.rs` is a small builder that turns a whole window into data and
 lowers it into `create`/`attach` calls. You have seen it in the notepad example; here
 is its anatomy. A `Node` carries a kind, optional text, children, an optional id
 output slot, an optional background color, a container direction, and a full Taffy
@@ -201,10 +201,10 @@ output slot, an optional background color, a container direction, and a full Taf
 Taffy enum paths:
 
 ```rust
-use nrg::declarative::{Container, DeclarativeUi, Label, TextArea, Window};
+use native_gui::declarative::{Container, DeclarativeUi, Label, TextArea, Window};
 
-let mut window_id = nrg::WidgetId(0);
-let mut input_id = nrg::WidgetId(0);
+let mut window_id = native_gui::WidgetId(0);
+let mut input_id = native_gui::WidgetId(0);
 
 let mut app = Window::new("Declarative Demo")
     .bind_id(&mut window_id)
@@ -235,18 +235,18 @@ it" is a perfectly good library improvement to file.
 
 The builder above is the *dynamic* path: you construct a `Node` tree per render,
 with flex style attached. For the part of an app that never varies — the window and
-the fixed controls — `crates/nrg-core/src/declarative.rs` also ships two statement macros that lower
+the fixed controls — `crates/native-gui-core/src/declarative.rs` also ships two statement macros that lower
 to the same `create`/`attach`/`set_*` calls and bind ids in your scope. `ui!` takes
 literals (it is a static tree, not a template language), and any node may carry an
 attribute group that maps one-to-one onto the `Ui::set_*` API:
 
 ```rust
-use nrg::backend::mock::MockBackend;
-use nrg::{Color, Ui};
+use native_gui::backend::mock::MockBackend;
+use native_gui::{Color, Ui};
 
 let mut ui = Ui::new(MockBackend::default());
 
-nrg::ui! { ui =>
+native_gui::ui! { ui =>
     window root: "Demo" => {
         label status (tooltip: "Current count"): "Counter: 0",
         container panel (direction: horizontal, gap: 6, padding: 12, bg: Color::rgb(24, 28, 34)): {
@@ -256,7 +256,7 @@ nrg::ui! { ui =>
     }
 }
 
-nrg::menu! { ui => root:
+native_gui::menu! { ui => root:
     file "File" {
         quit "Quit" @ "Ctrl+Q",
     },
@@ -302,7 +302,7 @@ dynamic API and the macros are an ergonomic layer over it, not a replacement.
 
 ### The Coordinate Space Isomorphism
 
-A critical complexity in the layout lifecycle is the impedance mismatch between the platform coordinate spaces. `nrg` uses a **Strict Logical Pixel** model in its layout engine (Taffy). However:
+A critical complexity in the layout lifecycle is the impedance mismatch between the platform coordinate spaces. `Native GUI` uses a **Strict Logical Pixel** model in its layout engine (Taffy). However:
 - **Win32** uses physical pixels by default and relies on Per-Monitor (v2) DPI awareness — the embedded example manifest declares `dpiAware`/`dpiAwareness` PerMonitorV2 and `Win32Backend::new` applies `SetProcessDpiAwarenessContext` best-effort for library hosts and test binaries, so a window reports the display's DPI (`B-559`) — meaning the `Backend` must scale Taffy's logical output by the specific `HWND`'s DPI scaling factor at rendering time. Sub-pixel remainders are rounded according to the "Coordinate Space Isomorphism Theorem" to prevent cumulative gap drift.
 - **GTK4** strictly uses logical CSS pixels, so the layout engine's coordinates map 1:1, delegating all physical scaling to the Wayland/X11 compositor.
 The layout mapping is one-way at `apply_layout`: user-supplied values such as
@@ -365,7 +365,7 @@ miniatures and blurry upscaled canvases as it crosses monitor boundaries.
 
 Native controls solve this problem by delegating rasterization and geometry to the
 operating system's display compositor. However, for a cross-platform library like
-`nrg`, this delegation requires an uncompromising contract: **all layout coordinates,
+`Native GUI`, this delegation requires an uncompromising contract: **all layout coordinates,
 widget sizes, margins, and padding operate strictly in Device-Independent Pixels
 (DIPs) at a 96-DPI baseline.** The library takes responsibility for negotiating with
 the platform display server, managing font scaling, and triggering re-layout when scale
@@ -373,7 +373,7 @@ factors change dynamically.
 
 ### The 96-DPI baseline and logical coordinates
 
-In `nrg`, 1 DIP corresponds to exactly 1 physical pixel at 100% scale (96 DPI, the
+In `Native GUI`, 1 DIP corresponds to exactly 1 physical pixel at 100% scale (96 DPI, the
 standard Windows and X11 baseline). At higher display densities, the physical pixel
 count scales proportionally while the logical coordinate space remains stable:
 
@@ -395,7 +395,7 @@ remain mathematically identical regardless of the target monitor density.
 ### The per-backend DPI architecture
 
 Each major desktop operating system implements display scaling through distinct
-subsystems and coordinate conventions. `nrg` abstracts these into a unified lifecycle
+subsystems and coordinate conventions. `Native GUI` abstracts these into a unified lifecycle
 while respecting each platform's native mechanics.
 
 ```mermaid
@@ -406,13 +406,13 @@ flowchart TD
         CocoaOS["macOS: Quartz backingScaleFactor"]
     end
 
-    subgraph Backends ["Native Backends (nrg)"]
+    subgraph Backends ["Native Backends (Native GUI)"]
         WinLane["windows_win32.rs<br/>WM_DPICHANGED, GetDpiForWindow"]
         GtkLane["linux_gtk.rs<br/>GdkSurface scale-factor notify"]
         CocoaLane["macos_cocoa.rs<br/>windowDidChangeBackingProperties"]
     end
 
-    subgraph Core ["Shared Model (crates/nrg-core)"]
+    subgraph Core ["Shared Model (crates/native-gui-core)"]
         DIP["96-DPI Logical Coordinates (DIPs)"]
         TaffyLayout["Taffy compute_layout Engine"]
         DisplayEvent["UiEvent::DisplayChanged(scale)"]
@@ -437,7 +437,7 @@ to whichever monitor was primary at launch, and dragging to a secondary monitor 
 a different scale resulted in blurry bitmap stretching performed by the Desktop Window
 Manager (DWM).
 
-To achieve crisp native rendering, `nrg` targets **PerMonitorV2**, the modern DPI
+To achieve crisp native rendering, `Native GUI` targets **PerMonitorV2**, the modern DPI
 awareness context introduced in Windows 10 (Creators Update, build 1703):
 
 1. **Manifest configuration.** Application binaries embed an XML manifest declaring
@@ -482,7 +482,7 @@ invalidates layout and issues a re-render pass.
 
 macOS adopted high-density displays early with the introduction of Retina screens in 2012.
 AppKit uses a points-based coordinate model where 1 point equals 1/72 inch logically.
-In `nrg`, macOS points map 1:1 to logical DIPs.
+In `Native GUI`, macOS points map 1:1 to logical DIPs.
 
 - `NSWindow` exposes `backingScaleFactor`, which returns `1.0` on standard displays and
   `2.0` on Retina displays.
@@ -504,7 +504,7 @@ During a cross-monitor drag:
 +-------------------------------+   |   +-------------------------------+
 |                               |   |   |                               |
 |        +----------------+     |   |   |                               |
-|        | nrg Window     |     |   |   |                               |
+|        | Native GUI Window     |     |   |   |                               |
 |        | (dragged right)+=====+===+==>|                               |
 |        +----------------+     |   |   |                               |
 +-------------------------------+   |   +-------------------------------+
@@ -551,7 +551,7 @@ while let Some(event) = ui.poll_event() {
 
 ### Layout integration: DIPs in Taffy
 
-`nrg` delegates flexbox and grid calculations to the Taffy layout engine (`crates/nrg-core/src/ui.rs`).
+`Native GUI` delegates flexbox and grid calculations to the Taffy layout engine (`crates/native-gui-core/src/ui.rs`).
 Taffy operates strictly on floating-point numbers without knowledge of physical screen
 pixels. This abstraction provides clean separation of concerns:
 
@@ -584,7 +584,7 @@ Display density scaling impacts icons and images differently depending on their 
      Zero Asset Overhead                        Requires @1x, @2x, @3x Variants
 ```
 
-1. **Vector stock icons (`ArtProvider`).** The built-in art provider (`crates/nrg-core/src/artprov.rs`,
+1. **Vector stock icons (`ArtProvider`).** The built-in art provider (`crates/native-gui-core/src/artprov.rs`,
    Chapter 12) defines icons using vector commands and stroke geometry. When rendered onto
    native buttons, menu items, or tree nodes, the icons are rasterized at the current
    target DPI with 4×4 supersampling. They remain razor-sharp at 100%, 150%, 200%, and beyond
@@ -600,7 +600,7 @@ Display density scaling impacts icons and images differently depending on their 
 
 ### Developer responsibilities
 
-While `nrg` automates window positioning, font scaling, and layout recomputation,
+While `Native GUI` automates window positioning, font scaling, and layout recomputation,
 developers building production applications should observe three rules:
 
 1. **Never hardcode physical pixel assumptions.** If you write `let x = 100;`, understand
@@ -619,9 +619,9 @@ developers building production applications should observe three rules:
 > **Honesty Callout: Platform Parity and Multi-Monitor Edge Cases**
 >
 > - **Win32 Fractional Scaling:** Windows PerMonitorV2 is the most robust implementation
->   in `nrg` today, thoroughly validated across 100%, 125%, 150%, 175%, and 200% DPI scales.
+>   in `Native GUI` today, thoroughly validated across 100%, 125%, 150%, 175%, and 200% DPI scales.
 >   However, non-standard Win32 custom controls that perform manual GDI painting outside
->   `nrg` must ensure they do not reuse cached GDI pens or brushes created under a previous
+>   `Native GUI` must ensure they do not reuse cached GDI pens or brushes created under a previous
 >   DPI context.
 > - **X11 Multi-Monitor Gaps:** On Linux under legacy X11, true per-monitor DPI is not
 >   natively supported by the X server architecture. While GTK4 attempts to accommodate
@@ -665,10 +665,10 @@ developers building production applications should observe three rules:
    identify which of the three sync layers it belongs to. Then describe (in one
    sentence each) what layer 2 and layer 3 would do with the same change.
 
-*Sources:* `crates/nrg-core/src/state.rs`, `crates/nrg-core/src/declarative.rs`, `crates/nrg-core/src/ui.rs` (`compute_layout`,
-`set_layout_root`, lifecycle), `crates/nrg-core/src/bindings.rs`, `crates/nrg-core/src/displays.rs`,
-`crates/nrg-win32/src/lib.rs` (PerMonitorV2 DPI), `crates/nrg-gtk/src/lib.rs`,
-`crates/nrg-cocoa/src/lib.rs`, `examples/gui_declarative_demo.rs`,
+*Sources:* `crates/native-gui-core/src/state.rs`, `crates/native-gui-core/src/declarative.rs`, `crates/native-gui-core/src/ui.rs` (`compute_layout`,
+`set_layout_root`, lifecycle), `crates/native-gui-core/src/bindings.rs`, `crates/native-gui-core/src/displays.rs`,
+`crates/native-gui-win32/src/lib.rs` (PerMonitorV2 DPI), `crates/native-gui-gtk/src/lib.rs`,
+`crates/native-gui-cocoa/src/lib.rs`, `examples/gui_declarative_demo.rs`,
 `examples/mock_ui_macro.rs`, `examples/gui_menu_example.rs`,
 `examples/common/todo_board.rs`.
 

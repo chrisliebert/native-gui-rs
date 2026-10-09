@@ -43,15 +43,15 @@ screenshots. Always name the tier a claim actually reached (Chapter 22).
 | Family | Scope | Shared model | Native application |
 |---|---|---|---|
 | `CAP-001` | Accessibility metadata (`AccessibilitySpec`, roles/states) | Implemented | Win32 `IAccessible` + `WM_GETOBJECT` shipped; GTK/Cocoa bridges shipped (`B-205`…`B-207`, `B-663`); UIA on the roadmap (`B-374` family) |
-| `CAP-002` (+`-c`) | Focus/tab order; keyboard & IME contracts | Implemented (`crates/nrg-core/src/focus.rs`; event contracts) | Native focus per lane (`B-224`); IME per lane |
+| `CAP-002` (+`-c`) | Focus/tab order; keyboard & IME contracts | Implemented (`crates/native-gui-core/src/focus.rs`; event contracts) | Native focus per lane (`B-224`); IME per lane |
 | `CAP-004` (+`-c`, `-d`) | Theming; system mode detection; stock art | Implemented (tokens, capability queries, art provider) | Native theme application per lane (`B-230`); native art tier per lane |
-| `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors; `DisplayChanged`) | Implemented (`crates/nrg-core/src/displays.rs`: capability query + typed `display_metrics` error) | Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` shipped; GTK/Cocoa lanes tracked (`B-383`) |
-| `CAP-016` / `M15` | Event loop wake handles & thread contract (`UiProxy`, `Backend::wake_handle`, `UiEvent::TasksPending`) | Implemented (`crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/events.rs`, `B-149`) | Shipped across all backends (B-666): Win32 `WM_NRG_WAKE`, GTK4 `glib::MainContext::wakeup`, Cocoa `CFRunLoopWakeUp(CFRunLoopGetMain())`, Mock atomic wake flag |
-| `CAP-025` / `M14` | Window state and geometry (`WindowGeometry`, `WindowShowState`, display clamping; atomic JSON helpers require opt-in `serde`) | Implemented (`crates/nrg-core/src/window_state.rs`) | Geometry helpers are backend-independent; JSON save/load is explicitly called by applications and is not automatic |
+| `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors; `DisplayChanged`) | Implemented (`crates/native-gui-core/src/displays.rs`: capability query + typed `display_metrics` error) | Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` shipped; GTK/Cocoa lanes tracked (`B-383`) |
+| `CAP-016` / `M15` | Event loop wake handles & thread contract (`UiProxy`, `Backend::wake_handle`, `UiEvent::TasksPending`) | Implemented (`crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/events.rs`, `B-149`) | Shipped across all backends (B-666): Win32 `WM_NRG_WAKE`, GTK4 `glib::MainContext::wakeup`, Cocoa `CFRunLoopWakeUp(CFRunLoopGetMain())`, Mock atomic wake flag |
+| `CAP-025` / `M14` | Window state and geometry (`WindowGeometry`, `WindowShowState`, display clamping; atomic JSON helpers require opt-in `serde`) | Implemented (`crates/native-gui-core/src/window_state.rs`) | Geometry helpers are backend-independent; JSON save/load is explicitly called by applications and is not automatic |
 | `CAP-026` / `M17` | GPU surface degradation & capability discovery (`ui.supports_capability("vulkan_surface")`, `GuiError::UnsupportedCapability`, `StrictFail` / `DiagnosticPlaceholder` / `Canvas2DFallback`) | Implemented baseline (`GpuSurfaceCapabilities`, policy dispatch, deterministic Mock simulation) ([decision](../../docs/decisions/cap-026-gpu-surface-contract.md)) | Win32/GTK4 report existing host-surface support; Cocoa reports no surface and returns typed refusal; native fallback rendering and the M17 Apple Silicon Metal bridge (`CAMetalLayer`) remain planned |
-| `LAY-001` / `Tabs` | Dynamic tab height measurement & empty page protection | Implemented (`crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`) | Dynamic DPI/typography natural height resolution via `backend.natural_size(id)` with 30.0pt fallback floor (`MIN_TABS_HEIGHT`) across all lanes (B-662) |
+| `LAY-001` / `Tabs` | Dynamic tab height measurement & empty page protection | Implemented (`crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`) | Dynamic DPI/typography natural height resolution via `backend.natural_size(id)` with 30.0pt fallback floor (`MIN_TABS_HEIGHT`) across all lanes (B-662) |
 | `PA-101` (`a`, `f`, …) | Paint program surfaces; close guards | Implemented (surfaces, `set_close_guard` + `CloseRequested`) | Per lane as designed |
-| `ADV-*` / `PG-*` | Advanced families (gated) | Property model + mutation/validation contract landed (`crates/nrg-core/src/properties.rs`) | Hosting proven Mock + Win32; GTK pending; engines per manifest |
+| `ADV-*` / `PG-*` | Advanced families (gated) | Property model + mutation/validation contract landed (`crates/native-gui-core/src/properties.rs`) | Hosting proven Mock + Win32; GTK pending; engines per manifest |
 
 ## "Not supported" answers
 
@@ -62,7 +62,7 @@ supported'"); the capability *names* travel in the error payloads, which is how 
 match on them programmatically.
 
 *Sources:* `Cargo.toml`, `docs/quality/testing-matrix.md`,
-`crates/nrg-core/src/access.rs`, `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/window_state.rs`,
+`crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/window_state.rs`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `docs/backlog.md`.
 

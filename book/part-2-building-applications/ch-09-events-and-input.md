@@ -23,7 +23,7 @@ end-to-end; keep it near you whenever an interaction "doesn't fire."
 ![Keyboard and IME event stream on Windows](../../docs/screenshots/windows/widgets/gui_keyboard.png)
 *Figure 9.1: The keyboard and IME demonstration on Windows Win32 exposes the normalized event stream (gui_keyboard).* 
 
-`crates/nrg-core/src/events.rs` defines `UiEvent` as a single enum. At the tracked version its
+`crates/native-gui-core/src/events.rs` defines `UiEvent` as a single enum. At the tracked version its
 variants group into seven families. The table names each variant, the widget or
 source that produces it, and the chapter that uses it in context.
 
@@ -212,7 +212,7 @@ input, do it on commit (`Char`/`TextSubmitted`), not on a timer.
 ## Focus
 
 Focus is a shared model with per-lane application in progress. What exists today in
-the shared layer, per `crates/nrg-core/src/focus.rs` and the `Ui` API:
+the shared layer, per `crates/native-gui-core/src/focus.rs` and the `Ui` API:
 
 - **Per-kind defaults** — an exhaustive table: interactive controls focusable
   (buttons, inputs, lists, canvas), decoration/static kinds not (labels, separators,
@@ -262,7 +262,7 @@ The Mock backend is how all of this stays verifiable: tests push synthetic event
 onto the queue (`MockBackend::push_event`) and then exercise the exact runner the
 application uses — `ui.dispatch_events(...)`, `ui.wait_event()`, or `run_routed` —
 asserting on both the events observed and the widget state afterwards. The
-repository's functional suite (`crates/nrg/tests/functional_flow.rs`) does this at widget-family
+repository's functional suite (`crates/native-gui/tests/functional_flow.rs`) does this at widget-family
 level, and the mock walkthroughs do it at application level. Chapter 24 teaches the
 recipe; the important idea for this chapter: **every contract above is tested
 headlessly**, which is why they can be stated with confidence in a book.
@@ -341,7 +341,7 @@ The event model currently projects all spatial input (mouse, touch, stylus) into
 3. Implement a two-dialog confirm flow (two `show_confirm_dialog` calls before either
    is answered is legal) and route both `DialogResponse` events correctly by token.
 
-*Sources:* `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs` (runners, dialogs, focus APIs), `crates/nrg-core/src/focus.rs`,
+*Sources:* `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/ui.rs` (runners, dialogs, focus APIs), `crates/native-gui-core/src/focus.rs`,
 `docs/reference/widget-reference.md` (event notes), `examples/gui_keyboard.rs`,
 `examples/gui_event_dispatch.rs`.
 

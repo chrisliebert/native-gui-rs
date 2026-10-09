@@ -1,11 +1,11 @@
 # Doctoral Dissertation Critical Review: *The Native Contract*
 
-**Monograph Under Review:** *The Native Contract — Building Cross-Platform Desktop Applications in Rust with nrg*  
+**Monograph Under Review:** *The Native Contract — Building Cross-Platform Desktop Applications in Rust with Native GUI*  
 **Corpus Examined:** 50 content files, 78,077 words, 260.3 measured pages (mdBook format, `book/`)  
 **Date of Examination:** September 24, 2026  
 **Institution:** Department of Computer Science, Systems Software Division  
 **Academic Degree Examined:** Doctor of Philosophy in Computer Science (Systems Architecture & Technical Documentation)  
-**Authors / Candidate:** The `nrg` Architecture and Documentation Maintainers  
+**Authors / Candidate:** The `Native GUI` Architecture and Documentation Maintainers  
 
 ---
 
@@ -29,7 +29,7 @@
 
 > *"Cross-platform desktop graphical user interfaces can achieve native operating system fidelity, near-zero runtime abstraction overhead, and deterministic testability through compile-time backend polymorphism and an explicit behavioral contract, entirely bypassing both the webview resource tax and the custom GPU renderer uncanny valley."*
 
-The monograph constructs this argument across 50 content files, positioning `nrg` not merely as a software library, but as the physical instantiation of a design philosophy: **The Contract as Architecture**.
+The monograph constructs this argument across 50 content files, positioning `Native GUI` not merely as a software library, but as the physical instantiation of a design philosophy: **The Contract as Architecture**.
 
 ### 1.2 Philosophical and Epistemological Evaluation
 The Board notes that the manuscript achieves a rare intellectual balance between systems engineering reality and architectural discipline. Unlike conventional framework literature—which often operates in a state of perpetual marketing hyperbole—*The Native Contract* adopts a Popperian posture: **a claim is meaningful only to the extent that it specifies its own falsification boundary**.
@@ -91,7 +91,7 @@ In Chapter 19 (Win32), Chapter 20 (GTK), and Chapter 9 (Events), the book discus
 
 #### 2. Layout Engine Impedance Mismatch (Taffy vs. OS Toolkit Layout)
 Chapter 8 (`ch-08-state-lifecycle-layout.md`) explains that layout is computed in pure Rust via Taffy (flexbox/grid) and pushed down as absolute coordinates (`set_position`, `set_size`) to native controls.
-- **Academic Critique:** Win32 standard controls (BUTTON, EDIT) have no intrinsic layout engine and accept absolute pixel positioning naturally. However, GTK4 was re-engineered around `GtkLayoutManager` and CSS box constraints, deprecating `GtkFixed` and absolute positioning. When `nrg` uses absolute allocation on GTK4 or macOS AppKit, it runs counter to the platform's layout idioms, occasionally creating rendering artifacts during animated resizes or subpixel font scaling. The book must address this impedance mismatch candidly, explaining why an in-engine flexbox model was chosen over native platform layout managers.
+- **Academic Critique:** Win32 standard controls (BUTTON, EDIT) have no intrinsic layout engine and accept absolute pixel positioning naturally. However, GTK4 was re-engineered around `GtkLayoutManager` and CSS box constraints, deprecating `GtkFixed` and absolute positioning. When `Native GUI` uses absolute allocation on GTK4 or macOS AppKit, it runs counter to the platform's layout idioms, occasionally creating rendering artifacts during animated resizes or subpixel font scaling. The book must address this impedance mismatch candidly, explaining why an in-engine flexbox model was chosen over native platform layout managers.
 
 ---
 
@@ -114,11 +114,11 @@ Figure 4.2 in Chapter 4 outlines the click sequence. The book specifies two orde
 
 #### 1. Accessibility Tree Projection vs. Native Tree Mutation
 Chapter 12 and Chapter 22 discuss CAP-001 accessibility.
-- **Academic Critique:** In `nrg`, accessibility is modeled as an `AccessibilitySpec` attached to each widget, dynamically projected to COM `IAccessible` on Windows and AT-SPI on Linux. While this satisfies screen readers for static forms and buttons, it breaks down for **virtualized data controls** (`DataGrid`, `TreeView`). When a `DataGrid` with 100,000 rows only instantiates 30 visible native cells, standard assistive technologies cannot inspect the non-realized rows unless the backend implements `IAccessibleTable2` or AT-SPI Collection interfaces. The book must honestly document that accessibility for data widgets is currently limited to the visible viewport.
+- **Academic Critique:** In `Native GUI`, accessibility is modeled as an `AccessibilitySpec` attached to each widget, dynamically projected to COM `IAccessible` on Windows and AT-SPI on Linux. While this satisfies screen readers for static forms and buttons, it breaks down for **virtualized data controls** (`DataGrid`, `TreeView`). When a `DataGrid` with 100,000 rows only instantiates 30 visible native cells, standard assistive technologies cannot inspect the non-realized rows unless the backend implements `IAccessibleTable2` or AT-SPI Collection interfaces. The book must honestly document that accessibility for data widgets is currently limited to the visible viewport.
 
 #### 2. Internationalization, Shaping, and Bidi Isolation
 Chapter 12 covers the newly expanded CLDR-lite plural engine and string-level Bidi isolation (U+2066–U+2069).
-- **Academic Critique:** The book must clearly define the boundary of its i18n responsibility. While the library handles plural selection (Arabic 6-category, French zero-as-one) and text direction detection, it delegates actual glyph shaping, font fallback, and ligatures to the host platform (DirectWrite on Win32, Pango on GTK, CoreText on macOS). The book must emphasize that `nrg` does not link HarfBuzz or ICU4X, keeping binaries lean by relying on the OS's native typography engine.
+- **Academic Critique:** The book must clearly define the boundary of its i18n responsibility. While the library handles plural selection (Arabic 6-category, French zero-as-one) and text direction detection, it delegates actual glyph shaping, font fallback, and ligatures to the host platform (DirectWrite on Win32, Pango on GTK, CoreText on macOS). The book must emphasize that `Native GUI` does not link HarfBuzz or ICU4X, keeping binaries lean by relying on the OS's native typography engine.
 
 ---
 
@@ -128,7 +128,7 @@ Chapter 12 covers the newly expanded CLDR-lite plural engine and string-level Bi
 Chapter 24 (`ch-24-test-matrix.md`) defines the verification levels:
 - L0: Compile-check (`cargo check --examples`)
 - L1: Unit tests on pure models (`#[cfg(test)]`)
-- L2: Headless mock functional flows (`crates/nrg/tests/functional_flow.rs`)
+- L2: Headless mock functional flows (`crates/native-gui/tests/functional_flow.rs`)
 - L3: Headless native smoke under Xvfb / PowerShell runners
 - L4: Visual screenshot manifest and pixel verification
 
@@ -156,7 +156,7 @@ Chapter 6 (Notepad Walkthrough) and Part V (Case Studies) introduce the project'
 - **Core (`examples/common/*.rs`):** Pure, platform-agnostic business logic, state machines, and document structures.
 - **Shell (`examples/gui_*.rs`):** Thin native presentation wrapper binding `Ui<B>` to the core.
 - **Twin (`examples/mock_*.rs`):** Headless verification binary exercising the core through `MockBackend` with zero display dependencies.
-- **Academic Commendation:** This is the pedagogical high point of the book. It transforms what could have been a dry API catalog into a masterclass on maintainable desktop software engineering. It provides real architectural value to readers whether they use `nrg` or another toolkit.
+- **Academic Commendation:** This is the pedagogical high point of the book. It transforms what could have been a dry API catalog into a masterclass on maintainable desktop software engineering. It provides real architectural value to readers whether they use `Native GUI` or another toolkit.
 
 #### 2. The Internal Reference Code Density Impediment
 Throughout Parts III and IV (especially Chapters 22, 24, and 28), the text is heavily saturated with internal backlog tags: `B-149`, `B-328`, `B-380`, `CAP-001`, `MATRIX-003`, `PA-101`.

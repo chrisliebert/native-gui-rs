@@ -59,7 +59,7 @@ flowchart TB
     IPC <--> WCORE[Rust application core]
     ENGINE --> WSW[OS window and webview surface]
   end
-  subgraph NATIVE[nrg]
+  subgraph NATIVE[Native GUI]
     NUI[Rust app: shared Ui and WidgetSpec] --> NSEAM[Backend seam]
     NSEAM --> NCTRL[Native Win32 or GTK4 controls in the OS window]
   end
@@ -77,13 +77,13 @@ gantt
     dateFormat X
     axisFormat %s
     section Working set after show
-    nrg 17 : a1, 0, 17
+    Native GUI 17 : a1, 0, 17
     Tauri 30 : a2, 0, 30
     egui 66 : a3, 0, 66
     iced 130 : a4, 0, 130
 ```
 
-*Figure 33.2: Bare-window working-set footprints (nrg 16.84 MiB, Tauri 29.64 MiB webview shell, egui 65.58 MiB, iced 129.71 MiB) from docs/benchmarks/comparison.md, sampled with the same 3-second post-show protocol as Figure 26.1 on the 2026-09-14 Windows 11 ARM64 reference host — one host, one run. Tauri's row excludes the WebView2 runtime the shell loads on top, so the webview contrast understates the shell it replaces; Electron packaging cells are still pending, and docs/audits/the-webview-tax.md carries the order-of-magnitude table this chapter's first section quotes.*
+*Figure 33.2: Bare-window working-set footprints (Native GUI 16.84 MiB, Tauri 29.64 MiB webview shell, egui 65.58 MiB, iced 129.71 MiB) from docs/benchmarks/comparison.md, sampled with the same 3-second post-show protocol as Figure 26.1 on the 2026-09-14 Windows 11 ARM64 reference host — one host, one run. Tauri's row excludes the WebView2 runtime the shell loads on top, so the webview contrast understates the shell it replaces; Electron packaging cells are still pending, and docs/audits/the-webview-tax.md carries the order-of-magnitude table this chapter's first section quotes.*
 
 ## The audits as migration maps
 

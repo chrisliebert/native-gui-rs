@@ -1,12 +1,12 @@
 # Adopters
 
-Production applications built with Native GUI. This file tracks PRD metric 7.2 (≥3 production apps one quarter after v1.0) and is updated with each release per `docs/quality/release-checklist.md`.
+Production applications built with nrg. This file tracks PRD metric 7.2 (≥3 production apps one quarter after v1.0) and is updated with each release per `docs/quality/release-checklist.md`.
 
 | Project | Description | Backends | Link | Since |
 |---------|-------------|----------|------|-------|
-| **Native GUI Builder** | Visual widget explorer and layout tool used internally for rapid prototyping | Mock, Win32, GTK, Cocoa | [apps/native-gui-builder](apps/native-gui-builder) | 2025-10 |
-| **CSV Workbench** | Bounded preview/indexing, filter/sort/validate/export of the indexed window, cell edit + undo/redo, TSV copy | Mock, Win32, GTK | [examples/gui_csv_editor.rs](apps/native-gui-examples/examples/gui_csv_editor.rs) | 2025-11 |
-| **Paint Studio** | Raster editor with layers, Canvas API, background jobs, and undo stack | Mock, Win32, GTK | [examples/gui_paint.rs](apps/native-gui-examples/examples/gui_paint.rs) | 2026-01 |
+| **nrg Builder** | Visual widget explorer and layout tool used internally for rapid prototyping | Mock, Win32, GTK, Cocoa | [apps/nrg-builder](apps/nrg-builder) | 2025-10 |
+| **CSV Workbench** | Bounded preview/indexing, filter/sort/validate/export of the indexed window, cell edit + undo/redo, TSV copy | Mock, Win32, GTK | [examples/gui_csv_editor.rs](apps/nrg-examples/examples/gui_csv_editor.rs) | 2025-11 |
+| **Paint Studio** | Raster editor with layers, Canvas API, background jobs, and undo stack | Mock, Win32, GTK | [examples/gui_paint.rs](apps/nrg-examples/examples/gui_paint.rs) | 2026-01 |
 
 ## Add your project
 

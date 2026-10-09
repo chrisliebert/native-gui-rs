@@ -4,9 +4,9 @@ Every user-facing action of the showcased example apps, each with its own screen
 taken on rich sample data. A capture is the app's window right after that single action
 ran, so each image documents exactly one result.
 
-> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/nrg-examples/tests/showcase_tours.rs` keeps in sync.
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
 
-How it works: each app declares a *tour* (`apps/nrg-examples/examples/common/showcase_<app>.rs`),
+How it works: each app declares a *tour* (`apps/native-gui-examples/examples/common/showcase_<app>.rs`),
 an ordered list of steps that dispatch the same `UiEvent`s a user would. The headless suite
 replays every step on Mock, checks its expected result, and fails when a menu item or button
 has no step. Native lanes replay one step per launch (`NGRS_SHOWCASE_STEP=<id>`) and capture it:
