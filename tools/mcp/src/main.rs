@@ -1,14 +1,14 @@
-//! `ngrs-mcp` binary: the MCP stdio server plus a `--tool` smoke CLI.
+//! `native-gui-mcp` binary: the MCP stdio server plus a `--tool` smoke CLI.
 //!
 //! Usage:
-//!   ngrs-mcp                       serve MCP over stdio (default)
-//!   ngrs-mcp --repo-root PATH      read repository data from another checkout
-//!   ngrs-mcp --tool NAME 'JSON'    call one tool and print its payload
-//!   ngrs-mcp --tool NAME --args-file PATH
+//!   native-gui-mcp                       serve MCP over stdio (default)
+//!   native-gui-mcp --repo-root PATH      read repository data from another checkout
+//!   native-gui-mcp --tool NAME 'JSON'    call one tool and print its payload
+//!   native-gui-mcp --tool NAME --args-file PATH
 //!                                  call one tool with arguments from a file
 //!                                  (avoids shell quoting, which mangles JSON
 //!                                  on PowerShell and cmd.exe)
-//!   ngrs-mcp --help
+//!   native-gui-mcp --help
 //!
 //! stdout is reserved for protocol messages while serving; all diagnostics
 //! go to stderr so an editor session cannot be corrupted by log noise.
@@ -16,7 +16,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use ngrs_mcp::{serve_stdio, Server};
+use native_gui_mcp::{serve_stdio, Server};
 use serde_json::Value;
 
 fn main() -> ExitCode {
@@ -138,15 +138,15 @@ fn run_tool_cli(server: &Server, name: &str, raw_arguments: &str) -> ExitCode {
 
 fn print_usage() {
     println!(
-        "ngrs-mcp {} — MCP stdio server for nrg development tooling\n\
+        "native-gui-mcp {} — MCP stdio server for nrg development tooling\n\
          \n\
          Usage:\n\
-           ngrs-mcp                       serve MCP over stdio (default)\n\
-           ngrs-mcp --repo-root PATH      read repository data from another checkout\n\
-           ngrs-mcp --tool NAME 'JSON'    call one tool and print its payload\n\
-           ngrs-mcp --tool NAME --args-file PATH\n\
+           native-gui-mcp                       serve MCP over stdio (default)\n\
+           native-gui-mcp --repo-root PATH      read repository data from another checkout\n\
+           native-gui-mcp --tool NAME 'JSON'    call one tool and print its payload\n\
+           native-gui-mcp --tool NAME --args-file PATH\n\
                                           call one tool with arguments from a file\n\
-           ngrs-mcp --help\n\
+           native-gui-mcp --help\n\
          \n\
          Tools: widget_catalog, example_parity, backlog_query, backlog_validate,\n\
            backlog_claim, backlog_update, backlog_append,\n\

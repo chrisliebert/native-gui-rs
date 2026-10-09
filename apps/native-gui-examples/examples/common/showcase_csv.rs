@@ -1,0 +1,252 @@
+//! CSV Workbench action tour (B-1038).
+//!
+//! Every step starts from the bundled `assets/showcase/sales_pipeline.csv`
+//! (120 deals, eight columns, quoted commas, and four deliberately missing or
+//! invalid amounts), so no capture shows the empty first-launch workbench.
+
+use crate::csv_editor::shell::{CsvEditorApp, WidgetIds};
+use crate::showcase::{Exclusion, Expect, Input, Step, Tour};
+
+/// Absolute path of the bundled sample CSV.
+pub fn sample_csv_path() -> String {
+    concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/examples/assets/showcase/sales_pipeline.csv"
+    )
+    .to_owned()
+}
+
+/// Where the export step writes, outside the repository.
+pub fn export_path() -> String {
+    std::env::temp_dir()
+        .join("nrg-showcase-germany-deals.csv")
+        .display()
+        .to_string()
+}
+
+fn ids(app: &CsvEditorApp) -> WidgetIds {
+    app.widget_ids()
+        .expect("workbench is built before a step runs")
+}
+
+fn status(app: &CsvEditorApp) -> Option<native_gui::WidgetId> {
+    app.widget_ids().map(|ids| ids.status)
+}
+
+/// Column index of `amount_usd` in the sample file.
+const AMOUNT: usize = 5;
+/// Column index of `stage` in the sample file.
+const STAGE: usize = 4;
+
+/// Opens the sample and confirms the import (the state most steps start from).
+fn imported(app: &CsvEditorApp) -> Vec<Input> {
+    let ids = ids(app);
+    vec![
+        Input::Choose(ids.open, sample_csv_path()),
+        Input::Click(ids.confirm_import),
+    ]
+}
+
+fn with(mut base: Vec<Input>, more: impl IntoIterator<Item = Input>) -> Vec<Input> {
+    base.extend(more);
+    base
+}
+
+fn edited(app: &CsvEditorApp) -> Vec<Input> {
+    let ids = ids(app);
+    with(
+        imported(app),
+        [
+            Input::GridCell(ids.grid, 3, STAGE),
+            Input::Type(ids.inspector, "Closed Won".into()),
+            Input::Click(ids.apply),
+        ],
+    )
+}
+
+/// The CSV Workbench tour: one step per command button plus cell selection.
+pub fn tour() -> Tour<CsvEditorApp> {
+    Tour {
+        app: "gui_csv_editor",
+        title: "CSV Workbench",
+        sample_data: "sales_pipeline.csv: 120 sales deals with deal id, company, contact, country, stage, \
+amount, close date, and owner. Company names contain quoted commas, and three blank amounts plus one \
+`TBD` give the validator real findings.",
+        steps: vec![
+            Step {
+                id: "open-preview",
+                title: "Open a CSV and preview the import",
+                trigger: "Open CSV…",
+                description: "The sniffed import proposal: detected delimiter, header row, and a preview page of records, waiting for confirmation.",
+                script: |app| vec![Input::Choose(ids(app).open, sample_csv_path())],
+                expect: Some(Expect { widget: status, contains: "Preview: " }),
+            },
+            Step {
+                id: "confirm-import",
+                title: "Confirm the import",
+                trigger: "Confirm import",
+                description: "The confirmed document, indexed and shown one page at a time in the grid.",
+                script: imported,
+                expect: Some(Expect { widget: status, contains: "Indexed" }),
+            },
+            Step {
+                id: "next-page",
+                title: "Next page",
+                trigger: "Next / index",
+                description: "Page two of the indexed records; indexing continues on demand as you page.",
+                script: |app| with(imported(app), [Input::Click(ids(app).next)]),
+                expect: None,
+            },
+            Step {
+                id: "previous-page",
+                title: "Previous page",
+                trigger: "Previous page",
+                description: "Back to the first page, header row included.",
+                script: |app| {
+                    let ids = ids(app);
+                    with(imported(app), [Input::Click(ids.next), Input::Click(ids.next), Input::Click(ids.previous)])
+                },
+                expect: None,
+            },
+            Step {
+                id: "select-cell",
+                title: "Inspect a cell",
+                trigger: "Click a grid cell",
+                description: "Selecting a cell loads its value into the inspector below the grid.",
+                script: |app| with(imported(app), [Input::GridCell(ids(app).grid, 3, 1)]),
+                expect: Some(Expect { widget: status, contains: "column 2 selected" }),
+            },
+            Step {
+                id: "filter",
+                title: "Filter records",
+                trigger: "Filter",
+                description: "Every record that mentions Germany in any column.",
+                script: |app| {
+                    let ids = ids(app);
+                    with(imported(app), [Input::Type(ids.filter_input, "Germany".into()), Input::Click(ids.filter_button)])
+                },
+                expect: Some(Expect { widget: status, contains: "Filter 'Germany': 13 matching record(s)" }),
+            },
+            Step {
+                id: "reset-view",
+                title: "Reset the view",
+                trigger: "Reset view",
+                description: "Clears the filter and sort and returns to all document records.",
+                script: |app| {
+                    let ids = ids(app);
+                    with(
+                        imported(app),
+                        [
+                            Input::Type(ids.filter_input, "Germany".into()),
+                            Input::Click(ids.filter_button),
+                            Input::Click(ids.reset_view),
+                        ],
+                    )
+                },
+                expect: Some(Expect { widget: status, contains: "Reset view" }),
+            },
+            Step {
+                id: "sort",
+                title: "Sort by the selected column",
+                trigger: "Sort col",
+                description: "Deals sorted by stage, the column of the selected cell.",
+                script: |app| {
+                    let ids = ids(app);
+                    with(imported(app), [Input::GridCell(ids.grid, 1, STAGE), Input::Click(ids.sort_button)])
+                },
+                expect: Some(Expect { widget: status, contains: "Sorted 120 records by column 5" }),
+            },
+            Step {
+                id: "validate",
+                title: "Validate a column",
+                trigger: "Validate",
+                description: "Validate counts blanks once and applies the type the column fits (number here), flagging the 3 blank amounts and the TBD one.",
+                script: |app| {
+                    let ids = ids(app);
+                    with(imported(app), [Input::GridCell(ids.grid, 2, AMOUNT), Input::Click(ids.validate_button)])
+                },
+                expect: Some(Expect { widget: status, contains: "4 data check issue(s) on column 6 (3 blank, 1 not a number)" }),
+            },
+            Step {
+                id: "apply-cell",
+                title: "Edit a cell",
+                trigger: "Apply cell",
+                description: "A deal moved to Closed Won through the inspector, committed as an undoable transaction.",
+                script: edited,
+                expect: Some(Expect { widget: status, contains: "Updated record" }),
+            },
+            Step {
+                id: "undo",
+                title: "Undo an edit",
+                trigger: "Undo",
+                description: "The previous edit rolled back.",
+                script: |app| with(edited(app), [Input::Click(ids(app).undo)]),
+                expect: Some(Expect { widget: status, contains: "Undid 1 cell changes" }),
+            },
+            Step {
+                id: "redo",
+                title: "Redo an edit",
+                trigger: "Redo",
+                description: "The undone edit re-applied.",
+                script: |app| {
+                    let ids = ids(app);
+                    with(edited(app), [Input::Click(ids.undo), Input::Click(ids.redo)])
+                },
+                expect: Some(Expect { widget: status, contains: "Redid 1 cell changes" }),
+            },
+            Step {
+                id: "copy",
+                title: "Copy cells",
+                trigger: "Copy",
+                description: "The selected cell copied to the clipboard as quoted TSV.",
+                script: |app| {
+                    let ids = ids(app);
+                    with(imported(app), [Input::GridCell(ids.grid, 2, 1), Input::Click(ids.copy)])
+                },
+                expect: Some(Expect { widget: status, contains: "Copied" }),
+            },
+            Step {
+                id: "paste",
+                title: "Paste cells",
+                trigger: "Paste",
+                description: "A copied company name pasted into another deal as one edit transaction.",
+                script: |app| {
+                    let ids = ids(app);
+                    with(
+                        imported(app),
+                        [
+                            Input::GridCell(ids.grid, 2, 1),
+                            Input::Click(ids.copy),
+                            Input::GridCell(ids.grid, 4, 1),
+                            Input::Click(ids.paste),
+                        ],
+                    )
+                },
+                expect: Some(Expect { widget: status, contains: "Pasted 1 cells" }),
+            },
+            Step {
+                id: "export",
+                title: "Export the visible records",
+                trigger: "Export visible…",
+                description: "The filtered German deals written to a new CSV file.",
+                script: |app| {
+                    let ids = ids(app);
+                    with(
+                        imported(app),
+                        [
+                            Input::Type(ids.filter_input, "Germany".into()),
+                            Input::Click(ids.filter_button),
+                            Input::Choose(ids.export_button, export_path()),
+                        ],
+                    )
+                },
+                expect: Some(Expect { widget: status, contains: "Exported 13 visible record(s)" }),
+            },
+        ],
+        exclusions: vec![Exclusion {
+            label: "Close",
+            reason: "Window lifecycle action; clean close and unsaved-edit confirmation are tested on Mock, not captured as an empty window.",
+        }],
+        twins: Vec::new(),
+    }
+}

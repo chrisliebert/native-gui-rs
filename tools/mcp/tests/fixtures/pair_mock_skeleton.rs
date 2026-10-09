@@ -3,8 +3,8 @@
 //! Drives the same `UiEvent`s the native twin consumes and asserts the
 //! behavior without a display; runs headlessly with default features.
 
-use nrg::backend::mock::MockBackend;
-use nrg::{Ui, UiEvent, WidgetKind};
+use native_gui::backend::mock::MockBackend;
+use native_gui::{Ui, UiEvent, WidgetKind};
 
 fn main() {
     let mut ui = Ui::new(MockBackend::default());

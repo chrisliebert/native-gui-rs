@@ -5,7 +5,7 @@
 //! checkout, and return text the caller applies — no file writes. The design
 //! tools (`design_validate`, `design_to_rust`) live in [`crate::design`].
 //!
-//! - `widget_props` reads the [`nrg::WidgetProperty`] table: the
+//! - `widget_props` reads the [`native_gui::WidgetProperty`] table: the
 //!   single source of truth behind every `Ui::set_*` kind guard.
 //! - `ui_snippet` generates `ui!` (DX-006), `Node` (dynamic trees), and
 //!   `Bindings` (DX-005) code whose attribute vocabulary is validated against
@@ -16,7 +16,7 @@
 
 use std::path::Path;
 
-use nrg::{WidgetKind, WidgetProperty};
+use native_gui::{WidgetKind, WidgetProperty};
 use serde_json::{json, Value};
 
 use crate::design;
@@ -569,7 +569,7 @@ fn attr_parts(attrs: &Attrs) -> Vec<String> {
         parts.push(format!("value: {value}"));
     }
     if let Some((r, g, b)) = attrs.bg {
-        parts.push(format!("bg: nrg::Color::rgb({r}, {g}, {b})"));
+        parts.push(format!("bg: native_gui::Color::rgb({r}, {g}, {b})"));
     }
     parts
 }
@@ -626,7 +626,7 @@ impl UiMacroWriter {
                 _ => {
                     let kind = design::kind_name(node.kind);
                     self.code.push_str(&format!(
-                        "{indent}any {name}{attr_group}: [nrg::WidgetKind::{kind}],\n"
+                        "{indent}any {name}{attr_group}: [native_gui::WidgetKind::{kind}],\n"
                     ));
                     if let Some(text) = &node.text {
                         self.follow_ups.push(format!(
@@ -645,7 +645,7 @@ fn binding_lines(bindings: &[Binding]) -> Vec<String> {
     if bindings.is_empty() {
         return lines;
     }
-    lines.push("let mut bindings = nrg::Bindings::new();".to_owned());
+    lines.push("let mut bindings = native_gui::Bindings::new();".to_owned());
     for binding in bindings {
         let call = match binding.writer.as_str() {
             "text" => format!(
@@ -707,7 +707,7 @@ fn generate_ui_macro(root: &SnippetNode, title: &str, bindings: &[Binding]) -> S
     };
     let mut code = String::new();
     code.push_str(&format!(
-        "nrg::ui! {{ ui =>\n    window {}{attr_group}: {} => {{\n",
+        "native_gui::ui! {{ ui =>\n    window {}{attr_group}: {} => {{\n",
         root.id,
         literal(title)
     ));
@@ -750,14 +750,14 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
         declarations: &mut String,
         setters: &mut String,
     ) {
-        ids.push_str(&format!("let mut {} = nrg::WidgetId(0);\n", node.id));
+        ids.push_str(&format!("let mut {} = native_gui::WidgetId(0);\n", node.id));
         for child in &node.children {
             walk(child, false, ids, declarations, setters);
         }
         let kind = design::kind_name(node.kind);
         let bind = if is_root { "let mut" } else { "let" };
         let mut lines = vec![format!(
-            "{bind} node_{0} = nrg::declarative::Node::new(nrg::WidgetKind::{kind})",
+            "{bind} node_{0} = native_gui::declarative::Node::new(native_gui::WidgetKind::{kind})",
             node.id
         )];
         if let Some(text) = &node.text {
@@ -773,7 +773,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
                 "Column"
             };
             lines.push(format!(
-                ".flex_direction(nrg::layout::FlexDirection::{variant})"
+                ".flex_direction(native_gui::layout::FlexDirection::{variant})"
             ));
         }
         if let Some(gap) = node.attrs.gap {
@@ -783,7 +783,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
             lines.push(format!(".padding({padding}.0)"));
         }
         if let Some((r, g, b)) = node.attrs.bg {
-            lines.push(format!(".bg_color(nrg::Color::rgb({r}, {g}, {b}))"));
+            lines.push(format!(".bg_color(native_gui::Color::rgb({r}, {g}, {b}))"));
         }
         for child in &node.children {
             lines.push(format!(".child(node_{})", child.id));
@@ -830,7 +830,7 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
     code.push_str(&ids);
     code.push_str(&declarations);
     code.push_str(&format!(
-        "nrg::declarative::DeclarativeUi::render(ui, &mut node_{}).expect(\"ui_snippet: render\");\n",
+        "native_gui::declarative::DeclarativeUi::render(ui, &mut node_{}).expect(\"ui_snippet: render\");\n",
         root.id
     ));
     code.push_str(&setters);
@@ -933,10 +933,10 @@ const GUI_TEMPLATE: &str = r#"//! __TITLE__ — native half of the `__NAME__` ex
 //!
 //! The headless walkthrough lives in `mock___NAME__.rs`; keep the two in
 //! sync. State and rules that grow beyond this demo move into
-//! `apps/nrg-examples/examples/common/__NAME___core.rs` with the pair consuming it (AGENTS.md).
+//! `apps/native-gui-examples/examples/common/__NAME___core.rs` with the pair consuming it (AGENTS.md).
 
-use nrg::app::{self, App, AppFlow};
-use nrg::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::app::{self, App, AppFlow};
+use native_gui::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 struct __APP_STRUCT__ {
     status: WidgetId,
@@ -978,8 +978,8 @@ const MOCK_TEMPLATE: &str = r#"//! Headless walkthrough for the `__NAME__` examp
 //! Drives the same `UiEvent`s the native twin consumes and asserts the
 //! behavior without a display; runs headlessly with default features.
 
-use nrg::backend::mock::MockBackend;
-use nrg::{Ui, UiEvent, WidgetKind};
+use native_gui::backend::mock::MockBackend;
+use native_gui::{Ui, UiEvent, WidgetKind};
 
 fn main() {
     let mut ui = Ui::new(MockBackend::default());
@@ -1135,9 +1135,9 @@ pub(crate) fn new_example_pair(repo_root: &Path, arguments: &Value) -> ToolResul
         ],
         "verification": [
             "python scripts/check_example_coverage.py",
-            "cargo check -p nrg-examples --examples",
-            format!("cargo run -p nrg-examples --example mock_{name}"),
-            format!("cargo run -p nrg-examples --features <host-backend> --example gui_{name}")
+            "cargo check -p native-gui-examples --examples",
+            format!("cargo run -p native-gui-examples --example mock_{name}"),
+            format!("cargo run -p native-gui-examples --features <host-backend> --example gui_{name}")
         ],
         "notes": notes,
     }))
@@ -1242,7 +1242,7 @@ mod tests {
         );
         assert!(!is_error, "{payload}");
         let code = payload["code"].as_str().unwrap();
-        assert!(code.contains("nrg::ui! { ui =>"), "{code}");
+        assert!(code.contains("native_gui::ui! { ui =>"), "{code}");
         assert!(code.contains("window root: \"Demo\" => {"), "{code}");
         assert!(
             code.contains("label greeting (size: (120, 24), tooltip: \"Tip\"): \"Hello\","),
@@ -1254,7 +1254,7 @@ mod tests {
         );
         assert!(code.contains("slider zoom (value: 7),"), "{code}");
         assert!(
-            code.contains("any format: [nrg::WidgetKind::ComboBox],"),
+            code.contains("any format: [native_gui::WidgetKind::ComboBox],"),
             "{code}"
         );
         assert!(
@@ -1287,16 +1287,16 @@ mod tests {
         assert!(!is_error, "{payload}");
         let code = payload["code"].as_str().unwrap();
         assert!(
-            code.contains("let mut status = nrg::WidgetId(0);"),
+            code.contains("let mut status = native_gui::WidgetId(0);"),
             "{code}"
         );
         assert!(
-            code.contains("let node_status = nrg::declarative::Node::new(nrg::WidgetKind::Label)"),
+            code.contains("let node_status = native_gui::declarative::Node::new(native_gui::WidgetKind::Label)"),
             "{code}"
         );
         assert!(
             code.contains(
-                "let mut node_root = nrg::declarative::Node::new(nrg::WidgetKind::Window)"
+                "let mut node_root = native_gui::declarative::Node::new(native_gui::WidgetKind::Window)"
             ),
             "{code}"
         );
@@ -1413,11 +1413,11 @@ mod tests {
         assert_eq!(files.len(), 2);
         assert_eq!(
             files[0]["path"],
-            "apps/nrg-examples/examples/gui_download_manager.rs"
+            "apps/native-gui-examples/examples/gui_download_manager.rs"
         );
         assert_eq!(
             files[1]["path"],
-            "apps/nrg-examples/examples/mock_download_manager.rs"
+            "apps/native-gui-examples/examples/mock_download_manager.rs"
         );
         let gui = files[0]["content"].as_str().unwrap();
         assert!(
@@ -1428,14 +1428,14 @@ mod tests {
         assert!(gui.contains("Some(\"Download Manager\")"), "{gui}");
         let mock = files[1]["content"].as_str().unwrap();
         assert!(mock.contains("mock_download_manager PASS"), "{mock}");
-        assert!(gui.contains("apps/nrg-examples/examples/common/download_manager_core.rs"));
+        assert!(gui.contains("apps/native-gui-examples/examples/common/download_manager_core.rs"));
         assert_eq!(
             payload["verification"],
             json!([
             "python scripts/check_example_coverage.py",
-            "cargo check -p nrg-examples --examples",
-            "cargo run -p nrg-examples --example mock_download_manager",
-            "cargo run -p nrg-examples --features <host-backend> --example gui_download_manager"
+            "cargo check -p native-gui-examples --examples",
+            "cargo run -p native-gui-examples --example mock_download_manager",
+            "cargo run -p native-gui-examples --features <host-backend> --example gui_download_manager"
         ])
         );
 
@@ -1467,7 +1467,7 @@ mod tests {
     /// passes `example_parity`.
     #[test]
     fn scaffolded_pair_passes_example_parity() {
-        let root = std::env::temp_dir().join(format!("ngrs-mcp-pair-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("native-gui-mcp-pair-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join(EXAMPLES_DIR)).expect("examples dir");
         let server = crate::Server::new(&root);
@@ -1520,7 +1520,7 @@ mod tests {
             .expect("scaffolded mock example is dispatchable");
         assert_eq!(
             run["command"],
-            "cargo run -p nrg-examples --example mock_widget_demo_tool"
+            "cargo run -p native-gui-examples --example mock_widget_demo_tool"
         );
         assert_eq!(plan["paths_without_lanes"], json!([]));
 

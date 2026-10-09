@@ -1,0 +1,120 @@
+//! Native process-monitor demo: spawn a child with `std::process` and stream
+//! its stdout/stderr lines through a `UiProxy` without ever touching `Ui` on
+//! the worker thread.
+//!
+//! Edit the command line (the demo prints a few lines over about two
+//! seconds), press Start, and watch the capped log tail plus the
+//! running/exited/cancelled status. Cancel kills the child cooperatively at
+//! the next poll boundary.
+//!
+//! The shared model lives in `examples/common/process_monitor.rs`; the
+//! headless counterpart is `examples/mock_process_monitor.rs`.
+//!
+//! `NGRS_SHOWCASE_LIST=1` prints the documented actions;
+//! `NGRS_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+#[path = "common/showcase_data_apps.rs"]
+mod showcase_data_apps;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+use native_gui::{Ui, UiEvent};
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn main() {
+    let tour = showcase_data_apps::process_monitor_tour();
+    let step = match showcase::mode_from_env() {
+        showcase::Mode::List => {
+            showcase::print_step_ids(&tour);
+            return;
+        }
+        showcase::Mode::Step(id) => Some(id),
+        showcase::Mode::Normal => None,
+    };
+
+    let backend =
+        platform_backend::make_backend("NativeGuiRsProcessMonitor").expect("create backend");
+    let mut ui = Ui::new(backend);
+
+    let proxy = ui.task_proxy();
+    let mut app = showcase_data_apps::create_showcase_process_monitor();
+    app.set_proxy(proxy);
+    let window = app.build(&mut ui).expect("build process monitor UI");
+
+    if let Some(id) = step {
+        let step = tour.step(&id).unwrap_or_else(|| {
+            panic!("gui_process_monitor: unknown showcase step '{id}'");
+        });
+        let _ = showcase::replay(&mut app, &mut ui, step, |app, ui, event| {
+            app.handle_event(ui, &event)
+        });
+    }
+
+    ui.show(window).expect("show window");
+
+    // B-442: a capture/smoke runner can bound this run with
+    // NGRS_PROCESS_MONITOR_AUTOCLOSE_MS (or the shared
+    // NGRS_EXAMPLE_AUTOCLOSE_MS).
+    let autoclose = platform_backend::Autoclose::from_env();
+    loop {
+        let event = match platform_backend::wait_event_bounded(&mut ui, &autoclose) {
+            Ok(Some(event)) => event,
+            Ok(None) => {
+                autoclose.report();
+                break;
+            }
+            Err(err) => {
+                eprintln!("event loop error: {err}");
+                break;
+            }
+        };
+
+        match event {
+            UiEvent::WindowClosed { .. } => {
+                app.cleanup();
+                break;
+            }
+            event => {
+                let _ = app.handle_event(&mut ui, &event);
+            }
+        }
+    }
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+)))]
+fn main() {
+    eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");
+}
