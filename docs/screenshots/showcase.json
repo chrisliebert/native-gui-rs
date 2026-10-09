@@ -1,0 +1,237 @@
+{
+  "apps": [
+    {
+      "app": "gui_sqlite_explorer",
+      "sample_data": "Northwind Outfitters, a six-table retail database: 24 customers, 5 categories, 16 products, 40 orders with 79 priced line items, and a table with hostile identifiers. Orders reference real users and line items use catalogue prices, so joins and sorts return coherent results.",
+      "steps": [
+        {
+          "description": "The users table on first launch, with the table list, schema details, and the first page of results.",
+          "id": "overview",
+          "title": "Database overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Picking a table shows its schema and runs SELECT * on it.",
+          "id": "browse-table",
+          "title": "Browse a table",
+          "trigger": "Tables list › products"
+        },
+        {
+          "description": "Reloads the bundled sample database and returns to the first table.",
+          "id": "open-sample",
+          "title": "Open sample database",
+          "trigger": "File › Open Sample Database"
+        },
+        {
+          "description": "Re-reads the schema and re-runs the current query from the first page.",
+          "id": "refresh",
+          "title": "Refresh data",
+          "trigger": "File › Refresh Data (Ctrl+R)"
+        },
+        {
+          "description": "Writes every matched row, in display order, to a CSV file and reports the path.",
+          "id": "export-csv",
+          "title": "Export results as CSV",
+          "trigger": "File › Export Results as CSV… (Ctrl+E)"
+        },
+        {
+          "description": "Column names, types, keys, and foreign keys for the selected table.",
+          "id": "schema-details",
+          "title": "Schema details",
+          "trigger": "View › Schema Details"
+        },
+        {
+          "description": "The entity-relationship diagram of the whole database, with primary keys and foreign-key links.",
+          "id": "er-diagram",
+          "title": "ER diagram",
+          "trigger": "View › ER Diagram"
+        },
+        {
+          "description": "Replaces the query with SELECT * for the selected table and runs it.",
+          "id": "select-all",
+          "title": "SELECT * on the selected table",
+          "trigger": "View › SELECT *"
+        },
+        {
+          "description": "SQLite's column metadata for the selected table, as a result set.",
+          "id": "pragma-info",
+          "title": "PRAGMA table_info",
+          "trigger": "View › PRAGMA info"
+        },
+        {
+          "description": "A filtered, ordered SELECT typed into the editor and executed read-only.",
+          "id": "run-query",
+          "title": "Run a custom query",
+          "trigger": "Query › Run Query (F5)"
+        },
+        {
+          "description": "Empties the query editor and keeps the previous results on screen.",
+          "id": "clear-query",
+          "title": "Clear the query editor",
+          "trigger": "Query › Clear (Ctrl+L)"
+        },
+        {
+          "description": "Signals the running query to stop; the status bar confirms the cancellation.",
+          "id": "cancel-query",
+          "title": "Cancel a query",
+          "trigger": "Query › Cancel (Esc)"
+        },
+        {
+          "description": "Orders joined to the customers who placed them.",
+          "id": "sample-join",
+          "title": "Sample join",
+          "trigger": "Query › Sample: Join"
+        },
+        {
+          "description": "Bracketed, quoted, and back-ticked identifiers with Unicode data, quoted correctly.",
+          "id": "sample-tricky",
+          "title": "Tricky identifiers",
+          "trigger": "Query › Sample: Tricky IDs"
+        },
+        {
+          "description": "Page two of the 79 order line items.",
+          "id": "next-page",
+          "title": "Next page",
+          "trigger": "Navigate › Next Page"
+        },
+        {
+          "description": "Jumps to the final, partially filled page.",
+          "id": "last-page",
+          "title": "Last page",
+          "trigger": "Navigate › Last Page"
+        },
+        {
+          "description": "Steps back one page from the end.",
+          "id": "previous-page",
+          "title": "Previous page",
+          "trigger": "Navigate › Previous Page"
+        },
+        {
+          "description": "Returns to the first page from deep in the result set.",
+          "id": "first-page",
+          "title": "First page",
+          "trigger": "Navigate › First Page"
+        },
+        {
+          "description": "Switches from 10 to 25 rows per page.",
+          "id": "page-size",
+          "title": "Cycle page size",
+          "trigger": "Navigate › Cycle Page Size"
+        },
+        {
+          "description": "Clicking the price header sorts the catalogue by price.",
+          "id": "sort-column",
+          "title": "Sort by a column",
+          "trigger": "Click a results column header"
+        },
+        {
+          "description": "Product and database summary in the status bar.",
+          "id": "about",
+          "title": "About",
+          "trigger": "Help › About SQLite Explorer"
+        }
+      ],
+      "title": "SQLite Explorer"
+    },
+    {
+      "app": "gui_csv_editor",
+      "sample_data": "sales_pipeline.csv: 120 sales deals with deal id, company, contact, country, stage, amount, close date, and owner. Company names contain quoted commas, and three blank amounts plus one `TBD` give the validator real findings.",
+      "steps": [
+        {
+          "description": "The sniffed import proposal: detected delimiter, header row, and a preview page of records, waiting for confirmation.",
+          "id": "open-preview",
+          "title": "Open a CSV and preview the import",
+          "trigger": "Open CSV…"
+        },
+        {
+          "description": "The confirmed document, indexed and shown one page at a time in the grid.",
+          "id": "confirm-import",
+          "title": "Confirm the import",
+          "trigger": "Confirm import"
+        },
+        {
+          "description": "Page two of the indexed records; indexing continues on demand as you page.",
+          "id": "next-page",
+          "title": "Next page",
+          "trigger": "Next / index"
+        },
+        {
+          "description": "Back to the first page, header row included.",
+          "id": "previous-page",
+          "title": "Previous page",
+          "trigger": "Previous page"
+        },
+        {
+          "description": "Selecting a cell loads its value into the inspector below the grid.",
+          "id": "select-cell",
+          "title": "Inspect a cell",
+          "trigger": "Click a grid cell"
+        },
+        {
+          "description": "Every record that mentions Germany in any column.",
+          "id": "filter",
+          "title": "Filter records",
+          "trigger": "Filter"
+        },
+        {
+          "description": "Clears the filter and sort and returns to all document records.",
+          "id": "reset-view",
+          "title": "Reset the view",
+          "trigger": "Reset view"
+        },
+        {
+          "description": "Deals sorted by stage, the column of the selected cell.",
+          "id": "sort",
+          "title": "Sort by the selected column",
+          "trigger": "Sort col"
+        },
+        {
+          "description": "Validate counts blanks once and applies the type the column fits (number here), flagging the 3 blank amounts and the TBD one.",
+          "id": "validate",
+          "title": "Validate a column",
+          "trigger": "Validate"
+        },
+        {
+          "description": "A deal moved to Closed Won through the inspector, committed as an undoable transaction.",
+          "id": "apply-cell",
+          "title": "Edit a cell",
+          "trigger": "Apply cell"
+        },
+        {
+          "description": "The previous edit rolled back.",
+          "id": "undo",
+          "title": "Undo an edit",
+          "trigger": "Undo"
+        },
+        {
+          "description": "The undone edit re-applied.",
+          "id": "redo",
+          "title": "Redo an edit",
+          "trigger": "Redo"
+        },
+        {
+          "description": "The selected cell copied to the clipboard as quoted TSV.",
+          "id": "copy",
+          "title": "Copy cells",
+          "trigger": "Copy"
+        },
+        {
+          "description": "A copied company name pasted into another deal as one edit transaction.",
+          "id": "paste",
+          "title": "Paste cells",
+          "trigger": "Paste"
+        },
+        {
+          "description": "The filtered German deals written to a new CSV file.",
+          "id": "export",
+          "title": "Export the visible records",
+          "trigger": "Export visible…"
+        }
+      ],
+      "title": "CSV Workbench"
+    }
+  ],
+  "generated_by": "apps/nrg-examples/tests/showcase_tours.rs",
+  "schema": 1,
+  "screenshot_path": "docs/screenshots/<platform>/showcase/<app>/<step>.png"
+}

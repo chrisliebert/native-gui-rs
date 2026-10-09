@@ -1,0 +1,1795 @@
+{
+  "version": "1.0",
+  "last_updated": "2026-10-08T19:54:10.339809+00:00",
+  "platforms": [
+    {
+      "id": "windows",
+      "name": "Windows",
+      "backend": "Win32",
+      "default_status": "pending",
+      "badge": "Win32"
+    },
+    {
+      "id": "macos",
+      "name": "macOS",
+      "backend": "Cocoa",
+      "default_status": "in-development",
+      "badge": "Cocoa"
+    },
+    {
+      "id": "linux",
+      "name": "Linux",
+      "backend": "GTK4",
+      "default_status": "pending",
+      "badge": "GTK4"
+    }
+  ],
+  "summary": {
+    "windows": {
+      "captured": 73,
+      "total": 73
+    },
+    "macos": {
+      "captured": 69,
+      "total": 73
+    },
+    "linux": {
+      "captured": 71,
+      "total": 73
+    }
+  },
+  "entries": [
+    {
+      "id": "gui_access",
+      "title": "Accessibility Inspector",
+      "category": "demo",
+      "description": "Accessible names, portable roles, and live state on real controls, with an inspector readout of the shared model the native accessibility bridges serve.",
+      "widget_doc": "reference/widget-reference.md#accessibility-metadata",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_access.png",
+          "size_bytes": 45312
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_access.png",
+          "size_bytes": 271375
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_access.png",
+          "size_bytes": 48057
+        }
+      }
+    },
+    {
+      "id": "gui_artprov",
+      "title": "Stock Art Provider",
+      "category": "demo",
+      "description": "Role-based stock icons resolved per DPI variant (small/large) and theme mode (light/dark), plus the lane's native system-art tier with typed `UnsupportedCapability` gaps.",
+      "widget_doc": "reference/widget-reference.md#stock-art-and-icon-provider-cap-004d",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_artprov.png",
+          "size_bytes": 92808
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_artprov.png",
+          "size_bytes": 522224
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_artprov.png",
+          "size_bytes": 83253
+        }
+      }
+    },
+    {
+      "id": "gui_background_tasks",
+      "title": "Background Tasks",
+      "category": "demo",
+      "description": "Worker-thread jobs reporting typed progress through a `UiProxy`, drained by the UI thread's event loop with cooperative cancellation.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_background_tasks.png",
+          "size_bytes": 16688
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_background_tasks.png",
+          "size_bytes": 116660
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_background_tasks.png",
+          "size_bytes": 18426
+        }
+      }
+    },
+    {
+      "id": "gui_batch_renamer",
+      "title": "Batch Renamer Preview",
+      "category": "application",
+      "description": "Bounded, non-mutating rename preview with conflict feedback; Apply and recovery remain gated on guarded filesystem operations.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_batch_renamer.png",
+          "size_bytes": 22834
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_batch_renamer.png",
+          "size_bytes": 172814
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_batch_renamer.png",
+          "size_bytes": 47488
+        }
+      }
+    },
+    {
+      "id": "gui_calculator",
+      "title": "Calculator",
+      "category": "application",
+      "description": "Arithmetic and scientific calculation engine with button grid layout, memory registers, keyboard input, and transient status display.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_calculator.png",
+          "size_bytes": 12293
+        },
+        "macos": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_calculator.png",
+          "size_bytes": 2402
+        }
+      }
+    },
+    {
+      "id": "gui_calendar_planner",
+      "title": "Calendar Planner",
+      "category": "demo",
+      "description": "Date-driven appointment planner combining DatePicker and collection controls with persistent local storage.",
+      "widget_doc": "reference/widget-reference.md#datepicker",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_calendar_planner.png",
+          "size_bytes": 11387
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_calendar_planner.png",
+          "size_bytes": 90501
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_calendar_planner.png",
+          "size_bytes": 12925
+        }
+      }
+    },
+    {
+      "id": "gui_controls_lab",
+      "title": "Controls Lab",
+      "category": "application",
+      "description": "Searchable, categorized browser of the shared widget set with a live preview, inspector controls, a reset action, and an event log.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_controls_lab.png",
+          "size_bytes": 16662
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_controls_lab.png",
+          "size_bytes": 178588
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_controls_lab.png",
+          "size_bytes": 30058
+        }
+      }
+    },
+    {
+      "id": "gui_csv_editor",
+      "title": "CSV Workbench",
+      "category": "application",
+      "description": "Flagship tabular data workbench with formula evaluation, sort/filter, cell formatting, sliding viewport, and CSV export.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_csv_editor.png",
+          "size_bytes": 17876
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_csv_editor.png",
+          "size_bytes": 87704
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_csv_editor.png",
+          "size_bytes": 22103
+        }
+      }
+    },
+    {
+      "id": "gui_declarative_demo",
+      "title": "Declarative UI Demo",
+      "category": "demo",
+      "description": "Declarative macro and tree construction syntax showcasing reactive state bindings and clean UI hierarchies.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_declarative_demo.png",
+          "size_bytes": 8153
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_declarative_demo.png",
+          "size_bytes": 76856
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_declarative_demo.png",
+          "size_bytes": 8511
+        }
+      }
+    },
+    {
+      "id": "gui_dialog_confirm",
+      "title": "ConfirmationDialog",
+      "category": "widget",
+      "description": "Modal confirmation prompt for unsaved changes with Save, Don't Save, and Cancel options.",
+      "widget_doc": "reference/widget-reference.md#alertdialog",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_dialog_confirm.png",
+          "size_bytes": 6790
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_dialog_confirm.png",
+          "size_bytes": 81199
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_dialog_confirm.png",
+          "size_bytes": 9125
+        }
+      }
+    },
+    {
+      "id": "gui_download_manager",
+      "title": "Download Manager",
+      "category": "demo",
+      "description": "Worker-thread download manager streaming byte and percent progress through `UiProxy` with cancellation and retry flows.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_download_manager.png",
+          "size_bytes": 15642
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_download_manager.png",
+          "size_bytes": 125529
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_download_manager.png",
+          "size_bytes": 21557
+        }
+      }
+    },
+    {
+      "id": "gui_event_dispatch",
+      "title": "Event Dispatch & Layout",
+      "category": "demo",
+      "description": "Demonstration of manual event loop polling, custom event emission, resize notifications, and layout recomputation.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_event_dispatch.png",
+          "size_bytes": 7832
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_event_dispatch.png",
+          "size_bytes": 81601
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_event_dispatch.png",
+          "size_bytes": 6326
+        }
+      }
+    },
+    {
+      "id": "gui_example_browser",
+      "title": "Example Browser",
+      "category": "application",
+      "description": "Branded launcher for every native example: browse by category or search, read each example's description and docs, preview its gallery screenshot, and launch it with one click.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_example_browser.png",
+          "size_bytes": 86090
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_example_browser.png",
+          "size_bytes": 459161
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_example_browser.png",
+          "size_bytes": 133969
+        }
+      }
+    },
+    {
+      "id": "gui_file_manager",
+      "title": "File Manager",
+      "category": "application",
+      "description": "Dual-pane desktop file browser with folder navigation tree, path breadcrumbs, file operations, and bookmark bar.",
+      "widget_doc": "prds/prd-file-manager.md",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_file_manager.png",
+          "size_bytes": 30500
+        },
+        "macos": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_file_manager.png",
+          "size_bytes": 13835
+        }
+      }
+    },
+    {
+      "id": "gui_folder_watcher",
+      "title": "Folder Watcher",
+      "category": "demo",
+      "description": "Background directory monitor streaming debounced filesystem change events into a live activity log through `UiProxy`.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_folder_watcher.png",
+          "size_bytes": 11804
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_folder_watcher.png",
+          "size_bytes": 76999
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_folder_watcher.png",
+          "size_bytes": 14872
+        }
+      }
+    },
+    {
+      "id": "gui_form_validation",
+      "title": "Form Validation Errors",
+      "category": "demo",
+      "description": "Active form validation error state displaying invalid field highlights, warning icons, and inline validation banners.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_form_validation.png",
+          "size_bytes": 9800
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_form_validation.png",
+          "size_bytes": 111356
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_form_validation.png",
+          "size_bytes": 18998
+        }
+      }
+    },
+    {
+      "id": "gui_http_inspector",
+      "title": "HTTP Inspector",
+      "category": "application",
+      "description": "Network request and response inspector with header viewer, JSON body formatter, and status codes.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_http_inspector.png",
+          "size_bytes": 16132
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_http_inspector.png",
+          "size_bytes": 136955
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_http_inspector.png",
+          "size_bytes": 20518
+        }
+      }
+    },
+    {
+      "id": "gui_job_runner",
+      "title": "Job Runner",
+      "category": "application",
+      "description": "Asynchronous background task runner with priority queue, progress bars, cancellation, and job logs.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_job_runner.png",
+          "size_bytes": 33518
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_job_runner.png",
+          "size_bytes": 257567
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_job_runner.png",
+          "size_bytes": 48199
+        }
+      }
+    },
+    {
+      "id": "gui_keyboard",
+      "title": "Keyboard & IME",
+      "category": "demo",
+      "description": "Live keyboard/IME event stream: `KeyDown` -> `Char` -> `KeyUp` ordering, `CompositionChanged` preedits, and commits with contract guards.",
+      "widget_doc": "reference/widget-reference.md#keyboard-char-ime-and-accelerator-precedence",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_keyboard.png",
+          "size_bytes": 33088
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_keyboard.png",
+          "size_bytes": 181821
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_keyboard.png",
+          "size_bytes": 34044
+        }
+      }
+    },
+    {
+      "id": "gui_log_viewer",
+      "title": "Log Viewer",
+      "category": "application",
+      "description": "High-throughput streaming log viewer with regex search, level filtering, autoscroll, and time deltas.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_log_viewer.png",
+          "size_bytes": 17405
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_log_viewer.png",
+          "size_bytes": 119325
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_log_viewer.png",
+          "size_bytes": 16635
+        }
+      }
+    },
+    {
+      "id": "gui_markpad",
+      "title": "MarkPad",
+      "category": "application",
+      "description": "Markdown editor with live preview, syntax formatting commands, accelerator shortcuts, and document statistics.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_markpad.png",
+          "size_bytes": 15352
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_markpad.png",
+          "size_bytes": 133953
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_markpad.png",
+          "size_bytes": 7022
+        }
+      }
+    },
+    {
+      "id": "gui_menu_example",
+      "title": "Native Menus & Shortcuts",
+      "category": "demo",
+      "description": "Top-level application menu bars, cascading submenus, checkable items, accelerators, and event callbacks.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_menu_example.png",
+          "size_bytes": 8874
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_menu_example.png",
+          "size_bytes": 67190
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_menu_example.png",
+          "size_bytes": 9630
+        }
+      }
+    },
+    {
+      "id": "gui_multi_state_tabs",
+      "title": "Multi-State Tabs",
+      "category": "demo",
+      "description": "Secondary active tab state displaying advanced diagnostics, memory limits, and nested slider configuration.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_multi_state_tabs.png",
+          "size_bytes": 7130
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_multi_state_tabs.png",
+          "size_bytes": 128505
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_multi_state_tabs.png",
+          "size_bytes": 15084
+        }
+      }
+    },
+    {
+      "id": "gui_multi_widget",
+      "title": "Multi-Widget Baseline",
+      "category": "demo",
+      "description": "Composite window demonstrating multiple core controls assembled in one responsive native layout.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_multi_widget.png",
+          "size_bytes": 8533
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_multi_widget.png",
+          "size_bytes": 87387
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_multi_widget.png",
+          "size_bytes": 9605
+        }
+      }
+    },
+    {
+      "id": "gui_notepad",
+      "title": "Notepad",
+      "category": "application",
+      "description": "Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_notepad.png",
+          "size_bytes": 8040
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_notepad.png",
+          "size_bytes": 58417
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_notepad.png",
+          "size_bytes": 5916
+        }
+      }
+    },
+    {
+      "id": "gui_paint",
+      "title": "Paint",
+      "category": "application",
+      "description": "MS Paint-style raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
+      "widget_doc": "prds/prd-paint-app.md",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_paint.png",
+          "size_bytes": 20056
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_paint.png",
+          "size_bytes": 437463
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_paint.png",
+          "size_bytes": 18249
+        }
+      }
+    },
+    {
+      "id": "gui_photo_gallery",
+      "title": "Photo Gallery",
+      "category": "application",
+      "description": "Keyboard-first photo lighttable: scan a folder into a paged thumbnail grid, filter/search/sort, rate and favorite photos, open a full-area viewer or slideshow, with a live inspector and a versioned local ratings store.",
+      "widget_doc": "prds/prd-photo-gallery.md",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_photo_gallery.png",
+          "size_bytes": 94954
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_photo_gallery.png",
+          "size_bytes": 606393
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_photo_gallery.png",
+          "size_bytes": 100828
+        }
+      }
+    },
+    {
+      "id": "gui_preferences",
+      "title": "Preferences",
+      "category": "application",
+      "description": "Tabbed settings dialog with a collapsible advanced section, defaults/reset/revert, per-field validation, dirty tracking, and versioned persistence.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_preferences.png",
+          "size_bytes": 14412
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_preferences.png",
+          "size_bytes": 114628
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_preferences.png",
+          "size_bytes": 18533
+        }
+      }
+    },
+    {
+      "id": "gui_process_monitor",
+      "title": "Process Monitor",
+      "category": "demo",
+      "description": "Spawn a child process and stream its stdout/stderr through `UiProxy`: a capped log tail, running/exited/cancelled status lines, and cooperative cancellation that kills and reaps the child.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_process_monitor.png",
+          "size_bytes": 16225
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_process_monitor.png",
+          "size_bytes": 92386
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_process_monitor.png",
+          "size_bytes": 16368
+        }
+      }
+    },
+    {
+      "id": "gui_socket_chat",
+      "title": "Socket Chat",
+      "category": "demo",
+      "description": "Event-driven TCP socket chat client streaming incoming messages and outbox queues through `UiProxy` with retained history.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_socket_chat.png",
+          "size_bytes": 14893
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_socket_chat.png",
+          "size_bytes": 113731
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_socket_chat.png",
+          "size_bytes": 20369
+        }
+      }
+    },
+    {
+      "id": "gui_spin_control",
+      "title": "Spin Control Pattern",
+      "category": "demo",
+      "description": "Composite speed and numeric controller combining checkboxes, sliders, and spin boxes with bidirectional data flow.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_spin_control.png",
+          "size_bytes": 8792
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_spin_control.png",
+          "size_bytes": 49741
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_spin_control.png",
+          "size_bytes": 11360
+        }
+      }
+    },
+    {
+      "id": "gui_spreadsheet",
+      "title": "Spreadsheet",
+      "category": "demo",
+      "description": "Interactive spreadsheet table utilizing DataGrid inline cell editors and attributes with dynamic formula calculation.",
+      "widget_doc": "reference/widget-reference.md#datagrid",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_spreadsheet.png",
+          "size_bytes": 19670
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_spreadsheet.png",
+          "size_bytes": 180810
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_spreadsheet.png",
+          "size_bytes": 29828
+        }
+      }
+    },
+    {
+      "id": "gui_sqlite_explorer",
+      "title": "SQLite Explorer",
+      "category": "application",
+      "description": "SQLite database explorer with table navigation, SQL query runner, schema inspector, and pagination.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_sqlite_explorer.png",
+          "size_bytes": 45082
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_sqlite_explorer.png",
+          "size_bytes": 372999
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_sqlite_explorer.png",
+          "size_bytes": 72605
+        }
+      }
+    },
+    {
+      "id": "gui_taborder",
+      "title": "Tab Order",
+      "category": "demo",
+      "description": "Focus traversal over a small form: creation-order tabbing that skips disabled widgets, non-focusable kinds, and `set_focusable(false)` overrides.",
+      "widget_doc": "reference/widget-reference.md#focus-and-tab-order",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_taborder.png",
+          "size_bytes": 26747
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_taborder.png",
+          "size_bytes": 170403
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_taborder.png",
+          "size_bytes": 21632
+        }
+      }
+    },
+    {
+      "id": "gui_todo_board",
+      "title": "TODO Board",
+      "category": "application",
+      "description": "Multi-column Kanban board with task management, persistent state, custom menus, and dynamic layout.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_todo_board.png",
+          "size_bytes": 20965
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_todo_board.png",
+          "size_bytes": 160852
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_todo_board.png",
+          "size_bytes": 28568
+        }
+      }
+    },
+    {
+      "id": "gui_tray_icon",
+      "title": "Tray Icon",
+      "category": "demo",
+      "description": "Example demonstration.",
+      "widget_doc": "reference/widget-reference.md",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_tray_icon.png",
+          "size_bytes": 11481
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_tray_icon.png",
+          "size_bytes": 96548
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_tray_icon.png",
+          "size_bytes": 17190
+        }
+      }
+    },
+    {
+      "id": "gui_vulkan_paint",
+      "title": "Vulkan Paint Surface",
+      "category": "demo",
+      "description": "High-performance GPU rendering canvas embedding Vulkan graphics commands within a standard native window frame.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_vulkan_paint.png",
+          "size_bytes": 8481
+        },
+        "macos": {
+          "status": "unsupported",
+          "path": null,
+          "size_bytes": 0
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_vulkan_paint.png",
+          "size_bytes": 7434
+        }
+      }
+    },
+    {
+      "id": "gui_widget_alert_dialog",
+      "title": "AlertDialog",
+      "category": "widget",
+      "description": "Modal message alert dialog for Information, Warning, Error, and Confirmation prompts.",
+      "widget_doc": "reference/widget-reference.md#alertdialog",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_alert_dialog.png",
+          "size_bytes": 8820
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_alert_dialog.png",
+          "size_bytes": 80409
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_alert_dialog.png",
+          "size_bytes": 8467
+        }
+      }
+    },
+    {
+      "id": "gui_widget_background_colors",
+      "title": "Background Colors",
+      "category": "widget",
+      "description": "Dynamic background color customization and container color theming.",
+      "widget_doc": "reference/widget-reference.md#container",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_background_colors.png",
+          "size_bytes": 10090
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_background_colors.png",
+          "size_bytes": 88874
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_background_colors.png",
+          "size_bytes": 7962
+        }
+      }
+    },
+    {
+      "id": "gui_widget_button",
+      "title": "Button",
+      "category": "widget",
+      "description": "Standard clickable push button control with active, hover, focused, and disabled states.",
+      "widget_doc": "reference/widget-reference.md#button",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_button.png",
+          "size_bytes": 4403
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_button.png",
+          "size_bytes": 64633
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_button.png",
+          "size_bytes": 1367
+        }
+      }
+    },
+    {
+      "id": "gui_widget_calendar",
+      "title": "Calendar",
+      "category": "widget",
+      "description": "Calendar date selection widget with month/year navigation and date range selection.",
+      "widget_doc": "reference/widget-reference.md#calendar",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_calendar.png",
+          "size_bytes": 22280
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_calendar.png",
+          "size_bytes": 123625
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_calendar.png",
+          "size_bytes": 14618
+        }
+      }
+    },
+    {
+      "id": "gui_widget_checkbox",
+      "title": "Checkbox",
+      "category": "widget",
+      "description": "Two-state boolean toggle checkbox with customizable label and change notifications.",
+      "widget_doc": "reference/widget-reference.md#checkbox",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_checkbox.png",
+          "size_bytes": 4604
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_checkbox.png",
+          "size_bytes": 67769
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_checkbox.png",
+          "size_bytes": 1902
+        }
+      }
+    },
+    {
+      "id": "gui_widget_color_dialog",
+      "title": "ColorPickerDialog",
+      "category": "widget",
+      "description": "Native OS color picker dialog with custom palette, RGB channels, and live preview swatch.",
+      "widget_doc": "reference/widget-reference.md#color-dialog",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_color_dialog.png",
+          "size_bytes": 403538
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_color_dialog.png",
+          "size_bytes": 75329
+        },
+        "linux": {
+          "status": "pending",
+          "path": null,
+          "size_bytes": 0
+        }
+      }
+    },
+    {
+      "id": "gui_widget_combo_box",
+      "title": "ComboBox",
+      "category": "widget",
+      "description": "Dropdown selection control presenting a pop-up list of choices.",
+      "widget_doc": "reference/widget-reference.md#combobox",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_combo_box.png",
+          "size_bytes": 4627
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_combo_box.png",
+          "size_bytes": 66807
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_combo_box.png",
+          "size_bytes": 1736
+        }
+      }
+    },
+    {
+      "id": "gui_widget_container",
+      "title": "Container",
+      "category": "widget",
+      "description": "Flexible layout container organizing child controls with automatic spacing and alignment.",
+      "widget_doc": "reference/widget-reference.md#container",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_container.png",
+          "size_bytes": 7227
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_container.png",
+          "size_bytes": 66455
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_container.png",
+          "size_bytes": 1847
+        }
+      }
+    },
+    {
+      "id": "gui_widget_container_directions",
+      "title": "Container Directions",
+      "category": "widget",
+      "description": "Demonstration of vertical, horizontal, and nested layout directions for structured composition.",
+      "widget_doc": "reference/widget-reference.md#container",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_container_directions.png",
+          "size_bytes": 10804
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_container_directions.png",
+          "size_bytes": 76738
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_container_directions.png",
+          "size_bytes": 7100
+        }
+      }
+    },
+    {
+      "id": "gui_widget_container_scroll",
+      "title": "Scrollable Container",
+      "category": "widget",
+      "description": "Viewport container with automatic horizontal and vertical scrollbars for overflow content.",
+      "widget_doc": "reference/widget-reference.md#container",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_container_scroll.png",
+          "size_bytes": 14452
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_container_scroll.png",
+          "size_bytes": 64607
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_container_scroll.png",
+          "size_bytes": 12417
+        }
+      }
+    },
+    {
+      "id": "gui_widget_data_grid",
+      "title": "DataGrid",
+      "category": "widget",
+      "description": "Multi-column tabular grid with column sorting, cell rendering, and selection models.",
+      "widget_doc": "reference/widget-reference.md#datagrid",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_data_grid.png",
+          "size_bytes": 19899
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_data_grid.png",
+          "size_bytes": 185147
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_data_grid.png",
+          "size_bytes": 29570
+        }
+      }
+    },
+    {
+      "id": "gui_widget_data_list",
+      "title": "DataList",
+      "category": "widget",
+      "description": "High-performance structured item list supporting large item counts and fast filtering.",
+      "widget_doc": "reference/widget-reference.md#datalist",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_data_list.png",
+          "size_bytes": 6987
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_data_list.png",
+          "size_bytes": 74682
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_data_list.png",
+          "size_bytes": 5499
+        }
+      }
+    },
+    {
+      "id": "gui_widget_date_picker",
+      "title": "DatePicker",
+      "category": "widget",
+      "description": "Native calendar and date selection control adhering to host OS date conventions.",
+      "widget_doc": "reference/widget-reference.md#datepicker",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_date_picker.png",
+          "size_bytes": 7361
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_date_picker.png",
+          "size_bytes": 84776
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_date_picker.png",
+          "size_bytes": 1697
+        }
+      }
+    },
+    {
+      "id": "gui_widget_file_chooser_dialog",
+      "title": "FileChooserDialog",
+      "category": "widget",
+      "description": "Native file open/save dialog integrating with OS file system pickers.",
+      "widget_doc": "reference/widget-reference.md#filechooserdialog",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_file_chooser_dialog.png",
+          "size_bytes": 4746
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_file_chooser_dialog.png",
+          "size_bytes": 70553
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_file_chooser_dialog.png",
+          "size_bytes": 1898
+        }
+      }
+    },
+    {
+      "id": "gui_widget_font_dialog",
+      "title": "FontPickerDialog",
+      "category": "widget",
+      "description": "Native OS font selection dialog with font family list, size slider, style effects, and sample text.",
+      "widget_doc": "reference/widget-reference.md#font-dialog",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_font_dialog.png",
+          "size_bytes": 403538
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_font_dialog.png",
+          "size_bytes": 75094
+        },
+        "linux": {
+          "status": "pending",
+          "path": null,
+          "size_bytes": 0
+        }
+      }
+    },
+    {
+      "id": "gui_widget_group_box",
+      "title": "GroupBox",
+      "category": "widget",
+      "description": "Titled visual container border grouping logically related controls together.",
+      "widget_doc": "reference/widget-reference.md#groupbox",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_group_box.png",
+          "size_bytes": 5001
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_group_box.png",
+          "size_bytes": 70377
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_group_box.png",
+          "size_bytes": 2785
+        }
+      }
+    },
+    {
+      "id": "gui_widget_image",
+      "title": "Image",
+      "category": "widget",
+      "description": "Raster image display widget supporting PNG, JPEG, and bitmap assets.",
+      "widget_doc": "reference/widget-reference.md#image",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_image.png",
+          "size_bytes": 41557
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_image.png",
+          "size_bytes": 226997
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_image.png",
+          "size_bytes": 171333
+        }
+      }
+    },
+    {
+      "id": "gui_widget_label",
+      "title": "Label",
+      "category": "widget",
+      "description": "Static text display control supporting typography, truncation, and alignment.",
+      "widget_doc": "reference/widget-reference.md#label",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_label.png",
+          "size_bytes": 4268
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_label.png",
+          "size_bytes": 64320
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_label.png",
+          "size_bytes": 1406
+        }
+      }
+    },
+    {
+      "id": "gui_widget_link_label",
+      "title": "LinkLabel",
+      "category": "widget",
+      "description": "Hyperlink-styled interactive label triggering URL opening or custom click events.",
+      "widget_doc": "reference/widget-reference.md#linklabel",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_link_label.png",
+          "size_bytes": 4507
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_link_label.png",
+          "size_bytes": 67819
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_link_label.png",
+          "size_bytes": 1683
+        }
+      }
+    },
+    {
+      "id": "gui_widget_list_view",
+      "title": "ListView",
+      "category": "widget",
+      "description": "Selectable single-column or multi-column item list with keyboard navigation and index selection.",
+      "widget_doc": "reference/widget-reference.md#listview",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_list_view.png",
+          "size_bytes": 6425
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_list_view.png",
+          "size_bytes": 79792
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_list_view.png",
+          "size_bytes": 2443
+        }
+      }
+    },
+    {
+      "id": "gui_widget_progress_bar",
+      "title": "ProgressBar",
+      "category": "widget",
+      "description": "Determinate or indeterminate progress indicator representing task completion.",
+      "widget_doc": "reference/widget-reference.md#progressbar",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_progress_bar.png",
+          "size_bytes": 4119
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_progress_bar.png",
+          "size_bytes": 64921
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_progress_bar.png",
+          "size_bytes": 805
+        }
+      }
+    },
+    {
+      "id": "gui_widget_radio_button",
+      "title": "RadioButton",
+      "category": "widget",
+      "description": "Mutually exclusive group selection options with keyboard and focus navigation.",
+      "widget_doc": "reference/widget-reference.md#radiobutton",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_radio_button.png",
+          "size_bytes": 4873
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_radio_button.png",
+          "size_bytes": 68490
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_radio_button.png",
+          "size_bytes": 2027
+        }
+      }
+    },
+    {
+      "id": "gui_widget_separator",
+      "title": "Separator",
+      "category": "widget",
+      "description": "Horizontal or vertical visual dividing rule for structuring grouped UI elements.",
+      "widget_doc": "reference/widget-reference.md#separator",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_separator.png",
+          "size_bytes": 4549
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_separator.png",
+          "size_bytes": 68311
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_separator.png",
+          "size_bytes": 1579
+        }
+      }
+    },
+    {
+      "id": "gui_widget_slider",
+      "title": "Slider",
+      "category": "widget",
+      "description": "Continuous or stepped numeric range selector with thumb dragging and keyboard adjustments.",
+      "widget_doc": "reference/widget-reference.md#slider",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_slider.png",
+          "size_bytes": 4182
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_slider.png",
+          "size_bytes": 71692
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_slider.png",
+          "size_bytes": 999
+        }
+      }
+    },
+    {
+      "id": "gui_widget_spin_box",
+      "title": "SpinBox",
+      "category": "widget",
+      "description": "Numeric input box with increment/decrement stepper buttons and range constraints.",
+      "widget_doc": "reference/widget-reference.md#spinbox",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_spin_box.png",
+          "size_bytes": 4327
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_spin_box.png",
+          "size_bytes": 67476
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_spin_box.png",
+          "size_bytes": 883
+        }
+      }
+    },
+    {
+      "id": "gui_widget_split_pane",
+      "title": "SplitPane",
+      "category": "widget",
+      "description": "Adjustable split layout container with draggable divider bar between adjacent views.",
+      "widget_doc": "reference/widget-reference.md#splitpane",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_split_pane.png",
+          "size_bytes": 7766
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_split_pane.png",
+          "size_bytes": 77128
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_split_pane.png",
+          "size_bytes": 4535
+        }
+      }
+    },
+    {
+      "id": "gui_widget_tabs",
+      "title": "Tabs",
+      "category": "widget",
+      "description": "Multi-page tabbed container switching between distinct content views.",
+      "widget_doc": "reference/widget-reference.md#tabs",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_tabs.png",
+          "size_bytes": 5401
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_tabs.png",
+          "size_bytes": 72793
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_tabs.png",
+          "size_bytes": 4572
+        }
+      }
+    },
+    {
+      "id": "gui_widget_text_area",
+      "title": "TextArea",
+      "category": "widget",
+      "description": "Multiline scrollable text editor supporting word wrapping and cursor navigation.",
+      "widget_doc": "reference/widget-reference.md#textarea",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_text_area.png",
+          "size_bytes": 7208
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_text_area.png",
+          "size_bytes": 75878
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_text_area.png",
+          "size_bytes": 2155
+        }
+      }
+    },
+    {
+      "id": "gui_widget_text_input",
+      "title": "TextInput",
+      "category": "widget",
+      "description": "Single-line editable text field with placeholder, selection, and change hooks.",
+      "widget_doc": "reference/widget-reference.md#textinput",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_text_input.png",
+          "size_bytes": 21081
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_text_input.png",
+          "size_bytes": 137117
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_text_input.png",
+          "size_bytes": 25794
+        }
+      }
+    },
+    {
+      "id": "gui_widget_theme",
+      "title": "Theme",
+      "category": "widget",
+      "description": "Resolved theme tokens applied to native controls: dark/light mode switching, typography, and per-widget overrides.",
+      "widget_doc": "reference/widget-reference.md#theme-tokens",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_theme.png",
+          "size_bytes": 18165
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_theme.png",
+          "size_bytes": 118885
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_theme.png",
+          "size_bytes": 21924
+        }
+      }
+    },
+    {
+      "id": "gui_widget_toolbar",
+      "title": "Toolbar",
+      "category": "widget",
+      "description": "Portable tool strip with separators, checkable and exclusive radio tools, drop-down menus, display modes, and programmatic tool state.",
+      "widget_doc": "reference/widget-reference.md#toolbar",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_toolbar.png",
+          "size_bytes": 13518
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_toolbar.png",
+          "size_bytes": 121382
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_toolbar.png",
+          "size_bytes": 15858
+        }
+      }
+    },
+    {
+      "id": "gui_widget_tree_view",
+      "title": "TreeView",
+      "category": "widget",
+      "description": "Hierarchical tree structure with expandable nodes, nested levels, and selection tracking.",
+      "widget_doc": "reference/widget-reference.md#treeview",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_tree_view.png",
+          "size_bytes": 6642
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_tree_view.png",
+          "size_bytes": 73192
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_tree_view.png",
+          "size_bytes": 2651
+        }
+      }
+    },
+    {
+      "id": "gui_widget_vulkan_canvas",
+      "title": "VulkanCanvas",
+      "category": "widget",
+      "description": "Embedded Vulkan rendering target integrated seamlessly into the native widget tree.",
+      "widget_doc": "reference/widget-reference.md#vulkancanvas",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_vulkan_canvas.png",
+          "size_bytes": 8996
+        },
+        "macos": {
+          "status": "unsupported",
+          "path": null,
+          "size_bytes": 0
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_vulkan_canvas.png",
+          "size_bytes": 7415
+        }
+      }
+    },
+    {
+      "id": "gui_widget_window",
+      "title": "Window",
+      "category": "widget",
+      "description": "Top-level native desktop and dialog window frame with title bar, window controls, and lifecycle events.",
+      "widget_doc": "reference/widget-reference.md#window",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_window.png",
+          "size_bytes": 5446
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_window.png",
+          "size_bytes": 76750
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_window.png",
+          "size_bytes": 2958
+        }
+      }
+    },
+    {
+      "id": "gui_wizard",
+      "title": "Setup Wizard",
+      "category": "application",
+      "description": "Composition-only multi-page setup flow with per-page validation, blocked forward navigation, conditional routing that skips billing, and a review page whose commit finishes the wizard.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_wizard.png",
+          "size_bytes": 9452
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_wizard.png",
+          "size_bytes": 79429
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_wizard.png",
+          "size_bytes": 6161
+        }
+      }
+    },
+    {
+      "id": "gui_wysiwyg_editor",
+      "title": "WYSIWYG Designer",
+      "category": "application",
+      "description": "Visual UI designer built directly on nrg with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization.",
+      "widget_doc": "design/wysiwyg-editor-design.md",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_wysiwyg_editor.png",
+          "size_bytes": 21928
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_wysiwyg_editor.png",
+          "size_bytes": 276969
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_wysiwyg_editor.png",
+          "size_bytes": 29792
+        }
+      }
+    }
+  ]
+}
