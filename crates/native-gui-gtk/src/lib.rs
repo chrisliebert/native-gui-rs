@@ -1302,7 +1302,7 @@ fn gtk_alert_title(level: AlertLevel) -> &'static str {
 }
 
 fn css_class_for_widget(widget_id: WidgetId) -> String {
-    format!("ngrs-bg-{}", widget_id.0)
+    format!("native-gui-bg-{}", widget_id.0)
 }
 
 fn apply_widget_background_color(
@@ -1370,7 +1370,7 @@ fn apply_widget_padding(
     padding: i32,
     padding_providers: &mut HashMap<WidgetId, gtk::CssProvider>,
 ) -> GuiResult<()> {
-    let class = format!("ngrs-pad-{}", widget_id.0);
+    let class = format!("native-gui-pad-{}", widget_id.0);
     let css = format!(".{class} {{ padding: {}px; }}", padding.max(0));
 
     // B-962: reload existing provider in place to prevent accumulating CSS
@@ -1533,15 +1533,15 @@ fn theme_css(theme: &Theme) -> String {
             "popover modelbutton {{ color: {text}; }}\n",
             "popover modelbutton:hover, popover modelbutton:selected {{ background-color: {selection}; }}\n",
             "popover modelbutton:disabled, popover modelbutton accelerator {{ color: {muted}; }}\n",
-            ".ngrs-title {{ font-size: {title}pt; }}\n",
-            ".ngrs-heading {{ font-size: {heading}pt; }}\n",
-            ".ngrs-muted {{ color: {muted}; }}\n",
-            ".ngrs-accent {{ color: {accent}; }}\n",
-            ".ngrs-warning {{ color: {warning}; }}\n",
-            ".ngrs-error {{ color: {error}; }}\n",
-            ".ngrs-pad-md {{ padding: {md}px; }}\n",
-            ".ngrs-pad-lg {{ padding: {lg}px; }}\n",
-            ".ngrs-pad-xl {{ padding: {xl}px; }}\n"
+            ".native-gui-title {{ font-size: {title}pt; }}\n",
+            ".native-gui-heading {{ font-size: {heading}pt; }}\n",
+            ".native-gui-muted {{ color: {muted}; }}\n",
+            ".native-gui-accent {{ color: {accent}; }}\n",
+            ".native-gui-warning {{ color: {warning}; }}\n",
+            ".native-gui-error {{ color: {error}; }}\n",
+            ".native-gui-pad-md {{ padding: {md}px; }}\n",
+            ".native-gui-pad-lg {{ padding: {lg}px; }}\n",
+            ".native-gui-pad-xl {{ padding: {xl}px; }}\n"
         ),
         background = rgb(colors.background),
         surface = rgb(colors.surface),
@@ -1578,7 +1578,7 @@ fn theme_override_role(theme_override: ThemeOverride) -> &'static str {
 /// CSS class carrying one per-widget theme override.
 fn theme_override_class(widget_id: WidgetId, theme_override: ThemeOverride) -> String {
     let role = theme_override_role(theme_override);
-    format!("ngrs-ov-{role}-{}", widget_id.0)
+    format!("native-gui-ov-{role}-{}", widget_id.0)
 }
 
 /// Provider CSS for one per-widget override; the child combinator recolors
@@ -2970,7 +2970,7 @@ impl GtkBackend {
         if !tight && !self.fit_providers.contains_key(&widget_id) {
             return Ok(());
         }
-        let class = format!("ngrs-fit-{}", widget_id.0);
+        let class = format!("native-gui-fit-{}", widget_id.0);
         let css = if tight {
             format!("button.{class}, button.{class} label, .{class} {{ min-width: 0; padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; border-left-width: 0; border-right-width: 0; }}")
         } else {
@@ -3285,7 +3285,7 @@ impl GtkBackend {
         if let Ok(conn) =
             gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE)
         {
-            let object_path = format!("/StatusNotifierItem/nrg_{}", spec.id.0);
+            let object_path = format!("/StatusNotifierItem/native_gui_{}", spec.id.0);
             if let Ok(node_info) = gtk::gio::DBusNodeInfo::for_xml(SNI_INTERFACE_XML) {
                 if let Some(interface_info) = node_info.interfaces().first() {
                     let prop_state = Rc::clone(&state);
@@ -3321,7 +3321,7 @@ impl GtkBackend {
                                 match property {
                                     "Category" => gtk::glib::Variant::from("ApplicationStatus"),
                                     "Id" => gtk::glib::Variant::from(
-                                        format!("nrg_tray_{}", b.id.0).as_str(),
+                                        format!("native_gui_tray_{}", b.id.0).as_str(),
                                     ),
                                     "Title" => gtk::glib::Variant::from(b.tooltip.as_str()),
                                     "Status" => gtk::glib::Variant::from(if b.visible {
@@ -3393,7 +3393,7 @@ impl GtkBackend {
         };
         icon.state.borrow_mut().tooltip = tooltip.to_owned();
         if let Some(conn) = &icon.dbus_conn {
-            let path = format!("/StatusNotifierItem/nrg_{}", id.0);
+            let path = format!("/StatusNotifierItem/native_gui_{}", id.0);
             let _ = conn.emit_signal(
                 None,
                 &path,
@@ -3412,7 +3412,7 @@ impl GtkBackend {
         };
         icon.state.borrow_mut().menu = menu;
         if let Some(conn) = &icon.dbus_conn {
-            let path = format!("/StatusNotifierItem/nrg_{}", id.0);
+            let path = format!("/StatusNotifierItem/native_gui_{}", id.0);
             let _ = conn.emit_signal(None, &path, "org.kde.StatusNotifierItem", "NewMenu", None);
         }
         Ok(())
@@ -3424,7 +3424,7 @@ impl GtkBackend {
         };
         icon.state.borrow_mut().visible = visible;
         if let Some(conn) = &icon.dbus_conn {
-            let path = format!("/StatusNotifierItem/nrg_{}", id.0);
+            let path = format!("/StatusNotifierItem/native_gui_{}", id.0);
             let status = if visible { "Active" } else { "Passive" };
             let _ = conn.emit_signal(
                 None,
@@ -3477,10 +3477,10 @@ const SNI_INTERFACE_XML: &str = r#"<node>
 </node>"#;
 
 fn is_sni_host_available() -> bool {
-    if std::env::var("NRG_DISABLE_SYSTEM_TRAY").is_ok() {
+    if std::env::var("NATIVE_GUI_DISABLE_SYSTEM_TRAY").is_ok() {
         return false;
     }
-    if std::env::var("NRG_FORCE_STATUS_NOTIFIER_HOST").is_ok() {
+    if std::env::var("NATIVE_GUI_FORCE_STATUS_NOTIFIER_HOST").is_ok() {
         return true;
     }
     let Ok(conn) = gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE)
@@ -3955,7 +3955,7 @@ fn tag_name_for_style(style: &native_gui_core::TextStyle) -> String {
     };
     let link_str = style.link.as_deref().unwrap_or("none");
     format!(
-        "nrg_rt_b{}_i{}_u{}_s{}_m{}_sc{}_fg{}_bg{}_d{}_ind{}_l{}",
+        "native_gui_rt_b{}_i{}_u{}_s{}_m{}_sc{}_fg{}_bg{}_d{}_ind{}_l{}",
         style.bold as u8,
         style.italic as u8,
         style.underline as u8,
@@ -4676,7 +4676,7 @@ impl Backend for GtkBackend {
                     }
                 });
 
-                let auto_open = std::env::var("NGRS_AUTO_OPEN_FILE_CHOOSER")
+                let auto_open = std::env::var("NATIVE_GUI_AUTO_OPEN_FILE_CHOOSER")
                     .ok()
                     .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
                     .unwrap_or(false);
@@ -5487,7 +5487,7 @@ impl Backend for GtkBackend {
                     last_selected_date,
                 })
             }
-            // `WidgetKind` is `#[non_exhaustive]` in nrg-core, so a lane must
+            // `WidgetKind` is `#[non_exhaustive]` in native-gui-core, so a lane must
             // carry a wildcard even when it maps every variant today; refuse
             // unmapped kinds with the sibling backends' typed error (B-909:
             // the B-829 crate split left this match without the arm, and the
@@ -7468,7 +7468,7 @@ impl Backend for GtkBackend {
         for role in ["bg", "fg", "pad", "font"] {
             widget
                 .widget()
-                .remove_css_class(&format!("ngrs-ov-{role}-{}", widget_id.0));
+                .remove_css_class(&format!("native-gui-ov-{role}-{}", widget_id.0));
         }
         Ok(())
     }
@@ -7907,7 +7907,7 @@ impl Backend for GtkBackend {
             Some(_) => return Err(GuiError::UnsupportedWidget("apply_flow_padding")),
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
-        let class = format!("ngrs-flow-pad-{}", widget_id.0);
+        let class = format!("native-gui-flow-pad-{}", widget_id.0);
         let [top, right, bottom, left] = padding.map(|side| side.max(0));
         let css = format!(".{class} {{ padding: {top}px {right}px {bottom}px {left}px; }}");
 
@@ -8913,7 +8913,7 @@ mod tests {
         // and creating an `ApplicationWindow` for it crashes inside GTK
         // (B-471, reproduced under parallel load; serial runs exit before
         // the next process starts and never collide).
-        GtkBackend::new(&format!("dev.nrg.tests.t{}.n{id}", std::process::id()))
+        GtkBackend::new(&format!("dev.native_gui.tests.t{}.n{id}", std::process::id()))
     }
 
     fn create(backend: &mut GtkBackend, id: u64, kind: WidgetKind, text: Option<&str>) -> WidgetId {
@@ -9785,7 +9785,7 @@ mod tests {
                 .get(&window)
                 .unwrap()
                 .widget()
-                .has_css_class(&format!("ngrs-ov-bg-{}", window.0)),
+                .has_css_class(&format!("native-gui-ov-bg-{}", window.0)),
             "the background override class is applied"
         );
 
@@ -9825,7 +9825,7 @@ mod tests {
         }
 
         let source = format!(
-            "{}/../../apps/nrg-examples/examples/assets/image.png",
+            "{}/../../apps/native-gui-examples/examples/assets/image.png",
             env!("CARGO_MANIFEST_DIR")
         );
         backend.set_image_source(image, &source).unwrap();
@@ -9850,7 +9850,7 @@ mod tests {
         }
 
         let err = backend
-            .set_image_source(image, "/nonexistent/ngrs-missing.png")
+            .set_image_source(image, "/nonexistent/native-gui-missing.png")
             .expect_err("unreadable sources report a typed error");
         assert!(matches!(err, GuiError::Backend(_)), "got {err:?}");
     }
@@ -9886,7 +9886,7 @@ mod tests {
             tiles.push(tile);
         }
         let source = format!(
-            "{}/../../apps/nrg-examples/examples/assets/image.png",
+            "{}/../../apps/native-gui-examples/examples/assets/image.png",
             env!("CARGO_MANIFEST_DIR")
         );
         for tile in &tiles {
@@ -11573,7 +11573,7 @@ mod tests {
                 panic!()
             };
             assert!(
-                native.content.has_css_class("ngrs-pad-60"),
+                native.content.has_css_class("native-gui-pad-60"),
                 "the padding rule is attached to the container box"
             );
         }

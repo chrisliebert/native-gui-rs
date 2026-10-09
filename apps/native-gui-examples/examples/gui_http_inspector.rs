@@ -6,8 +6,8 @@
 //! Shared core is in `examples/common/http_inspector.rs`; headless tests in
 //! `examples/mock_http_inspector.rs`.
 //!
-//! `NGRS_SHOWCASE_LIST=1` prints the documented actions;
-//! `NGRS_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
+//! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),

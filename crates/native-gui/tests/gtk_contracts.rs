@@ -1017,7 +1017,7 @@ fn gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970() {
 /// CAP-006 (B-958, B-987): Linux GTK StatusNotifierItem system tray contract.
 ///
 /// Mirrors the structure of `win32_system_tray_contract` in `crates/nrg/tests/win32_contracts.rs`.
-/// The refusal path is deterministic on any Linux host by toggling `NRG_DISABLE_SYSTEM_TRAY=1`.
+/// The refusal path is deterministic on any Linux host by toggling `NATIVE_GUI_DISABLE_SYSTEM_TRAY=1`.
 /// The active lifecycle runs when a StatusNotifierItem host is present, and gracefully returns
 /// `GuiError::UnsupportedCapability("status_notifier_item")` in headless environments without an SNI host.
 fn gtk_system_tray_contracts() {
@@ -1026,10 +1026,10 @@ fn gtk_system_tray_contracts() {
 
     // Phase 1: the capability gate refuses cleanly when the tray is disabled,
     // and reports the typed UnsupportedCapability("status_notifier_item").
-    std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", "1");
+    std::env::set_var("NATIVE_GUI_DISABLE_SYSTEM_TRAY", "1");
     assert!(!GtkBackend::tray_icon_supported());
     let refused = ui.create_tray_icon("Disabled");
-    std::env::remove_var("NRG_DISABLE_SYSTEM_TRAY");
+    std::env::remove_var("NATIVE_GUI_DISABLE_SYSTEM_TRAY");
     assert_eq!(
         refused,
         Err(GuiError::UnsupportedCapability(
@@ -1109,10 +1109,10 @@ trait GtkTrayContractExt {
 impl GtkTrayContractExt for GtkBackend {
     fn tray_icon_supported() -> bool {
         use gtk::glib::prelude::*;
-        if std::env::var("NRG_DISABLE_SYSTEM_TRAY").is_ok() {
+        if std::env::var("NATIVE_GUI_DISABLE_SYSTEM_TRAY").is_ok() {
             return false;
         }
-        if std::env::var("NRG_FORCE_STATUS_NOTIFIER_HOST").is_ok() {
+        if std::env::var("NATIVE_GUI_FORCE_STATUS_NOTIFIER_HOST").is_ok() {
             return true;
         }
         let Ok(conn) =

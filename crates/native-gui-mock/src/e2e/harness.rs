@@ -3,7 +3,7 @@
 //! Runs registered scenarios on Mock. Native backends use `Driver` directly.
 //! On failure, captures and saves
 //! screenshots, the UI widget tree hierarchy, chronological event logs, and error
-//! reports into `target/nrg-e2e/[scenario_name]/`.
+//! reports into `target/native-gui-e2e/[scenario_name]/`.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -48,10 +48,10 @@ impl BackendType {
         }
     }
 
-    /// Determines the active backend from the `NRG_E2E_BACKEND` environment variable,
+    /// Determines the active backend from the `NATIVE_GUI_E2E_BACKEND` environment variable,
     /// falling back to the compile-time platform default.
     pub fn from_env() -> Self {
-        std::env::var("NRG_E2E_BACKEND")
+        std::env::var("NATIVE_GUI_E2E_BACKEND")
             .ok()
             .and_then(|val| Self::from_name(&val))
             .unwrap_or_else(Self::platform_default)
@@ -300,15 +300,15 @@ pub struct HarnessConfig {
 
 impl Default for HarnessConfig {
     fn default() -> Self {
-        let artifacts_root = std::env::var("NRG_E2E_ARTIFACTS_DIR")
+        let artifacts_root = std::env::var("NATIVE_GUI_E2E_ARTIFACTS_DIR")
             .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("target/nrg-e2e"));
-        let default_timeout = std::env::var("NRG_E2E_TIMEOUT_SECS")
+            .unwrap_or_else(|_| PathBuf::from("target/native-gui-e2e"));
+        let default_timeout = std::env::var("NATIVE_GUI_E2E_TIMEOUT_SECS")
             .ok()
             .and_then(|s| s.parse::<u64>().ok())
             .map(Duration::from_secs)
             .unwrap_or_else(|| Duration::from_secs(30));
-        let step_timeout = std::env::var("NRG_E2E_STEP_TIMEOUT_SECS")
+        let step_timeout = std::env::var("NATIVE_GUI_E2E_STEP_TIMEOUT_SECS")
             .ok()
             .and_then(|s| s.parse::<u64>().ok())
             .map(Duration::from_secs)
@@ -653,5 +653,23 @@ fn format_widget_node<B: Backend>(
 
     for child in &children {
         format_widget_node(ui, child, depth + 1, out, visited);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backend_type_from_env_rejects_legacy_nrg_variable() {
+        // B-1081: Legacy NRG_E2E_BACKEND is ignored without fallback.
+        std::env::remove_var("NATIVE_GUI_E2E_BACKEND");
+        std::env::set_var("NRG_E2E_BACKEND", "win32");
+        assert_eq!(BackendType::from_env(), BackendType::platform_default());
+        std::env::remove_var("NRG_E2E_BACKEND");
+
+        std::env::set_var("NATIVE_GUI_E2E_BACKEND", "win32");
+        assert_eq!(BackendType::from_env(), BackendType::Win32);
+        std::env::remove_var("NATIVE_GUI_E2E_BACKEND");
     }
 }

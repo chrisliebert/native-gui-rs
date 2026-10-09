@@ -228,9 +228,9 @@ mod tests {
             source,
             DragSourceOptions {
                 kinds: vec![
-                    custom(" Application/Vnd.Nrg+Json "),
+                    custom(" Application/Vnd.NativeGui+Json "),
                     DragPayloadKind::Text,
-                    custom("application/vnd.nrg+json"),
+                    custom("application/vnd.nativegui+json"),
                 ],
             },
         )
@@ -238,7 +238,7 @@ mod tests {
         ui.set_drag_target_options(
             target,
             DragTargetOptions {
-                kinds: vec![custom("APPLICATION/VND.NRG+JSON")],
+                kinds: vec![custom("APPLICATION/VND.NATIVEGUI+JSON")],
                 effect: DropEffect::Copy,
             },
         )
@@ -246,7 +246,7 @@ mod tests {
 
         assert_eq!(
             ui.backend().drag_source_options[&source].kinds,
-            vec![custom("application/vnd.nrg+json"), DragPayloadKind::Text]
+            vec![custom("application/vnd.nativegui+json"), DragPayloadKind::Text]
         );
         assert!(ui.backend().created[&source].row_drag_source);
         assert!(ui.backend().created[&source].row_drop_target);

@@ -16,10 +16,10 @@
 //!   its PASS/FAIL summary. `gui_*` names are refused: this tier never
 //!   launches interactive windows unattended.
 //! - [`e2e_run`] — exec: runs the opt-in `e2e` library or reference suite with
-//!   an optional scenario filter and a `NRG_E2E_BACKEND` override.
+//!   an optional scenario filter and a `NATIVE_GUI_E2E_BACKEND` override.
 //! - [`e2e_screenshot`] / [`e2e_tree`] / [`e2e_artifacts`] — exec: inspect a
 //!   scenario's failure artifact bundle (running it first when absent) under
-//!   the harness artifacts root, honouring `NRG_E2E_ARTIFACTS_DIR`.
+//!   the harness artifacts root, honouring `NATIVE_GUI_E2E_ARTIFACTS_DIR`.
 //! - [`e2e_scenarios`] — pure: registered scenario names from a static scan of
 //!   the library and reference suite sources.
 //!
@@ -1305,10 +1305,10 @@ fn validate_scenario_name(name: &str, allow_colon: bool) -> Result<(), ToolError
     Ok(())
 }
 
-/// The E2E artifact root, matching `HarnessConfig`: `NRG_E2E_ARTIFACTS_DIR`
-/// (relative to the repository root when not absolute), else `target/nrg-e2e`.
+/// The E2E artifact root, matching `HarnessConfig`: `NATIVE_GUI_E2E_ARTIFACTS_DIR`
+/// (relative to the repository root when not absolute), else `target/native-gui-e2e`.
 pub fn e2e_artifacts_root(repo_root: &Path) -> PathBuf {
-    match std::env::var("NRG_E2E_ARTIFACTS_DIR") {
+    match std::env::var("NATIVE_GUI_E2E_ARTIFACTS_DIR") {
         Ok(dir) if !dir.trim().is_empty() => {
             let path = PathBuf::from(dir);
             if path.is_absolute() {
@@ -1317,7 +1317,7 @@ pub fn e2e_artifacts_root(repo_root: &Path) -> PathBuf {
                 repo_root.join(path)
             }
         }
-        _ => repo_root.join("target").join("nrg-e2e"),
+        _ => repo_root.join("target").join("native-gui-e2e"),
     }
 }
 
@@ -1354,7 +1354,7 @@ pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
     if let Some(b) = backend {
         let b_lower = b.to_ascii_lowercase();
         match b_lower.as_str() {
-            "mock" | "gtk" | "win32" | "cocoa" => envs.push(("NRG_E2E_BACKEND", b)),
+            "mock" | "gtk" | "win32" | "cocoa" => envs.push(("NATIVE_GUI_E2E_BACKEND", b)),
             _ => {
                 return Err(ToolError::InvalidArguments(format!(
                     "invalid backend '{b}': expected 'mock', 'gtk', 'win32', or 'cocoa'"
@@ -1492,7 +1492,7 @@ pub fn e2e_tree(repo_root: &Path, arguments: &Value) -> ToolResult {
 /// bundle and previews the error report and event log.
 ///
 /// Runs the scenario first when the bundle is missing, matching
-/// [`e2e_screenshot`] and [`e2e_tree`]. Honours `NRG_E2E_ARTIFACTS_DIR`.
+/// [`e2e_screenshot`] and [`e2e_tree`]. Honours `NATIVE_GUI_E2E_ARTIFACTS_DIR`.
 pub fn e2e_artifacts(repo_root: &Path, arguments: &Value) -> ToolResult {
     let scenario = optional_str(arguments, "scenario")?
         .ok_or_else(|| ToolError::InvalidArguments("scenario is required".to_owned()))?;
@@ -2382,13 +2382,13 @@ mock_notepad FAIL — 1 scenario(s) failed
 
     #[test]
     fn e2e_artifacts_lists_and_previews_a_bundle() {
-        // The tool reads NRG_E2E_ARTIFACTS_DIR when set; skip rather than
+        // The tool reads NATIVE_GUI_E2E_ARTIFACTS_DIR when set; skip rather than
         // assert against a redirected root.
-        if std::env::var_os("NRG_E2E_ARTIFACTS_DIR").is_some() {
+        if std::env::var_os("NATIVE_GUI_E2E_ARTIFACTS_DIR").is_some() {
             return;
         }
         let root = std::env::temp_dir().join(format!("native-gui-mcp-artifacts-{}", std::process::id()));
-        let dir = root.join("target").join("nrg-e2e").join("demo_flow");
+        let dir = root.join("target").join("native-gui-e2e").join("demo_flow");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("error.txt"),
@@ -2551,13 +2551,13 @@ fn helper() {}
 
     #[test]
     fn e2e_artifacts_root_defaults_to_target_nrg_e2e() {
-        if std::env::var_os("NRG_E2E_ARTIFACTS_DIR").is_some() {
+        if std::env::var_os("NATIVE_GUI_E2E_ARTIFACTS_DIR").is_some() {
             return;
         }
         let root = PathBuf::from("C:/repo");
         assert_eq!(
             e2e_artifacts_root(&root),
-            root.join("target").join("nrg-e2e")
+            root.join("target").join("native-gui-e2e")
         );
     }
 }

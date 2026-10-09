@@ -125,7 +125,7 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            f'nrg = {{ git = "{check_dx_metrics.NRG_GIT_URL}", default-features = false }}\n'
+            f'nrg = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", default-features = false }}\n'
         )
         repo = Path("/tmp/fake-repo")
         rendered = check_dx_metrics.render_manifest(manifest, repo)
@@ -142,7 +142,7 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            f'nrg = {{ git = "{check_dx_metrics.NRG_GIT_URL}", '
+            f'nrg = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
             'default-features = false }\n'
         )
         repo = Path("/tmp/fake-repo")
@@ -157,7 +157,7 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            f'native-gui-rs = {{ git = "{check_dx_metrics.NRG_GIT_URL}", '
+            f'native-gui-rs = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
             'default-features = false }\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -175,7 +175,7 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            f'nrg = {{ git = "{check_dx_metrics.NRG_GIT_URL}", default-features = false }}\n'
+            f'nrg = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", default-features = false }}\n'
             'serde = { version = "1", features = ["derive"] }\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -194,7 +194,7 @@ class RenderTests(unittest.TestCase):
     def test_manifest_renders_facade_dependency_table(self) -> None:
         manifest = (
             '[dependencies.native-gui-rs]\n'
-            f'git = "{check_dx_metrics.NRG_GIT_URL}"\n'
+            f'git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}"\n'
             'default-features = false\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -210,7 +210,7 @@ class RenderTests(unittest.TestCase):
     def test_manifest_preserves_features_and_removes_git_revision(self) -> None:
         manifest = (
             '[dependencies]\n'
-            f'nrg = {{ rev = "abc123", git = "{check_dx_metrics.NRG_GIT_URL}", '
+            f'nrg = {{ rev = "abc123", git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
             'features = ["cocoa-backend"], default-features = false }\n'
         )
         rendered = check_dx_metrics.render_manifest(manifest, Path("/tmp/repo"))
@@ -223,7 +223,7 @@ class RenderTests(unittest.TestCase):
     def test_manifest_renders_dependency_table(self) -> None:
         manifest = (
             '[dependencies.nrg]\n'
-            f'git = "{check_dx_metrics.NRG_GIT_URL}"\n'
+            f'git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}"\n'
             'default-features = false\nfeatures = ["property-grid"]\n'
             '[features]\ndefault = []\n'
         )
@@ -250,7 +250,7 @@ class ManifestTests(unittest.TestCase):
     def test_git_dependency_passes(self) -> None:
         manifest = (
             '[dependencies]\n'
-            f'nrg = {{ default-features = false, git = "{check_dx_metrics.NRG_GIT_URL}" }}\n'
+            f'nrg = {{ default-features = false, git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}" }}\n'
         )
         self.assertEqual(check_dx_metrics.scan_manifest(manifest), [])
 
@@ -263,7 +263,7 @@ class ManifestTests(unittest.TestCase):
     def test_git_with_version_requirement_is_flagged(self) -> None:
         manifest = (
             '[dependencies]\n'
-            f'nrg = {{ git = "{check_dx_metrics.NRG_GIT_URL}", '
+            f'nrg = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
             'version = "1.0", default-features = false }\n'
         )
         self.assertTrue(any("unpublished" in issue for issue in check_dx_metrics.scan_manifest(manifest)))
@@ -272,8 +272,8 @@ class ManifestTests(unittest.TestCase):
         for dep in (
             '{ path = "..", default-features = false }',
             '{ git = "https://example.com/other", default-features = false }',
-            f'{{ git = "{check_dx_metrics.NRG_GIT_URL}" }}',
-            f'{{ git = "{check_dx_metrics.NRG_GIT_URL}", default-features = true }}',
+            f'{{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}" }}',
+            f'{{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", default-features = true }}',
         ):
             with self.subTest(dep=dep):
                 self.assertTrue(check_dx_metrics.scan_manifest(f"[dependencies]\nnrg = {dep}\n"))

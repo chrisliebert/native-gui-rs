@@ -159,7 +159,7 @@ pub fn preview_project(
     let files = vec![
         project_file("Cargo.toml", cargo_toml),
         project_file("README.md", readme),
-        project_file("design.ngrs-design.json", source_json),
+        project_file("design.native-gui-design.json", source_json),
         project_file("src/main.rs", source),
     ];
     Ok(ExportPreview {

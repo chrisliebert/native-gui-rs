@@ -10,8 +10,8 @@
 //! thin renderer; design: `docs/prds/prd-paint-app.md`.
 //!
 //! Smoke self-demo (used by verification and CI):
-//! - `NGRS_PAINT_SELF_DEMO=<image>` opens the image and draws a red diagonal.
-//! - `NGRS_PAINT_SELF_SAVE=<out.(png|jpg)>` saves the edited document.
+//! - `NATIVE_GUI_PAINT_SELF_DEMO=<image>` opens the image and draws a red diagonal.
+//! - `NATIVE_GUI_PAINT_SELF_SAVE=<out.(png|jpg)>` saves the edited document.
 //! - `NGRS_PAINT_AUTOCLOSE_MS=<ms>` closes the window automatically; the
 //!   shared `NGRS_EXAMPLE_AUTOCLOSE_MS` fallback works too (B-442).
 
@@ -481,7 +481,7 @@ fn native_main() {
     };
 
     // Self-demo for smoke runs: open, edit, and optionally save.
-    if let Ok(path) = std::env::var("NGRS_PAINT_SELF_DEMO") {
+    if let Ok(path) = std::env::var("NATIVE_GUI_PAINT_SELF_DEMO") {
         match PaintDocument::open(Path::new(&path)) {
             Ok(loaded) => {
                 doc = loaded;
@@ -506,7 +506,7 @@ fn native_main() {
             report_surface_error(&mut ui, error);
         }
     }
-    if let Ok(out) = std::env::var("NGRS_PAINT_SELF_SAVE") {
+    if let Ok(out) = std::env::var("NATIVE_GUI_PAINT_SELF_SAVE") {
         match paint_shell_core::save_document(&mut doc, Path::new(&out)) {
             Ok(()) => println!("[gui_paint] self-demo saved {out}"),
             Err(error) => println!("[gui_paint] self-demo save failed: {error}"),
@@ -515,7 +515,7 @@ fn native_main() {
     // Self-demo for the Save As prompt path (GH-056): shows the prompt with
     // its prefill, then submits the typed target so a smoke run covers the
     // whole prompt flow without user interaction.
-    if let Ok(out) = std::env::var("NGRS_PAINT_SELF_SAVE_AS") {
+    if let Ok(out) = std::env::var("NATIVE_GUI_PAINT_SELF_SAVE_AS") {
         if let Err(error) = show_save_as_prompt(&mut ui, &prompt, &doc) {
             println!("[gui_paint] self-demo save-as prompt failed: {error}");
         }

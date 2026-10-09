@@ -1,6 +1,6 @@
 //! Versioned JSON round-trip for the WYSIWYG designer (design doc §4.6).
 //!
-//! Files use the `.ngrs-design.json` extension. `WidgetKind` has no serde
+//! Files use the `.native-gui-design.json` extension. `WidgetKind` has no serde
 //! derives, so the on-disk representation stores the kind as its exact
 //! variant name and maps through [`kind_from_str`]/[`kind_name`]. Unknown
 //! fields and unknown kinds produce errors that name the JSON path; a
@@ -151,7 +151,7 @@ pub fn save(doc: &DesignDocument) -> Result<String, Vec<ValidationError>> {
     })
 }
 
-/// Parses and validates a `.ngrs-design.json` document. Field-level problems
+/// Parses and validates a `.native-gui-design.json` document. Field-level problems
 /// are returned as path-addressed [`ValidationError`]s (design doc §4.6).
 pub fn load(source: &str) -> Result<DesignDocument, Vec<ValidationError>> {
     let json: JsonDocument = match serde_json::from_str(source) {
@@ -260,7 +260,7 @@ mod tests {
         let json = save(&doc).expect("save");
         let loaded = load(&json).expect("load");
         assert_eq!(loaded, doc);
-        assert!(json.contains("\"schema\": \"ngrs-design\""));
+        assert!(json.contains("\"schema\": \"native-gui-design\""));
         assert!(json.contains("\"kind\": \"Label\""));
     }
 
@@ -269,15 +269,23 @@ mod tests {
         // A valid minimal document (one parentless Window node) loads clean;
         // the checks below exercise the rejection paths.
         assert!(load(
-            r#"{"schema":"ngrs-design","version":1,
+            r#"{"schema":"native-gui-design","version":1,
                 "window":{"title":"t","width":10,"height":10},
                 "nodes":[{"id":1,"kind":"Window","parent":null,
                           "props":{},"layout":{"absolute":{"x":0,"y":0,"width":10,"height":10}},"z":0}]}"#,
         )
         .is_ok());
 
-        let unknown_kind = load(
+        // B-1081: Legacy schema identifier is explicitly rejected without fallback.
+        let legacy_schema = load(
             r#"{"schema":"ngrs-design","version":1,
+                "window":{"title":"t","width":10,"height":10},"nodes":[]}"#,
+        )
+        .unwrap_err();
+        assert_eq!(legacy_schema[0].path, "schema");
+
+        let unknown_kind = load(
+            r#"{"schema":"native-gui-design","version":1,
                 "window":{"title":"t","width":10,"height":10},
                 "nodes":[{"id":1,"kind":"FooBar","parent":null,
                           "props":{},"layout":{"absolute":{"x":0,"y":0,"width":10,"height":10}},"z":0}]}"#,
@@ -286,13 +294,13 @@ mod tests {
         assert!(unknown_kind[0].path.ends_with("kind"));
 
         let unknown_field = load(
-            r#"{"schema":"ngrs-design","version":1,"bogusField":true,
+            r#"{"schema":"native-gui-design","version":1,"bogusField":true,
                 "window":{"title":"t","width":10,"height":10},"nodes":[]}"#,
         );
         assert!(unknown_field.is_err());
 
         let newer = load(
-            r#"{"schema":"ngrs-design","version":99,
+            r#"{"schema":"native-gui-design","version":99,
                 "window":{"title":"t","width":10,"height":10},"nodes":[]}"#,
         )
         .unwrap_err();
@@ -303,7 +311,7 @@ mod tests {
     fn rejects_documents_that_fail_invariants() {
         // Two windows with no parent, duplicate ids, and a bad parent.
         let err = load(
-            r#"{"schema":"ngrs-design","version":1,
+            r#"{"schema":"native-gui-design","version":1,
                 "window":{"title":"t","width":10,"height":10},
                 "nodes":[
                   {"id":1,"kind":"Window","parent":null,"props":{},"layout":{"absolute":{"x":0,"y":0,"width":10,"height":10}},"z":0},
@@ -318,7 +326,7 @@ mod tests {
     #[test]
     fn validates_per_node_props_on_load() {
         let err = load(
-            r#"{"schema":"ngrs-design","version":1,
+            r#"{"schema":"native-gui-design","version":1,
                 "window":{"title":"t","width":10,"height":10},
                 "nodes":[
                   {"id":1,"kind":"Window","parent":null,"props":{},"layout":{"absolute":{"x":0,"y":0,"width":10,"height":10}},"z":0},

@@ -21,7 +21,7 @@ use super::document::DesignDocument;
 use super::shell::EditorShell;
 
 /// Recents-store schema name.
-pub const RECENTS_SCHEMA: &str = "ngrs-design-recents";
+pub const RECENTS_SCHEMA: &str = "native-gui-design-recents";
 /// Recents-store version (independent of the design schema version).
 pub const RECENTS_VERSION: u32 = 1;
 /// File name inside the editor's app-data folder.
@@ -366,10 +366,10 @@ impl Workspace {
     }
 }
 
-/// Display title for a design path: the full `.ngrs-design.json` suffix is
-/// stripped, so `list.ngrs-design.json` titles as `list`.
+/// Display title for a design path: the full `.native-gui-design.json` suffix is
+/// stripped, so `list.native-gui-design.json` titles as `list`.
 fn title_for(path: &Path) -> String {
-    const DESIGN_SUFFIX: &str = ".ngrs-design.json";
+    const DESIGN_SUFFIX: &str = ".native-gui-design.json";
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
@@ -456,7 +456,7 @@ mod tests {
         assert!(RecentDesigns::load(store.clone()).entries().is_empty());
 
         let newer =
-            r#"{"schema":"ngrs-design-recents","version":99,"entries":["/designs/new.json"]}"#;
+            r#"{"schema":"native-gui-design-recents","version":99,"entries":["/designs/new.json"]}"#;
         std::fs::write(&store, newer).expect("newer write");
         let mut recents = RecentDesigns::load(store.clone());
         assert!(recents.entries().is_empty(), "a newer store loads empty");
@@ -515,8 +515,8 @@ mod tests {
     fn open_tab_loads_records_recents_and_close_keeps_one_document() {
         let dir = temp_dir("open");
         let store = dir.join(RECENTS_FILE_NAME);
-        let first = dir.join("first.ngrs-design.json");
-        let second = dir.join("second.ngrs-design.json");
+        let first = dir.join("first.native-gui-design.json");
+        let second = dir.join("second.native-gui-design.json");
         std::fs::write(
             &first,
             json::save(&DesignDocument::new("First")).expect("save first"),
@@ -565,7 +565,7 @@ mod tests {
     #[test]
     fn save_active_writes_records_and_retitles() {
         let dir = temp_dir("save");
-        let fallback = dir.join("default.ngrs-design.json");
+        let fallback = dir.join("default.native-gui-design.json");
         let mut workspace = Workspace::new(RecentDesigns::load(dir.join(RECENTS_FILE_NAME)));
         workspace.active_shell_mut().arm(WidgetKind::Label);
         assert!(workspace
@@ -590,7 +590,7 @@ mod tests {
         );
 
         // Saving again writes to the tab's own path, not the fallback.
-        let other = dir.join("other.ngrs-design.json");
+        let other = dir.join("other.native-gui-design.json");
         let written = workspace.save_active(&other).expect("save again");
         assert_eq!(written, fallback);
         assert!(!other.exists());
