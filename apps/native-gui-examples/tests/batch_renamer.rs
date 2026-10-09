@@ -1,0 +1,701 @@
+#[path = "../examples/common/batch_renamer/mod.rs"]
+mod batch_renamer;
+
+use batch_renamer::shell::RenamerApp;
+#[cfg(unix)]
+use batch_renamer::EntryKind;
+use batch_renamer::{
+    preview, preview_targets, scan, scan_with_cancel, validate_name, Numbering, Rules, APPLY_GATE,
+    MAX_ENTRIES,
+};
+use native_gui::app::{App, AppFlow};
+use native_gui::backend::mock::MockBackend;
+use native_gui::{FileChooserMode, Ui, UiEvent, WidgetId};
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT: AtomicU64 = AtomicU64::new(0);
+
+struct Fixture {
+    root: PathBuf,
+    files: Vec<PathBuf>,
+    directories: Vec<PathBuf>,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let base = fs::canonicalize(std::env::temp_dir()).expect("fixture base");
+        let root = loop {
+            let name = format!(
+                "nrg-b714-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            );
+            let path = base.join(name);
+            match fs::create_dir(&path) {
+                Ok(()) => break path,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("create private fixture: {error}"),
+            }
+        };
+        Self {
+            root,
+            files: Vec::new(),
+            directories: Vec::new(),
+        }
+    }
+
+    fn file(&mut self, name: &str, contents: &[u8]) -> PathBuf {
+        let path = self.root.join(name);
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .expect("owned file");
+        self.files.push(path.clone());
+        file.write_all(contents).expect("fixture contents");
+        path
+    }
+
+    fn directory(&mut self, name: &str) -> PathBuf {
+        let path = self.root.join(name);
+        fs::create_dir(&path).expect("owned directory");
+        self.directories.push(path.clone());
+        path
+    }
+
+    #[cfg(unix)]
+    fn symlink(&mut self, name: &str, target: &Path) {
+        let path = self.root.join(name);
+        std::os::unix::fs::symlink(target, &path).expect("owned symlink");
+        self.files.push(path);
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        // Only explicitly owned entries; never recursively delete a directory.
+        for file in &self.files {
+            fs::remove_file(file).expect("remove exact owned file/symlink");
+        }
+        for directory in self.directories.iter().rev() {
+            fs::remove_dir(directory).expect("remove exact empty owned directory");
+        }
+        fs::remove_dir(&self.root).expect("remove exact empty fixture root");
+    }
+}
+
+fn mappings(items: &[(&str, &str)]) -> Vec<(String, String)> {
+    items
+        .iter()
+        .map(|(a, b)| ((*a).into(), (*b).into()))
+        .collect()
+}
+
+fn names(items: &[&str]) -> Vec<String> {
+    items.iter().map(|name| (*name).into()).collect()
+}
+
+#[test]
+fn rules_are_literal_ordered_whole_basename_and_numbered() {
+    let rules = Rules {
+        prefix: "pre-".into(),
+        suffix: "-end".into(),
+        replacement: Some((".txt".into(), ".dat".into())),
+        numbering: Some(Numbering { start: 8, width: 3 }),
+    };
+    assert_eq!(rules.destination("a.txt", 1).unwrap(), "pre-a.dat009-end");
+    assert_eq!(
+        Rules {
+            replacement: Some((".".into(), "_".into())),
+            ..Rules::default()
+        }
+        .destination("a.b.txt", 0)
+        .unwrap(),
+        "a_b_txt"
+    );
+    assert!(Rules {
+        replacement: Some(("".into(), "x".into())),
+        ..Rules::default()
+    }
+    .destination("a", 0)
+    .unwrap_err()
+    .to_string()
+    .contains("nonempty"));
+    assert!(Rules {
+        numbering: Some(Numbering {
+            start: u64::MAX,
+            width: 0
+        }),
+        ..Rules::default()
+    }
+    .destination("a", 1)
+    .unwrap_err()
+    .to_string()
+    .contains("overflow"));
+    assert!(Rules {
+        numbering: Some(Numbering {
+            start: 0,
+            width: 21
+        }),
+        ..Rules::default()
+    }
+    .destination("a", 0)
+    .unwrap_err()
+    .to_string()
+    .contains("width"));
+}
+
+#[test]
+fn portable_names_reject_reserved_invalid_and_unsupported_unicode() {
+    for name in [
+        "",
+        ".",
+        "..",
+        "CON",
+        "con.txt",
+        "PRN.log",
+        "AUX",
+        "NUL",
+        "COM1.dat",
+        "lpt9",
+        "con .txt",
+        "CONIN$",
+        "CONOUT$.log",
+        "a/b",
+        "a\\b",
+        "a:b",
+        "a<b",
+        "a>b",
+        "a\"b",
+        "a|b",
+        "a?b",
+        "a*b",
+        "a\0b",
+        "a\nb",
+        "a\u{7f}b",
+        "trailing.",
+        "trailing ",
+        "caf\u{e9}.txt",
+    ] {
+        assert!(validate_name(name).is_err(), "{name:?}");
+    }
+    assert!(validate_name(&"x".repeat(256)).is_err());
+    for name in [
+        "a.txt",
+        "COM0",
+        "COM10",
+        "lpt0",
+        "console.txt",
+        ".hidden",
+        "two words.txt",
+    ] {
+        validate_name(name).unwrap();
+    }
+    validate_name(&"x".repeat(255)).unwrap();
+}
+
+#[test]
+fn swaps_cycles_and_case_only_are_previewed_but_never_applied() {
+    let mut fixture = Fixture::new();
+    for name in ["a", "b", "c"] {
+        fixture.file(name, name.as_bytes());
+    }
+    for map in [
+        mappings(&[("a", "b"), ("b", "a")]),
+        mappings(&[("a", "b"), ("b", "c"), ("c", "a")]),
+        mappings(&[("a", "A")]),
+        mappings(&[("a", "a")]),
+    ] {
+        let plan = preview_targets(scan(&fixture.root).unwrap(), &map).unwrap();
+        assert!(!plan.has_conflicts(), "{:?}", plan.operations);
+        assert_eq!(plan.request_apply().unwrap_err().to_string(), APPLY_GATE);
+        for name in ["a", "b", "c"] {
+            assert_eq!(fs::read(fixture.root.join(name)).unwrap(), name.as_bytes());
+        }
+        assert_eq!(scan(&fixture.root).unwrap().entries.len(), 3);
+    }
+}
+
+#[test]
+fn detects_duplicate_targets_existing_destinations_and_not_vacated_sources() {
+    let mut fixture = Fixture::new();
+    fixture.file("a", b"alpha");
+    fixture.file("b", b"beta");
+    fixture.file("unrelated", b"untouched");
+    fixture.directory("folder");
+    for map in [
+        mappings(&[("a", "target"), ("b", "TARGET")]),
+        mappings(&[("a", "UNRELATED")]),
+        mappings(&[("a", "FOLDER")]),
+        mappings(&[("a", "b"), ("b", "b")]),
+    ] {
+        let plan = preview_targets(scan(&fixture.root).unwrap(), &map).unwrap();
+        assert!(plan.has_conflicts());
+        assert!(plan.request_apply().is_err());
+    }
+    assert_eq!(
+        fs::read(fixture.root.join("unrelated")).unwrap(),
+        b"untouched"
+    );
+    assert_eq!(fs::read(fixture.root.join("a")).unwrap(), b"alpha");
+    assert_eq!(fs::read(fixture.root.join("b")).unwrap(), b"beta");
+}
+
+#[test]
+fn missing_non_file_invalid_and_duplicate_selections_are_actionable() {
+    let mut fixture = Fixture::new();
+    fixture.file("a", b"alpha");
+    fixture.directory("folder");
+    let plan = preview_targets(
+        scan(&fixture.root).unwrap(),
+        &mappings(&[("missing", "new"), ("folder", "other"), ("a", "NUL.txt")]),
+    )
+    .unwrap();
+    assert!(plan.operations[0].conflicts[0].contains("missing"));
+    assert!(plan.operations[1].conflicts[0].contains("regular file"));
+    assert!(plan.operations[2].conflicts[0].contains("Invalid portable"));
+    assert!(preview_targets(
+        scan(&fixture.root).unwrap(),
+        &mappings(&[("a", "x"), ("a", "y"),])
+    )
+    .unwrap_err()
+    .to_string()
+    .contains("more than once"));
+    assert!(preview_targets(scan(&fixture.root).unwrap(), &mappings(&[("../a", "x"),])).is_err());
+    assert!(preview_targets(scan(&fixture.root).unwrap(), &[]).is_err());
+}
+
+#[test]
+fn rules_preview_reports_invalid_destination_without_losing_original_path() {
+    let mut fixture = Fixture::new();
+    fixture.file("a", b"alpha");
+    let plan = preview(
+        scan(&fixture.root).unwrap(),
+        &names(&["a"]),
+        &Rules {
+            prefix: "../".into(),
+            ..Rules::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(plan.operations[0].source, "a");
+    assert_eq!(plan.operations[0].destination, "../a");
+    assert!(plan.has_conflicts());
+}
+
+#[test]
+fn observable_external_changes_require_rescan_and_apply_always_fails_closed() {
+    let mut fixture = Fixture::new();
+    let source = fixture.file("a", b"a");
+    let plan = preview(
+        scan(&fixture.root).unwrap(),
+        &names(&["a"]),
+        &Rules {
+            prefix: "new-".into(),
+            ..Rules::default()
+        },
+    )
+    .unwrap();
+    plan.recheck_advisory().unwrap();
+    fs::remove_file(&source).unwrap();
+    let mut replacement = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&source)
+        .unwrap();
+    replacement
+        .write_all(b"replacement has different length")
+        .unwrap();
+    drop(replacement);
+    assert!(plan
+        .recheck_advisory()
+        .unwrap_err()
+        .to_string()
+        .contains("changed"));
+    assert!(plan.request_apply().is_err());
+    let fresh = preview(
+        scan(&fixture.root).unwrap(),
+        &names(&["a"]),
+        &Rules::default(),
+    )
+    .unwrap();
+    fixture.file("external", b"new destination");
+    assert!(fresh.recheck_advisory().is_err());
+    assert!(fresh.request_apply().is_err());
+    assert_eq!(
+        fs::read(source).unwrap(),
+        b"replacement has different length"
+    );
+}
+
+#[test]
+fn cancellation_at_each_preview_entry_boundary_leaves_no_artifacts() {
+    let mut fixture = Fixture::new();
+    for name in ["a", "b", "c"] {
+        fixture.file(name, name.as_bytes());
+    }
+    for boundary in 0..=3 {
+        let mut checks = 0;
+        let error = scan_with_cancel(&fixture.root, || {
+            let cancel = checks == boundary;
+            checks += 1;
+            cancel
+        })
+        .unwrap_err();
+        assert!(error.to_string().contains("cancelled"));
+        assert_eq!(scan(&fixture.root).unwrap().entries.len(), 3);
+    }
+}
+
+#[test]
+fn directory_and_io_errors_are_explicit_and_bounded() {
+    let mut fixture = Fixture::new();
+    let file = fixture.file("a", b"a");
+    assert!(scan(Path::new("relative"))
+        .unwrap_err()
+        .to_string()
+        .contains("absolute"));
+    assert!(scan(&file)
+        .unwrap_err()
+        .to_string()
+        .contains("non-directory"));
+    assert!(scan(&fixture.root.join("missing"))
+        .unwrap_err()
+        .to_string()
+        .contains("Inspect"));
+    let too_many = vec![("a".to_owned(), "b".to_owned()); MAX_ENTRIES + 1];
+    assert!(preview_targets(scan(&fixture.root).unwrap(), &too_many)
+        .unwrap_err()
+        .to_string()
+        .contains("limit"));
+}
+
+#[test]
+fn real_directory_entry_limit_accepts_exact_budget_and_refuses_overflow() {
+    let mut fixture = Fixture::new();
+    for index in 0..MAX_ENTRIES {
+        fixture.file(&format!("file-{index:04}"), b"");
+    }
+    assert_eq!(scan(&fixture.root).unwrap().entries.len(), MAX_ENTRIES);
+    fixture.file("over-budget", b"");
+    assert!(scan(&fixture.root)
+        .unwrap_err()
+        .to_string()
+        .contains("limit"));
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::with_startup_folder(Some(&fixture.root));
+    app.build(&mut ui).unwrap();
+    assert!(app.directory.is_none());
+    assert!(app.plan.is_none());
+    assert!(ui_text(&ui, app.controls.unwrap().status).contains("limit"));
+}
+
+#[test]
+fn equal_metadata_replacement_is_not_identity_evidence_and_still_cannot_apply() {
+    let mut fixture = Fixture::new();
+    let path = fixture.file("a", b"original");
+    let plan = preview(
+        scan(&fixture.root).unwrap(),
+        &names(&["a"]),
+        &Rules::default(),
+    )
+    .unwrap();
+    let modified = plan.snapshot.entries[0].modified;
+    fs::remove_file(&path).unwrap();
+    let mut replacement = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&path)
+        .unwrap();
+    replacement.write_all(b"replaced").unwrap();
+    replacement
+        .set_times(std::fs::FileTimes::new().set_modified(modified))
+        .unwrap();
+    drop(replacement);
+    // Same length and mtime are insufficient proof of the original object.
+    plan.recheck_advisory().unwrap();
+    assert_eq!(plan.request_apply().unwrap_err().to_string(), APPLY_GATE);
+    assert_eq!(fs::read(path).unwrap(), b"replaced");
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_sources_destinations_and_directory_components_are_refused() {
+    let mut fixture = Fixture::new();
+    let mut target = Fixture::new();
+    let target_file = target.file("outside", b"outside remains untouched");
+    fixture.file("a", b"a");
+    fixture.symlink("link", &target_file);
+    fixture.symlink("dangling", &target.root.join("missing"));
+    fixture.symlink("alias", &target.root);
+    let snapshot = scan(&fixture.root).unwrap();
+    assert_eq!(
+        snapshot
+            .entries
+            .iter()
+            .find(|entry| entry.name == "link")
+            .unwrap()
+            .kind,
+        EntryKind::Symlink
+    );
+    for map in [
+        mappings(&[("link", "new")]),
+        mappings(&[("a", "link")]),
+        mappings(&[("a", "DANGLING")]),
+    ] {
+        assert!(preview_targets(snapshot.clone(), &map)
+            .unwrap()
+            .has_conflicts());
+    }
+    assert!(scan(&fixture.root.join("alias"))
+        .unwrap_err()
+        .to_string()
+        .contains("symlink"));
+    assert_eq!(fs::read(target_file).unwrap(), b"outside remains untouched");
+}
+
+#[cfg(unix)]
+#[test]
+fn case_distinct_sources_are_rejected_on_case_sensitive_host() {
+    let mut fixture = Fixture::new();
+    fixture.file("a", b"a");
+    // Only this explicitly case-sensitive fixture can represent both entries.
+    if fixture.root.join("A").exists() {
+        return;
+    }
+    fixture.file("A", b"A");
+    let plan = preview_targets(scan(&fixture.root).unwrap(), &mappings(&[("a", "new")])).unwrap();
+    assert!(plan.operations[0]
+        .conflicts
+        .iter()
+        .any(|issue| issue.contains("source ambiguity")));
+}
+
+fn clicked(id: WidgetId) -> UiEvent {
+    UiEvent::Clicked { widget_id: id }
+}
+
+fn ui_text(ui: &Ui<MockBackend>, id: WidgetId) -> String {
+    ui.widget(id).unwrap().text.clone().unwrap_or_default()
+}
+
+#[test]
+fn mock_shell_folder_rules_preview_staleness_and_blocked_apply() {
+    let mut fixture = Fixture::new();
+    fixture.file("a.txt", b"alpha");
+    fixture.file("b.txt", b"beta");
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::default();
+    let window = app.build(&mut ui).unwrap();
+    ui.show(window).unwrap();
+    let ids = app.controls.unwrap();
+    assert_eq!(
+        ui.widget(ids.folder).unwrap().file_chooser_mode,
+        FileChooserMode::PickFolder
+    );
+    assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(false));
+    assert_eq!(
+        ui.widget(ids.prefix).unwrap().accessibility.name.as_deref(),
+        Some("Prefix")
+    );
+    app.update(
+        &mut ui,
+        UiEvent::SelectionChanged {
+            widget_id: ids.folder,
+            selected: Some(fixture.root.to_str().unwrap().into()),
+            index: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(ui_text(&ui, ids.selection), "a.txt\nb.txt");
+    app.update(
+        &mut ui,
+        UiEvent::TextChanged {
+            widget_id: ids.prefix,
+            text: "new-".into(),
+        },
+    )
+    .unwrap();
+    app.update(&mut ui, clicked(ids.preview)).unwrap();
+    assert_eq!(
+        app.plan.as_ref().unwrap().operations[0].destination,
+        "new-a.txt"
+    );
+    assert_eq!(ui.widget(ids.rows).unwrap().data_list_items.len(), 2);
+    app.update(&mut ui, clicked(ids.apply)).unwrap();
+    assert_eq!(ui_text(&ui, ids.status), APPLY_GATE);
+    assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(false));
+    app.update(
+        &mut ui,
+        UiEvent::TextChanged {
+            widget_id: ids.suffix,
+            text: "-v2".into(),
+        },
+    )
+    .unwrap();
+    assert!(app.plan.is_none());
+    assert!(ui.widget(ids.rows).unwrap().data_list_items.is_empty());
+    app.update(&mut ui, clicked(ids.preview)).unwrap();
+    app.update(&mut ui, clicked(ids.clear)).unwrap();
+    assert!(app.plan.is_none());
+    assert_eq!(fs::read(fixture.root.join("a.txt")).unwrap(), b"alpha");
+    assert_eq!(fs::read(fixture.root.join("b.txt")).unwrap(), b"beta");
+    assert_eq!(
+        app.update(&mut ui, UiEvent::WindowClosed { widget_id: window })
+            .unwrap(),
+        AppFlow::Exit
+    );
+}
+
+#[test]
+fn mock_shell_errors_clear_old_preview_and_picker_cancel_preserves_directory() {
+    let mut fixture = Fixture::new();
+    fixture.file("a", b"a");
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::default();
+    app.build(&mut ui).unwrap();
+    let ids = app.controls.unwrap();
+    app.update(&mut ui, clicked(ids.preview)).unwrap();
+    assert!(ui_text(&ui, ids.status).contains("Choose"));
+    app.update(
+        &mut ui,
+        UiEvent::SelectionChanged {
+            widget_id: ids.folder,
+            selected: Some(fixture.root.to_str().unwrap().into()),
+            index: None,
+        },
+    )
+    .unwrap();
+    app.update(
+        &mut ui,
+        UiEvent::SelectionChanged {
+            widget_id: ids.folder,
+            selected: None,
+            index: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(app.directory.as_ref(), Some(&fixture.root));
+    app.update(&mut ui, clicked(ids.preview)).unwrap();
+    assert!(app.plan.is_some());
+    app.update(&mut ui, clicked(ids.recheck)).unwrap();
+    assert!(ui_text(&ui, ids.status).contains("Identity NOT verified"));
+    fixture.file("external", b"external");
+    app.update(&mut ui, clicked(ids.recheck)).unwrap();
+    assert!(app.plan.is_none());
+    assert!(ui_text(&ui, ids.status).contains("changed"));
+    app.update(&mut ui, clicked(ids.preview)).unwrap();
+    assert!(app.plan.is_some());
+    app.update(
+        &mut ui,
+        UiEvent::TextChanged {
+            widget_id: ids.number,
+            text: "-1".into(),
+        },
+    )
+    .unwrap();
+    app.update(&mut ui, clicked(ids.preview)).unwrap();
+    assert!(app.plan.is_none());
+    assert!(ui_text(&ui, ids.status).contains("unsigned"));
+    assert!(ui.widget(ids.rows).unwrap().data_list_items.is_empty());
+    app.update(
+        &mut ui,
+        UiEvent::SelectionChanged {
+            widget_id: ids.folder,
+            selected: Some(fixture.root.join("missing").to_str().unwrap().into()),
+            index: None,
+        },
+    )
+    .unwrap();
+    assert!(app.directory.is_none());
+    assert!(ui_text(&ui, ids.status).contains("Inspect"));
+    assert!(ui_text(&ui, ids.selection).is_empty());
+}
+
+#[test]
+fn startup_without_fixture_projects_no_directory_selection_or_preview() {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::with_startup_folder(None);
+    app.build(&mut ui).unwrap();
+    let ids = app.controls.unwrap();
+    assert!(app.directory.is_none());
+    assert!(app.plan.is_none());
+    assert!(ui_text(&ui, ids.selection).is_empty());
+    assert!(ui_text(&ui, ids.prefix).is_empty());
+    assert!(ui.widget(ids.rows).unwrap().data_list_items.is_empty());
+    assert_eq!(ui_text(&ui, ids.status), APPLY_GATE);
+    assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(false));
+}
+
+#[test]
+fn startup_fixture_projects_sorted_bounded_preview_and_never_mutates() {
+    let mut fixture = Fixture::new();
+    fixture.file("b.txt", b"beta");
+    fixture.file("a.txt", b"alpha");
+    fixture.directory("excluded");
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::with_startup_folder(Some(&fixture.root));
+    app.build(&mut ui).unwrap();
+    let ids = app.controls.unwrap();
+    assert_eq!(app.directory.as_ref(), Some(&fixture.root));
+    assert_eq!(ui_text(&ui, ids.selection), "a.txt\nb.txt");
+    assert_eq!(ui_text(&ui, ids.prefix), "preview-");
+    let plan = app.plan.as_ref().unwrap();
+    assert_eq!(plan.operations.len(), 2);
+    assert_eq!(plan.operations[0].destination, "preview-a.txt");
+    assert_eq!(plan.operations[1].destination, "preview-b.txt");
+    assert!(!plan.has_conflicts());
+    assert_eq!(ui.widget(ids.rows).unwrap().data_list_items, plan.rows());
+    // Native setters can echo the same value as a queued TextChanged event.
+    for id in [ids.selection, ids.prefix] {
+        let text = ui_text(&ui, id);
+        app.update(
+            &mut ui,
+            UiEvent::TextChanged {
+                widget_id: id,
+                text,
+            },
+        )
+        .unwrap();
+    }
+    assert!(app.plan.is_some());
+    app.update(&mut ui, clicked(ids.apply)).unwrap();
+    assert_eq!(ui_text(&ui, ids.status), APPLY_GATE);
+    assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(false));
+    assert_eq!(fs::read(fixture.root.join("a.txt")).unwrap(), b"alpha");
+    assert_eq!(fs::read(fixture.root.join("b.txt")).unwrap(), b"beta");
+    assert_eq!(scan(&fixture.root).unwrap().entries.len(), 3);
+}
+
+#[test]
+fn invalid_startup_fixture_surfaces_errors_without_a_plan_or_scan_fallback() {
+    let fixture = Fixture::new();
+    for path in [
+        fixture.root.join("missing"),
+        PathBuf::new(),
+        PathBuf::from("relative"),
+    ] {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = RenamerApp::with_startup_folder(Some(&path));
+        app.build(&mut ui).unwrap();
+        let ids = app.controls.unwrap();
+        assert!(app.directory.is_none());
+        assert!(app.plan.is_none());
+        assert!(ui.widget(ids.rows).unwrap().data_list_items.is_empty());
+        assert!(ui_text(&ui, ids.selection).is_empty());
+        let status = ui_text(&ui, ids.status);
+        assert!(
+            status.contains("Inspect") || status.contains("absolute"),
+            "{status}"
+        );
+        assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(false));
+    }
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::with_startup_folder(Some(&fixture.root));
+    app.build(&mut ui).unwrap();
+    assert!(app.plan.is_none());
+    assert!(ui_text(&ui, app.controls.unwrap().status).contains("Select at least one"));
+}

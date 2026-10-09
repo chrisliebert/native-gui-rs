@@ -5,11 +5,11 @@ edition = "2021"
 publish = false
 
 [dependencies]
-nrg = { path = "../../crates/nrg", default-features = false }
+native-gui = { path = "../../crates/native-gui", default-features = false }
 
 [features]
 default = []
-mock = ["nrg/mock"]
-gtk-backend = ["nrg/gtk-backend"]
-windows-backend = ["nrg/windows-backend"]
-cocoa-backend = ["nrg/cocoa-backend"]
+mock = ["native-gui/mock"]
+gtk-backend = ["native-gui/gtk-backend"]
+windows-backend = ["native-gui/windows-backend"]
+cocoa-backend = ["native-gui/cocoa-backend"]

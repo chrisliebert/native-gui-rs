@@ -1,9 +1,9 @@
 //! Cross-process concurrency proof for the serialized backlog tools
-//! (MCP-002): otherwise-identical agents racing through separate `ngrs-mcp`
+//! (MCP-002): otherwise-identical agents racing through separate `native-gui-mcp`
 //! processes must produce exactly one winner per claim and distinct ids per
 //! append.
 //!
-//! These tests drive the real binary (`CARGO_BIN_EXE_ngrs-mcp`) against a
+//! These tests drive the real binary (`CARGO_BIN_EXE_native-gui-mcp`) against a
 //! temporary repository, so they exercise the advisory lock, the atomic
 //! write, and the verify-after-write path exactly as concurrent sessions do.
 
@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 fn binary() -> &'static str {
-    env!("CARGO_BIN_EXE_ngrs-mcp")
+    env!("CARGO_BIN_EXE_native-gui-mcp")
 }
 
 fn temp_repo(tag: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("ngrs-mcp-proc-{tag}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("native-gui-mcp-proc-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).expect("docs dir");
     std::fs::write(
@@ -41,7 +41,7 @@ fn spawn_tool(root: &Path, tool: &str, arguments: &str) -> std::process::Child {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("spawn ngrs-mcp")
+        .expect("spawn native-gui-mcp")
 }
 
 fn run_tool(root: &Path, tool: &str, arguments: &str) -> Output {
@@ -53,7 +53,7 @@ fn run_tool(root: &Path, tool: &str, arguments: &str) -> Output {
         .arg(arguments)
         .stdin(Stdio::null())
         .output()
-        .expect("run ngrs-mcp")
+        .expect("run native-gui-mcp")
 }
 
 fn parse_stdout(output: &Output) -> serde_json::Value {

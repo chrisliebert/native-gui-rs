@@ -1121,24 +1121,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "ngrs-mcp"
-version = "1.0.0"
-dependencies = [
- "nrg",
- "serde_json",
-]
-
-[[package]]
-name = "nrg"
+name = "native-gui"
 version = "1.0.0"
 dependencies = [
  "criterion",
  "gtk4",
- "nrg-cocoa",
- "nrg-core",
- "nrg-gtk",
- "nrg-mock",
- "nrg-win32",
+ "native-gui-cocoa",
+ "native-gui-core",
+ "native-gui-gtk",
+ "native-gui-mock",
+ "native-gui-win32",
  "objc2",
  "pretty_assertions",
  "serde",
@@ -1147,20 +1139,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "nrg-builder"
+name = "native-gui-builder"
 version = "1.0.0"
 dependencies = [
- "nrg",
+ "native-gui",
  "serde",
  "serde_json",
  "taffy",
 ]
 
 [[package]]
-name = "nrg-cocoa"
+name = "native-gui-cocoa"
 version = "1.0.0"
 dependencies = [
- "nrg-core",
+ "native-gui-core",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -1168,18 +1160,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "nrg-core"
+name = "native-gui-core"
 version = "1.0.0"
 dependencies = [
  "ash",
- "nrg-mock",
+ "native-gui-mock",
  "serde",
  "serde_json",
  "taffy",
 ]
 
 [[package]]
-name = "nrg-examples"
+name = "native-gui-examples"
 version = "1.0.0"
 dependencies = [
  "csv",
@@ -1187,8 +1179,8 @@ dependencies = [
  "dirs",
  "gtk4",
  "image",
- "nrg",
- "nrg-builder",
+ "native-gui",
+ "native-gui-builder",
  "open",
  "pretty_assertions",
  "pulldown-cmark",
@@ -1201,31 +1193,39 @@ dependencies = [
 ]
 
 [[package]]
-name = "nrg-gtk"
+name = "native-gui-gtk"
 version = "1.0.0"
 dependencies = [
  "gdk4-wayland",
  "gdk4-x11",
  "gtk4",
- "nrg-core",
+ "native-gui-core",
  "taffy",
 ]
 
 [[package]]
-name = "nrg-mock"
+name = "native-gui-mcp"
 version = "1.0.0"
 dependencies = [
- "nrg-core",
+ "native-gui",
+ "serde_json",
+]
+
+[[package]]
+name = "native-gui-mock"
+version = "1.0.0"
+dependencies = [
+ "native-gui-core",
  "serde",
  "serde_json",
  "taffy",
 ]
 
 [[package]]
-name = "nrg-win32"
+name = "native-gui-win32"
 version = "1.0.0"
 dependencies = [
- "nrg-core",
+ "native-gui-core",
  "taffy",
  "windows",
  "windows-core",
@@ -1750,7 +1750,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 name = "size-probe"
 version = "0.1.0"
 dependencies = [
- "nrg",
+ "native-gui",
 ]
 
 [[package]]
