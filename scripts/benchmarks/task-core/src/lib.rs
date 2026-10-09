@@ -226,6 +226,79 @@ impl FormState {
     }
 }
 
+pub fn generate_w1_trace() -> Vec<Action> {
+    let mut trace = Vec::with_capacity(1065);
+    let mut text = (0..10).map(|g| format!("seed17-{g}")).collect::<Vec<_>>();
+    let mut checked = vec![false; 10];
+    let mut number = vec![0i64; 10];
+    let mut choice = vec![0usize; 10];
+
+    for t in 0..250 {
+        let g = t % 10;
+        for kind in 0..4 {
+            if kind == 0 {
+                text[g] = if t % 5 == 0 {
+                    String::new()
+                } else {
+                    format!(" v{t} ")
+                };
+                trace.push(Action::Text {
+                    field_id: 4 * g,
+                    value: text[g].clone(),
+                });
+            } else if kind == 1 {
+                checked[g] = !checked[g];
+                trace.push(Action::Toggle {
+                    field_id: 4 * g + 1,
+                });
+            } else if kind == 2 {
+                number[g] = if t % 7 == 0 { -1 } else { (t % 101) as i64 };
+                trace.push(Action::Integer {
+                    field_id: 4 * g + 2,
+                    value: number[g],
+                });
+            } else {
+                choice[g] = t % 3;
+                trace.push(Action::Choice {
+                    field_id: 4 * g + 3,
+                    index: choice[g],
+                });
+            }
+        }
+    }
+
+    for g in 0..10 {
+        text[g] = format!(" final{g} ");
+        number[g] = g as i64;
+        trace.push(Action::Text {
+            field_id: 4 * g,
+            value: text[g].clone(),
+        });
+        trace.push(Action::Integer {
+            field_id: 4 * g + 2,
+            value: number[g],
+        });
+    }
+
+    trace.push(Action::Focus { field_id: 0 });
+    for field_id in 1..=40 {
+        trace.push(Action::Focus { field_id });
+    }
+    trace.push(Action::Focus { field_id: 39 });
+    trace.push(Action::Resize {
+        width: 960,
+        height: 640,
+    });
+    trace.push(Action::Resize {
+        width: 1200,
+        height: 800,
+    });
+    trace.push(Action::Save);
+
+    assert_eq!(trace.len(), 1065);
+    trace
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,4 +394,32 @@ mod tests {
         );
         assert_eq!(state.snapshot().save_visible, "Saved");
     }
+
+    #[test]
+    fn w1_trace_full_execution_reaches_valid_saved_state() {
+        let trace = generate_w1_trace();
+        assert_eq!(trace.len(), 1065);
+        let mut state = FormState::default();
+        let mut invalid_count = 0;
+        for (i, action) in trace.into_iter().enumerate() {
+            state.apply(action).expect("valid action execution");
+            if i < 1000 && !state.is_save_enabled() {
+                invalid_count += 1;
+            }
+        }
+        assert!(invalid_count > 0, "validation rules must produce invalid states");
+        assert!(state.is_save_enabled());
+        let snap = state.snapshot();
+        assert_eq!(snap.save_visible, "Saved");
+        assert!(snap.saved_state.is_some());
+        let saved = snap.saved_state.unwrap();
+        assert_eq!(saved.len(), 10);
+        for (g, (text, checked, number, choice)) in saved.into_iter().enumerate() {
+            assert_eq!(text, format!("final{g}"));
+            assert_eq!(number, g as i64);
+            assert!(checked);
+            assert_eq!(choice, CHOICES[(240 + g) % 3]);
+        }
+    }
 }
+

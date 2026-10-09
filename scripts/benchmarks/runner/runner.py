@@ -537,18 +537,25 @@ def write_immutable(path: Path, raw: dict[str, Any]) -> None:
             os.fchmod(stream.fileno(), 0o444)
         try:
             os.link(temp, path)
+            if sys.platform == "win32":
+                os.chmod(path, 0o444)
         except FileExistsError as exc:
             raise RunnerError(f"raw artifact already exists and is immutable: {path}") from exc
-        directory_fd = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
+        if sys.platform != "win32":
+            directory_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
     finally:
         try:
+            if sys.platform == "win32" and temp.exists():
+                os.chmod(temp, 0o666)
             temp.unlink()
         except FileNotFoundError:
             pass
+        if sys.platform == "win32" and path.exists():
+            os.chmod(path, 0o444)
 
 
 @dataclass(frozen=True)
