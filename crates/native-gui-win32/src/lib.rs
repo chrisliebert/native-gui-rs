@@ -11593,5 +11593,6 @@ fn windows_error_from(context: &'static str, error: &windows::core::Error) -> Gu
 
 /// Reads the Windows "app mode" light/dark preference (CAP-004c):
 /// `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` →
-/// `AppsUseLightTheme` (DWORD, non-zero = light
+/// `AppsUseLightTheme` (DWORD, non-zero = light).
+fn read_apps_use_light_theme() -> Option<bool> {
 ... [truncated for diff preview]
