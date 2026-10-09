@@ -1,7 +1,7 @@
 [book]
 title = "The Native Contract"
-authors = ["Native GUI maintainers"]
-description = "Building cross-platform desktop applications in Rust with Native GUI"
+authors = ["NRG maintainers"]
+description = "Building cross-platform desktop applications in Rust with NRG"
 src = "."
 language = "en"
 

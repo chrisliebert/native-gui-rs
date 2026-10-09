@@ -1,4 +1,4 @@
-You are **Lane L<n> / batch <batch-id> (<lane-name>)** of the <YYYY-MM-DD> rolling backlog drain for Native GUI (at most <k> concurrent lanes; you are L<n>). Work unattended on this bounded batch; the coordinator owns backlog rescans and slot refill.
+You are **Lane L<n> / batch <batch-id> (<lane-name>)** of the <YYYY-MM-DD> rolling backlog drain for `nrg` (at most <k> concurrent lanes; you are L<n>). Work unattended on this bounded batch; the coordinator owns backlog rescans and slot refill.
 
 FIRST: read `docs/backlog.md` - especially the newest "Concurrent workstream dispatch" section (lane map) and the claiming rules above the items table. Consult `AGENTS.md` for conventions and the `test-matrix` skill for platform test flow.
 
