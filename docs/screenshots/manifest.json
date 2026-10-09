@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-09T17:44:53.880244+00:00",
+  "last_updated": "2026-10-09T19:09:26.261804+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -49,7 +49,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_access.png",
-          "size_bytes": 45312
+          "size_bytes": 41774
         },
         "macos": {
           "status": "captured",
@@ -169,7 +169,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_calendar_planner.png",
-          "size_bytes": 11387
+          "size_bytes": 8505
         },
         "macos": {
           "status": "captured",
@@ -289,7 +289,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_download_manager.png",
-          "size_bytes": 15642
+          "size_bytes": 14537
         },
         "macos": {
           "status": "captured",
@@ -625,7 +625,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_notepad.png",
-          "size_bytes": 8040
+          "size_bytes": 7005
         },
         "macos": {
           "status": "captured",
@@ -697,7 +697,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_preferences.png",
-          "size_bytes": 14412
+          "size_bytes": 12701
         },
         "macos": {
           "status": "captured",
