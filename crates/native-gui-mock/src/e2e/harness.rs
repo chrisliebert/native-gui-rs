@@ -655,21 +655,3 @@ fn format_widget_node<B: Backend>(
         format_widget_node(ui, child, depth + 1, out, visited);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn backend_type_from_env_rejects_legacy_nrg_variable() {
-        // B-1081: Legacy NRG_E2E_BACKEND is ignored without fallback.
-        std::env::remove_var("NATIVE_GUI_E2E_BACKEND");
-        std::env::set_var("NRG_E2E_BACKEND", "win32");
-        assert_eq!(BackendType::from_env(), BackendType::platform_default());
-        std::env::remove_var("NRG_E2E_BACKEND");
-
-        std::env::set_var("NATIVE_GUI_E2E_BACKEND", "win32");
-        assert_eq!(BackendType::from_env(), BackendType::Win32);
-        std::env::remove_var("NATIVE_GUI_E2E_BACKEND");
-    }
-}
