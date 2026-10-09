@@ -4,7 +4,8 @@ mod csv_editor;
 use csv_editor::document::{CellEdit, CsvEditorDocument};
 use csv_editor::parser::{ConfirmedImport, CsvSource, Dialect, HeaderMode, ParserLimits};
 use csv_editor::query::{
-    export_visible, LiteralFilter, LiteralQueryJob, QueryError, ValidationJob, ValidationRule,
+    export_visible, infer_column_sort_type, ColumnSortType, LiteralFilter, LiteralQueryJob,
+    QueryError, SortDirection, SortJob, ValidationJob, ValidationRule,
 };
 use csv_editor::storage::{CancellationToken, RecordId, ScratchSpace, StorageConfig};
 use std::fs::{self, File};
@@ -199,3 +200,44 @@ fn an_incomplete_document_cannot_start_a_full_file_query() {
     let query = LiteralQueryJob::new(&document, &scratch, LiteralFilter::all_columns("a", false));
     assert!(matches!(query, Err(QueryError::DocumentIncomplete)));
 }
+
+#[test]
+fn csv_query_numeric_column_sorts_by_semantic_value_not_lexicographically() {
+    // Column with 10, 2, 9
+    let (_directory, scratch, mut document) =
+        open_document(b"item,count\nItemA,10\nItemB,2\nItemC,9\n");
+    let cancellation = CancellationToken::new();
+
+    // Verify column type inference
+    let inferred = infer_column_sort_type(&mut document, 1, 10, &cancellation).unwrap();
+    assert_eq!(inferred, ColumnSortType::Number);
+
+    // Ascending: ItemB (2), ItemC (9), ItemA (10)
+    let mut job =
+        SortJob::new(&document, &scratch, 1, SortDirection::Ascending).expect("sort job");
+    while !job
+        .step(&mut document, 10, &cancellation)
+        .expect("step")
+        .complete
+    {}
+    let mut proj = job.into_projection().expect("projection");
+    assert_eq!(proj.len(), 3);
+    assert_eq!(proj.get(0, &cancellation).unwrap(), RecordId::new(2)); // ItemB (2)
+    assert_eq!(proj.get(1, &cancellation).unwrap(), RecordId::new(3)); // ItemC (9)
+    assert_eq!(proj.get(2, &cancellation).unwrap(), RecordId::new(1)); // ItemA (10)
+
+    // Descending: ItemA (10), ItemC (9), ItemB (2)
+    let mut job_desc =
+        SortJob::new(&document, &scratch, 1, SortDirection::Descending).expect("sort job desc");
+    while !job_desc
+        .step(&mut document, 10, &cancellation)
+        .expect("step")
+        .complete
+    {}
+    let mut proj_desc = job_desc.into_projection().expect("projection desc");
+    assert_eq!(proj_desc.len(), 3);
+    assert_eq!(proj_desc.get(0, &cancellation).unwrap(), RecordId::new(1)); // ItemA (10)
+    assert_eq!(proj_desc.get(1, &cancellation).unwrap(), RecordId::new(3)); // ItemC (9)
+    assert_eq!(proj_desc.get(2, &cancellation).unwrap(), RecordId::new(2)); // ItemB (2)
+}
+

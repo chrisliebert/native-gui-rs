@@ -67,6 +67,7 @@ pub mod autoclose;
 pub mod backend_support;
 #[cfg(feature = "bindings")]
 pub mod bindings;
+pub mod canvas;
 #[cfg(feature = "declarative")]
 pub mod declarative;
 pub mod displays;
@@ -112,6 +113,9 @@ pub use async_ui::{
 pub use autoclose::Autoclose;
 #[cfg(feature = "bindings")]
 pub use bindings::Bindings;
+pub use canvas::{
+    CanvasBufferCost, CanvasDamage, CanvasDamageAccumulator, CanvasStrokeCoalescingPolicy,
+};
 pub use displays::{logical_pointer_projection, DisplayCapabilities};
 #[cfg(feature = "displays")]
 pub use displays::{DisplayInfo, DisplayRect};
