@@ -1,4 +1,4 @@
-# nrg starter template (DX-008).
+# Native GUI starter template (DX-008).
 #
 # Render it with cargo-generate (which substitutes `{{project-name}}`) or copy
 # the directory and rename the package manually. Run:
@@ -12,24 +12,24 @@
 # everywhere without a display or platform libraries.
 #
 # The empty [workspace] table keeps the template out of any enclosing
-# workspace: it builds standalone inside the nrg checkout and after
+# workspace: it builds standalone inside the native-gui-rs checkout and after
 # being copied elsewhere.
 [package]
 name = "{{project-name}}"
 version = "0.1.0"
 edition = "2021"
-description = "A native GUI application built with nrg"
+description = "A native GUI application built with Native GUI"
 
 [workspace]
 
 [dependencies]
-# nrg is not yet published on crates.io; Cargo.lock pins the Git revision.
+# native-gui is not yet published on crates.io; Cargo.lock pins the Git revision.
 # The cfg-free entry point uses both Routes and the headless Mock fallback.
-# Inside a direct child of the checkout, replace git with path = "../crates/nrg".
-nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["mock", "routes"] }
+# Inside a direct child of the checkout, replace git with path = "../crates/native-gui".
+native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["mock", "routes"] }
 
 [features]
 default = []
-windows-backend = ["nrg/windows-backend"]
-gtk-backend = ["nrg/gtk-backend"]
-cocoa-backend = ["nrg/cocoa-backend"]
+windows-backend = ["native-gui/windows-backend"]
+gtk-backend = ["native-gui/gtk-backend"]
+cocoa-backend = ["native-gui/cocoa-backend"]
