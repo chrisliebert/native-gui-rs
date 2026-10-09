@@ -204,6 +204,45 @@ fn win32_system_tray_contract() {
         ui.set_tray_icon_menu(TrayIconId(424_242), None),
         Err(GuiError::WidgetNotFound(424_242))
     ));
+    assert!(matches!(
+        ui.set_tray_icon_visible(TrayIconId(424_242), true),
+        Err(GuiError::WidgetNotFound(424_242))
+    ));
+    assert!(matches!(
+        ui.set_tray_icon_icon(TrayIconId(424_242), None),
+        Err(GuiError::WidgetNotFound(424_242))
+    ));
+
+    // Pixel swap (CAP-006, B-1007): valid RGBA raster updates spec and backend.
+    let valid_rgba = [0, 0, 255, 255].repeat(4); // 2x2 blue raster
+    ui.set_tray_icon_icon(tray_id, Some(valid_rgba.clone()))
+        .expect("update tray icon pixels");
+    assert_eq!(
+        ui.tray_icon(tray_id).unwrap().icon_bytes,
+        Some(valid_rgba.clone())
+    );
+    assert_eq!(
+        ui.backend().tray_icon_bytes(tray_id),
+        Some(Some(valid_rgba.clone()))
+    );
+
+    // Undecodable / non-square payload is refused transactionally without modifying existing icon.
+    let refusal = ui.set_tray_icon_icon(tray_id, Some(vec![1, 2, 3, 4, 5, 6, 7]));
+    assert!(matches!(refusal, Err(GuiError::Backend(_))));
+    assert_eq!(
+        ui.tray_icon(tray_id).unwrap().icon_bytes,
+        Some(valid_rgba.clone())
+    );
+    assert_eq!(
+        ui.backend().tray_icon_bytes(tray_id),
+        Some(Some(valid_rgba.clone()))
+    );
+
+    // None clears pixels and restores the platform default icon.
+    ui.set_tray_icon_icon(tray_id, None)
+        .expect("restore default icon");
+    assert_eq!(ui.tray_icon(tray_id).unwrap().icon_bytes, None);
+    assert_eq!(ui.backend().tray_icon_bytes(tray_id), Some(None));
 
     // Destruction removes the shell registration and the native record.
     ui.destroy_tray_icon(tray_id).expect("destroy tray icon");

@@ -1,4 +1,4 @@
-﻿# Content-mass shrink guard allowlist (scripts/check_content_shrink.py -- B-888)
+# Content-mass shrink guard allowlist (scripts/check_content_shrink.py -- B-888)
 #
 # One incident per line:  <commit-sha>  <reason>
 #
@@ -49,3 +49,4 @@ aa706015d crates/native-gui/tests/gtk_contracts.rs 2026-10-05 wave-28 triage: de
 a452c111b crates/native-gui-win32/src/lib.rs 2026-10-07 incident 13: crates/native-gui-win32/src/lib.rs truncated in commit (11582 lines); restored to 24044 lines and committed in a6390a6a via recover_worktree.py
 a452c111b crates/native-gui-gtk/src/lib.rs 2026-10-07 incident 13: crates/native-gui-gtk/src/lib.rs truncated in commit (12222 lines); restored to 13530 lines and committed in a6390a6a via recover_worktree.py
 efc01aa52  2026-10-09 reviewed rename (docs + crate internals): 'refactor(docs): replace nrg abbreviation with native-gui in filenames' — legitimate mass rename, files restored to correct size from ae07a14b8; recorded so guard fails only on NEW damage
+99cb218db docs/backlog.md 2026-10-09 B-896 archive_backlog_done: archived completed tail (B-969..B-1109) to docs/archive/backlog-archive.md

@@ -3264,11 +3264,22 @@ impl GtkBackend {
             .is_some_and(|icon| icon.reg_id.is_some())
     }
 
+    /// Returns the icon bytes of the given tray icon, if present (CAP-006, B-1007).
+    pub fn tray_icon_bytes(&self, id: TrayIconId) -> Option<Option<Vec<u8>>> {
+        self.tray_icons
+            .get(&id)
+            .map(|icon| icon.state.borrow().icon_bytes.clone())
+    }
+
     fn create_tray_icon_impl(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
         if !is_sni_host_available() {
             return Err(GuiError::UnsupportedCapability(
                 "status_notifier_item".to_owned(),
             ));
+        }
+
+        if let Some(ref bytes) = spec.icon_bytes {
+            tray_bytes_to_pixmap(bytes)?;
         }
 
         let state = Rc::new(RefCell::new(NativeTrayState {
@@ -3340,6 +3351,18 @@ impl GtkBackend {
                                         let tuple = ("", empty_pixmap, b.tooltip.as_str(), "");
                                         tuple.to_variant()
                                     }
+                                    "IconPixmap" => {
+                                        if let Some(ref bytes) = b.icon_bytes {
+                                            if let Ok(pixmap) = tray_bytes_to_pixmap(bytes) {
+                                                vec![pixmap].to_variant()
+                                            } else {
+                                                Vec::<(i32, i32, Vec<u8>)>::new().to_variant()
+                                            }
+                                        } else {
+                                            Vec::<(i32, i32, Vec<u8>)>::new().to_variant()
+                                        }
+                                    }
+                                    "IconName" => "".to_variant(),
                                     _ => gtk::glib::Variant::from(""),
                                 }
                             },
@@ -3436,6 +3459,32 @@ impl GtkBackend {
         }
         Ok(())
     }
+
+    /// Replaces the tray icon image pixels (CAP-006, B-1007).
+    pub fn set_tray_icon_icon_impl(
+        &mut self,
+        id: TrayIconId,
+        icon_bytes: Option<Vec<u8>>,
+    ) -> GuiResult<()> {
+        let Some(icon) = self.tray_icons.get(&id) else {
+            return Err(GuiError::WidgetNotFound(id.0));
+        };
+        if let Some(ref bytes) = icon_bytes {
+            tray_bytes_to_pixmap(bytes)?;
+        }
+        icon.state.borrow_mut().icon_bytes = icon_bytes;
+        if let Some(conn) = &icon.dbus_conn {
+            let path = format!("/StatusNotifierItem/native_gui_{}", id.0);
+            let _ = conn.emit_signal(
+                None,
+                &path,
+                "org.kde.StatusNotifierItem",
+                "NewIcon",
+                None,
+            );
+        }
+        Ok(())
+    }
 }
 
 const SNI_INTERFACE_XML: &str = r#"<node>
@@ -3448,6 +3497,8 @@ const SNI_INTERFACE_XML: &str = r#"<node>
     <property name="ItemIsMenu" type="b" access="read"/>
     <property name="Menu" type="o" access="read"/>
     <property name="ToolTip" type="(sa(iiay)ss)" access="read"/>
+    <property name="IconPixmap" type="a(iiay)" access="read"/>
+    <property name="IconName" type="s" access="read"/>
     <method name="ContextMenu">
       <arg type="i" name="x" direction="in"/>
       <arg type="i" name="y" direction="in"/>
@@ -3501,6 +3552,38 @@ fn is_sni_host_available() -> bool {
         return false;
     };
     !owner.to_string().is_empty()
+}
+
+const TRAY_ICON_MAX_SIDE: u32 = 256;
+
+fn tray_rgba_side(bytes: &[u8]) -> Option<u32> {
+    if bytes.is_empty()
+        || !bytes.len().is_multiple_of(4)
+        || bytes.len() > (TRAY_ICON_MAX_SIDE * TRAY_ICON_MAX_SIDE * 4) as usize
+    {
+        return None;
+    }
+    let pixels = (bytes.len() / 4) as u32;
+    let side = (pixels as f64).sqrt().round() as u32;
+    (side > 0 && side <= TRAY_ICON_MAX_SIDE && side * side == pixels).then_some(side)
+}
+
+fn tray_bytes_to_pixmap(bytes: &[u8]) -> GuiResult<(i32, i32, Vec<u8>)> {
+    let side = tray_rgba_side(bytes).ok_or_else(|| {
+        GuiError::Backend("Invalid tray icon dimensions".to_owned())
+    })?;
+    let mut argb = Vec::with_capacity(bytes.len());
+    for chunk in bytes.chunks_exact(4) {
+        let r = chunk[0];
+        let g = chunk[1];
+        let b = chunk[2];
+        let a = chunk[3];
+        argb.push(a);
+        argb.push(r);
+        argb.push(g);
+        argb.push(b);
+    }
+    Ok((side as i32, side as i32, argb))
 }
 
 /// Locates the input-method context a standard text control uses. `GtkEntry`
@@ -8832,6 +8915,10 @@ impl Backend for GtkBackend {
     fn set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
         self.set_tray_icon_visible_impl(id, visible)
     }
+
+    fn set_tray_icon_icon(&mut self, id: TrayIconId, icon_bytes: Option<Vec<u8>>) -> GuiResult<()> {
+        self.set_tray_icon_icon_impl(id, icon_bytes)
+    }
 }
 
 /// Captures any GTK widget to RGBA pixels using , ,
@@ -13236,7 +13323,7 @@ mod tests {
     #[test]
     fn declarative_auto_rows_match_computed_layout() {
         use native_gui_core::declarative::{DeclarativeUi, Node};
-        use taffy::style::FlexDirection;
+        use native_gui_core::layout::FlexDirection;
 
         let mut ui = native_gui_core::Ui::new(backend());
         let (mut window, mut header, mut add_row, mut input) =
@@ -13646,6 +13733,104 @@ mod tests {
             backend.set_min_size(WidgetId(999999), 10, 10),
             Err(GuiError::WidgetNotFound(999999))
         ));
+    }
+
+    /// CAP-006 / B-1007: tray_bytes_to_pixmap converts square straight-alpha RGBA to
+    /// network byte order ARGB32 pixmap (width, height, data), and refuses non-square or invalid buffers.
+    #[test]
+    fn tray_bytes_to_pixmap_converts_and_refuses_invalid() {
+        // Empty bytes
+        assert!(matches!(
+            tray_bytes_to_pixmap(&[]),
+            Err(GuiError::Backend(_))
+        ));
+
+        // Not a multiple of 4
+        assert!(matches!(
+            tray_bytes_to_pixmap(&[1, 2, 3, 4, 5, 6, 7]),
+            Err(GuiError::Backend(_))
+        ));
+
+        // Multiple of 4 but non-square (8 bytes = 2 pixels)
+        assert!(matches!(
+            tray_bytes_to_pixmap(&[0; 8]),
+            Err(GuiError::Backend(_))
+        ));
+
+        // Side exceeding 256 (257x257 pixels = 264,196 bytes)
+        let oversized = vec![0u8; 257 * 257 * 4];
+        assert!(matches!(
+            tray_bytes_to_pixmap(&oversized),
+            Err(GuiError::Backend(_))
+        ));
+
+        // Valid 2x2 square straight-alpha RGBA:
+        // Pixel 0: R=255, G=0,   B=0,   A=255
+        // Pixel 1: R=0,   G=255, B=0,   A=255
+        // Pixel 2: R=0,   G=0,   B=255, A=255
+        // Pixel 3: R=255, G=255, B=0,   A=128
+        let rgba = vec![
+            255, 0, 0, 255,
+            0, 255, 0, 255,
+            0, 0, 255, 255,
+            255, 255, 0, 128,
+        ];
+        let (w, h, argb) = tray_bytes_to_pixmap(&rgba).expect("valid 2x2 RGBA raster");
+        assert_eq!(w, 2);
+        assert_eq!(h, 2);
+        // KDE SNI network byte order ARGB32: [A, R, G, B]
+        let expected_argb = vec![
+            255, 255, 0, 0,
+            255, 0, 255, 0,
+            255, 0, 0, 255,
+            128, 255, 255, 0,
+        ];
+        assert_eq!(argb, expected_argb);
+    }
+
+    /// CAP-006 / B-1007: set_tray_icon_icon_impl updates icon_bytes, refuses invalid payloads
+    /// transactionally, restores default on None, and reports WidgetNotFound for unknown ID.
+    #[test]
+    fn tray_icon_set_icon_swaps_pixels_and_refuses_invalid() {
+        if gtk::init().is_err() {
+            return;
+        }
+        std::env::set_var("NATIVE_GUI_FORCE_STATUS_NOTIFIER_HOST", "1");
+
+        let mut backend = GtkBackend::new(&format!("dev.native_gui.tests.t{}.tray", std::process::id()));
+        let initial_red = [255, 0, 0, 255].repeat(4);
+        let spec = TrayIconSpec::new(TrayIconId(701), "Tray Icon Test")
+            .with_icon_bytes(initial_red.clone());
+
+        backend.create_tray_icon_impl(&spec).expect("create tray icon");
+        assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), Some(Some(initial_red.clone())));
+
+        // 1. Swap pixels to blue
+        let blue = [0, 0, 255, 255].repeat(4);
+        backend
+            .set_tray_icon_icon_impl(TrayIconId(701), Some(blue.clone()))
+            .expect("swap icon pixels to blue");
+        assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), Some(Some(blue.clone())));
+
+        // 2. Refusal with invalid payload leaves state unchanged (transactional)
+        let refusal = backend.set_tray_icon_icon_impl(TrayIconId(701), Some(vec![1, 2, 3, 4, 5, 6, 7]));
+        assert!(matches!(refusal, Err(GuiError::Backend(_))));
+        assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), Some(Some(blue.clone())));
+
+        // 3. None restores default
+        backend.set_tray_icon_icon_impl(TrayIconId(701), None).expect("restore default");
+        assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), Some(None));
+
+        // 4. Missing ID returns WidgetNotFound
+        assert!(matches!(
+            backend.set_tray_icon_icon_impl(TrayIconId(9999), None),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+
+        backend.destroy_tray_icon_impl(TrayIconId(701)).expect("destroy tray icon");
+        assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), None);
+
+        std::env::remove_var("NATIVE_GUI_FORCE_STATUS_NOTIFIER_HOST");
     }
 }
 
