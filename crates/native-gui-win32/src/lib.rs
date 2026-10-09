@@ -95,8 +95,9 @@ use windows::Win32::UI::Accessibility::{
     UiaRaiseNotificationEvent, UiaRect, UIA_EVENT_ID,
 };
 use windows::Win32::UI::Controls::Dialogs::{
-    GetOpenFileNameW, GetSaveFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT,
-    OFN_PATHMUSTEXIST, OPENFILENAMEW,
+    ChooseColorW, ChooseFontW, GetOpenFileNameW, GetSaveFileNameW, CC_FULLOPEN, CC_RGBINIT,
+    CF_EFFECTS, CF_INITTOLOGFONTSTRUCT, CF_SCREENFONTS, CHOOSECOLORW, CHOOSEFONTW, OFN_EXPLORER,
+    OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
     ImageList_Add, ImageList_Create, ImageList_Destroy, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
@@ -171,11 +172,11 @@ use native_gui_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride}
 use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
-    CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
-    ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId,
-    PopupDismissReason, RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec,
-    TimerStopPolicy, TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty,
-    WidgetSpec,
+    CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColorDialogData,
+    ColumnSpec, ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects,
+    FontWeight, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason,
+    Rgba, RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy,
+    TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 use native_gui_core::windowing::{
     Stacking, WindowCapabilities, WindowOptions, WindowPlacement, WindowRole, WindowShape,
@@ -1228,6 +1229,8 @@ pub struct Win32Backend {
     /// `UiEvent::ThemeChanged` on `WM_SETTINGCHANGE` broadcasts (CAP-004c).
     last_system_theme: Option<(ThemeMode, bool)>,
     alert_levels: HashMap<WidgetId, AlertLevel>,
+    color_dialog_data: HashMap<WidgetId, ColorDialogData>,
+    font_dialog_data: HashMap<WidgetId, FontDialogData>,
     widget_values: HashMap<WidgetId, i32>,
     widget_ranges: HashMap<WidgetId, (i32, i32)>,
     widget_steps: HashMap<WidgetId, i32>,
@@ -1465,6 +1468,8 @@ impl Win32Backend {
                 theme_overrides: HashMap::new(),
                 last_system_theme: read_apps_use_light_theme().map(|m| (m, false)),
                 alert_levels: HashMap::new(),
+                color_dialog_data: HashMap::new(),
+                font_dialog_data: HashMap::new(),
                 widget_values: HashMap::new(),
                 widget_ranges: HashMap::new(),
                 widget_steps: HashMap::new(),
@@ -6484,14 +6489,28 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 WidgetKind::ColorDialog => {
-                    // NPC-004 owns the `ChooseColorW` mapping; until it lands
-                    // this lane refuses instead of faking a chooser.
-                    return Err(GuiError::UnsupportedWidget("color_dialog"));
+                    let (button_width, button_height) = spec.size.unwrap_or((220, 36));
+                    (
+                        w!("BUTTON"),
+                        WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                        self.parent_hwnd(spec.parent)?,
+                        spec.position.map(|value| value.0).unwrap_or(0),
+                        spec.position.map(|value| value.1).unwrap_or(0),
+                        button_width,
+                        button_height,
+                    )
                 }
                 WidgetKind::FontDialog => {
-                    // NPC-006 owns the `ChooseFontW` mapping; until it lands
-                    // this lane refuses instead of faking a chooser.
-                    return Err(GuiError::UnsupportedWidget("font_dialog"));
+                    let (button_width, button_height) = spec.size.unwrap_or((220, 36));
+                    (
+                        w!("BUTTON"),
+                        WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                        self.parent_hwnd(spec.parent)?,
+                        spec.position.map(|value| value.0).unwrap_or(0),
+                        spec.position.map(|value| value.1).unwrap_or(0),
+                        button_width,
+                        button_height,
+                    )
                 }
                 WidgetKind::Calendar => (
                     MONTHCAL_CLASSW,
@@ -6839,6 +6858,18 @@ impl Backend for Win32Backend {
                         file_chooser_mode_code(spec.file_chooser_mode) as usize as *mut _,
                     )),
                 );
+            }
+
+            if spec.kind == WidgetKind::ColorDialog {
+                if let Some(ref data) = spec.color_dialog_data {
+                    self.color_dialog_data.insert(spec.id, data.clone());
+                }
+            }
+
+            if spec.kind == WidgetKind::FontDialog {
+                if let Some(ref data) = spec.font_dialog_data {
+                    self.font_dialog_data.insert(spec.id, data.clone());
+                }
             }
 
             if let Some(value) = spec.value {
@@ -7288,6 +7319,36 @@ impl Backend for Win32Backend {
             }
         }
         self.redraw_menus_for(parent);
+        Ok(())
+    }
+
+    fn set_color_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &ColorDialogData,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::ColorDialog {
+            return Err(GuiError::UnsupportedWidget("set_color_dialog_data"));
+        }
+        self.color_dialog_data.insert(widget_id, data.clone());
+        Ok(())
+    }
+
+    fn set_font_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &FontDialogData,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::FontDialog {
+            return Err(GuiError::UnsupportedWidget("set_font_dialog_data"));
+        }
+        self.font_dialog_data.insert(widget_id, data.clone());
         Ok(())
     }
 
@@ -9615,6 +9676,8 @@ impl Backend for Win32Backend {
         self.rich_text_runs.remove(&widget_id);
         self.rich_text_images.remove(&widget_id);
         self.calendar_visible_months.remove(&widget_id);
+        self.color_dialog_data.remove(&widget_id);
+        self.font_dialog_data.remove(&widget_id);
         // INPUT-001b: the shell autocomplete object is referenced by the
         // control until it dies; disable it first so a dying edit cannot
         // drive it, then drop the binding to release the COM reference.
@@ -13521,6 +13584,44 @@ impl Win32Backend {
                     show_alert_dialog(source_hwnd, &window_text(source_hwnd), level);
                     None
                 }
+                WidgetKind::ColorDialog if notification_code == BN_CLICKED => {
+                    let initial = self
+                        .color_dialog_data
+                        .get(&widget_id)
+                        .map(|data| data.initial);
+                    let selected = choose_color_with_dialog(source_hwnd, initial);
+                    if let Some(rgba) = selected {
+                        if let Some(data) = self.color_dialog_data.get_mut(&widget_id) {
+                            data.remember_accepted(rgba);
+                        }
+                    }
+                    Some(UiEvent::ColorSelected {
+                        widget_id,
+                        color: selected,
+                    })
+                }
+                WidgetKind::FontDialog if notification_code == BN_CLICKED => {
+                    let font_data = self.font_dialog_data.get(&widget_id).cloned();
+                    let initial = font_data.as_ref().map(|d| &d.initial);
+                    let effects = font_data.as_ref().map(|d| &d.effects);
+                    let selected = choose_font_with_dialog(source_hwnd, initial, effects);
+                    let processed = selected.map(|(mut desc, fx)| {
+                        if let Some(ref data) = font_data {
+                            desc.size_pt = data.clamp_size(desc.size_pt);
+                        }
+                        (desc, fx)
+                    });
+                    if let Some((ref desc, ref fx)) = processed {
+                        if let Some(data) = self.font_dialog_data.get_mut(&widget_id) {
+                            data.initial = desc.clone();
+                            data.effects = *fx;
+                        }
+                    }
+                    Some(UiEvent::FontSelected {
+                        widget_id,
+                        selection: processed,
+                    })
+                }
                 WidgetKind::Checkbox if notification_code == BN_CLICKED => {
                     let state =
                         SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
@@ -14986,6 +15087,106 @@ unsafe fn show_alert_dialog(owner_hint: HWND, message: &str, level: AlertLevel) 
             PCWSTR(title_w.as_ptr()),
             MB_OK | icon,
         );
+    }
+}
+
+static mut WIN32_CUSTOM_COLORS: [COLORREF; 16] = [COLORREF(0); 16];
+
+unsafe fn choose_color_with_dialog(owner_hint: HWND, initial: Option<Rgba>) -> Option<Rgba> {
+    // SAFETY: The dialog owner is null or a live HWND and CHOOSECOLORW stays allocated until the synchronous dialog returns.
+    unsafe {
+        let owner = top_level_window(owner_hint);
+        let rgb_init = match initial {
+            Some(color) => COLORREF(
+                (color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16),
+            ),
+            None => COLORREF(0),
+        };
+        let mut cc = CHOOSECOLORW {
+            lStructSize: size_of::<CHOOSECOLORW>() as u32,
+            hwndOwner: owner,
+            rgbResult: rgb_init,
+            lpCustColors: core::ptr::addr_of_mut!(WIN32_CUSTOM_COLORS) as *mut COLORREF,
+            Flags: CC_RGBINIT | CC_FULLOPEN,
+            ..Default::default()
+        };
+        if !ChooseColorW(&mut cc).as_bool() {
+            return None;
+        }
+        let rgb = cc.rgbResult.0;
+        let r = (rgb & 0xFF) as u8;
+        let g = ((rgb >> 8) & 0xFF) as u8;
+        let b = ((rgb >> 16) & 0xFF) as u8;
+        Some(Rgba::new(r, g, b, 255))
+    }
+}
+
+unsafe fn choose_font_with_dialog(
+    owner_hint: HWND,
+    initial: Option<&FontDescriptor>,
+    effects: Option<&FontEffects>,
+) -> Option<(FontDescriptor, FontEffects)> {
+    // SAFETY: The dialog owner is null or a live HWND and CHOOSEFONTW/LOGFONTW stay allocated until the synchronous dialog returns.
+    unsafe {
+        let owner = top_level_window(owner_hint);
+        let mut logfont = LOGFONTW::default();
+        if let Some(desc) = initial {
+            let mut face_u16: Vec<u16> = desc.family.encode_utf16().collect();
+            face_u16.truncate(31);
+            for (i, &ch) in face_u16.iter().enumerate() {
+                logfont.lfFaceName[i] = ch;
+            }
+            logfont.lfHeight = -((desc.size_pt * 96.0 / 72.0) as i32);
+            logfont.lfWeight = if desc.weight == FontWeight::Bold {
+                700
+            } else {
+                400
+            };
+            logfont.lfItalic = if desc.italic { 1 } else { 0 };
+        }
+        if let Some(fx) = effects {
+            logfont.lfUnderline = if fx.underline { 1 } else { 0 };
+            logfont.lfStrikeOut = if fx.strikeout { 1 } else { 0 };
+        }
+        let mut cf = CHOOSEFONTW {
+            lStructSize: size_of::<CHOOSEFONTW>() as u32,
+            hwndOwner: owner,
+            lpLogFont: &mut logfont,
+            Flags: CF_SCREENFONTS | CF_INITTOLOGFONTSTRUCT | CF_EFFECTS,
+            ..Default::default()
+        };
+        if !ChooseFontW(&mut cf).as_bool() {
+            return None;
+        }
+        let face_len = logfont
+            .lfFaceName
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(logfont.lfFaceName.len());
+        let family = String::from_utf16_lossy(&logfont.lfFaceName[..face_len]);
+        let size_pt = if cf.iPointSize > 0 {
+            (cf.iPointSize as f32) / 10.0
+        } else {
+            12.0
+        };
+        let weight = if logfont.lfWeight >= 700 {
+            FontWeight::Bold
+        } else {
+            FontWeight::Regular
+        };
+        let italic = logfont.lfItalic != 0;
+        let descriptor = FontDescriptor {
+            family,
+            size_pt,
+            weight,
+            italic,
+        };
+        let result_effects = FontEffects {
+            underline: logfont.lfUnderline != 0,
+            strikeout: logfont.lfStrikeOut != 0,
+            color: None,
+        };
+        Some((descriptor, result_effects))
     }
 }
 
