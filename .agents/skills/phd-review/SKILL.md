@@ -99,7 +99,7 @@ Translate every finding into a concrete remediation plan:
    - Phase 3: Affordances & Asset Resilience (P1/P2)
    - Phase 4: Formal Safety, Monograph & Claim Ledger Synchronization (P2)
 2. **Construct Detailed Work Orders:**
-   - Specify target files (`crates/nrg-*/src/...`, `apps/nrg-examples/examples/...`, `crates/nrg/tests/...`).
+   - Specify target files (`crates/native-gui-*/src/...`, `apps/native-gui-examples/examples/...`, `crates/native-gui/tests/...`).
    - Specify concrete code actions (e.g. override `isFlipped`, recurse `apply_frame`, set `clipView.bounds`).
    - Define unambiguous, measurable success criteria.
 3. **File Rows in `docs/backlog.md`:**
@@ -134,7 +134,7 @@ When writing a new defense document, adhere to this standard template:
 
 ## Dissertation: *<Dissertation Title>*
 
-**Candidate:** The `nrg` (`nrg`) Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `native-gui` (`Native GUI`) Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** <YYYY-MM-DD>  
