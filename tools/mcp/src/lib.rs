@@ -1,4 +1,4 @@
-//! MCP (Model Context Protocol) stdio server core for Native GUI tooling.
+//! MCP (Model Context Protocol) stdio server core for nrg tooling.
 //!
 //! `native-gui-mcp` speaks newline-delimited JSON-RPC 2.0 over stdio — the MCP
 //! stdio transport — and exposes a small tool registry that lets agent

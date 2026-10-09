@@ -115,10 +115,8 @@ class RenderTests(unittest.TestCase):
         repo = Path(__file__).resolve().parents[1]
         manifest = (repo / check_dx_metrics.MANIFEST).read_text(encoding="utf-8")
         rendered = check_dx_metrics.render_manifest(manifest, repo)
-        manifest_deps = check_dx_metrics.tomllib.loads(manifest)["dependencies"]
-        rendered_deps = check_dx_metrics.tomllib.loads(rendered)["dependencies"]
-        original_dep = manifest_deps.get("native-gui") or manifest_deps["nrg"]
-        rendered_dep = rendered_deps.get("native-gui") or rendered_deps["nrg"]
+        original_dep = check_dx_metrics.tomllib.loads(manifest)["dependencies"]["nrg"]
+        rendered_dep = check_dx_metrics.tomllib.loads(rendered)["dependencies"]["nrg"]
         self.assertIs(original_dep["default-features"], False)
         self.assertTrue({"mock", "routes"} <= set(original_dep["features"]))
         self.assertEqual(rendered_dep["features"], original_dep["features"])
@@ -244,7 +242,7 @@ class RenderTests(unittest.TestCase):
             check_dx_metrics.render_manifest(manifest, Path("/tmp/repo"))
 
     def test_missing_dependency_cannot_be_masked_by_rendering(self) -> None:
-        with self.assertRaisesRegex(ValueError, r"(native-gui|nrg) must use"):
+        with self.assertRaisesRegex(ValueError, "nrg must use"):
             check_dx_metrics.render_manifest("[dependencies]\n", Path("/tmp/repo"))
 
 

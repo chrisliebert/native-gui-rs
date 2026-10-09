@@ -1,7 +1,7 @@
-# `ngrs-mcp` — MCP stdio server for nrg tooling
+# `native-gui-mcp` — MCP stdio server for Native GUI tooling
 
 A small Model Context Protocol server that lets agent tooling inspect
-nrg repository knowledge, coordinate through the shared backlog,
+Native GUI repository knowledge, coordinate through the shared backlog,
 route/run verification lanes, and generate authoring snippets over
 newline-delimited JSON-RPC 2.0 on stdio — the MCP stdio transport — without
 shelling out to ad-hoc commands. Knowledge tools are read-only; the backlog
@@ -14,61 +14,61 @@ Backlog items: **B-281 (MCP-001)** protocol core, **B-282 (MCP-002)**
 serialized backlog coordination, **B-283 (MCP-003)** verification routing
 and execution, and **B-284 (MCP-004)** authoring and scaffolding, from
 `docs/spikes/mcp-development-acceleration.md`. The protocol core was proven
-by the `apps/nrg-examples/examples/mcp_stdio_prototype.rs` spike (B-280); this crate is its
+by the `apps/native-gui-examples/examples/mcp_stdio_prototype.rs` spike (B-280); this crate is its
 production home.
 
 ## Quickstart
 
 ```console
 # Serve MCP over stdio (what editors launch).
-cargo run -p ngrs-mcp
+cargo run -p native-gui-mcp
 
 # Call one tool for a human-readable smoke, no editor needed.
-cargo run -p ngrs-mcp -- --tool backlog_query '{"status":"open","limit":5}'
+cargo run -p native-gui-mcp -- --tool backlog_query '{"status":"open","limit":5}'
 
 # Shell quoting mangles JSON on PowerShell/cmd.exe — read arguments from a file.
-cargo run -p ngrs-mcp -- --tool verification_plan --args-file plan.json
+cargo run -p native-gui-mcp -- --tool verification_plan --args-file plan.json
 
 # Claim a row (serialized write; one winner per row).
-cargo run -p ngrs-mcp -- --tool backlog_claim '{"id":"B-123","agent":"backlog-dev 2026-09-13 04:00 UTC"}'
+cargo run -p native-gui-mcp -- --tool backlog_claim '{"id":"B-123","agent":"backlog-dev 2026-09-13 04:00 UTC"}'
 
 # Which lanes does this change set need? (pure; no side effects)
-cargo run -p ngrs-mcp -- --tool verification_plan --args-file plan.json
+cargo run -p native-gui-mcp -- --tool verification_plan --args-file plan.json
 
 # Run one allowlisted lane with a pinned cwd, timeout, and capped output.
-cargo run -p ngrs-mcp -- --tool run_lane --args-file lane.json
+cargo run -p native-gui-mcp -- --tool run_lane --args-file lane.json
 
 # Run a headless mock walkthrough and read its PASS/FAIL summary.
-cargo run -p ngrs-mcp -- --tool example_run --args-file example.json
+cargo run -p native-gui-mcp -- --tool example_run --args-file example.json
 
 # Run an E2E test headlessly (suite: lib or reference; scenario is a cargo test-name filter).
-cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"e2e_tests","suite":"lib"}'
-cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"e2e_reference_notepad_suite","suite":"reference"}'
+cargo run -p native-gui-mcp -- --tool e2e_run '{"scenario":"e2e_tests","suite":"lib"}'
+cargo run -p native-gui-mcp -- --tool e2e_run '{"scenario":"e2e_reference_notepad_suite","suite":"reference"}'
 
 # Discover runnable test names, then inspect a failure bundle.
-cargo run -p ngrs-mcp -- --tool e2e_scenarios
-cargo run -p ngrs-mcp -- --tool e2e_screenshot '{"scenario":"notepad_save"}'
-cargo run -p ngrs-mcp -- --tool e2e_tree '{"scenario":"notepad_save"}'
-cargo run -p ngrs-mcp -- --tool e2e_artifacts '{"scenario":"notepad_save"}'
+cargo run -p native-gui-mcp -- --tool e2e_scenarios
+cargo run -p native-gui-mcp -- --tool e2e_screenshot '{"scenario":"notepad_save"}'
+cargo run -p native-gui-mcp -- --tool e2e_tree '{"scenario":"notepad_save"}'
+cargo run -p native-gui-mcp -- --tool e2e_artifacts '{"scenario":"notepad_save"}'
 
 # CI-style structural check of the table.
-cargo run -p ngrs-mcp -- --tool backlog_validate
+cargo run -p native-gui-mcp -- --tool backlog_validate
 
 # Property applicability for one widget kind.
-cargo run -p ngrs-mcp -- --tool widget_props '{"kind":"DataGrid"}'
+cargo run -p native-gui-mcp -- --tool widget_props '{"kind":"DataGrid"}'
 
 # Validate a design file and generate Rust for it.
-cargo run -p ngrs-mcp -- --tool design_validate --args-file design.json
-cargo run -p ngrs-mcp -- --tool design_to_rust --args-file design.json
+cargo run -p native-gui-mcp -- --tool design_validate --args-file design.json
+cargo run -p native-gui-mcp -- --tool design_to_rust --args-file design.json
 
 # Scaffold an example pair (returns skeletons + the runner/doc checklist).
-cargo run -p ngrs-mcp -- --tool new_example_pair '{"name":"download_manager"}'
+cargo run -p native-gui-mcp -- --tool new_example_pair '{"name":"download_manager"}'
 
 # Read repository data from another checkout.
-cargo run -p ngrs-mcp -- --repo-root /path/to/nrg --tool widget_catalog
+cargo run -p native-gui-mcp -- --repo-root /path/to/native-gui-rs --tool widget_catalog
 
 # Unit tests (protocol, tools, parsing, concurrency) and the stdio smoke.
-cargo test -p ngrs-mcp
+cargo test -p native-gui-mcp
 python3 scripts/mcp_stdio_smoke.py
 ```
 
@@ -83,7 +83,7 @@ directory.
 | Server | Command | Serves |
 | --- | --- | --- |
 | `rustAnalyzer` | `${userHome}/.cargo/bin/rust-analyzer-mcp` (install once: `cargo install rust-analyzer-mcp`) | The language server's Rust analysis tools. |
-| `nrg` | `cargo run --quiet -p ngrs-mcp` | This server's tools (below). |
+| `native-gui` | `cargo run --quiet -p native-gui-mcp` | This server's tools (below). |
 
 The rust-analyzer entry assumes Cargo's default install location. If you set a
 custom `CARGO_HOME`, update its `command` in `.vscode/mcp.json` to point to the
@@ -94,10 +94,10 @@ Any editor that speaks MCP can use the same stanza:
 ```json
 {
   "servers": {
-    "nrg": {
+    "native-gui": {
       "type": "stdio",
       "command": "cargo",
-      "args": ["run", "--quiet", "-p", "ngrs-mcp"]
+      "args": ["run", "--quiet", "-p", "native-gui-mcp"]
     }
   }
 }
@@ -124,8 +124,8 @@ to the checkout that contains this crate). The first three are read-only; the
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
-| `widget_catalog` | none | `count` + `kinds` — the portable widget kinds, read from `nrg::abstractable_widget_types`. |
-| `example_parity` | none | `gui_count`, `mock_count`, `pair_count`, `pairs`, `gui_only`, `mock_only` — `apps/nrg-examples/examples/` twin coverage. A missing directory is an I/O error, not empty coverage. |
+| `widget_catalog` | none | `count` + `kinds` — the portable widget kinds, read from `native_gui::abstractable_widget_types`. |
+| `example_parity` | none | `gui_count`, `mock_count`, `pair_count`, `pairs`, `gui_only`, `mock_only` — `apps/native-gui-examples/examples/` twin coverage. A missing directory is an I/O error, not empty coverage. |
 | `backlog_query` | `id`, `status` (`open`/`claimed`/`done`), `priority` (`P0`–`P3`), `limit` (1–200) | `matched`, `returned`, `limit`, `malformed_rows`, `rows` (id, priority, item, status, claimed_by). |
 | `backlog_validate` | none | `rows`, `issue_count`/`issues`, `warning_count`/`warnings` — cell count, id shape, duplicate ids, vocabulary, claimants on claimed rows, done rows without a result note (warning). |
 | `backlog_claim` | `id`, `agent`, optional `plan`, optional `expected_status` (default `open`) | `claimed`, `id`, `claimed_by`, `line` — open rows only; a lost race is a typed `conflict`. |
@@ -135,11 +135,11 @@ to the checkout that contains this crate). The first three are read-only; the
 | `run_lane` | `lane` (id from the plan), optional `timeout` (1–1800 s), `tail_lines` (1–400) | `status` (`passed`/`failed`/`timeout`/`spawn_error`), `exit_code`, `duration_ms`, `summary_lines`, `failing_tests`, `first_error`, `tail`, `log_path`. Exec. |
 | `gallery_verify` | optional `timeout`, `tail_lines` | Same shape as `run_lane` for the `gallery_verify` lane. Exec, effectively read-only. |
 | `example_run` | `name` (`mock_*`), optional `args` (≤16 simple tokens), `timeout`, `tail_lines` | Same shape as `run_lane`, plus the walkthrough's `[pass]`/`[fail]` summary lines. Exec. |
-| `e2e_run` | optional `scenario` (cargo test-name filter), optional `backend` (`mock`/`gtk`/`win32`/`cocoa`), optional `suite` (`lib` default, or `reference`), `timeout`, `tail_lines` | `lib` runs `cargo test -p nrg-mock --features e2e --lib`; `reference` runs `cargo test -p nrg-examples --features e2e --test e2e_reference_suites` (`apps/nrg-examples/tests/e2e_reference_suites.rs`). Backend selection uses `NRG_E2E_BACKEND`; returns suite, status, failing tests, artifacts existence, and `no_tests_matched` with a `hint`. Exec. |
+| `e2e_run` | optional `scenario` (cargo test-name filter), optional `backend` (`mock`/`gtk`/`win32`/`cocoa`), optional `suite` (`lib` default, or `reference`), `timeout`, `tail_lines` | `lib` runs `cargo test -p native-gui-mock --features e2e --lib`; `reference` runs `cargo test -p native-gui-examples --features e2e --test e2e_reference_suites` (`apps/native-gui-examples/tests/e2e_reference_suites.rs`). Backend selection uses `NATIVE_GUI_E2E_BACKEND`; returns suite, status, failing tests, artifacts existence, and `no_tests_matched` with a `hint`. Exec. |
 | `e2e_screenshot` | `scenario`, optional `timeout`, `tail_lines` | Inspects or executes an E2E scenario screenshot artifact (`<artifacts-root>/<scenario>/screenshot.png`); returns existence, relative path, and byte count. Exec. |
 | `e2e_tree` | `scenario`, optional `timeout`, `tail_lines` | Inspects or executes an E2E scenario widget hierarchy artifact (`<artifacts-root>/<scenario>/widget_tree.txt`); returns existence, relative path, and tree text. Exec. |
 | `e2e_artifacts` | `scenario`, optional `timeout`, `tail_lines` | Lists a scenario's artifact bundle (`files` with name/bytes, `has_screenshot`, `has_widget_tree`) and previews `error.txt` plus the last `tail_lines` of `events.log`; runs the scenario first when no bundle exists. Exec. |
-| `e2e_scenarios` | none | `count`, `tests` (cargo filter names), `suites` (suite, path, package, run_suite, `scenarios` registry names, `tests` filter names). Scans `crates/nrg-mock/src/e2e.rs`, its `e2e/{harness,dialog,gallery,remote,visual}.rs` modules, and `apps/nrg-examples/tests/e2e_reference_suites.rs`. `run_suite` selects `lib` or `reference` for `e2e_run`. Missing sources are I/O errors. Read-only. |
+| `e2e_scenarios` | none | `count`, `tests` (cargo filter names), `suites` (suite, path, package, run_suite, `scenarios` registry names, `tests` filter names). Scans `crates/native-gui-mock/src/e2e.rs`, its `e2e/{harness,dialog,gallery,remote,visual}.rs` modules, and `apps/native-gui-examples/tests/e2e_reference_suites.rs`. `run_suite` selects `lib` or `reference` for `e2e_run`. Missing sources are I/O errors. Read-only. |
 | `widget_props` | optional `kind` (exact `WidgetKind` name), optional `property` (exact `WidgetProperty` name) | The property applicability matrix: `properties` (name, `operation`, supported `kinds`), `universal` operations, and — with `kind` — the `applicable`/`applicable_operations` lists. Read-only. |
 | `ui_snippet` | `style` (`ui`/`node`), `title`, `root` (Window node tree: `id`, `kind`, `text`, `attrs`, `children`), optional `bindings` | `code` (compiling `ui!` / `Node` / `Bindings` Rust), `ids`, `notes`. Attributes are validated against the `WidgetProperty` table. Pure. |
 | `design_validate` | `path` (repository-relative) or `design` (inline object/string) | `valid`, `error_count`, path-addressed `errors`, and a `summary` (schema/version/title/dims/node count/kind histogram). Read-only. |
@@ -160,48 +160,48 @@ resolve: `example_run:<mock_name>` (the example file must exist) and
 `script_test:<checker>` (`scripts/<checker>_test.py` must exist).
 
 Cargo dispatch is package-aware: the shared lanes explicitly include
-`nrg-core` (which is not a workspace default member), native library lanes
+`native-gui-core` (which is not a workspace default member), native library lanes
 include the backend crate as well as the facade, and example commands select
-`nrg-examples`. These are the exact workspace Cargo commands:
+`native-gui-examples`. These are the exact workspace Cargo commands:
 
 | Lane | Command | Default timeout (s) |
 | --- | --- | --- |
-| `mock_tests` | `cargo test -p nrg-core -p nrg-mock -p nrg -p nrg-examples` | 1200 |
-| `nextest_ci` | `cargo nextest run -p nrg-core -p nrg-mock -p nrg -p nrg-examples --profile ci` | 1200 |
-| `check_examples` | `cargo check -p nrg-examples --examples` | 900 |
-| `lib_tests_win32` | `cargo test -p nrg-win32 -p nrg --features nrg/windows-backend --lib` | 1800 |
-| `check_examples_win32` | `cargo check -p nrg-examples --examples --features windows-backend` | 900 |
-| `check_tests_win32` | `cargo check -p nrg-core -p nrg-mock -p nrg-win32 -p nrg -p nrg-examples --target x86_64-pc-windows-msvc --features nrg/windows-backend,nrg-examples/windows-backend --tests` | 900 |
-| `e2e_lib_tests` | `cargo test -p nrg-mock --features e2e --lib` | 1800 |
-| `e2e_reference_suites` | `cargo test -p nrg-examples --features e2e --test e2e_reference_suites` | 900 |
-| `e2e_examples_check` | `cargo check -p nrg-examples --examples --features e2e` | 900 |
-| `gtk_lib_check` | `cargo check -p nrg-gtk -p nrg --features nrg/gtk-backend --lib` | 900 |
-| `gtk_examples_check` | `cargo check -p nrg-examples --examples --features gtk-backend` | 900 |
-| `gtk_e2e_contract` | `xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture` | 1800 |
-| `cocoa_cross_check` | `cargo check -p nrg-cocoa -p nrg --target aarch64-apple-darwin --lib --features nrg/cocoa-backend` | 1200 |
-| `clippy` | `cargo clippy -p nrg-core -p nrg-mock -p nrg -p nrg-examples --all-targets -- -D warnings` | 1200 |
-| `example_run:<mock_name>` | `cargo run -p nrg-examples --example <mock_name>` | 600 |
+| `mock_tests` | `cargo test -p native-gui-core -p native-gui-mock -p nrg -p native-gui-examples` | 1200 |
+| `nextest_ci` | `cargo nextest run -p native-gui-core -p native-gui-mock -p native-gui -p native-gui-examples --profile ci` | 1200 |
+| `check_examples` | `cargo check -p native-gui-examples --examples` | 900 |
+| `lib_tests_win32` | `cargo test -p native-gui-win32 -p native-gui --features native-gui/windows-backend --lib` | 1800 |
+| `check_examples_win32` | `cargo check -p native-gui-examples --examples --features windows-backend` | 900 |
+| `check_tests_win32` | `cargo check -p native-gui-core -p native-gui-mock -p native-gui-win32 -p nrg -p native-gui-examples --target x86_64-pc-windows-msvc --features native-gui/windows-backend,native-gui-examples/windows-backend --tests` | 900 |
+| `e2e_lib_tests` | `cargo test -p native-gui-mock --features e2e --lib` | 1800 |
+| `e2e_reference_suites` | `cargo test -p native-gui-examples --features e2e --test e2e_reference_suites` | 900 |
+| `e2e_examples_check` | `cargo check -p native-gui-examples --examples --features e2e` | 900 |
+| `gtk_lib_check` | `cargo check -p native-gui-gtk -p native-gui --features native-gui/gtk-backend --lib` | 900 |
+| `gtk_examples_check` | `cargo check -p native-gui-examples --examples --features gtk-backend` | 900 |
+| `gtk_e2e_contract` | `xvfb-run -a cargo test -p native-gui --features gtk-backend,e2e --test gtk_contracts -- --nocapture` | 1800 |
+| `cocoa_cross_check` | `cargo check -p native-gui-cocoa -p native-gui --target aarch64-apple-darwin --lib --features native-gui/cocoa-backend` | 1200 |
+| `clippy` | `cargo clippy -p native-gui-core -p native-gui-mock -p native-gui -p native-gui-examples --all-targets -- -D warnings` | 1200 |
+| `example_run:<mock_name>` | `cargo run -p native-gui-examples --example <mock_name>` | 600 |
 
 `e2e_run` uses the same resolved E2E commands, with its existing 300-second
 tool default. Other lane/tool timeouts, output caps and input guards are
-unchanged. Scaffolds suggest `cargo check -p nrg-examples --examples` and
-`cargo run -p nrg-examples --example mock_<name>`; a human can run the native
-twin with `cargo run -p nrg-examples --features gtk --example gui_<name>`
+unchanged. Scaffolds suggest `cargo check -p native-gui-examples --examples` and
+`cargo run -p native-gui-examples --example mock_<name>`; a human can run the native
+twin with `cargo run -p native-gui-examples --features gtk --example gui_<name>`
 (Linux), `--features win32` (Windows), or `--features cocoa` (macOS).
 `example_run` still refuses all `gui_*` names.
 
-`verification_plan` maps actual workspace paths to lanes: `crates/nrg-core/`,
-`crates/nrg/`, and the individual `crates/nrg-{mock,gtk,win32,cocoa}/` crates
+`verification_plan` maps actual workspace paths to lanes: `crates/native-gui-core/`,
+`crates/native-gui/`, and the individual `crates/native-gui-{mock,gtk,win32,cocoa}/` crates
 add `mock_tests` + `check_examples` + `clippy`; E2E driver paths
-(`crates/nrg-mock/src/e2e.rs`, `crates/nrg-mock/src/e2e/**`)
+(`crates/native-gui-mock/src/e2e.rs`, `crates/native-gui-mock/src/e2e/**`)
 also add the opt-in `e2e_lib_tests` + `e2e_examples_check` lanes.
-`apps/nrg-examples/tests/e2e_reference_suites.rs` adds `e2e_reference_suites`
-(and the shared `apps/nrg-examples/examples/common/notepad_core.rs` it
+`apps/native-gui-examples/tests/e2e_reference_suites.rs` adds `e2e_reference_suites`
+(and the shared `apps/native-gui-examples/examples/common/notepad_core.rs` it
 imports adds the e2e lanes plus the shared-core lanes).
-`crates/nrg/tests/gtk_contracts.rs` adds the Linux-only
+`crates/native-gui/tests/gtk_contracts.rs` adds the Linux-only
 `gtk_e2e_contract`; a backend file adds its platform lane
 (`lib_tests_win32`/`check_examples_win32` on Windows, the GTK checks on Linux,
-`cocoa_cross_check` from any host). All `apps/nrg-examples/` sources, tests
+`cocoa_cross_check` from any host). All `apps/native-gui-examples/` sources, tests
 and manifests add the shared Mock/check/Clippy lanes; its `examples/gui_*`
 and `examples/mock_*` add the coverage checker and, for `mock_*`, their own
 runnable lane. Shared example cores and facade/app integration tests also
@@ -312,7 +312,7 @@ identity (`agent` on claims), so the audit trail mirrors the backlog's
 `Claimed by` convention. CI runs the scripted smoke (`mcp` job) so a
 regression in the refusal paths fails the build.
 
-## Adopter guide: use nrg from your agent (MCP-005, B-285)
+## Adopter guide: use Native GUI from your agent (MCP-005, B-285)
 
 Application developers get the same server that maintains this repository's
 knowledge tools: point an MCP-capable agent at a checkout and let it answer
@@ -322,11 +322,11 @@ widget/parity questions and run the verification lanes CI uses.
    registry publication yet):
 
    ```bash
-   cargo install --path tools/mcp      # installs `ngrs-mcp` (release build)
+   cargo install --path tools/mcp      # installs `native-gui-mcp` (release build)
    ```
 
 2. Wire it into your editor with the portable stanza above (use the installed
-   binary's name `ngrs-mcp` as `command` if you prefer it over `cargo run`).
+   binary's name `native-gui-mcp` as `command` if you prefer it over `cargo run`).
 
 3. Run the example session - exactly what CI drives:
 
@@ -337,7 +337,7 @@ widget/parity questions and run the verification lanes CI uses.
    - `run_lane` / `example_run` -> run one allowlisted lane, capped output
 
    From a shell:
-   `python3 scripts/mcp_stdio_smoke.py --binary "$(command -v ngrs-mcp)"`.
+   `python3 scripts/mcp_stdio_smoke.py --binary "$(command -v native-gui-mcp)"`.
 
 4. **Distribution decision (recorded in B-285):** install from the workspace
    with `cargo install --path tools/mcp` (or run it with `cargo run` inside a
@@ -374,7 +374,7 @@ dispatcher in `src/lib.rs` are shaped so that swap stays local.
   substrate (`run_lane`, `gallery_verify`, `example_run`).
 - `src/authoring.rs` — `widget_props`, `ui_snippet` (the `ui!`/`Node`/
   `Bindings` generator), and `new_example_pair`.
-- `src/design.rs` — the `.ngrs-design.json` schema mirror with
+- `src/design.rs` — the `.native-gui-design.json` schema mirror with
   `design_validate` and `design_to_rust`.
 - `src/main.rs` — binary CLI (`--repo-root`, `--tool`, `--help`, stdio default).
 - `tests/concurrency.rs` — cross-process single-winner and id-allocation
@@ -391,7 +391,7 @@ dispatcher in `src/lib.rs` are shaped so that swap stays local.
 Five read-only tools cover the authoring loop; all answer from library
 metadata and the checkout, and all return text the caller applies:
 
-- **`widget_props`** serves the `nrg::WidgetProperty` table — the
+- **`widget_props`** serves the `native_gui::WidgetProperty` table — the
   single source of truth behind every `Ui::set_*` kind guard — with the
   per-kind view that an editor or reviewer needs.
 - **`ui_snippet`** generates `ui!` (DX-006 attributes), `Node` (dynamic
@@ -399,23 +399,23 @@ metadata and the checkout, and all return text the caller applies:
   writers) code. Attribute/kind mismatches (`checked` on a `Label`, `gap` on
   a `Leaf`) are rejected up front through the same property table, and ids
   are validated as usable Rust identifiers.
-- **`design_validate`** / **`design_to_rust`** read `.ngrs-design.json`
-  documents. Generation mirrors `apps/nrg-builder/src/wysiwyg/preview.rs`
+- **`design_validate`** / **`design_to_rust`** read `.native-gui-design.json`
+  documents. Generation mirrors `apps/native-gui-builder/src/wysiwyg/preview.rs`
   operation for operation (`create` → property `set_*` calls → `attach` →
   `show`), so the emitted block behaves like the designer's own preview.
-- **`new_example_pair`** returns `apps/nrg-examples/examples/gui_<name>.rs` /
-  `apps/nrg-examples/examples/mock_<name>.rs` skeletons plus
+- **`new_example_pair`** returns `apps/native-gui-examples/examples/gui_<name>.rs` /
+  `apps/native-gui-examples/examples/mock_<name>.rs` skeletons plus
   the runner and doc checklist that `scripts/check_example_coverage.py`
   enforces; nothing is written to disk.
 
 **Design-schema home (decision recorded in B-284).** The executable design
-model stays in `apps/nrg-builder/src/wysiwyg/` (`document.rs` + `json.rs`):
+model stays in `apps/native-gui-builder/src/wysiwyg/` (`document.rs` + `json.rs`):
 that crate is editor application state (document-local `NodeId`s, editor
 caps, inspector rules), not a GUI contract the library must carry, and
 the MCP tool mirrors that application's on-disk schema without linking the
 builder application. `src/design.rs`
 mirrors the *on-disk contract* instead, with two drift guards: kind names are
-resolved from `nrg::abstractable_widget_types()` (a new portable
+resolved from `native_gui::abstractable_widget_types()` (a new portable
 kind is accepted without editing the mirror), and the golden fixtures under
 `tests/fixtures/` pin the remaining rules. If the schema ever moves into the
 library, `src/design.rs` is replaced by direct calls.
@@ -429,7 +429,7 @@ parameter).
 
 ## Verification lanes
 
-- `cargo test -p ngrs-mcp` — protocol, registry parity canary, knowledge tools,
+- `cargo test -p native-gui-mcp` — protocol, registry parity canary, knowledge tools,
   custom-repo-root fixtures, backlog validation and serialized writes,
   threaded claim/append races, the cross-process integration tests, and the
   authoring acceptance proof (fixture equality plus compiled-and-run
