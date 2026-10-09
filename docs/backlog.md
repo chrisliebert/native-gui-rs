@@ -1571,3 +1571,16 @@ Containment applied:
   - Re-examined all showcase suites: Data apps (34 tests), Editor apps (95 tests), Form apps (63 tests), Utility apps (170 tests) — all 362 showcase tour tests pass cleanly.
   - Classified all remaining backlog blockers with closing host/CI lanes. Prepared final dev-cycle report.
 
+## Concurrent workstream dispatch (2026-10-09, Wave 24)
+
+- **Mode & Coordination:** Host-dispatchable backlog drain and RENAME-EPIC execution on Windows x86_64 host.
+- **Lane L1 (RENAME-004 / B-1083):** ACCEPTED and DONE.
+  - Reserved scope: Documentation hub, book, blog posts, business plans, roadmaps, customizations (.github/.agents), CI workflows, contributor guides, and codebase comments.
+  - Changes: Swept 340+ files across the repository to enforce the canonical Native GUI identity (Native GUI, 
+ative-gui-rs, 
+ative-gui, 
+ative_gui, 
+ative-gui-* crates, NATIVE_GUI_* environment variables). Zero transitional narrative or 'formerly nrg' lore in the active tree. Replaced legacy contact addresses with official GitHub issues link.
+  - Verification: python scripts/check_all.py (25/25 checks green); python scripts/check_book.py --pages (55 files, 118,773 words, 395.9 pp, 0 issues); python scripts/check_backlog.py (0 issues); cargo check --examples (OK); cargo check -p native-gui-builder --all-targets (OK); cargo test -p native-gui-core (590 passed); cargo test -p native-gui-mcp (82 passed); python scripts/update_screenshot_gallery.py --verify (PASS).
+- **Working Tree State:** Completely clean (git status reports nothing to commit).
+- **Sibling Coordination:** Row B-1086 claimed by GitHub Copilot for final cutover; child row B-1088 already verified and closed; row B-1109 completed.
