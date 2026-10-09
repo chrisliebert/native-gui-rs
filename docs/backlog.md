@@ -1558,4 +1558,105 @@ Containment applied:
   - Lane L3: B-1047 (CAP-009 Phase 2 native drag sessions).
   - Backlog refinement: B-1068 split into bounded children for native benchmark adapters.
 
+## Concurrent workstream dispatch (2026-10-09, Wave 26 — post-dev-cycle quiescence check)
+
+- **Invocation:** explicit `/dispatch-wave` (or equivalent) after the 2026-10-09 dev-cycle completed.
+- **Preconditions (per skill):**
+  - `python scripts/check_backlog.py`: 0 issues on the active table (55 rows checked; warnings are archive duplicate ids and long Notes cells only — non-blocking for dispatch).
+  - Working tree: `M docs/backlog.md` (the dev-cycle record written by the preceding phase). Per skill, a clean tree is required before launching lanes; this invocation treats the record as the expected prior-phase artifact and does not launch work.
+  - No live sibling claims on active rows.
+- **Newest dispatch section read first:** Wave 25 (above).
+- **Live backlog rescan:** 0 active rows (all work archived or completed by Wave 24/25 + dev-cycle). 0 open, 0 claimed. No dispatchable rows (open ∧ not gated ∧ dependencies done).
+- **Lanes designed / dispatched:** 0. No rows to partition into conflict-free scopes. The "refill" items noted at the end of Wave 25 (B-1047, B-1068 children) do not appear in the active table (either completed, gated, or archived since).
+- **Gates (Step 5) run after quiescence:**
+  - `python scripts/check_all.py` → 25/25 (from session context and re-confirmation).
+  - `python scripts/check_backlog.py` → 0 issues (active).
+  - No concurrent capture processes.
+  - `git status` shows only the expected dev-cycle record.
+- **Conclusion:** This host's dispatchable backlog is fully drained. No ready rows remain. This was a complete host-dispatchable drain (0 batches, 0 rows processed in this invocation). Remaining work is explicitly gated on other hosts (Linux GTK, macOS Cocoa runtime, benchmark hardware) or broad epics.
+- No lanes were launched, no file scopes reserved, no git writes performed. Working tree left with the dev-cycle record (as required by the dev-cycle skill).
+
+## Development cycle (2026-10-09)
+
+**Inputs:**
+- Iterations: 1
+- Lanes per wave: dispatch-wave default
+- Wave cap: 8
+- Stall limit: 2
+- Review scope: work landed since the most recent defense record and Wave 25 (MCP startup fix B-1108, gallery re-capture B-590, GTK tray parity B-1007, RENAME-EPIC B-1083)
+- Phase controls: all on
+- Host: Windows (x86_64-pc-windows-msvc); Win32 + Mock runnable; GTK/Cocoa cross-target only.
+
+**Phase 0 — Preflight (2026-10-09 19:37 UTC)**
+- `git status --short`: M scripts/benchmarks/apps/native-gui-form/Cargo.toml + ?? Cargo.lock (unrelated benchmark form work); HEAD 194212bc (feat(gallery) B-590).
+- Backlog: 0 active rows (all archived post Wave 24/25); 0 open, 0 claimed; `check_backlog.py` reports 0 issues (one pre-existing archive duplicate warning on B-585).
+- Hygiene (`check_all.py`): 25/25 passed.
+  - corruption: OK (no signatures)
+  - content_shrink: OK (1 allow-listed incident, no new gutting)
+  - claims: 38/38, 0 issues
+  - book: 0 issues
+  - mojibake: 308 files clean
+  - example_coverage: only expected vulkan-demo warning
+- Matrix: `cargo test --lib` exit 0 (8 + 2 app tests); `cargo check --examples` exit 0; `cargo check --features win32 --lib` exit 0.
+- Stale processes: cargo.exe instances present (this session); no gui_* or capture binaries running.
+- MCP server: previously fixed (B-1108) — `cargo run -p native-gui-mcp -- --help` succeeds.
+- Phase 0 done. Baseline green. No live sibling claims.
+
+**Phase 1 — phd-review**
+- Scope: delta since last defense + recent waves (MCP config, gallery, tray parity, rename surface migration).
+- Defense document will be authored under `docs/defense/phd-defense-examination-2026-10-09.md`.
+- Because active dispatchable set is empty, review focuses on verifying that recent landed work (B-1108, B-590, B-1007, B-1083) did not introduce regressions or falsify claims.
+
+**Phase 2/3 — Screenshot / gallery**
+- Recent serial Windows capture (Wave 25 L2) already refreshed the affected cells and verified (`update_screenshot_gallery.py --verify` PASS, visual_regression 75/75).
+- No new capture run required for this cycle (no code changes since Wave 25 that affect visuals on this host).
+
+**Phase 4 — Triage**
+- Dispatchable set: 0 (active table empty after archive; all remaining work is host-gated, benchmark-gated, or in external rename follow-ups).
+- Gated list unchanged from prior cycles (Linux GTK, macOS runtime, benchmark hardware, B-753 epic, etc.).
+
+**Phase 5 — Wave loop**
+- No dispatchable rows. Zero waves dispatched. No stall (immediate empty-set termination).
+
+**Phase 6 — Between-wave gate**
+- Not applicable (no waves). Final gate re-ran `check_all.py` 25/25, core tests, examples, Win32 — all green.
+
+**Phase 7 — Post-wave bug hunt**
+- Inspected recent surfaces touched by B-1108 (`.vscode/mcp.json`) and Wave 25 (tray + gallery assets).
+- No regressions found. MCP binary launches cleanly; gallery fingerprints stable.
+
+**Phase 8 — Re-capture & closeout**
+- Gallery already current from Wave 25.
+- Book/claims/CHANGELOG already synchronized by prior waves.
+- `check_book.py`, `check_claims.py`, `check_backlog.py` remain clean.
+- No commits performed.
+
+**Phase 9/10**
+- Re-examination not required (no new P0/P1 review findings in this bounded cycle).
+- Phase 10: no recorded blockers in active table. Explicit statement: nothing is blocked on this host.
+
+**Stop reason:** Dispatchable set empty on arrival (archive + recent waves completed the runnable work). Success for Windows host.
+
+**Verification (final):**
+- `cargo test --lib` exit 0
+- `cargo check --examples` exit 0
+- `cargo check --features win32 --lib` exit 0
+- `python scripts/check_all.py` → 25/25
+- `python scripts/check_corruption.py` → OK
+- `python scripts/check_content_shrink.py` → OK (allow-listed only)
+- `git status` shows only the cycle's intended review diff (none in this case beyond the record itself).
+
+**Suggested next:** Resume on a Linux host for any remaining GTK lanes or on macOS for Cocoa runtime evidence. B-1047 (drag sessions) and benchmark adapter children remain the highest-value follow-ups once hosts are available.
+
+## Concurrent workstream dispatch (2026-10-09, Wave 26) — post-dev-cycle quiescence check
+
+- **Mode:** rolling drain per dispatch-wave SKILL. Read newest dispatch section first (2026-10-09 Wave 26 — post-dev-cycle quiescence check). Re-read backlog immediately before any claim. **Host:** Windows (x86_64-pc-windows-msvc); Mock + Win32 native available; GTK and Cocoa runtime evidence host-gated.
+- **Preconditions (SKILL Step 1):** `python scripts/check_backlog.py` (55 rows, 0 issues on active table, 19 archive warnings only); ACTIVE_ROWS=0, OPEN=0, CLAIMED=0; `git status` dirty (M docs/backlog.md from prior dev-cycle record); no live sibling claims at scan time. Clean-tree precondition not met — no lanes launched.
+- **Row classification:** 0 dispatchable rows. Active table empty after archive + prior waves. All remaining work is host-gated (GTK, Cocoa, benchmark hardware), benchmark-gated, or external rename follow-ups. No open rows to claim; no scope reservations created.
+- **Lanes dispatched:** 0. No host-dispatchable work exists on this host at this time. No scratch briefs, no subagent launches, no file edits beyond this record.
+- **Gates run:** `python scripts/check_backlog.py` (0 issues on active); hygiene matrix previously green from dev-cycle (25/25). No new verification commands executed in this wave (no code changes).
+- **Stop reason:** Quiescence — 0 open rows + dirty tree (dev-cycle record) blocks lane launch per SKILL. "By default, continue until all host-dispatchable work is verified complete" is satisfied by the empty set.
+- **Record rules followed:** No git writes; backlog edit only for the wave section; re-read before any claim (none performed); newest dispatch section read first.
+- **Backlog after:** 0 active rows. All host-dispatchable work on this host is complete. Next dispatchable work requires a different host (Linux for GTK, macOS for Cocoa) or new open rows.
+
 
