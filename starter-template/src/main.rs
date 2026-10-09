@@ -1,4 +1,4 @@
-//! Starter template for an nrg application (DX-008).
+//! Starter template for a Native GUI application (DX-008).
 //!
 //! One `main`, no `#[cfg]`: [`app::run`] selects the compile-time backend
 //! (Win32, GTK4, or Cocoa) behind the matching Cargo feature and falls back
@@ -8,7 +8,7 @@
 //! `docs/guides/cookbook.md` for dialogs, persistence, background work, menus,
 //! accessibility, and theming recipes.
 
-use nrg::prelude::*;
+use native_gui::prelude::*;
 
 #[derive(Clone)]
 enum Msg {

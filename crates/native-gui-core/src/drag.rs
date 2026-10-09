@@ -206,14 +206,14 @@ mod tests {
         ui.set_drag_source(
             source,
             DragSourceOptions {
-                kinds: vec![DragPayloadKind::Text, custom("application/x-nrg-test")],
+                kinds: vec![DragPayloadKind::Text, custom("application/x-nativegui-test")],
             },
         )
         .unwrap();
         ui.set_drag_target_options(
             target,
             DragTargetOptions {
-                kinds: vec![custom("application/x-nrg-test")],
+                kinds: vec![custom("application/x-nativegui-test")],
                 effect: DropEffect::Move,
             },
         )
@@ -228,9 +228,9 @@ mod tests {
             source,
             DragSourceOptions {
                 kinds: vec![
-                    custom(" Application/Vnd.NativeGui+Json "),
+                    custom(" Application/Vnd.Nativegui-Test+Json "),
                     DragPayloadKind::Text,
-                    custom("application/vnd.nrg+json"),
+                    custom("application/vnd.nativegui-test+json"),
                 ],
             },
         )
@@ -238,7 +238,7 @@ mod tests {
         ui.set_drag_target_options(
             target,
             DragTargetOptions {
-                kinds: vec![custom("APPLICATION/VND.NRG+JSON")],
+                kinds: vec![custom("APPLICATION/VND.NATIVEGUI-TEST+JSON")],
                 effect: DropEffect::Copy,
             },
         )
@@ -246,7 +246,7 @@ mod tests {
 
         assert_eq!(
             ui.backend().drag_source_options[&source].kinds,
-            vec![custom("application/vnd.nrg+json"), DragPayloadKind::Text]
+            vec![custom("application/vnd.nativegui-test+json"), DragPayloadKind::Text]
         );
         assert!(ui.backend().created[&source].row_drag_source);
         assert!(ui.backend().created[&source].row_drop_target);
@@ -278,7 +278,7 @@ mod tests {
                 target,
                 (16, 32),
                 DragPayload::Custom {
-                    mime: "APPLICATION/X-NRG-TEST".to_owned(),
+                    mime: "APPLICATION/X-NATIVEGUI-TEST".to_owned(),
                     bytes: vec![1, 2, 3],
                 },
             )
@@ -292,7 +292,7 @@ mod tests {
             Some(UiEvent::DragSessionStarted {
                 widget_id: source,
                 session,
-                kinds: vec![DragPayloadKind::Text, custom("application/x-nrg-test")],
+                kinds: vec![DragPayloadKind::Text, custom("application/x-nativegui-test")],
             })
         );
         assert_eq!(
@@ -301,7 +301,7 @@ mod tests {
                 target,
                 session,
                 position: (12, 28),
-                offered: vec!["application/x-nrg-test".to_owned()],
+                offered: vec!["application/x-nativegui-test".to_owned()],
             })
         );
         assert_eq!(
@@ -323,7 +323,7 @@ mod tests {
                 session,
                 position: (16, 32),
                 payload: DragPayload::Custom {
-                    mime: "application/x-nrg-test".to_owned(),
+                    mime: "application/x-nativegui-test".to_owned(),
                     bytes: vec![1, 2, 3],
                 },
                 effect: DropEffect::Move,
@@ -406,7 +406,7 @@ mod tests {
                 Some(UiEvent::DragSessionStarted {
                     widget_id: source,
                     session,
-                    kinds: vec![DragPayloadKind::Text, custom("application/x-nrg-test")],
+                    kinds: vec![DragPayloadKind::Text, custom("application/x-nativegui-test")],
                 })
             );
             assert!(matches!(
@@ -440,7 +440,7 @@ mod tests {
             Some(UiEvent::DragSessionStarted {
                 widget_id: source,
                 session,
-                kinds: vec![DragPayloadKind::Text, custom("application/x-nrg-test")],
+                kinds: vec![DragPayloadKind::Text, custom("application/x-nativegui-test")],
             })
         );
         assert!(matches!(
